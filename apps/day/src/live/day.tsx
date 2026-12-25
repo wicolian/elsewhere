@@ -4,6 +4,7 @@ import type { Day } from "day-rules";
 import { useEffect, useMemo } from "react";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
+import { reached } from "../site/count";
 import { asked, ready } from "../site/watch";
 import type { Brought } from "./calendar";
 import { useMinute } from "./clock";
@@ -62,10 +63,19 @@ export function useLiveDay({ id, meanwhile, share, restart, rephrase, brought, t
       const world = worldOf(plan);
       return useQueryHere(api.ask.review, world && ask ? { world, ...who } : "skip")?.clashes ?? [];
     },
-    shock: (shock) => act((day) => convex.mutation(api.shocks.sample, { ...day, shock })),
-    tell: (text) => act((day) => convex.mutation(api.shocks.tell, { ...day, text })),
+    shock(shock) {
+      reached("broke a day", { shock });
+      act((day) => convex.mutation(api.shocks.sample, { ...day, shock }));
+    },
+    tell(text) {
+      reached("broke a day");
+      act((day) => convex.mutation(api.shocks.tell, { ...day, text }));
+    },
     solve() {
-      if (id) asked();
+      if (id) {
+        asked();
+        reached("asked for eight");
+      }
       act((day) => convex.mutation(api.ask.start, day));
     },
     async keep(plan, settle) {
@@ -75,24 +85,28 @@ export function useLiveDay({ id, meanwhile, share, restart, rephrase, brought, t
       await orTell(tell, async () => {
         kept = (await convex.mutation(api.ask.keep, { world, ...who, ...(settle ? { settle } : {}) })).ok;
       });
+      if (kept) reached("kept a plan", { plan });
       return kept;
     },
-    pull: (plan, name, args) =>
-      attempt(async () => {
+    pull(plan, name, args) {
+      if (plan) reached("changed a plan", { plan, lever: name });
+      return attempt(async () => {
         const lever = api.levers[name as keyof typeof api.levers];
         const world = worldOf(plan);
         await convex.mutation(lever, { day: id, ...who, ...(world ? { world } : {}), ...args } as never);
-      }),
+      });
+    },
     write: (plan, to, text) =>
       act((day) => convex.mutation(api.letters.write, { ...day, to, text, world: worldOf(plan) } as never)),
     told: ({ who: person, thing }, done) =>
       act((day) => convex.mutation(api.days.told, { ...day, who: person, thing, done })),
     answerFor({ id: letter }, answer, note) {
       const token = seen?.letters.find((one) => one.id === letter)?.token;
-      if (token)
-        void orTell(tell, () =>
-          convex.mutation(api.replies.answer, { token, answer, ...(note ? { note } : {}) }),
-        );
+      if (!token) return;
+      reached("answered a message", { answer, on: "their phone, here" });
+      void orTell(tell, () =>
+        convex.mutation(api.replies.answer, { token, answer, ...(note ? { note } : {}) }),
+      );
     },
   };
 
@@ -110,7 +124,9 @@ function usePlans(mine: { day: Id<"days"> } | "skip", who: { visitor: string; sh
   const plans = useMemo(() => (ask && work?.agents.length ? plansFrom(work) : null), [ask, work]);
   const isReady = plans?.every(({ doing }) => doing === null) ?? false;
   useEffect(() => {
-    if (isReady) ready();
+    if (!isReady) return;
+    ready();
+    reached("saw eight");
   }, [isReady]);
   const worldOf = (plan: string | null) => work?.agents.find(({ key }) => key === plan)?.world;
   return { ask, plans, worldOf };

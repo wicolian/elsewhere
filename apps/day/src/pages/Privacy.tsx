@@ -25,13 +25,12 @@ export function Privacy() {
         <h2>The planners</h2>
         <p>
           When an AI model works on your day, it gets the day and the first names in it. It never gets a phone
-          number, an email address, or anything from another day. When no model is switched on, plain rules do
-          the work and nothing goes to anybody.
+          number, an email address, or anything from another day.
         </p>
         <h2>Speaking your day</h2>
         <p>
-          The sound goes from your browser straight to a speech service, which sends words back. It does not
-          pass through us, and we don't keep it.
+          The sound goes from your browser straight to AssemblyAI, a speech service, which sends words back.
+          It does not pass through us, and we don't keep it.
         </p>
         <h2>Your calendar</h2>
         <p>
@@ -58,6 +57,13 @@ export function Privacy() {
           We store one random token here, so that your own days open for you and for nobody else, and the name
           you last signed a message with. A sample day is made up, and opens for anybody who has its address.
           There are no adverts and nothing follows you to other sites.
+        </p>
+        <h2>Counting</h2>
+        <p>
+          We count how far people get: a day broke, eight plans came, one was kept. That goes to PostHog, a
+          service that counts, under a number made up when you open the page and forgotten when you close it.
+          It never says who you are or what is in your day. Ask your browser not to track you, and we don't
+          count you.
         </p>
         <h2>Your address on the internet</h2>
         <p>

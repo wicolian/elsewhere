@@ -245,7 +245,8 @@ class Reader {
     if (SITTER.test(this.#low)) return this.#noSitter();
     if (!this.#named() && !this.#isYours()) return false;
     const who = this.#patient();
-    if (who.role !== "child") return this.#block(who, this.#now, MIDNIGHT, HOME);
+    // You can still take a call from your bed. Nobody asks that of somebody else who is ill.
+    if (who.role !== "child") return this.#block(who, this.#now, MIDNIGHT, who.role === "you" ? HOME : null);
     const pickup = this.#pickup(who), name = this.#nameIn(who);
     const isTold = FETCH_NOW.test(this.#low) || /\b(?:at|from) (?:school|nursery|daycare|kindergarten|preschool)\b/.test(this.#low);
     if (!OFF_SCHOOL.test(this.#low) && (isTold || (pickup && this.#isAtSchool(who)))) {

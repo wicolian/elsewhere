@@ -328,6 +328,8 @@ export const NEWS: readonly Typed[] = [
   { who: "the bus is late and so are you", text: "work 9, drinks 6. the bus is 20 minutes late", stops: ["9:00 work", "18:00 drinks"], wrong: ["you until 9:20"], clashes: true },
   { who: "delayed until", text: "checkout 11, taxi 3, flight 5.45. flight delayed until 8", stops: ["11:00 checkout", "15:00 taxi", "17:45 flight"], wrong: ["flight to 20:00"] },
   { who: "the vet can't", text: "walk Biscuit 7, vet 5.30, dinner 8. the vet has an emergency and can't see us until 6.15", now: "6:30", stops: ["7:00 walk Biscuit", "17:30 vet", "20:00 dinner"], wrong: ["vet until 18:15"] },
+  // Ill in bed: you may still take a call, and nobody asks it of Marta
+  { who: "a colleague is ill", text: "standup 9.15, 1:1 with Marta 2, climbing 6.30. Marta is out sick", stops: ["9:15 standup", "14:00 1:1 with Marta", "18:30 climbing"], wrong: ["marta away until 24:00"] },
   // No commas, and hardly a word more than the thing and its hour
   { who: "three words, three hours", text: "lunch 1 dentist 3 gym 6", stops: ["13:00 lunch", "15:00 dentist", "18:00 gym"] },
   { who: "and then the car", text: "walk dog 8 vet 10 my car broke down", now: "7:30", stops: ["8:00 walk dog", "10:00 vet"], wrong: ["rides slower"] },

@@ -1,5 +1,6 @@
 import { cameFrom, originOf } from "./parts.ts";
 import { inThing } from "./problems.ts";
+import { isLaterOne, laterOne } from "./rebook.ts";
 import { HOME } from "./types.ts";
 import type { Block, Day, Person, Thing } from "./types.ts";
 import { agree, clock, doesThing, doThing, list, nameThing, personOf, upper, whoIn } from "./words.ts";
@@ -58,6 +59,7 @@ function differences(day: Day, was: Thing, now: Thing, isPart: boolean): Change[
     const hours = day.things.some((t) => t !== now && t.state === "on" && originOf(t.key) === originOf(now.key)) ? ` ${from(now)}` : "";
     found.push(one("handed", `${doesThing(day, now)}${hours}${was.doer ? ` instead of ${whoIn(day, was.doer)}` : ""}.`));
   }
+  if (isLaterOne(was, now)) return [...found, one("moved", `${whoIn(day, now.doer)} ${now.doer === "you" ? "take" : "takes"} ${laterOne(now)}, at about ${clock(now.start)}.`)];
   const endsAsBefore = now.start !== was.start && now.end === was.end && !isPart;
   if (now.start !== was.start) found.push(one("moved", `${does("moves")} from ${clock(was.start)} to ${clock(now.start)}${endsAsBefore ? ` and still ${agree(now, "ends")} at ${clock(now.end)}` : ""}.`));
   if (now.place === "online" && was.place !== "online") found.push(one("online", `${does("goes")} online.`));

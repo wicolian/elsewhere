@@ -75,9 +75,9 @@ export function whyNotBy(made: MadeUp, was: Thing, person: Person): string | nul
   return isNamed(was.title.replace(/ with .*/, ""), name) ? `is about ${name}` : null;
 }
 
-/** A cancelled flight can be swapped for a later one. Nothing else with a fixed time moves. */
+/** A cancelled flight can be swapped for a later one, but there is none five minutes after it. Nothing else with a fixed time moves. */
 export const isLater = (was: Thing, start: number, end: number): boolean =>
-  was.stuck !== null && (was.place === "airport" || was.place === "station") && start > was.start && end - start === lengthOf(was);
+  was.stuck !== null && !/^pick up/i.test(was.title) && (was.place === "airport" || was.place === "station") && start >= was.start + (was.place === "airport" ? 60 : 30) && end - start === lengthOf(was);
 
 /** Why a thing can't run from `start` to `end`. */
 export function whyNotAt(made: MadeUp, was: Thing, start: number, end: number): string | null {

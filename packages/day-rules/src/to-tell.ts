@@ -1,15 +1,17 @@
 import { cameFrom, originOf } from "./parts.ts";
 import { isAhead } from "./problems.ts";
+import { isDeskWork, kindOf } from "./kinds.ts";
+import { isLaterOne, laterOne, whoRunsIt } from "./rebook.ts";
 import { forChild } from "./school-run.ts";
 import { HOME } from "./types.ts";
 import type { Day, Thing } from "./types.ts";
-import { clock, doesThing, isAction, nameOf, nameThing, personOf, whoIn } from "./words.ts";
+import { agree, clock, doesThing, isAction, nameOf, nameThing, personOf, whoIn } from "./words.ts";
 
-/** Somebody who is not in the day, so there is no letter for them. You tell them yourself. */
+/** Somebody who is not in the day, so there is no letter for them. You tell them yourself, or ask them: the airline has your next flight. */
 export type ToTell = { who: string; thing: string; says: string };
 
 /** What a change means to somebody who is waiting for you there. */
-type Matters = "gone" | "time" | "place" | "hands" | "early";
+type Matters = "gone" | "time" | "place" | "hands" | "early" | "find";
 const ALL: Matters[] = ["gone", "time", "place", "hands", "early"];
 /** The dentist minds when nobody comes. Who brings the child is all the same to them. */
 const VISIT: Matters[] = ["gone", "time", "place"];
@@ -19,20 +21,22 @@ const WAITING: [RegExp, string, Matters[]][] = [
   [/\b(client|customer)s?\b/i, "the $1", ALL],
   [/\b(boss|manager)\b/i, "your $1", ALL],
   [/\bshift\b|^(?:open|close) (?:the|up)\b|\b(?:lunch|dinner) (?:service|rush)\b/i, "your boss", ALL],
+  [/^teach(?:ing)?\b|\boffice hours\b/i, "your students", ALL],
   [/^(?:go to |going to )?work(?:ing)?$|^office$/i, "whoever you work with", ALL],
   [/\binterview\b/i, "whoever the interview is with", ALL],
-  [/\b(plumber|electrician|handyman|nurse|health visitor|gas man|engineer)\b/i, "the $1", ["gone", "time"]],
+  [/\bdate night\b|^(?:a )?date$/i, "your date", ["gone", "time", "place"]],
+  [/\bteam (?:breakfast|lunch|dinner|drinks)\b/i, "the team", ["gone", "time", "place"]],
+  [/\b(plumber|electrician|handyman|nurse|health visitor|gas man|engineer|supplier|photographer|accountant|solicitor|lawyer|caterer|florist)\b/i, "the $1", ["gone", "time"]],
   [/\b(dentist|orthodontist|hygienist|doctor|gp|physio|therapist|optician|dermatologist|midwife|vet|hairdresser|barber|garage|mechanic|kennel|dog sitter|cat sitter|childminder)\b/i, "the $1", VISIT],
-  [/\b(?:haircut|nails|massage|facial)\b/i, "the salon", VISIT],
+  [/\b(?:hair|haircut|nails|massage|facial)\b/i, "the salon", VISIT],
   [/\b(?:surgery|operation|scan|mri|blood test|check.?up|vaccination|jab|chemo|dialysis)\b/i, "the clinic", VISIT],
   [/\bviewing\b/i, "the agent", ["gone", "time"]],
   [/\b(?:exam|driving test)\b/i, "the exams office", ["gone"]],
   [/\b(?:lesson|tutoring|tutorial)s?\b/i, "the teacher", ["gone", "time", "place"]],
-  [/\b(?:rehearsal|band practice|choir|match)\b/i, "the others", ["gone", "time", "early"]],
+  [/\b(?:rehearsal|band practice|choir|match|football|soccer|cricket|basketball|rugby|hockey|volleyball)\b/i, "the others", ["gone", "time", "early"]],
+  [/\b(?:tennis|padel|badminton|squash)\b/i, "whoever you play with", ["gone", "time", "early"]],
   [/\b(?:wedding|party|christening|ceremony|reception)\b/i, "the hosts", ["gone"]],
 ];
-/** Work you do alone, at your own desk. */
-const ALONE = /\b(?:emails?|report|deadline|marking|grading|admin|paperwork|invoices?|accounts|bookkeeping|essay|slides|focus|writing|coding|prep(?:are|aration)?|planning)\b/i;
 const FETCH = /\b(?:pick.?up|collect\w*|fetch\w*|get(?:ting)?|from)\b/i;
 
 const isDesk = (day: Day, key: string) => personOf(day, key)?.role === "desk";
@@ -53,9 +57,9 @@ function waitingFor(day: Day, thing: Thing): Waiting | null {
     const word = them.split(" ").at(-1)!;
     // They are in the day, so they get a letter.
     const isReached = known.some((p) => isDesk(day, p) || nameOf(day, p).toLowerCase().includes(word));
-    return isReached || (them === "the others" && known.length) ? null : { who: them, minds };
+    return isReached || (known.length && /^(?:the others|the team|your date|whoever)/.test(them)) ? null : { who: them, minds };
   }
-  if (known.length || !(thing.place === "work" || thing.place === "online") || ALONE.test(thing.title) || (isAction(thing.title) && !/^(?:meet|call|teach)/i.test(thing.title))) return null;
+  if (known.length || !(thing.place === "work" || thing.place === "online") || isDeskWork(thing.title) || kindOf(thing.title)?.place === "food" || (isAction(thing.title) && !/^(?:meet|call|teach)/i.test(thing.title))) return null;
   return { who: /\bcall\b/i.test(thing.title) ? "whoever the call is with" : `the others in ${nameThing(thing)}`, minds: ALL };
 }
 
@@ -66,6 +70,11 @@ export function unheard(before: Day, after: Day): Unheard[] {
   for (const now of after.things) {
     const was = old.get(now.key) ?? cameFrom(before, now);
     if (!was || was === now || was.state !== "on" || !isAhead(before, was)) continue;
+    // The one that was cancelled is nobody's any more. The next one has to be found first. Whoever is in the day gets a letter.
+    if (isLaterOne(was, now)) {
+      if (!was.with.some((p) => isDesk(before, p))) found.set(was, { who: whoRunsIt(was), minds: ["find"], was, news: [{ now, what: "find" }] });
+      continue;
+    }
     const waiting = found.get(was) ?? waitingFor(before, was);
     if (!waiting) continue;
     const news = changesIn(after, was, now, !old.has(now.key)).filter((what) => waiting.minds.includes(what)).map((what) => ({ now, what }));
@@ -88,20 +97,25 @@ function changesIn(after: Day, was: Thing, now: Thing, isPart: boolean): Matters
 }
 
 /** Whom you still have to tell yourself, and about what: one sentence for a person and a thing. Together with the letters that is everybody who has to hear of a plan. */
-export function toTell(before: Day, after: Day): ToTell[] {
-  return unheard(before, after).map(({ who, was, news }) => {
-    // "Tell the others in the meeting that it moves", and the client knows that it is about the client.
-    const name = who.endsWith(nameThing(was)) ? "it" : nameThing({ title: was.title.replace(/^(?:client|customer) (?=\S)/i, "") });
-    const parts = news.map(({ now, what }, i) => {
-      const it = i ? "it" : name;
-      switch (what) {
-        case "gone": return now.state === "later" ? `${it} has to wait for another day` : `you can't make ${it} today`;
-        case "time": return `${it} moves from ${clock(was.start)} to ${clock(now.start)}`;
-        case "place": return `${it} is ${now.where === HOME ? "at your home" : now.place === "online" ? "online" : `at ${now.where}`} now`;
-        case "hands": return `${doesThing(after, now)}${after.things.some((t) => t !== now && cameFrom(before, t) === was) ? ` from ${clock(now.start)}` : ""}${was.doer ? ` instead of ${whoIn(before, was.doer)}` : ""}`;
-        case "early": return `you leave ${it} at ${clock(now.end)}`;
-      }
-    });
-    return { who, thing: news[0]!.now.key, says: `Tell ${who} that ${parts.join(", and that ")}.` };
+export const toTell = (before: Day, after: Day): ToTell[] =>
+  unheard(before, after).map((one) => ({ who: one.who, thing: one.news[0]!.now.key, says: one.news[0]!.what === "find" ? lookFor(one) : tell(before, after, one) }));
+
+/** Nobody knows yet whether there is one at that time. */
+const lookFor = ({ was, news }: Unheard) => `Look for ${laterOne(was)}. This plan needs one at about ${clock(news[0]!.now.start)}.`;
+
+function tell(before: Day, after: Day, { who, was, news }: Unheard): string {
+  const [they, them] = agree(was, "is") === "are" ? ["they", "them"] : ["it", "it"];
+  // "Tell the others in the meeting that it moves", and the client knows that it is about the client.
+  const name = who.endsWith(nameThing(was)) ? null : nameThing({ title: was.title.replace(/^(?:client|customer) (?=\S)/i, "") });
+  const parts = news.map(({ now, what }, i) => {
+    const does = (verb: string) => `${(!i && name) || they} ${agree(was, verb)}`, it = (!i && name) || them;
+    switch (what) {
+      case "gone": return now.state === "later" ? `${does("has")} to wait for another day` : `you can't make ${it} today`;
+      case "time": return `${does("moves")} from ${clock(was.start)} to ${clock(now.start)}`;
+      case "place": return `${does("is")} ${now.where === HOME ? "at your home" : now.place === "online" ? "online" : `at ${now.where}`} now`;
+      case "hands": return `${doesThing(after, now)}${after.things.some((t) => t !== now && cameFrom(before, t) === was) ? ` from ${clock(now.start)}` : ""}${was.doer ? ` instead of ${whoIn(before, was.doer)}` : ""}`;
+      default: return `you leave ${it} at ${clock(now.end)}`;
+    }
   });
+  return `Tell ${who} that ${parts.join(", and that ")}.`;
 }

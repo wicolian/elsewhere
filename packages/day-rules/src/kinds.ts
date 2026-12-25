@@ -106,4 +106,9 @@ export function kindOf(title: string): Kind | null {
   return found;
 }
 
+const DESK_WORK = /\b(?:deep work|focus|emails?|inbox|admin|paperwork|invoices?|accounts|bookkeeping|report|deadline|marking|grading|slides|writing|coding|essay|homework|study(?:ing)?|revis(?:e|ion|ing)|prep(?:are|aration)?)\b/i;
+const TOGETHER = /\b(?:with|meeting|group|team|class|session|workshop|club|call|review|sync)\b/i;
+/** Work you do alone, at any desk. Nobody else is in it, so there is nobody to call and nobody to tell. */
+export const isDeskWork = (title: string) => DESK_WORK.test(title) && !TOGETHER.test(title);
+
 export const KIND_WORDS: ReadonlySet<string> = new Set(KINDS.flatMap((k) => k.words.flatMap((w) => w.split(" "))));

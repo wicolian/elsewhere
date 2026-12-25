@@ -129,7 +129,7 @@ const onVerb = (title: string, change: (verb: string) => string) => {
 export const nameThing = (thing: Pick<Thing, "title">) => (isAction(thing.title) ? onVerb(thing.title, gerund) : withArticle(thing.title));
 
 const SINGULAR = /(ss|us|is|ics|pilates|bowls|tennis|maths|swimming lessons)$/;
-const MANY: Record<string, string> = { is: "are", goes: "go", has: "have", it: "they" };
+const MANY: Record<string, string> = { is: "are", goes: "go", has: "have" };
 /** "Lunch waits", but "the party photos wait". Give the verb as it is for one thing. */
 export function agree(thing: Pick<Thing, "title">, verb: string): string {
   const head = thing.title.split(/ (?:with|at|for|to|of|in) /)[0]!.toLowerCase();

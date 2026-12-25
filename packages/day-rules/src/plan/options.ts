@@ -2,7 +2,8 @@ import { earliestIn, latestIn } from "../now.ts";
 import { newPartKey } from "../parts.ts";
 import { canTake, isFixed, isWork } from "../fixed.ts";
 import { kindOf } from "../kinds.ts";
-import { canBeAtHome, canGoOnline, canRebook, canShorten, canSplit, comesFirst, isOffToday, otherSide } from "../levers.ts";
+import { canBeAtHome, canGoOnline, canShorten, canSplit, comesFirst, isOffToday, otherSide } from "../levers.ts";
+import { canRebook, nextOne } from "../rebook.ts";
 import { fitsBlock, fitTogether, isAhead, travelBetween, inThing } from "../problems.ts";
 import { HOME } from "../types.ts";
 import type { Day, Minute, Person, Thing } from "../types.ts";
@@ -140,7 +141,7 @@ function otherTimes(day: Day, thing: Thing): Thing[] {
   // Somebody else can sit with a sleeping child, so a time during that is worth trying too.
   const coverable = everybody(day, thing).flatMap((who) => busy(without(day, (t) => t.light && !isFixed(day, t, "who")), who, thing));
   const hours = hoursOf(day, thing);
-  const earliest = Math.max(roundUp(day.minute + NOTICE), earliestIn(day), canRebook(thing) ? thing.start + 60 : 0);
+  const earliest = Math.max(roundUp(day.minute + NOTICE), earliestIn(day), canRebook(thing) ? nextOne(thing).usual : 0);
   const window: Span = { from: Math.max(earliest, Math.min(hours[0], thing.start)), to: Math.min(latestIn(day), Math.max(hours[1], thing.start)) + length(thing) };
   if (has(day, thing, "desk") && thing.place !== "food") [window.from, window.to] = [Math.max(window.from, Math.min(OPEN.from, thing.start)), Math.min(window.to, Math.max(OPEN.to, thing.end))];
   if (has(day, thing, "child")) window.to = Math.min(window.to, Math.max(BEDTIME, thing.end));

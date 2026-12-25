@@ -51,7 +51,7 @@ export function question(made: MadeUp): string {
     "Nothing moves into the past or into the night, and shops, clinics and offices keep their usual hours.",
     "Ask the right people: a child can't be in charge, a colleague does not fetch your child, and your dad does not give your pitch.",
     "Nobody is asked to help out on their own birthday, unless there is no other way.",
-    "Only a cancelled flight or train can be swapped for a later one.",
+    "Only a cancelled flight or train can be swapped for a later one: a flight at least an hour later, a train at least half an hour later.",
     "",
     "Answer with one line for every number above, and nothing else:",
     "number | start to end | who does it | where",
@@ -81,7 +81,7 @@ export function answered({ day }: MadeUp, answer: string): { day: Day; unread: s
 function changed(day: Day, was: Thing, part: number, start: number, end: number, doer: Person, said: string): Thing {
   const is = (where: string) => said.toLowerCase() === where.toLowerCase();
   const at = !said || is(was.where) ? { place: was.place, where: was.where } : is(ONLINE) ? { place: "online" as const, where: ONLINE } : is(HOME) ? { place: "home" as const, where: HOME } : { place: "other" as const, where: said };
-  const isRebooked = (was.place === "airport" || was.place === "station") && start > was.start;
+  const isRebooked = !/^pick up/i.test(was.title) && (was.place === "airport" || was.place === "station") && start > was.start;
   // The restaurant does not come along when dinner is at home.
   const isDesk = (key: string) => day.people.some((p) => p.key === key && p.role === "desk");
   return {

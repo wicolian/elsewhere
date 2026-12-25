@@ -1,0 +1,81 @@
+import { Fork } from "../../figures/Fork";
+
+# Your first world
+
+A world is a living copy of your running app. It starts with every row you have and copies none of them. Your own queries and mutations run in it, and your users see nothing. When you like what happened there, you merge it back in one transaction.
+
+<Fork />
+
+You can have a first world in about five minutes. You need a Convex app with a schema, and TypeScript 5.0 or later.
+
+## Add the component
+
+Elsewhere is a [Convex component](https://docs.convex.dev/components). It is not on npm yet. In this repository it is a workspace package, so an app here depends on it like this:
+
+```diff
+  "dependencies": {
++   "convex-elsewhere": "workspace:*"
+  }
+```
+
+Tell Convex about it:
+
+```ts sample=convex/convex.config.ts
+
+```
+
+Then make one file that builds your functions. It takes your schema, so everything stays typed:
+
+```ts sample=convex/elsewhere.ts
+
+```
+
+## Change one import
+
+In every file with functions, take the builders from that file:
+
+```diff
+- import { mutation, query } from "./_generated/server";
++ import { mutation, query } from "./elsewhere";
+```
+
+Your handlers stay as they are. Each function now takes one more argument, `world`, which nobody has to pass. Without it, a function does what it always did.
+
+Do this for every function that writes. A write that goes around these builders is a write that open worlds do not know about, so it shows up in them. This lists the ones you forgot, with their lines, and exits with 1 so it can guard your build:
+
+```sh
+npx convex-elsewhere check
+```
+
+## Open one, look, and merge
+
+Say your app hands orders to couriers. This is an ordinary function of it. It knows nothing about worlds:
+
+```ts sample=convex/shop.ts show=setLoad
+
+```
+
+Here is a plan that tries it in a world, a query that says what the plan changed, and the two ways it can end:
+
+```ts sample=convex/plans.ts
+
+```
+
+`tryIt` leaves Ana's real load alone. Ask `api.shop.couriers` and she still carries nine orders. Ask the same query with `world` and she carries none. After `keep` she carries none for real.
+
+The functions on `worlds` are plain helpers and nothing public. Your app decides who may open, merge or throw away.
+
+## Try it in a test
+
+The component works with [`convex-test`](https://docs.convex.dev/testing/convex-test). Register it, and worlds work in memory. This test runs with the tests of this site:
+
+```ts sample=convex/plans.test.ts
+
+```
+
+## Where to go from here
+
+- [Give a world to an agent](/docs/engine/agents), and let it use your real functions without fear.
+- [Show a world on the screen](/docs/engine/react) next to the real thing, both live.
+- [See how it works](/docs/engine/how-it-works), and why opening a world costs the same with ten rows and with ten thousand.
+- [Read the limits](/docs/engine/limits) before you build on it.

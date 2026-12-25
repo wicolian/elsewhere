@@ -29,7 +29,7 @@ export async function phoneIn(ctx: Reader, space: string) {
 }
 
 /** What a phone was promised news of has happened. */
-export async function wake(ctx: MutationCtx, day: Id<"days">, what: "reading" | Id<"asks">) {
+export async function tellPhone(ctx: MutationCtx, day: Id<"days">, what: "reading" | Id<"asks">) {
   const phone = await phoneOf(ctx, day);
   if (phone?.waits !== what) return;
   const news = what === "reading" ? internal.phone.news.read : internal.phone.news.offer;

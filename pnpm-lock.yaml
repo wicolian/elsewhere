@@ -209,6 +209,9 @@ importers:
       convex-test:
         specifier: ^0.0.76
         version: 0.0.76(convex@1.52.0(react@19.3.1))
+      happy-dom:
+        specifier: ^21.0.4
+        version: 21.0.4
       rehype-slug:
         specifier: ^6.0.0
         version: 6.0.0

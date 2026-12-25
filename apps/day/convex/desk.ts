@@ -88,6 +88,13 @@ export async function openAsk(ctx: Pick<QueryCtx, "db">, day: Id<"days">): Promi
   return isOpen(last) ? last : null;
 }
 
+/** The last words about a day. As long as they have their `text` they are being read, and the day is not yet as they say. */
+export const readingOf = (ctx: Pick<QueryCtx, "db">, day: Id<"days">) =>
+  ctx.db
+    .query("readings")
+    .withIndex("by_day", (q) => q.eq("day", day))
+    .first();
+
 /** The real day has just changed. The plans that are open have to know. */
 export async function tellPlans(ctx: Pick<MutationCtx, "db" | "scheduler">, day: Id<"days">) {
   const ask = await openAsk(ctx, day);

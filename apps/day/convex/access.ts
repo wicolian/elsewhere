@@ -60,7 +60,10 @@ export async function enter(ctx: Ctx, given: string, who: Who, to: "see" | "chan
 }
 
 /** The day, if the account that is signed in keeps it, and null for everybody else. For screens that may be there before the day is. */
-export async function kept(ctx: Pick<QueryCtx, "db" | "auth">, given: string): Promise<Doc<"days"> | null> {
+export async function dayOfAccount(
+  ctx: Pick<QueryCtx, "db" | "auth">,
+  given: string,
+): Promise<Doc<"days"> | null> {
   const id = ctx.db.normalizeId("days", given),
     account = await accountOf(ctx);
   const day = id && account !== null ? await ctx.db.get("days", id) : null;

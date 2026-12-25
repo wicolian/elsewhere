@@ -62,8 +62,11 @@ const nameOf = (kind: unknown) => {
       : "";
   return (typeof name === "string" && /^\w{1,40}$/.test(name) ? name : "Error") + status;
 };
-/** Files and lines of our own code, oldest first. The rest of a stack begins with the message. The two runtimes name a file each in their own way. */
+/**
+ * Files and lines of our own code, oldest first. The rest of a stack begins with the message. The two runtimes name a
+ * file each in their own way. Convex's own package has a folder `convex` too, and what is generated begins with `_`.
+ */
 const framesOf = ({ stack = "" }: Error) =>
-  [...stack.matchAll(/^ +at .*?\/(?:convex|user)\/(\w+)\.[jt]s:(\d+)/gm)]
+  [...stack.matchAll(/^ +at (?!.*\/node_modules\/).*\/(?:convex|user)\/((?!_)\w+(?:\/\w+)*)\.[jt]s:(\d+)/gm)]
     .map(([, file, line]) => ({ filename: `convex/${file}`, lineno: Number(line) }))
     .reverse();

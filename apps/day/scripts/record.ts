@@ -1,7 +1,7 @@
 // Records what a model does on the sample days, for when there is no model to ask. The model reads the words a live agent
 // reads (`convex/brief.ts`), pulls the same levers, hears the same answers and gets as many turns. It is told one planner
 // and one day at a time, and nothing of what the other seven did. Only when its day is the same as another's does it get
-// one more go and hear what the others came to, as in the app (`convex/compare.ts`).
+// one more go and hear what the others came to, as in the app (`convex/rank.ts`).
 //
 //   node scripts/record.ts levers                                        the ten levers, as a model gets them
 //   node scripts/record.ts read  <planner> <sample> <what went wrong>    what this agent is told first

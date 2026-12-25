@@ -3,6 +3,7 @@ import { problems } from "../problems.ts";
 import type { Day, Minute, Shock, Thing } from "../types.ts";
 import { agree, doThing, isLift, nameThing, upper } from "../words.ts";
 import { withoutBrackets } from "./brackets.ts";
+import { isJob } from "./clause.ts";
 import { fitted, fromHome } from "./fit.ts";
 import { Helpers } from "./helpers.ts";
 import { nearIn } from "./near.ts";
@@ -32,7 +33,7 @@ import { titleOf } from "./title.ts";
 import type { Named } from "./title.ts";
 import { whenOf } from "./when.ts";
 import type { Draft } from "./when.ts";
-import { isJob, wrongWith } from "./wrong.ts";
+import { wrongWith } from "./wrong.ts";
 
 export type Reading = {
   /** The day it is about, with everything new in it. What went wrong is not in it yet: `applyShock(day, shock)`. */

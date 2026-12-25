@@ -1,5 +1,5 @@
 // The one line that lets this app run inside its own copies. Everything that touches a day imports its builders from
-// here. The desk (asks, agents, replies) is about copies, so it uses Convex's own.
+// here. The desk (asks and agents) is about copies, so it uses Convex's own.
 import { createElsewhere } from "convex-elsewhere";
 import { components } from "./_generated/api";
 import schema from "./schema";

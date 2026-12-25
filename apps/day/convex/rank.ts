@@ -76,13 +76,24 @@ export async function bestFirst(ctx: MutationCtx, agents: Agent[], real: Day | n
         { problems, measure } = outcome;
       const made: Day | null = real && (await ctx.runQuery(internal.crew.dayIn, { world, day }));
       const isTrue = real && made && promise(temperOf(agent).key, real, made) === null;
-      return { agent, marks: [-problems.length, +measure.keptBig, +!!isTrue, worth(measure), -index] };
+      return {
+        agent,
+        problems: problems.length,
+        keptBig: measure.keptBig,
+        isTrue: !!isTrue,
+        worth: worth(measure),
+        index,
+      };
     }),
   );
-  marked.sort((a, b) => {
-    const at = a.marks.findIndex((mark, i) => mark !== b.marks[i]);
-    return at < 0 ? 0 : b.marks[at]! - a.marks[at]!;
-  });
+  marked.sort(
+    (a, b) =>
+      a.problems - b.problems ||
+      +b.keptBig - +a.keptBig ||
+      +b.isTrue - +a.isTrue ||
+      b.worth - a.worth ||
+      a.index - b.index,
+  );
   return marked.map(({ agent }) => agent);
 }
 

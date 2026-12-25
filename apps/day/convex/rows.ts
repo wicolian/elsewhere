@@ -5,13 +5,11 @@ import type { WithoutSystemFields } from "convex/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { worlds } from "./elsewhere";
+import { minuteOf } from "./minute";
 
 type Reader = Pick<QueryCtx, "db"> & { now?: () => number };
 type Part = "people" | "things" | "blocks";
 const PARTS = ["people", "things", "blocks"] as const;
-
-export const minuteOf = (row: Pick<Doc<"days">, "midnight">, now: number) =>
-  Math.floor((now - row.midnight) / 60_000);
 
 /** Every row of one kind that belongs to a day. */
 export const rowsOf = <T extends Part | "letters">(
@@ -31,7 +29,7 @@ export async function load(ctx: Reader, row: Doc<"days">): Promise<Day> {
     rowsOf(ctx, "blocks", row._id),
   ]);
   return {
-    minute: minuteOf(row, ctx.now?.() ?? Date.now()),
+    minute: minuteOf(row.midnight, ctx.now?.() ?? Date.now()),
     travel: row.travel,
     wrong: row.wrong,
     people: people.map(bare),
@@ -42,8 +40,10 @@ export async function load(ctx: Reader, row: Doc<"days">): Promise<Day> {
 
 /** Write what is different, and only that. The rules hand back an untouched row as the very same object. */
 export async function save(ctx: Pick<MutationCtx, "db">, row: Doc<"days">, before: Day, after: Day) {
-  if (before.travel !== after.travel || before.wrong !== after.wrong)
-    await ctx.db.patch("days", row._id, { travel: after.travel, wrong: after.wrong });
+  if (before.travel !== after.travel) await ctx.db.patch("days", row._id, { travel: after.travel });
+  // Only `replies.ts` knows of a letter behind it. Whatever else went wrong is nobody's answer.
+  if (before.wrong !== after.wrong)
+    await ctx.db.patch("days", row._id, { wrong: after.wrong, wrongBy: undefined });
   const fresh = changedRows(before, after);
   for (const part of PARTS) {
     const changed = fresh[part];

@@ -89,7 +89,7 @@ async function text(words: string, { id = crypto.randomUUID() as string, at = Da
 async function family() {
   const day = await a.t.mutation(api.days.start, { visitor: ME, midnight: MORNING - 8 * HOUR });
   const words = "Standup at 9. Lunch with Sam at 1. Pick up Leo from school at 3.";
-  await a.t.mutation(api.words.read.day, { day, visitor: ME, text: words });
+  await a.t.mutation(api.words.read.intoDay, { day, visitor: ME, text: words });
   await a.pass(1_000);
   return day;
 }
@@ -169,7 +169,7 @@ test("unlinking deletes the number at once, and the borrowed line goes back even
 
 test("a day nobody in it can save is never offered as one that works, until somebody else can help", async () => {
   const day = await a.t.mutation(api.days.start, { visitor: ME, midnight: MORNING - 8 * HOUR });
-  await a.t.mutation(api.words.read.day, {
+  await a.t.mutation(api.words.read.intoDay, {
     day,
     visitor: ME,
     text: "Standup at 9. Pick up Leo from school at 3.",

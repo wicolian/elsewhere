@@ -52,7 +52,7 @@ export function New() {
   );
 
   const start = useMutation(api.days.start);
-  const tell = useMutation(api.words.read.day);
+  const tell = useMutation(api.words.read.intoDay);
   const forget = useMutation(api.days.forget);
   const helped = useQuery(api.words.read.helped);
   const build = async () => {

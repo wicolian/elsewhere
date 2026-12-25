@@ -6,7 +6,8 @@ import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import { asked, ready } from "../site/watch";
 import type { Brought } from "./calendar";
-import { plansFrom, stateFrom } from "./fromServer";
+import { useMinute } from "./clock";
+import { at, plansFrom, stateFrom } from "./fromServer";
 import { useOwning } from "./owning";
 import { attempt, orTell, type Tell } from "./problem";
 import type { DayApp, DayState, Plan } from "./types";
@@ -33,6 +34,11 @@ export function useLiveDay({ id, meanwhile, share, restart, rephrase, brought, t
   const who = useMemo(() => ({ visitor: visitor(), ...(share ? { share } : {}) }), [share]);
   const mine = id ? { day: id, ...who } : "skip";
   const seen = useQuery(api.days.view, mine);
+  const here = useMemo(
+    () => (id ? () => convex.mutation(api.days.here, { day: id, ...who }) : null),
+    [convex, id, who],
+  );
+  const minute = useMinute(here, seen?.midnight);
   const owning = useOwning({
     day: id && seen?.owner && !seen.sample ? id : null,
     byMail: seen?.byMail ?? false,
@@ -42,8 +48,8 @@ export function useLiveDay({ id, meanwhile, share, restart, rephrase, brought, t
 
   const state = useMemo(() => {
     const isEmptyYet = seen?.reading && !seen.day.things.length;
-    return seen && id && !(meanwhile && isEmptyYet) ? stateFrom(id, seen) : meanwhile;
-  }, [seen, id, meanwhile]);
+    return seen && id && !(meanwhile && isEmptyYet) ? stateFrom(id, seen, minute) : meanwhile;
+  }, [seen, id, meanwhile, minute]);
 
   /** Do something to this day, once it is there. */
   const act = (doing: (day: { day: Id<"days"> } & typeof who) => Promise<unknown>) => {
@@ -85,7 +91,8 @@ export function useLiveDay({ id, meanwhile, share, restart, rephrase, brought, t
 
   /** The day as it is where this is asked: for real, or in the copy around it. */
   function useDayHere(): Day | undefined {
-    return useQueryHere(api.days.view, mine)?.day;
+    const day = useQueryHere(api.days.view, mine)?.day;
+    return useMemo(() => day && at(minute, day), [day, minute]);
   }
 }
 

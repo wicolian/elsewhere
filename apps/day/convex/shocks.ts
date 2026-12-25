@@ -25,7 +25,7 @@ export const sample = mutation({
     const before = await load(ctx, day);
     await save(ctx, day, before, applyShock(before, shock));
     await ctx.db.patch("days", day._id, { shocks: [...day.shocks, which] });
-    if (env.AGENT_MODEL) await ctx.scheduler.runAfter(0, internal.think.wake, {});
+    if (env.AGENT_MODEL) await ctx.scheduler.runAfter(0, internal.think.warmUp, {});
     return shock.says;
   },
 });

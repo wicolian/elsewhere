@@ -131,7 +131,7 @@ export function takeIn(before: Day, { people, things, busy, travel, shock, unsur
 }
 
 /** What the rules were sure of stays as it is. A model adds what they left out, and settles the times they had to guess. */
-export function together({ found: sure, guessed }: ReturnType<typeof byRules>, more: Found): Found {
+export function mergeReadings({ found: sure, guessed }: ReturnType<typeof byRules>, more: Found): Found {
   const isSame = (a: Found["things"][number], b: Found["things"][number]) =>
     a.key === b.key || a.title.toLowerCase() === b.title.toLowerCase();
   const isKnown = (one: Found["things"][number]) =>

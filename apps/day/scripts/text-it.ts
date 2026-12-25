@@ -42,7 +42,7 @@ const WORDS =
 async function newDay() {
   const mine = { visitor: crypto.randomUUID() };
   const day = await client.mutation(api.days.start, { ...mine, midnight: Date.now() - 8 * 3_600_000 });
-  await client.mutation(api.read.day, { day, ...mine, text: WORDS });
+  await client.mutation(api.words.read.intoDay, { day, ...mine, text: WORDS });
   return { day, ...mine };
 }
 
@@ -93,9 +93,9 @@ type Phone = ReturnType<typeof phoneOf>;
 type Mine = Awaited<ReturnType<typeof newDay>>;
 
 const pair = (mine: Mine, { platform, handle }: Phone) =>
-  client.action(api.texting.pair, { ...mine, channel: platform, number: handle });
+  client.action(api.phone.pairing.pair, { ...mine, channel: platform, number: handle });
 async function firstWords(mine: Mine) {
-  const link = await until(api.texting.link, mine, (now) => now?.state === "waiting");
+  const link = await until(api.phone.pairing.link, mine, (now) => now?.state === "waiting");
   return link?.state === "waiting" ? link.words : "";
 }
 async function linked(platform: Phone["platform"] = "whatsapp") {
@@ -122,7 +122,7 @@ async function wholeStory() {
   check("the phone hears that it is linked", (await phone.heard())[0]?.startsWith("Linked.") ?? false);
   check(
     "and so does the page",
-    (await until(api.texting.link, mine, (now) => now?.state === "linked"))?.channel === "whatsapp",
+    (await until(api.phone.pairing.link, mine, (now) => now?.state === "linked"))?.channel === "whatsapp",
   );
 
   await phone.send("Leo has a fever");
@@ -223,13 +223,13 @@ async function wholeStory() {
   await phone.send("stop");
   check("stop says goodbye", (await phone.heard())[0]?.startsWith("Unlinked") ?? false);
   await gone(phone, "after stop");
-  check("the page offers to link a phone again", (await once.query(api.texting.link, mine)) === null);
+  check("the page offers to link a phone again", (await once.query(api.phone.pairing.link, mine)) === null);
   await phone.send("Leo has a fever");
   check("whoever has stopped hears nothing more", await phone.silent());
   check(
     "nothing can be texted to the day any more",
     (await once.query(api.days.view, mine)).day.wrong !== "Leo has a fever" &&
-      !(await once.query(api.texting.link, mine)),
+      !(await once.query(api.phone.pairing.link, mine)),
   );
 }
 
@@ -341,7 +341,7 @@ async function oldNumbers() {
 
   // The day changes on the page after the days were sent.
   await wait(4_000);
-  await client.mutation(api.read.day, { ...mine, text: "Meet the landlord at 5" });
+  await client.mutation(api.words.read.intoDay, { ...mine, text: "Meet the landlord at 5" });
   await phone.send("1");
   const changed = await phone.offered();
   check(
@@ -358,7 +358,7 @@ async function oldNumbers() {
     kept.startsWith("Kept") && forwards.every((text) => !text.startsWith("Kept")) && (await phone.silent()),
     kept,
   );
-  await client.mutation(api.texting.unlink, mine);
+  await client.mutation(api.phone.pairing.unlink, mine);
   check(
     "unlinking on the page tells the phone",
     (await phone.heard())[0]?.startsWith("Unlinked on your day") ?? false,
@@ -374,7 +374,7 @@ async function codes() {
   const words = await firstWords(other);
   await phone.send(words);
   check("the same phone moves to another day", (await phone.heard())[0]?.startsWith("Linked.") ?? false);
-  check("and lets go of the first", (await once.query(api.texting.link, mine)) === null);
+  check("and lets go of the first", (await once.query(api.phone.pairing.link, mine)) === null);
   check("on the line it had", photon.loans.filter((loan) => loan.handle === phone.handle).length === 1);
   await pair(mine, thief);
   await thief.send(words);
@@ -383,7 +383,7 @@ async function codes() {
   await thief.heard();
   check(
     "whoever only typed the number has linked nothing",
-    (await once.query(api.texting.link, mine))?.state === "waiting",
+    (await once.query(api.phone.pairing.link, mine))?.state === "waiting",
   );
   check(
     "a number without its country is refused",
@@ -397,9 +397,9 @@ async function codes() {
   );
   check(
     "or see that there is one",
-    (await refused(once.query(api.texting.link, { ...other, visitor: crypto.randomUUID() }))).startsWith(
-      "There is no day here",
-    ),
+    (
+      await refused(once.query(api.phone.pairing.link, { ...other, visitor: crypto.randomUUID() }))
+    ).startsWith("There is no day here"),
   );
   for (const one of [mine, other]) await client.mutation(api.days.forget, one);
   await gone(phone, "after both days are deleted");
@@ -423,7 +423,7 @@ async function allTaken() {
     (await refused(pair(mine, phoneOf("imessage")))) ===
       "Every number we have on iMessage is taken right now. Try again in an hour.",
   );
-  check("and nothing stays behind", (await once.query(api.texting.link, mine)) === null);
+  check("and nothing stays behind", (await once.query(api.phone.pairing.link, mine)) === null);
   photon.loans.splice(before, 25);
   await client.mutation(api.days.forget, mine);
 }

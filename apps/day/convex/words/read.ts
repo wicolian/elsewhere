@@ -12,8 +12,8 @@ import { env, internalMutation, internalQuery, mutation, query } from "../_gener
 import { tellDay } from "../brief";
 import { openAsk, stopAsk } from "../desk";
 import { atMostForAll, limiter, READ_MS, SPEND_PER_READING } from "../limits";
-import { wake } from "../phone/phones";
-import { byRules, hear, takeIn, together } from "./check";
+import { tellPhone } from "../phone/phones";
+import { byRules, hear, takeIn, mergeReadings } from "./check";
 import type { Found } from "./check";
 import { load, save } from "../rows";
 import { found } from "../schema";
@@ -24,7 +24,7 @@ type What = Doc<"readings">["what"];
 /** Whether a model helps out where the rules understand nothing. Without one there is no point in sending such words. */
 export const helped = query({ args: {}, returns: v.boolean(), handler: async () => !!env.AGENT_MODEL });
 
-export const day = mutation({
+export const intoDay = mutation({
   args: { day: v.id("days"), ...key, text: v.string() },
   returns: v.null(),
   handler: (ctx, { day: id, text, ...who }) => listen(ctx, id, who, text, "day"),
@@ -63,7 +63,7 @@ export async function listen(
     !env.AGENT_MODEL ||
     !(await limiter.limit(ctx, "modelSpend", { count: SPEND_PER_READING })).ok
   ) {
-    await finish(ctx, reading, null);
+    await finishReading(ctx, reading, null);
     return null;
   }
   // The words stay in their row. An argument of a scheduled function would be kept for days.
@@ -89,16 +89,16 @@ export const brief = internalQuery({
 /** The model has read it, or has not in time. Whichever comes first counts. */
 export const done = internalMutation({
   args: { reading: v.id("readings"), more: v.union(found, v.null()) },
-  handler: (ctx, { reading, more }) => finish(ctx, reading, more),
+  handler: (ctx, { reading, more }) => finishReading(ctx, reading, more),
 });
 
-async function finish(ctx: MutationCtx, id: Id<"readings">, more: Found | null) {
+async function finishReading(ctx: MutationCtx, id: Id<"readings">, more: Found | null) {
   const reading = await ctx.db.get("readings", id);
   const row = reading && (await ctx.db.get("days", reading.day));
   if (!row || reading.text === null) return;
   const before = await load(ctx, row),
     sure = byRulesOf(before, reading.text);
-  const { day, unsure, changed } = takeIn(before, more ? together(sure, more) : sure.found);
+  const { day, unsure, changed } = takeIn(before, more ? mergeReadings(sure, more) : sure.found);
   await save(ctx, row, before, day);
   if (!changed && !unsure.length)
     unsure.push(
@@ -108,5 +108,5 @@ async function finish(ctx: MutationCtx, id: Id<"readings">, more: Found | null) 
     );
   if (unsure.length) await ctx.db.patch("readings", id, { text: null, unsure });
   else await ctx.db.delete("readings", id);
-  await wake(ctx, row._id, "reading");
+  await tellPhone(ctx, row._id, "reading");
 }

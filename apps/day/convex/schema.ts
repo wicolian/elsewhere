@@ -120,6 +120,8 @@ export default defineSchema({
     travel: v.number(),
     /** The last thing that went wrong, in a sentence, and which of a sample's troubles have happened. */
     wrong: maybe,
+    /** The letter somebody said no to, while that is the last thing that went wrong. */
+    wrongBy: v.optional(v.id("letters")),
     shocks: v.array(v.string()),
     /** Whether the letters of a kept plan leave by themselves, through the owner's own mail. */
     byMail: v.optional(v.boolean()),

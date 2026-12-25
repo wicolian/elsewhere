@@ -1,0 +1,242 @@
+// Bad news about things: another hour, longer, not ready, called off. And about the ways between them.
+import { isAhead } from "../problems.ts";
+import { HOME } from "../types.ts";
+import type { Minute, Thing } from "../types.ts";
+import { agree, clock, nameThing, upper } from "../words.ts";
+import { BRINGS, MIDNIGHT, NOON, RIDE_MINUTES } from "./clause.ts";
+import type { Clause } from "./clause.ts";
+import { ANOTHER_DAY, IN_REPAIR, MISSED, SCHOOL, SOONER_LATER } from "./sounds.ts";
+import type { Clock } from "./times.ts";
+import { whichRides } from "./which-ride.ts";
+import { careFor, late } from "./wrong-people.ts";
+
+/** What goes for everybody, or for nobody. */
+const SERVICES: readonly { said: RegExp; title: RegExp; place: Thing["place"] | null }[] = [
+  { said: /\b(?:trains?|rail\w*)\b/, title: /\b(?:trains?|rail)\b/i, place: "station" },
+  { said: /\b(?:bus|buses|coach|coaches)\b/, title: /\b(?:bus|coach)\b/i, place: null },
+  {
+    said: /\b(?:tubes?|metro|underground|subway)\b/,
+    title: /\b(?:tube|metro|underground|subway)\b/i,
+    place: null,
+  },
+  { said: /\btrams?\b/, title: /\btram\b/i, place: null },
+  { said: /\b(?:ferry|ferries|boats?)\b/, title: /\b(?:ferry|boat)\b/i, place: null },
+  { said: /\b(?:flights?|planes?|air|airports?)\b/, title: /\b(?:flight|plane|fly)\b/i, place: "airport" },
+];
+const VISITOR = /\b(?:engineer|plumber|electrician|man|guy|delivery|repair|handyman|builder|van)\b/i;
+/** "I'm on 2 to 10 instead" */
+const ON_DUTY = /\bi(?:'m| am| start| work|'m working| have to start) (?:now )?(?:on|in|at|\d)/;
+const TWO_HOURS = 2 * 60;
+const IS_SENTENCE = /(?:'s|'re|\b(?:is|are|will|got|has|have|starts?|begins?|moved|changed))\b/;
+
+/** "An hour earlier", "delayed by 40 minutes". Without a thing it is you who runs late. */
+export function shift(c: Clause): boolean {
+  const minutes = c.length(),
+    isYou = /^\s*(?:(?:and|but|so|now|because) )*(?:i|i'm|i've|we|running)\b/.test(c.low),
+    thing = c.about ?? c.thing(undefined, { people: !isYou });
+  if (!minutes || !thing) return false;
+  const by = /earl|soon|forward/.test(SOONER_LATER.exec(c.low)!.groups!.way!) ? -minutes : minutes;
+  c.reschedule(thing, thing.start + by, thing.end + by);
+  // Until the carer is there, it is you who can't leave.
+  if (by > 0 && thing.doer !== "you" && thing.where === HOME && isAhead(c.day, thing))
+    c.block(c.people.you, thing.start, thing.start + by, HOME);
+  return true;
+}
+
+export function hasNewTime(c: Clause, thing: Thing): boolean {
+  newTime(c);
+  // "Actually gym at 7" is no sentence to put into a letter.
+  if (!IS_SENTENCE.test(c.low))
+    c.why = `${upper(nameThing(thing))} ${agree(thing, "is")} at ${clock(c.shock.move.at(-1)!.start)} now.`;
+  return true;
+}
+
+export function newTime(c: Clause): boolean {
+  const to = c.times.at(-1)!;
+  const isSchool = SCHOOL.test(c.low) && /\b(?:finish|clos|let|end)/.test(c.low);
+  const thing =
+    c.about ??
+    (isSchool
+      ? c.day.things.find(
+          (t) =>
+            t.place === "school" &&
+            !BRINGS.test(t.title) &&
+            t.with.some((p) => c.people.all.some((x) => x.key === p && x.role === "child")),
+        )
+      : c.thing(c.called ?? (c.times.length > 1 ? c.times[0]!.start.minute : null), {
+          people: true,
+        })) ??
+    (ON_DUTY.test(c.low) ? c.jobs()[0] : undefined);
+  if (!thing) return false;
+  const start = c.nearest(to, thing);
+  const long = thing.end - thing.start,
+    isWindow = thing.where === HOME && thing.with.length < 2 && long > TWO_HOURS && VISITOR.test(thing.title);
+  // "Between 8 and 12" was when he could come. He does not stay for four hours.
+  const end = to.end ? firstAfter(start, to.end) : start + (isWindow ? TWO_HOURS : long);
+  return c.reschedule(thing, start, end);
+}
+
+export function runsOver(c: Clause): boolean {
+  const thing = c.thing()!,
+    until = c.times.at(-1);
+  const end = c.length() ? thing.end + c.length()! : until ? c.settled(until, thing.end) : thing.end + 30;
+  return c.reschedule(thing, thing.start, end);
+}
+
+/** "The call is going to be two hours" */
+export function lasts(c: Clause): boolean {
+  const thing = c.thing(null),
+    minutes = c.length();
+  if (!thing || !minutes) return false;
+  return c.reschedule(thing, thing.start, thing.start + minutes);
+}
+
+/** Still in the waiting room. */
+export function notStarted(c: Clause): boolean {
+  const thing = c.about ?? c.thing(null),
+    minutes = c.length() ?? 30;
+  if (!thing) return false;
+  if (!c.length())
+    c.guess(`You did not say how late ${nameThing(thing)} ${agree(thing, "is")}. I took half an hour.`);
+  const start = Math.max(thing.start, c.now) + minutes;
+  return c.reschedule(thing, start, start + thing.end - thing.start);
+}
+
+/** "The keys won't be ready until 3" is a new time for the keys. "Not until tomorrow" is none at all. */
+export function notReady(c: Clause): boolean {
+  const thing =
+    c.thing(null) ??
+    (IN_REPAIR.test(c.low)
+      ? c.day.things.find(
+          (t) =>
+            t.state === "on" &&
+            isAhead(c.day, t) &&
+            /^(?:pick up|collect|get|fetch) .*\b(?:car|van|bike)\b/i.test(t.title),
+        )
+      : undefined);
+  if (IN_REPAIR.test(c.low)) {
+    // Nobody brings anything else there.
+    c.why = c.why.replace(/^It(?:'s| is)\b/, "Your car is");
+    slower(c);
+  }
+  if (thing && ANOTHER_DAY.test(c.low)) return c.stuck(thing);
+  if (thing && c.times.length) return newTime(c);
+  return IN_REPAIR.test(c.low);
+}
+
+/** Nobody leaves before the plumber has been, and he comes when he comes. */
+export function waitsFor(c: Clause): boolean {
+  const thing = c.thing(null);
+  if (!thing) return false;
+  if (c.times.length) newTime(c);
+  return c.block(
+    c.people.you,
+    c.now,
+    c.shock.move.find((m) => m.thing === thing.key)?.end ?? thing.end,
+    HOME,
+  );
+}
+
+/** The bus is gone. If it is not in the day, you are only late. */
+export function missed(c: Clause): boolean {
+  const what = MISSED.exec(c.low)!.groups!.what!;
+  const thing = c.day.things.find(
+    (t) => t.state === "on" && isAhead(c.day, t) && t.title.toLowerCase().includes(what),
+  );
+  if (thing) return c.stuck(thing);
+  return /^(?:bus|train|tram|tube|metro|ferry|alarm)$/.test(what) && late(c);
+}
+
+/** The train they had in their day is off. A bus nobody spoke of only makes you late. */
+export function neverCame(c: Clause): boolean {
+  const thing = c.thing(null, { onlyByName: true });
+  return thing ? c.stuck(thing) : late(c);
+}
+
+export function isOff(c: Clause): boolean {
+  const child = c.child();
+  if (SCHOOL.test(c.low) && child && !/\b(?:play|concert|trip|run|club)\b/.test(c.low))
+    return careFor(c, child, c.now);
+  const thing = c.thing() ?? c.taught();
+  if (thing) return c.stuck(thing);
+  const who = c.named();
+  return who !== null && who.role === "adult" && c.block(who, c.now, MIDNIGHT, null);
+}
+
+/** Your shift starts when your boss says so. It ends when it did. */
+export function calledIn(c: Clause): boolean {
+  const job = c.jobs()[0],
+    to = c.times.at(-1)!;
+  if (!job) return false;
+  const start = c.nearest(to, job);
+  return c.reschedule(job, start, job.end > start ? job.end : start + job.end - job.start);
+}
+
+export function stayOn(c: Clause): boolean {
+  const jobs = c.jobs(),
+    first = c.thing(null) ?? jobs[0];
+  // A working day with lunch in it is in two parts, and it is the last one that gets longer.
+  const job = first && (jobs.filter((t) => t.title === first.title).at(-1) ?? first),
+    until = c.times.at(-1),
+    more = c.length();
+  if (!job || (!until && !more)) return false;
+  const said = until ? c.settled(until, job.end) : job.end + more!;
+  // "Working till 10", in a shift that ends at two, is ten in the evening.
+  const end = said <= job.end && until && !until.start.sure && said + NOON <= MIDNIGHT ? said + NOON : said;
+  if (end <= job.end) return false;
+  return c.reschedule(job, job.start, end);
+}
+
+export function slower(c: Clause): boolean {
+  const low = c.low,
+    length = c.length(),
+    travel = Math.max(c.day.travel, RIDE_MINUTES);
+  const ride = length
+    ? length
+    : /\bthree times|triple\b/.test(low)
+      ? travel * 3
+      : /\btwice|double|traffic|slow|mess|chaos\b/.test(low)
+        ? travel * 2
+        : Math.max(travel * 2.5, travel + 30);
+  c.shock.travel = Math.max(c.shock.travel ?? 0, Math.ceil(ride / 5) * 5);
+  // A strike does not only slow you down. The train itself is off.
+  if (!/\b(?:slow|mess|chaos|delays?|delayed)\b/.test(low)) allOff(c);
+  return true;
+}
+
+/** The train is cancelled, and the next one gets you there at ten. Until then you are nowhere. */
+export function nowhereUntil(c: Clause): true {
+  allOff(c);
+  return c.block(c.people.you, c.now, c.settled(c.times.at(-1)!, c.now, undefined, 5), null);
+}
+
+/** "No trains today", "the airport is closed": every one of them is off, and the ways in town take longer. */
+export function noService(c: Clause): boolean {
+  return c.times.length > 0 || /\b(?:flights?|planes?|air|airports?|ferry|ferries|boats?)\b/.test(c.low)
+    ? allOff(c)
+    : slower(c);
+}
+
+function allOff(c: Clause): boolean {
+  const off = SERVICES.filter(({ said }) => said.test(c.low)),
+    isBy = (t: Thing) => SERVICES.find(({ title }) => title.test(t.title));
+  // "Trip to Leeds" from the station is by train, when nothing else is said.
+  const all = c.day.things.filter(
+    (t) =>
+      t.state === "on" &&
+      isAhead(c.day, t) &&
+      off.some((service) => (isBy(t) ? isBy(t) === service : service.place === t.place)),
+  );
+  // "No trains after 4" leaves the one in the morning alone.
+  const [time] = c.times,
+    from = time && c.settled(time, c.now),
+    isOff = (t: Thing) =>
+      from === undefined ||
+      (time!.role === "until" || time!.role === "by" ? t.start < from : t.start >= from);
+  for (const t of whichRides(c.low, all.filter(isOff), from)) c.stuck(t);
+  return all.some(isOff);
+}
+
+/** "12 to 8" is over at eight in the evening. */
+const firstAfter = (start: Minute, { minute, sure }: Clock): Minute =>
+  [minute, minute + NOON, minute + MIDNIGHT].find((m) => m > start && !(sure && m === minute + NOON))!;

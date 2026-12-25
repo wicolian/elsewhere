@@ -11,7 +11,7 @@ import type { App } from "./test.setup";
 vi.mock("./think", async () => {
   const { internalActionGeneric } = await import("convex/server");
   const silence = internalActionGeneric({ handler: async () => {} });
-  return { work: silence, wake: silence };
+  return { work: silence, warmUp: silence };
 });
 
 /** No model has been recorded yet, so here is one that was. It does what works for one agent, and too little for another. */

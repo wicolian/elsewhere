@@ -1,0 +1,51 @@
+import type { Kind } from "../kinds.ts";
+import type { Clock, Time } from "./times.ts";
+
+const NOON = 12 * 60;
+export type PartOfDay = "morning" | "afternoon" | "evening";
+const PARTS: Record<PartOfDay, [number, number]> = { morning: [4 * 60, NOON], afternoon: [NOON, 18 * 60], evening: [17 * 60, 24 * 60] };
+/** When people do things we know nothing about. */
+const ANY_HOURS: [number, number] = [7.5 * 60, 21.5 * 60];
+
+export type Timed = { time: Time; kind: Kind | null; part: PartOfDay | null; minutes: number };
+export type Settled = { start: number; end: number | null; /** The other time it could just as well be. */ other: number | null };
+
+/** "3" is 3 am or 3 pm. */
+const candidates = ({ minute, sure }: Clock): number[] => (sure || minute < 60 || minute >= NOON ? [minute] : [minute, minute + NOON]);
+/** The end is the first one after the start: "from 9 to 5", "10 to 1", "8 to 2 at night". */
+const endAfter = (start: number, end: Clock) => [end.minute, end.minute + NOON, end.minute + 2 * NOON].find((m) => m > start && (!end.sure || m === end.minute || m === end.minute + 2 * NOON)) ?? null;
+
+/**
+ * Morning or evening? Three hints: the hours in which people do such a thing, the order it was said in, and what is over already.
+ * All things are settled together, because "11, 1, 3, 7" only makes sense as a row.
+ */
+export function settle(items: readonly Timed[], now: number): Settled[] {
+  const choices = items.map((item) => candidates(item.time.start));
+  const alone = (i: number, at: number) => {
+    const { time, kind, part, minutes } = items[i]!;
+    const start = time.role === "until" || time.role === "by" ? at - minutes : at;
+    const [from, to] = kind?.hours ?? ANY_HOURS;
+    let cost = Math.max(0, from - start, start - to) / 60;
+    if (part && (at < PARTS[part][0] || at > PARTS[part][1])) cost += 10;
+    if ((time.end ? (endAfter(at, time.end) ?? at) : at + (time.role === "at" ? minutes : 0)) <= now) cost += 2;
+    return cost;
+  };
+  const after = (before: number, at: number) => (at < before ? 1.5 : 0);
+
+  // The cheapest row of times, found one thing at a time.
+  let rows = [{ cost: 0, picks: [] as number[] }];
+  for (const [i, options] of choices.entries()) {
+    rows = options.map((at) => {
+      const ways = rows.map((row) => ({ cost: row.cost + alone(i, at) + (i ? after(row.picks[i - 1]!, at) : 0), picks: [...row.picks, at] }));
+      return ways.reduce((a, b) => (b.cost < a.cost ? b : a));
+    });
+  }
+  const { picks } = rows.reduce((a, b) => (b.cost < a.cost ? b : a), { cost: Infinity, picks: [] as number[] });
+
+  return items.map(({ time }, i) => {
+    const at = picks[i]!;
+    const cost = (m: number) => alone(i, m) + (i ? after(picks[i - 1]!, m) : 0) + (i + 1 < picks.length ? after(m, picks[i + 1]!) : 0);
+    const other = choices[i]!.find((m) => m !== at && cost(m) - cost(at) < 1) ?? null;
+    return { start: at, end: time.end && endAfter(at, time.end), other };
+  });
+}

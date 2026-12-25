@@ -12,7 +12,7 @@ const overlap = (a: { start: Minute; end: Minute }, b: { start: Minute; end: Min
 
 /** Two things one person can do at once: one of them only needs you there, and the other is there too, or online. */
 export const fitTogether = (a: Thing, b: Thing) => (a.light || b.light) && (online(a) || online(b) || samePlace(a, b));
-export const travelBetween = (day: Day, a: Thing, b: Thing) => (online(a) || online(b) || samePlace(a, b) ? 0 : day.travel);
+export const travelBetween = (day: Pick<Day, "travel">, a: Thing, b: Thing) => (online(a) || online(b) || samePlace(a, b) ? 0 : day.travel);
 /** Can the person do the thing while the block lasts? */
 export const fitsBlock = (thing: Thing, block: Block) => block.where !== null && (online(thing) || same(thing.where, block.where));
 export const inThing = (thing: Thing, who: string) => thing.doer === who || thing.with.includes(who);

@@ -1,3 +1,4 @@
+import { literal } from "./literal.ts";
 import { KIND_WORDS } from "./kinds.ts";
 import { HOME } from "./types.ts";
 import type { Day, Minute, Person, Thing } from "./types.ts";
@@ -101,7 +102,7 @@ export function atThing(day: Day, thing: Thing, who: string): string {
 
 /** "Lunch with Dad" is just "Lunch" when you say it to Dad. */
 export const without = (title: string, name: string) =>
-  title.replace(new RegExp(`\\s+(with|for)\\s+${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, "i"), "");
+  title.replace(new RegExp(`\\s+(with|for)\\s+${literal(name)}$`, "i"), "");
 
 /** "You woke up sick" becomes "I woke up sick", for a letter that you sign. */
 export const toMe = (text: string) =>

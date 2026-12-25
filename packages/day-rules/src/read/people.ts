@@ -1,0 +1,96 @@
+import { KIND_WORDS } from "../kinds.ts";
+import type { Day, Person } from "../types.ts";
+import { upper } from "../words.ts";
+import { flat } from "./text.ts";
+
+/** People who go by what they are to you. Some of them you call that to their face: "Hi Mum". */
+const CALLED = /^(?:mum|mom|mummy|mommy|dad|daddy|grandma|granny|gran|nan|nana|grandpa|grandad|granddad)$/;
+const FAMILY = /^(?:mother|father|wife|husband|partner|girlfriend|boyfriend|fiance|fiancee|brother|sister|aunt|uncle|cousin|nanny|babysitter|sitter|childminder|flatmate|roommate|housemate|friend|mate|neighbour|neighbor)$/;
+const CHILD = /^(?:kids?|children|child|son|daughter|baby|toddler|twins|little one|boys?|girls?)$/;
+const COLLEAGUE = /^(?:boss|manager|colleague|coworker|co-worker|assistant|intern|co-founder|cofounder)$/;
+const BUSINESS = /^(?:client|customer|accountant|lawyer|landlord|agent|bank|investors?|agency|plumber|electrician|cleaner|tutor|coach|council)$/;
+/** Never the name of a person, wherever they stand. */
+const NO_NAME = new Set(("i you he she it we they me him her us them a an the my our your his their this that these those some any all both each every no not just also so then and or but if as at by for from in into near of off on out over to up with " +
+  "is am are was were be been do does did have has had got get go going will would can could should may might must need want " +
+  "monday tuesday wednesday thursday friday saturday sunday january february march april june july august september october november december " +
+  "today tomorrow tonight morning afternoon evening night noon midnight day week early late later soon now again there here home one two three four five six seven eight nine ten eleven twelve " +
+  "am pm team group guys lads friends family people everyone everybody someone somebody nobody new old whole big small quick long " +
+  "milk bread food suit dress cake flowers keys car bike order tickets medicine meds pills shoes clothes laundry present gift takeaway passport wine beer eggs post mail furniture bins dog cat work " +
+  "berlin london paris york tokyo delhi mumbai dubai singapore madrid lisbon rome sydney google zoom teams slack").split(" "));
+
+const NAME = "[A-Za-zÀ-ÖØ-öø-ÿ][A-Za-zÀ-ÖØ-öø-ÿ'-]*";
+const WITH = new RegExp(`\\b(?:with|w/|and|for)\\s+((?:(?:my|our|the|old|new)\\s+)*${NAME})`, "g");
+/** Whoever a verb is about: "pick up Leo", "meeting Lena", "call mum". */
+export const FETCH = "pick(?:ing)? up|pick(?:ing)?|collect(?:ing)?|fetch(?:ing)?|drop(?:ping)?(?: off)?|get(?:ting)?|bring(?:ing)?|tak(?:e|ing)|walk(?:ing)?";
+const VERB = new RegExp(`\\b(?:${FETCH}|meet(?:ing)?|call|ring|phone|facetime|see|visit)\\s+((?:(?:my|our|the)\\s+)*${NAME})`, "g");
+const OWNER = new RegExp(`(?<!at )\\b(${NAME})'s?\\s+(?!evening|meeting|play)`, "g");
+const BRACKETS = new RegExp(`\\((${NAME})\\)`, "g");
+
+/** Collects the people of a day. Whoever is in it already is found again, also as "my dad". */
+export class People {
+  readonly all: Person[];
+  /** In a text without capitals, "with raj" has to be enough. */
+  readonly #lowerCase: boolean;
+
+  constructor(day: Day | undefined, text: string) {
+    this.all = day ? [...day.people] : [{ key: "you", name: "You", role: "you", side: "home", ink: 0 }];
+    this.#lowerCase = !new RegExp(`[a-z,] [A-Z][a-z]`).test(text);
+  }
+
+  /** The person these words name, if they name one. A new person is added. */
+  find(said: string, given: { side?: Person["side"]; child?: boolean } = {}): Person | null {
+    const words = said.trim().split(/\s+/), own = /^(?:my|our|the)$/i.test(words[0]!);
+    const word = words[words.length - 1]!.replace(/'s?$/, ""), low = flat(word);
+    if (/^(?:me|i|myself|i'm|i'll|i've)$/.test(low)) return this.all.find((p) => p.role === "you") ?? null;
+    if (NO_NAME.has(low) || low.length < 2) return null;
+
+    const known = this.all.find((p) => [low, `your ${low}`, `the ${low}`].includes(p.name.toLowerCase()));
+    if (known) {
+      if (given.child && known.role === "adult" && !CALLED.test(low) && !FAMILY.test(low)) return this.#change(known, { role: "child", side: "home" });
+      return known;
+    }
+    if (CALLED.test(low)) return this.#add(upper(low), "adult", "home");
+    if (FAMILY.test(low) && own) return this.#add(`Your ${low}`, "adult", "home");
+    if (FAMILY.test(low) && /sitter|nanny|childminder/.test(low)) return this.#add(`The ${low}`, "adult", "home");
+    // "The girls" are your friends as often as your daughters. "My girls" are not.
+    if (CHILD.test(low)) return /^(?:boys?|girls?)$/.test(low) && !/^(?:my|our)$/i.test(words[0]!) ? null : this.#add(/^(?:kid|son|daughter|boy|girl)$/.test(low) ? `Your ${low}` : `The ${low}`, "child", "home");
+    if (COLLEAGUE.test(low)) return this.#add(`Your ${low}`, "adult", "work");
+    if (BUSINESS.test(low)) return this.#add(`The ${low}`, "desk", "work");
+    const isName = /^[A-ZÀ-ÖØ-Þ]/.test(word) ? !KIND_WORDS.has(low) : this.#lowerCase && !own && !KIND_WORDS.has(low);
+    return isName ? this.#add(upper(word), given.child ? "child" : "adult", given.side ?? "home") : null;
+  }
+
+  /** A business you have an appointment with, so there is somebody to write to. */
+  desk(name: string, side: Person["side"]): Person {
+    return this.all.find((p) => p.name === name) ?? this.#add(name, "desk", side);
+  }
+
+  /** Everybody named in a stretch of text: "with Jo and Ben", "pick up Leo", "Eli's football". */
+  in(said: string, side: Person["side"]): Person[] {
+    const found = new Set<Person>();
+    let open = false;
+    const spots = [WITH, VERB, OWNER, BRACKETS].flatMap((pattern) => [...said.matchAll(pattern)].map((m) => ({ at: m.index, name: m[1]!, and: /^and\b/i.test(m[0]) })));
+    for (const spot of spots.sort((a, b) => a.at - b.at)) {
+      // "And" only goes on with a list of names. "Lunch and Berlin" is not one.
+      if (spot.and && !open) continue;
+      const person = this.find(spot.name, { side });
+      if (person && person.role !== "you") found.add(person);
+      open = person !== null;
+    }
+    return [...found];
+  }
+
+  #add(name: string, role: Person["role"], side: Person["side"]): Person {
+    const base = name.toLowerCase().replace(/^(?:your|the) /, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "person";
+    let key = base;
+    for (let n = 2; this.all.some((p) => p.key === key); n++) key = `${base}-${n}`;
+    const person: Person = { key, name, role, side, ink: ((this.all.length - 1) % 7) + 1 };
+    this.all.push(person);
+    return person;
+  }
+  #change(person: Person, given: Partial<Person>): Person {
+    const now = { ...person, ...given };
+    this.all[this.all.indexOf(person)] = now;
+    return now;
+  }
+}

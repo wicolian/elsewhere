@@ -15,3 +15,5 @@ export { TEMPERS } from "./tempers.ts";
 export type { Temper, TemperKey } from "./tempers.ts";
 export { plan } from "./plan/plan.ts";
 export type { Plan, Pull } from "./plan/pulls.ts";
+export { read } from "./read/read.ts";
+export type { Guessed, Reading } from "./read/read.ts";

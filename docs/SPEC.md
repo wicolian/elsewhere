@@ -236,8 +236,12 @@ measure(before, after): { problems; kept; moved; dropped; later; handed; asks: s
 TEMPERS: 8 of { key, name, says, brief /* for the model */, weigh(measure): number /* lower is better */ }
 plan(day, temper.key): { pulls: { name; args }[]; day: Day }    // the rule planner: no model. Deterministic. Always ends with
 //   problems(day) = [] when any plan can, and eight tempers give clearly different days
-read(text, { minute, day? }): { people; things; shock: Shock | null; unsure: string[] }   // the rule reader for "9 standup, 11 dentist, pick up Leo at 3"
+read(text, { minute, day? }): Reading   // the rule reader for "9 standup, 11 dentist, pick up Leo at 3". Never throws, about 0.2 ms
 //   day: the day it is said about, so "the 11 moved to 3" finds its thing
+Reading { day: Day;                     // the day with everything new in it. What went wrong is not in it yet: applyShock(day, shock)
+  shock: Shock | null;
+  pieces: { from; to; thing: key | null; guessed: ("half" | "start" | "end")[] }[];   // which text became which thing. null: it says what went wrong
+  unsure: { from; to; kind: "left out" | "guessed"; says }[] }                          // what it did not take, or took one way of two
 SAMPLES: { key, name, says, day, shocks: (Shock & { key })[] }[]   // ready to use with no model. The first is the front page
 ```
 
@@ -260,7 +264,7 @@ every world. A sample day sets it so that it is 8:41 when you arrive.
 
 | Function | Kind | What |
 |---|---|---|
-| `days.start({ visitor, sample?, midnight? })` | mutation | a fresh day. Returns its id. `midnight` may be up to a day ahead: the minute is then below zero, and letters say which day they mean |
+| `days.start({ visitor, sample?, midnight? })` | mutation | a fresh day. Returns its id. `midnight` may be up to a week ahead: the minute is then below zero, and letters say which day they mean |
 | `days.view({ day, visitor?, share? })` | query (world-aware) | the `Day` plus `now`, `midnight`, `sample`, `owner`, `shared`, `troubles`, the letters, `reading` (somebody's words are being read) and `unsure` (what could not be made out). Only the owner gets a letter's `token`, and its `reach` (`{ phone, email }` or null) when they keep somebody of that name |
 | `days.here`, `days.forget`, `days.share({ ..., on? })` | mutation | presence (returns the server's time), delete now, make or take back a link (returns it, or null) |
 | `read.day({ day, visitor, text })` | mutation | the model turns words into people and things. Without a model the rule reader does. Both go through the same checks |

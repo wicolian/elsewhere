@@ -1,3 +1,4 @@
+import { literal } from "./literal.ts";
 import type { Firm, PlaceKind } from "./types.ts";
 
 /** What everybody knows about a thing from its name alone: where it is, how long it takes, when people do it. */
@@ -26,6 +27,7 @@ const TICKET: Firm[] = ["time", "who", "place"];
 export const KINDS: readonly Kind[] = [
   kind("school run, nursery run, drop off, school drop off, school pickup, school pick up", "school", 15, 7, 18, { weight: 2, firm: CARE }),
   kind("look after, babysit, watch the kids, mind the kids", "home", 180, 7, 20, { weight: 2, firm: CARE, light: true }),
+  kind("health visitor, nurse visit, home visit", "home", 45, 8, 18, { firm: ["place"] }),
   kind("plumber, electrician, delivery, gas man, engineer visit, handyman, wait for", "home", 120, 8, 18, { firm: ["place"], light: true }),
   kind("flight, plane, fly", "airport", 180, 5, 22, { weight: 3, firm: TICKET }),
   kind("train, coach to, ferry", "station", 120, 5, 22, { weight: 2, firm: TICKET }),
@@ -45,28 +47,32 @@ export const KINDS: readonly Kind[] = [
   kind("brunch", "food", 90, 10, 13, { firm: ["who"] }),
   kind("lunch", "food", 60, 11.5, 14.5, { firm: ["who"] }),
   kind("dinner, supper, anniversary", "food", 120, 17.5, 20, { weight: 2, firm: ["who"] }),
+  kind("pizza, sushi, curry, burgers, meal, restaurant", "food", 90, 11.5, 20.5, { firm: ["who"] }),
+  kind("date, date night", "food", 120, 17, 21, { firm: ["who"] }),
   kind("swimming, swim, aqua", "pool", 60, 6, 20, { firm: ["place"] }),
   kind("movie, film, cinema, concert, gig, theatre, theater, show, opera, match", "stage", 150, 13, 21, { firm: ["time", "place"] }),
   kind("rehearsal, band practice, choir", "stage", 90, 10, 21, { firm: ["who", "place"] }),
   kind("football, soccer, tennis, cricket, basketball, climbing, ballet, dance, karate, judo, gymnastics, padel, badminton", "gym", 60, 7, 21, { firm: ["place"] }),
   kind("gym, yoga, pilates, spin, workout, crossfit, training, practice", "gym", 60, 6, 21, { firm: ["who"], routine: true }),
-  kind("party, birthday", "party", 120, 11, 21, { weight: 2, firm: ["who"] }),
+  kind("party, birthday, reception", "party", 120, 11, 21, { weight: 2, firm: ["who"] }),
   kind("church, mass, mosque, prayers, temple, synagogue", "worship", 60, 7, 20, { firm: ["time", "who", "place"] }),
   kind("shift", "work", 480, 6, 22, { weight: 2, firm: ["time", "place"], routine: true }),
   kind("lecture, seminar, class, lab, tutorial, lesson, tutoring", "school", 60, 8, 20, { firm: ["time"], routine: true }),
+  kind("teaching, teach", "school", 360, 7, 20, { weight: 2, firm: ["time", "place"] }),
+  kind("study, studying, revision, revise, study group, essay", "school", 90, 8, 22),
   kind("coffee, tea, cafe", "cafe", 45, 8, 18, { firm: ["who"] }),
   kind("drinks, pub, bar, beers", "party", 120, 16, 22, { firm: ["who"] }),
   kind("groceries, grocery, shopping, supermarket, shop, pharmacy, chemist, post office, bank, parcel, package, errands, prescription, buy, dry cleaning", "shop", 30, 8, 21),
   kind("picnic, playground, park, playdate, walk, run, jog, bike ride", "park", 60, 6, 20, { routine: true }),
   kind("hotel, check in, check-in", "hotel", 20, 11, 23, { firm: ["place"] }),
   kind("call, zoom, phone, facetime, webinar, video call, ring", "online", 30, 8, 21),
-  kind("meeting, meet, review, 1:1, one on one, one to one, demo, workshop, client, sync, retro, planning, all hands, catch up, catch-up, office, brainstorm, offsite, report, deadline", "work", 45, 8, 18),
+  kind("meeting, meet, review, 1:1, one on one, one to one, demo, workshop, client, sync, retro, planning, all hands, kick off, kick-off, kickoff, catch up, catch-up, office, brainstorm, offsite, report, deadline, marking, grading, training day", "work", 45, 8, 18),
+  kind("emails, email, admin, paperwork, invoices, inbox", "work", 30, 7, 21, { routine: true }),
   kind("viewing, house viewing, flat viewing", "other", 30, 9, 19, { weight: 2, firm: ["place"] }),
-  kind("homework, laundry, clean, cleaning, cook, cooking, bake, nap, bath, bedtime, pack, packing, tidy, garden", "home", 45, 7, 21),
+  kind("homework, laundry, clean, cleaning, cook, cooking, bake, nap, bath, bedtime, bed, pack, packing, tidy, garden", "home", 45, 7, 21),
 ];
 
-const escape = (word: string) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const MATCHERS = KINDS.map((k) => ({ kind: k, match: new RegExp(`(^|[^a-z0-9])(${k.words.map(escape).join("|")})s?(?![a-z0-9])`, "i") }));
+const MATCHERS = KINDS.map((k) => ({ kind: k, match: new RegExp(`(^|[^a-z0-9])(${k.words.map(literal).join("|")})s?(?![a-z0-9])`, "i") }));
 
 const known = new Map<string, Kind | null>();
 export function kindOf(title: string): Kind | null {

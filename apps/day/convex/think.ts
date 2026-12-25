@@ -32,11 +32,15 @@ export const work = internalAction({
 export const wake = internalAction({ args: {}, handler: async () => {} });
 
 type Model = { providerId: string; modelId: string; url: string; apiKey: string };
-async function theModel(): Promise<Model> {
+export async function theModel(): Promise<Model> {
   const modelId = env.AGENT_MODEL!;
   if (env.AGENT_BASE_URL) return { providerId: "own", modelId, url: env.AGENT_BASE_URL, apiKey: env.AGENT_API_KEY ?? "none" };
   return { providerId: "gateway", modelId, url: GATEWAY, apiKey: await getServiceToken("ai-gateway") };
 }
+
+/** Nobody keeps what people write about their day. */
+export const privately = ({ providerId }: Model) =>
+  (providerId === "gateway" ? { providerOptions: { gateway: { provider: { zdr: true, data_collection: "deny" } } } } : {});
 
 /** One agent. Whatever goes wrong here goes wrong for this agent only, and the rules finish its day. */
 async function think(ctx: ActionCtx, { agent, lease, brief, day }: Job, model: Model | null) {
@@ -72,8 +76,7 @@ async function think(ctx: ActionCtx, { agent, lease, brief, day }: Job, model: M
       toolCallConcurrency: LEVERS.length,
       modelSettings: { maxOutputTokens: TOKENS_PER_REPLY },
       abortSignal: AbortSignal.timeout(THINK_MS),
-      // Nobody keeps what people write about their day.
-      ...(model.providerId === "gateway" && { providerOptions: { gateway: { provider: { zdr: true, data_collection: "deny" } } } }),
+      ...privately(model),
     });
     spent = ((await totalUsage)?.inputTokens ?? 0) * PRICE_PER_TOKEN.input + ((await totalUsage)?.outputTokens ?? 0) * PRICE_PER_TOKEN.output;
   } catch (error) {

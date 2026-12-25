@@ -26,6 +26,8 @@ export const SPEECH_SECONDS = 180;
 
 /** One agent, one ask. */
 export const ROUNDS = 4, TOKENS_PER_REPLY = 900;
+/** A whole day written down at once. */
+export const TOKENS_PER_READING = 2_000;
 /** Money is counted in millionths of a dollar. The prices are deliberately high, so an unknown model errs on the safe side. */
 export const DOLLAR = 1_000_000;
 export const PRICE_PER_TOKEN = { input: 3, output: 15 };

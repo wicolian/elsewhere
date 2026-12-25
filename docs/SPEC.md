@@ -267,8 +267,8 @@ every world. A sample day sets it so that it is 8:41 when you arrive.
 | `days.start({ visitor, sample?, midnight? })` | mutation | a fresh day. Returns its id. `midnight` may be up to a week ahead: the minute is then below zero, and letters say which day they mean |
 | `days.view({ day, visitor?, share? })` | query (world-aware) | the `Day` plus `now`, `midnight`, `sample`, `owner`, `shared`, `troubles`, the letters, `reading` (somebody's words are being read) and `unsure` (what could not be made out). Only the owner gets a letter's `token`, and its `reach` (`{ phone, email }` or null) when they keep somebody of that name |
 | `days.here`, `days.forget`, `days.share({ ..., on? })` | mutation | presence (returns the server's time), delete now, make or take back a link (returns it, or null) |
-| `read.day({ day, visitor, text })` | mutation | the model turns words into people and things. Without a model the rule reader does. Both go through the same checks |
-| `shocks.sample({ day, visitor, shock })`, `shocks.tell({ day, visitor, text })` | mutation | something goes wrong |
+| `read.day({ day, visitor, text })` | mutation | turns words into people and things. The rule reader goes first, so you get the day you saw while you typed. A model is asked only when the rules were not sure of something. `days.view` says `reading` until it is done, 12 seconds at most, and `unsure` holds what is left to ask |
+| `shocks.sample({ day, visitor, shock })`, `shocks.tell({ day, visitor, text })` | mutation | something goes wrong. `tell` reads your words the way `read.day` does. Both close the open plans |
 | `levers.*({ day, visitor, ... })` | mutation (world-aware) | every lever of `day-rules`. The person's own edits and the agents' tools are these same functions |
 | `letters.write({ day, visitor, to, text })` | mutation (world-aware) | change the words before they go |
 | `ask.start({ day, visitor })` | mutation | opens 8 decision worlds and starts 8 agents. Returns the ask id. Replaces an open one |
@@ -295,6 +295,9 @@ earlier (`convex/recordings.ts`, empty until there is a real run to record). Tho
 their `mode` says `replay`. Everything else is made by the rule planner.
 
 A day holds 24 things and 24 people at most, so that planning it stays quick.
+
+The browser shows the same day while you type through `hear`, `byRules` and `takeIn` of `convex/reading.ts`. What a model makes of your words goes through the same checks. It adds what the rules left out and settles
+the times they had to guess, and it cannot change what they were sure of. The words are deleted as soon as they are read.
 
 People you keep: a phone number and an email address go to the owner's own page only, never into a plan, to a guest or to a
 model. Whoever said no to a thing is not asked for the same thing again: the rules plan around it, and a model's lever is

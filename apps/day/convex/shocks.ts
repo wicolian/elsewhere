@@ -5,6 +5,7 @@ import { internal } from "./_generated/api";
 import { env, mutation } from "./_generated/server";
 import { enter, key, refuse } from "./access";
 import { openAsk, stopAsk } from "./desk";
+import { listen } from "./read";
 import { load, save } from "./rows";
 
 /** One of the things that can go wrong with a sample day, ready to use. */
@@ -25,4 +26,12 @@ export const sample = mutation({
     if (env.AGENT_MODEL) await ctx.scheduler.runAfter(0, internal.think.wake, {});
     return shock.says;
   },
+});
+
+/** Something went wrong, in your own words. */
+// elsewhere-ignore: the plans of this day are closed first, and people's words must not live on in one
+export const tell = mutation({
+  args: { day: v.id("days"), ...key, text: v.string() },
+  returns: v.null(),
+  handler: (ctx, { day: id, text, ...who }) => listen(ctx, id, who, text, "trouble"),
 });

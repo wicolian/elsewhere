@@ -27,7 +27,8 @@ const FIELDS = {
 const at = (row: Item, path: string) => path.split(".").reduce((v: any, step) => v?.[step], row) as Value | undefined;
 const equal = (a: unknown, b: unknown) => compareValues(a as Value | undefined, b as Value | undefined) === 0;
 
-export async function check(client: Client, { seed, steps }: { seed: number; steps: number }) {
+/** `tidy` lets cleaning up happen where it does not happen by itself, as in tests. */
+export async function check(client: Client, { seed, steps, tidy }: { seed: number; steps: number; tidy?: () => Promise<void> }) {
   const random = mulberry(seed);
   const below = (n: number) => Math.floor(random() * n);
   const pick = <T>(from: readonly T[]) => from[below(from.length)]!;
@@ -37,7 +38,7 @@ export async function check(client: Client, { seed, steps }: { seed: number; ste
     b: maybe(0.2) ? null : pick(["x", "y", "é", "z"]),
     deep: { c: below(5) },
   });
-  const seen = { writes: 0, reads: 0, pages: 0, worlds: 0, merges: 0, clashes: 0 };
+  const seen = { writes: 0, reads: 0, pages: 0, worlds: 0, merges: 0, clashes: 0, refreshes: 0 };
 
   function expect(what: string, plan: unknown, got: Item[], want: Item[]) {
     if (equal(got, want)) return;
@@ -154,6 +155,37 @@ export async function check(client: Client, { seed, steps }: { seed: number; ste
     return next;
   }
 
+  /**
+   * What a refresh leaves in the world: the parent's rows as they are now, with the world's own changes on top. `base`
+   * follows, except where both sides changed the same thing. There it stays, so the clash stays.
+   */
+  function refreshModel(line: Timeline, now: Map<string, Item>) {
+    const rows = new Map(now);
+    const base = new Map(now);
+    for (const id of new Set([...line.base.keys(), ...line.rows.keys()])) {
+      const [was, ours, theirs] = [line.base.get(id), line.rows.get(id), now.get(id)];
+      if (equal(was, ours)) continue;
+      if (was && ours && theirs) {
+        const [row, before]: Record<string, unknown>[] = [{ ...theirs }, { ...theirs }];
+        for (const field of ["a", "b", "deep"] as const) {
+          if (equal(ours[field], was[field]) || equal(ours[field], theirs[field])) continue;
+          row![field] = ours[field];
+          if (!equal(theirs[field], was[field])) before![field] = was[field];
+        }
+        for (const side of [row!, before!]) if (side.a === undefined) delete side.a;
+        rows.set(id, row as Item);
+        base.set(id, before as Item);
+      } else {
+        // The whole row was added or removed on one side.
+        ours ? rows.set(id, ours) : rows.delete(id);
+        const agreed = !ours && !theirs;
+        was && !agreed ? base.set(id, was) : base.delete(id);
+      }
+    }
+    line.rows = rows;
+    line.base = base;
+  }
+
   const reality: Timeline = { rows: new Map(), base: new Map() };
   let lines = [reality];
   const close = (gone: Timeline) => {
@@ -167,6 +199,7 @@ export async function check(client: Client, { seed, steps }: { seed: number; ste
   for (const row of start.page) reality.rows.set(row._id, row);
 
   for (let step = 0; step < steps; step++) {
+    await tidy?.();
     const line = pick(lines);
     const dice = random();
     if (dice < 0.4) await write(line);
@@ -175,7 +208,16 @@ export async function check(client: Client, { seed, steps }: { seed: number; ste
       const world = await client.mutation(api.worlds.open, { name: `w${step}`, from: line.world });
       lines.push({ world, parent: line, rows: new Map(line.rows), base: new Map(line.rows) });
       seen.worlds++;
-    } else if (line.world && dice < 0.97) {
+    } else if (line.world && dice < 0.945) {
+      // Nothing may change about what a merge would say, and worlds opened from this one must not notice.
+      const clashes = async () => (await client.query(api.worlds.preview, { id: line.world! })).clashes.map(({ key }) => key).sort();
+      const before = await clashes();
+      await client.mutation(api.worlds.refresh, { id: line.world });
+      refreshModel(line, line.parent!.rows);
+      if (!equal(before, await clashes())) throw new Error(`seed ${seed}: a refresh changed the clashes`);
+      seen.refreshes++;
+      await Promise.all(lines.map(read));
+    } else if (line.world && dice < 0.975) {
       const next = mergeModel(line, line.parent!.rows);
       const clashes = (await client.query(api.worlds.preview, { id: line.world })).clashes;
       const result = await client.mutation(api.worlds.merge, { id: line.world });

@@ -12,7 +12,7 @@ export const tryIt = mutation({
   },
 });
 
-export const review = query({ args: { world: v.string() }, handler: (ctx, { world }) => worlds.diff(ctx, world) });
+export const review = query({ args: {}, handler: (ctx) => worlds.diff(ctx) }); // of the world it is asked in
 
 export const keep = mutation({
   args: { id: v.string() },

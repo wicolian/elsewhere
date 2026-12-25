@@ -1,5 +1,5 @@
 {
   "extends": "../../tsconfig.base.json",
-  "compilerOptions": { "types": ["node", "vitest/importMeta"] },
-  "include": ["src", "test", "example/convex", "example/*.ts"]
+  "compilerOptions": { "allowJs": true, "types": ["node", "vitest/importMeta"] },
+  "include": ["src", "cli", "test", "example/convex", "example/*.ts"]
 }

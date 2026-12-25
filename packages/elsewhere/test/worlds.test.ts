@@ -1,8 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { api } from "../example/convex/_generated/api.js";
-import { start } from "./setup.js";
+import { MINUTE, start } from "./setup.js";
 
-const MINUTE = 60_000;
 let t: ReturnType<typeof start>;
 
 beforeEach(() => {
@@ -11,11 +10,12 @@ beforeEach(() => {
 });
 afterEach(() => void vi.useRealTimers());
 
-const open = (name = "plan", more: { kind?: "decision" | "dream"; from?: string; clock?: number } = {}) =>
+const open = (name = "plan", more: { kind?: "decision" | "dream"; from?: string; clock?: number; ttl?: number } = {}) =>
   t.mutation(api.worlds.open, { name, ...more });
 const hire = (name: string, world?: string) => t.mutation(api.shop.hire, { name, zone: 1, dish: "Noodles", world });
 const zone = (world?: string) => t.query(api.shop.zone, { zone: 1, world });
 const merge = (id: string, settle?: Record<string, "reality" | "world">) => t.mutation(api.worlds.merge, { id, settle });
+const refresh = (id: string) => t.mutation(api.worlds.refresh, { id });
 const outbox = () => t.query(api.shop.outbox, {});
 
 describe("merging", () => {
@@ -125,6 +125,102 @@ describe("merging", () => {
   });
 });
 
+describe("reading a diff", () => {
+  test("changes and effects come in the order they were made, whatever table they are in", async () => {
+    const [a, b] = [await hire("Ana"), await hire("Ben")];
+    const world = await open();
+    const later = () => vi.advanceTimersByTime(MINUTE);
+    const from = Date.now();
+    await t.mutation(api.shop.cancel, { order: b.order, customer: "Mia", world });
+    later();
+    await t.mutation(api.shop.setLoad, { courier: b.courier, load: 5, world });
+    later();
+    await t.mutation(api.shop.cancel, { order: a.order, customer: "Ned", world });
+    later();
+    await t.mutation(api.shop.letGo, { courier: a.courier, world });
+    later();
+    // Touching a row again does not make it a new change.
+    await t.mutation(api.shop.setLoad, { courier: b.courier, load: 6, world });
+
+    const { changes, effects } = await t.query(api.worlds.review, { world });
+    expect(changes.map(({ id, madeAt }) => [id, Math.round((madeAt - from) / MINUTE)])).toEqual([
+      [b.order, 0], [b.courier, 1], [a.order, 2], [a.courier, 3],
+    ]);
+    expect(effects.map(({ label, madeAt }) => [label, Math.round((madeAt - from) / MINUTE)])).toEqual([
+      ["Tell Mia their Noodles is cancelled", 0], ["Tell Ned their Noodles is cancelled", 2],
+    ]);
+    // The table says which row it is, so this line compiles without a cast.
+    expect(changes.flatMap((change) => (change.table === "couriers" ? [change.doc.load] : []))).toEqual([6, 1]);
+  });
+
+  test("a scheduled job carries the sentence the app gave it, or the name of its function", async () => {
+    const { order } = await hire("Ana");
+    const world = await open();
+    await t.mutation(api.shop.remind, { order, customer: "Mia", at: Date.now() + MINUTE, world });
+    await t.mutation(api.shop.place, { dish: "Tea", world });
+    const { effects } = await t.query(api.worlds.review, { world });
+    expect(effects.map(({ label }) => label)).toEqual(["Text Mia at closing time", "Run shop:moveOn"]);
+  });
+});
+
+describe("catching up", () => {
+  test("a refreshed world has the news, keeps its own changes, and still knows what clashes", async () => {
+    const [a, b] = [await hire("Ana"), await hire("Ben")];
+    const world = await open();
+    await t.mutation(api.shop.setLoad, { courier: a.courier, load: 5, world });
+    await t.mutation(api.shop.setLoad, { courier: b.courier, load: 5, world });
+    await t.mutation(api.shop.rename, { courier: a.courier, name: "Anna" });
+    await t.mutation(api.shop.setLoad, { courier: b.courier, load: 9 });
+    await hire("Cem");
+    expect(await zone(world)).toMatchObject([{ name: "Ana", load: 5 }, { name: "Ben", load: 5 }]);
+
+    const clash = { key: `couriers/${b.courier}/load`, base: 1, reality: 9, world: 5 };
+    expect(await refresh(world)).toMatchObject({ clashes: [clash] });
+    const caughtUp = [{ name: "Cem", load: 1 }, { name: "Anna", load: 5 }, { name: "Ben", load: 5 }];
+    expect(await zone(world)).toMatchObject(caughtUp);
+
+    // Asking twice does not settle it. Only a merge that says so does.
+    expect(await refresh(world)).toMatchObject({ clashes: [clash] });
+    expect(await merge(world)).toMatchObject({ ok: false, clashes: [clash] });
+    expect(await merge(world, { [clash.key]: "world" })).toMatchObject({ ok: true, changed: 2 });
+    expect(await zone()).toMatchObject(caughtUp);
+  });
+
+  test("a dream goes on seeing what it saw when its decision catches up", async () => {
+    const { courier } = await hire("Ana");
+    const decision = await open();
+    const dream = await open("dream", { kind: "dream", from: decision });
+    await t.mutation(api.shop.setLoad, { courier, load: 9 });
+    await refresh(decision);
+    await t.tidy();
+    expect(await zone(decision)).toMatchObject([{ load: 9 }]);
+    expect(await zone(dream)).toMatchObject([{ load: 1 }]);
+
+    // It is one step behind, not cut off: its own refresh brings it along.
+    await refresh(dream);
+    expect(await zone(dream)).toMatchObject([{ load: 9 }]);
+  });
+
+  test("jobs catch up too: new ones come in, cancelled ones go, and what already ran does not run again", async () => {
+    const clock = Date.now();
+    const place = (dish: string, world: string) => t.mutation(api.shop.place, { dish, world });
+    const parent = await open("parent", { clock });
+    await place("Tea", parent);
+    const child = await open("child", { from: parent });
+    await t.mutation(api.worlds.setClock, { id: parent, to: clock + 5 * MINUTE });
+    const soup = await place("Soup", parent);
+    await refresh(child);
+    expect(await t.mutation(api.worlds.advance, { id: child, to: clock + 10 * MINUTE })).toEqual({ ran: 1, done: true });
+
+    await t.mutation(api.shop.cancel, { order: soup, customer: "Mia", world: parent });
+    await place("Rice", parent);
+    await refresh(child);
+    expect(await t.mutation(api.worlds.advance, { id: child, to: clock + 16 * MINUTE })).toEqual({ ran: 1, done: true });
+    const orders = await t.query(api.shop.orders, { world: child } as {});
+    expect(orders.map(({ dish, status }) => [dish, status])).toEqual([["Tea", "out"], ["Soup", "cancelled"], ["Rice", "out"]]);
+  });
+});
+
 describe("the outside world", () => {
   test("an effect goes out once, at the merge, and speaks of the merged row", async () => {
     const world = await open();
@@ -171,6 +267,14 @@ describe("the outside world", () => {
   test.each(["file", "search", "system table", "other component"] as const)("a world refuses: %s", async (what) => {
     const world = await open();
     await expect(t.mutation(api.lab.refused, { what, world })).rejects.toMatchObject({ data: { code: "NOT_IN_A_WORLD" } });
+  });
+});
+
+describe("files", () => {
+  test("a world can show a file", async () => {
+    const file = await t.run((ctx) => ctx.storage.store(new Blob(["menu"])));
+    const world = await open();
+    expect(await t.query(api.lab.fileUrl, { file, world })).toBe(await t.query(api.lab.fileUrl, { file }));
   });
 });
 
@@ -239,6 +343,42 @@ describe("time", () => {
     expect((await jobs()).map((job) => job.state.kind)).toEqual(["pending"]);
     await merge(world);
     expect((await jobs())[0]!.state.kind).toBe("canceled");
+  });
+});
+
+describe("forgotten worlds", () => {
+  const HOUR = 60 * MINUTE;
+  const state = async (id: string) => (await t.query(api.worlds.get, { id }))?.state;
+  const later = async (hours: number) => {
+    vi.advanceTimersByTime(hours * HOUR);
+    await t.tidy();
+  };
+
+  test("a world is discarded by itself: after a day, or its own ttl, or never", async () => {
+    const [usual, short, kept] = [await open(), await open("short", { ttl: HOUR }), await open("kept", { ttl: Infinity })];
+    const states = async () => [await state(usual), await state(short), await state(kept)];
+    await later(2);
+    expect(await states()).toEqual(["open", "discarded", "open"]);
+    await later(23);
+    expect(await states()).toEqual(["discarded", "discarded", "open"]);
+  });
+
+  test("a refresh starts the time again", async () => {
+    const world = await open("plan", { ttl: 3 * HOUR });
+    await later(2);
+    await refresh(world);
+    const { openedAt, asOf } = (await t.query(api.worlds.get, { id: world }))!;
+    expect(Math.round((asOf - openedAt) / HOUR)).toBe(2);
+    await later(2);
+    expect(await state(world)).toBe("open");
+    await later(2);
+    expect(await state(world)).toBe("discarded");
+  });
+
+  test("the list is newest first, closed worlds and all", async () => {
+    const [first, second, third] = [await open("first"), await open("second"), await open("third")];
+    await t.mutation(api.worlds.discard, { id: second });
+    expect((await t.query(api.worlds.list, { parent: null })).map(({ id }) => id)).toEqual([third, second, first]);
   });
 });
 

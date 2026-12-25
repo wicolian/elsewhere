@@ -1,37 +1,46 @@
-import type { FunctionHandle, GenericDataModel, GenericMutationCtx, GenericQueryCtx } from "convex/server";
+import type { GenericDataModel, GenericMutationCtx, GenericQueryCtx } from "convex/server";
 import type { Value } from "convex/values";
-import { step, type AnyCtx } from "./ctx.js";
-import { diff, merge, preview } from "./merge.js";
+import { ElsewhereError } from "../errors.js";
+import { advance } from "./advance.js";
+import { diff } from "./diff.js";
+import { merge, preview } from "./merge.js";
+import { refresh } from "./refresh.js";
+import { sessionOf } from "./session.js";
 import type { Env } from "./timeline.js";
-import type { Clash, ClashKey, Diff, MergeResult, WorldId, WorldInfo } from "./types.js";
+import type { Clash, Diff, MergeResult, Settle, WorldId, WorldInfo } from "./types.js";
 
 /** Each function asks only for what it uses, so most of them also work in an action. */
 type CanRead = Pick<GenericQueryCtx<any>, "runQuery">;
 type CanRun = Pick<GenericMutationCtx<any>, "runQuery" | "runMutation">;
+type CanReadRows<DataModel extends GenericDataModel> = Pick<GenericQueryCtx<DataModel>, "db" | "runQuery">;
+type CanWriteRows<DataModel extends GenericDataModel> = Pick<GenericMutationCtx<DataModel>, "db" | "runQuery" | "runMutation" | "scheduler">;
 
-/** How many jobs one `advance` runs before it lets the caller come back in a new transaction. */
-const JOBS_AT_ONCE = 50;
+const DAY = 24 * 60 * 60 * 1000;
 
-export function createWorlds(env: Env) {
+export function createWorlds<DataModel extends GenericDataModel>(env: Env) {
   const { component } = env;
   return {
-    /** Open a world. It costs one small write, however big the app is. From inside a world, it opens from that world. */
+    /**
+     * Open a world. It costs a few small writes, however big the app is. From inside a world, it opens from that world.
+     * Nobody has to remember to close it: after `ttl` milliseconds, a day unless you say otherwise, it is discarded.
+     */
     async open(
       ctx: CanRun,
-      { name, kind = "decision", from, meta = null, clock }: {
+      { name, kind = "decision", from, meta = null, clock, ttl = DAY }: {
         name: string;
         kind?: "decision" | "dream";
         from?: WorldId;
         meta?: Value;
         clock?: number;
+        ttl?: number;
       },
     ): Promise<WorldId> {
-      const { raw, world } = await step(ctx);
-      return await raw.runMutation(component.worlds.open, { name, kind, from: from ?? world?.id ?? null, meta, clock });
+      const { raw, world } = await sessionOf(ctx);
+      return await raw.runMutation(component.worlds.open, { name, kind, from: from ?? world?.id ?? null, meta, clock, ttl });
     },
 
     async get(ctx: CanRead, id: WorldId): Promise<WorldInfo | null> {
-      const { raw } = await step(ctx);
+      const { raw } = await sessionOf(ctx);
       return await raw.runQuery(component.worlds.get, { id });
     },
 
@@ -40,82 +49,58 @@ export function createWorlds(env: Env) {
       ctx: CanRead,
       options: { parent?: WorldId | null; state?: WorldInfo["state"]; limit?: number } = {},
     ): Promise<WorldInfo[]> {
-      const { raw } = await step(ctx);
+      const { raw } = await sessionOf(ctx);
       return await raw.runQuery(component.worlds.list, options);
     },
 
-    /** Everything the world changed and everything it is holding. */
-    async diff(ctx: CanRead, id: WorldId): Promise<Diff> {
-      const { raw } = await step(ctx);
-      return await diff(raw, env, id);
+    /** Everything the world changed and everything it is holding. Without an id, the world this function runs in. */
+    async diff(ctx: CanRead, id?: WorldId): Promise<Diff<DataModel>> {
+      const { raw, world } = await sessionOf(ctx);
+      return (await diff(raw, env, id ?? here(world))) as Diff<DataModel>;
     },
 
     /** What `merge` would say right now. In a query it stays live while reality moves on. */
-    async preview<DataModel extends GenericDataModel>(
-      ctx: Pick<GenericQueryCtx<DataModel>, "db" | "runQuery">,
-      id: WorldId,
-    ): Promise<{ clashes: Clash[] }> {
-      const { raw } = await step(ctx);
-      return await preview(raw, env, id);
+    async preview(ctx: CanReadRows<DataModel>, id?: WorldId): Promise<{ clashes: Clash[] }> {
+      const { raw, world } = await sessionOf(ctx);
+      return await preview(raw, env, id ?? here(world));
     },
 
     /** Bring a decision back to what it was opened from. All of it, or on a clash nothing at all. */
-    async merge<DataModel extends GenericDataModel>(
-      ctx: Pick<GenericMutationCtx<DataModel>, "db" | "runQuery" | "runMutation" | "scheduler">,
-      id: WorldId,
-      { settle = {} }: { settle?: Record<ClashKey, "reality" | "world"> } = {},
-    ): Promise<MergeResult> {
-      const { raw } = await step(ctx);
+    async merge(ctx: CanWriteRows<DataModel>, id: WorldId, { settle = {} }: { settle?: Settle } = {}): Promise<MergeResult> {
+      const { raw } = await sessionOf(ctx);
       return await merge(raw, env, id, settle);
+    },
+
+    /**
+     * Catch up with what the world was opened from. It keeps its own changes, and what both sides changed is a clash, as
+     * it was before. Worlds opened from this one do not move: they go on seeing what they saw.
+     */
+    async refresh(ctx: CanWriteRows<DataModel>, id: WorldId): Promise<{ clashes: Clash[] }> {
+      const { raw } = await sessionOf(ctx);
+      return await refresh(raw, env, id);
     },
 
     /** Throw a world away, with every world opened from it. */
     async discard(ctx: CanRun, id: WorldId): Promise<void> {
-      const { raw } = await step(ctx);
+      const { raw } = await sessionOf(ctx);
       await raw.runMutation(component.worlds.close, { id, state: "discarded" });
     },
 
     /** Move the world's clock without running anything. */
     async setClock(ctx: CanRun, id: WorldId, ms: number): Promise<void> {
-      const { raw } = await step(ctx);
+      const { raw } = await sessionOf(ctx);
       await raw.runMutation(component.worlds.setClock, { id, clock: ms });
     },
 
-    /**
-     * Let time pass in a world: run the jobs due by `to`, in clock order, each at its own moment. When there is too much
-     * for one transaction `done` is false. Call again from a new one.
-     */
+    /** Let time pass in a world and run what is due. While `done` is false there is more: call again from a new transaction. */
     async advance(ctx: CanRun, id: WorldId, { to }: { to: number }): Promise<{ ran: number; done: boolean }> {
-      const { raw } = await step(ctx);
-      let ran = 0;
-      while (ran < JOBS_AT_ONCE && !(await halfFull(raw))) {
-        const job = await raw.runMutation(component.held.next, { world: id, to });
-        if (!job) return { ran, done: true };
-        try {
-          await raw.runMutation(job.run as FunctionHandle<"mutation">, { ...job.payload, world: id });
-        } catch (error) {
-          if (isAction(error)) {
-            // Actions reach outside, so this one waits for the merge like any other effect.
-            const { id: _, ...rest } = job;
-            await raw.runMutation(component.held.hold, { world: id, ...rest, due: false });
-            continue;
-          }
-          // As in reality, a job that fails has failed. Its own writes are undone and time goes on.
-          console.error(`${job.label} failed in the world ${id}:`, error);
-        }
-        ran++;
-      }
-      return { ran, done: false };
+      const { raw } = await sessionOf(ctx);
+      return await advance(raw, env, id, to);
     },
   };
 }
 
-/** Nothing on a function reference says if it is a mutation or an action, so we find out by trying. */
-const isAction = (error: unknown) =>
-  error instanceof Error && /but it is defined as Action|is not a mutation/.test(error.message);
-
-/** Has this transaction used half of anything Convex lets it use? In an action there is no transaction to fill. */
-async function halfFull({ meta }: AnyCtx) {
-  if (!("getTransactionMetrics" in meta)) return false;
-  return Object.values(await meta.getTransactionMetrics()).some(({ used, remaining }) => used > remaining);
+function here(world: WorldInfo | null): WorldId {
+  if (world) return world.id;
+  throw new ElsewhereError("WORLD_NOT_FOUND", "This runs in reality. Say which world you mean, or call it in one.");
 }

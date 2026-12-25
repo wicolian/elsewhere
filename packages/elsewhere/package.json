@@ -12,7 +12,11 @@
     "simulation",
     "branching"
   ],
+  "bin": {
+    "convex-elsewhere": "./cli/index.js"
+  },
   "files": [
+    "cli",
     "dist",
     "src",
     "README.md",
@@ -52,10 +56,14 @@
     "prove": "node --env-file=.env.local example/prove.ts"
   },
   "peerDependencies": {
+    "@types/react": "^18.0.0 || ^19.0.0",
     "convex": "^1.50.0",
     "react": "^18.0.0 || ^19.0.0"
   },
   "peerDependenciesMeta": {
+    "@types/react": {
+      "optional": true
+    },
     "react": {
       "optional": true
     }
@@ -63,8 +71,11 @@
   "devDependencies": {
     "@edge-runtime/vm": "^5.0.0",
     "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
     "convex": "^1.52.0",
     "convex-test": "^0.0.76",
-    "react": "^19.3.1"
+    "happy-dom": "^21.0.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   }
 }

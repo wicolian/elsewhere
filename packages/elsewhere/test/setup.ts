@@ -10,16 +10,26 @@ type Inside = GenericMutationCtx<DataModelFromSchemaDefinition<typeof componentS
 // @ts-ignore Vitest fills this in.
 const modules: Record<string, () => Promise<unknown>> = import.meta.glob("../example/convex/**/*.*s");
 
+export const MINUTE = 60_000;
+
 export function start() {
   const t = convexTest(schema, modules);
   register(t);
+  const letPass = async (times: number, ms: number) => {
+    for (let n = 0; n < times; n++) {
+      vi.advanceTimersByTime(ms);
+      await t.finishInProgressScheduledFunctions();
+    }
+  };
   return {
     query: t.query,
     mutation: t.mutation,
     action: t.action,
     run: t.run,
-    /** Let everything that is scheduled happen, however far away it is. */
-    settle: () => t.finishAllScheduledFunctions(vi.runAllTimers),
+    /** Let everything happen that is scheduled in the next hours. A world nobody comes back to is gone after a day. */
+    settle: () => letPass(6, 60 * MINUTE),
+    /** Only what is scheduled for right now, like cleaning up. */
+    tidy: () => letPass(3, 1),
     /** Look into the component's own tables. */
     inside: <T>(look: (ctx: Inside) => Promise<T>): Promise<T> =>
       (t as unknown as { runInComponent: (path: string, look: (ctx: Inside) => Promise<T>) => Promise<T> }).runInComponent("elsewhere", look),

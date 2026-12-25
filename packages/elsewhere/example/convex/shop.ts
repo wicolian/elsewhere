@@ -17,6 +17,15 @@ export const quietest = query({
     ctx.db.query("couriers").withIndex("by_zone", (q) => q.eq("zone", zone)).take(count),
 });
 
+/** It says what it returns, and Convex holds it to that. */
+export const count = query({
+  args: { zone: v.number() },
+  returns: v.object({ couriers: v.number() }),
+  handler: async (ctx, { zone }) => ({
+    couriers: (await ctx.db.query("couriers").withIndex("by_zone", (q) => q.eq("zone", zone)).collect()).length,
+  }),
+});
+
 export const roster = query({
   args: { paginationOpts: paginationOptsValidator },
   handler: (ctx, { paginationOpts }) => ctx.db.query("couriers").order("desc").paginate(paginationOpts),

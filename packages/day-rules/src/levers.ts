@@ -1,4 +1,5 @@
-import { z } from "zod";
+// The small zod: this file is in every backend function, and the whole of zod is six times as big as the rest of it.
+import * as z from "zod/mini";
 import { changes } from "./changes.ts";
 import { kindOf } from "./kinds.ts";
 import { earliestIn, latestIn } from "./now.ts";
@@ -6,7 +7,7 @@ import { newPartKey, originOf } from "./parts.ts";
 import { fitsBlock, inThing, isAhead } from "./problems.ts";
 import { HOME, PLACE_KINDS } from "./types.ts";
 import type { Day, Person, PlaceKind, Thing } from "./types.ts";
-import { agree, atThing, clock, doThing, nameOf, nameThing, personOf, upper } from "./words.ts";
+import { agree, atThing, clock, doThing, list, nameOf, nameThing, personOf, upper } from "./words.ts";
 
 /** A sentence for whoever pulled the lever. Nothing changed. */
 export class LeverError extends Error { override name = "LeverError"; }
@@ -41,11 +42,12 @@ export function otherSide(day: Day, thing: Thing, start: number): Thing | undefi
   return crossed.length % 2 ? crossed[0] : undefined;
 }
 
-const aThing = z.string().describe("The key of the thing.");
-const aMinute = (what: string) => z.number().int().min(0).max(LATEST).describe(`${what} In minutes after midnight: 9:00 is 540, 15:30 is 930.`);
-const aPerson = (what: string) => z.string().describe(`The key of the person who ${what}.`);
+const aThing = z.string().check(z.describe("The key of the thing."));
+const aNumber = (least: number, most: number, what: string) => z.int().check(z.gte(least), z.lte(most), z.describe(what));
+const aMinute = (what: string) => aNumber(0, LATEST, `${what} In minutes after midnight: 9:00 is 540, 15:30 is 930.`);
+const aPerson = (what: string) => z.string().check(z.describe(`The key of the person who ${what}.`));
 
-export type Lever<A extends z.ZodObject = z.ZodObject> = {
+export type Lever<A extends z.ZodMiniObject = z.ZodMiniObject> = {
   name: string;
   title: string;
   /** One sentence for a model. */
@@ -54,7 +56,7 @@ export type Lever<A extends z.ZodObject = z.ZodObject> = {
   /** The day after it, or a LeverError. `pull` checks the arguments first. */
   act(day: Day, args: z.infer<A>): Day;
 };
-const lever = <A extends z.ZodObject>(given: Lever<A>): Lever<A> => given;
+const lever = <A extends z.ZodMiniObject>(given: Lever<A>): Lever<A> => given;
 
 const find = (day: Day, key: string): Thing =>
   day.things.find((t) => t.key === key) ?? refuse(`There is no thing called "${key}". Use one of these: ${day.things.map((t) => t.key).join(", ")}.`);
@@ -106,7 +108,7 @@ const move = lever({
 const shorten = lever({
   name: "shorten", title: "Shorten",
   says: "Make a thing shorter. It starts when it did and ends sooner.",
-  args: z.strictObject({ thing: aThing, minutes: z.number().int().min(SHORTEST).max(LATEST).describe("How long it takes now, in minutes.") }),
+  args: z.strictObject({ thing: aThing, minutes: aNumber(SHORTEST, LATEST, "How long it takes now, in minutes.") }),
   act(day, { thing: key, minutes }) {
     const thing = open(day, key);
     if (thing.firm.includes("time")) refuse(`The time of ${nameThing(thing)} is fixed. You can't leave early.`);
@@ -193,13 +195,13 @@ const add = lever({
   name: "add", title: "Add",
   says: "Put a new thing in the day, like a taxi to book or a call to make.",
   args: z.strictObject({
-    title: z.string().trim().min(1).max(60).describe("A few plain words, like Call the school."),
-    place: z.enum(PLACE_KINDS).describe("What kind of place it is."),
-    where: z.string().trim().max(60).optional().describe("The name of the place, like Leo's school. Leave it out for home and online."),
+    title: z.string().check(z.trim(), z.minLength(1), z.maxLength(60), z.describe("A few plain words, like Call the school.")),
+    place: z.enum(PLACE_KINDS).check(z.describe("What kind of place it is.")),
+    where: z.optional(z.string().check(z.trim(), z.maxLength(60), z.describe("The name of the place, like Leo's school. Leave it out for home and online."))),
     start: aMinute("When it starts."),
-    minutes: z.number().int().min(SHORTEST).max(24 * 60).describe("How long it takes."),
-    doer: aPerson("does it").optional(),
-    with: z.array(z.string()).max(8).optional().describe("The keys of the other people in it."),
+    minutes: aNumber(SHORTEST, 24 * 60, "How long it takes."),
+    doer: z.optional(aPerson("does it")),
+    with: z.optional(z.array(z.string()).check(z.maxLength(8), z.describe("The keys of the other people in it."))),
   }),
   act(day, { title, place, where, start, minutes, doer = "you", with: others = [] }) {
     if (start < day.minute) refuse(`It is already ${clock(day.minute)}. Pick a later time.`);
@@ -231,11 +233,21 @@ export const ACTS = { move, shorten, hand, split, drop, later, goOnline, atHome,
 export type LeverName = keyof typeof ACTS;
 export const LEVERS = Object.values(ACTS) as unknown as readonly Lever[];
 
+/** What a model reads when it got the arguments wrong. */
+function fixFor({ name, args }: Lever, issue: z.core.$ZodIssue): string {
+  if (issue.code === "unrecognized_keys") return `"${name}" takes ${list(Object.keys(args.shape))}, and not ${list(issue.keys)}.`;
+  const field = String(issue.path[0] ?? ""), schema = args.shape[field];
+  if (!schema) return `"${name}" takes ${list(Object.keys(args.shape))}.`;
+  const range = issue.code === "too_small" ? ` At least ${issue.minimum}.` : issue.code === "too_big" ? ` At most ${issue.maximum}.` : "";
+  const inner = schema instanceof z.ZodMiniOptional ? schema.def.innerType : schema;
+  return `"${field}" is not right. ${z.globalRegistry.get(inner)?.description ?? ""}${range}`;
+}
+
 /** Change the day in one way. Says what changed, or throws a LeverError that says why not and what to try. */
 export function pull(day: Day, name: string, args: unknown): { day: Day; says: string } {
   const found = LEVERS.find((l) => l.name === name) ?? refuse(`There is no lever called "${name}". Use one of these: ${LEVERS.map((l) => l.name).join(", ")}.`);
   const given = found.args.safeParse(args);
-  if (!given.success) return refuse(given.error.issues.map((i) => `${i.path.join(".") || found.name}: ${i.message}.`).join(" "));
+  if (!given.success) return refuse(given.error.issues.map((issue) => fixFor(found, issue)).join(" "));
   const after = found.act(day, given.data);
   return { day: after, says: changes(day, after).map((c) => c.says).join(" ") };
 }

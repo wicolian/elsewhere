@@ -9,11 +9,13 @@
 import { ConvexHttpClient } from "convex/browser";
 import { check } from "./check.ts";
 import { api } from "./convex/_generated/api.js";
+import { neighbours } from "./neighbours.ts";
 
 const ROWS = 10_000;
 const TIMES = 30;
 
-const client = new ConvexHttpClient(process.env.CONVEX_URL!);
+const url = process.env.CONVEX_URL!;
+const client = new ConvexHttpClient(url);
 const { bench, shop, worlds } = api;
 
 type Cost = { read: number; written: number; queries: number };
@@ -143,6 +145,9 @@ for (let n = 0; n < 50 && (await texts()) < quiet + 2; n++) await new Promise((n
 await new Promise((next) => setTimeout(next, 500));
 const sent = (await texts()) - quiet;
 
+// Someone else uses the app at the same time.
+const beside = await neighbours(client, url);
+
 console.log("The claims");
 claim("opening a world copies no rows: 10 rows or 10,000, it reads and writes the same", same(large.cost, small.cost));
 claim("take(10) in a world does not read the table", untouched.cost.read < 20 && changed.cost.read < 20 + 2 * 100);
@@ -158,6 +163,15 @@ claim(
   lived.ran === 2 && lived.done && dreamt.find(({ _id }) => _id === tea)?.status === "done",
 );
 claim("two texts are held, and go out once each when it merges", counts.held === 2 && kept.ok && kept.sent === 2 && sent === 2);
+
+claim(
+  `${beside.changes} real changes by someone else made my 8 live worlds run again ${beside.reruns.byThem} times, one of my own ${beside.reruns.byMe} times`,
+  beside.reruns.byThem === 0 && beside.reruns.byMe === 8,
+);
+claim(
+  `and of ${beside.steps} steps in my worlds meanwhile, ${beside.startedOver} started over and ${beside.failed} failed`,
+  beside.startedOver === 0 && beside.failed === 0,
+);
 
 // The same random check as in the tests, on the real thing.
 const seed = Date.now() % 100_000;

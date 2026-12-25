@@ -63,6 +63,18 @@ export const read = query({
 
 export const byId = query({ args: { id: v.id("items") }, handler: (ctx, { id }) => ctx.db.get(id) });
 
+/** In one function: how many items there are with each of these `a`, and what `a` each of these items has. */
+export const look = query({
+  args: { a: v.array(v.number()), ids: v.array(v.id("items")) },
+  handler: async (ctx, { a, ids }) => {
+    const count: number[] = [];
+    for (const one of a) {
+      count.push((await ctx.db.query("items").withIndex("by_a", (q) => q.eq("a", one)).collect()).length);
+    }
+    return { count, a: await Promise.all(ids.map(async (id) => (await ctx.db.get(id))?.a)) };
+  },
+});
+
 /** Things a world cannot do. */
 export const refused = mutation({
   args: {

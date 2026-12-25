@@ -1,4 +1,5 @@
-import { fieldAt, type AnySchema, type Row } from "./values.js";
+import type { Value } from "convex/values";
+import { fieldAt, same, type AnySchema, type Row } from "./values.js";
 
 /**
  * All rows of a table with one value in one field, like everything of one day.
@@ -6,7 +7,10 @@ import { fieldAt, type AnySchema, type Row } from "./values.js";
  * Apps with many users read through an index that starts with whose rows they want. So what a real row was is filed by
  * the first field of each index of its table, and a world that reads one day never looks at what changed in another.
  */
-export type Place = { field: string; value?: unknown };
+export type Place = { field: string; value?: Value };
+
+export const isIn = ({ field, value }: Place, row: Row) => same(fieldAt(row, field), value);
+export const isSamePlace = (a: Place, b: Place) => a.field === b.field && same(a.value, b.value);
 
 const leadingFields = (schema: AnySchema, table: string) =>
   new Set(schema.tables[table]?.[" indexes"]().map(({ fields }) => fields[0]!));

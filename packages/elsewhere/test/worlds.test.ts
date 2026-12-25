@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { api } from "../example/convex/_generated/api.js";
+import { defineSchema, defineTable } from "convex/server";
+import { api, components } from "../example/convex/_generated/api.js";
+import schema from "../example/convex/schema.js";
+import { createElsewhere } from "../src/client/index.js";
 import { MINUTE, start } from "./setup.js";
 
 let t: ReturnType<typeof start>;
@@ -379,6 +382,49 @@ describe("forgotten worlds", () => {
     const [first, second, third] = [await open("first"), await open("second"), await open("third")];
     await t.mutation(api.worlds.discard, { id: second });
     expect((await t.query(api.worlds.list, { parent: null })).map(({ id }) => id)).toEqual([third, second, first]);
+  });
+});
+
+describe("history by place", () => {
+  const add = async (a: number, many = 1) => {
+    const insert = { op: "insert" as const, item: { a, b: null, deep: { c: 0 } } };
+    return (await t.mutation(api.lab.write, { writes: Array(many).fill(insert) })).map((row) => row!._id);
+  };
+  type Ids = Awaited<ReturnType<typeof add>>;
+  const move = (ids: Ids, a: number) => t.mutation(api.lab.write, { writes: ids.map((id) => ({ op: "patch" as const, id, a })) });
+  const look = (a: number[], ids: Ids, world?: string) => t.query(api.lab.look, { a, ids, world });
+
+  test("a row that moved on twice is still where a world left it, by index and by id", async () => {
+    const ids = await add(1);
+    const first = await open("first");
+    await move(ids, 2);
+    const second = await open("second");
+    await move(ids, 3);
+
+    for (const [world, at] of [[first, 1], [second, 2], [undefined, 3]] as const) {
+      for (const a of [1, 2, 3]) expect(await look([a], ids, world)).toEqual({ count: [a === at ? 1 : 0], a: [at] });
+    }
+  });
+
+  test("a function can go through many rows and several places", async () => {
+    const ids = await add(1, 20);
+    const world = await open();
+    await move(ids, 2);
+    const ones = ids.map(() => 1);
+    expect(await look([], ids, world)).toEqual({ count: [], a: ones });
+    expect(await look([7, 1, 2], ids, world)).toEqual({ count: [0, 20, 0], a: ones });
+  });
+
+  test("a world that opened before the app had an index can still be read by it", async () => {
+    const ids = await add(1);
+    const { items } = schema.tables;
+    const before = createElsewhere(components.elsewhere, defineSchema({ items: defineTable(items.validator) }));
+    const move = before.mutation({ args: {}, handler: (ctx) => ctx.db.patch("items", ids[0]!, { a: 2 }) });
+    const world = await t.mutation((ctx) => before.worlds.open(ctx, { name: "early" }));
+    await t.mutation((ctx) => (move as unknown as { _handler: (ctx: object, args: object) => Promise<void> })._handler(ctx, {}));
+
+    expect(await look([1, 2], ids, world)).toEqual({ count: [1, 0], a: [1] });
+    expect(await look([1, 2], ids)).toEqual({ count: [0, 1], a: [2] });
   });
 });
 

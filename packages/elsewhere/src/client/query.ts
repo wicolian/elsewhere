@@ -197,7 +197,7 @@ export class WorldQuery implements AsyncIterable<Row> {
   /** `eq` on the first field of an index of the app stays in one place. Anything else can reach the whole table. */
   get #place(): Place | undefined {
     const first = this.plan.bounds[0];
-    return first?.op === "eq" && !first.field.startsWith("_") ? first : undefined;
+    return first?.op === "eq" && !first.field.startsWith("_") ? { field: first.field, value: first.value } : undefined;
   }
   #fieldsMemo?: string[];
   get #fields() {

@@ -42,7 +42,7 @@ Most rows of an app are of no interest to most of its users. So a write by one o
 
 There is nothing to declare. The places come from the indexes you have, each by its first field. A row that moves is filed twice: where it was, and where it is now.
 
-A world that asks for `q.eq("day", today)` then looks at what changed in that day, and nowhere else. With `ctx.db.get(id)` it looks at that one row. Whatever others do elsewhere in the table, its queries do not run again and its mutations do not start over. [We counted](/docs/numbers#two-people-at-once).
+A world that asks for `q.eq("day", today)` then looks at what changed in that day, and nowhere else. With `ctx.db.get(id)` it looks at that one row. Whatever others do elsewhere in the table, its queries do not run again and its mutations do not start over. Very large batches are the exception: they count for the whole table. [We counted](/docs/numbers#two-people-at-once).
 
 A query that does not begin with `eq` on such a field looks at everything that changed in the table since the world left. So give a busy table an index that begins with whose rows they are. A mutation that changes 200 rows or more at once makes every world look, and a world that is older than an index cannot use it for this: `filedBy` is the list of fields that history was filed by when it opened.
 

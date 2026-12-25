@@ -59,7 +59,7 @@ Every function you build takes one more argument, `world`. Leave it out, and the
 | `ctx.effect(kind, { label, payload, run })` | schedules `run` with `payload` now | held, and scheduled once if the world merges                                                                      |
 | `ctx.scheduler`                             | as always                          | held, and [`worlds.advance`](#advance) runs it on the world's clock                                               |
 | `ctx.real`                                  | your tables, to read only          | your tables as they are right now, to read only                                                                   |
-| `ctx.storage`                               | as always                          | a new file goes away with the world, and deleting one waits for the merge                                         |
+| `ctx.storage`                               | as always                          | a new file is cleaned up after the world is gone, and deleting one waits for the merge                            |
 | `ctx.vectorSearch`                          | as always                          | finds the world's rows too, by the same measure                                                                   |
 | a mutation of another component             | as always                          | answers as if it had run, and runs when the world merges. If it would answer differently by then, that is a clash |
 
@@ -158,7 +158,7 @@ Everything the world changed and everything it is holding, both oldest first. Le
 
 ```
 
-What `merge` would say right now. In a query it stays live while reality moves on. Like `diff`, it means the world it runs in if you leave the id out.
+What `merge` would say right now about rows and jobs. Only the merge itself can ask other components again. In a query it stays live while reality moves on. Like `diff`, it means the world it runs in if you leave the id out.
 
 ```ts engine=src/client/types.ts show=Clash
 
@@ -197,9 +197,9 @@ There are two admins. A world takes one away because there is a second, and mean
 
 ```
 
-The world then remembers what its mutations and actions look at, with what their queries look at for them: rows, and stretches of an index. If any of it is different at the merge, that is a clash with `why: "read-changed"`. With no such clash, the result is what you get if everything runs again at that moment, on the rows of today.
+The world then remembers what its mutations and actions look at, with what their queries look at for them: rows, and stretches of an index. If any of it is different at the merge, that is a clash with `why: "read-changed"`.
 
-It is off unless you ask, because each function in the world has a little more to write, and because most plans survive a change to something they looked at. It does not cover vector search, `ctx.db.system`, `ctx.real` and other components, or what a person saw on the screen before deciding.
+It is off unless you ask, because each function in the world has a little more to write, and because most plans survive a change to something they looked at. It does not cover a query that runs on its own, vector search, `ctx.db.system`, `ctx.real` and other components, or what a person saw on the screen before deciding.
 
 ### discard
 

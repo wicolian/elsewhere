@@ -1,6 +1,7 @@
 // The only file that talks to Composio, which keeps people's Google tokens so that this app never sees one. Plain requests
 // and not their SDK: that is 1.7 MB in the bundle, and its tools for the calendar cannot say "only if nobody changed it".
 import { env } from "./_generated/server";
+import { report } from "./report";
 
 const TIMEOUT_MS = 20_000;
 const CALENDAR = "https://www.googleapis.com/calendar/v3/calendars/primary/events";
@@ -29,8 +30,11 @@ async function ask(method: string, path: string, body?: object): Promise<{ statu
       ...(body && { body: JSON.stringify(body) }),
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
+    // Our key or our limits. What is not there any more is the caller's to judge.
+    if ([400, 401, 403, 429].includes(response.status) || response.status >= 500) await report("composio", `http_${response.status}`);
     return { status: response.status, data: await response.json().catch(() => null) };
-  } catch {
+  } catch (error) {
+    await report("composio", error);
     return null;
   }
 }
@@ -70,6 +74,7 @@ async function google(link: Link, method: "GET" | "PATCH" | "POST", endpoint: st
   if ([404, 410, 422].includes(answer.status)) return { is: ["shut", "waiting"].includes(await stateOf(link)) ? "lost" : "no" };
   const status = field(answer.data, "status");
   if (answer.status !== 200 || typeof status !== "number") return { is: "no" };
+  if (status === 400 || status === 429 || status >= 500) await report("google", `http_${status}`);
   if (status >= 500) return { is: "unknown" };
   // Somebody took the permission back, or never ticked the box for it.
   if (status === 401 || (status === 403 && /insufficient|SCOPE/i.test(JSON.stringify(field(answer.data, "data") ?? "")))) return { is: "lost" };

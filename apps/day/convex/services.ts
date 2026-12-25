@@ -8,6 +8,7 @@ import type { ActionCtx, MutationCtx, QueryCtx } from "./_generated/server";
 import { isOn, newLink, remove, stateOf } from "./composio";
 import type { Link, What } from "./composio";
 import { atMost } from "./limits";
+import { report } from "./report";
 
 const MINUTE = 60_000;
 export const what = v.union(v.literal("calendar"), v.literal("mail"));
@@ -153,7 +154,10 @@ export const cut = internalAction({
   handler: async (ctx, { id, revoke, tries }) => {
     if (await remove(id, revoke)) return;
     if (tries < CUTS) await ctx.scheduler.runAfter(MINUTE * 2 ** tries, internal.services.cut, { id, revoke, tries: tries + 1 });
-    else console.error("A connection could not be deleted at Composio.");
+    else {
+      console.error("A connection could not be deleted at Composio.");
+      await report("services.cut", "still_connected");
+    }
   },
 });
 

@@ -308,6 +308,10 @@ The long text of an event is never asked for, and addresses are taken out of wha
 A mail goes out once at most. When we cannot know whether it did, `mail` is `unsure`. After `failed` or `unsure` the link is there to
 pass on by hand, as it is for everybody without an address. What you change yourself, outside of a plan, is never mailed.
 
+When something breaks, Sentry hears of it if `SENTRY_DSN` (the server) and `VITE_SENTRY_DSN` (the browser, when the site is built) are
+set. It gets the kind of error, the function or the sort of page, and the lines of our own code. Never the message of an error, an
+address, a name or a recording. The browser also tells how long it took from asking until all eight were done.
+
 The minutes of a day are minutes on the clock on the wall. On a day the clocks change, `days.midnight` is twelve hours before
 noon, so that 3 pm is 900 on that day too.
 

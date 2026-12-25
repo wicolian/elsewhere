@@ -10,6 +10,7 @@ import { contactsIn } from "./desk";
 import { dateIn } from "./letters";
 import type { Ctx } from "./letters";
 import { limiter } from "./limits";
+import { watched } from "./report";
 import { mailState } from "./schema";
 import { link, linkOf, origins, serviceOf } from "./services";
 
@@ -27,14 +28,14 @@ export async function byOwnMail(ctx: Ctx, day: Doc<"days">, { _id: letter, to }:
 
 export const send = internalAction({
   args: { letter: v.id("letters") },
-  handler: async (ctx, { letter }) => {
+  handler: (ctx, { letter }) => watched("mail.send", async () => {
     const mail = await ctx.runMutation(internal.mail.claim, { letter });
     if (!mail) return;
     const answer = await sendMail(mail.link, mail);
     const isSent = answer.is === "answer" && answer.status >= 200 && answer.status < 300;
     await ctx.runMutation(internal.mail.done, { letter, mail: isSent ? "sent" : answer.is === "unknown" ? "unsure" : "failed" });
     if (answer.is === "lost") await ctx.runMutation(internal.services.lost, { service: mail.service, what: "mail", id: mail.link.id });
-  },
+  }),
 });
 
 /** Whoever gets this letter from here is the only one who ever sends it. */

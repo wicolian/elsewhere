@@ -5,6 +5,7 @@ import { checkVisitor, refuse } from "./access";
 import { internal } from "./_generated/api";
 import { action, env, internalMutation, query } from "./_generated/server";
 import { atMost, SPEECH_SECONDS } from "./limits";
+import { report, watched } from "./report";
 
 const TOKENS = "https://token.assemblyai.com/v1/token";
 
@@ -14,7 +15,7 @@ export const on = query({ args: {}, returns: v.boolean(), handler: async () => !
 export const token = action({
   args: { visitor: v.string() },
   returns: v.object({ token: v.string(), seconds: v.number() }),
-  handler: async (ctx, { visitor }): Promise<{ token: string; seconds: number }> => {
+  handler: (ctx, { visitor }): Promise<{ token: string; seconds: number }> => watched("voice.token", async () => {
     checkVisitor(visitor);
     const key = env.ASSEMBLYAI_API_KEY ?? refuse("Speaking is not set up here. Type your day instead.");
     await ctx.runMutation(internal.voice.count, { visitor });
@@ -25,9 +26,10 @@ export const token = action({
       signal: AbortSignal.timeout(8_000),
     }).catch(() => null);
     const given = answer?.ok ? ((await answer.json()) as { token?: unknown }) : null;
-    if (typeof given?.token !== "string") return refuse("The microphone service does not answer. Type your day instead.");
-    return { token: given.token, seconds: SPEECH_SECONDS };
-  },
+    if (typeof given?.token === "string") return { token: given.token, seconds: SPEECH_SECONDS };
+    await report("voice.token", answer ? `http_${answer.status}` : "no_answer");
+    return refuse("The microphone service does not answer. Type your day instead.");
+  }),
 });
 
 // elsewhere-ignore: the desk is about plans, so none of it is ever inside one

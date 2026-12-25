@@ -13,17 +13,18 @@ import { internalAction } from "./_generated/server";
 import type { ActionCtx } from "./_generated/server";
 import type { Pull } from "./crew";
 import { PRICE_PER_TOKEN, ROUNDS, SPEND_PER_RUN, THINK_MS, TOKENS_PER_REPLY } from "./limits";
+import { report, watched } from "./report";
 
 const GATEWAY = "https://ai-gateway.convex.dev/v1";
 type Job = FunctionReturnType<typeof internal.crew.briefs>[number];
 
 export const work = internalAction({
   args: { ask: v.id("asks") },
-  handler: async (ctx, args) => {
+  handler: (ctx, args) => watched("think.work", async () => {
     const jobs = await ctx.runQuery(internal.crew.briefs, args);
     const model = await theModel();
     await Promise.all(jobs.map((job) => think(ctx, job, model)));
-  },
+  }),
 });
 
 /** Something has just gone wrong, so somebody is about to ask. Loading the agents takes longer than their first thought. */
@@ -42,6 +43,7 @@ export async function theModel(): Promise<Model | null> {
   } catch (error) {
     // This is about the setup and knows nothing of anybody's day, so it can be told in full.
     console.warn(`The AI gateway is not there: ${error instanceof Error ? error.message : "unknown error"}`);
+    await report("think.gateway", error);
     return null;
   }
 }
@@ -53,7 +55,7 @@ export const privately = ({ providerId }: Model) =>
 /** One agent. Whatever goes wrong here goes wrong for this agent only, and the rules finish its day. */
 async function think(ctx: ActionCtx, { agent, lease, brief, day }: Job, model: Model | null) {
   const me = { agent, lease };
-  let spent = 0, solved = false;
+  let spent = 0, solved = false, problem: unknown = null;
   // A model pulls several levers in one turn. They go to the copy together, in the order it wrote them.
   let turn: Pull[] = [], sent: Promise<string[]> | null = null;
   const pull = async (one: Pull) => {
@@ -91,8 +93,11 @@ async function think(ctx: ActionCtx, { agent, lease, brief, day }: Job, model: M
     // The kind of error and nothing else: the message may quote the day.
     console.warn(`An agent goes on by the rules: ${error instanceof Error ? error.name : "unknown error"}`);
     spent = SPEND_PER_RUN;
+    problem = error;
   }
   await ctx.runMutation(internal.crew.thought, { ...me, spent: Math.min(spent, SPEND_PER_RUN) });
+  // Having no model at all is a choice, or was told already.
+  if (problem && model) await report("think.work", problem);
 }
 
 const instructions = (brief: string) => `You repair a day that has just fallen apart, for the person it belongs to.

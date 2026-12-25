@@ -31,6 +31,7 @@ import type * as read from "../read.js";
 import type * as reading from "../reading.js";
 import type * as recordings from "../recordings.js";
 import type * as replies from "../replies.js";
+import type * as report from "../report.js";
 import type * as rows from "../rows.js";
 import type * as services from "../services.js";
 import type * as shocks from "../shocks.js";
@@ -70,6 +71,7 @@ declare const fullApi: ApiFromModules<{
   reading: typeof reading;
   recordings: typeof recordings;
   replies: typeof replies;
+  report: typeof report;
   rows: typeof rows;
   services: typeof services;
   shocks: typeof shocks;

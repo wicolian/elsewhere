@@ -16,6 +16,7 @@ import { bringIn, isEvent, isSame, slotOf, tellByHand, tellSlot, wanted, whoseIs
 import type { Event, Slot } from "./events";
 import { arrived as back, connect as open, countCall, letGo, link as linked, linkOf, serviceOf, signedIn, what } from "./services";
 import { PEOPLE_KEPT } from "./sizes";
+import { watched } from "./report";
 import { load, rowsOf, save } from "./rows";
 import { slot } from "./schema";
 import { isZone, LocalDay } from "./zones";
@@ -51,12 +52,12 @@ export const state = query({
 /** The address of Google's page. Afterwards the browser is at `back`, with `arrived` in the address. */
 export const connect = action({
   args: { what, back: v.string() }, returns: v.object({ url: v.string() }),
-  handler: async (ctx, { what: which, back: page }): Promise<{ url: string }> => ({ url: await open(ctx, which, page) }),
+  handler: (ctx, { what: which, back: page }): Promise<{ url: string }> => watched("calendar.connect", async () => ({ url: await open(ctx, which, page) })),
 });
 /** Call it once with the `arrived` from the address. Before that, nothing is connected. */
 export const arrived = action({
   args: { proof: v.string() }, returns: what,
-  handler: async (ctx, { proof }): Promise<Infer<typeof what>> => await back(ctx, proof),
+  handler: (ctx, { proof }): Promise<Infer<typeof what>> => watched("calendar.arrived", () => back(ctx, proof)),
 });
 
 // elsewhere-ignore: what somebody has connected is no part of a day
@@ -84,14 +85,14 @@ export const bring = action({
     /** People of these events that the account does not keep yet. Written down nowhere, only said here once. */
     offers: v.array(v.object({ name: v.string(), email: v.string() })),
   }),
-  handler: async (ctx, args): Promise<Brought> => {
+  handler: (ctx, args): Promise<Brought> => watched("calendar.bring", async () => {
     const ready = await ctx.runMutation(internal.calendar.ready, args);
     const answer = await listEvents(ready.link, ready.from, ready.until);
     await stopIfLost(ctx, ready, answer);
     const items = answer.is === "answer" && answer.status === 200 ? (answer.data as { items?: unknown } | null)?.items ?? [] : null;
     if (!Array.isArray(items)) return refuse(NO_ANSWER);
     return await ctx.runMutation(internal.calendar.take, { ...args, midnight: ready.midnight, events: items.filter(isEvent) });
-  },
+  }),
 });
 
 /** Whether this may be asked for at all, and from when until when. */
@@ -232,12 +233,12 @@ type Written = Infer<typeof written>;
 /** Put what `due` says into the calendar. Returns what could not be done, in sentences. Pressing it twice does it once. */
 export const write = action({
   args: { day: v.id("days") }, returns: written,
-  handler: (ctx, { day }): Promise<Written> => goThrough(ctx, day, false),
+  handler: (ctx, { day }): Promise<Written> => watched("calendar.write", () => goThrough(ctx, day, false)),
 });
 /** Everything we wrote goes back to what it was before. */
 export const putBack = action({
   args: { day: v.id("days") }, returns: written,
-  handler: (ctx, { day }): Promise<Written> => goThrough(ctx, day, true),
+  handler: (ctx, { day }): Promise<Written> => watched("calendar.putBack", () => goThrough(ctx, day, true)),
 });
 
 type Job = { row: Id<"events">; event: string; etag: string; title: string; whose: Doc<"events">["whose"]; intent: Slot | null; want: Slot; isOurs: boolean };

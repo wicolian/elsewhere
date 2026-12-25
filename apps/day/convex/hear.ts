@@ -12,16 +12,18 @@ import { internal } from "./_generated/api";
 import { internalAction } from "./_generated/server";
 import { PRICE_PER_TOKEN, READ_MS, SPEND_PER_READING, TOKENS_PER_READING } from "./limits";
 import type { Found } from "./reading";
+import { report, watched } from "./report";
 import { privately, theModel } from "./think";
 
 export const words = internalAction({
   args: { reading: v.id("readings") },
-  handler: async (ctx, { reading }) => {
+  handler: (ctx, { reading }) => watched("hear.words", async () => {
     const job = await ctx.runQuery(internal.read.brief, { reading });
     if (!job) return;
     let more: Found | null = null, spent = SPEND_PER_READING;
+    let problem: unknown = null;
+    const model = await theModel();
     try {
-      const model = await theModel();
       if (!model) throw new Error("There is no model to ask");
       const note = createTool({
         id: "note", description: "Write down what they said. Call this once, with all of it.", inputSchema: heard,
@@ -40,10 +42,12 @@ export const words = internalAction({
     } catch (error) {
       // The kind of error and nothing else: the message may quote what they said.
       console.warn(`The rules read this one: ${error instanceof Error ? error.name : "unknown error"}`);
+      problem = error;
     }
     await ctx.runMutation(internal.read.done, { reading, more });
     await ctx.runMutation(internal.crew.giveBack, { unused: SPEND_PER_READING - spent });
-  },
+    if (problem && model) await report("hear.words", problem);
+  }),
 });
 
 const minute = z.number().int().describe("Minutes after midnight: 9:00 is 540, 15:30 is 930.");

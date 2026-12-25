@@ -13,6 +13,7 @@ import { Reality } from "./reality.js";
 import { SESSION, settle, type AnyCtx, type Session } from "./session.js";
 import type { Env, Timeline } from "./timeline.js";
 import type { WorldInfo } from "./types.js";
+import { vectorSearchOf } from "./vector-search.js";
 import { World } from "./world.js";
 
 type AnyFunction = FunctionReference<any, any>;
@@ -160,9 +161,7 @@ function inWorld(raw: AnyCtx, env: Env, world: WorldInfo, timeline: Timeline | n
       },
     },
     storage: storageOf(raw, env, world.id),
-    vectorSearch: () => {
-      throw notHere("Vector search only knows the real rows", "Read the rows with an index instead.");
-    },
+    ...("vectorSearch" in raw && { vectorSearch: vectorSearchOf(raw, env, world.id) }),
   };
 }
 

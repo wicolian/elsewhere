@@ -1,12 +1,30 @@
+import { v } from "convex/values";
 import { createElsewhere } from "convex-elsewhere";
 import { components } from "./_generated/api";
 import schema from "./schema";
 
 // The same builders, for functions that may do in a world what it refuses otherwise.
 
-const { query } = createElsewhere(components.elsewhere, schema, { allow: { jobs: true } });
+const { query } = createElsewhere(components.elsewhere, schema, { allow: { jobs: true, search: true } });
 
 export const jobs = query({
   args: {},
   handler: (ctx) => ctx.db.system.query("_scheduled_functions").collect(),
+});
+
+/** Menus by the words on them, page by page if asked for. */
+export const search = query({
+  args: {
+    text: v.string(),
+    zone: v.optional(v.number()),
+    page: v.optional(v.object({ numItems: v.number(), cursor: v.union(v.string(), v.null()) })),
+  },
+  handler: async (ctx, { text, zone, page }) => {
+    const found = ctx.db.query("menus").withSearchIndex("by_text", (q) => {
+      const words = q.search("text", text);
+      return zone === undefined ? words : words.eq("zone", zone);
+    });
+    if (page) return await found.paginate(page);
+    return { page: await found.collect(), isDone: true, continueCursor: "" };
+  },
 });

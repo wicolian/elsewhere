@@ -48,7 +48,8 @@ export function dbOf(timeline: Timeline, ctx: AnyCtx, env: Env): object {
       if (!schema.tables[table])
         throw new ElsewhereError("UNKNOWN_TABLE", `The schema has no table "${table}".`);
       const changed = (place?: Place) => timeline.changed(table, place);
-      return new WorldQuery({ db: raw, schema, table, changed, saw: (id) => timeline.saw(id) });
+      const saw = (id: string) => timeline.saw(id);
+      return new WorldQuery({ db: raw, schema, table, changed, saw, search: env.allow.search });
     },
     ...writes,
   };

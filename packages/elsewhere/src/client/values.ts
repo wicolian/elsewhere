@@ -60,3 +60,18 @@ export function indexFields(schema: AnySchema, table: string, index: string): st
     throw new ElsewhereError("UNKNOWN_TABLE", `The schema has no index "${index}" on the table "${table}".`);
   return [...found.fields, "_creationTime"];
 }
+
+type VectorIndex = { indexDescriptor: string; vectorField: string };
+
+/** The field a vector index is about. Convex has no typed way to ask a table for these. */
+export function vectorField(schema: AnySchema, table: string, index: string): string {
+  const definition = schema.tables[table] as unknown as
+    { export(): { vectorIndexes: VectorIndex[] } } | undefined;
+  const found = definition?.export().vectorIndexes.find((one) => one.indexDescriptor === index);
+  if (!found)
+    throw new ElsewhereError(
+      "UNKNOWN_TABLE",
+      `The schema has no vector index "${index}" on the table "${table}".`,
+    );
+  return found.vectorField;
+}

@@ -34,11 +34,18 @@ export const change = mutation({
   args: {
     menu: v.id("menus"),
     text: v.optional(fields.text),
+    zone: v.optional(fields.zone),
+    taste: v.optional(fields.taste),
     hours: v.optional(fields.hours),
     prices: v.optional(fields.prices),
     offer: v.optional(fields.offer),
   },
   handler: (ctx, { menu, ...changed }) => ctx.db.patch(menu, changed),
+});
+
+export const remove = mutation({
+  args: { menu: v.id("menus") },
+  handler: (ctx, { menu }) => ctx.db.delete(menu),
 });
 
 /** A photo that is stored where the menu is changed. */
@@ -68,4 +75,15 @@ export const hasPhoto = query({
     row: (await ctx.db.system.get("_storage", file)) !== null,
     listed: (await ctx.db.system.query("_storage").collect()).some(({ _id }) => _id === file),
   }),
+});
+
+/** The menus that come nearest to a taste. */
+export const near = action({
+  args: { taste: fields.taste, zones: v.array(v.number()), limit: v.optional(v.number()) },
+  handler: (ctx, { taste, zones, limit }) =>
+    ctx.vectorSearch("menus", "by_taste", {
+      vector: taste,
+      limit,
+      filter: (q) => q.or(...zones.map((zone) => q.eq("zone", zone))),
+    }),
 });

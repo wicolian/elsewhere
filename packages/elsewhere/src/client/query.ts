@@ -1,13 +1,10 @@
-import type {
-  GenericDatabaseReader,
-  GenericDataModel,
-  PaginationOptions,
-  PaginationResult,
-} from "convex/server";
+import type { GenericDatabaseReader, GenericDataModel } from "convex/server";
 import { compareValues, convexToJson, jsonToConvex, type JSONValue, type Value } from "convex/values";
-import { ElsewhereError } from "../errors.js";
+import { notHere } from "../errors.js";
 import { toRowTest, type FilterPredicate, type RowTest } from "./filter.js";
 import type { Place } from "./places.js";
+import { SearchRecorder, WorldSearch } from "./search.js";
+import { badCursor, RowStream } from "./stream.js";
 import { copy, fieldAt, indexFields, type AnySchema, type Row } from "./values.js";
 
 type Order = "asc" | "desc";
@@ -46,9 +43,13 @@ export type Source = {
   changed: (place?: Place) => Promise<ReadonlyMap<string, Row | null>>;
   /** Told of every row the app gets to see. */
   saw: (id: string) => void;
+  /** The app knows how a search ranks the rows of a world, and that is fine. */
+  search?: boolean;
 };
 
 type Plan = { index: string; bounds: Bound[]; order: Order; tests: RowTest[] };
+
+const EVERYTHING: Plan = { index: "by_creation_time", bounds: [], order: "asc", tests: [] };
 
 /**
  * `ctx.db.query()` inside a world.
@@ -56,13 +57,13 @@ type Plan = { index: string; bounds: Bound[]; order: Order; tests: RowTest[] };
  * It walks two sorted streams side by side: the real index, read lazily and skipping every row the world sees
  * differently, and those rows themselves, sorted in memory. Whoever comes first in index order goes out first.
  */
-export class WorldQuery implements AsyncIterable<Row> {
-  #iterator?: AsyncGenerator<Row>;
-
+export class WorldQuery extends RowStream {
   constructor(
     private readonly source: Source,
-    private readonly plan: Plan = { index: "by_creation_time", bounds: [], order: "asc", tests: [] },
-  ) {}
+    private readonly plan = EVERYTHING,
+  ) {
+    super(source.table, plan.tests, source.saw);
+  }
 
   #with(more: Partial<Plan>) {
     return new WorldQuery(this.source, { ...this.plan, ...more });
@@ -76,11 +77,15 @@ export class WorldQuery implements AsyncIterable<Row> {
   withIndex(index: string, range?: (q: RangeRecorder) => RangeRecorder) {
     return this.#with({ index, bounds: range?.(new RangeRecorder()).bounds ?? [] });
   }
-  withSearchIndex(): never {
-    throw new ElsewhereError(
-      "NOT_IN_A_WORLD",
-      "Text search only knows the real rows, so it cannot run inside a world. Read the rows with an index instead.",
-    );
+  withSearchIndex(index: string, build: (q: SearchRecorder) => SearchRecorder) {
+    if (!this.source.search) {
+      throw notHere(
+        "Convex does not tell how it ranks the rows it finds, and those of a world can only be put among them by a simpler measure",
+        "Read the rows with an index, or say that this is fine: createElsewhere(components.elsewhere, schema, { allow: { search: true } }).",
+      );
+    }
+    const { field, text, filters } = build(new SearchRecorder());
+    return new WorldSearch(this.source, { index, field, text, filters });
   }
   order(order: Order) {
     return this.#with({ order });
@@ -89,98 +94,27 @@ export class WorldQuery implements AsyncIterable<Row> {
     return this.#with({ tests: [...this.plan.tests, toRowTest(predicate)] });
   }
 
-  // Running it
+  // Its cursors are index positions
 
-  async *[Symbol.asyncIterator](): AsyncGenerator<Row> {
-    for await (const row of this.#rows()) {
-      if (!this.#passes(row)) continue;
-      this.source.saw(row._id);
-      yield row;
-    }
-  }
-  next() {
-    return (this.#iterator ??= this[Symbol.asyncIterator]()).next();
-  }
-  async collect() {
-    return await this.take(Infinity);
-  }
-  async take(n: number) {
-    const rows: Row[] = [];
-    if (n > 0) {
-      for await (const row of this) if (rows.push(row) >= n) break;
-    }
-    return rows;
-  }
-  async first() {
-    return (await this.take(1))[0] ?? null;
-  }
-  async unique() {
-    const [row, second] = await this.take(2);
-    if (second) {
-      throw new Error(
-        `unique() found more than one row in ${this.source.table}: ${row!._id}, ${second._id}, ...`,
-      );
-    }
-    return row ?? null;
-  }
-
-  /**
-   * Our cursors are index positions, so a page can start at a row that exists only in this world.
-   *
-   * On a screen a page runs again whenever its rows change, and then it must still end where the next one begins. For
-   * real rows Convex remembers that end. It cannot for ours, so we ask the screen to split every new page: the halves
-   * come back with an `endCursor`, and those stay where they are.
-   */
-  async paginate({
-    numItems,
-    cursor,
-    endCursor,
-    maximumRowsRead = Infinity,
-  }: PaginationOptions): Promise<PaginationResult<Row>> {
-    if (numItems === 0 && !endCursor && cursor !== END)
-      return { page: [], isDone: false, continueCursor: cursor ?? START };
-    const page: Row[] = [];
-    const done = (continueCursor: string): PaginationResult<Row> => ({
-      page,
-      isDone: continueCursor === END,
-      continueCursor,
-      splitCursor: page.length > 1 ? this.#cursor(page[(page.length - 1) >> 1]!) : continueCursor,
-      pageStatus: endCursor || continueCursor === END ? null : "SplitRecommended",
-    });
-    if (cursor === END) return done(END);
-
-    const end = endCursor && endCursor !== END ? parse(endCursor) : null;
-    let read = 0;
-    for await (const row of this.#rows(cursor && cursor !== START ? this.#start(cursor) : undefined)) {
-      if (end && this.#compare(this.#position(row), end) > 0) return done(endCursor!);
-      read++;
-      if (this.#passes(row)) {
-        this.source.saw(row._id);
-        page.push(row);
-      }
-      // With an end cursor the page is everything up to it, however long that is.
-      if (!endCursor && (page.length >= numItems || read >= maximumRowsRead)) return done(this.#cursor(row));
-    }
-    return done(endCursor ?? END);
-  }
+  protected cursorOf = (row: Row) => format(this.#position(row));
+  protected isAfter = (row: Row, cursor: string) => this.#compare(this.#position(row), parse(cursor)) > 0;
 
   /** Cursors come back from the browser, so anyone can make one up. It must not lead out of the range we were given. */
   #start(cursor: string): Position {
     const position = parse(cursor);
-    if (
-      position.length !== this.#fields.length + 1 ||
-      !this.#inBounds((field) => position[this.#fields.indexOf(field)])
-    ) {
-      throw new Error("InvalidCursor: this cursor is not from this query.");
-    }
+    const isOurs =
+      position.length === this.#fields.length + 1 &&
+      this.#inBounds((field) => position[this.#fields.indexOf(field)]);
+    if (!isOurs) throw badCursor();
     return position;
   }
 
   // The two streams
 
-  /** Every row in range, in order, before filters. */
-  async *#rows(after?: Position): AsyncGenerator<Row> {
+  /** Every row in range, in order. */
+  protected async *rows(cursor?: string): AsyncGenerator<Row> {
     const { index, bounds, order } = this.plan;
+    const after = cursor === undefined ? undefined : this.#start(cursor);
     const changed = await this.source.changed(this.#place);
     const isNext = (row: Row) => !after || this.#compare(this.#position(row), after) > 0;
 
@@ -243,9 +177,7 @@ export class WorldQuery implements AsyncIterable<Row> {
   }
   #inBounds = (read: (field: string) => Value | undefined) =>
     this.plan.bounds.every(({ op, field, value }) => holds[op](compareValues(read(field), value)));
-  #passes = (row: Row) => this.plan.tests.every((test) => test(row));
   #position = (row: Row): Position => [...this.#fields.map((field) => fieldAt(row, field)), row._id];
-  #cursor = (row: Row) => format(this.#position(row));
 
   /** Below zero when `a` goes out before `b`. */
   #compare(a: Position, b: Position) {
@@ -257,8 +189,6 @@ export class WorldQuery implements AsyncIterable<Row> {
   }
 }
 
-const START = "start";
-const END = "end";
 /** A missing field is an empty list, so it stays different from null. */
 const format = (position: Position) =>
   JSON.stringify(position.map((v) => (v === undefined ? [] : [convexToJson(v)])));

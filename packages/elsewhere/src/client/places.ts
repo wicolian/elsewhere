@@ -26,3 +26,7 @@ export const filedBy = (schema: AnySchema): string[] =>
   Object.keys(schema.tables).flatMap((table) =>
     [...leadingFields(schema, table)].map((field) => `${table}.${field}`),
   );
+
+/** The one place that all rows with these values are in, if history is filed by one of the fields. */
+export const placeAmong = (schema: AnySchema, table: string, values: Place[]): Place | undefined =>
+  values.find(({ field }) => leadingFields(schema, table).has(field));

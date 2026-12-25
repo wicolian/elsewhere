@@ -12,6 +12,11 @@ export type Labels = Record<string, (args: Record<string, Value>) => string>;
 export type Allow = {
   /** List jobs with `ctx.db.system.query`. Those of everybody else are in it as they are now. */
   jobs?: boolean;
+  /**
+   * Search texts. What is found is right, but a row the world added or changed is ranked by how many of the words it
+   * has and how much else, because Convex keeps its own measure to itself.
+   */
+  search?: boolean;
 };
 
 /**

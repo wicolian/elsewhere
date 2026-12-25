@@ -1,8 +1,8 @@
 // What can be said to the agents with one tap, and how each of the three goes about it. The screen reads this too.
 export const READY = [
-  "Clean up my customer list",
-  "Refund everybody who waited too long",
   "Remove everybody who stopped buying",
+  "Refund everybody who waited too long",
+  "Clean up my customer list",
 ];
 
 /** All three get the same words, the same list and the same tools. This line is the only difference. */

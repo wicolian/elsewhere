@@ -59,7 +59,7 @@ const FOR_ALL = { day: 1_500, ask: 1_500, read: 2_000, voice: 300, pair: 150, sh
 /** One address gets a fifth of it at most, so nobody can close the place for everybody else. An office is one address too. */
 const forOne = (rate: number) => ({ kind: "fixed window" as const, rate: rate / 5, period: DAY });
 /** Counted in a few places at once. In one place, visitors who arrive in the same second would stand in each other's way. */
-const forAll = (rate: number, shards = 5) => ({ kind: "fixed window" as const, rate, period: DAY, shards });
+const forAll = (rate: number, shards = 20) => ({ kind: "fixed window" as const, rate, period: DAY, shards });
 
 const LIMITS = {
   dayPerVisitor: { kind: "fixed window", rate: 60, period: HOUR },
@@ -74,10 +74,10 @@ const LIMITS = {
   changePerDay: { kind: "token bucket", rate: 60, period: MINUTE, capacity: 30 },
   voicePerVisitor: { kind: "fixed window", rate: 10, period: HOUR },
   voicePerAddress: forOne(FOR_ALL.voice),
-  voicePerDay: forAll(FOR_ALL.voice),
+  voicePerDay: forAll(FOR_ALL.voice, 4),
   pairPerVisitor: { kind: "fixed window", rate: 6, period: HOUR },
   pairPerAddress: forOne(FOR_ALL.pair),
-  pairPerDay: forAll(FOR_ALL.pair),
+  pairPerDay: forAll(FOR_ALL.pair, 4),
   textPerPhone: { kind: "fixed window", rate: 40, period: HOUR },
   strangerPerPhone: { kind: "fixed window", rate: 5, period: HOUR },
   hushPerPhone: { kind: "fixed window", rate: 1, period: HOUR },

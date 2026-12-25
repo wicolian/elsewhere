@@ -28,6 +28,8 @@ export default defineConfig({
     },
     react({ include: /\.(mdx|tsx?)$/ }),
   ],
+  // Hex names always hold a digit, and only then does the host keep a file in the browser for good.
+  build: { rolldownOptions: { output: { hashCharacters: "hex" } } },
   server: {
     host: "127.0.0.1",
     fs: { deny: [".env", ".env.*", "*.{crt,pem}", "**/.git/**", "**/.convex/**"] },

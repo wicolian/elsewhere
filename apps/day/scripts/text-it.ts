@@ -397,9 +397,9 @@ async function codes() {
   );
   check(
     "or see that there is one",
-    (await refused(once.query(api.phone.pairing.link, { ...other, visitor: crypto.randomUUID() }))).startsWith(
-      "There is no day here",
-    ),
+    (
+      await refused(once.query(api.phone.pairing.link, { ...other, visitor: crypto.randomUUID() }))
+    ).startsWith("There is no day here"),
   );
   for (const one of [mine, other]) await client.mutation(api.days.forget, one);
   await gone(phone, "after both days are deleted");

@@ -196,7 +196,7 @@ A `Minute` is minutes after midnight of the day, in the person's own time. 8:40 
 type PlaceKind = "home" | "work" | "school" | "clinic" | "food" | "cafe" | "shop" | "gym" | "pool" | "park" | "party"
   | "airport" | "station" | "online" | "salon" | "garage" | "stage" | "hotel" | "worship" | "other";      // PLACE_KINDS
 type Person = {
-  key: string; name: string; role: "you" | "adult" | "child" | "desk" /* a business */;
+  key: string; name: string; role: "you" | "adult" | "child" | "desk" /* a business, or a customer */;
   side: "home" | "work";    // who to ask for what: your dad does not give your pitch, a colleague does not fetch your child
   ink: number /* 0..7 */ };
 type Thing = {
@@ -214,6 +214,7 @@ type Thing = {
 };
 type Block = { key: string; who: string; from: Minute; until: Minute; where: string | null; why: string };
 //   where null: can do nothing. where set: has to be at that place, and can still do things there or online
+//   from and until both now: that is where this person is right now. applyShock adds it for you when every way takes longer
 //   Everything at your own home has where: HOME ("Home")
 type Day = { minute: Minute; travel: number /* minutes between two places */; wrong: string | null /* what went wrong, letters start with it */;
   people: Person[]; things: Thing[]; blocks: Block[] };
@@ -221,8 +222,10 @@ type Shock = { says: string; blocks: Block[]; add: Thing[]; move: { thing: strin
   stuck: { thing: string; why: string }[]; travel: number | null };
 
 applyShock(day, shock): Day       // a shock told late starts late: nothing it brings begins in the past
+//   what a shock moves is firm in time from then on. A thing that has begun keeps its start
 problems(day, before?): Problem[] // [] means the day works. Only what is still ahead of day.minute counts
-//   before: the day it was made from. With it the checker also catches a thing that was moved into the past
+//   before: the day it was made from. With it the checker also catches what a change did wrong: a thing moved into the past, or to
+//   where you can't be yet, a thing given to somebody who can't do it for you, and somebody on the wrong side of a train or a flight
 type Problem = { kind: "clash" | "travel" | "blocked" | "stuck" | "nobody" | "past"; things: string[]; who: string | null; at: Minute; says: string };
 
 LEVERS: move, shorten, hand, split, drop, later, goOnline, atHome, add, restore
@@ -231,15 +234,20 @@ pull(day, name, args): { day: Day; says: string }                           // t
 changedRows(before, after): { people; things; blocks }   // the rows to write. An untouched row keeps its identity
 
 changes(before, after): { says: string; thing: string; kind }[]             // "Dad picks up Leo instead of you"
-letters(before, after): { to: string; asks: boolean; about: string[]; text: string }[]   // one per person, never two
-measure(before, after): { problems; kept; moved; dropped; later; handed; asks: string[]; tells: string[]; slack; free; endsAt; keptBig; juggled; trips; lost }
-//   asks, tells, letter.to: person keys. letter.about: thing keys
-//   slack: how many minutes over every stop can run before something breaks
+letters(before, after, { why?, noes? }): { to: string; asks: boolean; about: string[]; text: string }[]   // one per person, never two
+//   why: the reason you give, when it is not the last thing that went wrong. noes: who said no before, and gets a thank you
+toTell(before, after): { who; thing; says }[]     // people who are not in the day, so there is no letter: "Look for a later flight"
+measure(before, after): { problems; changed; kept; moved; shifted; handed; takenOver; dropped; later; keptBig; gaveUpBig;
+  asks: string[]; tells: string[]; outside; favours; letDown; helped; heaviest; handovers; juggled; trips; work; slack; free; endsAt; extra; fidgets; lost }
+//   asks, tells, letter.to: person keys. letter.about: thing keys. Each field has its own sentence in measure.ts
+//   slack: how many minutes over every stop can run before something breaks. free: your free minutes from now to 10 pm
 //   juggled: things you do while you also look after something. trips: stops away from home. lost: { work, home } weight given up
+//   keptBig: same time, same place, same person, not shorter. helped: minutes others take off your hands. work: your minutes for work
 
-TEMPERS: 8 of { key, name, says, brief /* for the model */, weigh(measure): number /* lower is better */ }
-plan(day, temper.key): { pulls: { name; args }[]; day: Day }    // the rule planner: no model. Deterministic. Always ends with
-//   problems(day) = [] when any plan can, and eight tempers give clearly different days
+TEMPERS: 8 of { key, name, says, brief /* for the model */, keeps(measure): boolean /* does the plan do what the name says */,
+  does(measure): number /* how far, in minutes */, weigh(measure): number /* lower is better */ }
+plan(day, temper.key): { pulls: { name; args }[]; day: Day }    // the rule planner: no model. Deterministic
+promise(temper.key, before, after): string | null   // one sentence when a plan does not do what its name says. `before`: always the same object
 read(text, { minute, day? }): Reading   // the rule reader for "9 standup, 11 dentist, pick up Leo at 3". Never throws, about 0.2 ms
 //   day: the day it is said about, so "the 11 moved to 3" finds its thing
 Reading { day: Day;                     // the day with everything new in it. What went wrong is not in it yet: applyShock(day, shock)
@@ -247,7 +255,26 @@ Reading { day: Day;                     // the day with everything new in it. Wh
   pieces: { from; to; thing: key | null; guessed: ("half" | "start" | "end")[] }[];   // which text became which thing. null: it says what went wrong
   unsure: { from; to; kind: "left out" | "guessed"; says }[] }                          // what it did not take, or took one way of two
 SAMPLES: { key, name, says, day, shocks: (Shock & { key })[] }[]   // ready to use with no model. The first is the front page
+nowIn(day), clock(minute), nameOf, nameThing, doThing, inside, list, without   // the same words everywhere: "9:05 am", "lunch with Dad"
 ```
+
+What a plan does:
+
+- It ends with `problems(day) = []` whenever a plan can. When none can, all eight show the best there is, and `problems` says what is left.
+- The eight are clearly different when the day has room for it: at least 13 things and other people together. On a smaller day some agree.
+- No change without a reason. When nothing broke, nothing changes. Somebody who said no gets nothing more to do. Whoever has their birthday,
+  or is only in a call today, gets asked when nothing else works. This is the planner's manners: by hand, you may still ask anybody.
+
+What the rules know about a day:
+
+- Colleagues take work, family and friends take the rest. Your teeth, your exam and your side of a call stay yours.
+- The name of a thing says what it can do. A meeting can go online, a swim can't. A school run has its hour, and a child waits for it.
+- Order: pack before the flight, revise before the exam, check in at the airport before you board. A hotel has no such order.
+- A train makes two towns: the way out, what you do there, the way back. Without the way out nobody is there. A child's school is where you live.
+- One cancelled flight or train has a later one. On a strike there is none all day.
+- Somebody else's party, wedding, funeral, concert or match goes on without you. It never moves, you can only miss it.
+- Nobody is anywhere sooner than the way takes. You are at your last thing, or at home. Where others are right now, nobody knows.
+- A business can serve two people at once. A bride can't be in two places.
 
 Everything a person reads (`says`, `text`) follows the copy rules above and talks to "you".
 

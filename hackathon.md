@@ -9,7 +9,7 @@
 - **Convex deployment:** https://adept-wombat-789.convex.cloud
 - **Components:** convex-elsewhere, @convex-dev/rate-limiter, @convex-dev/static-hosting
 - **Partner stack:** convex, workos, composio, mastra, assemblyai
-- **Convex features:** schema, indexes, queries, mutations, actions, internal functions, HTTP actions, realtime queries, scheduled functions, crons, custom JWT auth, a component of our own
+- **Convex features:** schema, indexes, queries, mutations, actions, internal functions, realtime queries, scheduled functions, crons, custom JWT auth, a component of our own
 - **Auth:** WorkOS
 - **AI models:** none
 - **Started:** 2026-12-25T15:05:24Z
@@ -46,5 +46,5 @@ Type or say your own day and watch the town being built, with the same reader in
 pages of docs with samples that compile. The site is live, served by Convex next to its backend. Your own Google Calendar
 comes in, the new day goes back when you say so, and your own Gmail can send the messages, all through Composio and
 rehearsed against a stand-in. The engine got a second look: a write by one visitor no longer makes the copies of another
-run again, 0 times instead of about 135 in the same test. Convex features: HTTP actions, static hosting, internal
+run again, 0 times instead of about 135 in the same test. Convex features: static hosting, internal
 functions (`apps/day/convex/calendar.ts`, `apps/day/convex/mail.ts`, `apps/day/src/docs`, `packages/elsewhere/src/component`).

@@ -8,7 +8,7 @@ import { newPartKey, originOf } from "./parts.ts";
 import { fitsBlock, inThing, isAhead } from "./problems.ts";
 import { HOME, PLACE_KINDS } from "./types.ts";
 import type { Day, Person, PlaceKind, Thing } from "./types.ts";
-import { agree, atThing, clock, doThing, isErrand, list, nameOf, nameThing, personOf, upper } from "./words.ts";
+import { agree, atThing, clock, doThing, isErrand, list, nameOf, nameThing, noStop, personOf, upper } from "./words.ts";
 
 /** A sentence for whoever pulled the lever. Nothing changed. */
 export class LeverError extends Error { override name = "LeverError"; }
@@ -25,6 +25,9 @@ const CAN_BE_AT_HOME: ReadonlySet<PlaceKind> = new Set(["food", "cafe", "party"]
 
 export const canHelp = (person: Person | undefined) => person?.role === "you" || person?.role === "adult";
 export const canRebook = (thing: Thing) => thing.stuck !== null && (thing.place === "airport" || thing.place === "station");
+/** Closed today is closed all day. But a restaurant that said no to 7 may say yes to 8, and there are more flights. */
+export const isOffToday = (thing: Thing) =>
+  thing.stuck !== null && !canRebook(thing) && /\b(?:cancell?ed|called off|closed|shut|flooded|burn(?:ed|t) down|sold out|out of order)\b(?!.*\buntil\b)/i.test(thing.stuck);
 /** The place and the name both count: a "dentist" at a place we know nothing about still needs your teeth there. */
 export const canGoOnline = (thing: Thing) =>
   !thing.firm.includes("place") && !thing.light && !isErrand(thing.title) && CAN_GO_ONLINE.has(thing.place) && CAN_GO_ONLINE.has(kindOf(thing.title)?.place ?? thing.place);
@@ -119,6 +122,7 @@ const move = lever({
     // Nobody can move a flight. But when it is cancelled you can take a later one.
     const rebook = canRebook(thing);
     if (isFixed(day, thing, "time") && !rebook) refuse(`The time of ${nameThing(thing)} is fixed. Hand it over, or leave it for another day.`);
+    if (isOffToday(thing)) refuse(`${noStop(thing.stuck!)}, so another time today does not help. Leave it for another day, or do it somewhere else.`);
     if (rebook && start <= thing.start) refuse(`${nameThing(thing)} can only be swapped for a later one.`);
     if (start === thing.start) refuse(`${nameThing(thing)} ${agree(thing, "is")} already at ${clock(start)}.`);
     if (start < day.minute) refuse(`${nameThing(thing)} can't move to ${clock(start)}, because it is already ${clock(day.minute)}. Pick a later time.`);

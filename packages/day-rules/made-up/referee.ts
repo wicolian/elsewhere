@@ -1,20 +1,19 @@
 import { clock } from "../src/index.ts";
-import type { Day, Thing } from "../src/index.ts";
+import type { Day, Person, Thing } from "../src/index.ts";
 import { slowProblems } from "../test/slow.ts";
 import type { MadeUp } from "./day.ts";
+import type { Truth } from "./ideas.ts";
 
 const HOME = "Home", ONLINE = "Online";
 const SEVEN = 7 * 60, TEN_PM = 22 * 60;
-const length = (t: Thing) => t.end - t.start;
+const lengthOf = (t: Thing) => t.end - t.start;
 
 /**
  * Everything wrong with a plan, whoever made it. Empty: the plan works.
  * It shares no code with the planner, its levers or its checker, and it knows what they are not told: when a shop is open, and what nobody can do for you.
  */
-export function referee({ day, truth }: MadeUp, after: Day): string[] {
-  const wrong = [...slowProblems(after)];
-  const people = new Map(day.people.map((p) => [p.key, p]));
-  const starts = day.things.map((t) => t.start);
+export function referee(made: MadeUp, after: Day): string[] {
+  const { day } = made, wrong = [...slowProblems(after)];
   for (const was of day.things) {
     const parts = after.things.filter((t) => t.key.split("~")[0] === was.key).sort((a, b) => a.start - b.start);
     const on = parts.filter((t) => t.state === "on"), say = (what: string) => wrong.push(`${was.title}: ${what}`);
@@ -26,30 +25,65 @@ export function referee({ day, truth }: MadeUp, after: Day): string[] {
     const [first, last] = [on[0], on[on.length - 1]];
     if (!first || !last || was.state !== "on") continue;
 
-    // A cancelled flight can be swapped for a later one. Nothing else with a fixed time moves.
-    const isSwap = was.stuck !== null && (was.place === "airport" || was.place === "station") && first.start > was.start && length(first) === length(was);
-    const isMoved = first.start !== was.start || last.end !== was.end;
-    if (isMoved && was.firm.includes("time") && !isSwap) say(`has a fixed time, and is now from ${clock(first.start)} to ${clock(last.end)}`);
-    if (first.start !== was.start && first.start < day.minute) say("moved into the past");
-    if (isMoved && (first.start < Math.min(SEVEN, ...starts) || first.start > Math.max(TEN_PM, ...starts))) say(`is in the night now, at ${clock(first.start)}`);
+    const isMoved = first.start !== was.start || last.end !== was.end, real = truthOf(made, was);
+    const when = whyNotAt(made, was, first.start, last.end);
+    if (when) say(when);
     for (const [i, part] of on.entries()) if (i && part.start !== on[i - 1]!.end) say("has a gap between its parts");
+    const next = after.things.find((t) => t.title === real.before && t.state === "on");
+    if (next && isMoved && last.end > next.start) say(`comes after ${next.title}`);
 
-    // Trouble has no truth of its own: what came with it is as firm as it says.
-    const real = truth.get(was.key) ?? { own: was.firm.includes("who"), online: was.place === "work", home: was.place === "home", open: [0, 36 * 60], least: length(was), by: was.place === "work" ? "work" as const : "home" as const };
-    if (last.end - first.start < Math.min(real.least, length(was))) say(`is only ${last.end - first.start} minutes long`);
     for (const part of on) {
       const isAway = part.where === was.where && part.place === was.place;
-      if (!isAway && was.firm.includes("place")) say(`can't be somewhere else, and is now at ${part.where}`);
-      else if (!isAway && !(part.where === ONLINE && real.online) && !(part.where === HOME && real.home)) say(`makes no sense at ${part.where}`);
+      // Closed is closed all day. A checker that only looks at the new day can't know that it ever was.
+      if (isAway && was.stuck && !part.stuck && !isLater(was, first.start, last.end)) say(`still can't happen there. ${was.stuck}`);
+      if (!isAway && !otherPlaces(made, was).some((p) => p.where === part.where)) say(`makes no sense at ${part.where}`);
       if (isMoved && isAway && (part.start < Math.min(real.open[0], was.start) || part.end > Math.max(real.open[1], was.end))) say(`is closed from ${clock(part.start)} to ${clock(part.end)}`);
-
-      const doer = people.get(part.doer ?? "");
-      if (part.doer === was.doer || !doer || doer.key === "you") continue;
-      if (real.own || was.firm.includes("who")) say(`can't be done by ${doer.name}`);
-      else if (doer.role === "desk") say(`is not what ${doer.name} is for`);
-      else if (real.by !== "anybody" && real.by !== doer.side) say(real.by === "work" ? `is a job, and ${doer.name} is not a colleague` : `is not what ${doer.name} from work does for you`);
-      else if (new RegExp(`\\b${doer.name}\\b`).test(was.title.replace(/ with .*/, ""))) say(`is about ${doer.name}`);
+      const doer = day.people.find((p) => p.key === part.doer), who = doer && whyNotBy(made, was, doer);
+      if (who) say(who);
+      const left = needed(made, was).find((key) => key !== part.doer && !part.with.includes(key));
+      if (left) say(`goes on without ${day.people.find((p) => p.key === left)?.name}`);
     }
   }
   return wrong;
 }
+
+/** Trouble has no truth of its own: what came with it is as firm as it says. */
+export const truthOf = ({ truth }: MadeUp, was: Thing): Truth =>
+  truth.get(was.key) ?? { own: was.firm.includes("who"), online: was.place === "work", home: was.place === "home", open: [0, 36 * 60], least: lengthOf(was), by: was.place === "work" ? "work" : "home", before: null };
+
+/** Why somebody can't do a thing for whoever does it now. You can take anything back, and it is no news that the doer does it. */
+export function whyNotBy(made: MadeUp, was: Thing, person: Person): string | null {
+  const real = truthOf(made, was), { name, role, side } = person;
+  if (person.key === was.doer || role === "you") return null;
+  if (real.own || was.firm.includes("who")) return `can't be done by ${name}`;
+  if (role !== "adult") return `is not what ${name} is for`;
+  if (real.by !== "anybody" && real.by !== side) return real.by === "work" ? `is a job, and ${name} is not a colleague` : `is not what ${name} from work does for you`;
+  // "Pick up Sam" is about Sam. "Meet Ann with Sam" is something Sam could also do alone.
+  return isNamed(was.title.replace(/ with .*/, ""), name) ? `is about ${name}` : null;
+}
+
+/** A cancelled flight can be swapped for a later one. Nothing else with a fixed time moves. */
+export const isLater = (was: Thing, start: number, end: number): boolean =>
+  was.stuck !== null && (was.place === "airport" || was.place === "station") && start > was.start && end - start === lengthOf(was);
+
+/** Why a thing can't run from `start` to `end`. */
+export function whyNotAt({ day, truth }: MadeUp, was: Thing, start: number, end: number): string | null {
+  if (start === was.start && end === was.end) return null;
+  const least = Math.min(truth.get(was.key)?.least ?? lengthOf(was), lengthOf(was)), starts = day.things.map((t) => t.start);
+  if (was.firm.includes("time") && !isLater(was, start, end)) return `has a fixed time, and is now from ${clock(start)} to ${clock(end)}`;
+  if (start !== was.start && start < day.minute) return "moved into the past";
+  if (start < Math.min(SEVEN, ...starts) || start > Math.max(TEN_PM, ...starts)) return `is in the night now, at ${clock(start)}`;
+  return end - start < least ? `is only ${end - start} minutes long` : null;
+}
+
+/** Where else a thing can happen. */
+export function otherPlaces(made: MadeUp, was: Thing): Pick<Thing, "place" | "where">[] {
+  const real = truthOf(made, was);
+  if (was.firm.includes("place")) return [];
+  return [...(real.online ? [{ place: "online" as const, where: ONLINE }] : []), ...(real.home ? [{ place: "home" as const, where: HOME }] : [])];
+}
+
+/** Who has to be there, next to whoever does it. Only the restaurant can stay away, when dinner is at home. */
+export const needed = ({ day }: MadeUp, was: Thing): string[] => was.with.filter((key) => day.people.some((p) => p.key === key && p.role !== "desk"));
+
+const isNamed = (title: string, name: string) => new RegExp(`\\b${name}\\b`).test(title);

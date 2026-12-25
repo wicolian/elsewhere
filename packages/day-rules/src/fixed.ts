@@ -13,7 +13,7 @@ export const isFixed = (day: Day, thing: Thing, what: Firm): boolean =>
 /** Whoever gets off a train is there when the train is. */
 const isArrival = (thing: Thing) => (thing.place === "station" || thing.place === "airport") && isLift(thing.title) && thing.with.length > 0;
 
-/** Only a colleague can do it for you. Your dad may open the shop for once, but he does not give your pitch. */
+/** Only a colleague can do it for you. Your dad does not give your pitch, and he can't run your cafe. */
 const isJob = (thing: Thing) => kindOf(thing.title)?.job ?? false;
 /** At work, part of a job, or with somebody from work. */
 export const isWork = (day: Day, thing: Thing) =>

@@ -2,7 +2,7 @@ import { earliestIn, latestIn } from "../now.ts";
 import { newPartKey } from "../parts.ts";
 import { canTake, isFixed, isWork } from "../fixed.ts";
 import { kindOf } from "../kinds.ts";
-import { canBeAtHome, canGoOnline, canRebook, canShorten, comesFirst, otherSide } from "../levers.ts";
+import { canBeAtHome, canGoOnline, canRebook, canShorten, comesFirst, isOffToday, otherSide } from "../levers.ts";
 import { fitsBlock, fitTogether, isAhead, travelBetween, inThing } from "../problems.ts";
 import { HOME } from "../types.ts";
 import type { Day, Minute, Person, Thing } from "../types.ts";
@@ -57,6 +57,8 @@ function changes(day: Day, thing: Thing, was: Thing): Outcome[] {
 /** Somebody else does it, or a part of it. */
 function hands(day: Day, thing: Thing, was: Thing): Outcome[] {
   if (thing.state !== "on") return [];
+  // Priya can take over the meeting with Priya. But if she hands it on, she is no longer in it.
+  if (thing.doer !== was.doer && was.with.includes(thing.doer ?? "")) return [];
   const found: Outcome[] = [];
   const team = helpers(day, thing, was), long = length(thing) >= 90;
   const later = rigid(day);
@@ -131,7 +133,7 @@ function gaps(spans: Span[], window: Span): Span[] {
 
 /** Other times for it today: a new start, a late start, or an early end. */
 function otherTimes(day: Day, thing: Thing): Thing[] {
-  if (isFixed(day, thing, "time") && !canRebook(thing)) return [];
+  if ((isFixed(day, thing, "time") && !canRebook(thing)) || isOffToday(thing)) return [];
   if (isRoutine(thing) && thing.with.length) return [];
   const spans = allBusy(day, thing);
   // Somebody else can sit with a sleeping child, so a time during that is worth trying too.

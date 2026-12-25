@@ -1,19 +1,17 @@
+import { SAMPLES, applyShock } from "day-rules";
 import { Link } from "wouter";
 import { useTitle } from "../site/title";
-import { Header } from "../ui/Header";
+import { Invitation } from "./account/Invitation";
 
 export function Lost() {
   useTitle("Not here");
+  const sample = SAMPLES[0]!;
   return (
-    <div className="page">
-      <Header />
-      <main className="plain">
-        <h1>This road goes nowhere.</h1>
-        <p>There is no page at this address. The day you were after may have been deleted.</p>
-        <Link href="/" className="go">
-          Back to the start
-        </Link>
-      </main>
-    </div>
+    <Invitation title="We can’t find that page" day={applyShock(sample.day, sample.shocks[0]!)}>
+      <p>The link may be old, or the day may have been deleted.</p>
+      <Link href="/" className="go">
+        Back to the start
+      </Link>
+    </Invitation>
   );
 }

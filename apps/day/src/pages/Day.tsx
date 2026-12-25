@@ -1,270 +1,198 @@
-import { SAMPLES, nameOf, problems, type Day, type Problem } from "day-rules";
-import { useEffect, useMemo, useRef } from "react";
-import { Link } from "wouter";
+import { problems, SAMPLES } from "day-rules";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { InCopy } from "../live/day";
-import type { DayApp, DayState } from "../live/types";
-import { viewOf } from "../town/view";
+import type { DayApp } from "../live/types";
+import { Stage } from "../land/Stage";
+import { Strip } from "../land";
 import { Header } from "../ui/Header";
-import { Pins, thingPins } from "../ui/Pins";
-import { TownPrint } from "../ui/TownPrint";
-import { CameAlong, hasNews } from "./day/Calendar";
-import { Answers, Broken, WhatHappened } from "./day/Dock";
+import { reached } from "../site/count";
+import { After } from "./day/After";
 import { Eight } from "./day/Eight";
 import { OnePlan } from "./day/OnePlan";
+import { Original } from "./day/Original";
 import { Owned } from "./day/Owned";
+import { hasNews } from "./day/Calendar";
 import { EIGHT, useSee } from "./day/see";
-import { count, isYours } from "./day/words";
 
-type Props = {
-  app: DayApp;
-  /** switch to another sample day */
-  other?(sample: string): void;
-};
-
-/** One day on one screen. It is whole, then something breaks it, then there are eight of it, then you pick. */
-export function DayPage({ app, other }: Props) {
-  const { state, plans } = app;
+type Props = { app: DayApp; other?(sample: string): void; opening?: boolean };
+export function DayPage({ app, other, opening }: Props) {
+  const { state, plans, owning } = app;
   const [see, look] = useSee(plans);
+  const [asking, ask] = useState(false);
+  const [tools, show] = useState(false);
+  const [kept, keep] = useState(false);
   const day = state?.day;
   const found = useMemo(() => (day ? problems(day) : []), [day]);
-  // You asked for eight days, so that is where you go as soon as they are there.
-  const asked = useRef(false);
-  useEffect(() => {
-    if (!plans || !asked.current) return;
-    asked.current = false;
-    look(EIGHT);
-  });
+  const again = useRef<number>(undefined);
+  const history = useRef(new Set<string>());
+  const previous = useRef<string>(undefined);
   const solve = () => {
     if (plans) return look(EIGHT);
-    asked.current = true;
-    app.solve();
-  };
-  // Somebody else can help, so all eight go again as soon as the day knows about them.
-  const again = useRef<number | null>(null);
-  const help = (who: string) => {
-    again.current = known(day!);
-    app.tell(who);
+    if (!asking) {
+      ask(true);
+      app.solve();
+    }
   };
   useEffect(() => {
-    if (again.current === null || plans || !state || state.reading) return;
-    const isHeard = !state.unsure.length || known(state.day) > again.current;
-    again.current = null;
-    if (found.length && isHeard) solve();
+    if (!asking) return;
+    if (plans) {
+      ask(false);
+      look(EIGHT);
+      return;
+    }
+    const wait = setTimeout(() => ask(false), 9000);
+    return () => clearTimeout(wait);
+  }, [asking, plans, look]);
+  useEffect(() => {
+    if (!state || state.reading || plans || again.current === undefined) return;
+    const heard = !state.unsure.length || state.day.people.length + state.day.blocks.length > again.current;
+    again.current = undefined;
+    if (heard && found.length) solve();
   });
-  if (!state || !day) return <Opening />;
-
-  // Somebody who may only look comes along with whoever has the day.
-  const at = see ?? (state.mine ? null : EIGHT);
-  const chosen = plans?.find((plan) => plan.key === at && plan.doing === null && !plan.failed) ?? null;
-  const scene = chosen
-    ? "plan"
-    : plans && at
-      ? "eight"
-      : found.length
-        ? "broken"
-        : isKept(state) || tellsCalendar(app)
-          ? "kept"
-          : "whole";
+  // A refusal is new information. Never launch another round on refresh,
+  // in a guest tab, or just because a previous refusal is still displayed.
+  const no = state?.letters.find((l) => l.state === "no" && history.current.has(l.id ?? l.to));
+  useEffect(() => {
+    if (!state?.mine || plans || !no || !found.length || state.reading) return;
+    const id = setTimeout(() => {
+      history.current.delete(no.id ?? no.to);
+      solve();
+    }, 1900);
+    return () => clearTimeout(id);
+  }, [no?.id, no?.to, plans, found.length, state?.reading, state?.mine]);
+  useEffect(() => {
+    if (state?.id !== previous.current) {
+      history.current.clear();
+      keep(false);
+      previous.current = state?.id;
+    }
+    for (const l of state?.letters ?? []) if (l.state === "sent") history.current.add(l.id ?? l.to);
+  }, [state]);
+  const at = see ?? (state?.mine ? null : EIGHT);
+  const chosen = plans?.find((p) => p.key === at && !p.failed && p.doing === null);
+  const after =
+    state &&
+    !found.length &&
+    (kept ||
+      state.letters.length ||
+      state.yours.length ||
+      (owning?.calendar && hasNews(owning.calendar.due)));
+  const view = chosen ? "plan" : plans && at ? "eight" : after ? "kept" : "day";
+  useEffect(() => {
+    window.scrollTo(0, 0);
+    const title = document.querySelector<HTMLElement>(".day main h1");
+    if (title) {
+      title.tabIndex = -1;
+      title.focus({ preventScroll: true });
+    }
+  }, [view]);
+  if (!state || !day || opening || !state.id)
+    return (
+      <div className="day">
+        <Header />
+        <main className="opening" role="status">
+          <h1>{opening ? "School just called. Leo has a fever." : "Opening your day"}</h1>
+          {opening && (
+            <>
+              <Strip day={SAMPLES[0]!.day} className="arrival" />
+              <p>Opening eight copies</p>
+            </>
+          )}
+        </main>
+      </div>
+    );
+  const reset = () => {
+    keep(false);
+    ask(false);
+    show(false);
+    app.restart();
+  };
+  const local = { ...app, restart: reset };
+  const select = (key: string) => {
+    reached("opened a plan", { plan: key });
+    look(key);
+  };
   return (
-    <div className={`day ${scene}`}>
-      <Header>
-        <button type="button" className="quiet" onClick={app.restart}>
-          {state.sample ? "Start over" : "Another day"}
-        </button>
-      </Header>
-      <main>
+    <div className={"day " + view}>
+      <Header />
+      {(view === "eight" || view === "plan") && (
+        <aside className="real-day">
+          <span>Your day now</span>
+          <Strip day={day} />
+        </aside>
+      )}
+      <Stage>
         {chosen ? (
           <InCopy plan={chosen}>
-            <OnePlan app={app} real={day} plan={chosen} back={() => look(EIGHT)} />
+            <OnePlan
+              key={chosen.key}
+              app={{
+                ...local,
+                async keep(k, s) {
+                  const ok = await app.keep(k, s);
+                  if (ok) keep(true);
+                  return ok;
+                },
+              }}
+              real={day}
+              plan={chosen}
+              back={() => look(EIGHT)}
+            />
           </InCopy>
         ) : plans && at ? (
-          <Eight app={app} real={day} plans={plans} open={look} back={() => look(null)} help={help} />
+          <Eight
+            app={local}
+            real={day}
+            plans={plans}
+            open={select}
+            back={() => look(null)}
+            help={(text) => {
+              again.current = day.people.length + day.blocks.length;
+              app.tell(text);
+            }}
+          />
+        ) : after ? (
+          <After app={local} />
         ) : (
-          <Today app={app} found={found} other={other} solve={solve} />
+          <Original app={local} found={found} solve={solve} asking={asking} />
         )}
-      </main>
+      </Stage>
+      {state.mine && (
+        <div className="day-tools">
+          {owning && (
+            <button className="quiet" onClick={() => show(!tools)} aria-expanded={tools}>
+              Day options
+            </button>
+          )}
+          {state.sample && other && (
+            <button className="quiet" onClick={() => show(!tools)} aria-expanded={tools}>
+              Other days
+            </button>
+          )}
+          {day.things.length > 0 && !(view === "eight" && state.sample) && (
+            <button className="quiet" onClick={reset}>
+              {state.sample ? "Start over" : "Another day"}
+            </button>
+          )}
+          {tools && owning && <Owned owning={owning} state={state} />}
+          {tools && state.sample && other && (
+            <div className="more-days">
+              {SAMPLES.filter((s) => s.key !== state.sample!.key).map((s) => (
+                <button
+                  className="quiet"
+                  onClick={() => {
+                    show(false);
+                    other(s.key);
+                  }}
+                  key={s.key}
+                >
+                  {s.name}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }
-
-/** Goes up when somebody comes in, or says when they are busy. */
-const known = ({ people, blocks }: Day) => people.length + blocks.length;
-/** You picked a plan, and somebody has to hear about it. */
-const isKept = ({ letters, yours }: DayState) => letters.length + yours.length > 0;
-/** A plan that asks nobody can still be news to your calendar. */
-const tellsCalendar = ({ owning }: DayApp) => !!owning?.calendar && hasNews(owning.calendar.due);
-
-/** Before the day is there. Mostly nobody sees this, so it only speaks up when it takes long. */
-const Opening = () => (
-  <div className="day whole">
-    <Header />
-    <main>
-      <p className="opening" role="status">
-        Opening the day
-      </p>
-    </main>
-  </div>
-);
-
-type TodayProps = Props & { found: Problem[]; solve(): void };
-
-function Today({ app, found, other, solve }: TodayProps) {
-  const { day, sample, letters, reading, unsure } = app.state!;
-  const view = useMemo(() => viewOf(day, { found }), [day, found]);
-  const trouble = new Set(found.flatMap((problem) => problem.things));
-  const calendar = app.owning?.calendar;
-  if (!day.things.length && !reading) return <Nothing app={app} />;
-  return (
-    <>
-      <div className="say" aria-live="polite">
-        {found.length ? (
-          <>
-            <h1>{day.wrong ?? "This day does not work yet."}</h1>
-            <p>{troubles(trouble.size, day.wrong !== null)}</p>
-            <Wrote state={app.state!} />
-          </>
-        ) : isKept(app.state!) ? (
-          <Kept state={app.state!} />
-        ) : tellsCalendar(app) ? (
-          <>
-            <h1>Your day holds again.</h1>
-            <p>
-              {calendar!.due.changes.length
-                ? "Nobody else has to hear about it. Your calendar does."
-                : "Nobody else has to hear about it."}
-            </p>
-          </>
-        ) : day.wrong ? (
-          <>
-            <h1>{day.wrong}</h1>
-            <p>Your day works all the same, and nobody has to hear about it.</p>
-          </>
-        ) : (
-          <>
-            <h1>A full day, and it just about works.</h1>
-            <p>
-              {sample ? sample.says : "Nothing has gone wrong yet. When it does, say it here."}{" "}
-              {sample && other && <Others now={sample.key} other={other} />}
-            </p>
-          </>
-        )}
-        {!letters.length &&
-          unsure.map((one) => (
-            <p key={one} className="unsure">
-              {one}
-            </p>
-          ))}
-        {!letters.length && calendar?.brought && <CameAlong brought={calendar.brought} />}
-        {app.owning && <Owned owning={app.owning} state={app.state!} />}
-      </div>
-      <TownPrint id="real" view={view} fade={0.16} className="town" label={spoken(found, day.things.length)}>
-        <Pins print="real" pins={thingPins(day, trouble)} />
-      </TownPrint>
-      {reading ? (
-        <p className="dock reading" role="status">
-          Reading what you wrote
-        </p>
-      ) : !app.state!.mine ? (
-        <Guest />
-      ) : found.length ? (
-        <Broken app={app} found={found} solve={solve} />
-      ) : isKept(app.state!) || tellsCalendar(app) ? (
-        <Answers app={app} />
-      ) : (
-        <WhatHappened app={app} />
-      )}
-    </>
-  );
-}
-
-/** A day that was typed like this has never worked, so nothing in it can work no longer. */
-const troubles = (n: number, isBroken: boolean) =>
-  n === 1
-    ? `One thing ${isBroken ? "no longer works" : "does not work yet"}.`
-    : `${count(n)} things ${isBroken ? "no longer work" : "do not work yet"}.`;
-
-/** Why somebody said no, in their own words. */
-function Wrote({ state: { day, letters } }: { state: DayState }) {
-  return letters.map(({ to, state, note }) => {
-    const name = nameOf(day, to);
-    return state === "no" && note && day.wrong?.includes(name) ? (
-      <p key={to} className="wrote">
-        <b>{name}</b> wrote: “{note}”
-      </p>
-    ) : null;
-  });
-}
-
-/** The day works again, and how far the messages have got. */
-function Kept({ state: { sample, letters, yours } }: { state: DayState }) {
-  const asked = letters.filter(({ asks }) => asks);
-  const isWaiting = asked.some(({ state }) => state === "held" || state === "sent");
-  const isYourTurn = yours.some(({ done }) => !done) || (!sample && letters.some(isYours));
-  if (!isWaiting)
-    return (
-      <>
-        <h1>Your day holds again.</h1>
-        <p>
-          {asked.length ? "Everybody you asked said yes." : "Nobody has to say yes to it."}
-          {isYourTurn && " Some people still have to hear about it from you."}
-        </p>
-      </>
-    );
-  return (
-    <>
-      <h1>This is your day now.</h1>
-      <p>
-        {sample
-          ? "The messages are out. This day is made up, so the app answers for everybody."
-          : letters.some(isYours)
-            ? "Send each message on. The answers land here."
-            : "Your messages are out. The answers land here."}
-      </p>
-    </>
-  );
-}
-
-/** Somebody gave you a link to their day. */
-const Guest = () => (
-  <section className="dock broken" aria-label="Your visit">
-    <p>You are looking at somebody else's day. It changes here as it changes for them.</p>
-    <Link href="/new" className="go">
-      Try it with my day
-    </Link>
-  </section>
-);
-
-/** Words or a calendar came in, and no day came out of them. */
-const Nothing = ({ app }: { app: DayApp }) => (
-  <div className="nothing">
-    <h1>
-      {app.owning?.calendar?.brought ? "Your calendar is empty that day." : "There was no day in that."}
-    </h1>
-    <p>Say what is on and when, like "standup at 9, lunch with Sam at 1, pick up Leo at 3".</p>
-    {app.state!.unsure.map((one) => (
-      <p key={one} className="unsure">
-        {one}
-      </p>
-    ))}
-    <button type="button" className="go" onClick={app.owning?.rephrase ?? app.restart}>
-      Say it again
-    </button>
-  </div>
-);
-
-function Others({ now, other }: { now: string; other(sample: string): void }) {
-  return (
-    <span className="others">
-      {SAMPLES.filter(({ key }) => key !== now).map(({ key, name }) => (
-        <button key={key} type="button" className="quiet" onClick={() => other(key)}>
-          {name}
-        </button>
-      ))}
-    </span>
-  );
-}
-
-const spoken = (found: Problem[], things: number) =>
-  found.length
-    ? `The day as a road through a town. The road is broken where the day does not work: ${found.map((one) => one.says).join(" ")}`
-    : `The day as a road through a town, with ${things} stops from morning to night. The road is whole.`;

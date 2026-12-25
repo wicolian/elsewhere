@@ -4,7 +4,7 @@ import { useState } from "react";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import { useBring, useService, type Brought } from "./calendar";
-import { orTell, sentence, type Tell } from "./problem";
+import { attempt, orTell, sentence, type Tell } from "./problem";
 import type { OwnCalendar, Owning, OwnMail, OwnPhone } from "./types";
 import { visitor } from "./visitor";
 
@@ -39,7 +39,7 @@ export function useOwning({ day, byMail, rephrase, restart, brought, tell }: Opt
       await orTell(tell, () => convex.mutation(api.days.forget, mine));
       restart();
     },
-    sign: (name) => orTell(tell, () => convex.mutation(api.days.sign, { ...mine, name })),
+    sign: (name) => attempt(() => convex.mutation(api.days.sign, { ...mine, name })),
     passOn({ id: letter }) {
       if (letter)
         void orTell(tell, () => convex.mutation(api.letters.passOn, { letter, visitor: mine.visitor }));

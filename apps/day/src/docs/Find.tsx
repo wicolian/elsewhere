@@ -25,7 +25,7 @@ export function Find() {
       const typing = (event.target as HTMLElement).closest("input, textarea, select, [contenteditable]");
       const slash = event.key === "/" && !typing && !event.metaKey && !event.ctrlKey && !event.altKey;
       const command = event.key.toLowerCase() === "k" && (event.metaKey || event.ctrlKey);
-      if (!slash && !command) return;
+      if ((!slash && !command) || document.querySelector("dialog[open]")) return;
       event.preventDefault();
       open();
     };
@@ -46,7 +46,7 @@ export function Find() {
       event.preventDefault();
       setPicked((picked + step + found.length) % found.length);
     }
-    if (event.key === "Enter" && found[picked]) {
+    if (event.key === "Enter" && !event.nativeEvent.isComposing && found[picked]) {
       event.preventDefault();
       visit(found[picked].path);
     }
@@ -55,6 +55,18 @@ export function Find() {
   return (
     <>
       <button type="button" className="open-find" onClick={open} aria-keyshortcuts="/ Meta+K Control+K">
+        <svg
+          viewBox="0 0 24 24"
+          width="19"
+          height="19"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          aria-hidden="true"
+        >
+          <circle cx="10.5" cy="10.5" r="7" />
+          <path d="m16 16 5 5" strokeLinecap="round" />
+        </svg>{" "}
         Find <kbd>/</kbd>
       </button>
       <dialog
@@ -65,6 +77,7 @@ export function Find() {
       >
         <div className="asked">
           <input
+            inputMode="search"
             role="combobox"
             aria-label="Find in the docs"
             aria-expanded={found.length > 0}
@@ -87,7 +100,7 @@ export function Find() {
         <ul id={list} role="listbox" aria-label="Found">
           {found.map((one, i) => (
             <li
-              key={one.path}
+              key={one.path + i}
               id={`${list}-${i}`}
               role="option"
               aria-selected={i === picked}

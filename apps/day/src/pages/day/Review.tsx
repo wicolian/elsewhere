@@ -1,0 +1,172 @@
+import { nameOf, toTell, type Day } from "day-rules";
+import { useLayoutEffect, useEffect, useRef, useState } from "react";
+import { useAccount } from "../../live/account";
+import { keepName, lastName } from "../../live/name";
+import type { Clash, DayApp, Plan, Settled } from "../../live/types";
+import { Landscape } from "./Landscape";
+import { WhoSends } from "./Mail";
+import { Settle } from "./Settle";
+import { messages } from "./words";
+
+type Props = { app: DayApp; real: Day; day: Day; plan: Plan; clashes: Clash[]; back(): void };
+
+export function Review({ app, real, day, plan, clashes, back }: Props) {
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0);
+    document.querySelector<HTMLElement>(".day .review h1")?.focus({ preventScroll: true });
+  }, []);
+  const { owning } = app;
+  const { letters, key } = plan;
+  const { sample } = app.state!;
+  const account = useAccount();
+  const [from, setFrom] = useState(() => app.state!.from ?? account.name ?? lastName());
+  const [drafts, set] = useState<Record<string, string>>({});
+  const [settled, settle] = useState<Settled>({});
+  const [saving, busy] = useState(false);
+  const [saved, confirm] = useState(false);
+  const [error, warn] = useState("");
+  const committed = useRef(false);
+  const yours = toTell(real, day);
+  const changed = letters.filter((l) => drafts[l.to] !== undefined && drafts[l.to]!.trim() !== l.text);
+  const unresolved = clashes.some((c) => !settled[c.key]);
+  const sends = !!sample;
+  const caption = messages(letters.length, sends, yours.length);
+
+  async function save() {
+    busy(true);
+    warn("");
+    for (const l of changed) {
+      const problem = await app.write(key, l.to, drafts[l.to]!.trim());
+      if (problem) {
+        warn(problem);
+        busy(false);
+        return;
+      }
+    }
+    if (owning && letters.length) {
+      const refused = await owning.sign(from.trim());
+      if (refused) {
+        warn(refused);
+        busy(false);
+        return;
+      }
+      keepName(from.trim());
+    }
+    confirm(true);
+  }
+  // Wait for the live copy to reflect the draft before merging it. The local
+  // implementation also sees its new words on the following render.
+  useEffect(() => {
+    if (!saved || committed.current) return;
+    if (changed.length || unresolved || plan.problems.length) {
+      const wait = setTimeout(() => {
+        busy(false);
+        confirm(false);
+        warn("The plan changed. Check the messages again.");
+      }, 3000);
+      return () => clearTimeout(wait);
+    }
+    committed.current = true;
+    void app.keep(key, settled).then((ok) => {
+      if (!ok) {
+        committed.current = false;
+        busy(false);
+        confirm(false);
+      }
+    });
+  }, [saved, app, changed.length, key, settled, unresolved, plan.problems.length]);
+
+  return (
+    <main className="review">
+      <Landscape id={key} day={day} real={real} view="messages" />
+      <h1 tabIndex={-1}>{letters.length ? "Review messages" : "Keep this plan?"}</h1>
+      <p>
+        {sample
+          ? "The app plays the people."
+          : owning?.mail?.on
+            ? "Your mail sends to saved addresses. You pass on the rest."
+            : caption}
+      </p>
+      {owning?.mail && !!letters.length && <WhoSends mail={owning.mail} />}
+      {owning && !!letters.length && (
+        <label className="from">
+          From
+          <input
+            value={from}
+            maxLength={40}
+            onChange={(e) => setFrom(e.target.value)}
+            autoComplete="name"
+            placeholder="Your name"
+          />
+        </label>
+      )}
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          void save();
+        }}
+      >
+        <fieldset disabled={saving} className="mail">
+          {letters.map((l) => (
+            <label key={l.to}>
+              <span>
+                {nameOf(day, l.to)}
+                <small>{l.asks ? "Reply needed" : "For information"}</small>
+              </span>
+              <textarea
+                value={drafts[l.to] ?? l.text}
+                required
+                maxLength={600}
+                rows={2}
+                ref={(a) => {
+                  if (a) {
+                    a.style.height = "auto";
+                    a.style.height = a.scrollHeight + "px";
+                  }
+                }}
+                onChange={(e) => set({ ...drafts, [l.to]: e.currentTarget.value })}
+              />
+            </label>
+          ))}
+        </fieldset>
+        {yours.length > 0 && (
+          <section>
+            <h2>You tell them</h2>
+            {yours.map((y) => (
+              <p key={y.who + y.thing}>{y.says}</p>
+            ))}
+          </section>
+        )}
+        {clashes.map((c) => (
+          <Settle
+            key={c.key}
+            clash={c}
+            choice={settled[c.key]}
+            choose={(x) => settle({ ...settled, [c.key]: x })}
+          />
+        ))}
+        <div className="send">
+          {error && <p role="alert">{error}</p>}
+          <button className="quiet" type="button" onClick={back} disabled={saving}>
+            Back to plan
+          </button>
+          <button
+            className="go"
+            disabled={
+              saving ||
+              unresolved ||
+              !!plan.problems.length ||
+              letters.some((l) => !(drafts[l.to] ?? l.text).trim())
+            }
+          >
+            {saving
+              ? "Keeping the plan"
+              : sends && letters.length
+                ? `Keep and send ${letters.length} ${letters.length === 1 ? "message" : "messages"}`
+                : "Make this my day"}
+          </button>
+        </div>
+      </form>
+    </main>
+  );
+}

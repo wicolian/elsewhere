@@ -12,6 +12,7 @@ import { sentence } from "../live/problem";
 import { useLocalDay } from "../live/local";
 import type { DayState } from "../live/types";
 import { visitor } from "../live/visitor";
+import { asked } from "../site/watch";
 import { reached } from "../site/count";
 import { useTitle } from "../site/title";
 import { Notice } from "../ui/Notice";
@@ -33,7 +34,11 @@ export function DayRoute() {
     sample: SAMPLES.find((one) => one.key === search.get("who")) ?? SAMPLES[0]!,
   }));
   const share = search.get("share");
-  return server ? <OnServer id={id} share={share} {...wanted} /> : <InBrowser {...wanted} />;
+  return server && !(import.meta.env.DEV && search.has("local") && !id) ? (
+    <OnServer id={id} share={share} {...wanted} />
+  ) : (
+    <InBrowser {...wanted} />
+  );
 }
 
 /** What the page where you type hands over: your words, and the day your browser already made of them. */
@@ -86,7 +91,11 @@ function OnServer({ id, share, ...first }: Wanted & { id: string | undefined; sh
       if (isLate) return;
       clearTimeout(patience);
       if (broke) await shock({ day, shock: broke, ...who });
-      if (broke && see) await solve({ day, ...who });
+      if (broke && see) {
+        asked();
+        reached("asked for eight");
+        await solve({ day, ...who });
+      }
       making.current = false;
       go(`/day/${day}${broke && see ? `?see=${see}` : ""}`, { replace: true });
     })().catch(() => {
@@ -121,7 +130,15 @@ function OnServer({ id, share, ...first }: Wanted & { id: string | undefined; sh
   };
   return (
     <>
-      {alone ? <InBrowser {...alone} other={other} /> : <DayPage app={app} other={other} />}
+      {alone ? (
+        <InBrowser {...alone} other={other} />
+      ) : (
+        <DayPage
+          app={app}
+          other={other}
+          opening={!id && first.broke === "fever" && first.see === "eight" && sample.key === "parent"}
+        />
+      )}
       <Notice says={problem} close={() => setProblem(null)} />
     </>
   );

@@ -132,7 +132,7 @@ export function useLocalDay({ sample = SAMPLES[0]!, broke = null, solved = false
       });
       return true;
     },
-    answerFor: ({ to }, answer, note) => setRoom((now) => answered(now, to, answer, note)),
+    answerFor: async ({ to }, answer, note) => setRoom((now) => answered(now, to, answer, note)),
     async pull(key, name, args) {
       try {
         const day = key ? room.copies?.[key]?.day : room.real;
@@ -144,7 +144,10 @@ export function useLocalDay({ sample = SAMPLES[0]!, broke = null, solved = false
         return error instanceof Error ? error.message : "That does not work.";
       }
     },
-    write: (key, to, text) => change(key, (copy) => ({ ...copy, words: { ...copy.words, [to]: text } })),
+    async write(key, to, text) {
+      change(key, (copy) => ({ ...copy, words: { ...copy.words, [to]: text } }));
+      return null;
+    },
     told: (one, done) =>
       setRoom((now) => ({
         ...now,

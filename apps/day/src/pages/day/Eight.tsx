@@ -1,137 +1,122 @@
-import { promise, toTell, type Day, type TemperKey } from "day-rules";
+import { type Day } from "day-rules";
 import { useMemo } from "react";
+import { arrange, bounds, type Span } from "../../land";
+import { useTrack } from "../../land/Stage";
 import { InCopy } from "../../live/day";
 import type { DayApp, Plan } from "../../live/types";
-import { COPY_INKS } from "../../town/inks";
-import { viewOf } from "../../town/view";
-import { TownPrint } from "../../ui/TownPrint";
+import { Care } from "./Care";
 import { Tell } from "./Dock";
-import { agree, count, daysOf, gist, people } from "./words";
+import { Ruler } from "./Ruler";
+import { cost } from "./captions";
+import { rowBox, useSize } from "./measure";
+import { daysOf, madeBy } from "./words";
 
-type EightProps = {
+type Props = {
   app: DayApp;
   real: Day;
   plans: Plan[];
   open(key: string): void;
   back(): void;
-  /** there is somebody else who could help: say who, and all eight try again */
   help(who: string): void;
 };
-
-/** Eight live copies of the day, each being fixed in its own way. */
-export function Eight({ app, real, plans, open, back, help }: EightProps) {
-  const ready = plans.filter((plan) => plan.doing === null).length;
+export function Eight(props: Props) {
+  const { plans, app, real, back, help } = props;
+  const ready = plans.filter((p) => p.doing === null).length;
   const done = ready === plans.length;
-  const days = useMemo(() => daysOf(plans), [plans]);
-  const work = days.filter(({ plan }) => !plan.failed && !plan.problems.length).length;
+  const rows = useMemo(() => daysOf(plans), [plans]);
+  const successes = rows.filter(({ plan }) => !plan.failed && !plan.problems.length);
+  const { width, height } = useSize();
+  const box = rowBox(width, height, rows.length);
+  const span = useMemo(() => bounds([real]), [real]);
+  const replay = plans.some((p) => p.earlier);
+  const ai = plans.filter((p) => p.by === "ai" && !p.earlier).length;
+  const helped = plans.some((p) => p.by === "helped");
+  const summary = replay
+    ? "Includes recorded AI runs"
+    : ai === 0
+      ? helped
+        ? "AI with rules"
+        : "Planned by rules"
+      : ai === plans.length
+        ? "Eight AI planners"
+        : ai + " AI planners with rules";
   return (
-    <>
-      <div className="say" aria-live="polite">
-        <h1>
-          {!done
-            ? "Eight ways through this day."
-            : work
-              ? `${count(work)} ${work === 1 ? "day" : "days"} that still ${work === 1 ? "works" : "work"}.`
-              : "No plan saves all of this day."}
-        </h1>
-        <p>
-          {!done
-            ? `Each is a live copy of your day, being fixed right now. ${ready} of ${plans.length} are ready.`
-            : work
-              ? "Open the one that feels right. Nothing has changed yet, and nobody has been told."
-              : `${nearest(days.map(({ plan }) => plan))} Is there somebody who is not in it yet?`}
-        </p>
-        {app.state!.unsure.map((one) => (
-          <p key={one} className="unsure">
-            {one}
-          </p>
-        ))}
-        <button type="button" className="quiet" onClick={back}>
-          Back to the broken day
-        </button>
+    <main className="comparison">
+      <div className="compare-head">
+        <div aria-live="polite">
+          <h1>
+            {done
+              ? successes.length
+                ? "Choose a plan"
+                : "Still a conflict"
+              : `${ready} of ${plans.length} ready`}
+          </h1>
+          <p>{summary}. Colour shows changes.</p>
+        </div>
+        <div className="another">
+          {app.state!.sample && app.state!.mine && (
+            <button className="quiet" onClick={app.restart}>
+              Other troubles
+            </button>
+          )}
+          <button className="quiet" onClick={back}>
+            Back to your day
+          </button>
+        </div>
       </div>
-      {done && !work && app.state!.mine && (
-        <section className="dock ask own help" aria-labelledby="help">
-          <h2 id="help">Who could help?</h2>
-          <Tell tell={help} act="Try again" label="Who could help?" hint="Tom, or my sister Ana after 2" />
-        </section>
+      {done && !successes.length && app.state!.mine && (
+        <Tell tell={help} act="Try again" label="Who could help?" hint="Who could help?" />
       )}
-      <ol className="eight" data-of={days.length}>
-        {days.map(({ plan, same }) => (
-          <InCopy key={plan.key} plan={plan}>
-            <Copy
-              app={app}
-              real={real}
-              plan={plan}
-              also={plan.changes.length ? agree(same) : null}
-              others={days.map((day) => day.plan)}
-              place={plans.indexOf(plan)}
-              open={open}
-              best={plan.rank === 1 && work > 0}
-            />
+      <section aria-label="Plans" className="rows">
+        {!box.mobile && (
+          <div className="times" style={{ marginLeft: box.names }}>
+            <Ruler span={span} land={box.land} table />
+          </div>
+        )}
+        {rows.map(({ plan, same }, i) => (
+          <InCopy plan={plan} key={plan.key}>
+            <Row {...props} plan={plan} same={same.length} box={box} span={span} order={i} />
           </InCopy>
         ))}
-      </ol>
-    </>
+      </section>
+    </main>
   );
 }
 
-/** Not one of them works. Say how far they got, or what is in the way when they got nowhere. */
-function nearest(plans: Plan[]): string {
-  if (plans.length > 1) return "These come closest.";
-  return plans[0]!.changes.length ? "This comes closest." : (plans[0]!.problems[0] ?? "");
-}
-
-type CopyProps = {
-  app: DayApp;
-  real: Day;
+type RowProps = Props & {
   plan: Plan;
-  /** who else came to this day */
-  also: string | null;
-  /** all the days it is seen next to */
-  others: Plan[];
-  place: number;
-  best: boolean;
-  open(key: string): void;
+  same: number;
+  box: ReturnType<typeof rowBox>;
+  span: Span;
+  order: number;
 };
-
-function Copy({ app, real, plan, also, others, place, best, open }: CopyProps) {
+function Row({ app, real, plan, same, box, span, order, plans, open }: RowProps) {
   const day = app.usePlanDay(plan.key) ?? real;
-  const view = useMemo(() => viewOf(day, { real }), [day, real]);
-  const ink = COPY_INKS[place % COPY_INKS.length]!;
-  const isThere = plan.doing === null && !plan.failed;
-  const [stuck] = plan.problems;
-  const misses = useMemo(
-    () => (isThere ? (stuck ?? promise(plan.key as TemperKey, real, day)) : null),
-    [isThere, stuck, plan.key, real, day],
-  );
+  const { land, line, names, w, mobile } = box;
+  const model = useMemo(() => arrange(land, day, { real, span }), [day, real, span, w, line]);
+  const ref = useTrack({ model, id: plan.key, view: "row", order });
+  const pending = plan.doing !== null;
+  const says = plan.doing ?? cost(day, plan, plans);
   return (
-    <li className="copy" style={{ "--copy": ink } as React.CSSProperties}>
-      <button type="button" onClick={() => open(plan.key)} disabled={!isThere}>
-        <TownPrint
-          id={plan.key}
-          view={view}
-          ink={ink}
-          full={0}
-          order={place + 1}
-          wait={place * 0.07}
-          from="real"
-          className="small"
-          label={`${plan.name}: ${plan.changes.map((change) => change.says).join(" ")}`}
-        />
-        <span className="who">
-          <b>{plan.name}</b>
-          {best && <em>A good place to start</em>}
+    <article
+      data-planner={plan.earlier ? "recorded" : plan.by}
+      data-plan={plan.key}
+      className={"plan-row" + (pending ? " working" : "")}
+      style={{ height: line }}
+    >
+      <button disabled={pending || plan.failed} onClick={() => open(plan.key)} title={madeBy(plan)}>
+        <span className="row-name" style={{ width: mobile ? "100%" : names }}>
+          <strong>{plan.name}</strong>
+          <span className={!pending && plan.problems.length ? "warning" : ""}>{says}</span>
+          {same > 0 && <small>{same === 1 ? "One more agrees" : same + " more agree"}</small>}
+          <span className="unseen">
+            {madeBy(plan)} {plan.changes.map((c) => c.says).join(" ")}
+          </span>
         </span>
-        {misses && <span className="but">{misses}</span>}
-        <span className="what">
-          {plan.failed ? "No day that works this way." : (plan.doing ?? gist(plan, others))}
-        </span>
-        {isThere && plan.changes.length > 0 && (
-          <span className="ask">{people(real, plan, toTell(real, day))}</span>
-        )}
-        {also && <span className="ask">{also}</span>}
       </button>
-    </li>
+      <div className="mini" ref={ref} style={{ left: names, width: w }}>
+        <Care row model={model} />
+      </div>
+    </article>
   );
 }

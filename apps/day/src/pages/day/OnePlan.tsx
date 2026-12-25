@@ -1,226 +1,104 @@
-import { nameOf, problems, promise, toTell, type Day, type TemperKey } from "day-rules";
-import { useMemo, useState } from "react";
-import { useAccount } from "../../live/account";
-import { keepName, lastName } from "../../live/name";
-import type { Clash, DayApp, Letter, Plan, Settled } from "../../live/types";
-import { COPY_INKS } from "../../town/inks";
-import { viewOf } from "../../town/view";
-import { usePress } from "../../town/Legacy";
-import { Pins, thingPins } from "../../ui/Pins";
-import { TownPrint } from "../../ui/TownPrint";
+import { clock, problems, pull, type Day } from "day-rules";
+import { useState } from "react";
+import type { DayApp, Plan } from "../../live/types";
+import { Notice } from "../../ui/Notice";
 import { Change } from "./Change";
-import { WhoSends } from "./Mail";
-import { Walk } from "./Walk";
-import { agree, count, daysOf, madeBy, messages } from "./words";
-
-/** How long full colour takes to run over the whole picture when a plan becomes real. */
-const FLOOD = 1300;
+import { Landscape, Where } from "./Landscape";
+import { Review } from "./Review";
+import type { Move } from "./Signs";
+import { madeBy } from "./words";
 
 type Props = { app: DayApp; real: Day; plan: Plan; back(): void };
-
-/** Inside one copy: walk through it, change it, read what it would send, and make it real. */
 export function OnePlan({ app, real, plan, back }: Props) {
-  const { sample, mine } = app.state!;
-  const day = app.usePlanDay(plan.key) ?? real;
+  const { mine } = app.state!;
+  const day = app.usePlanDay(plan.key);
   const clashes = app.useClashes(plan.key);
-  const ink = COPY_INKS[app.plans!.indexOf(plan) % COPY_INKS.length]!;
-  const [walked, walk] = useState(day.minute);
-  const you = Math.max(walked, day.minute);
-  const [picked, setPicked] = useState<string | null>(null);
-  const [settled, setSettled] = useState<Settled>({});
-  const [keeping, setKeeping] = useState(false);
-  const account = useAccount();
-  const [from, setFrom] = useState(() => app.state!.from ?? account.name ?? lastName());
-  const press = usePress();
-
-  const found = useMemo(() => problems(day), [day]);
-  const misses = useMemo(() => promise(plan.key as TemperKey, real, day), [plan.key, real, day]);
-  const yours = useMemo(() => toTell(real, day), [real, day]);
-  const view = useMemo(() => viewOf(day, { real, you, found }), [day, real, you, found]);
-  const days = useMemo(() => daysOf(app.plans!), [app.plans]);
-  const also = agree(days.find((one) => one.plan === plan)?.same ?? []);
-  const trouble = new Set(found.flatMap((problem) => problem.things));
-  const open = clashes.some((clash) => !settled[clash.key]);
-
-  const keep = async () => {
-    setKeeping(true);
-    if (app.owning && plan.letters.length) {
-      keepName(from.trim());
-      await app.owning.sign(from);
+  const [minute, walk] = useState(720);
+  const [picked, pick] = useState<string>();
+  const [review, show] = useState(false);
+  const [error, warn] = useState<string | null>(null);
+  const [undo, remember] = useState<Move>();
+  if (!day)
+    return (
+      <main className="opening" role="status">
+        Opening the plan
+      </main>
+    );
+  const found = problems(day, real);
+  const why = found[0]?.says ?? plan.problems[0];
+  const change = (name: string, args: Record<string, unknown>) => app.pull(plan.key, name, args);
+  if (review && mine && !why)
+    return <Review app={app} real={real} day={day} plan={plan} clashes={clashes} back={() => show(false)} />;
+  const move = async ({ key, minute: start }: Move, reverse = false) => {
+    const thing = day.things.find((t) => t.key === key);
+    if (!thing || start === thing.start) return;
+    const args = { thing: key, start };
+    try {
+      const check = pull(day, "move", args);
+      const more = problems(check.day, real);
+      if (more.length > found.length) return warn(more[0]!.says);
+      const trouble = await change("move", args);
+      if (trouble) return warn(trouble);
+      remember(reverse ? undefined : { key, minute: thing.start });
+      walk(start);
+    } catch (e) {
+      warn(e instanceof Error ? e.message : "Try another time.");
     }
-    const print = press?.prints.get(plan.key);
-    const reach = print?.rect ? Math.hypot(print.rect.w, print.rect.h) : 0;
-    if (print && !press!.calm) await flood(print, reach);
-    if (await app.keep(plan.key, settled)) return;
-    if (print) print.flood = [0.5, 0.5, 0];
-    setKeeping(false);
   };
-
   return (
-    <div className="one" style={{ "--copy": ink } as React.CSSProperties}>
-      <header className="title">
-        <button type="button" className="quiet" onClick={back}>
-          {days.length === 1 ? "Back" : `All ${count(days.length).toLowerCase()}`}
+    <main className="open-plan">
+      <div className="day-heading">
+        <button className="quiet return" onClick={back}>
+          All plans
         </button>
         <h1>{plan.name}</h1>
-        <p>{plan.says}</p>
-        {misses && <p className="but">{misses}</p>}
-        {also && <p>{also}</p>}
-      </header>
-      <div className="look">
-        <TownPrint
-          id={plan.key}
-          view={view}
-          ink={ink}
-          full={0}
-          order={9}
-          className="town"
-          label={plan.changes.map((one) => one.says).join(" ")}
-        >
-          <Pins print={plan.key} pins={thingPins(day, trouble, setPicked)} />
-        </TownPrint>
-        <Walk day={day} end={view.end} you={you} go={walk} />
-        {picked && (
-          <Change
-            key={picked}
-            day={day}
-            thing={picked}
-            wrong={found.find((problem) => problem.things.includes(picked))?.says ?? null}
-            pull={(name, args) => app.pull(plan.key, name, args)}
-            close={() => setPicked(null)}
-          />
-        )}
+        <p>{mine ? "Drag a building to change its time." : "Walk through the plan."}</p>
       </div>
-      <div className="sheet">
-        <h2>What changes</h2>
-        <ul className="changes">
-          {plan.changes.map((change) => (
-            <li key={change.says}>{change.says}</li>
-          ))}
-          {!plan.changes.length && <li>Nothing yet. Tap a stop to change it yourself.</li>}
-        </ul>
-        {plan.letters.length > 0 && (
-          <>
-            <h2>Who hears about it</h2>
-            {app.owning?.mail && <WhoSends mail={app.owning.mail} />}
-            {app.owning && (
-              <label className="from">
-                <span>From</span>
-                <input
-                  value={from}
-                  onChange={(event) => setFrom(event.target.value)}
-                  placeholder="Your name"
-                  autoComplete="name"
-                  maxLength={40}
-                />
-              </label>
-            )}
-            <ul className="letters">
-              {plan.letters.map((letter) => (
-                <Words
-                  key={letter.to}
-                  day={day}
-                  letter={letter}
-                  write={(text) => app.write(plan.key, letter.to, text)}
-                />
-              ))}
-            </ul>
-          </>
-        )}
-        {yours.length > 0 && (
-          <>
-            <h2>{plan.letters.length ? "And you tell them yourself" : "Who hears about it from you"}</h2>
-            <ul className="changes">
-              {yours.map(({ says }) => (
-                <li key={says}>{says}</li>
-              ))}
-            </ul>
-          </>
-        )}
-        <p className="by">
-          {madeBy(plan)} {!found.length && "The checker found nothing wrong with it."}
+      <Landscape
+        id={plan.key}
+        view="plan"
+        day={day}
+        real={real}
+        minute={minute}
+        walk={walk}
+        pick={(t) => pick(t.key)}
+        move={mine ? move : undefined}
+      />
+      <Where day={day} minute={minute} />
+      {why && (
+        <p className="warning" role="status">
+          {why}
         </p>
-        <div className="commit">
-          {found.length > 0 && (
-            <p className="warn" role="status">
-              {found[0]!.says}
-            </p>
-          )}
-          {clashes.map((clash) => (
-            <Settle
-              key={clash.key}
-              clash={clash}
-              choice={settled[clash.key]}
-              choose={(side) => setSettled((now) => ({ ...now, [clash.key]: side }))}
-            />
-          ))}
-          <button
-            type="button"
-            className="go"
-            onClick={keep}
-            disabled={keeping || open || found.length > 0 || !mine}
-          >
-            {keeping ? "Making it real" : "Make this my day"}
+      )}
+      <div className="keep">
+        {undo && mine && (
+          <button className="quiet" onClick={() => void move(undo, true)}>
+            Undo move
           </button>
-          <p>
-            {messages(plan.letters.length, sample !== null || (app.owning?.mail?.on ?? false), yours.length)}{" "}
-            Until then this is only a copy.
-          </p>
-        </div>
+        )}
+        {mine && (
+          <button className="go" onClick={() => show(true)} disabled={!!why}>
+            Keep this plan
+          </button>
+        )}
       </div>
-    </div>
-  );
-}
-
-const flood = (print: { flood: [number, number, number] }, reach: number) =>
-  new Promise<void>((done) => {
-    const start = performance.now();
-    const step = (now: number) => {
-      const k = Math.min(1, (now - start) / FLOOD);
-      print.flood = [0.5, 0.5, k * k * (3 - 2 * k) * reach];
-      if (k < 1) requestAnimationFrame(step);
-      else done();
-    };
-    requestAnimationFrame(step);
-  });
-
-type SettleProps = { clash: Clash; choice: string | undefined; choose(side: "reality" | "world"): void };
-
-/** The real day moved on while this copy was open. You say which side counts. */
-function Settle({ clash, choice, choose }: SettleProps) {
-  return (
-    <fieldset className="settle">
-      <legend>{clash.says}</legend>
-      {(["reality", "world"] as const).map((side) => (
-        <button key={side} type="button" aria-pressed={choice === side} onClick={() => choose(side)}>
-          {side === "reality" ? "In your day:" : "In this plan:"} {clash[side]}
-        </button>
-      ))}
-    </fieldset>
-  );
-}
-
-function Words({ day, letter, write }: { day: Day; letter: Letter; write(text: string): void }) {
-  const [text, setText] = useState(letter.text);
-  const [shown, setShown] = useState(letter.text);
-  if (shown !== letter.text) {
-    setShown(letter.text);
-    setText(letter.text);
-  }
-  return (
-    <li>
-      <label>
-        <span>
-          <b>{nameOf(day, letter.to)}</b> {letter.asks ? "has to say yes" : "only gets told"}
-        </span>
-        <textarea
-          value={text}
-          rows={3}
-          maxLength={600}
-          onChange={(event) => setText(event.target.value)}
-          onBlur={() => text.trim() && text !== letter.text && write(text)}
+      <p className="made-by">{madeBy(plan)}</p>
+      {picked && mine && (
+        <Change
+          key={picked}
+          thing={picked}
+          day={day}
+          pull={change}
+          wrong={found.find((f) => f.things.includes(picked))?.says ?? null}
+          close={() => pick(undefined)}
         />
-      </label>
-    </li>
+      )}
+      {picked && !mine && (
+        <button className="quiet" onClick={() => pick(undefined)}>
+          {day.things.filter((t) => t.key === picked).map((t) => t.title + " at " + clock(t.start))}. Close
+        </button>
+      )}
+      <Notice says={error} close={() => warn(null)} />
+    </main>
   );
 }

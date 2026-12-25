@@ -16,6 +16,7 @@ export type Pin = {
 };
 export type Cut = [number, number];
 export type Model = {
+  real?: Day;
   land: Land;
   day: Day;
   span: Span;
@@ -150,7 +151,7 @@ export function arrange(
     if (previous && cut[0] < previous[1] + 0.18 * u) previous[1] = Math.max(previous[1], cut[1]);
     else merged.push(cut);
   }
-  return { land, day, copy: !!real, span, care, stops, damage: merged };
+  return { land, day, real, copy: !!real, span, care, stops, damage: merged };
 }
 
 /** Keep the true minute as the pivot until adjacent silhouettes touch. */

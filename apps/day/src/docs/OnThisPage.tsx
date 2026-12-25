@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type { Section } from "./build/sections";
 
 /** Fewer parts than this fit on a screen or two, and need no list. */
-const LONG = 3;
+const LONG = 2;
 
 export function OnThisPage({ sections }: { sections: Section[] }) {
   const parts = sections.filter(({ depth }) => depth === 2);
@@ -33,7 +33,7 @@ function useReading(parts: Section[]) {
     const look = () => {
       const line = innerHeight / 4;
       const passed = parts.filter(
-        ({ id }) => document.getElementById(id)!.getBoundingClientRect().top < line,
+        ({ id }) => (document.getElementById(id)?.getBoundingClientRect().top ?? Infinity) < line,
       );
       const atEnd = innerHeight + scrollY >= document.documentElement.scrollHeight - 2;
       setReading((atEnd ? parts : passed).at(-1)?.id ?? null);

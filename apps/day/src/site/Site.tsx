@@ -1,19 +1,22 @@
 import { lazy, Suspense } from "react";
 import { Route, Switch, useLocation } from "wouter";
 import { server, Server } from "../live/account";
-import { Callback, Days, SignIn } from "../pages/Account";
-import { Bring } from "../pages/Bring";
-import { Connect } from "../pages/Connect";
-import { DayRoute } from "../pages/DayRoute";
+
 import { Home } from "../pages/Home";
 import { Lost } from "../pages/Lost";
-import { New } from "../pages/New";
-import { Privacy } from "../pages/Privacy";
-import { Reply } from "../pages/Reply";
-import { Legacy } from "../town/Legacy";
+
 import { Paper } from "../ui/Paper";
 import { Mishap } from "./Mishap";
 
+const Callback = lazy(() => import("../pages/Account").then((m) => ({ default: m.Callback })));
+const Days = lazy(() => import("../pages/Account").then((m) => ({ default: m.Days })));
+const SignIn = lazy(() => import("../pages/Account").then((m) => ({ default: m.SignIn })));
+const DayRoute = lazy(() => import("../pages/DayRoute").then((m) => ({ default: m.DayRoute })));
+const Bring = lazy(() => import("../pages/Bring").then((m) => ({ default: m.Bring })));
+const Connect = lazy(() => import("../pages/Connect").then((m) => ({ default: m.Connect })));
+const New = lazy(() => import("../pages/New").then((m) => ({ default: m.New })));
+const Privacy = lazy(() => import("../pages/Privacy").then((m) => ({ default: m.Privacy })));
+const Reply = lazy(() => import("../pages/Reply").then((m) => ({ default: m.Reply })));
 const Docs = lazy(() => import("../docs/Docs"));
 const DryRun = lazy(() => import("../pages/shop/DryRun"));
 
@@ -34,8 +37,14 @@ export function Site() {
   return (
     <Server>
       <Paper>
-        <Legacy>
-          <Mishap place={place}>
+        <Mishap place={place}>
+          <Suspense
+            fallback={
+              <p className="unseen" role="status">
+                Opening
+              </p>
+            }
+          >
             <Switch>
               <Route path="/" component={Home} />
               <Route path={/^\/(?:demo|day\/(?<id>[a-z0-9]{31,37}))\/?$/} component={DayRoute} />
@@ -48,14 +57,12 @@ export function Site() {
               <Route path="/callback" component={Callback} />
               <Route path="/privacy" component={Privacy} />
               <Route path="/docs/*?">
-                <Suspense>
-                  <Docs />
-                </Suspense>
+                <Docs />
               </Route>
               <Route component={Lost} />
             </Switch>
-          </Mishap>
-        </Legacy>
+          </Suspense>
+        </Mishap>
       </Paper>
     </Server>
   );

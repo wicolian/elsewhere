@@ -14,13 +14,10 @@ type Props = {
 export function Change({ day, thing: key, wrong, pull, close }: Props) {
   const thing = day.things.find((one) => one.key === key);
   const [no, setNo] = useState<string | null>(null);
-  const card = useRef<HTMLDivElement>(null);
+  const card = useRef<HTMLDialogElement>(null);
   useEffect(() => {
-    card.current?.focus();
-    const leave = (event: KeyboardEvent) => event.key === "Escape" && close();
-    addEventListener("keydown", leave);
-    return () => removeEventListener("keydown", leave);
-  }, [close]);
+    card.current?.showModal();
+  }, []);
   if (!thing) return null;
 
   const can = (name: string, args: Record<string, unknown>) => {
@@ -31,8 +28,11 @@ export function Change({ day, thing: key, wrong, pull, close }: Props) {
       return false;
     }
   };
-  const act = async (name: string, args: Record<string, unknown> = {}) =>
-    setNo(await pull(name, { thing: key, ...args }));
+  const act = async (name: string, args: Record<string, unknown> = {}) => {
+    const reason = await pull(name, { thing: key, ...args });
+    if (reason) setNo(reason);
+    else close();
+  };
   const by = (minutes: number) => ({ start: thing.start + minutes });
   const adults = day.people.filter((person) => person.role === "you" || person.role === "adult");
   const rest = (
@@ -51,10 +51,16 @@ export function Change({ day, thing: key, wrong, pull, close }: Props) {
   ).filter(([name, , args]) => can(name, { thing: key, ...args }));
 
   return (
-    <div className="change" role="dialog" aria-label={`Change ${thing.title}`} tabIndex={-1} ref={card}>
+    <dialog
+      className="change sheet"
+      onCancel={close}
+      aria-label={`Change ${thing.title}`}
+      tabIndex={-1}
+      ref={card}
+    >
       <header>
         <h2>{thing.title}</h2>
-        <button type="button" className="close" onClick={close} aria-label="Close">
+        <button type="button" className="close quiet" onClick={close} aria-label="Close">
           <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
             <path d="M3 3l10 10M13 3L3 13" stroke="currentColor" strokeWidth="2.4" />
           </svg>
@@ -106,6 +112,6 @@ export function Change({ day, thing: key, wrong, pull, close }: Props) {
         ))}
       </div>
       <p role="alert">{no ?? wrong}</p>
-    </div>
+    </dialog>
   );
 }

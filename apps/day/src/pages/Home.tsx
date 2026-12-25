@@ -1,25 +1,20 @@
+import { film } from "virtual:examples";
 import { useTitle } from "../site/title";
 import { Footer } from "../ui/Footer";
 import { Header } from "../ui/Header";
-import { AskNow } from "./home/AskNow";
-import { Checked } from "./home/Checked";
-import { ForApps } from "./home/ForApps";
-import { Held } from "./home/Held";
 import { Hero } from "./home/Hero";
-import { Walkable } from "./home/Walkable";
+import { Moments } from "./home/Moments";
+import { ForApps } from "./home/ForApps";
 
 export function Home() {
   useTitle("Elsewhere");
   return (
-    <div className="page home">
-      <Header />
+    <div className="home">
+      <Header home />
       <main>
-        <Hero />
-        <Walkable />
-        <Held />
-        <Checked />
+        <Hero days={film.days} />
+        <Moments {...film} />
         <ForApps />
-        <AskNow />
       </main>
       <Footer />
     </div>

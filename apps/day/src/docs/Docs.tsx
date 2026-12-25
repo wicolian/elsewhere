@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { Link, useLocation } from "wouter";
 import "../styles/docs.css";
 import { useTitle } from "../site/title";
@@ -25,15 +25,15 @@ export default function Docs() {
       <a href="#words" className="skip">
         Skip to the words
       </a>
-      <Header>
-        <Find />
-        <Menu here={path} />
-        {REPOSITORY && <a href={REPOSITORY}>Code</a>}
-      </Header>
+      <Header>{REPOSITORY && <a href={REPOSITORY}>Code</a>}</Header>
       <div className="desk">
-        <nav className="pages" aria-label="Docs">
-          <PageList here={path} />
-        </nav>
+        <div className="doc-rail">
+          <Find />
+          <Menu here={path} />
+          <nav className="pages" aria-label="Docs">
+            <PageList here={path} />
+          </nav>
+        </div>
         <main id="words" tabIndex={-1} ref={main}>
           {page ? <page.Words components={parts} /> : <NoSuchPage />}
           {page && <Onward before={PAGES[at - 1]} after={PAGES[at + 1]} />}
@@ -51,7 +51,7 @@ export default function Docs() {
  */
 function useArrival(path: string) {
   const main = useRef<HTMLElement>(null);
-  const [first] = useState(path);
+  const previous = useRef(path);
   const back = useRef(false);
   useEffect(() => {
     const going = () => void (back.current = true);
@@ -59,11 +59,18 @@ function useArrival(path: string) {
     return () => removeEventListener("popstate", going);
   }, []);
   useEffect(() => {
-    const part = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    const anchor = location.hash.slice(1);
+    let part = document.getElementById(anchor);
+    try {
+      part ??= document.getElementById(decodeURIComponent(anchor));
+    } catch {
+      // A pasted URL may end halfway through an escaped character.
+    }
     if (!back.current) part ? part.scrollIntoView() : window.scrollTo(0, 0);
     back.current = false;
-    if (path !== first) main.current?.focus({ preventScroll: true });
-  }, [path, first]);
+    if (path !== previous.current) main.current?.focus({ preventScroll: true });
+    previous.current = path;
+  }, [path]);
   return main;
 }
 

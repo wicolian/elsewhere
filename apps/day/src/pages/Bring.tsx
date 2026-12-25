@@ -3,12 +3,11 @@ import { Link, Redirect, useLocation, useSearch } from "wouter";
 import { connecting, useBring, useService, type Brought } from "../live/calendar";
 import { sentence } from "../live/problem";
 import { useTitle } from "../site/title";
-import { Header } from "../ui/Header";
 import { midnightOf } from "../ui/when";
-import { Moment } from "./Connect";
+import { Invitation, Moment } from "./account/Invitation";
 import type { Arrival } from "./DayRoute";
 
-/** `/calendar?for=tomorrow` reads that day out of your calendar and goes on to the town it makes. */
+/** `/calendar?for=tomorrow` reads that day out of your calendar and goes on to the day it makes. */
 export function Bring() {
   useTitle("Your calendar");
   const when = new URLSearchParams(useSearch()).get("for") === "tomorrow" ? "tomorrow" : "today";
@@ -35,25 +34,25 @@ export function Bring() {
   if (connected === false) return <Redirect to={connecting("calendar", `/calendar?for=${when}`)} replace />;
   if (!problem) return <Moment says="Reading your calendar" />;
   return (
-    <div className="page account">
-      <Header />
-      <main className="plain">
-        <h1>Your calendar did not come along.</h1>
-        <p>{problem}</p>
-        <button
-          type="button"
-          className="go"
-          onClick={() => {
-            setProblem(null);
-            setTries(tries + 1);
-          }}
-        >
-          Try again
-        </button>
-        <p>
-          Or <Link href="/new">type your day</Link>. It takes a sentence or two.
-        </p>
-      </main>
-    </div>
+    <Invitation
+      title={
+        when === "tomorrow" ? "We couldn’t read tomorrow’s calendar" : "We couldn’t read today’s calendar"
+      }
+    >
+      <p role="alert">{problem}</p>
+      <button
+        type="button"
+        className="go"
+        onClick={() => {
+          setProblem(null);
+          setTries(tries + 1);
+        }}
+      >
+        Try again
+      </button>
+      <Link className="quiet" href="/new">
+        Type your day instead
+      </Link>
+    </Invitation>
   );
 }

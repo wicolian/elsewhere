@@ -1,0 +1,351 @@
+.day .backdrop {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  z-index: -1;
+}
+.day .real-day {
+  pointer-events: none;
+  position: fixed;
+  z-index: 5;
+  top: 3px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(416px, 42vw);
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 14px;
+  font-weight: 565;
+  white-space: nowrap;
+}
+.day .real-day .land {
+  height: 64px;
+  min-width: 0;
+}
+.day .plot {
+  position: relative;
+  margin: auto;
+}
+.day .landscape {
+  width: 100vw;
+  margin-inline: calc(50% - 50vw);
+  padding-bottom: 8px;
+}
+.day .landscape:not(.upright, .compact) .plot {
+  margin-bottom: 66px;
+}
+.day .landscape.compact {
+  width: auto;
+  margin: 0;
+}
+.day .ruler {
+  position: absolute;
+  height: 42px;
+  font-size: 14px;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.day .ruler span {
+  position: absolute;
+  top: 0;
+  width: 1px;
+  height: 5px;
+  background: #c1c2bc;
+}
+.day .ruler .hour {
+  height: 11px;
+  background: var(--field);
+}
+.day .ruler b,
+.day .ruler output {
+  position: absolute;
+  white-space: nowrap;
+  font-size: 14px;
+  top: 16px;
+  left: 0;
+  transform: translateX(-50%);
+  font-weight: 520;
+  letter-spacing: -0.015em;
+}
+.day .ruler output {
+  background: var(--ink);
+  color: white;
+  padding: 6px 11px;
+  border-radius: 10px;
+  top: 9px;
+  z-index: 1;
+}
+.day .ruler input {
+  position: absolute;
+  left: -10px;
+  width: calc(100% + 20px);
+  height: 108px;
+  bottom: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: grab;
+  touch-action: none;
+  pointer-events: auto;
+}
+.day .ruler:has(input:focus-visible) output {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+.day .sign {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  color: var(--ink);
+  animation: rise 0.35s 0.24s var(--ease) both;
+}
+.day .sign.muted {
+  color: var(--ink-3);
+}
+.day .sign.bad {
+  color: var(--danger);
+}
+.day .sign .leader {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: visible;
+}
+.day .tag,
+.day .hit {
+  pointer-events: auto;
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border-radius: 9px;
+}
+.day .tag {
+  translate: 0 -50%;
+  font-size: 15px;
+  line-height: 1.33;
+  min-height: 44px;
+  padding-block: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.day .tag strong,
+.day .tag em,
+.day .tag span {
+  display: block;
+}
+.day .tag strong {
+  font-size: 16px;
+  letter-spacing: -0.035em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.day .tag em {
+  font-style: normal;
+  font-size: 14px;
+}
+.day .tag:hover strong,
+.day .sign:has(.hit:hover) strong {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.day .hit.movable {
+  cursor: grab;
+  touch-action: none;
+}
+.day .hit.movable:active,
+.day .ruler input:active {
+  cursor: grabbing;
+}
+.day .picked {
+  z-index: 1;
+}
+.day .picked .tag {
+  background: var(--paper-lit);
+  box-shadow: var(--float);
+}
+.day .picked .leader {
+  visibility: hidden;
+}
+.day .care {
+  margin: 12px auto;
+  width: fit-content;
+  max-width: calc(100vw - 40px);
+  padding: 10px 16px;
+  border-top: 1px solid var(--field);
+  color: var(--ink-3);
+  font-size: 15px;
+}
+.day .care,
+.day .care div,
+.day .where {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+}
+.day .care strong,
+.day .where b {
+  color: var(--ink);
+}
+.day .care span {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.day .broken .care,
+.day .broken .care strong {
+  color: var(--danger);
+  border-color: currentColor;
+}
+.day .where {
+  margin: 20px auto;
+  color: var(--ink-3);
+  gap: 6px 24px;
+}
+.day .made-by {
+  font-size: 14px;
+}
+.day .keep {
+  margin: 12px 0 0;
+}
+@media (max-width: 759px) {
+  .day .real-day {
+    top: 51px;
+    width: min(342px, 90vw);
+    font-size: 13px;
+  }
+  .day .plot {
+    margin-block: 10px;
+  }
+  .day .ruler.vertical {
+    width: 28px;
+    margin-left: -18px;
+  }
+  .day .vertical span {
+    left: 24px;
+    width: 4px;
+    height: 1px;
+  }
+  .day .vertical .hour {
+    width: 9px;
+    left: 19px;
+    height: 1px;
+  }
+  .day .vertical b {
+    left: -12px;
+    top: 0;
+    transform: translate(-50%, -50%);
+    font-size: 12px;
+  }
+  .day .vertical input {
+    inset: -10px auto auto -10px;
+    width: 82px;
+    height: calc(100% + 20px);
+    writing-mode: vertical-lr;
+  }
+  .day .vertical output {
+    transform: translate(-50%, -50%);
+    left: 19px;
+    font-size: 12px;
+    padding: 5px 7px;
+  }
+  .day .upright .tag {
+    right: 16px;
+    translate: 0 0;
+    transform: none;
+    text-align: left;
+    line-height: 1.2;
+  }
+  .day .upright .tag span,
+  .day .upright .tag em {
+    font-size: 13px;
+  }
+  .day .upright .tag em {
+    display: inline;
+    margin-left: 5px;
+  }
+  .day .care {
+    font-size: 13px;
+    gap: 4px;
+    padding: 8px 0;
+    margin-bottom: 0;
+  }
+  .day .care div {
+    font-size: 12px;
+    gap: 4px 10px;
+  }
+  .day .where {
+    font-size: 14px;
+    margin: 0 auto 12px;
+    gap: 0 12px;
+  }
+  .day .made-by {
+    font-size: 12px;
+  }
+  .day .landscape:not(.upright) .ruler span:not(.hour) {
+    display: none;
+  }
+  .day .landscape:not(.upright) .ruler b {
+    font-size: 12px;
+  }
+}
+.day .broken .plot {
+  margin-bottom: 86px !important;
+}
+.day .broken .ruler:not(.vertical) {
+  translate: 0 22px;
+}
+@media (max-width: 759px) {
+  .day .broken .plot {
+    margin-bottom: 0 !important;
+  }
+  .day .open-plan .day-heading {
+    padding-top: 5px;
+  }
+  .day .open-plan .day-heading .return {
+    margin-top: -6px;
+  }
+  .day .open-plan .landscape .plot {
+    margin: 2px auto;
+  }
+  .day .open-plan .care {
+    margin-top: 9px;
+    padding: 6px 0;
+    flex-direction: column;
+  }
+  .day .open-plan .landscape {
+    padding-bottom: 6px;
+  }
+  .day .open-plan .where {
+    margin-bottom: 6px;
+  }
+  .day .open-plan .keep {
+    margin-top: 8px;
+  }
+  .day .open-plan .go {
+    min-height: 50px;
+  }
+}
+.day .care .unavailable {
+  text-decoration: line-through;
+  text-decoration-thickness: 1.5px;
+}
+.day .sign .tag:focus-visible {
+  background: var(--paper-lit);
+}
+@media (max-width: 759px) {
+  .day .real-day .land {
+    height: 56px;
+  }
+  .day .real-day {
+    top: 49px;
+  }
+  .day .open-plan .keep {
+    flex-wrap: nowrap;
+    gap: 14px;
+  }
+  .day .open-plan .keep .quiet {
+    flex: none;
+  }
+}

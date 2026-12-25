@@ -133,7 +133,7 @@ export function draw(
   }
   if (!vertical) {
     const p = w - 0.97 * u;
-    if (near(p) > 1.06) add("home", p, -0.067 * u, 1.115 * u, inkAt(p));
+    if (m.day.things.length && near(p) > 1.06) add("home", p, -0.067 * u, 1.115 * u, inkAt(p));
     if (near(w * 0.048) > 1.14) add("tree1", w * 0.048, -0.037 * u, 0.946 * u);
   }
   if (welcome !== undefined) {

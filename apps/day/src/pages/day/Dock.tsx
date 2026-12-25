@@ -1,4 +1,4 @@
-import { nameOf, type Problem } from "day-rules";
+import { nameOf } from "day-rules";
 import { useState } from "react";
 import type { DayApp, Letter } from "../../live/types";
 import { hasNews, YourCalendar } from "./Calendar";
@@ -10,7 +10,7 @@ export function WhatHappened({ app }: { app: DayApp }) {
   const shocks = app.state?.sample?.shocks ?? [];
   return (
     <section className={`dock ask ${shocks.length ? "" : "own"}`} aria-labelledby="ask">
-      <h2 id="ask">What goes wrong?</h2>
+      <h2 id="ask">What went wrong?</h2>
       {shocks.length > 0 && (
         <ul className="shocks">
           {shocks.map((shock) => (
@@ -22,16 +22,12 @@ export function WhatHappened({ app }: { app: DayApp }) {
           ))}
         </ul>
       )}
-      <Tell
-        tell={app.tell}
-        act="Break it"
-        hint={shocks.length ? "Or type your own: lunch is off, I'm 40 minutes late" : HINT}
-      />
+      <Tell tell={app.tell} act="Add change" hint={shocks.length ? "Or type another change" : HINT} />
     </section>
   );
 }
 
-const HINT = "Leo is ill. Lunch is off. My train is 40 minutes late.";
+const HINT = "My train is late.";
 
 type TellProps = { tell(text: string): void; hint: string; act: string; label?: string };
 
@@ -55,53 +51,32 @@ export function Tell({ tell, hint, act, label = "What goes wrong, in your own wo
         placeholder={hint}
         maxLength={280}
       />
-      <button type="submit" className="quiet" disabled={!text.trim()}>
+      <button type="submit" className="secondary" disabled={!text.trim()}>
         {act}
       </button>
     </form>
   );
 }
 
-/** A phone shows two of the problems, so the way out stays on the screen. The town shows them all. */
-const SHOWN = { wide: 4, narrow: 2 };
-
-type BrokenProps = { app: DayApp; found: Problem[]; solve(): void };
-
-export function Broken({ app, found, solve }: BrokenProps) {
-  const { sample, letters } = app.state!;
+export function Broken({ app, solve }: { app: DayApp; solve(): void }) {
+  const { sample } = app.state!;
   return (
-    <section className="dock broken" aria-label="What no longer works">
-      <ul className="problems">
-        {found.slice(0, SHOWN.wide).map((problem, i) => (
-          <li key={problem.says} className={i < SHOWN.narrow ? "" : "wide"}>
-            {problem.says}
-          </li>
-        ))}
-        {(["wide", "narrow"] as const).map(
-          (size) =>
-            found.length > SHOWN[size] && (
-              <li key={size} className={`more ${size}`}>
-                And {found.length - SHOWN[size]} more.
-              </li>
-            ),
-        )}
-      </ul>
+    <section className="dock" aria-label="What no longer works">
       <div className="acts">
-        <button type="button" className="go" onClick={solve}>
-          {app.plans ? "See the plans again" : "Find me a day that works"}
+        <button className="go" onClick={solve}>
+          {app.plans ? "See plans again" : "Find eight plans"}
         </button>
-        {sample && !letters.length && (
-          <button type="button" className="quiet" onClick={app.restart}>
-            It didn't happen
+        {sample && (
+          <button className="quiet" onClick={app.restart}>
+            Try another change
           </button>
         )}
       </div>
-      {!sample && <Tell tell={app.tell} act="Add it" hint="Did something else go wrong? Say it here" />}
+      {!sample && <Tell tell={app.tell} act="Add it" hint="What else changed?" />}
     </section>
   );
 }
-
-const STANDS: Record<Letter["state"], string> = { held: "Sending", sent: "Waiting", yes: "Yes", no: "No" };
+const STANDS: Record<Letter["state"], string> = { held: "Preparing", sent: "Waiting", yes: "Yes", no: "No" };
 /** A mail that got stuck comes back to you. */
 const STUCK = {
   unsure: "We don't know if this arrived. Pass it on yourself to be safe.",
@@ -111,6 +86,7 @@ const STUCK = {
 /** How far one message has got, in a word or two. */
 function stands(letter: Letter, sample: boolean): string {
   const { asks, state, mail, partly } = letter;
+  if (state === "held") return "Preparing";
   if (state === "sent" && mail === "sending") return "Sending";
   if (!sample && isYours(letter)) return asks ? "Yours to send" : "Yours to tell";
   if (partly) return "Not all of it";
@@ -157,7 +133,7 @@ export function Answers({ app }: { app: DayApp }) {
         ))}
         {calendar && hasNews(calendar.due) && <YourCalendar calendar={calendar} />}
       </ul>
-      {mine && <Tell tell={app.tell} act="Break it" hint="Something else went wrong? Say it here" />}
+      {mine && <Tell tell={app.tell} act="Add change" hint="Something else went wrong? Say it here" />}
     </section>
   );
 }

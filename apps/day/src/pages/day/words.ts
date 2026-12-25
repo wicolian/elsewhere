@@ -1,19 +1,8 @@
-import { inside, list, nameOf, type Day, type ToTell } from "day-rules";
 import { once } from "../../../convex/same";
-import { apart, count } from "../../../convex/phone/wording";
+import { count } from "../../../convex/phone/wording";
 import type { Letter, Plan } from "../../live/types";
 
 export { count };
-
-/** "Asks Dad and Jo. You tell the client.", or who only gets told when nobody has to say yes. */
-export function people(day: Day, { letters }: Plan, yours: ToTell[]): string {
-  const names = (asks: boolean) =>
-    list(letters.filter((letter) => letter.asks === asks).map((letter) => inside(nameOf(day, letter.to))));
-  const [asks, tells] = [names(true), names(false)];
-  const you = yours.length ? ` You tell ${list([...new Set(yours.map(({ who }) => who))])}.` : "";
-  if (!asks && !tells && !you) return "Nobody has to know.";
-  return `${asks ? `Asks ${asks}.` : `Asks nobody.${tells && ` Tells ${tells}.`}`}${you}`;
-}
 
 /** Our mail could not bring it, or we can't tell. So it comes back to you. */
 export const isStuck = (mail: Letter["mail"]) => mail === "unsure" || mail === "failed";
@@ -40,34 +29,12 @@ export function daysOf(plans: Plan[]): { plan: Plan; same: Plan[] }[] {
   return once(best, ({ shape }) => shape);
 }
 
-/** "“Free evening” and “People first” come to the same day." Three names in a row are more than anybody reads. */
-export const agree = (same: Plan[]) => {
-  if (!same.length) return null;
-  const who =
-    same.length > 2 ? `${count(same.length)} more planners` : list(same.map(({ name }) => `“${name}”`));
-  return `${who} ${same.length === 1 ? "comes" : "come"} to the same day.`;
-};
-
-const SHOWN = 2;
-
-/** The two changes that set a plan apart from the others, and how many there are besides. */
-export function gist(plan: Plan, plans: Plan[]): string {
-  const all = plans.map(({ changes }) => changes);
-  const says = apart(plan.changes, all)
-    .slice(0, SHOWN)
-    .map((change) => change.says);
-  const rest = plan.changes.length - says.length;
-  return [...says, ...(rest > 0 ? [`And ${rest} more.`] : [])].join(" ");
-}
-
 /** Who made a plan. A run that was recorded is never passed off as one that happened just now. */
 export function madeBy({ by, earlier }: Pick<Plan, "by" | "earlier">): string {
-  if (by === "rules") return "Plain rules made this one, without an AI.";
+  if (by === "rules") return "Planned by rules.";
   const who = earlier ? earlier.model : "An AI",
     when = earlier ? ` on ${dateOf(earlier.on)}, and you see that run again` : "";
-  return by === "ai"
-    ? `${who} made this one${when}.`
-    : `${who} started this one${when}. Plain rules finished it just now.`;
+  return by === "ai" ? `${who} made this one${when}.` : `${who} started this one${when}. Rules finished it.`;
 }
 /** "2026-12-26" as "26 December". */
 const dateOf = (on: string) =>

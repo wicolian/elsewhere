@@ -2,7 +2,7 @@ import { Together } from "../figures/Together";
 
 # How the day planner is put together
 
-It is a Convex app. The eight copies are worlds of [our own component](/docs/engine), and everything else is there to fill them, check them and show them.
+It is a Convex app. The eight copies are worlds of [our own component](/docs/engine), and everything else is there to fill them, check them and show them. Each outside service has a key of its own. Without the key that part is off, and the rest works.
 
 <Together />
 
@@ -18,6 +18,7 @@ It is a Convex app. The eight copies are worlds of [our own component](/docs/eng
 | Cron jobs                  | Every hour, deletes days that nobody comes back to                                                    | `convex/crons.ts`                    |
 | The rate limiter component | Caps on asks and readings, and on the money the models may spend in a day                             | `convex/limits.ts`                   |
 | Custom JWT sign-in         | Takes the word of WorkOS for who you are                                                              | `convex/auth.config.ts`              |
+| Static hosting component   | Serves this site from the same deployment as its data                                                 | `convex/convex.config.ts`            |
 
 ## Mastra
 
@@ -27,11 +28,23 @@ Which model they think with is a setting. With only a name, the request goes thr
 
 ## WorkOS
 
-Signing in is [AuthKit](https://workos.com/docs/authkit). You don't need it to use the site. With it your days are kept, and the app remembers who said no to what.
+Signing in is [AuthKit](https://workos.com/docs/authkit). You don't need it to use the site. With it your days are kept, the app remembers who said no to what, and you can connect your calendar and your mail.
+
+## Composio
+
+[Composio](https://composio.dev) stands between the app and your own Google account. It is how your calendar comes in, how the new day goes back out, and how your own Gmail sends your messages. [Your day](/docs/your-day#your-own-calendar) says what happens when, and what never does.
+
+Google gives its keys to Composio, and we never see one. All that Composio learns about you from us is a random name. But it does see what passes through it: the events of the day you asked for, with the people in them, and the messages it sends for you.
+
+One file talks to it, `convex/composio.ts`, with plain requests. Its ready-made calendar tools cannot say "only if nobody changed it since", and we don't write to a calendar without that. What an event becomes in your day, and what it gets back, is in `convex/events.ts`.
 
 ## AssemblyAI
 
 When you speak your day, your browser talks to [AssemblyAI](https://www.assemblyai.com) itself. Convex only hands it a token that is good for one minute. So our key stays on the server, and your voice does not pass through it.
+
+## Sentry
+
+When something breaks, [Sentry](https://sentry.io) hears the kind of error, the function or the sort of page it happened on, and the lines of our own code. The browser also tells it how long it took until all eight were done. It never gets the message of an error, because that may quote your day. It gets no address of a page, no name, no click and no recording either. A refusal, such as "Sign in first", is an answer and is not reported.
 
 ## Plain code
 

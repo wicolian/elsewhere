@@ -7,12 +7,12 @@ const IDEAS = ["Fewest late orders", "Nobody over ten", "Everybody home by nine"
 
 /** One world for each idea, and one agent in each world. */
 export const askAll = mutation({
-  args: { zone: v.string() },
-  handler: async (ctx, { zone }) => {
+  args: {},
+  handler: async (ctx) => {
     const ids: string[] = [];
     for (const idea of IDEAS) {
       const world = await worlds.open(ctx, { name: idea, ttl: 60 * 60 * 1000 });
-      await ctx.scheduler.runAfter(0, internal.agent.think, { zone, idea, world });
+      await ctx.scheduler.runAfter(0, internal.agent.think, { world, idea });
       ids.push(world);
     }
     return ids;
@@ -21,9 +21,9 @@ export const askAll = mutation({
 
 /** This action runs in its world, so everything it calls does too. */
 export const think = internalAction({
-  args: { zone: v.string(), idea: v.string() },
-  handler: async (ctx, { zone, idea }) => {
-    const couriers = await ctx.runQuery(api.shop.couriers, { zone });
+  args: { idea: v.string() },
+  handler: async (ctx, { idea }) => {
+    const couriers = await ctx.runQuery(api.shop.couriers, { zone: "north" });
     for (const { courier, load } of await askTheModel(idea, couriers)) {
       await ctx.runMutation(api.shop.setLoad, { courier, load });
     }

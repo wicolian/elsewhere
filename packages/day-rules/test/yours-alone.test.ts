@@ -77,6 +77,15 @@ it("calls a thing by a name you can say", () => {
   expect(changes(NIGHT, after).map((c) => c.says)).toEqual(["Packing for the trip moves from 11 pm to 7 pm."]);
 });
 
+it("says which part somebody takes over, when a thing is in parts", () => {
+  const { day } = read("Look after Leo from 9 to 5", { minute: 480 });
+  const care = thing(day, "look after");
+  const people = SAMPLES[0]!.day.people.filter((p) => p.key === "dad");
+  const parts: Day = { ...day, people: [...day.people, ...people], things: [{ ...care, end: 13 * 60 }, { ...care, key: `${care.key}~2`, start: 13 * 60 }] };
+  const after = pull(parts, "hand", { thing: `${care.key}~2`, to: "dad" }).day;
+  expect(changes(parts, after).map((c) => c.says)).toEqual(["Dad looks after Leo from 1 pm to 5 pm instead of you."]);
+});
+
 it("does not ask whoever said no again, for another time", () => {
   const people = SAMPLES[0]!.day.people.filter((p) => ["you", "jo", "dad"].includes(p.key));
   const no: Block = { key: "no", who: "dad", from: 600, until: 630, where: null, why: "Dad said no." };

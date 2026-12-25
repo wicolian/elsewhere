@@ -2,7 +2,7 @@ import { LedgerDemo } from "../../figures/LedgerDemo";
 
 # Opening a world writes one number
 
-A world looks like a full copy of your app. There is no copy. There is a number, a short list of what changed, and a rule that says where to read. Here is all of it, for one table with five rows.
+A world looks like a full copy of your app. There is no copy. There is a number, a short list of what changed, and a rule that says where to read. Here it is at work, for one table with five rows and no index.
 
 <LedgerDemo />
 
@@ -20,17 +20,27 @@ Reality counts the worlds that leave from it. That count is called an epoch. A w
 
 ```
 
-With ten rows or with ten thousand, that is two documents read and two written: the count, and the row of the world itself.
+With ten rows or with ten thousand, that is two documents read and two written: the count, and the row of the world itself. What `filedBy` is for comes [further down](#neighbours-do-not-meet).
 
 ## The past is kept only when somebody looks
 
-Nothing was copied, so something has to remember what the rows were. Your writes do. While a world is open, the first write to a row in each epoch saves the row as it was:
+Nothing was copied, so something has to remember what the rows were. Your writes do. While a world is open, the first write to a row in each epoch saves the row as it was. Later ones in the same epoch find it there and leave it alone. In the source this is `remember`, in `packages/elsewhere/src/component/scope.ts`.
 
-```ts engine=src/component/scope.ts show=remember
+With no world open, a write reads one small row and saves nothing. And a real write only reads the counter. It never changes it, so two of your mutations do not get in each other's way because of us.
+
+## Neighbours do not meet
+
+Most rows of an app are of no interest to most of its users. So a write by one of them should not make the worlds of another run again. That is why history is filed by place. A place is one value in one field, like everything of one day:
+
+```ts engine=src/client/places.ts show=leadingFields,placesOf
 
 ```
 
-With no world open, a write reads one small row and saves nothing. And a real write only reads the counter. It never changes it, so two of your mutations do not get in each other's way because of us.
+There is nothing to declare. The places come from the indexes you have, each by its first field. A row that moves is filed twice: where it was, and where it is now.
+
+A world that asks for `q.eq("day", today)` then looks at what changed in that day, and nowhere else. With `ctx.db.get(id)` it looks at that one row. Whatever others do elsewhere in the table, its queries do not run again and its mutations do not start over. [We counted](/docs/numbers#two-people-at-once).
+
+A query that does not begin with `eq` on such a field looks at everything that changed in the table since the world left. So does a world that is older than the index: `filedBy` is the list of fields that history was filed by when it opened.
 
 ## Reading
 
@@ -40,7 +50,7 @@ For each row, a world takes the first of these that there is:
 2. The first version in history since the world left, if reality changed the row.
 3. The row in your table.
 
-A query does not go through all your rows for that. It mixes two sorted streams. One is your own index, read lazily, as always. The other is the short list of rows that differ in this world, sorted by the same index. So `take(10)` on a big table reads about ten rows, and order, bounds, filters and pages work as you know them.
+A query does not go through all your rows for that. It mixes two sorted streams. One is your own index, read lazily, as always. The other is the short list of rows that differ in this world, in the place you asked for, sorted by the same index. So `take(10)` on a big table reads about ten rows, and order, bounds, filters and pages work as you know them.
 
 ## New rows have real ids
 

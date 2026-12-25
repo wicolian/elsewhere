@@ -11,11 +11,12 @@ const leave = ({ y, from }: (typeof LANES)[number]) =>
 /** Who talks to whom. The eight roads are the eight worlds, and one of them comes back. */
 export function Together() {
   return (
-    <svg className="together" viewBox="0 0 560 410" role="img" aria-labelledby="together-says">
+    <svg className="together" viewBox="0 0 560 480" role="img" aria-labelledby="together-says">
       <title id="together-says">
         The page in your browser is live on Convex. Convex holds your real day and eight worlds that leave it.
-        One of them comes back. Mastra runs the eight agents and WorkOS signs you in, both next to Convex.
-        AssemblyAI is connected to your browser and not to Convex.
+        One of them comes back. Next to Convex, Mastra runs the eight agents, WorkOS signs you in, and
+        Composio reaches your calendar and your mail. AssemblyAI is connected to your browser and not to
+        Convex.
       </title>
       <rect className="ground" width="560" height="62" />
       <text x="16" y="39">
@@ -46,23 +47,29 @@ export function Together() {
         your real day
       </text>
 
-      <path className="wire" d="M44 62V96M80 302V338M282 302V338M514 62V338" />
+      <path className="wire" d="M44 62V96M44 302V338M220 302V338M380 302V338M514 62V408" />
       <text x="0" y="364">
         Mastra
       </text>
       <text className="does" x="0" y="392">
         runs the agents
       </text>
-      <text x="236" y="364">
+      <text x="176" y="364">
         WorkOS
       </text>
-      <text className="does" x="236" y="392">
+      <text className="does" x="176" y="392">
         signs you in
       </text>
-      <text x="560" y="364" textAnchor="end">
+      <text x="330" y="364">
+        Composio
+      </text>
+      <text className="does" x="330" y="392">
+        calendar, mail
+      </text>
+      <text x="560" y="434" textAnchor="end">
         AssemblyAI
       </text>
-      <text className="does" x="560" y="392" textAnchor="end">
+      <text className="does" x="560" y="462" textAnchor="end">
         hears you
       </text>
     </svg>

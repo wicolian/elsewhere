@@ -22,15 +22,17 @@ export const messages = (n: number, sends: boolean) =>
     ? "Nobody has to be told."
     : `${sends ? "Sends" : "Gets you"} ${n} ${n === 1 ? "message" : "messages"}${sends ? "" : " ready to send"}.`;
 
-/** The two changes that set a plan apart from the other seven. */
-export const gist = (plan: Plan, plans: Plan[]) =>
-  apart(
-    plan.changes,
-    plans.map(({ changes }) => changes),
-  )
-    .slice(0, 2)
-    .map((change) => change.says)
-    .join(" ");
+const SHOWN = 2;
+
+/** The two changes that set a plan apart from the other seven, and how many there are besides. */
+export function gist(plan: Plan, plans: Plan[]): string {
+  const all = plans.map(({ changes }) => changes);
+  const says = apart(plan.changes, all)
+    .slice(0, SHOWN)
+    .map((change) => change.says);
+  const rest = plan.changes.length - says.length;
+  return [...says, ...(rest > 0 ? [`And ${rest} more.`] : [])].join(" ");
+}
 
 export const MADE_BY: Record<Plan["by"], string> = {
   ai: "An AI made this one. The checker found nothing wrong with it.",

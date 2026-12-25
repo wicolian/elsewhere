@@ -26,8 +26,17 @@ export async function contactsIn(ctx: Pick<QueryCtx, "db">, { _id, account }: Do
 
 const isIn = ({ state, doer, with: others }: Day["things"][number], who: string) => state === "on" && (doer === who || others.includes(who));
 
-/** The day as the rules should see it when they plan: whoever said no to a thing before is not free for it now. */
-export async function toPlan(ctx: Pick<QueryCtx, "db">, row: Doc<"days">, day: Day): Promise<Day> {
+/** Whoever said no to something today. An answer always comes to the real day, so that is where it is written down. */
+export const saidNoToday = async (ctx: Pick<QueryCtx, "db">, { _id }: Doc<"days">) =>
+  new Set((await rowsOf(ctx, "letters", _id)).filter(({ state }) => state === "no").map(({ to }) => to));
+
+/**
+ * The day as the rules should see it when they plan. Whoever said no to a thing on an earlier day is not free for it now,
+ * and whoever said no to anything today is not asked to take over something else.
+ */
+export async function toPlan(ctx: Pick<QueryCtx, "db">, row: Doc<"days">, given: Day): Promise<Day> {
+  const today = await saidNoToday(ctx, row);
+  const day = today.size ? { ...given, people: given.people.map((one) => (today.has(one.key) ? { ...one, saidNo: true as const } : one)) } : given;
   const blocks = (await contactsIn(ctx, row)).flatMap(({ key, contact }) =>
     day.things.filter((thing) => contact.saidNo.includes(thing.title) && !day.things.some((other) => isIn(other, key) && other.start < thing.end && thing.start < other.end))
       .map(({ key: thing, start, end }) => ({ key: `before-${key}-${thing}`, who: key, from: start, until: end, where: null, why: "They said no to this before." })));

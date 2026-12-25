@@ -1,4 +1,5 @@
-// The engine in miniature: one table, one world, one field to change. The real one is packages/elsewhere.
+// The engine in miniature: one table, one world, one field to change. The real one is packages/elsewhere, and files
+// history by place as well. A table without an index has no places, so there is nothing of that to show here.
 type Minute = number;
 export type Row = { id: string; title: string; start: Minute };
 /** What a world wrote in a row, and what the row was when the world opened. */

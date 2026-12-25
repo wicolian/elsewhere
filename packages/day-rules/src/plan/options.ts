@@ -89,7 +89,7 @@ const broughtHome = (day: Day, thing: Thing): Thing => ({
 /** Who you would really ask: colleagues for work, family and friends for the rest. You can always take it yourself. */
 function helpers(day: Day, thing: Thing, was: Thing): string[] {
   const side = isWork(day, was) ? "work" : "home";
-  return day.people.filter((p) => p.key !== thing.doer && (p.role === "you" || p.side === side) && canTake(day, thing, p.key)).map((p) => p.key);
+  return day.people.filter((p) => p.key !== thing.doer && !p.saidNo && (p.role === "you" || p.side === side) && canTake(day, thing, p.key)).map((p) => p.key);
 }
 
 /** When a person can't be in this thing, because of everything else today. */

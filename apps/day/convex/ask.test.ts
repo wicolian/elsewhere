@@ -1,7 +1,7 @@
 // @vitest-environment edge-runtime
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { problems } from "day-rules";
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { app, ME, MORNING, refusal } from "./test.setup";
 import type { App } from "./test.setup";
@@ -156,6 +156,25 @@ describe("letters and answers", () => {
     expect(await refusal(a.t.mutation(api.replies.answer, { token, answer: "yes" }))).toMatch(/answered/);
     const { agents } = await a.plans(day);
     expect(agents.some(({ problems, state }) => state === "done" && !problems.length)).toBe(true);
+  });
+
+  test("whoever says no is asked to take over nothing else that day, by the rules or by a model", async () => {
+    const day = await a.brokenDay();
+    await keep(bestOf(await a.plans(day)).world);
+    await a.pass(500);
+    await a.t.mutation(api.replies.answer, { token: (await lettersOf(day)).find(({ to, state }) => to === "dad" && state === "sent")!.token!, answer: "no" });
+    const has = (seen: Awaited<ReturnType<App["view"]>>) => seen.day.things.filter(({ doer, state }) => doer === "dad" && state === "on").map(({ key }) => key);
+    const before = has(await a.view(day));
+    for (const { world, problems } of (await a.plans(day)).agents) {
+      expect(problems).toEqual([]);
+      expect(before).toEqual(expect.arrayContaining(has(await a.view(day, { world, visitor: ME }))));
+    }
+
+    vi.stubEnv("AGENT_MODEL", "pretend");
+    await a.t.mutation(api.ask.start, { day, visitor: ME });
+    const { _id: agent, lease } = await a.t.run(async (ctx) => (await ctx.db.query("agents").order("desc").first())!);
+    const { says } = await a.t.mutation(internal.crew.tryLevers, { agent, lease, pulls: [{ name: "hand", args: { thing: "swim", to: "dad" } }] });
+    expect(says[0]).toMatch(/^They can't take this one\. Ask somebody else\./);
   });
 
   test("a no says what they can't do, once, and the letters after it do not tell on them", async () => {

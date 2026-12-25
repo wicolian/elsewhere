@@ -14,14 +14,23 @@ A pink bar has a world in it. A blue one is your app without any.
 Three things to take from this:
 
 - **Opening does not depend on how much you have.** With 10 rows in the table it reads and writes the same two documents as with 10,010.
-- **Reading in a world is close to reading in reality.** It pays for the rows that differ, and not for the rows that are there.
-- **You pay a little on every real write**, and a little more while a world is open. That is the price of nobody having to copy anything.
+- **A world pays for what differs, and not for what is there.** In a new one, `take(10)` reads two documents more than in reality. A write looks at the one row it is about: ours was made in a world that had already changed 100 others.
+- **You pay a little on every real write**, and a little more while a world is open. Then the old row is saved once for each index with another first field. Our table has one such index. That is the price of nobody having to copy anything.
+
+## Two people at once
+
+Worlds would be of no use to a busy app if each write of one person disturbed all the others. So the script lets two people in, each in a part of the table of their own and each with eight worlds open:
+
+- One makes 20 real changes. The eight live queries of the other run again 0 times.
+- One makes ten changes a second. Meanwhile 40 functions run in the worlds of the other, and 0 of them start over.
+
+[Neighbours do not meet](/docs/engine/how-it-works#neighbours-do-not-meet) says why, and which indexes it takes.
 
 ## What these numbers do not say
 
 They come from a local Convex, on a shared server with 8 cores and more work than cores at the time. Each time is the middle of 30 runs, or of 5 for the refresh and the merge, and it includes the trip over HTTP. So compare them with each other, and not with your deployment.
 
-They say nothing about many people at once, and nothing about the slowest run. We have not measured a cloud deployment.
+They say nothing about more than two people at once, and nothing about the slowest run. This site runs in Convex's cloud, but we have not measured there.
 
 ## Is it also right?
 
@@ -34,7 +43,7 @@ pnpm install
 cd packages/elsewhere
 pnpm test          # in memory, with fixed seeds
 npx convex dev     # a real Convex on your machine
-pnpm prove         # in another terminal: prints the table above
+pnpm prove         # in another terminal: prints all of the above
 ```
 
 <PlannerNumbers />

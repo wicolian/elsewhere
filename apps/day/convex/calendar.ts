@@ -3,7 +3,7 @@
 import { v } from "convex/values";
 import type { Infer } from "convex/values";
 import type { Day } from "day-rules";
-import { accountOf, enter, newToken, refuse } from "./access";
+import { accountOf, enter, kept, newToken, refuse } from "./access";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { action, internalMutation, mutation, query } from "./_generated/server";
@@ -160,10 +160,10 @@ async function stopIfLost(ctx: ActionCtx, { service, link }: { service: Id<"serv
 const saying = v.array(v.object({ thing: v.string(), says: v.string() }));
 type Says = { thing: string; says: string };
 
-/** What the calendar does not know yet. Nothing is written before you say so. */
+/** What the calendar does not know yet. Nothing is written before you say so. Null when the account does not keep this day. */
 export const due = query({
   args: { day: v.string() },
-  returns: v.object({
+  returns: v.union(v.null(), v.object({
     connected: v.boolean(), writing: v.boolean(),
     /** What `write` would do. */
     changes: saying,
@@ -173,11 +173,11 @@ export const due = query({
     byHand: saying,
     /** How many events are not as they were before us. `putBack` is for those. */
     written: v.number(),
-  }),
+  })),
   handler: async (ctx, { day: id }) => {
-    const { day: row, owner } = await enter(ctx, id, {}, "see");
-    if (!owner) refuse("Only the person whose day this is can see their calendar.");
-    const service = row.account === null ? null : await serviceOf(ctx, row.account);
+    const row = await kept(ctx, id);
+    if (!row) return null;
+    const service = await serviceOf(ctx, row.account!);
     const { changes, waiting, byHand, rows } = await compare(ctx, row);
     return {
       connected: linkOf(service, "calendar") !== null, writing: isWriting(service),
@@ -197,7 +197,7 @@ async function compare(ctx: Pick<QueryCtx, "db">, row: Doc<"days">) {
   const changes: Pending[] = [], waiting: Says[] = [], byHand: Says[] = [];
   /** Things we may look at in the calendar, to see whether their owner has done it by hand. */
   const toCheck: Pending[] = [];
-  for (const one of rows) {
+  for (const one of rows.sort((a, b) => a.from - b.from)) {
     const thing = day.things.find(({ key }) => key === one.thing), title = thing?.title ?? one.was.title;
     const local = new LocalDay(row.midnight, one.zone), want = wanted(one, thing, day.people, local);
     const tell = (all: Says[], says: string) => void all.push({ thing: one.thing, says });

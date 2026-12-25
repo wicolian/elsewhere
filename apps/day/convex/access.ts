@@ -44,6 +44,13 @@ export async function enter(ctx: Ctx, given: string, who: Key | typeof CREW, to:
   return { day, owner };
 }
 
+/** The day, if the account that is signed in keeps it, and null for everybody else. For screens that may be there before the day is. */
+export async function kept(ctx: Pick<QueryCtx, "db" | "auth">, given: string): Promise<Doc<"days"> | null> {
+  const id = ctx.db.normalizeId("days", given), account = await accountOf(ctx);
+  const day = id && account !== null ? await ctx.db.get("days", id) : null;
+  return day?.account === account ? day : null;
+}
+
 /** The real row, asked for from inside a copy. A copy only ever answers for the day it is a copy of. */
 export const asItIs = internalQuery({
   args: { day: v.id("days"), world: v.string() },

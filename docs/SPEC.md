@@ -285,7 +285,7 @@ every world. A sample day sets it so that it is 8:41 when you arrive.
 | `calendar.arrived({ proof })` | action | call it with that `arrived`. Only now it is connected, and only for the account that began it. Returns `calendar` or `mail` |
 | `calendar.disconnect({ what })` | mutation | of no use to us from now on, and deleted at Composio right after |
 | `calendar.bring({ day?, midnight?, zone })` | action | the events of that day become things. `{ day, added, left, offers }`: `left` says in sentences what did not come along, `offers` are `{ name, email }` of people the account does not keep yet. The same `midnight` again gives the same day, with what is new |
-| `calendar.due({ day })` | query | `{ connected, writing, changes, waiting, byHand, written }`. The three lists hold `{ thing, says }` |
+| `calendar.due({ day })` | query | `{ connected, writing, changes, waiting, byHand, written }`. The three lists hold `{ thing, says }`. Null when the account that is signed in does not keep this day |
 | `calendar.write({ day })`, `calendar.putBack({ day })` | action | write what `changes` says, or put everything we wrote back to what it was. `{ written, left }` |
 | `letters.byMail({ day, on })` | mutation | the messages of a plan you keep leave by themselves, to everybody whose address you keep. `days.view` says `byMail`, and each letter has `mail`: null, `sending`, `sent`, `unsure` or `failed` |
 | `account.me()` | query | who is signed in, or null |

@@ -1,3 +1,5 @@
+import { kindOf } from "../kinds.ts";
+import { isAction } from "../words.ts";
 import { findAll, inside } from "./text.ts";
 import type { Span } from "./text.ts";
 
@@ -27,20 +29,33 @@ const CLOCK = new RegExp([
   `\\bhalf (?<half>${HOUR_WORD}|\\d{1,2})${HALF_DAY}`,
   `\\b(?<hour>[01]?\\d|2[0-4])[:.h](?<minute>[0-5]\\d)${HALF_DAY}`,
   `\\b(?<compact>[01]\\d[0-5]\\d|2[0-3][0-5]\\d)${HALF_DAY}`,
+  // "830 drop off" is half past eight. "830 words" is not.
+  `\\b(?<short>[1-9][0-5][05])${HALF_DAY}`,
   `\\b(?<word>${HOUR_WORD})(?:[ -](?<wordMinute>${either(MINUTE_WORDS, /quarter|half/)}))?(?: (?<oclock>o'?clock))?${HALF_DAY}`,
   `\\b(?<bare>[01]?\\d|2[0-4])(?: ?(?<bareOclock>o'?clock))?${HALF_DAY}`,
 ].join("|"), "g");
 
-const LEAD = /(?:^|[\s(])(?<word>from|between|at|by|until|till|til|to|before|after|around|about|for|@|~|starting|starts|from about|at about|at around)\s*$/;
-const NOT_A_TIME = /^(?:\s?(?:mins?|minutes?|hours?|hrs?|h|m|days?|weeks?|years?|yrs?|yo|people|guests|persons?|kids?|children|x|km|miles?|percent|st|nd|rd|th|times|more|of|or|other|separate|different)\b|\s?%|-(?:year|hour|minute|day|month)|:\d|[.]\d)/;
-const A_FEW = /^\s(?:\w+\s)?(?:meetings|calls|things|classes|lessons|lectures|errands|appointments|interviews|parties|shifts|reviews|deliveries)\b/;
+const LEAD = /(?:^|[\s(])(?<word>from|between|at|by|until|till|til|to|before|after|around|about|for|@|~|starting|starts|from about|from around|at about|at around|by about|by around)\s*$/;
+/** "3 hours", "3 people", "3 of us": counted, and not on a clock. */
+const NOT_A_TIME = new RegExp(`^(?:\\s?(?:${[
+  "mins?|minutes?|hours?|hrs?|h|m|days?|weeks?|months?|years?|yrs?|yo", "people|guests|persons?|kids?|children|adults|friends|others", "x|km|miles?|percent|words|pages|pounds|quid|euros|dollars|rupees|kg|ml", "st|nd|rd|th|times|more|of|or|other|separate|different",
+].join("|")})\\b(?!')|\\s?%|-(?:year|hour|minute|day|month)|:\\d|[.]\\d)`);
+const A_FEW = /^\s(?:\w+\s)?(?:meetings|calls|things|classes|lessons|lectures|errands|appointments|interviews|parties|shifts|reviews|deliveries|jobs|clients|stops|loads)\b/;
+/** What a time is said before: "at the clinic at 3 with Leo". */
+const CLOSES = /^\s*(?:$|[,;.!?)\n/]|(?:and|then|but|so|with|w\/|in|at|on|near|before|after|over|until|till|today|tonight|tomorrow|this|because|which|that)\b)/;
 const JOINED = /^\s*(?:-|to|until|till|til|through)\s*$/;
 const THEN_A_TIME = new RegExp(`^\\s*(?:-|to|until|till|til|through)\\s*(?:\\d|(?:${HOUR_WORD}|noon|midnight)\\b)`);
 
 /** Things with a number in them that are not times. */
-const NAMES = /\b(?:1:1|1-1|1 ?(?:to|on|2) ?1|one (?:to|on) one|24\/7|9\/11|\d+(?:st|nd|rd|th)|(?:room|gate|terminal|platform|flat|number|line|level|floor|year|grade|chapter|part|phase) \d+)\b(?![:.]\d)/g;
+const NAMES = /\b(?:(?:\d+|five|six|seven|eight)[ -]a[ -]side|1:1|1-1|1 ?(?:to|on|2) ?1|one (?:to|on) one|24\/7|9\/11|\d+(?:st|nd|rd|th)|(?:room|gate|terminal|platform|flat|number|line|level|floor|year|grade|chapter|part|phase) \d+)\b(?![:.]\d)/g;
 
-type Found = Span & { clock: Clock; lead: string | null; leadFrom: number; strong: boolean };
+const OPENS = /^[\s,;:.\-*•(/]*(?:(?:and|then|so|but|tomorrow|today|tonight)\s+)*$/;
+const startsAThing = (after: string) => {
+  const next = /^\s+([a-z][a-z' -]*)/.exec(after)?.[1]?.split(" ").slice(0, 3).join(" ");
+  return next !== undefined && (isAction(next) || kindOf(next) !== null);
+};
+
+type Found = Span & { opens: boolean; clock: Clock; lead: string | null; leadFrom: number; strong: boolean };
 
 /** Every time in a stretch of text, in order. */
 export function timesIn(text: string, span: Span = { from: 0, to: text.length }): Time[] {
@@ -53,17 +68,21 @@ export function timesIn(text: string, span: Span = { from: 0, to: text.length })
     const before = text.slice(Math.max(span.from, m.from - 16), m.from), after = text.slice(m.to, Math.min(span.to, m.to + 24));
     const lead = LEAD.exec(before);
     const g = m.groups!;
-    const strong = time.sure || !(g.bare || g.word) || Boolean(g.wordMinute || g.oclock || g.bareOclock);
+    const strong = (time.sure && !g.short) || !(g.bare || g.word || g.short) || Boolean(g.wordMinute || g.oclock || g.bareOclock);
     if (!strong) {
       if (NOT_A_TIME.test(after) || A_FEW.test(after)) continue;
-      const opens = /^[\s,;:.\-*•(/]*(?:(?:and|then|so|but|um|uh|tomorrow|today|tonight)\s+)*$/.test(text.slice(span.from, m.from));
-      const closes = /^\s*(?:$|[,;.!?)\n/]|(?:and|then|but|with|w\/|in|at|until|till|today|tonight|tomorrow|this)\b)/.test(after);
+      const opens = OPENS.test(text.slice(span.from, m.from));
+      const closes = CLOSES.test(after);
       const range = THEN_A_TIME.test(after);
-      const afterRange = found.length > 0 && JOINED.test(text.slice(found[found.length - 1]!.to, m.from));
+      const last = found[found.length - 1], gap = last && text.slice(last.to, m.from);
+      const afterRange = gap !== undefined && (JOINED.test(gap) || (last!.lead === "between" && /^\s*and\s*$/.test(gap)));
+      // "10 physio 12 lunch with Bea 4 pick up Zoe": in a list without commas every number opens the next thing.
+      const inList = !g.word && found[0]?.opens === true && startsAThing(after);
       // "One" is mostly not a time: a quiet one, one more thing.
-      if (g.word === "one" ? !lead && !afterRange : !lead && !opens && !closes && !range && !afterRange) continue;
+      if (g.word === "one" ? !lead && !afterRange : !lead && !opens && !closes && !range && !afterRange && !inList) continue;
     }
-    found.push({ from: m.from, to: m.to, clock: time, lead: lead?.groups!.word ?? null, leadFrom: lead ? m.from - before.length + lead.index + lead[0].search(/\S/) : m.from, strong });
+    const opens = OPENS.test(text.slice(span.from, m.from));
+    found.push({ from: m.from, to: m.to, opens, clock: time, lead: lead?.groups!.word ?? null, leadFrom: lead ? m.from - before.length + lead.index + lead[0].search(/\S/) : m.from, strong });
   }
   return join(text, found);
 }
@@ -84,7 +103,7 @@ function join(text: string, found: Found[]): Time[] {
 
 function roleOf(lead: string | null): Time["role"] {
   if (lead === "until" || lead === "till" || lead === "til" || lead === "to") return "until";
-  if (lead === "by" || lead === "before") return "by";
+  if (lead === "before" || /^by\b/.test(lead ?? "")) return "by";
   if (lead === "after") return "after";
   return lead !== null && /about|around|~/.test(lead) ? "around" : "at";
 }
@@ -103,6 +122,7 @@ function toClock(m: RegExpExecArray): Clock | null {
   }
   if (g.half) return hourOf(g.half) > 12 ? null : onClock(hourOf(g.half), 30, half, false);
   if (g.compact) return onClock(Number(g.compact.slice(0, 2)), Number(g.compact.slice(2)), half, true);
+  if (g.short) return onClock(Number(g.short[0]), Number(g.short.slice(1)), half, false);
   if (g.word) return onClock(hourOf(g.word), g.wordMinute ? MINUTE_WORDS[g.wordMinute]! : 0, half, false);
   if (g.hour) return { ...onClock(Number(g.hour), Number(g.minute), half, /^0/.test(g.hour)), digital: true };
   return onClock(Number(g.bare), 0, half, /^0/.test(g.bare!));
@@ -113,12 +133,14 @@ function onClock(hour: number, minute: number, half: "a" | "p" | undefined, sure
   return { minute: hour * 60 + minute, sure: sure || hour > 12 || hour === 0, digital: false };
 }
 
-const LONG = new RegExp(`\\b(?:for )?(?:about )?(?:(?<number>\\d+(?:\\.\\d)?|half an|an|a|${HOUR_WORD}|a couple of)[ -]?(?<unit>hours?|hrs?|h|minutes?|mins?|min|m)\\b(?<more> and a half)?)`, "g");
-/** "For two hours", "45 min", "an hour and a half". */
+/** "It might take", in front of a length, belongs to the length. */
+const TAKES = "(?:\\(\\s*)?(?:(?:it|that|which|it'll|that'll)\\s+)?(?:(?:might|should|will|could|can|probably|usually)\\s+)*(?:takes?|taking|lasts?|lasting)\\s+";
+const LONG = new RegExp(`(?:${TAKES}|\\b)(?:for )?(?:about |around |another |an extra )?(?:(?<number>\\d+(?:\\.\\d)?|half an|half|an|a|${HOUR_WORD}|a couple of|extra)[ -]?(?<unit>hours?|hrs?|h|minutes?|mins?|min|m)\\b(?<more> and a half)?)`, "g");
+/** "For two hours", "45 min", "it takes an hour and a half". */
 export function* lengthsIn(text: string, span?: Span): Generator<Span & { minutes: number }> {
   for (const m of findAll(text, LONG, span)) {
     const said = m.groups!.number!;
-    const number = said === "half an" ? 0.5 : said === "a couple of" ? 2 : /^an?$/.test(said) ? 1 : hourOf(said);
+    const number = /^half/.test(said) ? 0.5 : said === "a couple of" ? 2 : /^(?:an?|extra)$/.test(said) ? 1 : hourOf(said);
     const minutes = Math.round((number + (m.groups!.more ? 0.5 : 0)) * (m.groups!.unit!.startsWith("h") ? 60 : 1));
     if (minutes > 0 && minutes <= 24 * 60) yield { from: m.from, to: m.to, minutes };
   }
@@ -127,5 +149,5 @@ export function* lengthsIn(text: string, span?: Span): Generator<Span & { minute
 export const isOnlyTimes = (text: string, span: Span, times: Time[]) => {
   let rest = inside(text, span);
   for (const t of times) rest = rest.replace(inside(text, t), "");
-  return !/[a-z0-9]/.test(rest.replace(/\b(?:and|then|at|on|the)\b/g, ""));
+  return !/[a-z0-9]/.test(rest.replace(/\b(?:and|then|at|on|the|that's|it's|that is|which is|sometime|some time|sharp|starts|starting)\b/g, ""));
 };

@@ -1,65 +1,13 @@
 import { kindOf } from "../kinds.ts";
-import { literal } from "../literal.ts";
 import { HOME } from "../types.ts";
 import type { Firm, Person, PlaceKind, Thing } from "../types.ts";
 import { isErrand, isLift, upper } from "../words.ts";
-import { FETCH } from "./people.ts";
-import type { People } from "./people.ts";
-
-/** Words that only lead up to the thing: "so I've got a", "then I need to". */
-const LEADING = new RegExp("^(?:so|and|but|then|nothing (?:until|till|before)|um+|uh+|er+|ok|okay|well|also|plus|just|maybe|first|next|later|finally|afterwards|after that|in between|again|today|tomorrow|tonight|early|quickly|" +
-  "this (?:morning|afternoon|evening)|(?:in|during) the (?:morning|afternoon|evening)|in the|i'm|i am|i've|i'll|i|we're|we are|we've|we'll|we|you|he|she|they|there's|there is|there are|it's|it is|that's|" +
-  "got|gotta|have|had|has|need|needs|want|wants|going|gonna|will|should|must|to|be|get|go|do|doing|me|a|an|the|at|in|on|of|some|my|our|see|see the|another|coming|is|are|with)(?![a-z'])[\\s,:.\\-]*", "i");
-const TRAILING = /[\s,:.\-(]+(?:today|tomorrow|tonight|this (?:morning|afternoon|evening)|in the (?:morning|afternoon|evening)|near(?: there)?|there|coming|again|please|too|as well|or so|ish|sharp|at|on|in|from|for|by|around|about|between|and|then|with|is|starts?|i|before that|after that|before|after|until|till|the|a)$/i;
-const HESITATION = /(?:^|\s)(?:um+|uh+|erm*|like,)(?=\s|$)/gi;
-const RELATION = /\b(?:my|our) (?=(?:mum|mom|mummy|mommy|dad|daddy|grandma|granny|gran|nan|nana|grandpa|grandad)\b)/gi;
-
-const BASE: Record<string, string> = { picks: "pick", picking: "pick", takes: "take", taking: "take", drops: "drop", dropping: "drop", collects: "collect", collecting: "collect", fetches: "fetch", fetching: "fetch", gets: "get", getting: "get", brings: "bring", bringing: "bring", walks: "walk", walking: "walk", "looks after": "look after", "looking after": "look after", babysits: "babysit", babysitting: "babysit" };
-const SOMEBODY_DOES = new RegExp(`^(?<who>(?:my |our |the )?[a-zà-ÿ][a-zà-ÿ'-]*)(?:'s| is| will| can)? (?<verb>${Object.keys(BASE).join("|")}|pick|take|drop|collect|fetch|get|bring|walk|look after|babysit)(?<rest> .+)$`, "i");
-/** "Mum is coming for dinner" is dinner with Mum, at home. */
-const COMING = /^(?<who>(?:my |our )?[\p{L}'-]+)(?: is|'s| are|'re)? (?:coming|comes|visiting|joining)(?: over| round)?(?: for (?<what>.+))?$/iu;
-const TO_PLACE = /^(?<who>.+?) to (?:the )?(?<place>school|nursery|daycare|kindergarten|preschool|swimming|football|ballet|dance|training|practice)\b/i;
-
-/** What the words are about, without the time and the small talk. Null when nothing is left. */
-export function titleOf(said: string, people: People): { title: string; doer: Person } | null {
-  let rest = said.replace(HESITATION, " ").replace(/\bw\/\s*/gi, "with ").replace(/\s+/g, " ").trim();
-  const strip = () => {
-    for (let was = ""; was !== rest; ) {
-      was = rest;
-      rest = rest.replace(/^[\s,:.\-)*]+/, "").replace(LEADING, "").replace(TRAILING, "").replace(/[\s,:\-.(]+$/, "");
-    }
-  };
-  const you = people.all.find((p) => p.role === "you")!;
-  let doer = you;
-  rest = rest.replace(/^[\s,:.\-]*(?:(?:and|then|so|but|plus|also)\s+)*/i, "");
-
-  const coming = COMING.exec(rest.replace(TRAILING, ""));
-  const guest = coming && people.find(coming.groups!.who!);
-  if (guest && guest.role !== "you") rest = `${coming.groups!.what ?? "Visit"} with ${guest.name} at home`;
-  const does = SOMEBODY_DOES.exec(rest);
-  const who = does && people.find(does.groups!.who!);
-  if (does && who && who.role !== "child") {
-    doer = who;
-    const verb = does.groups!.verb!.toLowerCase();
-    rest = `${BASE[verb] ?? verb}${does.groups!.rest}`;
-  } else {
-    strip();
-    const lift = TO_PLACE.exec(rest);
-    if (lift && !new RegExp(`^(?:${FETCH}|going|go)\\b`, "i").test(rest) && people.find(lift.groups!.who!, { child: true })?.role === "child") rest = `take ${rest}`;
-  }
-  strip();
-  rest = rest.replace(RELATION, "").replace(/\bmy\b/gi, "your");
-  if (!/[a-z0-9]/i.test(rest)) return null;
-  for (const p of people.all) {
-    const name = p.name.replace(/^(?:The|Your) /, "");
-    if (name !== p.name || p.role === "you") continue;
-    rest = rest.replace(new RegExp(`(?<![\\p{L}\\p{N}])${literal(name)}(?![\\p{L}\\p{N}])`, "giu"), () => name);
-  }
-  return { title: upper(rest).slice(0, 60).trim(), doer };
-}
 
 const PLACE_WORDS: readonly [RegExp, PlaceKind][] = [
-  [/\b(?:at|from|to|be) home\b|\bmy place\b|\bour place\b/, "home"],
+  [/\b(?:at|from|to|be|arriving) home\b|\bhome$|\b(?:my|our|your) place\b|\bat (?:ours|mine)\b/, "home"],
+  // Whoever comes to your door, and what you do when it is shut.
+  [/\b(?:engineer|guy|van|movers|cleaner|carer|respite|guests?|takeaway|telly|tv|film night|desk|puja)\b/, "home"],
+  [/\b(?:post office|dry cleaners?|garden centre|shops?|market|bank)\b/, "shop"],
   [/\b(?:school|nursery|daycare|day care|kindergarten|preschool|pre-school|creche|kita|uni|university|college|campus|library)\b/, "school"],
   [/\bairport\b/, "airport"], [/\bstation\b/, "station"], [/\bgarage\b/, "garage"], [/\bhotel\b/, "hotel"], [/\bchurch\b/, "worship"], [/\bpool\b/, "pool"], [/\bgym\b/, "gym"],
   [/\bpark\b/, "park"], [/\bhospital|surgery|clinic\b/, "clinic"], [/\bcaf[eé]\b/, "cafe"], [/\brestaurant\b/, "food"],
@@ -93,7 +41,7 @@ export function placeOf(title: string, child: Person | undefined, last: Thing | 
     return settled(child ? "school" : "shop");
   }
   const kind = kindOf(title);
-  if (/\b(?:at|from) home\b/.test(low) && kind?.place !== "online") return settled("home");
+  if (/\b(?:at|from) home\b|\bat (?:ours|mine)\b/.test(low) && kind?.place !== "online") return settled("home");
   return settled(kind?.place ?? wordPlace(low) ?? "other");
 }
 const kindWord = (title: string) => kindOf(title)?.words.filter((w) => title.includes(w)).sort((a, b) => b.length - a.length)[0];

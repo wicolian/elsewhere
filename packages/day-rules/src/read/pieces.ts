@@ -1,86 +1,128 @@
 import { kindOf } from "../kinds.ts";
 import { isAction } from "../words.ts";
 import type { PartOfDay } from "./halves.ts";
-import { findAll, inside, trim } from "./text.ts";
+import { findAll, flat, inside, trim } from "./text.ts";
 import type { Span } from "./text.ts";
-import { isOnlyTimes, timesIn } from "./times.ts";
+import { isOnlyTimes, lengthsIn, timesIn } from "./times.ts";
 import type { Time } from "./times.ts";
 
 /** One stretch of text about one thing. */
-export type Piece = Span & { said: string; time: Time | null; part: PartOfDay | null };
+export type Piece = Span & {
+  /** What is said about it, without its time and its length. */
+  words: string;
+  time: Time | null;
+  minutes: number | null;
+  part: PartOfDay | null;
+  /** "Then lunch": it comes right after the one before. */
+  isNext: boolean;
+};
 
-const BREAK = /\n+|;|(?<!\b[ap]\.m)[.!?]+(?=\s|$)|,(?!\d{3}\b)|\s[/|+]\s|\s-\s(?=\D)|[•·]|\bbut\b|\bbecause\b/g;
-const HEADER = /^\s*(?:(?:in the|this|tomorrow|today)\s+)?(?<part>morning|afternoon|evening|night)\s*[:\-]/;
-const THEN = /\b(?:and then|and after that|after that|afterwards|then|followed by)\b/g;
+/** After any of these somebody goes on about something else. */
+const BREAK = new RegExp([
+  "\\n+", ";", "(?<!\\b[ap]\\.m)[.!?]+(?=\\s|$)", ",(?!\\d{3}\\b)", ":(?=\\s|$)", "\\s[/|+]\\s", "\\s-\\s(?=\\D)", "[•·]", "\\bbut\\b", "\\bbecause\\b",
+  // "Sam's birthday so dinner at 8", but not "3 or so" and not "so much"
+  "(?<=\\w)(?<!\\bor) so (?!that\\b|much\\b|many\\b|far\\b|long\\b|\\d)",
+].join("|"), "g");
+const NEXT = "(?:and )?(?:then(?: after that)?|(?:straight |right |just )?after(?: that|wards)|followed by|next)";
+/** "Work until 12 then lunch then the gym" are three things. */
+const BEFORE_NEXT = new RegExp(`(?<!\\band)\\s(?=${NEXT}\\s+[a-z\\d])`, "g");
+const IS_NEXT = new RegExp(`^\\s*${NEXT}\\b`);
 const AND = /\b(?:and|plus|also)\b/g;
-const GOES_ON = /^(?:with|w\/|at|in|near|on|for)\s/;
+const HEADER = /^\s*(?:(?:in the|this|tomorrow|today)\s+)?(?<part>morning|afternoon|evening|night)\s*$/;
+/** "3 calls today: 9.30 with Acme, 11 with Bolt." What follows are calls. */
+const COUNTED = /^(?:so )?(?:i |i've |we |there are |there's )?(?:have |got |have got )?(?:a couple of|two|three|four|five|six|\d) (?<what>\w+?)s(?: (?:today|tomorrow|to do|booked|lined up))?$/;
+const GOES_ON = /^(?:with|w\/|at|in|near|on|for)\s(?!between\b|the meantime\b|there\b)/;
+const WITH_A = /^(\s(?:from|at|in) [a-z]+(?: [a-z]+)?) with (?:a|an|one|two|my) /;
+/** "At work for 1, finish at 9" */
+const ENDS = /^(?:and |i |i'll )*(?:finish|finishing|finished|done|off|ends|ending|until|till|out)(?: work)?\s*$/;
+const UNTIL_LATE = /\b(?:until|till) (?:late|whenever|the end|we drop)\b/g;
 
-/** Cut at everything that ends a thought: a comma, a full stop, a new line. */
-export function clauses(text: string): Span[] {
+/** Cut at everything that ends a thought: a comma, a full stop, a new line, "then". */
+export function clauses(low: string): Span[] {
   const found: Span[] = [];
   let from = 0;
-  for (const m of findAll(text, BREAK)) {
-    // "9:00 - standup" is one thing.
-    if (/^\s-\s$/.test(m[0]) && isOnlyTimes(text, { from, to: m.from }, timesIn(text, { from, to: m.from }))) continue;
-    found.push(trim(text, { from, to: m.from }));
-    from = m.to;
+  const cut = (to: number, next: number) => { found.push(trim(low, { from, to })); from = next; };
+  for (const m of findAll(low, BREAK)) {
+    const before = { from, to: m.from };
+    // "9:00 - standup" and "9am: physio" are one thing. "Evening:" says something about all that follows.
+    if (/^(?:\s-\s|:)$/.test(m[0]) && isOnlyTimes(low, before, timesIn(low, before))) continue;
+    if (m[0] === ":" && HEADER.test(inside(low, trim(low, before)))) { found.push(before); from = m.to; continue; }
+    cut(m.from, m.to);
   }
-  return [...found, trim(text, { from, to: text.length })].filter((c) => c.to > c.from);
+  cut(low.length, low.length);
+  return found.flatMap((c) => atEveryThen(low, c)).filter((c) => c.to > c.from);
+}
+
+function atEveryThen(low: string, span: Span): Span[] {
+  const at = [...findAll(low, BEFORE_NEXT, span)].map((m) => m.from).filter((m) => m > span.from);
+  return [span.from, ...at].map((from, i) => trim(low, { from, to: at[i] ?? span.to }));
 }
 
 /** One piece for each thing, each with its own time. */
 export function piecesIn(text: string, clause: readonly Span[]): Piece[] {
-  let part: PartOfDay | null = null;
-  const pieces: Piece[] = [];
-  for (let span of clause) {
-    const header = HEADER.exec(inside(text, span));
-    if (header) {
-      part = header.groups!.part === "night" ? "evening" : (header.groups!.part as PartOfDay);
-      span = trim(text, { from: span.from + header[0].length, to: span.to });
-      if (span.from >= span.to) continue;
-    }
-    const times = timesIn(text, span);
-    for (const cut of cuts(text, span, times)) {
+  const low = flat(text), pieces: Piece[] = [];
+  let part: PartOfDay | null = null, what: string | null = null;
+  for (const span of clause) {
+    const said = inside(low, span), header = HEADER.exec(said), counted = COUNTED.exec(said);
+    // "Morning: gym 6.30" is about the morning. "Morning! Kids to school" is only polite.
+    if (header && !/^\s*(?::|-|\n|$)/.test(low.slice(span.to))) continue;
+    if (header) { part = header.groups!.part === "night" ? "evening" : (header.groups!.part as PartOfDay); continue; }
+    if (counted) { what = counted.groups!.what!; continue; }
+    const times = timesIn(low, span);
+    for (const cut of cuts(low, span, times)) {
       const own = times.filter((t) => t.from >= cut.from && t.to <= cut.to);
-      add(text, pieces, { ...cut, said: inside(text, cut), time: own[0] ?? null, part: partIn(inside(text, cut)) ?? part });
+      const piece = pieceOf(text, low, cut, own[0] ?? null, part);
+      if (what && /^\s*(?:one )?with\b/i.test(piece.words)) piece.words = `${what} ${piece.words.trim().replace(/^one /i, "")}`;
+      add(low, pieces, piece);
     }
   }
   return pieces.filter((p) => p.to > p.from);
 }
 
+function pieceOf(text: string, low: string, span: Span, time: Time | null, part: PartOfDay | null): Piece {
+  const lengths = [...lengthsIn(low, span)].filter((l) => !time || l.to <= time.from || l.from >= time.to);
+  let words = inside(text, span);
+  for (const gone of [...(time ? [time] : []), ...lengths, ...findAll(low, UNTIL_LATE, span)].sort((a, b) => b.from - a.from))
+    words = `${words.slice(0, Math.max(0, gone.from - span.from))} ${words.slice(Math.max(0, gone.to - span.from))}`;
+  const said = inside(low, span);
+  return { ...span, words: words.replace(/\((?:it|takes?|lasts?|about|around|for|is|[^\p{L}()])*\)/giu, " "), time, minutes: lengths[0]?.minutes ?? null, part: partIn(said) ?? part, isNext: IS_NEXT.test(said) };
+}
+
 const partIn = (said: string): PartOfDay | null =>
-  /\b(?:this|in the|tomorrow|early|first thing in the)?\s?morning\b|\bearly\b/.test(said) ? "morning" : /\bafternoon\b/.test(said) ? "afternoon" : /\btonight\b|\bevening\b(?!')|\bat night\b/.test(said) && !/\bparents'? evening\b/.test(said) ? "evening" : null;
+  /\bmorning\b|\bearly\b/.test(said) ? "morning" : /\bafternoon\b/.test(said) ? "afternoon" : /\btonight\b|\bevening\b(?!')|\bat night\b/.test(said) && !/\bparents'? evening\b/.test(said) ? "evening" : null;
 
 const looksLikeAThing = (said: string) => kindOf(said) !== null || isAction(said.replace(/^(?:i )?(?:need|have|want|got) to /, ""));
 
-function cuts(text: string, span: Span, times: Time[]): Span[] {
+function cuts(low: string, span: Span, times: Time[]): Span[] {
   const at: number[] = [];
-  const connector = (from: number, to: number) => [...findAll(text, THEN, { from, to })].at(-1) ?? [...findAll(text, AND, { from, to })].at(-1);
-  const timeFirst = times.length > 0 && isOnlyTimes(text, { from: span.from, to: times[0]!.to }, [times[0]!]);
+  const and = (from: number, to: number) => [...findAll(low, AND, { from, to })].at(-1);
+  const timeFirst = times.length > 0 && isOnlyTimes(low, { from: span.from, to: times[0]!.to }, [times[0]!]);
   for (let i = 0; i + 1 < times.length; i++) {
     const [one, two] = [times[i]!, times[i + 1]!];
-    at.push(connector(one.to, two.from)?.from ?? (timeFirst ? two.from : one.to));
+    // "I work 10 to 4 from home with a call at 11": the call is the second thing, from home belongs to the first.
+    const along = WITH_A.exec(inside(low, { from: one.to, to: two.from }));
+    at.push(and(one.to, two.from)?.from ?? (timeFirst ? two.from : along ? one.to + along[1]!.length : one.to));
   }
   // "Call mum at 6 and buy milk": the second one has no time, and is still a second thing.
   const first = times[0], last = times[times.length - 1];
+  const isThing = (from: number, to: number) => looksLikeAThing(inside(low, { from, to }).trim());
   if (last) {
-    const more = connector(last.to, span.to);
-    if (more && looksLikeAThing(inside(text, { from: more.to, to: span.to }).trim())) at.push(more.from);
-    const earlier = connector(span.from, first!.from);
-    if (earlier && looksLikeAThing(inside(text, { from: span.from, to: earlier.from }).trim()) && looksLikeAThing(inside(text, { from: earlier.to, to: first!.from }).trim())) at.unshift(earlier.from);
+    const more = and(last.to, span.to), earlier = and(span.from, first!.from);
+    if (more && isThing(more.to, span.to)) at.push(more.from);
+    if (earlier && isThing(span.from, earlier.from) && isThing(earlier.to, first!.from)) at.unshift(earlier.from);
   }
-  return [span.from, ...at].map((from, i) => trim(text, { from, to: at[i] ?? span.to }));
+  return [span.from, ...at].map((from, i) => trim(low, { from, to: at[i] ?? span.to }));
 }
 
-/** "Dentist, 11" and "lunch at 1, with Sam" are one thing each. */
-function add(text: string, pieces: Piece[], next: Piece): void {
-  const last = pieces[pieces.length - 1];
-  const words = inside(text, next);
-  if (last && last.time === null && next.time && isOnlyTimes(text, next, [next.time])) {
-    pieces[pieces.length - 1] = { ...last, to: next.to, time: next.time, part: next.part ?? last.part };
-  } else if (last?.time && next.time === null && isOnlyTimes(text, last, [last.time])) {
-    pieces[pieces.length - 1] = { ...last, to: next.to };
-  } else if (last && next.time === null && GOES_ON.test(words) && !looksLikeAThing(words)) {
-    pieces[pieces.length - 1] = { ...last, to: next.to };
-  } else pieces.push(next);
+/** "Dentist, 11", "lunch at 1, with Sam" and "at work for 1, finish at 9" are one thing each. */
+function add(low: string, pieces: Piece[], next: Piece): void {
+  const last = pieces[pieces.length - 1], said = inside(low, next), rest = flat(next.words).trim();
+  const join = (more: Partial<Piece>) => { pieces[pieces.length - 1] = { ...last!, to: next.to, ...more }; };
+  if (!last) pieces.push(next);
+  else if (!last.time && next.time && isOnlyTimes(low, next, [next.time])) join({ time: next.time, part: next.part ?? last.part });
+  else if (last.time && !next.time && isOnlyTimes(low, last, [last.time])) join({ words: next.words, minutes: next.minutes ?? last.minutes });
+  else if (last.time && !last.time.end && next.time && ENDS.test(rest)) join({ time: { ...last.time, end: next.time.start } });
+  else if (!next.time && next.minutes && !/[a-z]/.test(rest)) join({ minutes: next.minutes });
+  else if (!next.time && GOES_ON.test(said) && !looksLikeAThing(said) && !/[.!?\n]/.test(low.slice(last.to, next.from))) join({ words: `${last.words} ${next.words}` });
+  else pieces.push(next);
 }

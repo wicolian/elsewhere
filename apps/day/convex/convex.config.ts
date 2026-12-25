@@ -1,9 +1,12 @@
 import rateLimiter from "@convex-dev/rate-limiter/convex.config.js";
+import staticHosting from "@convex-dev/static-hosting/convex.config";
 import elsewhere from "convex-elsewhere/convex.config";
 import { defineApp } from "convex/server";
 import { v } from "convex/values";
 
 const app = defineApp({
+  // The site itself is served from here too and owns the root, so our own endpoints live under /api.
+  httpPrefix: "/api",
   env: {
     // Sign-in. Without it the app runs the same, only nobody can sign in.
     WORKOS_CLIENT_ID: v.optional(v.string()),
@@ -26,5 +29,6 @@ const app = defineApp({
 });
 app.use(elsewhere);
 app.use(rateLimiter);
+app.use(staticHosting, { httpPrefix: "/" });
 
 export default app;

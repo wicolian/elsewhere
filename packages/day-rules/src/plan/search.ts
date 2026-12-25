@@ -5,7 +5,8 @@ import { troubles } from "../problems.ts";
 import type { Trouble } from "../problems.ts";
 import { BROKEN, TEMPERS } from "../tempers.ts";
 import type { Temper } from "../tempers.ts";
-import type { Day, Thing } from "../types.ts";
+import type { Day, Firm, Thing } from "../types.ts";
+import { bigOnes, everything, pin, unpin, withYourPeople } from "./keeping.ts";
 import { options, put, without } from "./options.ts";
 import { NOTHING, open } from "./lost.ts";
 import type { Lost } from "./lost.ts";
@@ -21,38 +22,55 @@ const POLISH = 5;
 /** What fixing one more problem costs, about. A half-made day must not look better than a finished one. */
 const STILL_BROKEN = 7;
 
+const PROMISES: [keeps: (m: Measure) => boolean, things: (day: Day) => Thing[], firm: Firm[]][] = [
+  [(m) => m.later + m.dropped + m.gaveUpBig === 0, everything, ["today"]],
+  [(m) => m.letDown === 0, withYourPeople, ["today"]],
+  [(m) => m.gaveUpBig < 2, bigOnes, ["today"]],
+  [(m) => m.gaveUpBig === 0, bigOnes, ["today", "who"]],
+  [(m) => m.keptBig, bigOnes, ["today", "who", "time", "place"]],
+];
+
 const idOf = (day: Day) => day.things.map((t) => `${originOf(t.key)},${t.state},${t.start},${t.end},${t.doer},${t.where},${t.with.length}`).sort().join("|");
 const hunch = (temper: Temper, m: Measure) => temper.weigh(m) - m.problems * (BROKEN - STILL_BROKEN);
 
 /** Every finished day the search came across. What is lost may stay broken in it. */
 export function search(before: Day, lost: Lost = NOTHING): Idea[] {
-  const seen = new Set<string>();
   const done = new Map<string, Idea>();
-  const look = (day: Day): Idea | null => {
-    const id = idOf(day);
-    if (seen.has(id)) return null;
-    seen.add(id);
-    const found = troubles(day, before);
-    const idea = { id, day, troubles: open(found, lost), measure: measure(before, day, found) };
-    if (!idea.troubles.length) done.set(id, idea);
-    return idea;
+  /** Looks at every day once. Works on `from`, which is `before` or a copy of it with some things pinned. */
+  const lookFrom = (from: Day) => {
+    const seen = new Set<string>();
+    return (day: Day): Idea | null => {
+      const id = idOf(day);
+      if (seen.has(id)) return null;
+      seen.add(id);
+      const real = from === before ? day : unpin(before, from, day), found = troubles(real, before);
+      const idea = { id, day: real, troubles: open(found, lost), measure: measure(before, real, found) };
+      if (!idea.troubles.length && !done.has(id)) done.set(id, idea);
+      return { ...idea, day };
+    };
   };
 
-  // Fix the first problem in every sensible way, keep the best few for every temper, and go on with those.
-  let level = [look(before)!];
-  for (let depth = 0; depth < DEEPEST && level.length; depth++) {
-    const next: Idea[] = [];
-    for (const { day, troubles: [first] } of level) {
-      for (const thing of first?.things ?? []) {
-        if (lost.has(originOf(thing.key))) continue;
-        for (const rows of options(day, thing, cameFrom(before, thing))) {
-          const idea = look(put(day, thing, rows));
-          if (idea) next.push(idea);
+  /** Fix the first problem in every sensible way, keep the best few for every temper, and go on with those. */
+  const fix = (from: Day) => {
+    const look = lookFrom(from);
+    let level = [look(from)!];
+    for (let depth = 0; depth < DEEPEST && level.length; depth++) {
+      const next: Idea[] = [];
+      for (const { day, troubles: [first] } of level) {
+        for (const { key } of first?.things ?? []) {
+          const thing = day.things.find((t) => t.key === key)!;
+          if (lost.has(originOf(key))) continue;
+          for (const rows of options(day, thing, cameFrom(from, thing))) {
+            const idea = look(put(day, thing, rows));
+            if (idea) next.push(idea);
+          }
         }
       }
+      level = [...new Set(TEMPERS.flatMap((t) => best(next, (i) => hunch(t, i.measure), KEEP)))].filter((i) => i.troubles.length);
     }
-    level = [...new Set(TEMPERS.flatMap((t) => best(next, (i) => hunch(t, i.measure), KEEP)))].filter((i) => i.troubles.length);
-  }
+    return look;
+  };
+  const look = fix(before);
 
   // Nothing sensible works. Try everything, sensible or not. When that fails too, save what can be saved.
   if (!done.size) {
@@ -60,6 +78,10 @@ export function search(before: Day, lost: Lost = NOTHING): Idea[] {
     if (saved) look(saved);
     else if (!lost.size) return search(before, givenUp(before));
   }
+
+  // The name of a plan is a promise. When no day so far keeps it, hold on to what it is about and look again.
+  if (!lost.size) for (const [keeps, things, firm] of PROMISES)
+    if (![...done.values()].some((i) => keeps(i.measure))) fix(pin(before, things(before), firm));
 
   // A good day can still get better: look at every thing once more, also the ones that were never broken.
   for (const temper of TEMPERS) {

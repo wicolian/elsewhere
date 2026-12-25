@@ -9,7 +9,7 @@ import { forChild } from "./school-run.ts";
 import { fitsBlock, inThing, isAhead } from "./problems.ts";
 import { HOME, PLACE_KINDS } from "./types.ts";
 import type { Day, Person, PlaceKind, Thing } from "./types.ts";
-import { agree, atThing, clock, doThing, isErrand, list, nameOf, nameThing, noStop, personOf, upper } from "./words.ts";
+import { agree, atThing, clock, doThing, inside, isErrand, list, nameThing, noStop, personOf, upper, whoIn } from "./words.ts";
 
 /** A sentence for whoever pulled the lever. Nothing changed. */
 export class LeverError extends Error { override name = "LeverError"; }
@@ -96,19 +96,19 @@ const replace = (day: Day, old: Thing, ...now: Thing[]): Day => ({ ...day, thing
 /** Somebody who can be in charge of anything at all. */
 function grownUp(day: Day, thing: Thing, to: string): Person {
   const person = personOf(day, to) ?? refuse(`There is nobody called "${to}". Use one of these: ${day.people.map((p) => p.key).join(", ")}.`);
-  if (person.role === "child") refuse(`${person.name} is a child and can't be in charge of ${nameThing(thing)}. Ask an adult.`);
-  if (person.role === "desk") refuse(`${person.name} is a business and can't take over ${nameThing(thing)}. Ask somebody you know.`);
+  if (person.role === "child") refuse(`${inside(person.name)} is a child and can't be in charge of ${nameThing(thing)}. Ask an adult.`);
+  if (person.role === "desk") refuse(`${inside(person.name)} is a business and can't take over ${nameThing(thing)}. Ask somebody you know.`);
   return person;
 }
 /** Somebody who can do it instead of whoever has it now. */
 function helper(day: Day, thing: Thing, to: string): string {
   const person = grownUp(day, thing, to);
-  if (isFixed(day, thing, "who")) refuse(`Nobody can ${doThing(thing) ?? `be ${atThing(day, thing, thing.doer ?? "you")}`} for ${nameOf(day, thing.doer)}. Move it, or leave it for another day.`);
-  if (thing.doer === to) refuse(`${nameOf(day, to)} already ${to === "you" ? "have" : "has"} ${nameThing(thing)}.`);
+  if (isFixed(day, thing, "who")) refuse(`Nobody can ${doThing(thing) ?? `be ${atThing(day, thing, thing.doer ?? "you")}`} for ${whoIn(day, thing.doer)}. Move it, or leave it for another day.`);
+  if (thing.doer === to) refuse(`${whoIn(day, to)} already ${to === "you" ? "have" : "has"} ${nameThing(thing)}.`);
   if (person.role === "adult" && !isOnTheirSide(day, thing, person))
-    refuse(person.side === "work" ? `${person.name} is somebody from work and can't ${doThing(thing) ?? `do ${nameThing(thing)}`} for ${nameOf(day, thing.doer)}. Ask family or a friend.`
-      : `${nameThing(thing)} ${agree(thing, "is")} part of a job, so ${person.name} can't do it for ${nameOf(day, thing.doer)}. Ask somebody from work, or move it.`);
-  if (!canTake(day, thing, to)) refuse(`${nameThing(thing)} is about ${person.name}, so ${person.name} can't do it for ${nameOf(day, thing.doer)}. Ask somebody else.`);
+    refuse(person.side === "work" ? `${inside(person.name)} is somebody from work and can't ${doThing(thing) ?? `do ${nameThing(thing)}`} for ${whoIn(day, thing.doer)}. Ask family or a friend.`
+      : `${nameThing(thing)} ${agree(thing, "is")} part of a job, so ${inside(person.name)} can't do it for ${whoIn(day, thing.doer)}. Ask somebody from work, or move it.`);
+  if (!canTake(day, thing, to)) refuse(`${nameThing(thing)} is about ${inside(person.name)}, so ${inside(person.name)} can't do it for ${whoIn(day, thing.doer)}. Ask somebody else.`);
   return to;
 }
 /** Somebody is waiting for it, so it cannot simply go away. */
@@ -222,7 +222,7 @@ const atHome = lever({
     const thing = open(day, key);
     if (thing.where === HOME) refuse(`${nameThing(thing)} ${agree(thing, "is")} at home already.`);
     const trip = awayAt(day, thing);
-    if (trip) refuse(`${nameOf(day, thing.doer)} can't be home at ${clock(thing.start)}, because of ${nameThing(trip)}. Move it, or leave it for another day.`);
+    if (trip) refuse(`${whoIn(day, thing.doer)} can't be home at ${clock(thing.start)}, because of ${nameThing(trip)}. Move it, or leave it for another day.`);
     if (!canBeAtHome(day, thing)) refuse(`${nameThing(thing)} can't happen at home. Only a meal, a coffee or a party can.`);
     // The restaurant is not coming along.
     const guests = thing.with.filter((p) => personOf(day, p)?.role !== "desk");

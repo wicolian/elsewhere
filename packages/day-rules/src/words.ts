@@ -24,6 +24,16 @@ export const nameOf = (day: Day, key: string | null): string => {
   return !person ? "nobody" : person.role === "you" ? "you" : person.name;
 };
 
+/** "The baby" is the baby in the middle of a sentence, and "Your boss" your boss. */
+export const inside = (name: string) => name.replace(/^(?:The|Your|My|Our)(?= )/, (first) => first.toLowerCase());
+export const whoIn = (day: Day, key: string | null): string => inside(nameOf(day, key));
+
+/** Family and friends. Not you, and not the restaurant. */
+export const isDear = (day: Day, who: string | null): boolean => {
+  const person = personOf(day, who);
+  return person?.side === "home" && (person.role === "adult" || person.role === "child");
+};
+
 /** The planner asks the same about the same few titles all the time. */
 function byTitle(ask: (title: string) => boolean): (title: string) => boolean {
   const known = new Map<string, boolean>();
@@ -76,7 +86,7 @@ const COMMON = new Set([...KIND_WORDS, ...("big birthday family party band flat 
   "language french spanish english german italian latin physics chemistry biology geography music law medical dental mental health business marketing budget strategy security data code sprint customer partner supplier " +
   "investor press media podcast radio video photo film charity volunteer community neighbourhood residents summer winter spring autumn christmas easter halloween engagement baby shower hen stag leaving farewell " +
   "welcome housewarming graduation retirement memorial rehearsal evening morning afternoon night lunchtime online group private public local open double extra half full free fire emergency annual daily").split(" ")]);
-const BARE_FIRST = /^(lunch|dinner|breakfast|brunch|supper|coffee|tea|drinks|church|work|revision|homework|groceries|errands|therapy|physio|yoga|pilates|ballet|football|soccer|tennis|cricket|basketball|karate|judo|choir|bedtime|date|\w+ing|\S+['’]s?)$/;
+const BARE_FIRST = /^(lunch|dinner|breakfast|brunch|supper|coffee|tea|drinks|church|work|revision|homework|groceries|errands|therapy|physio|yoga|pilates|ballet|football|soccer|tennis|cricket|basketball|karate|judo|choir|bedtime|date|(?!(?:meeting|briefing|viewing|wedding|evening|fitting|hearing|christening|opening|booking)$)\w+ing|\S+['’]s?)$/;
 const BARE_LAST = /(^|\s)(practice|training|school|pizza|curry|sushi|yoga|coffee|homework|shopping|prep)$/;
 
 /** Lower case at the start, unless the word looks like a name. */
@@ -118,10 +128,10 @@ export const doThing = (thing: Pick<Thing, "title">) => (isAction(thing.title) ?
 
 /** "Dad picks up Leo", "Maya does the big pitch", "Jo takes Leo to swimming". */
 export function doesThing(day: Day, thing: Thing): string {
-  const who = nameOf(day, thing.doer), you = who === "you";
+  const who = whoIn(day, thing.doer), you = who === "you";
   if (isAction(thing.title)) return `${who} ${onVerb(thing.title, you ? (verb) => verb : thirdPerson)}`;
   const child = takenAlong(day, thing);
-  if (child) return `${who} ${you ? "take" : "takes"} ${child.name} to ${nameThing({ title: childless(thing.title, child) })}`;
+  if (child) return `${who} ${you ? "take" : "takes"} ${inside(child.name)} to ${nameThing({ title: childless(thing.title, child) })}`;
   const verb = actingVerb(day, thing);
   return `${who} ${you ? (verb === "be" ? "are" : verb) : { be: "is", do: "does", "go to": "goes to" }[verb]} ${verb === "be" ? "home for " : ""}${nameThing(thing)}`;
 }

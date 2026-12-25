@@ -24,7 +24,7 @@ export function isFixed(day: Day, thing: Thing, what: Firm): boolean {
 const isArrival = (thing: Thing) => (thing.place === "station" || thing.place === "airport") && isLift(thing.title) && thing.with.length > 0;
 
 /** Only a colleague can do it for you. Your dad does not give your pitch, and he can't run your cafe. */
-const isJob = (thing: Thing) => kindOf(thing.title)?.job ?? false;
+export const isJob = (thing: Thing) => kindOf(thing.title)?.job ?? false;
 /** At work, part of a job, or with somebody from work. */
 export const isWork = (day: Day, thing: Thing) =>
   thing.place === "work" || isJob(thing) || day.people.some((p) => p.side === "work" && p.role !== "you" && (thing.doer === p.key || thing.with.includes(p.key)));

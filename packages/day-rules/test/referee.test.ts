@@ -44,6 +44,16 @@ describe("the referee sees what the planner is never told", () => {
     expect(more).toEqual([]);
   });
 
+  it("somebody who has to help out on their own birthday, unless nobody else can", () => {
+    const party = (...away: string[]) => {
+      const made = dayWith({ "Dinner with {partner}": 19, "Pick up {child} from school": 15 }, ["you", ...away].map((who) => ({ key: who, who, from: 840, until: 960, where: null, why: "" })));
+      made.day.things[0]!.title = "Birthday dinner for Dad";
+      return referee(made, { ...made.day, things: made.day.things.map((t) => (t.title.startsWith("Pick") ? { ...t, doer: "parent" } : t)) });
+    };
+    expect(party()).toEqual(["Dad is asked to help out on Dad's birthday"]);
+    expect(party("partner", "friend")).toEqual([]);
+  });
+
   it("a thing that is simply gone", () => {
     const made = dayWith({ Gym: 10 });
     expect(referee(made, { ...made.day, things: [] })).toEqual(["Gym: is missing"]);

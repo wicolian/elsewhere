@@ -1,0 +1,89 @@
+import { describe, expect, it } from "vitest";
+import { applyShock, letters, measure, plan, problems, promise, pull, read, SAMPLES, TEMPERS, toTell } from "../src/index.ts";
+import type { Day, TemperKey, Thing } from "../src/index.ts";
+import { madeUp } from "../made-up/day.ts";
+
+const broken = (text: string, minute = 420): Day => {
+  const { day, shock } = read(text, { minute });
+  return applyShock(day, shock!);
+};
+const find = (day: Day, title: RegExp) => day.things.find((t) => title.test(t.title))!;
+const rows = (day: Day, was: Thing) => day.things.filter((t) => t.key.split("~")[0] === was.key && t.state === "on");
+
+/** What each name promises, worked out here once more, from nothing but the two days. */
+const KEPT: Record<TemperKey, (before: Day, after: Day) => boolean> = {
+  ask: (before, after) => after.things.some((t) => t.state === "on" && t.doer !== "you" && before.things.find((w) => w.key === t.key.split("~")[0])!.doer !== t.doer),
+  keep: (before, after) => open(before).every((t) => rows(after, t).length > 0),
+  big: (before, after) => open(before).filter((t) => t.weight === 3).every((t) => rows(after, t).length > 0 && rows(after, t).every((r) => r.doer === t.doer)),
+  people: (before, after) => open(before).filter((t) => [t.doer, ...t.with].some((k) => before.people.some((p) => p.key === k && p.side === "home" && (p.role === "adult" || p.role === "child")))).every((t) => rows(after, t).length > 0),
+  home: (_, after) => yours(after).every((t) => t.place === "online" || t.where === "Home"),
+  evening: (_, after) => yours(after).every((t) => t.end <= 18 * 60),
+  quiet: (before, after) => TEMPERS.every(({ key }) => heard(before, plan(before, key).day) >= heard(before, after)),
+  room: (before, after) => measure(before, after).slack >= 30,
+};
+const open = (day: Day) => day.things.filter((t) => t.state === "on" && t.end > day.minute);
+const yours = (day: Day) => open(day).filter((t) => t.doer === "you" || t.with.includes("you"));
+const heard = (before: Day, after: Day) => letters(before, after).length + new Set(toTell(before, after).map((t) => t.who)).size;
+
+it("a plan does what its name says, or one plain sentence says why not", () => {
+  const days = [...SAMPLES.flatMap((s) => s.shocks.map((shock) => applyShock(s.day, shock))), ...Array.from({ length: 40 }, (_, i) => madeUp(i).day)];
+  for (const before of days) for (const { key } of TEMPERS) {
+    const after = plan(before, key).day, says = promise(key, before, after);
+    if (after.things.every((t) => before.things.includes(t)) || problems(after, before).length) continue;
+    if (says === null) expect(KEPT[key](before, after), `${key}: ${before.wrong}`).toBe(true);
+    else expect(says, key).toMatch(/^[A-Z][^.]*\.$/);
+  }
+});
+
+it("says that there was no other way only when there was none", () => {
+  const sick = broken("9 standup, 12 lunch with Sam, 6pm flight to Rome. I woke up sick.");
+  expect(promise("big", sick, plan(sick, "big").day)).toBe("The flight to Rome can't happen today, whatever you do.");
+  const car = broken("10 meeting, 12 big pitch, 3 dentist. The car won't start."), pitch = find(car, /pitch/i);
+  expect(promise("big", car, plan(car, "big").day)).toBeNull();
+  expect(promise("big", car, pull(car, "later", { thing: pitch.key }).day)).toBe("This plan gives up the big pitch.");
+});
+
+describe("who has to hear it, also when there is nobody to write to", () => {
+  const day = broken("8:30 taking Mia to nursery, 10 client demo, 11 meeting with my boss, 1 write the report, dad is around. The car won't start.");
+  const told = (name: string, title: RegExp, args: object) => toTell(day, pull(day, name, { thing: find(day, title).key, ...args }).day).map((t) => t.says);
+  it("names the client", () => expect(told("move", /demo/, { start: 14 * 60 })).toEqual(["Tell the client that the demo moves from 10 am to 2 pm."]));
+  it("says nothing twice: your boss gets a letter", () => expect(told("later", /boss/, {})).toEqual([]));
+  it("knows that a report waits for nobody", () => expect(told("later", /report/, {})).toEqual([]));
+});
+
+describe("nobody is asked for a favour on their own day", () => {
+  const helps = (day: Day, who: string) => TEMPERS.filter(({ key }) => plan(day, key).day.things.some((t) => t.state === "on" && t.doer === who && day.things.find((w) => w.key === t.key.split("~")[0])!.doer !== who)).map((t) => t.key);
+  it("not when somebody else can do it", () => {
+    const parent = SAMPLES.find((s) => s.key === "parent")!;
+    for (const shock of parent.shocks) {
+      const day = applyShock(parent.day, shock);
+      expect(helps(day, "jo"), shock.says).toEqual([]);
+      expect(helps(day, "dad").length, shock.says).toBeGreaterThan(0);
+    }
+  });
+  it("but a child at the school gate is worse than a birthday", () => {
+    const day = broken("pick up Leo from school at 3, birthday dinner for Jo at 7. I woke up sick.");
+    expect(helps(day, "jo")).toHaveLength(TEMPERS.length);
+    for (const { key } of TEMPERS) expect(problems(plan(day, key).day, day)).toEqual([]);
+  });
+});
+
+describe("the words other people receive", () => {
+  const day = broken("9 standup with Maya from work, 10 plumber, 11 meeting with my boss, 12 take the baby to the doctor, 1 lunch with Dad. The baby has a fever of 39.");
+  const letter = (name: string, title: RegExp, args: object, to: RegExp) => {
+    const after = pull(day, name, { thing: find(day, title).key, ...args }).day;
+    return letters(day, after).find((l) => to.test(day.people.find((p) => p.key === l.to)!.name))!.text;
+  };
+  it("work hears that your child is ill, and your dad hears all of it", () => {
+    expect(letter("later", /boss/, {}, /boss/i)).toBe("Hi. My child is ill. Can we do the meeting another day? Let me know.");
+    expect(letter("later", /lunch/i, {}, /dad/i)).toBe("Hi Dad. The baby has a fever of 39. Can we do lunch another day? Let me know.");
+  });
+  it("the plumber comes to you", () => {
+    expect(letter("move", /plumber/i, { start: 15 * 60 }, /plumber/i)).toBe("Hello. Could you come at 3 pm instead of 10 am today? Thank you.");
+    expect(letter("later", /plumber/i, {}, /plumber/i)).toContain("I can't be home at 10 am today.");
+  });
+  it("a name in the middle of a sentence is not shouted", () => {
+    const { says } = pull(day, "hand", { thing: find(day, /baby/).key, to: "dad" });
+    expect(says).toMatch(/^Dad takes the baby to the doctor/);
+  });
+});

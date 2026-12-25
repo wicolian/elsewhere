@@ -1,8 +1,9 @@
+import { copy } from "../ids.js";
 import { toRowTest, type FilterPredicate, type RowTest } from "./filter.js";
 import { placeAmong } from "./places.js";
 import type { Source } from "./query.js";
 import { badCursor, RowStream } from "./stream.js";
-import { copy, fieldAt, same, type Row } from "./values.js";
+import { fieldAt, same, type Row } from "./values.js";
 import type { Value } from "convex/values";
 
 type Filter = { field: string; value: Value | undefined };

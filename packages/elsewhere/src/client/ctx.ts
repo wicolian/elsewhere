@@ -93,6 +93,9 @@ function inWorld(raw: AnyCtx, env: Env, world: WorldInfo, timeline: Timeline | n
     });
   };
 
+  const labelOf = (run: AnyFunction, payload: Args = {}, does: "Run" | "Call") =>
+    labels[nameOf(run)]?.(payload as Record<string, Value>) ?? `${does} ${nameOf(run)}`;
+
   const runAt = async (time: number | Date, run: AnyFunction, payload?: Args) => {
     // Schedule for real and cancel, to get an id the app can keep in a `v.id("_scheduled_functions")` field. An action
     // can stop between the two, so what it schedules is a function that does nothing.
@@ -106,10 +109,9 @@ function inWorld(raw: AnyCtx, env: Env, world: WorldInfo, timeline: Timeline | n
     await raw.scheduler.cancel(ticket);
     // Another component knows nothing of worlds, so a job there must wait for the merge.
     const state = isComponent(run) ? {} : ({ state: "due" } as const);
-    const name = nameOf(run);
-    const label = labels[name]?.((payload ?? {}) as Record<string, Value>) ?? `Run ${name}`;
     // The list of jobs would call it by the name of the function that does nothing.
-    const alias = timeline ? undefined : name.replace(":", ".js:");
+    const alias = timeline ? undefined : nameOf(run).replace(":", ".js:");
+    const label = labelOf(run, payload, "Run");
     await hold({ kind: "job", label, ticket, name: alias, at: Number(time), ...state }, run, payload);
     return ticket;
   };
@@ -132,8 +134,13 @@ function inWorld(raw: AnyCtx, env: Env, world: WorldInfo, timeline: Timeline | n
         );
       }
       if (name === "runQuery") return run(target, args, ...rest);
+      if (name === "runMutation" && componentOf(target) !== componentOf(component.held.hold)) {
+        const label = labelOf(target, args, "Call");
+        const call = { world: world.id, run: await handleOf(target), payload: args, label };
+        return run(component.calls.call, call);
+      }
       throw notHere(
-        "Another component would act for real",
+        `${nameOf(target)} would act for real`,
         "Hand the call to ctx.effect, so it happens if this world merges.",
       );
     };
@@ -187,12 +194,21 @@ const settled =
     }
   };
 
-/** `components.x.y.z`, as opposed to `api.y.z` or `internal.y.z`. */
-const isComponent = (target: AnyFunction) =>
-  typeof target !== "string" &&
-  (target as { [path: symbol]: unknown })[Symbol.for("toReferencePath")] !== undefined;
+/** For `components.x.y.z` it is "x/y/z", and for `api.y.z` or `internal.y.z` there is none. */
+const pathOf = (target: AnyFunction): string | undefined =>
+  typeof target === "string"
+    ? undefined
+    : (target as { [path: symbol]: string | undefined })[Symbol.for("toReferencePath")]?.replace(
+        /^_reference\/childComponent\//,
+        "",
+      );
+const isComponent = (target: AnyFunction) => pathOf(target) !== undefined;
+const componentOf = (target: AnyFunction) => pathOf(target)?.split("/")[0];
 
+/** "shop:place", or "tally.marks.add" in a component. */
 function nameOf(run: AnyFunction) {
+  const path = pathOf(run);
+  if (path) return path.replaceAll("/", ".");
   try {
     return getFunctionName(run);
   } catch {

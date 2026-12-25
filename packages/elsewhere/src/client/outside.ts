@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { notHere } from "../errors.js";
-import { isObject } from "./values.js";
+import { isObject } from "../ids.js";
 
 // Nothing may leave a world by accident. In a query or a mutation nothing can, but an action may call anybody.
 //

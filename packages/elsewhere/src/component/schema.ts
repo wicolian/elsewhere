@@ -34,6 +34,8 @@ export const held = {
       v.object({ kind: v.literal("failed"), error: v.string() }),
     ),
   ),
+  /** For a call to another component: what it answered here. The app may have counted on that. */
+  answer: v.optional(v.any()),
   /** A copy of a job that was already pending in the parent. */
   inherited: v.boolean(),
 };

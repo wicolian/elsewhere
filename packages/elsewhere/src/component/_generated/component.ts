@@ -23,6 +23,22 @@ import type { FunctionReference } from "convex/server";
  */
 export type ComponentApi<Name extends string | undefined = string | undefined> =
   {
+    calls: {
+      answeredDifferently: FunctionReference<
+        "mutation",
+        "internal",
+        { world: string },
+        Array<{ id: string; label: string; now: any; was: any }>,
+        Name
+      >;
+      call: FunctionReference<
+        "mutation",
+        "internal",
+        { label: string; payload: any; run: string; world: string },
+        any,
+        Name
+      >;
+    };
     files: {
       forget: FunctionReference<
         "mutation",
@@ -52,6 +68,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "mutation",
         "internal",
         {
+          answer?: any;
           at: number;
           ended?:
             | { kind: "success" }
@@ -75,6 +92,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "internal",
         { ticket?: string; world: string },
         Array<{
+          answer?: any;
           at: number;
           ended?:
             | { kind: "success" }
@@ -98,6 +116,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "internal",
         { world: string },
         Array<{
+          answer?: any;
           at: number;
           ended?:
             | { kind: "success" }
@@ -128,6 +147,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "internal",
         { to: number; world: string },
         {
+          answer?: any;
           at: number;
           ended?:
             | { kind: "success" }

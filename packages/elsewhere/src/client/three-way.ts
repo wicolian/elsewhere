@@ -1,7 +1,8 @@
 import type { Value } from "convex/values";
+import { isObject } from "../ids.js";
 import { hasParts } from "./shapes.js";
 import type { Choice, Clash, Seen, Settle } from "./types.js";
-import { fieldsOf, isObject, same, withAt, type AnySchema, type Fields, type Row } from "./values.js";
+import { fieldsOf, same, withAt, type AnySchema, type Fields, type Row } from "./values.js";
 
 // The rules of merging and refreshing, one row at a time. Nothing here touches a database.
 

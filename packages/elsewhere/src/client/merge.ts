@@ -1,15 +1,21 @@
-import type { FunctionHandle } from "convex/server";
+import type { FunctionHandle, FunctionReturnType } from "convex/server";
 import type { GenericId } from "convex/values";
 import { ElsewhereError } from "../errors.js";
+import { newIds, rewrite } from "../ids.js";
 import { deleteFile, dropFiles } from "./files.js";
 import { findWorld, parentOf, type AnyCtx } from "./session.js";
 import { undecided, weigh, type Choose, type OwnRow } from "./three-way.js";
 import type { Env, Timeline } from "./timeline.js";
 import type { Clash, MergeResult, WorldInfo } from "./types.js";
-import { fieldsOf, rewrite, same, type Fields } from "./values.js";
+import { fieldsOf, same, type Fields } from "./values.js";
+
+type Held = FunctionReturnType<Env["component"]["held"]["list"]>[number];
+const isCall = ({ answer }: Held) => answer !== undefined;
 
 async function weighAll(ctx: AnyCtx, env: Env, world: WorldInfo, target: Timeline, choose: Choose) {
   const rows = (await ctx.runQuery(env.component.rows.own, { world: world.id })) as OwnRow[];
+  // What goes out for real. Merging into another world, it goes on waiting there.
+  const held = world.parent ? [] : await ctx.runQuery(env.component.held.list, { world: world.id });
   const weighed = await Promise.all(
     rows.map(async (row) => ({
       ...row,
@@ -17,17 +23,17 @@ async function weighAll(ctx: AnyCtx, env: Env, world: WorldInfo, target: Timelin
     })),
   );
   return {
+    held,
     steps: weighed.filter((one) => one.step !== null),
     clashes: [
       ...weighed.flatMap((one) => one.clashes),
-      ...(world.parent ? [] : (await ranAlready(ctx, env, world)).filter((clash) => !choose(clash))),
+      ...(await ranAlready(ctx, held)).filter((clash) => !choose(clash)),
     ],
   };
 }
 
 /** Real jobs this world cancelled that did not wait for it. Nothing can bring those back, so somebody has to know. */
-async function ranAlready(ctx: AnyCtx, { component }: Env, world: WorldInfo): Promise<Clash[]> {
-  const held = await ctx.runQuery(component.held.list, { world: world.id });
+async function ranAlready(ctx: AnyCtx, held: Held[]): Promise<Clash[]> {
   const cancels = held
     .filter(({ run, kind }) => run === null && kind !== "file")
     .map(({ ticket }) => ticket!);
@@ -58,7 +64,9 @@ export async function merge(ctx: AnyCtx, env: Env, id: string, choose: Choose): 
     );
   }
   const target = parentOf(ctx, env, world);
-  const { steps, clashes } = await weighAll(ctx, env, world, target, choose);
+  const { steps, held, clashes } = await weighAll(ctx, env, world, target, choose);
+  if (held.some(isCall))
+    clashes.push(...(await answeredDifferently(ctx, env, world)).filter((clash) => !choose(clash)));
   if (clashes.length > 0) return { ok: false, clashes };
 
   const counts = { added: 0, changed: 0, removed: 0 };
@@ -79,7 +87,7 @@ export async function merge(ctx: AnyCtx, env: Env, id: string, choose: Choose): 
 
   const sent = world.parent
     ? await ctx.runMutation(component.held.move, { from: id, to: world.parent })
-    : await send(ctx, env, id, ids, rename);
+    : await send(ctx, held, ids, rename);
 
   // Now every new id is known. Fix the rows that pointed at something younger than themselves.
   for (const { table, row, id } of added) {
@@ -106,19 +114,30 @@ export async function merge(ctx: AnyCtx, env: Env, id: string, choose: Choose): 
   return { ok: true, ...counts, sent, ids: Object.fromEntries(ids) };
 }
 
-/** Let out everything the world held. Scheduling is part of this transaction, so it happens exactly once or never. */
+/** What another component answered the world, and would answer differently now. A query cannot ask it to try. */
+async function answeredDifferently(ctx: AnyCtx, { component }: Env, world: WorldInfo): Promise<Clash[]> {
+  const changed = await ctx.runMutation(component.calls.answeredDifferently, { world: world.id });
+  return changed.map(({ id, label, was, now }) => {
+    const sides = { base: was, reality: now, world: was };
+    return { key: `calls/${id}`, table: "calls", id, field: null, ...sides, why: "answered-differently" };
+  });
+}
+
+/** Let out everything the world held. All of it is part of this transaction, so it happens exactly once or never. */
 async function send(
   ctx: AnyCtx,
-  { component }: Env,
-  world: string,
+  held: Held[],
   ids: ReadonlyMap<string, string>,
   rename: (from: string, to: string) => void,
 ) {
-  const held = await ctx.runQuery(component.held.list, { world });
-  for (const { run, kind, payload, at, ticket } of held) {
+  for (const one of held) {
+    const { run, kind, payload, at, ticket } = one;
     if (run === null && kind === "file") await deleteFile(ctx, ticket!);
     else if (run === null) await ctx.scheduler.cancel(ticket as never);
-    else {
+    else if (isCall(one)) {
+      const answer = await ctx.runMutation(run as FunctionHandle<"mutation">, rewrite(payload, ids));
+      for (const [old, made] of newIds(one.answer, answer)) rename(old, made);
+    } else {
       const when = ticket ? Math.max(at, Date.now()) : Date.now();
       const job = await ctx.scheduler.runAt(when, run as FunctionHandle<"action">, rewrite(payload, ids));
       if (ticket) rename(ticket, job);

@@ -1,6 +1,7 @@
 import type { GenericSchema, SchemaDefinition } from "convex/server";
 import { compareValues, type Value } from "convex/values";
 import { ElsewhereError } from "../errors.js";
+import { isObject } from "../ids.js";
 
 /** A stored row. A missing field reads as undefined, just like in an index. */
 export type Row = { _id: string; _creationTime: number } & { [field: string]: Value | undefined };
@@ -26,30 +27,6 @@ export function withAt<T extends Fields>(object: T, [step, ...rest]: string[], v
   if (next[step!] === undefined) delete next[step!];
   return next as T;
 }
-
-/** Anything in a text that could be an id. They are longer than any word, and there are no two alike. */
-const MAYBE_ID = /[0-9A-Za-z]{20,}/g;
-
-/** A deep copy with every id in `ids` swapped for its new one: in values, in the keys of records and inside a text. */
-export function rewrite<T>(value: T, ids: ReadonlyMap<string, string>): T {
-  const text = (at: string) =>
-    ids.size === 0 ? at : (ids.get(at) ?? at.replace(MAYBE_ID, (part) => ids.get(part) ?? part));
-  const walk = (at: unknown): unknown =>
-    typeof at === "string"
-      ? text(at)
-      : Array.isArray(at)
-        ? at.map(walk)
-        : isObject(at)
-          ? Object.fromEntries(Object.entries(at).map(([key, inner]) => [text(key), walk(inner)]))
-          : at;
-  return walk(value) as T;
-}
-
-const NO_IDS: ReadonlyMap<string, string> = new Map();
-export const copy = <T>(value: T): T => rewrite(value, NO_IDS);
-
-export const isObject = (value: unknown): value is Record<string, unknown> =>
-  Object.prototype.toString.call(value) === "[object Object]";
 
 /** The fields an index sorts by. Convex adds the creation time, and then the id, to every one of them. */
 export function indexFields(schema: AnySchema, table: string, index: string): string[] {

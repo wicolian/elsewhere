@@ -62,8 +62,11 @@ export type Clash = {
   base: Value;
   reality: Value;
   world: Value;
-  /** `already-ran`: the world cancelled a real job, and it has run since. */
-  why: "both-changed" | "removed-in-reality" | "removed-in-world" | "already-ran";
+  /**
+   * `already-ran`: the world cancelled a real job, and it has run since. `answered-differently`: another component gave
+   * the world an answer that it would not give any more. Only the merge can find that out, and `preview` cannot.
+   */
+  why: "both-changed" | "removed-in-reality" | "removed-in-world" | "already-ran" | "answered-differently";
 };
 /** What a person was shown of a clash. */
 export type Seen = Pick<Clash, "key" | "reality" | "world">;

@@ -1,11 +1,12 @@
 import type { GenericDatabaseReader, GenericDataModel } from "convex/server";
 import { compareValues, convexToJson, jsonToConvex, type JSONValue, type Value } from "convex/values";
 import { notHere } from "../errors.js";
+import { copy } from "../ids.js";
 import { toRowTest, type FilterPredicate, type RowTest } from "./filter.js";
 import type { Place } from "./places.js";
 import { SearchRecorder, WorldSearch } from "./search.js";
 import { badCursor, RowStream } from "./stream.js";
-import { copy, fieldAt, indexFields, type AnySchema, type Row } from "./values.js";
+import { fieldAt, indexFields, type AnySchema, type Row } from "./values.js";
 
 type Order = "asc" | "desc";
 type Bound = { op: "eq" | "gt" | "gte" | "lt" | "lte"; field: string; value: Value | undefined };

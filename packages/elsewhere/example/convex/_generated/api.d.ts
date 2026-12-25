@@ -18,6 +18,7 @@ import type * as outside from "../outside.js";
 import type * as outsideInNode from "../outsideInNode.js";
 import type * as plans from "../plans.js";
 import type * as shop from "../shop.js";
+import type * as tallies from "../tallies.js";
 import type * as worlds from "../worlds.js";
 
 import type {
@@ -37,6 +38,7 @@ declare const fullApi: ApiFromModules<{
   outsideInNode: typeof outsideInNode;
   plans: typeof plans;
   shop: typeof shop;
+  tallies: typeof tallies;
   worlds: typeof worlds;
 }>;
 
@@ -68,4 +70,5 @@ export declare const internal: FilterApi<
 
 export declare const components: {
   elsewhere: import("convex-elsewhere/_generated/component.js").ComponentApi<"elsewhere">;
+  tally: import("../tally/_generated/component.js").ComponentApi<"tally">;
 };

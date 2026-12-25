@@ -1,6 +1,7 @@
+import { copy } from "../ids.js";
 import { isIn, isSamePlace, type Place } from "./places.js";
 import { chunks, type Env, type RawCtx, type Timeline } from "./timeline.js";
-import { copy, fieldsOf, type Fields, type Row } from "./values.js";
+import { fieldsOf, type Fields, type Row } from "./values.js";
 
 type Rows = ReadonlyMap<string, Row | null>;
 

@@ -8,7 +8,7 @@ import { internal } from "./_generated/api";
 import { env, internalAction } from "./_generated/server";
 import type { ActionCtx } from "./_generated/server";
 import { dream, NTH } from "./dreams";
-import { AGENTS, DREAMS_PER_AGENT, PRICE_PER_TOKEN, STEPS_PER_RUN, TOKENS_PER_REPLY, TOKENS_PER_RUN } from "./limits";
+import { AGENTS, DREAMS_PER_AGENT, PRICE_PER_TOKEN, SPEND_PER_RUN, STEPS_PER_RUN, TOKENS_PER_REPLY, TOKENS_PER_RUN } from "./limits";
 import { chat, guessTokens, ModelError } from "./model";
 import type { Message, Model } from "./model";
 import { hiringCost, sceneFor, search, TEMPERS, withPull } from "./search";
@@ -21,19 +21,25 @@ class NotNeeded extends Error {}
 export const work = internalAction({
   args: { agent: v.id("agents") },
   handler: async (ctx, args) => {
+    const purse: Purse = { left: SPEND_PER_RUN };
     try {
       const job = await ctx.runQuery(internal.roster.job, args);
       if (!job) return;
-      const plan = job.mode === "ai" ? await think(ctx, job) : await lookAround(ctx, job);
+      const plan = job.mode === "ai" ? await think(ctx, job, purse) : await lookAround(ctx, job);
       if ((await ctx.runMutation(internal.roster.decide, { ...args, plan })) === null) stopWorking();
     } catch (error) {
       if (error instanceof NotNeeded) return;
       console.error(error);
       await ctx.runMutation(internal.roster.fail, { ...args, why: error instanceof ModelError ? error.message : "Something went wrong here" });
+    } finally {
+      // Scheduled, so it is tried again when all eight do this at the same moment.
+      await ctx.scheduler.runAfter(0, internal.roster.giveBack, { ...args, unused: purse.left });
     }
   },
 });
 
+/** What this agent may still spend, in millionths of a dollar. The ask has already taken it from the day's budget. */
+type Purse = { left: number };
 type Job = NonNullable<FunctionReturnType<typeof internal.roster.job>>;
 
 const live = async (ctx: ActionCtx, job: Job, mix: Mix) => (await dream(ctx, job, mix)) ?? stopWorking();
@@ -66,7 +72,7 @@ const lookAround = (ctx: ActionCtx, job: Job): Promise<Mix> =>
 
 // ---- with a model ----
 
-async function think(ctx: ActionCtx, job: Job): Promise<Mix> {
+async function think(ctx: ActionCtx, job: Job, purse: Purse): Promise<Mix> {
   const model: Model = { url: env.AGENT_BASE_URL!, key: env.AGENT_API_KEY!, name: env.AGENT_MODEL! };
   const tools = toolsFor(job.wish);
   const messages: Message[] = [
@@ -76,15 +82,17 @@ async function think(ctx: ActionCtx, job: Job): Promise<Mix> {
   let inWorld: Mix = [], best: Mix | null = null, dreams = 0, tokens = 0;
 
   for (let step = 0; step < STEPS_PER_RUN && tokens < TOKENS_PER_RUN; step++) {
-    const reserved = guessTokens(messages, tools) * PRICE_PER_TOKEN.input + TOKENS_PER_REPLY * PRICE_PER_TOKEN.output;
-    if (!(await ctx.runMutation(internal.roster.reserve, { agent: job.agent, cost: reserved }))) {
+    const most = guessTokens(messages, tools) * PRICE_PER_TOKEN.input + TOKENS_PER_REPLY * PRICE_PER_TOKEN.output;
+    if (most > purse.left) {
       if (best) break;
-      throw new ModelError("The AI budget for today is used up");
+      throw new ModelError("This agent has used up its AI budget.");
     }
-    // If the call fails the reservation stays spent: the endpoint may have charged for it.
+    if (!(await ctx.runQuery(internal.roster.wanted, { agent: job.agent }))) stopWorking();
+    // Taken before the call. If the call fails it stays spent: the endpoint may have charged for it.
+    purse.left -= most;
     const reply = await chat(model, messages, tools);
+    purse.left += most - reply.input * PRICE_PER_TOKEN.input - reply.output * PRICE_PER_TOKEN.output;
     tokens += reply.input + reply.output;
-    await ctx.runMutation(internal.roster.settle, { unused: reserved - reply.input * PRICE_PER_TOKEN.input - reply.output * PRICE_PER_TOKEN.output });
     messages.push(reply.message);
     if (!reply.message.tool_calls) {
       if (best) break;

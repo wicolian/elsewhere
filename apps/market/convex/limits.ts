@@ -32,8 +32,8 @@ export const MODEL_TIMEOUT_MS = 40_000;
 export const DOLLAR = 1_000_000;
 export const PRICE_PER_TOKEN = { input: 3, output: 15 };
 export const SPEND_PER_DAY = 5 * DOLLAR;
-/** What one agent is likely to need. An ask starts with a model only when all eight can afford it. */
-export const SPEND_PER_RUN = DOLLAR / 20;
+/** The most one agent may spend on one ask. The ask sets this aside for all eight at once, and they give back the rest. */
+export const SPEND_PER_RUN = 0.15 * DOLLAR;
 
 export const limiter = new RateLimiter(components.rateLimiter, {
   cityPerDay: { kind: "fixed window", rate: 400, period: DAY },

@@ -33,6 +33,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const port = Number(process.argv[2] ?? 3412);
   let asked = 0;
   createServer(async (request, response) => {
+    if (request.method !== "POST") return void response.writeHead(404).end();
     let text = "";
     for await (const part of request) text += part;
     // Busy now and then, as the real ones are.

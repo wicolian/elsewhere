@@ -37,7 +37,7 @@ export const start = mutation({
 
     const { wish, heard } = readWish(question);
     const hasModel = !!(env.AGENT_BASE_URL && env.AGENT_API_KEY && env.AGENT_MODEL);
-    const hasBudget = hasModel && (await limiter.check(ctx, "modelSpend", { count: AGENTS * SPEND_PER_RUN })).ok;
+    const hasBudget = hasModel && (await limiter.limit(ctx, "modelSpend", { count: AGENTS * SPEND_PER_RUN })).ok;
     const mode = hasBudget ? "ai" as const : "scripted" as const;
     const notes = [
       hasModel && !hasBudget && "The AI budget for today is used up, so scripted agents are looking instead.",

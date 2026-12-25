@@ -27,7 +27,8 @@ export const wakeAll = internalMutation({
   args: { ask: v.id("asks") },
   handler: async (ctx, args) => {
     const ask = await ctx.db.get("asks", args.ask);
-    if (ask?.state !== "thinking") return;
+    // Also when the ask was stopped meanwhile: then each agent only gives its money back.
+    if (!ask) return;
     for (const { _id: agent } of await agentsOf(ctx, ask)) await ctx.scheduler.runAfter(0, internal.agents.work, { agent });
   },
 });
@@ -140,16 +141,18 @@ export const ready = internalMutation({
   },
 });
 
-/** Set money aside before a model call, so eight agents at once cannot overspend together. */
-export const reserve = internalMutation({
-  args: { ...agentArg, cost: v.number() },
-  handler: async (ctx, { agent, cost }): Promise<boolean> =>
-    !!(await busyAgent(ctx, agent)) && (await limiter.limit(ctx, "modelSpend", { count: Math.ceil(cost) })).ok,
+export const wanted = internalQuery({
+  args: agentArg,
+  handler: async (ctx, { agent }) => !!(await busyAgent(ctx, agent)),
 });
-export const settle = internalMutation({
-  args: { unused: v.number() },
-  handler: async (ctx, { unused }) => {
-    if (unused > 0) await limiter.credit(ctx, "modelSpend", { count: Math.floor(unused) });
+
+/** What an agent did not spend goes back into the day's budget. */
+export const giveBack = internalMutation({
+  args: { ...agentArg, unused: v.number() },
+  handler: async (ctx, { agent, unused }) => {
+    const row = await ctx.db.get("agents", agent);
+    const ask = row && (await ctx.db.get("asks", row.ask));
+    if (ask?.mode === "ai" && unused >= 1) await limiter.credit(ctx, "modelSpend", { count: Math.floor(unused) });
   },
 });
 

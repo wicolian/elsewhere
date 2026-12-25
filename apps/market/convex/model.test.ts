@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { answer } from "../scripts/fake-model";
 import { api } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import { AGENTS, limiter, SPEND_PER_DAY, STEPS_PER_RUN } from "./limits";
+import { AGENTS, limiter, PRICE_PER_TOKEN, SPEND_PER_DAY, STEPS_PER_RUN } from "./limits";
 import { market, ME } from "./test.setup";
 import type { Market } from "./test.setup";
 
@@ -62,6 +62,19 @@ describe("agents with a model", () => {
     const ask = await m.ask(city, QUESTION);
     expect(ask.state).toBe("ready");
     expect(asked.length).toBe(AGENTS * STEPS_PER_RUN);
+  });
+
+  test("an agent stays within its share, and the rest goes back into the day's budget", async () => {
+    // One call like this nearly empties an agent's share, so there is no second one.
+    const usage = { prompt_tokens: 48_000, completion_tokens: 100 };
+    model((body) => Response.json({ ...answer(body), usage }));
+    const ask = await m.ask(city, QUESTION);
+    for (const { state, doing } of ask.agents) expect({ state, doing }).toEqual({ state: "failed", doing: "This agent has used up its AI budget." });
+    expect(asked).toHaveLength(AGENTS);
+    await m.pass(1_000);
+    const left = SPEND_PER_DAY - AGENTS * (usage.prompt_tokens * PRICE_PER_TOKEN.input + usage.completion_tokens * PRICE_PER_TOKEN.output);
+    const affords = (count: number) => m.t.run(async (ctx) => (await limiter.check(ctx, "modelSpend", { count })).ok);
+    expect([await affords(left), await affords(left + 1)]).toEqual([true, false]);
   });
 
   test("with today's money spent, scripted agents answer and say so", async () => {

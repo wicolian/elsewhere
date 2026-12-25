@@ -53,7 +53,7 @@ console.log(`          nobody does anything: ${onTimePct(none)}% on time, ${none
 for (const agent of ready.agents.toSorted((a, b) => (a.rank ?? 99) - (b.rank ?? 99)))
   console.log(`      ${agent.rank ?? "-"}. ${agent.name.padEnd(10)}${agent.best ? `${agent.best.onTimePct}% on time, ${agent.best.cash} coins, ${agent.best.angry} angry` : agent.doing} | ${agent.plan.join("; ")}`);
 
-const winner = ready.agents.find(({ rank }) => rank === 1)!;
+const winner = ready.agents.find(({ rank }) => rank === 1) ?? (() => { throw new Error("No agent came back with a plan"); })();
 last = performance.now();
 const { trace } = await client.query(api.ask.trace, { trace: winner.trace! });
 say(`replay of ${winner.name}'s evening: ${trace.legs.length} walks, ${trace.marks.length} marks`);

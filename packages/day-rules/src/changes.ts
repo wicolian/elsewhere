@@ -2,7 +2,7 @@ import { cameFrom, originOf } from "./parts.ts";
 import { inThing } from "./problems.ts";
 import { HOME } from "./types.ts";
 import type { Block, Day, Person, Thing } from "./types.ts";
-import { agree, clock, doesThing, doThing, list, nameOf, nameThing, personOf, upper } from "./words.ts";
+import { agree, clock, doesThing, doThing, list, nameThing, personOf, upper, whoIn } from "./words.ts";
 
 export type Change = {
   says: string;
@@ -56,7 +56,7 @@ function differences(day: Day, was: Thing, now: Thing, isPart: boolean): Change[
   else if (now.doer !== was.doer) {
     // Dad can't look after Leo in the morning, and does in the afternoon. Without the hours that sounds like the same thing.
     const hours = day.things.some((t) => t !== now && t.state === "on" && originOf(t.key) === originOf(now.key)) ? ` ${from(now)}` : "";
-    found.push(one("handed", `${doesThing(day, now)}${hours}${was.doer ? ` instead of ${nameOf(day, was.doer)}` : ""}.`));
+    found.push(one("handed", `${doesThing(day, now)}${hours}${was.doer ? ` instead of ${whoIn(day, was.doer)}` : ""}.`));
   }
   const endsAsBefore = now.start !== was.start && now.end === was.end && !isPart;
   if (now.start !== was.start) found.push(one("moved", `${does("moves")} from ${clock(was.start)} to ${clock(now.start)}${endsAsBefore ? ` and still ${agree(now, "ends")} at ${clock(now.end)}` : ""}.`));
@@ -66,7 +66,7 @@ function differences(day: Day, was: Thing, now: Thing, isPart: boolean): Change[
   if (!isPart && !endsAsBefore && now.end - now.start !== was.end - was.start)
     found.push(one("shortened", `${now.end - now.start < was.end - was.start ? `${does("ends")} early` : `${does("runs")} longer`}, at ${clock(now.end)}.`));
   const without = was.with.filter((p) => !inThing(now, p) && personOf(day, p)?.role !== "desk");
-  if (without.length) found.push(one("changed", `${does("happens")} without ${list(without.map((p) => nameOf(day, p)))}.`));
+  if (without.length) found.push(one("changed", `${does("happens")} without ${list(without.map((p) => whoIn(day, p)))}.`));
   if (now.title !== was.title) found.push(one("changed", `${nameThing(was)} ${agree(was, "is")} called ${now.title} now.`));
   return found;
 }

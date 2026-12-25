@@ -13,13 +13,13 @@ import { replay } from "./pulls.ts";
 /** Enough for any day a person would type in. It keeps a hopeless day from running forever. */
 const MOST_STEPS = 20_000;
 /** When it is already clear that not everything can be saved, a quick look at each half will do. */
-const FEW_STEPS = 1_000;
+export const FEW_STEPS = 1_000;
 
 /**
  * The last resort, when no sensible plan works: clear the day down to what has to happen, find any way to do that,
- * and put back whatever still fits. Returns null when there is no way at all.
+ * and put back whatever still fits. Returns null when there is no way at all, and undefined when it gave up looking.
  */
-export function rescue(before: Day, lost: Lost = NOTHING, most = MOST_STEPS): Day | null {
+export function rescue(before: Day, lost: Lost = NOTHING, most = MOST_STEPS): Day | null | undefined {
   const freedom = freedomIn(before);
   const must = (t: Thing) => hasToHappen(before, t) && !lost.has(t.key);
   const cleared: Day = {
@@ -56,7 +56,7 @@ export function rescue(before: Day, lost: Lost = NOTHING, most = MOST_STEPS): Da
     [steps, inTurns] = [0, true];
     settled = settle(base, waiting);
   }
-  return settled && putBack(before, settled, lost);
+  return settled ? putBack(before, settled, lost) : steps > most ? undefined : null;
 }
 
 /** Not everything that has to happen can happen. What to give up, so that the rest does: as few things as possible, the small ones first. */

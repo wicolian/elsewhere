@@ -3,6 +3,7 @@ import type { Day, Firm, Person, Thing } from "../src/index.ts";
 import { childWaits, slowProblems } from "../test/slow.ts";
 import type { MadeUp } from "./day.ts";
 import type { Truth } from "./ideas.ts";
+import { noWay } from "./no-way.ts";
 
 const HOME = "Home", ONLINE = "Online";
 const SEVEN = 7 * 60, TEN_PM = 22 * 60;
@@ -45,8 +46,14 @@ export function referee(made: MadeUp, after: Day): string[] {
       if (left) say(`goes on without ${day.people.find((p) => p.key === left)?.name}`);
     }
   }
+  for (const { key, name } of day.people) if (isOwnDay(day, name) && helpsOut(day, after, key) && !noWay(without(made, key))) wrong.push(`${name} is asked to help out on ${name}'s birthday`);
   return wrong;
 }
+
+const isOwnDay = (day: Day, name: string) => day.things.some((t) => t.state === "on" && /birthday/i.test(t.title) && isNamed(t.title, name));
+const helpsOut = (day: Day, after: Day, who: string) => after.things.some((t) => t.state === "on" && t.doer === who && day.things.find((was) => was.key === t.key.split("~")[0])?.doer !== who);
+/** The same day when this person can't be asked. */
+const without = (made: MadeUp, who: string): MadeUp => ({ ...made, day: { ...made.day, people: made.day.people.map((p) => (p.key === who ? { ...p, saidNo: true as const } : p)) } });
 
 /** What nobody can change: what the day says, what is true even when the day forgot to say it, and whatever a child is waiting for. */
 export const firmOf = (made: MadeUp, was: Thing, what: Firm): boolean =>

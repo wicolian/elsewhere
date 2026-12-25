@@ -2,32 +2,38 @@ import { kindOf } from "./kinds.ts";
 import { literal } from "./literal.ts";
 import { news, ASKS } from "./news.ts";
 import type { News } from "./news.ts";
+import { reason } from "./reason.ts";
 import { HOME } from "./types.ts";
 import type { Day, Person, Thing } from "./types.ts";
-import { actingVerb, takenAlong, childless, clock, doThing, list, nameOf, nameThing, personOf, toMe, without } from "./words.ts";
+import { actingVerb, childless, clock, doThing, inside, list, nameThing, personOf, takenAlong, upper, whoIn, without } from "./words.ts";
 
 export type Letter = { to: string; asks: boolean; about: string[]; text: string };
 
+/** `why` is the reason you give, when it is not the last thing that went wrong. `noes` said no before this, and get a thank you. */
+export type Said = { why?: string | null; noes?: readonly string[] };
+
 /** What you would text everybody the change touches. One letter a person, never two. */
-export function letters(before: Day, after: Day): Letter[] {
+export function letters(before: Day, after: Day, { why = after.wrong, noes = [] }: Said = {}): Letter[] {
   const byPerson = new Map<string, News[]>();
   for (const item of news(before, after)) byPerson.set(item.who, [...(byPerson.get(item.who) ?? []), item]);
   return [...byPerson].map(([to, items]) => ({
     to,
     asks: items.some((n) => ASKS.has(n.kind)),
     about: [...new Set(items.map((n) => n.now.key))],
-    text: write(after, personOf(after, to)!, items),
+    text: write({ ...after, wrong: why }, personOf(after, to)!, items, noes.includes(to)),
   }));
 }
 
-function write(day: Day, to: Person, items: News[]): string {
+function write(day: Day, to: Person, items: News[], saidNo: boolean): string {
   const said = sentences(day, to, items).map((s, i) => (i === 0 || !/^(Could|Can) /.test(s) ? s : `And ${s.charAt(0).toLowerCase()}${s.slice(1)}`));
   if (to.role === "desk") return ["Hello.", ...said, "Thank you."].join(" ");
   // Nobody has to tell Priya that her call was moved.
   const isTheirs = items.some((n) => kindOf(n.now.title) !== null && kindOf(n.now.title) === kindOf(day.wrong ?? ""));
-  const why = day.wrong && !isTheirs && !day.wrong.includes(to.name) ? toMe(day.wrong) : "My day just changed.";
+  const why = day.wrong && !isTheirs && !day.wrong.includes(to.name) ? reason(day, to, day.wrong) : "My day just changed.";
   const bye = items.some((n) => n.kind === "take") ? "It would save my day." : items.some((n) => ASKS.has(n.kind)) ? "Let me know." : "Sorry for the short notice.";
-  return [`Hi ${to.name}.`, why, ...said, bye].join(" ");
+  // Nobody writes "Hi Your boss".
+  const hello = inside(to.name) === to.name ? `Hi ${to.name}.` : "Hi.";
+  return [hello, saidNo ? "Thank you for telling me." : why, ...said, bye].join(" ");
 }
 
 /** What you ask for comes first. Two parts of one thing are one question. */
@@ -48,7 +54,7 @@ function take(day: Day, parts: Thing[]): string {
   const child = takenAlong(day, thing);
   const place = thing.where === HOME ? " at home" : "";
   if (doThing(thing)) return `Could you ${doThing(thing)}${place} ${times}?`;
-  if (child) return `Could you take ${child.name} to ${nameThing({ title: childless(thing.title, child) })} ${times}?`;
+  if (child) return `Could you take ${inside(child.name)} to ${nameThing({ title: childless(thing.title, child) })} ${times}?`;
   const verb = actingVerb(day, thing);
   return verb === "be" ? `Could you be home for ${nameThing(thing)} ${times}?` : `Could you ${verb} ${nameThing(thing)}${place} ${times} for me?`;
 }
@@ -63,13 +69,17 @@ const toThem = (to: Person, thing: Thing): string =>
 function released(day: Day, to: Person, thing: Thing): string {
   const child = takenAlong(day, thing), verb = actingVerb(day, { ...thing, doer: to.key });
   if (doThing(thing)) return toThem(to, thing);
-  if (child) return `take ${child.name} to ${nameThing({ title: childless(thing.title, child) })}`;
+  if (child) return `take ${inside(child.name)} to ${nameThing({ title: childless(thing.title, child) })}`;
   return `${verb === "be" ? "be home for" : verb} ${theirs(to, thing)}`;
 }
+
+/** They come to you: the plumber, or the health visitor. */
+const isVisit = (to: Person, thing: Thing) => to.role === "desk" && thing.place === "home" && thing.where === HOME;
 
 /** The thing as this person knows it: your lunch with Dad is just lunch to Dad, and dinner for Jo is Jo's own. */
 function theirs(to: Person, thing: Thing): string {
   if (to.role === "desk" && thing.title.toLowerCase() === to.name.toLowerCase().replace(/^the /, "")) return "my appointment";
+  if (isVisit(to, thing)) return "your visit";
   const short = without(thing.title, to.name);
   if (short !== thing.title) return / for /i.test(thing.title.slice(short.length)) ? `your ${nameThing({ title: short }).replace(/^the /, "")}` : nameThing({ title: short });
   return nameThing(thing).replace(`${to.name}'s`, "your");
@@ -77,17 +87,25 @@ function theirs(to: Person, thing: Thing): string {
 
 function sentence(day: Day, to: Person, { kind, was, now }: News): string {
   const it = theirs(to, now), then = clock((was ?? now).start), desk = to.role === "desk";
+  if (isVisit(to, was ?? now)) switch (kind) {
+    case "later": return `I can't be home at ${then} today. What other day can you come?`;
+    case "handed": return `${upper(whoIn(day, now.doer))} will be home for you instead of ${was!.doer === "you" ? "me" : whoIn(day, was!.doer)}.`.replace(/^You will/, "I will");
+    case "short": return `I can only be home until ${clock(now.end)}.`;
+    case "move": if (now.where === was!.where) return `Could you come at ${clock(now.start)} instead of ${then} today?`;
+  }
   switch (kind) {
-    case "later": return desk ? `I can't make ${it} at ${then} today. What other day do you have?` : `Can we do ${it} another day?`;
+    case "later":
+      if (desk && (was ?? now).place === "food") return `We can't come at ${then} today. Could we have a table another day?`;
+      return desk ? `I can't make ${it} at ${then} today. What other day do you have?` : `Can we do ${it} another day?`;
     case "back": return `${it.charAt(0).toUpperCase()}${it.slice(1)} is back on, at ${clock(now.start)}. Can you still make it?`;
     case "off":
       if (!desk) return doThing(now) ? `I can't ${toThem(to, now)} today.` : `I can't make ${it} today.`;
       return `${(was ?? now).place === "food" ? `We can't come at ${then} today, please cancel our table.` : `I have to cancel ${it} at ${then} today.`} Sorry for the short notice.`;
     case "handed": {
-      const who = nameOf(day, now.doer);
-      return `${who === "you" ? "I" : who} will ${doThing(now) ? toThem(to, now) : `do ${it}`} instead of ${was!.doer === "you" ? "me" : nameOf(day, was!.doer)}.`;
+      const who = whoIn(day, now.doer);
+      return `${who === "you" ? "I" : upper(who)} will ${doThing(now) ? toThem(to, now) : `do ${it}`} instead of ${was!.doer === "you" ? "me" : whoIn(day, was!.doer)}.`;
     }
-    case "released": return `You don't need to ${released(day, to, now)} any more. ${now.doer === "you" ? "I" : nameOf(day, now.doer)} will.`;
+    case "released": return `You don't need to ${released(day, to, now)} any more. ${now.doer === "you" ? "I" : upper(whoIn(day, now.doer))} will.`;
     case "short": return `I have to leave ${it} at ${clock(now.end)}.`;
     default: {
       const newTime = now.start !== was!.start;

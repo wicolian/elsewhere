@@ -1,6 +1,6 @@
 import { canTake, isFixed } from "./fixed.ts";
 import { cameFrom } from "./parts.ts";
-import { atThing, clock, doThing, nameOf, nameThing, noStop, personOf, upper } from "./words.ts";
+import { atThing, clock, doThing, nameThing, noStop, personOf, upper, whoIn } from "./words.ts";
 import { HOME } from "./types.ts";
 import type { Block, Day, Minute, Person, Problem, Thing } from "./types.ts";
 
@@ -115,7 +115,7 @@ export const problems = (day: Day, before?: Day): Problem[] =>
 
 function say(day: Day, { kind, things, who, block, whose }: Trouble): string {
   const [a, b] = things as [Thing, Thing | undefined];
-  const name = nameOf(day, who);
+  const name = whoIn(day, who);
   switch (kind) {
     case "clash": return `${name} can't ${both(day, a, b!, who!)} at the same time.`;
     case "travel": {
@@ -133,7 +133,7 @@ function say(day: Day, { kind, things, who, block, whose }: Trouble): string {
     case "past": return `${nameThing(a)} can't start at ${clock(a.start)}, because it is already ${clock(day.minute)}.`;
     case "nobody": {
       if (a.state !== "on") return doThing(a) ? `somebody still has to ${doThing(a)} today.` : `${nameThing(a)} still has to happen today.`;
-      if (whose !== undefined) return `${name} can't ${doThing(a) ?? `be ${atThing(day, a, whose)}`} for ${nameOf(day, whose)}.`;
+      if (whose !== undefined) return `${name} can't ${doThing(a) ?? `be ${atThing(day, a, whose)}`} for ${whoIn(day, whose)}.`;
       if (who) return `${name} is a child and can't be in charge of ${nameThing(a)}.`;
       return doThing(a) ? `nobody is there to ${doThing(a)} at ${clock(a.start)}.` : `nobody is down for ${nameThing(a)} at ${clock(a.start)}.`;
     }

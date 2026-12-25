@@ -49,10 +49,10 @@ export function tellDay(day: Day): string {
     "",
     "Who cannot do what:",
     ...(day.blocks.length
-      ? day.blocks.map(
-          (block) =>
-            `- ${who(block.who)}, ${when(block.from, block.until)}: ${block.where ? `has to be at ${quote(block.where)}` : "can do nothing"}. ${quote(block.why)}`,
-        )
+      ? day.blocks.map(({ who: whose, from, until, where, why }) => {
+          const at = from === until ? "right now" : when(from, until);
+          return `- ${who(whose)}, ${at}: ${where ? `has to be at ${quote(where)}` : "can do nothing"}. ${quote(why)}`;
+        })
       : ["- nothing"]),
     "",
     tellProblems(day),

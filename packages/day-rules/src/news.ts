@@ -48,8 +48,9 @@ export function news(before: Day, after: Day): News[] {
     if (newDoer && !inThing(now, was.doer ?? "")) tell(was.doer, "released");
     for (const who of [...(newDoer ? [] : [now.doer]), ...now.with]) {
       if (elsewhere) tell(who, "move");
-      else if (newDoer) tell(who, "handed");
-      else if (now.end < was.end && !after.things.some((t) => t !== now && !old.has(t.key) && cameFrom(before, t) === was)) tell(who, "short");
+      if (newDoer) tell(who, "handed");
+      if (elsewhere || newDoer) continue;
+      if (now.end < was.end && !after.things.some((t) => t !== now && !old.has(t.key) && cameFrom(before, t) === was)) tell(who, "short");
     }
     // Whoever is not needed any more hears it. When that is you, whoever does it hears that you are not coming.
     for (const who of was.with) {

@@ -17,6 +17,8 @@ export type Temper = {
 export const BROKEN = 1000;
 /** A plan that does not do what its name says is the wrong plan, unless there is no other. */
 const NAME_ONLY = 40;
+/** But nobody stays away from work only to have half an hour everywhere. */
+const NO_ROOM = 12;
 /** Half an hour of room, and done by six. */
 export const ROOM = 30, EVENING_STARTS = 18 * 60;
 /** Two changes of who looks after Leo are fine. With every one after that, nobody knows any more whose turn it is. */
@@ -92,4 +94,4 @@ const TEMPERAMENTS: readonly Temper[] = [
   },
 ];
 
-export const TEMPERS: readonly Temper[] = TEMPERAMENTS.map((t) => ({ ...t, weigh: (m) => t.weigh(m) + (t.keeps(m) ? 0 : NAME_ONLY) }));
+export const TEMPERS: readonly Temper[] = TEMPERAMENTS.map((t) => ({ ...t, weigh: (m) => t.weigh(m) + (t.keeps(m) ? 0 : t.key === "room" ? NO_ROOM : NAME_ONLY) }));

@@ -72,9 +72,10 @@ function hands(day: Day, thing: Thing, was: Thing): Outcome[] {
     // They do it when they are back. But one part of a shared thing can't move away from the others, and whoever said no is not asked again.
     const isWhole = thing.key === was.key && length(thing) === length(was);
     if (isWhole && !isFixed(day, thing, "time") && !hasSaidNo(day, thing, who)) found.push(...otherTimes(day, given).slice(0, 1).map((moved) => [moved]));
-    if (long) found.push(...shared(day, thing, who));
+    if (long && !thing.with.includes(who)) found.push(...shared(day, thing, who));
   }
-  if (long) for (const who of team) found.push(...covered(day, thing, who));
+  // Whoever is in it anyway has to be there from start to end, so taking turns with them saves nobody.
+  if (long) for (const who of team.filter((p) => !thing.with.includes(p))) found.push(...covered(day, thing, who));
   return found;
 }
 

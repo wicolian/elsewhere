@@ -1,22 +1,33 @@
 # Elsewhere
 
-**Let AI loose on your live app. Nothing is real until you say so.**
+**Your day just fell apart. Here are eight that still work.**
 
-Elsewhere is a Convex component. It gives a running Convex app living copies of itself, called worlds. A world starts
-with every row the app has, copies none of them, and runs the app's own queries and mutations. Change anything inside
-it. Real users see nothing. Then compare worlds, keep one, and merge only its decisions back in one transaction.
+Say what is on today and what went wrong. Your day is a little paper town along a road, morning to night. Eight AIs each
+fix the whole day in their own live copy of it. Walk into one, change it by hand, pick it. Only then does anything move
+and only then is anybody told. The people it needs answer from a link, and the road changes while you look.
 
-The showcase is Halfmoon Market: a floating night market with stalls, riders, orders and a storm. Ask "What if…" and
-eight agents each take a copy of the running city, live tonight several times, and bring back a plan. You pick one and
-the real city follows it.
+Under it is a Convex component, also called Elsewhere, that gives a running Convex app living copies of itself, called
+worlds. Any Convex app can use it. The day is the app we built to prove it on something people need.
+
+## The problem it solves
+
+One thing goes wrong (a child is ill, the car will not start, a meeting moves) and it breaks five others. You spend an
+hour working out who to tell and what gives. A chatbot offers one idea in words, or acts and leaves you hoping. Here you
+see whole days side by side, every one is checked by plain code and not by the AI, and nothing leaves before you say so.
+
+What we promise on screen must be true:
+
+- "Still works" means the checker in `packages/day-rules` found no problem left. The AI never marks its own work.
+- A plan that needs somebody's yes says so, by name. We never pretend a dentist has a free slot.
+- When the eight follow rules and not a model, the page says that.
 
 ## The four ideas
 
 1. **A world costs nothing to open.** Opening one stores a number. Reads mix the real rows (as they were at the fork)
    with the world's own rows. Writes stay in the world.
-2. **Merge the decision, not the dream.** An agent acts in a *decision* world. To see what its plan does, it opens a
-   *dream*: a child of the decision, fast-forwarded three hours. The dream is thrown away. Only the decision merges.
-3. **The outside world waits.** Texts, refunds and scheduled jobs made inside a world are held. They go out once, when
+2. **Merge the decision, not the dream.** A plan is made in a *decision* world. To see how it would go, open a *dream*: a
+   child of the decision with its clock moved on. The dream is thrown away. Only the decision merges.
+3. **The outside world waits.** Letters, emails and scheduled jobs made inside a world are held. They go out once, when
    the world merges, or never.
 4. **Every world has its own clock.** `ctx.now()` is the real time in reality and the world's time in a world.
 
@@ -38,9 +49,10 @@ dots, no all-caps labels, no arrows stuck on the end of buttons.
 | Folder | What | Owner |
 |---|---|---|
 | `packages/elsewhere` | the engine: component, client, React | engine |
-| `packages/market-sim` | the city: map, rules, pure simulator. No Convex, no DOM, no `Date.now()`, no `Math.random()` | city |
-| `apps/market/convex` | the showcase backend: real tables, mutations, agents | city |
-| `apps/market/src` | the showcase screens | screens |
+| `packages/day-rules` | what a day is, the checker, the levers, the rule planner, the reader. Pure: no Convex, no DOM, no `Date.now()`, no `Math.random()` | rules |
+| `apps/day/convex` | the backend: tables, mutations, agents, letters | backend |
+| `apps/day/src` | the screens and the paper town | screens |
+| `examples/convex-tour-chat` | Elsewhere in one of Convex's own demos | engine |
 
 Edit only the folder you own. If a contract below must change, change this file in the same edit and say so in your report.
 Work with pnpm, TypeScript strict, ESM. No `any` in public types. Never commit secrets.
@@ -135,101 +147,88 @@ Any screen of the app, unchanged, shows any world.
 
 ---
 
-## Contract 2: the city (`packages/market-sim`)
+## Contract 2: a day (`packages/day-rules`)
 
-`src/map.ts` is done and shared: ASCII tiles, isles, bridges, ferries, homes, stalls, doors. Do not change tile positions.
-All times below are **market minutes** (a number, 0 is 6:00 pm). In reality 1 real second is half a market minute
-(`MIN_PER_REAL_MS = 0.0005`). An evening is 300 minutes, 6 pm to 11 pm.
+A `Minute` is minutes after midnight of the day, in the person's own time. 8:40 is 520. It may pass 1440.
 
 ```ts
-// src/types.ts: rows, as stored (each also has `city`)
-type Rider = { key: string; name: string; cell: number; base: IsleId; hired: boolean; shiftEnds: number;
-               leg: Leg | null; carrying: string[] /* order keys */ };
-type Leg   = { stops: { cell: number; at: number }[] /* corner points with times */; why: "pickup" | "deliver" | "move" };
-type Order = { key; stall: string; home: string; dish: string; price: number; tip: number; placedAt; promisedAt; readyAt;
-               state: "cooking" | "ready" | "onway" | "done" | "lost"; rider: string | null; doneAt: number | null;
-               customer: string; visitor: boolean };
-type Stall = { key; plot: string; name: string; dish: string; price: number; cookMin: number; open: boolean; popup: boolean };
-type Link  = { key: LinkId; open: boolean; hiredUntil: number | null };
-type Rules = { batch: 1|2|3|4; pick: "oldest" | "nearest" | "hot"; fee: Record<IsleId, number>; promise: Record<IsleId, number>;
-               pausedUntil: Record<IsleId, number>; patience: Record<IsleId, number> /* grace earned by telling people */ };
-type City  = { minute: number; cash: number; storm: Storm | null; seed: number;
-               tally: { onTime; late; lost; angry; busy; shift } /* running totals: load only live orders into run() */ };
+type PlaceKind = "home" | "work" | "school" | "clinic" | "food" | "cafe" | "shop" | "gym" | "pool" | "park" | "party"
+  | "airport" | "station" | "online" | "salon" | "garage" | "stage" | "hotel" | "worship" | "other";
+type Person = { key: string; name: string; role: "you" | "adult" | "child" | "desk" /* a business */; ink: number /* 0..7 */ };
+type Thing = {
+  key: string; title: string; place: PlaceKind;
+  where: string;            // tells two places of one kind apart ("Leo's school"). Same place and where: no travel between them
+  start: Minute; end: Minute;
+  doer: string | null;      // the person who has to be there. null: nobody yet, which is a problem
+  with: string[];           // everyone else in it
+  weight: 1 | 2 | 3;        // 3: what today is about
+  state: "on" | "off" | "later";   // off: dropped. later: another day
+  stuck: string | null;     // why it cannot happen as it stands ("The flight is cancelled"). A problem until it changes
+};
+type Block = { key: string; who: string; from: Minute; until: Minute; where: string | null; why: string };
+//   where null: can do nothing. where set: has to be at that place, and can still do things there or online
+type Day = { minute: Minute; travel: number /* minutes between two places */; people: Person[]; things: Thing[]; blocks: Block[] };
+type Shock = { says: string; blocks: Block[]; add: Thing[]; stuck: { thing: string; why: string }[]; travel: number | null };
 
-// src/run.ts: pure and deterministic. The same code runs in reality, in dreams and in a sandbox.
-run(state: CityState, opts: { until: number; seed: number; storyline: Storyline; trace?: boolean }):
-  { state: CityState; trace: Trace | null; stats: Stats }
-type Trace = { legs: [riderIdx, cell, minute, cell, minute, ...][]; marks: [minute, kind, cell][]; curve: Stats[] /* every 5 min */ };
-type Stats = { minute; done; onTime; late; lost; waiting; cash; angry; load /* percent of paid rider time spent working */ };
-changedRows(before, after)   // the rows to write: run() and levers return the same object for a row they did not change
-LEVERS, LEVER_TOOLS (JSON Schema tools), pullLever(state, name, args): { state, says, effects }   // throws LeverError with a sentence
-onTimePct(stats): number   // the one way to turn Stats into a percent
-breakBridge(state): CityState   // for storms.breakBridge
+applyShock(day, shock): Day
+problems(day): Problem[]          // [] means the day works. Only what is still ahead of day.minute counts
+type Problem = { kind: "clash" | "travel" | "blocked" | "stuck" | "nobody" | "past"; things: string[]; who: string | null; at: Minute; says: string };
+
+LEVERS: move, shorten, hand, split, drop, later, goOnline, add, restore     // each with a zod schema, a sentence for the model
+pull(day, name, args): { day: Day; says: string }                           // throws LeverError with a sentence
+changedRows(before, after)        // the rows to write. An untouched row keeps its identity
+
+changes(before, after): { says: string; thing: string; kind }[]             // "Dad picks up Leo instead of you"
+letters(before, after): { to: string; asks: boolean; about: string[]; text: string }[]   // one per person, never two
+measure(before, after): { problems; kept; moved; dropped; later; handed; asks: string[]; tells: string[]; slack; free; endsAt; keptBig }
+//   slack: how many minutes over every stop can run before something breaks
+
+TEMPERS: 8 of { key, name, says, brief /* for the model */, weigh(measure): number }
+plan(day, temper): { pulls: { name; args }[]; day: Day }    // the rule planner: no model. Deterministic. Always ends with
+//   problems(day) = [] when any plan can, and eight tempers give clearly different days
+read(text, opts): { people; things; shock: Shock | null; unsure: string[] }   // the rule reader for "9 standup, 11 dentist, pick up Leo at 3"
+SAMPLES: sample days, each with the things that can go wrong with it, ready to use with no model
 ```
 
-Path finding uses cached distance fields per destination and per set of open links. A 180 minute dream from a busy
-evening must finish in under 250 ms in Node and well inside Convex's 1 second limit.
+Everything a person reads (`says`, `text`) follows the copy rules above and talks to "you".
 
-A lever never writes the city row, so keeping a plan cannot clash with the clock or the cash. Hires are charged by the minute
-inside `run()`, and an order a lever cancels is stored as `lost` with `doneAt: null` until the next `run()` books the refund.
-So load every order that is cooking, ready, on the way, or lost with no `doneAt`. Finished ones are not needed.
+A letter asks when it needs a yes: somebody takes over a thing, or a thing with other people in it gets a new time. It only
+tells when something is dropped. A letter to a business asks for another day, it never claims one.
 
-Levers. Each is an ordinary app mutation, and each is what the agents get as a tool. They have real costs so no lever is
-free, and different mixes win on different goals: hire a ferry, call in extra riders, move riders to an isle, batching,
-pick rule, delivery fee per isle, promise time per isle, pause new orders for an isle, cancel and refund orders (refund
-is a held effect), text customers of an isle (held effect, earns patience), open a pop-up kitchen on an isle.
+## Contract 3: the backend (`apps/day/convex`)
 
-Storyline: a calm start, the dinner peak at 8 pm, a storm that breaks the Long Bridge (`b`), which feeds Kilnhill, the
-biggest home isle. Without action the evening goes clearly wrong. With a good plan it goes mostly right. Never perfect.
+Every table has `day: v.id("days")` and an index starting with it. `visitor` is a random token the browser makes and keeps.
+Every mutation wants it, and no query ever returns it. A sample day is open to whoever has its link. A person's own day
+answers only to its owner, or to a link they made on purpose. Own days are deleted 48 hours after the last visit.
 
-## Contract 3: the showcase backend (`apps/market/convex`)
+The app's tables: `days`, `people`, `things`, `blocks`, `letters`. Worlds copy these. The desk's tables (`asks`, `agents`,
+`replies`, limits, readings) are about worlds, so they never live inside one.
 
-Every table has `city: v.id("cities")` and an index starting with it. A visitor gets their own city; its link can be shared
-and everyone on it sees the same one.
-
-`visitor` is a random token the browser makes and keeps. Every mutation wants it, and no query ever returns it. The city's
-own functions (`cities`, `levers`, `storms`) also take the engine's hidden `world`. A world only answers for the city it
-is a copy of.
+`days.midnight` is the time of local midnight in ms, so the minute is `(ctx.now() - midnight) / 60000` in reality and in
+every world. A sample day sets it so that it is 8:41 when you arrive.
 
 | Function | Kind | What |
 |---|---|---|
-| `cities.start({ visitor, fresh? })` | mutation | make a city, or come back to the one whose evening is still going. Returns its id. It opens at minute 104, with those hours already simulated |
-| `cities.view({ city, visitor? })` | query (world-aware) | everything the map and the numbers need. `owner` says if `visitor` started it. Leave `visitor` out and everyone shares one cached answer |
-| `cities.mine({ city, visitor })` | query | the same `owner` on its own: a yes or no instead of 50 KB |
-| `cities.here({ city, visitor })` | mutation | presence, every 20 s. Returns the server's time. With nobody watching the evening pauses within 60 s. Up to 60 market minutes are caught up on return, after a longer absence it goes on where it stopped |
-| `orders.place({ city, visitor, stall, home })` | mutation | a visitor's own order, in any city they can see. Pretend money |
-| `storms.breakBridge({ city, visitor })` | mutation | the owner may trigger it early |
-| `levers.*({ city, visitor, ... })` | mutation (world-aware) | every lever of the simulator, `hireFerry` to `openPopup`. The agents' tools are these same functions |
-| `ask.start({ city, visitor, question })` | mutation | opens 8 decision worlds and starts 8 agents. Returns the ask id. Replaces an ask that is still open |
-| `ask.view({ ask })` | query | `mode`, `note` (what was understood, and what was not), `baseline` and `nothing` (how the evening goes if nobody does anything, and its curve). Per agent: name, index, world, state, last action in words, dreams lived, best stats, plan, trace, rank. An agent's `world` can change while it works |
-| `ask.latest({ city })` | query | the id of the newest ask, for whoever opens a shared link |
-| `ask.trace({ trace })` | query | one recorded evening, for replay |
-| `ask.review({ world })` | query | the diff in plain sentences, the held effects, live clashes |
-| `ask.keep({ world, visitor, settle? })` | mutation | merge. Discards the other seven. Stores the prediction. On a clash it changes nothing and returns `ok: false` with the clashes |
-| `ask.stop({ ask, visitor })` | mutation | throw all eight away |
-| `ask.track({ ask })` | query | prediction against what then really happened. Null until a plan is kept |
+| `days.start({ visitor, sample?, midnight? })` | mutation | a fresh day. Returns its id |
+| `days.view({ day, visitor? , share? })` | query (world-aware) | the `Day` plus `midnight`, `sample`, `owner`, letters and what is being read |
+| `days.here`, `days.forget`, `days.share` | mutation | presence, delete now, make a link |
+| `read.day({ day, visitor, text })` | mutation | the model turns words into people and things. Without a model the rule reader does. Both go through the same checks |
+| `shocks.sample({ day, visitor, shock })`, `shocks.tell({ day, visitor, text })` | mutation | something goes wrong |
+| `levers.*({ day, visitor, ... })` | mutation (world-aware) | every lever of `day-rules`. The person's own edits and the agents' tools are these same functions |
+| `letters.write({ day, visitor, to, text })` | mutation (world-aware) | change the words before they go |
+| `ask.start({ day, visitor })` | mutation | opens 8 decision worlds and starts 8 agents. Returns the ask id. Replaces an open one |
+| `ask.view({ ask })` | query | per agent: name, says, world, state, what it is doing in words, measure, changes, letters, rank, fixedByRules |
+| `ask.review({ world })` | query | held letters and live clashes |
+| `ask.keep({ world, visitor, settle? })`, `ask.stop` | mutation | merge one and discard seven, or throw all away |
+| `replies.view({ token })`, `replies.answer({ token, answer, note? })` | query, mutation | the page a person gets from a letter. No sign-in. It shows that person's part of the day and nothing else |
+| `voice.token({ visitor })` | action | a one-minute token for speaking your day |
 
-The rules live in two kinds of row, `isles` (one per isle) and `dispatch`, so two people changing two isles never clash.
-What a merge cannot know row by row is put right in the same transaction: riders called in twice get their own numbers, a
-kitchen opened twice is one kitchen, and an order the city keeps also keeps its rider.
+How a plan is made: the agent reads the day and its problems, pulls levers in its world, and is told what the checker says.
+At most 4 rounds. If a problem is left, the rule planner finishes the job inside the same world and `fixedByRules` is true.
+So the eight on screen always work, and the page can say how many needed help.
 
-A dream pulls its levers for real, in a child world. The three hours after that are lived in a query over that world and
-stay in memory: nobody can read the rows of a world that is about to close, and writing them cost most of the traffic.
-What is kept is one packed recording and its numbers. Plans are ranked by dinners fed, coins, and angry or lost customers,
-never by the on time percent alone, which a plan could win by feeding fewer people.
+Letters: the first change that touches somebody holds one effect for them in that world (`ctx.effect("letter", ...)`). Its
+words live in the `letters` row and are written fresh after every change. When the plan merges, the effects run: each
+letter gets a link. On a sample day the people are played by the app, they answer within seconds, and the page says so.
 
-Agents: each gets a different temperament (first: keep every promise, protect the money, look after riders, think local,
-be honest with customers, be bold, do little, copy what works). An agent loop is: look at the world, pull levers in its
-decision world, open a dream, run it, read the result, discard the dream, adjust, up to 5 dreams. The model sits behind
-`AGENT_BASE_URL`, `AGENT_API_KEY`, `AGENT_MODEL`. With no key, a scripted search over the same tools runs instead, and
-`ask.view` returns `mode: "scripted"` so the screen can say so. Never present scripted agents as AI.
-
-Limits, from the first version: asks per visitor per hour, asks per day overall, model spend per day, cities alive at
-once, all in one `limits.ts`. An ask sets aside the model money for all eight agents at once and they give back what is
-left, so they never wait for each other. Convex free plan allows 1 GB of database traffic a month, so measure bytes per
-session: `node scripts/story.ts --after 300` plays one and adds them up.
-
-## Honesty
-
-Pretend orders, pretend money and pretend customers are labelled once, plainly. Numbers on screen come from the data. If a
-partner's service is not really used, it is not named.
+A no is a new fact: the person is blocked for that thing, the day has a problem again, and the owner can ask for eight more.

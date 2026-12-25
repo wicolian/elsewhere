@@ -1,0 +1,70 @@
+{
+  "title": "Can a chat with an AI do this too?",
+  "says": [
+    "Yes, a strong one can. We gave Claude Opus 5.6 the first 60 of the days that can be saved, as plain text. It had time to think, one try each, and no tools. The same second checker judged its plans and ours.",
+    "The text spelled out every rule and where everybody is, which you would have to type yourself. You would get one plan, and you would write the messages. Here you get eight, you can walk into each of them and change it, and the messages go out once you pick one."
+  ],
+  "command": "pnpm --filter day-rules judge made-up/answers/claude-opus-5.6.jsonl",
+  "columns": [
+    "Plan",
+    "Days it saves",
+    "Things still on",
+    "People to write to"
+  ],
+  "rows": [
+    [
+      "Claude Opus 5.6, one plan",
+      "60 of 60",
+      "7.7",
+      "1.3"
+    ],
+    [
+      "Ask for help",
+      "60 of 60",
+      "7.5",
+      "1.8"
+    ],
+    [
+      "Keep every promise",
+      "60 of 60",
+      "7.8",
+      "1.3"
+    ],
+    [
+      "Protect the big one",
+      "60 of 60",
+      "6.8",
+      "1.0"
+    ],
+    [
+      "Tell the fewest people",
+      "60 of 60",
+      "7.0",
+      "0.8"
+    ],
+    [
+      "Do it from home",
+      "60 of 60",
+      "6.1",
+      "1.9"
+    ],
+    [
+      "Leave room to breathe",
+      "60 of 60",
+      "5.1",
+      "1.6"
+    ],
+    [
+      "Free evening",
+      "60 of 60",
+      "6.1",
+      "1.6"
+    ],
+    [
+      "People first",
+      "60 of 60",
+      "7.5",
+      "1.4"
+    ]
+  ]
+}

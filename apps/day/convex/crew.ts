@@ -13,6 +13,7 @@ import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { agentsOf, contactsIn, isOpen, toPlan } from "./desk";
 import { internalQuery, worlds } from "./elsewhere";
 import { ASK_LIFE_MS, atMost, LEVERS_PER_STEP, limiter, RULES_MS, SPEND_PER_RUN, STEP_MS } from "./limits";
+import { wake } from "./phones";
 import { load, shapeOf } from "./rows";
 import { outcome, pulled } from "./schema";
 
@@ -229,6 +230,7 @@ export const ready = internalMutation({
       .sort((a, b) => +b.outcome!.measure.keptBig - +a.outcome!.measure.keptBig || worth(b) - worth(a) || a.index - b.index);
     for (const [place, { _id }] of order.entries()) await ctx.db.patch("agents", _id, { rank: place + 1 });
     await ctx.db.patch("asks", ask._id, { state: "ready", readyAt: Date.now() });
+    await wake(ctx, ask.day, ask._id);
   },
 });
 

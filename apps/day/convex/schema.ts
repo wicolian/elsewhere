@@ -10,6 +10,8 @@ const maybe = v.union(v.string(), v.null());
 
 export const role = words("you", "adult", "child", "desk");
 export const place = words(...PLACE_KINDS);
+/** The apps a day can be texted from. */
+export const channel = words("whatsapp", "imessage");
 export const letterState = words("held", "unneeded", "sending", "sent", "replaced", "yes", "no");
 
 /** What a plan comes to, worked out in its copy after every change. */
@@ -94,6 +96,27 @@ export default defineSchema({
     /** What could not be made out, in sentences for the person who wrote it. */
     unsure: v.array(v.string()),
   }).index("by_day", ["day"]),
+  /** A phone that texts for one day. The number is in this row and nowhere else, and goes the moment the link ends. */
+  phones: defineTable({
+    day, channel, number: maybe,
+    state: words("asking", "waiting", "linked", "ending"),
+    /** Words that prove the phone is theirs. They work once. */
+    code: maybe,
+    /** The number they text, and what Photon calls the loan of it. */
+    line: maybe, assignment: maybe,
+    /** The conversation, from the first words on. */
+    space: maybe,
+    /** Opens the day to look at, in the links it gets. */
+    look: v.string(),
+    /** What it was promised news of, and how that news begins. */
+    waits: v.union(v.literal("reading"), v.id("asks"), v.null()), lead: maybe,
+    /** The plans it can choose from by number. A plan with another shape than was told is not the one they chose. */
+    offer: v.union(v.null(), v.object({ ask: v.id("asks"), at: v.number(), plans: v.array(v.object({ world: v.string(), shape: v.string() })) })),
+    at: v.number(),
+  }).index("by_day", ["day"]).index("by_number", ["number"]).index("by_code", ["code"]).index("by_space", ["space"])
+    .index("by_assignment", ["assignment"]).index("by_state", ["state", "at"]),
+  /** What somebody texted. The words go as soon as they are read. The answer stays until the next one, in case it never went out. */
+  texts: defineTable({ space: v.string(), message: v.string(), at: v.number(), words: maybe, answer: maybe }).index("by_space", ["space", "at"]),
   replies: defineTable({ day, letter: v.id("letters"), token: v.string() })
     .index("by_day", ["day"]).index("by_token", ["token"]).index("by_letter", ["letter"]),
 });

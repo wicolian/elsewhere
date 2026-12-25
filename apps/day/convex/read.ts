@@ -4,13 +4,14 @@ import type { Day } from "day-rules";
 import type { MutationCtx } from "./_generated/server";
 import { v } from "convex/values";
 import { enter, key, refuse } from "./access";
-import type { Key } from "./access";
+import type { Who } from "./access";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { env, internalMutation, internalQuery, mutation } from "./_generated/server";
 import { tellDay } from "./brief";
 import { openAsk, stopAsk } from "./desk";
 import { atMost, limiter, READ_MS, SPEND_PER_READING } from "./limits";
+import { wake } from "./phones";
 import { byRules, hear, takeIn, together } from "./reading";
 import type { Found } from "./reading";
 import { load, save } from "./rows";
@@ -26,7 +27,7 @@ export const day = mutation({
   handler: (ctx, { day: id, text, ...who }) => listen(ctx, id, who, text, "day"),
 });
 
-export async function listen(ctx: MutationCtx, id: Id<"days">, who: Key, given: string, what: What): Promise<null> {
+export async function listen(ctx: MutationCtx, id: Id<"days">, who: Who, given: string, what: What): Promise<null> {
   const { day } = await enter(ctx, id, who, "change");
   const text = given.trim();
   if (!text) refuse("Say something first.");
@@ -81,4 +82,5 @@ async function finish(ctx: MutationCtx, id: Id<"readings">, more: Found | null) 
   if (!changed && !unsure.length) unsure.push(reading.what === "day" ? "I could not find anything to do in that. Try something like: dentist at 11, lunch with Dad at 1." : "I could not make out what changed. Say who can't do what, or what has a new time.");
   if (unsure.length) await ctx.db.patch("readings", id, { text: null, unsure });
   else await ctx.db.delete("readings", id);
+  await wake(ctx, row._id, "reading");
 }

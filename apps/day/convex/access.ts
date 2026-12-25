@@ -15,6 +15,13 @@ export const key = { visitor: v.optional(v.string()), share: v.optional(v.string
 /** An agent at work for the owner. A symbol cannot come in over the wire, so no caller can claim to be one. */
 export const CREW = Symbol("an agent at work for the owner");
 
+const PHONE = Symbol("a linked phone");
+/** A phone that has shown its code. It is the owner of the one day it is linked to, and a stranger to all others. */
+export type Phone = { [PHONE]: Id<"days"> };
+export const asPhone = ({ state, day }: Doc<"phones">): Phone => (state === "linked" ? { [PHONE]: day } : refuse(GONE));
+
+export type Who = Key | Phone | typeof CREW;
+
 /** Stop with a sentence the screen can show as it is. */
 export function refuse(sentence: string): never {
   throw new ConvexError(sentence);
@@ -29,14 +36,16 @@ export const accountOf = async (ctx: Pick<QueryCtx, "auth">): Promise<string | n
 export type Entered = { day: Doc<"days">; owner: boolean };
 
 /** The day, if this caller may see or change it. In a copy, the row is the copy's and the rights are those of now. */
-export async function enter(ctx: Ctx, id: Id<"days">, who: Key | typeof CREW, to: "see" | "change"): Promise<Entered> {
+export async function enter(ctx: Ctx, id: Id<"days">, who: Who, to: "see" | "change"): Promise<Entered> {
   const day = await ctx.db.get("days", id);
   if (who === CREW) return { day: day ?? refuse(GONE), owner: true };
+  if (PHONE in who) return { day: day && who[PHONE] === id ? day : refuse(GONE), owner: true };
   const real = ctx.world ? await ctx.runQuery(internal.access.asItIs, { day: id, world: ctx.world.id }) : day;
   // A private day and a day that never was get the same answer.
   if (!day || !real) refuse(GONE);
   const owner = real.account === null ? !!who.visitor && who.visitor === real.visitor : (await accountOf(ctx)) === real.account;
-  const guest = real.sample !== null || (real.share !== null && who.share === real.share);
+  const guest = real.sample !== null || (real.share !== null && who.share === real.share)
+    || (!owner && !!who.share && (await ctx.runQuery(internal.access.texted, { day: id, look: who.share })));
   if (!owner && !guest) refuse(GONE);
   if (!owner && to === "change") refuse("Only the person whose day this is can change it.");
   return { day, owner };
@@ -49,6 +58,13 @@ export const asItIs = internalQuery({
     const copy = await worlds.get(ctx, world);
     return (copy?.meta as { day?: string } | null)?.day === day ? await ctx.db.get("days", day) : null;
   },
+});
+
+/** Whether this token came in a text to the phone of this day. It is worth nothing once the phone is unlinked. */
+export const texted = internalQuery({
+  args: { day: v.id("days"), look: v.string() },
+  handler: async (ctx, { day, look }): Promise<boolean> =>
+    (await ctx.db.query("phones").withIndex("by_day", (q) => q.eq("day", day)).collect()).some((phone) => phone.state === "linked" && phone.look === look),
 });
 
 /** A token has to be long enough that nobody guesses it. */

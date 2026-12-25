@@ -7,9 +7,10 @@ import { internalMutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import { openAsk, stopAsk } from "./desk";
 import { DAY_LIFE_MS } from "./limits";
+import { endPhones } from "./phones";
 
 const BATCH = 200;
-/** Everything that hangs on a day. A new table goes in here, and the test that counts rows fails until it does. */
+/** Everything that hangs on a day. A new table goes in here, and the test that counts rows fails until it does. A phone has a line to hand back first. */
 const TABLES = ["people", "things", "blocks", "letters", "visits", "agents", "asks", "replies", "readings"] as const;
 
 /** Clears away what belonged to a day that is gone, a batch at a time. */
@@ -31,6 +32,7 @@ export const wipe = internalMutation({
 export async function drop(ctx: MutationCtx, day: Id<"days">) {
   const ask = await openAsk(ctx, day);
   if (ask) await stopAsk(ctx, ask);
+  await endPhones(ctx, day, "Your day is deleted, and your number with it. Goodbye.");
   if (await ctx.db.get("days", day)) await ctx.db.delete("days", day);
   await ctx.scheduler.runAfter(0, internal.sweep.wipe, { day });
 }

@@ -19,9 +19,14 @@ import type * as days from "../days.js";
 import type * as desk from "../desk.js";
 import type * as elsewhere from "../elsewhere.js";
 import type * as hear from "../hear.js";
+import type * as http from "../http.js";
+import type * as inbox from "../inbox.js";
 import type * as letters from "../letters.js";
 import type * as levers from "../levers.js";
 import type * as limits from "../limits.js";
+import type * as news from "../news.js";
+import type * as phones from "../phones.js";
+import type * as photon from "../photon.js";
 import type * as read from "../read.js";
 import type * as reading from "../reading.js";
 import type * as recordings from "../recordings.js";
@@ -30,6 +35,9 @@ import type * as rows from "../rows.js";
 import type * as shocks from "../shocks.js";
 import type * as sizes from "../sizes.js";
 import type * as sweep from "../sweep.js";
+import type * as telling from "../telling.js";
+import type * as texting from "../texting.js";
+import type * as texts from "../texts.js";
 import type * as think from "../think.js";
 import type * as voice from "../voice.js";
 
@@ -51,9 +59,14 @@ declare const fullApi: ApiFromModules<{
   desk: typeof desk;
   elsewhere: typeof elsewhere;
   hear: typeof hear;
+  http: typeof http;
+  inbox: typeof inbox;
   letters: typeof letters;
   levers: typeof levers;
   limits: typeof limits;
+  news: typeof news;
+  phones: typeof phones;
+  photon: typeof photon;
   read: typeof read;
   reading: typeof reading;
   recordings: typeof recordings;
@@ -62,6 +75,9 @@ declare const fullApi: ApiFromModules<{
   shocks: typeof shocks;
   sizes: typeof sizes;
   sweep: typeof sweep;
+  telling: typeof telling;
+  texting: typeof texting;
+  texts: typeof texts;
   think: typeof think;
   voice: typeof voice;
 }>;
@@ -95,4 +111,5 @@ export declare const internal: FilterApi<
 export declare const components: {
   elsewhere: import("convex-elsewhere/_generated/component.js").ComponentApi<"elsewhere">;
   rateLimiter: import("@convex-dev/rate-limiter/_generated/component.js").ComponentApi<"rateLimiter">;
+  photon: import("@photon-ai/convex/_generated/component.js").ComponentApi<"photon">;
 };

@@ -1,5 +1,6 @@
 // The whole app in memory, with a hand on its clock.
 import { register as registerLimiter } from "@convex-dev/rate-limiter/test";
+import { register as registerPhoton } from "@photon-ai/convex/test";
 import { convexTest } from "convex-test";
 import { register as registerWorlds } from "convex-elsewhere/test";
 import { vi } from "vitest";
@@ -18,6 +19,7 @@ export function app() {
   const t = convexTest(schema, modules);
   registerWorlds(t);
   registerLimiter(t);
+  registerPhoton(t);
   const mine = (day: Id<"days">) => ({ day, visitor: ME });
   const app = {
     t,

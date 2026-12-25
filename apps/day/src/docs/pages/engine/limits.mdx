@@ -30,11 +30,19 @@ Reading a file works, and so do the queries of other components. They answer wit
 
 ## Size
 
-- A world can be read while up to 8,192 rows of a table differ from the real ones. Rows that reality changed since the world opened count too, so a busy table makes old worlds slower. Worlds are made for minutes and hours, not for months.
-- A merge has to fit in one Convex mutation. On our server 1,000 new rows took 4.6 seconds, and 4,000 were too many.
+- A world can be read while up to 8,192 rows of a table differ from the real ones. Rows that reality changed since the world opened count too, except in queries that [stay in one place](/docs/engine/how-it-works#neighbours-do-not-meet). Worlds are made for minutes and hours, not for months.
+- So give a busy table an index that begins with whose rows they are. Without one it makes old worlds slower, and every real write to it makes them read again.
+- A merge has to fit in one Convex mutation. On our server 1,000 new rows took 3 to 5 seconds, and 4,000 were too many.
 - `ids`, in the result of a merge, has an entry for each new row, and Convex returns at most 1,024 in one object. If you merge more, do not return it from your function.
 - A changed row is stored next to what it was before. So a row close to half of Convex's limit of 1 MB cannot be changed in a world.
-- Two functions that write to the same table of the same world at the same time take turns, because Convex runs one of them again. Different worlds never wait for each other.
+- A function that reads more than 16 rows of a table by their ids, without a query that found them, looks at everything that changed in the table instead.
+
+## Starting over
+
+When something a mutation has read changes before it is done, Convex runs it again. Worlds give it two more reasons to:
+
+- A function that queries a table in a world starts over when another one writes to that table in the same world meanwhile. Different worlds do not wait for each other.
+- Opening, refreshing and closing a world writes the counter that your real mutations read. One that is running at that very moment starts over.
 
 ## Merging
 
@@ -60,4 +68,4 @@ A pagination cursor in a world has the index values of the last row in it. Do no
 
 ## Not tried yet
 
-All of this ran on a local Convex. We have not run it on a cloud deployment yet, and nothing outside this repository uses it.
+The numbers, the random check and the tests come from a local Convex. In the cloud, one app runs on this: the day planner on this site. Nothing outside this repository uses it yet, and nobody has tried it with thousands of people at once.

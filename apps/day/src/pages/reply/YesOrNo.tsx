@@ -1,97 +1,118 @@
 import { useMutation } from "convex/react";
 import { useState } from "react";
 import { api } from "../../../convex/_generated/api";
+import { NOTE_CHARS } from "../../../convex/sizes";
 import { sentence } from "../../live/problem";
-import { Notice } from "../../ui/Notice";
 import { reached } from "../../site/count";
+import { Hours, type Part } from "./Part";
 
-type Thing = { key: string; title: string };
 type Props = {
   token: string;
-  /** what can't go ahead without them */
-  things: Thing[];
-  /** they said yes before, and something came up */
+  things: Part[];
   changing: boolean;
+  cant: string[] | null;
+  pick(keys: string[] | null): void;
   done(): void;
-  back(): void;
 };
 
-/** Yes or no. When it is about several things, a no can be about some of them. */
-export function YesOrNo({ token, things, changing, done, back }: Props) {
+export function YesOrNo({ token, things, changing, cant, pick, done }: Props) {
   const answer = useMutation(api.replies.answer);
   const [note, setNote] = useState("");
-  /** the parts that don't work. null: not asked yet */
-  const [cant, setCant] = useState<string[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const say = (what: "yes" | "no") => {
+  const say = async (what: "yes" | "no") => {
+    if (busy) return;
     setBusy(true);
-    answer({ token, answer: what, note, ...(cant ? { cant } : {}) })
-      .then(() => {
-        reached("answered a message", { answer: what, on: "a page of their own" });
-        done();
-      })
-      .catch((error: unknown) => setProblem(sentence(error)))
-      .finally(() => setBusy(false));
+    setProblem(null);
+    try {
+      await answer({ token, answer: what, note, ...(cant ? { cant } : {}) });
+      reached("answered a message", { answer: what, on: "a page of their own" });
+      done();
+    } catch (error) {
+      setProblem(sentence(error));
+    } finally {
+      setBusy(false);
+    }
   };
   return (
-    <form onSubmit={(event) => event.preventDefault()}>
-      {cant && <WhichPart things={things} cant={cant} pick={setCant} />}
-      <input
-        value={note}
-        onChange={(event) => setNote(event.target.value)}
-        maxLength={200}
-        aria-label="Add a few words, if you like"
-        placeholder="Add a few words, if you like"
-      />
-      {cant ? (
-        <div className="acts">
-          <button type="button" className="go" disabled={busy || !cant.length} onClick={() => say("no")}>
-            {cant.length === things.length ? "No to all of it" : "No to that, yes to the rest"}
-          </button>
-          <button type="button" className="go no" disabled={busy} onClick={() => setCant(null)}>
-            Go back
-          </button>
-        </div>
-      ) : (
-        <div className="acts">
-          <button type="button" className="go" disabled={busy} onClick={changing ? back : () => say("yes")}>
-            {changing ? "It still works" : "Yes, that works"}
-          </button>
-          <button
-            type="button"
-            className="go no"
-            disabled={busy}
-            onClick={() => (things.length > 1 ? setCant([]) : say("no"))}
-          >
-            Sorry, no
-          </button>
-        </div>
+    <form className="reply-form" onSubmit={(event) => event.preventDefault()} aria-busy={busy}>
+      {cant && (
+        <fieldset disabled={busy}>
+          <legend>Which part doesn’t work?</legend>
+          {things
+            .toSorted((a, b) => a.start - b.start)
+            .map((part, i) => {
+              const out = cant.includes(part.key);
+              return (
+                <button
+                  type="button"
+                  key={part.key}
+                  autoFocus={i === 0}
+                  aria-pressed={out}
+                  onClick={() => pick(out ? cant.filter((one) => one !== part.key) : [...cant, part.key])}
+                >
+                  <span>{part.title}</span>
+                  <Hours part={part} />
+                </button>
+              );
+            })}
+        </fieldset>
       )}
-      <Notice says={problem} close={() => setProblem(null)} />
+      <label>
+        <span>Add a few words, if you like</span>
+        <input
+          value={note}
+          onChange={(event) => setNote(event.target.value)}
+          maxLength={NOTE_CHARS}
+          disabled={busy}
+          autoComplete="off"
+        />
+      </label>
+      {problem && (
+        <p className="reply-error" role="alert">
+          {problem}
+        </p>
+      )}
+      <div className="response-actions">
+        {cant ? (
+          <>
+            <button
+              type="button"
+              className="go"
+              disabled={busy || !cant.length}
+              onClick={() => void say("no")}
+            >
+              {busy
+                ? "Sending reply"
+                : cant.length === things.length
+                  ? "No to all of it"
+                  : "No to that, yes to the rest"}
+            </button>
+            <button type="button" className="quiet" disabled={busy} onClick={() => pick(null)}>
+              Go back
+            </button>
+          </>
+        ) : (
+          <>
+            <button
+              type="button"
+              className="go"
+              disabled={busy}
+              onClick={changing ? done : () => void say("yes")}
+            >
+              {busy ? "Sending reply" : changing ? "It still works" : "Yes, that works"}
+            </button>
+            <button type="button" className="secondary" disabled={busy} onClick={() => void say("no")}>
+              Sorry, no
+            </button>
+            {things.length > 1 && (
+              <button type="button" className="quiet" disabled={busy} onClick={() => pick([])}>
+                Only part of it works
+              </button>
+            )}
+          </>
+        )}
+      </div>
     </form>
-  );
-}
-
-type PartProps = { things: Thing[]; cant: string[]; pick(cant: string[]): void };
-
-function WhichPart({ things, cant, pick }: PartProps) {
-  return (
-    <fieldset className="which">
-      <legend>What can't you do? Tap it.</legend>
-      {things.map(({ key, title }) => {
-        const isOut = cant.includes(key);
-        return (
-          <button
-            key={key}
-            type="button"
-            aria-pressed={isOut}
-            onClick={() => pick(isOut ? cant.filter((one) => one !== key) : [...cant, key])}
-          >
-            {title}
-          </button>
-        );
-      })}
-    </fieldset>
   );
 }

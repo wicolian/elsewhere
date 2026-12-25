@@ -47,7 +47,7 @@ export function Idea() {
           ))}
         </div>
         <p>
-          <b>Eight copies.</b> Eight AIs each fix the whole day their own way, and nothing real moves.
+          <b>Eight copies.</b> Eight planners each fix the whole day their own way, and nothing real moves.
         </p>
       </li>
       <li>

@@ -14,9 +14,9 @@ export function Together() {
     <svg className="together" viewBox="0 0 560 480" role="img" aria-labelledby="together-says">
       <title id="together-says">
         The page in your browser is live on Convex. Convex holds your real day and eight worlds that leave it.
-        One of them comes back. Next to Convex, Mastra runs the eight agents, WorkOS signs you in, and
-        Composio reaches your calendar and your mail. AssemblyAI is connected to your browser and not to
-        Convex.
+        One of them comes back. Next to Convex, Mastra runs the planners that are AI agents, WorkOS signs you
+        in, and Composio reaches your calendar and your mail. AssemblyAI is connected to your browser and not
+        to Convex.
       </title>
       <rect className="ground" width="560" height="62" />
       <text x="16" y="39">
@@ -52,7 +52,7 @@ export function Together() {
         Mastra
       </text>
       <text className="does" x="0" y="392">
-        runs the agents
+        runs AI planners
       </text>
       <text x="176" y="364">
         WorkOS

@@ -2,7 +2,7 @@
 
 **Your day just fell apart. Here are eight that still work.**
 
-School calls: Leo has a fever. Now the dentist, the pitch, lunch with Dad and the birthday dinner no longer fit, and somebody has to tell everybody. Elsewhere shows your day as a road through a paper town. When something breaks the road, eight AIs each mend the whole day, each in a live copy of its own. You walk into one, change it, and make it real. Only then do the messages go out, and people answer from a link.
+School calls: Leo has a fever. Now the dentist, the pitch, lunch with Dad and the birthday dinner no longer fit, and somebody has to tell everybody. Elsewhere shows your day as a road through a paper town. When something breaks the road, eight planners each mend the whole day, each in a live copy of its own. You walk into one, change it, and make it real. Only then do the messages go out, and people answer from a link.
 
 **[Break a day now](https://adept-wombat-789.convex.site/demo?broke=fever)**: no account, nothing to install.
 
@@ -19,17 +19,17 @@ The [judges' page](https://adept-wombat-789.convex.site/docs/judges) has the sam
 
 ## What is new here
 
-Agents are good at having ideas and bad at being careful with your real things. So each of the eight works in a **world**: a copy of the running database that opens with two small writes, however much is in it. The app's own queries and mutations run in it unchanged, the screen shows it live, and nothing in it can reach anybody. Keeping a plan is one transaction, and the messages it was holding go out with it.
+Agents are good at having ideas and bad at being careful with your real things. So each of the eight planners works in a **world**: a copy of the running database that opens with two small writes, however much is in it. The app's own queries and mutations run in it unchanged, the screen shows it live, and nothing in it can reach anybody. Keeping a plan is one transaction, and the messages it was holding go out with it.
 
-That part is a Convex component any app can use: [`packages/elsewhere`](packages/elsewhere). Change one import and your functions can run in a world too. [`examples/convex-tour-chat`](examples/convex-tour-chat) is Convex's own demo with that import changed.
+That part is a Convex component any app can use: [`packages/elsewhere`](packages/elsewhere). [Install it with one line](https://adept-wombat-789.convex.site/docs/engine), change one import, and your functions can run in a world too. [`examples/convex-tour-chat`](examples/convex-tour-chat) is Convex's own demo with that import changed.
 
-An AI never decides whether a day works. [`packages/day-rules`](packages/day-rules) does: plain code that knows who is where, who may look after a child, and how long the way takes. It checks every plan, in the browser and on the server.
+A planner is an AI agent when a model is switched on, and plain rules otherwise. Every plan says which one made it. An AI never decides whether a day works. [`packages/day-rules`](packages/day-rules) does: plain code that knows who is where, who may look after a child, and how long the way takes. It checks every plan, in the browser and on the server.
 
 ## Reading the code
 
 | To see | Start at |
 | --- | --- |
-| Eight agents, one world each | [`apps/day/convex/crew.ts`](apps/day/convex/crew.ts), then [`think.ts`](apps/day/convex/think.ts) |
+| Eight planners, one world each | [`apps/day/convex/crew.ts`](apps/day/convex/crew.ts), then [`think.ts`](apps/day/convex/think.ts) |
 | What an agent may do | [`apps/day/convex/levers.ts`](apps/day/convex/levers.ts) |
 | Keeping a plan, and who hears about it | [`apps/day/convex/ask.ts`](apps/day/convex/ask.ts), then [`letters.ts`](apps/day/convex/letters.ts) |
 | Your calendar in, the new day back out | [`apps/day/convex/calendar.ts`](apps/day/convex/calendar.ts) |
@@ -44,14 +44,13 @@ Node 22 and pnpm. No account needed: Convex runs on your machine.
 ```sh
 pnpm install
 cd apps/day
-pnpm dev:convex    # a local Convex, leave it running
-pnpm dev           # in another terminal: http://127.0.0.1:5273
+pnpm dev:convex
 ```
+
+Leave that running. In another terminal, in the same folder, `pnpm dev` opens the site at http://127.0.0.1:5273.
 
 Without any keys everything works except signing in, speaking, and your own calendar and mail, and the eight plans come from the rules. The site says so. [`convex.config.ts`](apps/day/convex/convex.config.ts) lists each key and what it switches on.
 
-```sh
-pnpm test          # from the root: engine, day rules and app
-```
+`pnpm test` in the root folder tests the engine, the day rules and the app.
 
 The build log is in [`hackathon.md`](hackathon.md).

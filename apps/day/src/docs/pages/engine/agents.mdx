@@ -22,7 +22,7 @@ The [day planner](/demo) on this site is a Convex app that uses Elsewhere. When 
 
 ```
 
-Then one action runs eight [Mastra](https://mastra.ai) agents side by side. An agent does not write rows. It gets levers: move a thing, hand it to somebody, leave it for another day. Each lever is a tool:
+Each world gets a planner. When a model is switched on, the planners are [Mastra](https://mastra.ai) agents, and one action runs all eight side by side. Otherwise plain rules plan in the same worlds. An agent does not write rows. It gets levers: move a thing, hand it to somebody, leave it for another day. Each lever is a tool:
 
 ```ts app=convex/think.ts show=tools
 
@@ -42,7 +42,7 @@ The eight work at the same time and never wait for each other. Your other users 
 
 A copy of the rows is the easy half. The other half is what an app does to the world outside: texts, mails, refunds. Send those with `ctx.effect`:
 
-```ts sample=convex/shop.ts show=cancel
+```ts sample=convex/orders.ts show=cancel
 
 ```
 
@@ -78,4 +78,4 @@ Somebody answers a message while eight plans are open, and the real day changes.
 
 ## When the model fails
 
-A model can be slow, or down, or wrong. Our agents have a time limit, a money limit and a number of turns. Whatever is not finished by then goes to a planner made of plain rules, which works on in the same world. So a slow model never leaves you waiting, and the site also runs with no model at all.
+A model can be slow, or down, or wrong. Our agents have a time limit, a money limit and a number of turns. Whatever is not finished by then goes to a planner made of plain rules, which works on in the same world. So a slow model never leaves you waiting. With no model at all the rules make all eight plans, and every plan says who made it.

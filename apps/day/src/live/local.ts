@@ -12,6 +12,7 @@ import {
   type Sample,
 } from "day-rules";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { HELD } from "./held";
 import type { DayApp, Letter, Plan } from "./types";
 import { understand } from "./understand";
 
@@ -59,6 +60,7 @@ export function useLocalDay({ sample = SAMPLES[0]!, broke = null, solved = false
       reading: false,
       unsure: [],
       shared: false,
+      from: null,
     },
     owning: null,
     plans,
@@ -94,10 +96,6 @@ export function useLocalDay({ sample = SAMPLES[0]!, broke = null, solved = false
           change(temper.key, (copy) => ({ ...copy, doing: null })),
         );
       });
-    },
-    stop() {
-      quiet();
-      setRoom((now) => ({ ...now, copies: null }));
     },
     async keep(key) {
       const copy = room.copies?.[key];
@@ -156,8 +154,8 @@ function arrive(room: Room, sample: Sample, broke: string | null, solved: boolea
 
 const lettersOf = (real: Day, copy: Copy): Letter[] =>
   letters(real, copy.day).map(({ to, asks, text }) => ({
+    ...HELD,
     ...{ to, asks, text: copy.words[to] ?? text },
-    ...{ state: "held", note: null, link: null, reach: null, mail: null },
   }));
 
 function rank(real: Day, copies: Record<string, Copy>): Plan[] {

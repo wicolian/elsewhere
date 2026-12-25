@@ -1,8 +1,8 @@
-import { SAMPLES, problems, type Problem } from "day-rules";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { SAMPLES, nameOf, problems, type Problem } from "day-rules";
+import { useEffect, useMemo, useRef } from "react";
 import { Link } from "wouter";
 import { InCopy } from "../live/day";
-import type { DayApp } from "../live/types";
+import type { DayApp, DayState } from "../live/types";
 import { viewOf } from "../town/view";
 import { Header } from "../ui/Header";
 import { Pins, thingPins } from "../ui/Pins";
@@ -12,34 +12,41 @@ import { Answers, Broken, WhatHappened } from "./day/Dock";
 import { Eight } from "./day/Eight";
 import { OnePlan } from "./day/OnePlan";
 import { Owned } from "./day/Owned";
-import { count } from "./day/words";
+import { EIGHT, useSee } from "./day/see";
+import { count, isYours } from "./day/words";
 
 type Props = {
   app: DayApp;
-  /** the plan to open as soon as it is ready */
-  first?: string | null;
   /** switch to another sample day */
   other?(sample: string): void;
 };
 
 /** One day on one screen. It is whole, then something breaks it, then there are eight of it, then you pick. */
-export function DayPage({ app, first = null, other }: Props) {
-  const [open, setOpen] = useState(first);
+export function DayPage({ app, other }: Props) {
   const { state, plans } = app;
+  const [see, look] = useSee(plans);
   const day = state?.day;
   const found = useMemo(() => (day ? problems(day) : []), [day]);
-  // A plan you opened belongs to one round of eight. The next round starts at the list again.
-  const round = useRef(plans !== null);
+  // You asked for eight days, so that is where you go as soon as they are there.
+  const asked = useRef(false);
   useEffect(() => {
-    if (round.current && plans === null) setOpen(null);
-    round.current = plans !== null;
-  }, [plans]);
+    if (!plans || !asked.current) return;
+    asked.current = false;
+    look(EIGHT);
+  });
+  const solve = () => {
+    if (plans) return look(EIGHT);
+    asked.current = true;
+    app.solve();
+  };
   if (!state || !day) return <Opening />;
 
-  const chosen = plans?.find((plan) => plan.key === open && plan.doing === null && !plan.failed) ?? null;
+  // Somebody who may only look comes along with whoever has the day.
+  const at = see ?? (state.mine ? null : EIGHT);
+  const chosen = plans?.find((plan) => plan.key === at && plan.doing === null && !plan.failed) ?? null;
   const scene = chosen
     ? "plan"
-    : plans
+    : plans && at
       ? "eight"
       : found.length
         ? "broken"
@@ -56,12 +63,12 @@ export function DayPage({ app, first = null, other }: Props) {
       <main>
         {chosen ? (
           <InCopy plan={chosen}>
-            <OnePlan app={app} real={day} plan={chosen} back={() => setOpen(null)} />
+            <OnePlan app={app} real={day} plan={chosen} back={() => look(EIGHT)} />
           </InCopy>
-        ) : plans ? (
-          <Eight app={app} real={day} plans={plans} open={setOpen} />
+        ) : plans && at ? (
+          <Eight app={app} real={day} plans={plans} open={look} back={() => look(null)} />
         ) : (
-          <Today app={app} found={found} other={other} />
+          <Today app={app} found={found} other={other} solve={solve} />
         )}
       </main>
     </div>
@@ -83,13 +90,13 @@ const Opening = () => (
   </div>
 );
 
-function Today({ app, found, other }: { app: DayApp; found: Problem[]; other: Props["other"] }) {
+type TodayProps = Props & { found: Problem[]; solve(): void };
+
+function Today({ app, found, other, solve }: TodayProps) {
   const { day, sample, letters, reading, unsure } = app.state!;
   const view = useMemo(() => viewOf(day, { found }), [day, found]);
   const trouble = new Set(found.flatMap((problem) => problem.things));
-  const waiting = letters.some(({ asks, state }) => asks && (state === "held" || state === "sent"));
   const calendar = app.owning?.calendar;
-  const isMailed = letters.some(({ mail }) => mail) && !letters.some(({ mail }) => mail === null);
   if (!day.things.length && !reading) return <Nothing app={app} />;
   return (
     <>
@@ -97,25 +104,11 @@ function Today({ app, found, other }: { app: DayApp; found: Problem[]; other: Pr
         {found.length ? (
           <>
             <h1>{day.wrong ?? "This day does not work yet."}</h1>
-            <p>
-              {trouble.size === 1
-                ? "One thing no longer works."
-                : `${count(trouble.size)} things no longer work.`}
-            </p>
+            <p>{troubles(trouble.size, day.wrong !== null)}</p>
+            <Wrote state={app.state!} />
           </>
         ) : letters.length ? (
-          <>
-            <h1>{waiting ? "This is your day now." : "Your day holds again."}</h1>
-            <p>
-              {waiting
-                ? sample
-                  ? "The messages are out. This day is made up, so the app answers for everybody."
-                  : isMailed
-                    ? "Your mail is on its way. The answers land here."
-                    : "Send each message on. The answers land here."
-                : "Everybody you asked said yes."}
-            </p>
-          </>
+          <Kept state={app.state!} />
         ) : tellsCalendar(app) ? (
           <>
             <h1>Your day holds again.</h1>
@@ -153,12 +146,59 @@ function Today({ app, found, other }: { app: DayApp; found: Problem[]; other: Pr
       ) : !app.state!.mine ? (
         <Guest />
       ) : found.length ? (
-        <Broken found={found} solve={app.solve} undo={sample && !letters.length ? app.restart : null} />
+        <Broken app={app} found={found} solve={solve} />
       ) : letters.length || tellsCalendar(app) ? (
         <Answers app={app} />
       ) : (
         <WhatHappened app={app} />
       )}
+    </>
+  );
+}
+
+/** A day that was typed like this has never worked, so nothing in it can work no longer. */
+const troubles = (n: number, isBroken: boolean) =>
+  n === 1
+    ? `One thing ${isBroken ? "no longer works" : "does not work yet"}.`
+    : `${count(n)} things ${isBroken ? "no longer work" : "do not work yet"}.`;
+
+/** Why somebody said no, in their own words. */
+function Wrote({ state: { day, letters } }: { state: DayState }) {
+  return letters.map(({ to, state, note }) => {
+    const name = nameOf(day, to);
+    return state === "no" && note && day.wrong?.includes(name) ? (
+      <p key={to} className="wrote">
+        <b>{name}</b> wrote: “{note}”
+      </p>
+    ) : null;
+  });
+}
+
+/** The day works again, and how far the messages have got. */
+function Kept({ state: { sample, letters } }: { state: DayState }) {
+  const asked = letters.filter(({ asks }) => asks);
+  const isWaiting = asked.some(({ state }) => state === "held" || state === "sent");
+  const isYourTurn = !sample && letters.some(isYours);
+  if (!isWaiting)
+    return (
+      <>
+        <h1>Your day holds again.</h1>
+        <p>
+          {asked.length ? "Everybody you asked said yes." : "Nobody has to say yes to it."}
+          {isYourTurn && " Some people still have to hear about it from you."}
+        </p>
+      </>
+    );
+  return (
+    <>
+      <h1>This is your day now.</h1>
+      <p>
+        {sample
+          ? "The messages are out. This day is made up, so the app answers for everybody."
+          : isYourTurn
+            ? "Send each message on. The answers land here."
+            : "Your messages are out. The answers land here."}
+      </p>
     </>
   );
 }

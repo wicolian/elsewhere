@@ -112,3 +112,16 @@ export const write = mutation({
     return null;
   },
 });
+
+/** The owner has sent this one on, so now it is for the other person to answer. */
+// elsewhere-ignore: only a letter that is out for real can be passed on
+export const passOn = plain({
+  args: { letter: v.id("letters"), ...key },
+  returns: v.null(),
+  handler: async (ctx, { letter: id, ...who }) => {
+    const letter = (await ctx.db.get("letters", id)) ?? refuse("That message is gone.");
+    await enter(ctx, letter.day, who, "change");
+    if (!letter.passed) await ctx.db.patch("letters", id, { passed: true });
+    return null;
+  },
+});

@@ -51,10 +51,10 @@ export function Checked() {
         </div>
       </div>
       <div className="words">
-        <h2>The AI does not mark its own work.</h2>
+        <h2>Nobody marks their own work.</h2>
         <p>
-          An AI will happily put you in two places at once. So plain code checks every copy: the clock, the
-          travel, who is free, who has to be there. A day with a hole in it cannot be picked.
+          An AI will happily put you in two places at once. So plain code checks every plan, whoever made it:
+          the clock, the travel, who is free, who has to be there. A day with a hole in it cannot be picked.
         </p>
         <p className={found.length ? "verdict no" : "verdict"} role="status">
           {found[0]?.says ?? "This day works. Move the pitch and see."}

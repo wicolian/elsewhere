@@ -7,9 +7,10 @@ import { viewOf } from "../../town/view";
 import { TownPrint } from "../../ui/TownPrint";
 import { count, gist, people } from "./words";
 
+type EightProps = { app: DayApp; real: Day; plans: Plan[]; open(key: string): void; back(): void };
+
 /** Eight live copies of the day, each being fixed in its own way. */
-export function Eight(props: { app: DayApp; real: Day; plans: Plan[]; open(key: string): void }) {
-  const { app, real, plans, open } = props;
+export function Eight({ app, real, plans, open, back }: EightProps) {
   const ready = plans.filter((plan) => plan.doing === null).length;
   const done = ready === plans.length;
   // The order changes once, when all are done: moving targets are hard to read and harder to tap.
@@ -28,7 +29,7 @@ export function Eight(props: { app: DayApp; real: Day; plans: Plan[]; open(key: 
             ? "Open the one that feels right. Nothing has changed yet, and nobody has been told."
             : `Each is a live copy of your day, being fixed right now. ${ready} of ${plans.length} work again.`}
         </p>
-        <button type="button" className="quiet" onClick={app.stop}>
+        <button type="button" className="quiet" onClick={back}>
           Back to the broken day
         </button>
       </div>

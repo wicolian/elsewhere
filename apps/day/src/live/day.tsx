@@ -7,6 +7,7 @@ import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import { asked, ready } from "../site/watch";
 import { useBring, useService, type Brought } from "./calendar";
+import { HELD } from "./held";
 import type { DayApp, DayState, Letter, OwnCalendar, OwnMail, OwnPhone, Plan } from "./types";
 import { visitor } from "./visitor";
 
@@ -57,6 +58,7 @@ export function useLiveDay({ id, meanwhile, share, restart, rephrase, brought, t
             reading: seen.reading,
             unsure: seen.unsure,
             shared: seen.shared,
+            from: seen.from,
           }
         : meanwhile,
     [seen, id, meanwhile],
@@ -98,6 +100,10 @@ export function useLiveDay({ id, meanwhile, share, restart, rephrase, brought, t
             await orTell(() => convex.mutation(api.days.forget, { day: own, ...who }));
             restart();
           },
+          sign: (name) => orTell(() => convex.mutation(api.days.sign, { day: own, name, ...who })),
+          passOn({ id: letter }) {
+            if (letter) void orTell(() => convex.mutation(api.letters.passOn, { letter, ...who }));
+          },
         }
       : null,
     plans,
@@ -114,7 +120,6 @@ export function useLiveDay({ id, meanwhile, share, restart, rephrase, brought, t
       asked();
       void orTell(() => start({ day: id, ...who }));
     },
-    stop: () => void (ask && orTell(() => convex.mutation(api.ask.stop, { ask, ...who }))),
     async keep(plan, settle) {
       const world = worldOf(plan);
       if (!world) return false;
@@ -200,14 +205,10 @@ function useOwnPhone(id: Id<"days"> | null, tell: Tell): OwnPhone | null {
 type Seen = typeof api.days.view._returnType;
 type Agent = (typeof api.ask.view._returnType)["agents"][number];
 
-function shown({ to, asks, text, state, note, token, reach, mail }: Seen["letters"][number]): Letter[] {
+function shown({ token, state, about, at, ...letter }: Seen["letters"][number]): Letter[] {
   if (state === "replaced" || state === "unneeded") return [];
-  return [
-    {
-      ...{ to, asks, text, note, reach, mail, link: token && `${location.origin}/r/${token}` },
-      state: state === "sending" ? "sent" : state,
-    },
-  ];
+  const link = token && `${location.origin}/r/${token}`;
+  return [{ ...letter, link, state: state === "sending" ? "sent" : state }];
 }
 
 const planFrom = ({
@@ -226,14 +227,7 @@ const planFrom = ({
   doing: state === "working" ? doing : null,
   failed: state === "failed",
   by: mode === "rules" ? "rules" : fixedByRules ? "helped" : "ai",
-  letters: result.letters.map((letter) => ({
-    ...letter,
-    state: "held",
-    note: null,
-    link: null,
-    reach: null,
-    mail: null,
-  })),
+  letters: result.letters.map((letter) => ({ ...HELD, ...letter })),
 });
 
 /** Everything inside is about one plan's copy of the day. */

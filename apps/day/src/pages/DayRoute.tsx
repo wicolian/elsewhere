@@ -17,7 +17,7 @@ import { DayPage } from "./Day";
 import type { Given } from "./New";
 
 /**
- * `/demo` makes a fresh sample day and becomes `/day/:id`, on the same screen. `?broke=fever&open=ask` arrives with the
+ * `/demo` makes a fresh sample day and becomes `/day/:id`, on the same screen. `?broke=fever&see=ask` arrives with the
  * day broken and one plan open, `?who=student` with somebody else's day.
  */
 export function DayRoute() {
@@ -27,7 +27,7 @@ export function DayRoute() {
   // Read once: the address changes as soon as the day has one of its own.
   const [wanted] = useState(() => ({
     broke: search.get("broke"),
-    open: search.get("open"),
+    see: search.get("see"),
     sample: SAMPLES.find((one) => one.key === search.get("who")) ?? SAMPLES[0]!,
   }));
   const share = search.get("share");
@@ -39,10 +39,10 @@ export type Built = { said: string; meanwhile: Day };
 /** Everything a page before this one can hand over. A calendar says what stayed behind, and who was in it. */
 export type Arrival = Partial<Built> & { brought?: Brought };
 
-type Wanted = { broke: string | null; open: string | null; sample: Sample };
+type Wanted = { broke: string | null; see: string | null; sample: Sample };
 
-function InBrowser({ broke, open, sample }: Wanted) {
-  return <DayPage app={useLocalDay({ sample, broke, solved: open !== null })} first={open} />;
+function InBrowser({ broke, see, sample }: Wanted) {
+  return <DayPage app={useLocalDay({ sample, broke, solved: see !== null })} />;
 }
 
 function OnServer({ id, share, ...first }: Wanted & { id: string | undefined; share: string | null }) {
@@ -58,14 +58,14 @@ function OnServer({ id, share, ...first }: Wanted & { id: string | undefined; sh
   useEffect(() => {
     if (id || making.current) return;
     making.current = true;
-    const { broke = null, open = null } = arrival.current ?? {};
+    const { broke = null, see = null } = arrival.current ?? {};
     arrival.current = null;
     const who = { visitor: visitor() };
     (async () => {
       const day = await start({ ...who, sample: sample.key });
       if (broke) await shock({ day, shock: broke, ...who });
-      if (broke && open) await solve({ day, ...who });
-      go(`/day/${day}`, { replace: true });
+      if (broke && see) await solve({ day, ...who });
+      go(`/day/${day}${broke && see ? `?see=${see}` : ""}`, { replace: true });
     })()
       .catch((error: unknown) => setProblem(sentence(error)))
       .finally(() => (making.current = false));
@@ -74,7 +74,7 @@ function OnServer({ id, share, ...first }: Wanted & { id: string | undefined; sh
   // The words and the town are there at once. The day behind them follows a moment later.
   const built = useHistoryState<Arrival | null>();
   const meanwhile = useMemo((): DayState | undefined => {
-    const blank = { id: "", mine: true, letters: [], unsure: [], shared: false };
+    const blank = { id: "", mine: true, letters: [], unsure: [], shared: false, from: null };
     if (id) return built?.meanwhile && { ...blank, day: built.meanwhile, sample: null, reading: true };
     const { key, name, says, day } = sample;
     return { ...blank, day, sample: { key, name, says, shocks: [] }, reading: false };
@@ -96,7 +96,7 @@ function OnServer({ id, share, ...first }: Wanted & { id: string | undefined; sh
   };
   return (
     <>
-      <DayPage app={app} first={first.open} other={other} />
+      <DayPage app={app} other={other} />
       <Notice says={problem} close={() => setProblem(null)} />
     </>
   );

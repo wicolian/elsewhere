@@ -29,44 +29,61 @@ export const view = query({
     const [people, things] = await Promise.all([rowsOf(ctx, "people", day._id), rowsOf(ctx, "things", day._id)]);
     return {
       to: people.find(({ key }) => key === letter.to)?.name ?? "",
-      text: letter.text, asks: letter.asks, state: letter.state, note: letter.note,
-      midnight: day.midnight, sample: day.sample !== null,
+      text: letter.text, asks: letter.asks, state: letter.state, note: letter.note, partly: letter.cant !== undefined,
+      from: day.from ?? null, midnight: day.midnight, sample: day.sample !== null,
       // Only what the letter is about, and of that only what this person needs to know.
       things: things.filter(({ key }) => letter.about.includes(key))
-        .map(({ title, place, where, start, end, state, doer }) => ({ title, place, where, start, end, state, yours: doer === letter.to })),
+        .map((thing) => {
+          const { key, title, place, where, start, end, state, doer } = thing;
+          return { key, title, place, where, start, end, state, yours: doer === letter.to, needsYou: needs(thing, letter.to) };
+        }),
     };
   },
 });
 
+/** It cannot go ahead without them. */
+const needs = ({ state, doer, with: others }: Doc<"things">, who: string) => state === "on" && (doer === who || others.includes(who));
+
 export const answer = mutation({
-  args: { token: v.string(), answer: v.union(v.literal("yes"), v.literal("no")), note: v.optional(v.string()) },
+  args: {
+    token: v.string(), answer: v.union(v.literal("yes"), v.literal("no")), note: v.optional(v.string()),
+    /** Which part they can't do, when they are asked for several things. The rest of a no is a yes. */
+    cant: v.optional(v.array(v.string())),
+  },
   returns: v.null(),
   handler: async (ctx, args) => {
     onlyForReal(ctx);
     const { letter } = await letterOf(ctx, args.token);
-    await atMost(ctx, "answerPerLetter", letter._id, "That was quick. Wait a moment and try again.");
+    await atMost(ctx, "answerPerLetter", letter._id, "That was quick.");
     const note = args.note?.trim() || null;
     if (note && note.length > NOTE_CHARS) refuse(`Keep the note under ${NOTE_CHARS} letters.`);
     if (letter.state === args.answer) return null;
     if (letter.state === "replaced") refuse("This has changed since. There is a newer message for you.");
-    if (letter.state !== "sent") refuse("You have answered this already.");
-    await take(ctx, letter, args.answer, note);
+    // Something may come up after a yes. After a no, the other person has long looked for another way.
+    const isOff = letter.state === "yes" && letter.asks && args.answer === "no";
+    if (letter.state !== "sent" && !isOff) refuse("You have answered this already.");
+    if (args.cant && !args.cant.some((thing) => letter.about.includes(thing))) refuse("Say which part you can't do.");
+    await take(ctx, letter, args.answer, note, args.cant);
     return null;
   },
 });
 
-/** An answer is a new fact. After a no, this person cannot do these things, and the day has to be put right again. */
-async function take(ctx: Ctx, letter: Doc<"letters">, answer: "yes" | "no", note: string | null) {
-  await ctx.db.patch("letters", letter._id, { state: answer, note });
-  await ctx.scheduler.runAfter(0, internal.news.answered, { letter: letter._id });
-  if (answer === "yes" || !letter.asks) return;
+/**
+ * An answer is a new fact. After a no, this person cannot do these things, and the day has to be put right again. `cant` is
+ * the part a no is about, when it is not about everything.
+ */
+async function take(ctx: Ctx, letter: Doc<"letters">, answer: "yes" | "no", note: string | null, cant?: string[]) {
   const [people, things, blocks] = await Promise.all([
     rowsOf(ctx, "people", letter.day), rowsOf(ctx, "things", letter.day), rowsOf(ctx, "blocks", letter.day),
   ]);
+  // Only what is still theirs: you may have changed your mind while they were thinking.
+  const asked = things.filter((thing) => letter.about.includes(thing.key) && needs(thing, letter.to));
+  const refused = answer === "no" && letter.asks ? asked.filter(({ key }) => !cant || cant.includes(key)) : [];
+  const isPart = refused.length > 0 && refused.length < asked.length;
+  await ctx.db.patch("letters", letter._id, { state: answer, note, ...(isPart ? { cant: refused.map(({ key }) => key) } : {}) });
+  await ctx.scheduler.runAfter(0, internal.news.answered, { letter: letter._id });
   const { name, role } = people.find(({ key }) => key === letter.to) ?? { name: "They", role: "adult" };
-  for (const thing of things) {
-    // Only if it is still theirs: you may have changed your mind while they were thinking.
-    if (!letter.about.includes(thing.key) || thing.state !== "on" || (thing.doer !== letter.to && !thing.with.includes(letter.to))) continue;
+  for (const thing of refused) {
     const why = `${name} said no.`;
     // A business has no day of its own to block. It just does not work out.
     if (role === "desk") await ctx.db.patch("things", thing._id, { stuck: why });
@@ -77,7 +94,7 @@ async function take(ctx: Ctx, letter: Doc<"letters">, answer: "yes" | "no", note
     await ctx.db.patch("days", letter.day, { wrong: letter.ifNo?.find((one) => one.thing === thing.key)?.says ?? why });
     await remember(ctx, letter.day, name, thing.title);
   }
-  await tellPlans(ctx, letter.day);
+  if (refused.length) await tellPlans(ctx, letter.day);
 }
 
 /** Somebody with an account does not have to ask the same person the same thing twice. */

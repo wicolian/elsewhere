@@ -1,5 +1,6 @@
 // @vitest-environment edge-runtime
 // The people an account keeps, what they are good for, and who never hears of them.
+import { problems } from "day-rules";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
@@ -79,4 +80,40 @@ test("a letter for a day that is still to come says which day", async () => {
   // It is Tuesday 12 January, 8 pm where Ann is.
   expect(text).toMatch(/^Hi Sam\. This is about Wednesday 13 January\. /);
   expect(text).not.toMatch(/today/);
+});
+
+test("a no can be about one part, and the rest of it is a yes", async () => {
+  const day = await annsDay();
+  await ann.mutation(api.levers.add, { day, title: "Pick up the parcel", place: "shop", start: 720, minutes: 30 });
+  const { world } = (await annsPlans(day)).find(({ letters }) => letters.some(({ to, text }) => to === "sam" && /plumber/.test(text)))!;
+  await ann.mutation(api.levers.hand, { world, day, thing: "pick-up-the-parcel", to: "sam" });
+  await ann.mutation(api.days.sign, { day, name: " Ann " });
+  await ann.mutation(api.ask.keep, { world });
+  await a.pass(500);
+  const { token } = (await ann.query(api.days.view, { day })).letters.findLast(({ state }) => state === "sent")!;
+  const page = await a.t.query(api.replies.view, { token: token! });
+  expect(page.from).toBe("Ann");
+  expect(page.things.filter(({ needsYou }) => needsYou).map(({ key }) => key).toSorted()).toEqual(["meet-the-plumber", "pick-up-the-parcel"]);
+
+  await a.t.mutation(api.replies.answer, { token: token!, answer: "no", cant: ["meet-the-plumber"], note: "I can get the parcel" });
+  const seen = await ann.query(api.days.view, { day });
+  expect(seen.letters.findLast(({ to }) => to === "sam")).toMatchObject({ state: "no", partly: true, note: "I can get the parcel" });
+  const broken = problems(seen.day).flatMap(({ things }) => things);
+  expect(broken).toContain("meet-the-plumber");
+  expect(broken).not.toContain("pick-up-the-parcel");
+  await expect(a.t.mutation(api.replies.answer, { token: token!, answer: "yes" })).rejects.toThrow(/answered this already/);
+});
+
+test("something can come up after a yes", async () => {
+  const day = await annsDay();
+  await handToSam(day);
+  await a.pass(500);
+  const token = (await ann.query(api.days.view, { day })).letters[0]!.token!;
+  await a.t.mutation(api.replies.answer, { token, answer: "yes" });
+  expect(problems((await ann.query(api.days.view, { day })).day)).toEqual([]);
+  await a.pass(60_000);
+  await a.t.mutation(api.replies.answer, { token, answer: "no" });
+  const { day: now, letters } = await ann.query(api.days.view, { day });
+  expect(letters[0]).toMatchObject({ state: "no", partly: false });
+  expect(problems(now).flatMap(({ things }) => things)).toContain("meet-the-plumber");
 });

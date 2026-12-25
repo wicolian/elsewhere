@@ -3,37 +3,61 @@ import { WRITES } from "../../live/apps";
 import type { Letter } from "../../live/types";
 import { inside } from "./words";
 
+type Props = { name: string; letter: Letter; /** it is on its way to them */ sent(): void };
+
 /**
  * On your own day you send the messages yourself, with whatever you use to talk to that person. For somebody you keep in
  * your account it opens there, addressed and written. Otherwise the phone asks where to send it.
  */
-export function PassOn({ name, letter }: { name: string; letter: Letter }) {
+export function PassOn({ name, letter, sent }: Props) {
   const [copied, setCopied] = useState(false);
+  const [again, setAgain] = useState(false);
   const words = letter.asks ? `${letter.text}\n\n${letter.link}` : letter.text;
   const { phone, email } = letter.reach ?? {};
   const elsewhere = async () => {
-    if (navigator.share) return navigator.share({ text: words }).catch(() => undefined); // they closed the sheet
+    if (navigator.share) {
+      // They may close the sheet without sending anything.
+      await navigator.share({ text: words }).then(sent, () => undefined);
+      return;
+    }
     await navigator.clipboard.writeText(words);
     setCopied(true);
+    sent();
   };
+  if (letter.passed && !again && !copied)
+    return (
+      <span className="ways-on">
+        <button type="button" className="quiet" onClick={() => setAgain(true)}>
+          Send it again
+        </button>
+      </span>
+    );
   return (
     <span className="ways-on">
       {phone && (
         <>
-          <a href={WRITES.imessage(phone, words)}>Text {inside(name)}</a>
-          <a href={WRITES.whatsapp(phone, words)} target="_blank" rel="noreferrer">
+          <a className="go small" href={WRITES.imessage(phone, words)} onClick={sent}>
+            Text {inside(name)}
+          </a>
+          <a href={WRITES.whatsapp(phone, words)} target="_blank" rel="noreferrer" onClick={sent}>
             WhatsApp
           </a>
         </>
       )}
       {email && (
         <a
+          className={phone ? "" : "go small"}
           href={`mailto:${email}?subject=${encodeURIComponent("A change of plan")}&body=${encodeURIComponent(words)}`}
+          onClick={sent}
         >
           Email
         </a>
       )}
-      <button type="button" className="quiet" onClick={() => void elsewhere()}>
+      <button
+        type="button"
+        className={phone || email ? "quiet" : "go small"}
+        onClick={() => void elsewhere()}
+      >
         {copied
           ? "Copied. Paste it in a message"
           : phone || email

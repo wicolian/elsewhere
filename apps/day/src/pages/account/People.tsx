@@ -25,8 +25,8 @@ export function People() {
     <section className="people" aria-labelledby="people">
       <h2 id="people">Your people</h2>
       <p>
-        Write a name in your day and we know who it is. The AI only ever sees the name, never the number or
-        the address.
+        Write a name in your day and we know who it is. An AI only ever sees the name, never the number or the
+        address.
       </p>
       <ul>
         {people.map((person) => (

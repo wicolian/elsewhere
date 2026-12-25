@@ -18,12 +18,12 @@ export function Privacy() {
         </p>
         <h2>Who can see it</h2>
         <p>
-          You, and whoever you give a link to. A person you send a message to sees that message and the things
-          it is about. They don't see the rest of your day.
+          You, and whoever you give a link to. A person you send a message to sees that message, the name you
+          signed it with, and the things it is about. They don't see the rest of your day.
         </p>
-        <h2>The AIs</h2>
+        <h2>The planners</h2>
         <p>
-          When a model works on your day, it gets the day and the first names in it. It never gets a phone
+          When an AI model works on your day, it gets the day and the first names in it. It never gets a phone
           number, an email address, or anything from another day. When no model is switched on, plain rules do
           the work and nothing goes to anybody.
         </p>
@@ -54,8 +54,8 @@ export function Privacy() {
         </p>
         <h2>This browser</h2>
         <p>
-          We store one random token here, so your days open for you and for nobody else. There are no adverts
-          and nothing follows you to other sites.
+          We store one random token here, so your days open for you and for nobody else, and the name you last
+          signed a message with. There are no adverts and nothing follows you to other sites.
         </p>
         <h2>Deleting</h2>
         <p>

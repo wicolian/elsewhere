@@ -30,8 +30,8 @@ export async function startAsk(ctx: MutationCtx, id: Id<"days">, who: Who): Prom
   const { day } = await enter(ctx, id, who, "change");
   const now = await load(ctx, day);
   if (!problems(now).length) refuse("Nothing is wrong with this day. Say what happened first.");
-  await atMost(ctx, "askPerVisitor", day.account ?? day.visitor ?? day._id, "That is all the plans for this hour. Try again later.");
-  await atMost(ctx, "askPerDay", undefined, "The agents have made all the plans they can today. Try again tomorrow.");
+  await atMost(ctx, "askPerVisitor", day.account ?? day.visitor ?? day._id, "That is all the plans for this hour.");
+  await atMost(ctx, "askPerDay", undefined, "That is all the plans we can make today.");
   const before = await openAsk(ctx, day._id);
   if (before) await stopAsk(ctx, before);
 
@@ -135,18 +135,6 @@ export async function keepPlan(ctx: MutationCtx, world: string, who: Who, settle
   await closeAsk(ctx, ask, world);
   return { ok: true as const, changed: merged.added + merged.changed + merged.removed, sent: agent.outcome!.letters.length };
 }
-
-// elsewhere-ignore: the desk is about plans, so none of it is ever inside one
-export const stop = mutation({
-  args: { ask: v.id("asks"), ...key },
-  returns: v.null(),
-  handler: async (ctx, { ask: id, ...who }) => {
-    const ask = (await ctx.db.get("asks", id)) ?? refuse(OVER);
-    await enter(ctx, ask.day, who, "change");
-    if (isOpen(ask)) await stopAsk(ctx, ask);
-    return null;
-  },
-});
 
 /** Whoever is still thinking has had its time. The rules finish the job. */
 // elsewhere-ignore: the desk is about plans, so none of it is ever inside one

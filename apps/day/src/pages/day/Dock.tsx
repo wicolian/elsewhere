@@ -3,6 +3,7 @@ import { useState } from "react";
 import type { DayApp, Letter } from "../../live/types";
 import { hasNews, YourCalendar } from "./Calendar";
 import { PassOn } from "./PassOn";
+import { isStuck, isYours } from "./words";
 
 /** The strip under the town: the one thing to do next. */
 export function WhatHappened({ app }: { app: DayApp }) {
@@ -21,7 +22,11 @@ export function WhatHappened({ app }: { app: DayApp }) {
           ))}
         </ul>
       )}
-      <Tell app={app} hint={shocks.length ? "Or type your own: lunch is off, I'm 40 minutes late" : HINT} />
+      <Tell
+        app={app}
+        act="Break it"
+        hint={shocks.length ? "Or type your own: lunch is off, I'm 40 minutes late" : HINT}
+      />
     </section>
   );
 }
@@ -29,7 +34,7 @@ export function WhatHappened({ app }: { app: DayApp }) {
 const HINT = "Leo is ill. Lunch is off. My train is 40 minutes late.";
 
 /** Say in your own words what went wrong. */
-function Tell({ app, hint }: { app: DayApp; hint: string }) {
+function Tell({ app, hint, act }: { app: DayApp; hint: string; act: string }) {
   const [text, setText] = useState("");
   return (
     <form
@@ -49,7 +54,7 @@ function Tell({ app, hint }: { app: DayApp; hint: string }) {
         maxLength={280}
       />
       <button type="submit" className="quiet" disabled={!text.trim()}>
-        Break it
+        {act}
       </button>
     </form>
   );
@@ -58,9 +63,10 @@ function Tell({ app, hint }: { app: DayApp; hint: string }) {
 /** A phone shows two of the problems, so the way out stays on the screen. The town shows them all. */
 const SHOWN = { wide: 4, narrow: 2 };
 
-type BrokenProps = { found: Problem[]; solve(): void; undo: (() => void) | null };
+type BrokenProps = { app: DayApp; found: Problem[]; solve(): void };
 
-export function Broken({ found, solve, undo }: BrokenProps) {
+export function Broken({ app, found, solve }: BrokenProps) {
+  const { sample, letters } = app.state!;
   return (
     <section className="dock broken" aria-label="What no longer works">
       <ul className="problems">
@@ -80,14 +86,15 @@ export function Broken({ found, solve, undo }: BrokenProps) {
       </ul>
       <div className="acts">
         <button type="button" className="go" onClick={solve}>
-          Find me a day that works
+          {app.plans ? "See the eight again" : "Find me a day that works"}
         </button>
-        {undo && (
-          <button type="button" className="quiet" onClick={undo}>
+        {sample && !letters.length && (
+          <button type="button" className="quiet" onClick={app.restart}>
             It didn't happen
           </button>
         )}
       </div>
+      {!sample && <Tell app={app} act="Add it" hint="Did something else go wrong? Say it here" />}
     </section>
   );
 }
@@ -98,13 +105,14 @@ const STUCK = {
   unsure: "We don't know if this arrived. Pass it on yourself to be safe.",
   failed: "Your mail did not take this one. Pass it on yourself.",
 };
-const isStuck = (mail: Letter["mail"]) => mail === "unsure" || mail === "failed";
 
-function stands({ asks, state, mail }: Letter, sample: boolean): string {
+/** How far one message has got, in a word or two. */
+function stands(letter: Letter, sample: boolean): string {
+  const { asks, state, mail, partly } = letter;
   if (state === "sent" && mail === "sending") return "Sending";
-  if (state === "sent" && isStuck(mail)) return "Yours to send";
-  if (asks) return STANDS[state];
-  return sample || mail === "sent" ? "Told" : "To tell";
+  if (!sample && isYours(letter)) return asks ? "Yours to send" : "Yours to tell";
+  if (partly) return "Not all of it";
+  return asks ? STANDS[state] : "Told";
 }
 
 /** Everybody who has to hear about the new day, and your calendar with them. */
@@ -120,18 +128,16 @@ export function Answers({ app }: { app: DayApp }) {
             <span className="stand">{stands(letter, sample !== null)}</span>
             <p>
               {letter.note ??
-                (letter.state === "sent" && isStuck(letter.mail)
-                  ? STUCK[letter.mail as "unsure"]
-                  : letter.text)}
+                (isYours(letter) && isStuck(letter.mail) ? STUCK[letter.mail as "unsure"] : letter.text)}
             </p>
-            {!sample && mine && letter.state === "sent" && (!letter.mail || isStuck(letter.mail)) && (
-              <PassOn name={nameOf(day, letter.to)} letter={letter} />
+            {app.owning && letter.state === "sent" && (!letter.mail || isStuck(letter.mail)) && (
+              <PassOn name={nameOf(day, letter.to)} letter={letter} sent={() => app.owning!.passOn(letter)} />
             )}
           </li>
         ))}
         {calendar && hasNews(calendar.due) && <YourCalendar calendar={calendar} />}
       </ul>
-      {mine && <Tell app={app} hint="Something else went wrong? Say it here" />}
+      {mine && <Tell app={app} act="Break it" hint="Something else went wrong? Say it here" />}
     </section>
   );
 }

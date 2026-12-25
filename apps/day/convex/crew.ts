@@ -165,7 +165,7 @@ export const agentIn = (ctx: Pick<QueryCtx, "db">, world: string) =>
 // elsewhere-ignore: the desk is about plans, so none of it is ever inside one
 export const slowDown = internalMutation({
   args: { day: v.id("days"), world: v.union(v.string(), v.null()) },
-  handler: (ctx, { day }) => atMost(ctx, "changePerDay", day, "That is a lot of changes at once. Wait a few seconds."),
+  handler: (ctx, { day }) => atMost(ctx, "changePerDay", day, "That is a lot of changes at once."),
 });
 
 export async function finish(ctx: MutationCtx, { _id, ask, outcome, doing }: Doc<"agents">) {

@@ -11,6 +11,7 @@ import type { MutationCtx } from "./_generated/server";
 import { query } from "./elsewhere";
 import { atMost } from "./limits";
 import { load, rowsOf, save } from "./rows";
+import { NAME_CHARS } from "./sizes";
 import { contactsIn } from "./desk";
 import { drop } from "./sweep";
 
@@ -42,8 +43,8 @@ export const start = mutation({
   handler: async (ctx, args) => {
     checkVisitor(args.visitor);
     const sample = args.sample === undefined ? null : (SAMPLES.find((one) => one.key === args.sample) ?? refuse("There is no such sample day."));
-    await atMost(ctx, "dayPerVisitor", args.visitor, "That is a lot of new days. Try again in an hour.");
-    await atMost(ctx, "dayPerDay", undefined, "Too many people are starting days right now. Try again tomorrow.");
+    await atMost(ctx, "dayPerVisitor", args.visitor, "That is a lot of new days.");
+    await atMost(ctx, "dayPerDay", undefined, "That is all the new days we can start today.");
     const now = Date.now();
     // A sample is always at the same minute of the morning when you arrive.
     const midnight = sample ? now - sample.day.minute * 60_000 : (args.midnight ?? refuse("Say when your day began."));
@@ -80,8 +81,11 @@ export const view = query({
       unsure: words?.unsure ?? [],
       /** Whether the messages of a plan you keep leave by themselves. */
       byMail: owner && row.byMail === true,
-      letters: await Promise.all(letters.map(async ({ _id, to, asks, about, text, state, note, at, mail }) => ({
-        id: _id, to, asks, about, text, state, note, at,
+      from: owner ? (row.from ?? null) : null,
+      letters: await Promise.all(letters.map(async ({ _id, to, asks, about, text, state, note, at, mail, cant, passed = false }) => ({
+        id: _id, to, asks, about, text, state, note, at, passed,
+        /** They said no to a part of it, so the rest is a yes. */
+        partly: state === "no" && cant !== undefined,
         /** How far your own mail has got with it. Null: it did not go by mail. Whether anybody has read it, nobody knows. */
         mail: owner && !ctx.world && mail ? (mail === "queued" ? "sending" as const : mail) : null,
         /** The link this person answers with. Only the owner may pass it on. */
@@ -124,6 +128,20 @@ export const share = mutation({
     const link = on ? (day.share ?? newToken()) : null;
     if (link !== day.share) await ctx.db.patch("days", day._id, { share: link });
     return link;
+  },
+});
+
+/** Who the messages are from. The people who get one see it on their page. */
+// elsewhere-ignore: who somebody is gets decided in reality, for every plan too
+export const sign = mutation({
+  args: { day: v.id("days"), ...key, name: v.string() },
+  returns: v.null(),
+  handler: async (ctx, { day: id, name, ...who }) => {
+    const { day } = await enter(ctx, id, who, "change");
+    const from = name.trim();
+    if (from.length > NAME_CHARS) refuse("That name is too long.");
+    if (from !== (day.from ?? "")) await ctx.db.patch("days", day._id, { from: from || undefined });
+    return null;
   },
 });
 

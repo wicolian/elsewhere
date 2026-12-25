@@ -10,6 +10,7 @@ import { Pins, thingPins } from "../../ui/Pins";
 import { TownPrint } from "../../ui/TownPrint";
 import { gist } from "../day/words";
 import type { Given } from "../New";
+import { HEADLINE, PITCH, START } from "./pitch";
 
 const BROKE = "fever";
 
@@ -36,16 +37,13 @@ export function Hero() {
   return (
     <section className="hero">
       <h1>
-        <span>Your day just fell apart.</span> <span>Here are eight that still work.</span>
+        <span>{HEADLINE[0]}</span> <span>{HEADLINE[1]}</span>
       </h1>
       <div className="pitch">
-        <p>
-          Say what went wrong. Eight AIs each fix your whole day, each in its own live copy of it. Walk into
-          one, change it, make it real. Until you do, nothing moves and nobody is told.
-        </p>
+        <p>{PITCH}</p>
         <div className="ways">
-          <Link href="/demo" className="go">
-            Break this day yourself
+          <Link href={START.href} className="go">
+            {START.says}
           </Link>
         </div>
       </div>
@@ -66,7 +64,7 @@ export function Hero() {
       </ol>
       <p className="note">
         {day.wrong ?? "A made-up day."} Your browser is working these eight out right now, with the same rules
-        that check the AIs.
+        that check every plan.
       </p>
     </section>
   );
@@ -105,7 +103,7 @@ function Stamp({ app, plan, place }: { app: DayApp; plan: Plan; place: number })
   const ink = COPY_INKS[place]!;
   return (
     <Link
-      href={`/demo?broke=${BROKE}&open=${plan.key}`}
+      href={`/demo?broke=${BROKE}&see=${plan.key}`}
       style={{ "--copy": ink } as React.CSSProperties}
       title={plan.doing === null ? gist(plan, app.plans!) : undefined}
     >

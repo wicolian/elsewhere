@@ -1,16 +1,15 @@
-import { useMutation, useQuery } from "convex/react";
+import { useQuery } from "convex/react";
 import { clock } from "day-rules";
 import { useMemo, useState } from "react";
 import { Link, useParams } from "wouter";
 import { api } from "../../convex/_generated/api";
-import { sentence } from "../live/day";
 import { useTitle } from "../site/title";
 import { viewOf } from "../town/view";
 import { Mark } from "../ui/Header";
-import { Notice } from "../ui/Notice";
 import { Pins, thingPins } from "../ui/Pins";
 import { TownPrint } from "../ui/TownPrint";
 import { dateOf } from "../ui/when";
+import { YesOrNo } from "./reply/YesOrNo";
 
 type Letter = typeof api.replies.view._returnType;
 
@@ -40,8 +39,9 @@ export function Reply() {
 }
 
 function Message({ letter, token }: { letter: Letter; token: string }) {
-  const { to, text, asks, state, things, midnight, sample } = letter;
+  const { to, from, text, asks, state, partly, things, midnight, sample } = letter;
   const [tapped, setTapped] = useState(false);
+  const [changing, setChanging] = useState(false);
   const day = useMemo(() => dayOf(things), [things]);
   const view = useMemo(() => viewOf(day, { found: [], hours: 3 }), [day]);
   const pins = useMemo(() => thingPins(day, new Set()), [day]);
@@ -49,11 +49,17 @@ function Message({ letter, token }: { letter: Letter; token: string }) {
   const [title, more] =
     sample && answered && !tapped
       ? [`${to} said ${state}.`, "On a made-up day the app answers for everybody. You were not quick enough."]
-      : SETTLED[asks || state !== "sending" ? state : "sent"];
+      : partly
+        ? ["You said no to a part of it.", "They know, and the rest is a yes."]
+        : SETTLED[asks || state !== "sending" ? state : "sent"];
+  const needed = things.filter(({ needsYou }) => needsYou);
   return (
     <>
       <div className="letter">
-        <h1>For {to}</h1>
+        <h1>
+          For {to}
+          {!sample && <>, from {from ?? "whoever sent you this link"}</>}
+        </h1>
         <p className="said">{text}</p>
       </div>
       {things.length > 0 && (
@@ -78,47 +84,28 @@ function Message({ letter, token }: { letter: Letter; token: string }) {
           ))}
           <li>{sample ? "This day is made up. Nobody is waiting for you." : dateOf(midnight)}</li>
         </ul>
-        {asks && state === "sent" ? (
-          <YesOrNo token={token} done={() => setTapped(true)} />
+        {asks && (state === "sent" || changing) ? (
+          <YesOrNo
+            token={token}
+            things={needed}
+            changing={changing}
+            done={() => {
+              setTapped(true);
+              setChanging(false);
+            }}
+            back={() => setChanging(false)}
+          />
         ) : (
-          <Settled title={title} more={more} />
+          <Settled title={title} more={more}>
+            {asks && state === "yes" && needed.length > 0 && !sample && (
+              <button type="button" className="quiet" onClick={() => setChanging(true)}>
+                Something came up, I can't after all
+              </button>
+            )}
+          </Settled>
         )}
       </div>
     </>
-  );
-}
-
-function YesOrNo({ token, done }: { token: string; done(): void }) {
-  const answer = useMutation(api.replies.answer);
-  const [note, setNote] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
-  const say = (what: "yes" | "no") => {
-    setBusy(true);
-    answer({ token, answer: what, note })
-      .then(done)
-      .catch((error: unknown) => setProblem(sentence(error)))
-      .finally(() => setBusy(false));
-  };
-  return (
-    <form onSubmit={(event) => event.preventDefault()}>
-      <input
-        value={note}
-        onChange={(event) => setNote(event.target.value)}
-        maxLength={200}
-        aria-label="Add a few words, if you like"
-        placeholder="Add a few words, if you like"
-      />
-      <div className="acts">
-        <button type="button" className="go" disabled={busy} onClick={() => say("yes")}>
-          Yes, that works
-        </button>
-        <button type="button" className="go no" disabled={busy} onClick={() => say("no")}>
-          Sorry, no
-        </button>
-      </div>
-      <Notice says={problem} close={() => setProblem(null)} />
-    </form>
   );
 }
 
@@ -132,11 +119,14 @@ const SETTLED: Record<Letter["state"], [string, string]> = {
   unneeded: ["This is not needed any more.", "You don't have to do anything."],
 };
 
-function Settled({ title, more }: { title: string; more: string }) {
+type SettledProps = { title: string; more: string; children: React.ReactNode };
+
+function Settled({ title, more, children }: SettledProps) {
   return (
     <div className="settled" role="status">
       <h2>{title}</h2>
       <p>{more}</p>
+      {children}
       <p>
         Is your own day coming apart? <Link href="/new">Say what went wrong</Link>
       </p>

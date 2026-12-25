@@ -1,5 +1,7 @@
 import { nameOf, problems, type Day } from "day-rules";
 import { useMemo, useState } from "react";
+import { useAccount } from "../../live/account";
+import { keepName, lastName } from "../../live/name";
 import type { Clash, DayApp, Letter, Plan, Settled } from "../../live/types";
 import { COPY_INKS } from "../../town/inks";
 import { viewOf } from "../../town/view";
@@ -26,6 +28,8 @@ export function OnePlan({ app, real, plan, back }: Props) {
   const [picked, setPicked] = useState<string | null>(null);
   const [settled, setSettled] = useState<Settled>({});
   const [keeping, setKeeping] = useState(false);
+  const account = useAccount();
+  const [from, setFrom] = useState(() => app.state!.from ?? account.name ?? lastName());
   const press = usePress();
 
   const found = useMemo(() => problems(day), [day]);
@@ -35,6 +39,10 @@ export function OnePlan({ app, real, plan, back }: Props) {
 
   const keep = async () => {
     setKeeping(true);
+    if (app.owning && plan.letters.length) {
+      keepName(from.trim());
+      await app.owning.sign(from);
+    }
     const print = press?.prints.get(plan.key);
     const reach = print?.rect ? Math.hypot(print.rect.w, print.rect.h) : 0;
     if (print && !press!.calm) await flood(print, reach);
@@ -87,6 +95,18 @@ export function OnePlan({ app, real, plan, back }: Props) {
           <>
             <h2>Who hears about it</h2>
             {app.owning?.mail && <WhoSends mail={app.owning.mail} />}
+            {app.owning && (
+              <label className="from">
+                <span>From</span>
+                <input
+                  value={from}
+                  onChange={(event) => setFrom(event.target.value)}
+                  placeholder="Your name"
+                  autoComplete="name"
+                  maxLength={40}
+                />
+              </label>
+            )}
             <ul className="letters">
               {plan.letters.map((letter) => (
                 <Words

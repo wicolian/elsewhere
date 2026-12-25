@@ -39,6 +39,9 @@
 .broken .say h1 {
   color: var(--pink);
 }
+.say .wrote {
+  color: var(--ink);
+}
 .town {
   min-height: 0;
   margin-inline: calc(var(--edge) * -0.6);
@@ -84,6 +87,9 @@
 }
 .dock.ask form {
   grid-column: 2;
+}
+.dock.broken form {
+  grid-column: 1 / -1;
 }
 .tell {
   display: flex;
@@ -188,6 +194,9 @@
   color: var(--ink-2);
   font-size: 15px;
 }
+.ways-on .go {
+  margin-top: 6px;
+}
 .calendar .ways-on {
   align-items: center;
   margin-top: 6px;
@@ -203,6 +212,7 @@
   grid-column: 1 / -1;
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 2px 16px;
 }
 .dock.ask.own input {
@@ -409,6 +419,29 @@ p.sends {
   margin: 0;
   translate: 0 4px;
   accent-color: var(--copy);
+}
+.from {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  margin-bottom: 14px;
+  color: var(--ink-2);
+  font-size: 15px;
+}
+.from input {
+  flex: 1;
+  min-width: 0;
+  background: none;
+  border: 0;
+  border-bottom: 2px solid var(--rule);
+  border-radius: 0;
+  padding: 4px 2px 5px;
+  color: var(--ink);
+  font-size: 17px;
+  outline: none;
+}
+.from input:focus {
+  border-color: var(--copy);
 }
 .letters {
   display: grid;

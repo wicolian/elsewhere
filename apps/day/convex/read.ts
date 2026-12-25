@@ -35,8 +35,8 @@ export async function listen(ctx: MutationCtx, id: Id<"days">, who: Who, given: 
   const text = given.trim();
   if (!text) refuse("Say something first.");
   if (text.length > TEXT_CHARS) refuse(`Keep it under ${TEXT_CHARS} letters.`);
-  await atMost(ctx, "readPerVisitor", day.account ?? day.visitor ?? day._id, "That is a lot to read for one hour. Try again later.");
-  await atMost(ctx, "readPerDay", undefined, "We have read all we can today. Try again tomorrow.");
+  await atMost(ctx, "readPerVisitor", day.account ?? day.visitor ?? day._id, "That is a lot to read for one hour.");
+  await atMost(ctx, "readPerDay", undefined, "We have read all we can today.");
   // Plans for the day as it was a minute ago are of no use to anybody.
   const ask = await openAsk(ctx, day._id);
   if (ask) await stopAsk(ctx, ask);

@@ -27,8 +27,8 @@ export const linkOf = (service: Doc<"services"> | null, which: What): Link | nul
   return one?.state === "connected" ? { id: one.id, user: service!.user } : null;
 };
 export const countCall = async (ctx: MutationCtx, account: string) => {
-  await atMost(ctx, "calendarPerAccount", account, "That is a lot of asking for one hour. Try again later.");
-  await atMost(ctx, "calendarPerDay", undefined, "We have asked Google all we can today. Try again tomorrow.");
+  await atMost(ctx, "calendarPerAccount", account, "That is a lot of asking for one hour.");
+  await atMost(ctx, "calendarPerDay", undefined, "We have asked Google all we can today.");
 };
 
 /** Where this site lives. The first one is where links in mails point to. */

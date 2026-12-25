@@ -45,12 +45,12 @@ export const SPEND_PER_RUN = 0.15 * DOLLAR;
 export const SPEND_PER_DAY = 20 * DOLLAR;
 
 const LIMITS = {
-  dayPerVisitor: { kind: "fixed window", rate: 20, period: HOUR },
+  dayPerVisitor: { kind: "fixed window", rate: 60, period: HOUR },
   dayPerDay: { kind: "fixed window", rate: 1_500, period: DAY },
-  askPerVisitor: { kind: "fixed window", rate: 15, period: HOUR },
-  askPerDay: { kind: "fixed window", rate: 500, period: DAY },
-  readPerVisitor: { kind: "fixed window", rate: 20, period: HOUR },
-  readPerDay: { kind: "fixed window", rate: 1_000, period: DAY },
+  askPerVisitor: { kind: "fixed window", rate: 60, period: HOUR },
+  askPerDay: { kind: "fixed window", rate: 1_500, period: DAY },
+  readPerVisitor: { kind: "fixed window", rate: 60, period: HOUR },
+  readPerDay: { kind: "fixed window", rate: 2_000, period: DAY },
   changePerDay: { kind: "token bucket", rate: 60, period: MINUTE, capacity: 30 },
   voicePerVisitor: { kind: "fixed window", rate: 10, period: HOUR },
   voicePerDay: { kind: "fixed window", rate: 300, period: DAY },
@@ -68,7 +68,14 @@ const LIMITS = {
 } satisfies Record<string, RateLimitConfig>;
 export const limiter = new RateLimiter(components.rateLimiter, LIMITS);
 
-/** Stop with a sentence when this is one too many. */
-export async function atMost(ctx: MutationCtx, name: keyof typeof LIMITS, key: string | undefined, sentence: string) {
-  if (!(await limiter.limit(ctx, name, key === undefined ? {} : { key })).ok) refuse(sentence);
+/** Stop with a sentence when this is one too many. It says what to do instead, or else when to come back. */
+export async function atMost(ctx: MutationCtx, name: keyof typeof LIMITS, key: string | undefined, why: string, instead?: string) {
+  const { ok, retryAfter } = await limiter.limit(ctx, name, key === undefined ? {} : { key });
+  if (!ok) refuse(`${why} ${instead ?? `Try again ${after(retryAfter)}.`}`);
+}
+
+function after(ms: number): string {
+  if (ms < MINUTE) return "in a moment";
+  const [n, unit] = ms < 90 * MINUTE ? [Math.ceil(ms / MINUTE), "minute"] : [Math.ceil(ms / HOUR), "hour"];
+  return `in ${n} ${unit}${n === 1 ? "" : "s"}`;
 }

@@ -1,6 +1,6 @@
 import { list, nameOf, type Day } from "day-rules";
 import { apart } from "../../../convex/telling";
-import type { Plan } from "../../live/types";
+import type { Letter, Plan } from "../../live/types";
 
 export { count } from "../../../convex/telling";
 
@@ -15,6 +15,13 @@ export function people(day: Day, { letters }: Plan): string {
   if (!asks && !tells) return "Nobody has to know.";
   return asks ? `Asks ${asks}.` : `Asks nobody. Tells ${tells}.`;
 }
+
+/** Our mail could not bring it, or we can't tell. So it comes back to you. */
+export const isStuck = (mail: Letter["mail"]) => mail === "unsure" || mail === "failed";
+
+/** It waits for you to send it on. */
+export const isYours = ({ state, mail, passed }: Letter) =>
+  state === "sent" && !passed && (mail === null || isStuck(mail));
 
 /** On a sample day the app sends and answers. On your own day your mail does, or you pass each message on yourself. */
 export const messages = (n: number, sends: boolean) =>

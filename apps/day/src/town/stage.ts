@@ -48,6 +48,9 @@ export const TILE = 10;
 /** Building width along the road, with a little air. */
 const ROOM = 2.45;
 
+/** In seconds. By then the longest way is over, and so is the wait for the road to break at its far end. */
+const LONG_ENOUGH = 60;
+
 const ease = (from: number, to: number, k: number) =>
   Math.abs(to - from) < 0.002 ? to : from + (to - from) * k;
 
@@ -124,6 +127,13 @@ export class Stage {
         : next;
   }
   private next: Road | null = null;
+
+  /** Everything is where it belongs at once, for whoever asked for less motion. */
+  settle(aspect: number) {
+    this.shape(aspect);
+    this.step(LONG_ENOUGH);
+    this.shape(aspect);
+  }
 
   step(seconds: number) {
     const go = (from: number, to: number, k: number) => {

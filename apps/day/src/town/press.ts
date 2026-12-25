@@ -291,7 +291,7 @@ export class Press {
     const page = this.canvas.parentElement!.getBoundingClientRect();
     const shown: Print[] = [];
     for (const [id, print] of [...this.prints].sort(([, a], [, b]) => a.order - b.order)) {
-      if (print.wait > 0) {
+      if (print.wait > 0 && !this.calm) {
         print.wait -= seconds;
         continue;
       }
@@ -302,8 +302,11 @@ export class Press {
       this.drift(print, seconds, page);
       const { rect, stage } = print;
       if (!rect || rect.w < 8 || rect.h < 8) continue;
-      stage.shape(rect.w / rect.h);
-      stage.step(seconds);
+      if (this.calm) stage.settle(rect.w / rect.h);
+      else {
+        stage.shape(rect.w / rect.h);
+        stage.step(seconds);
+      }
       shown.push(print);
     }
     return shown;

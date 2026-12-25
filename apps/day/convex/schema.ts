@@ -68,6 +68,8 @@ export default defineSchema({
     wrong: maybe, shocks: v.array(v.string()),
     /** Whether the letters of a kept plan leave by themselves, through the owner's own mail. */
     byMail: v.optional(v.boolean()),
+    /** The name its owner signs the messages with. */
+    from: v.optional(v.string()),
   }).index("by_visitor", ["visitor"]).index("by_account", ["account"]),
   people: defineTable({ day, key: v.string(), name: v.string(), role, side: words("home", "work"), ink: v.number() }).index("by_day", ["day"]),
   things: defineTable({
@@ -85,6 +87,10 @@ export default defineSchema({
     state: letterState, note: maybe, at: v.number(),
     /** What a no to each thing in it means, in a sentence. */
     ifNo: v.optional(v.array(v.object({ thing: v.string(), says: v.string() }))),
+    /** The things they said no to, when that was not all of it. */
+    cant: v.optional(v.array(v.string())),
+    /** The owner has sent it on, with whatever they talk to that person. */
+    passed: v.optional(v.boolean()),
     mail: v.optional(mailState),
   }).index("by_day", ["day", "to"]),
 

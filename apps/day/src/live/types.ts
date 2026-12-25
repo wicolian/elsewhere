@@ -1,14 +1,21 @@
 import type { Change, Day } from "day-rules";
+import type { Id } from "../../convex/_generated/dataModel";
 import type { Channel } from "../../convex/photon";
 import type { Brought, Due } from "./calendar";
 
 export type Letter = {
+  /** null while it is only part of a plan */
+  id: Id<"letters"> | null;
   /** key of the person it goes to */
   to: string;
   /** it needs a yes, and is not only news */
   asks: boolean;
   text: string;
   state: "held" | "sent" | "yes" | "no";
+  /** a no to one part of it, so the rest is a yes */
+  partly: boolean;
+  /** you have sent it on yourself */
+  passed: boolean;
   /** how far your own mail got with it. null: it is yours to pass on */
   mail: "sending" | "sent" | "unsure" | "failed" | null;
   /** what they wrote back */
@@ -33,6 +40,8 @@ export type DayState = {
   unsure: string[];
   /** somebody else may look at it, with a link */
   shared: boolean;
+  /** the name your messages are signed with. null until you give one */
+  from: string | null;
 };
 
 /** What you can do with a day of your own. */
@@ -42,6 +51,10 @@ export type Owning = {
   /** a link for somebody who may look at it, or nobody any more */
   share(on: boolean): Promise<string | null>;
   forget(): Promise<void>;
+  /** the name people see on your messages */
+  sign(name: string): Promise<void>;
+  /** you have sent this message on, so now it is their turn */
+  passOn(letter: Letter): void;
   /** null when this day has nothing to do with a calendar */
   calendar: OwnCalendar | null;
   /** null when messages can't go out by mail here */
@@ -117,7 +130,6 @@ export type DayApp = {
   shock(key: string): void;
   tell(text: string): void;
   solve(): void;
-  stop(): void;
   /** make a plan the real day. Says whether it happened */
   keep(plan: string, settled?: Settled): Promise<boolean>;
   /** pull one lever, in reality or in a plan's copy. Says why not when it cannot be done */

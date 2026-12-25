@@ -36,7 +36,7 @@ export const token = action({
 export const count = internalMutation({
   args: { visitor: v.string() },
   handler: async (ctx, { visitor }) => {
-    await atMost(ctx, "voicePerVisitor", visitor, "That is a lot of speaking for one hour. Type your day instead.");
-    await atMost(ctx, "voicePerDay", undefined, "Too many people are speaking today. Type your day instead.");
+    await atMost(ctx, "voicePerVisitor", visitor, "That is a lot of speaking for one hour.", "Type your day instead.");
+    await atMost(ctx, "voicePerDay", undefined, "Too many people are speaking today.", "Type your day instead.");
   },
 });

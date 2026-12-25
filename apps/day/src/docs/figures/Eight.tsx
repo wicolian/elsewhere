@@ -9,7 +9,7 @@ export function Eight() {
       {TEMPERS.map(({ key, name, says }, i) => (
         <div key={key} style={{ "--copy": COPY_INKS[i] } as React.CSSProperties}>
           <dt>
-            <Link href={`/demo?broke=fever&open=${key}`}>{name}</Link>
+            <Link href={`/demo?broke=fever&see=${key}`}>{name}</Link>
           </dt>
           <dd>{says}</dd>
         </div>

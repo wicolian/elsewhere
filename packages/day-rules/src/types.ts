@@ -67,6 +67,8 @@ export type Thing = {
   state: "on" | "off" | "later";
   /** Why it cannot happen as it stands ("The flight is cancelled"). A problem until its time or place changes. */
   stuck: string | null;
+  /** How you get there, once your own way there is gone: "lost" (not at all yet), "taxi", or the key of whoever drives you. */
+  ride?: string;
 };
 
 /** where null: can do nothing. where set: has to be at that place, and can still do things there or online. */
@@ -98,6 +100,8 @@ export type Shock = {
   move: { thing: string; start: Minute; end: Minute }[];
   stuck: { thing: string; why: string }[];
   travel: number | null;
+  /** The stuck things that are only stuck because you can't get there. */
+  rides?: string[];
 };
 
 export type Problem = {

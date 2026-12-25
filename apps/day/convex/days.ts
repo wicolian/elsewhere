@@ -1,7 +1,7 @@
 // A day: make one, look at it, be there, give out a link, delete it.
 // Only `view` works inside a plan. The others use Convex's own builders: no plan has to remember how things were before a
 // day began, and what is deleted should not live on in the memory of one.
-import { SAMPLES } from "day-rules";
+import { choiceIn, loose, SAMPLES } from "day-rules";
 import type { Day } from "day-rules";
 import { v } from "convex/values";
 import { accountOf, checkVisitor, enter, key, newToken, refuse } from "./access";
@@ -12,7 +12,7 @@ import { query } from "./elsewhere";
 import { atMostForAll } from "./limits";
 import { load, rowsOf, save } from "./rows";
 import { NAME_CHARS } from "./sizes";
-import { contactsIn } from "./desk";
+import { contactsIn, openAsk, stopAsk } from "./desk";
 import { drop } from "./sweep";
 
 const HOUR = 3_600_000;
@@ -103,8 +103,9 @@ export const view = query({
         phone || email ? [[key, { phone, email }] as const] : [],
       ),
     );
+    const day = await load(ctx, row);
     return {
-      day: await load(ctx, row),
+      day,
       midnight: row.midnight,
       now: ctx.now(),
       owner,
@@ -117,6 +118,13 @@ export const view = query({
       /** Words of yours are being read right now, and what could not be made out of the last ones. */
       reading: words?.text != null,
       unsure: words?.unsure ?? [],
+      /** What we have to ask before the day can be right, with the answers ready to tap. Two at most. */
+      questions: (words?.questions ?? []).map(({ answers, ...one }) => ({
+        ...one,
+        answers: answers.map(({ says }) => says),
+      })),
+      /** Why no plan can save this day, and the things to choose between. Null when it is worth looking for one. */
+      choice: choiceIn(day),
       /** Whether the messages of a plan you keep leave by themselves. */
       byMail: owner && row.byMail === true,
       from: owner ? (row.from ?? null) : null,
@@ -200,6 +208,26 @@ export const sign = mutation({
     const from = name.trim();
     if (from.length > NAME_CHARS) refuse("That name is too long.");
     if (from !== (day.from ?? "")) await ctx.db.patch("days", day._id, { from: from || undefined });
+    return null;
+  },
+});
+
+/** The day can't be saved with this in it, and you have decided that you will miss it. */
+// elsewhere-ignore: the plans of the day are closed first
+export const giveUp = mutation({
+  args: { day: v.id("days"), ...key, thing: v.string() },
+  returns: v.null(),
+  handler: async (ctx, { day: id, thing, ...who }) => {
+    const { day: row } = await enter(ctx, id, who, "change");
+    const ask = await openAsk(ctx, row._id);
+    if (ask) await stopAsk(ctx, ask);
+    const before = await load(ctx, row);
+    if (!before.things.some((one) => one.key === thing && one.state === "on"))
+      refuse("That is not on your day.");
+    const things = before.things.map((one) =>
+      one.key === thing ? { ...loose(one), state: "off" as const } : one,
+    );
+    await save(ctx, row, before, { ...before, things });
     return null;
   },
 });

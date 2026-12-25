@@ -188,6 +188,7 @@ function whatIsLeft(day: Day, shock: Shock, who: Find, what: Find): Shock | null
     why: line(why, WHY_CHARS) || "It can't happen.",
   }));
   const travel = wayOf(shock.travel);
+  const rides = (shock.rides ?? []).flatMap((one) => what(one) ?? []);
   if (!blocks.length && !move.length && !stuck.length && !shock.add.length && travel === null) return null;
   return {
     says: line(shock.says, WHY_CHARS) || "My day just changed.",
@@ -196,6 +197,7 @@ function whatIsLeft(day: Day, shock: Shock, who: Find, what: Find): Shock | null
     move,
     stuck,
     travel,
+    ...(rides.length ? { rides } : {}),
   };
 }
 

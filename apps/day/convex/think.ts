@@ -39,9 +39,9 @@ export const wake = internalAction({ args: {}, handler: async () => {} });
 
 type Model = { providerId: string; modelId: string; url: string; apiKey: string };
 /** The model that is set up here, or null when it cannot be reached. */
-export async function theModel(): Promise<Model | null> {
+export async function theModel(modelId = process.env.AGENT_MODEL): Promise<Model | null> {
   // Every call of a Node action has an environment of its own. `env` from `_generated/server` is the one the file was loaded in.
-  const { AGENT_MODEL: modelId, AGENT_BASE_URL: url, AGENT_API_KEY: apiKey = "none" } = process.env;
+  const { AGENT_BASE_URL: url, AGENT_API_KEY: apiKey = "none" } = process.env;
   process.env.MASTRA_TELEMETRY_DISABLED = "1";
   if (!modelId) return null;
   if (url) return { providerId: "own", modelId, url, apiKey };

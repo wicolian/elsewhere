@@ -1,0 +1,70 @@
+import type { Day } from "../types.ts";
+import { nameThing } from "../words.ts";
+import { account } from "./account.ts";
+import type { Account } from "./account.ts";
+import type { Amiss } from "./amiss.ts";
+import { minuteIn } from "./told.ts";
+import type { Told, ToldNews, ToldThing } from "./told.ts";
+import { Words } from "./words.ts";
+
+/** A day read as well as it can be, and in `unsure` everything that was not, in sentences for whoever typed it. */
+export type Settled = Account & { unsure: string[] };
+
+const HALF_DAY = 12 * 60;
+const written = (at: number) => `${Math.floor(at / 60)}:${String(at % 60).padStart(2, "0")}`;
+
+/**
+ * The reader has had its second go. What the words still do not bear out is taken out again, and what they say and nobody
+ * understood is said out loud. Nothing goes missing in silence.
+ */
+export function settle(day: Day, text: string, told: Told, wrong: readonly Amiss[]): Settled {
+  const words = new Words(text),
+    unsure = new Set<string>();
+  const lost = (said: string) => void unsure.add(notUnderstood(said));
+  const of = (about: Amiss["about"]) =>
+    new Set(wrong.filter((one) => one.about === about).map((w) => w.wrong));
+
+  const things = told.things.flatMap((thing): ToldThing[] => {
+    const is = of(thing);
+    if (is.has("key")) return [];
+    // Not letter by letter, but these are their words. Otherwise somebody made it up.
+    if (is.has("quote") && !isSaid(words, thing.title)) return [];
+    if (is.has("time")) return [{ ...thing, start: null, end: null, by: null }];
+    return [is.has("night") ? { ...thing, start: later(thing.start), end: later(thing.end) } : thing];
+  });
+  const keys = new Set([...day.things, ...things].map(({ key }) => key));
+  const news = told.news.flatMap((one): ToldNews[] => {
+    const is = of(one);
+    const about = one.things?.filter((key) => keys.has(key)) ?? null;
+    if (is.has("half") || (is.has("key") && !about?.length) || (is.has("time") && one.what === "newTime")) {
+      lost(is.has("quote") ? one.why : one.said);
+      return [];
+    }
+    return [{ ...one, things: about, ...(is.has("time") ? { from: null, until: null } : {}) }];
+  });
+  for (const { wrong: what, about } of wrong) {
+    if (what === "unused" && typeof about === "string") lost(about);
+    if (what === "still")
+      unsure.add("I could not make out what this changes. Say who can't do what, or what has a new time.");
+  }
+
+  const all = account(day, text, { ...told, things, news });
+  // A thing without a time, and no hour left to offer for it.
+  for (const { title, start, by, end } of things) {
+    if (minuteIn(start) ?? minuteIn(by) ?? minuteIn(end) ?? null) continue;
+    if (
+      !all.questions.some(({ kind, about }) => kind === "when" && about.toLowerCase() === title.toLowerCase())
+    )
+      unsure.add(`When is ${nameThing({ title })}?`);
+  }
+  return { ...all, unsure: [...unsure] };
+}
+
+export const notUnderstood = (said: string) => `I did not understand "${said.replace(/[.!?]+$/, "")}".`;
+
+const later = (time: string | null | undefined) => {
+  const at = minuteIn(time);
+  return at === null ? null : written(at + HALF_DAY);
+};
+const isSaid = (words: Words, title: string) =>
+  title.split(/\s+/).some((word) => word.length > 3 && words.has(word));

@@ -13,6 +13,9 @@ const app = defineApp({
     WORKOS_CLIENT_ID: v.optional(v.string()),
     // The model the agents think with. Without a name they follow the rules in `day-rules` and need no model at all.
     AGENT_MODEL: v.optional(v.string()),
+    // The model that reads every day and every trouble somebody types, such as openai/gpt-6-luna. Without a name the rules read
+    // them, and the model above only helps where the rules are not sure.
+    READER_MODEL: v.optional(v.string()),
     // Any endpoint that speaks the OpenAI chat completions format. Without one the name goes to Convex's AI gateway.
     AGENT_BASE_URL: v.optional(v.string()),
     AGENT_API_KEY: v.optional(v.string()),

@@ -34,7 +34,7 @@ const PLACE_WORDS: readonly [RegExp, PlaceKind][] = [
   [/\b(?:office|work|working|focus|studio|warehouse|site)\b/, "work"],
 ];
 const wordPlace = (said: string) => PLACE_WORDS.find(([word]) => word.test(said))?.[1] ?? null;
-const WHERE: Record<PlaceKind, string> = {
+export const WHERE: Record<PlaceKind, string> = {
   home: HOME,
   online: "Online",
   work: "Office",

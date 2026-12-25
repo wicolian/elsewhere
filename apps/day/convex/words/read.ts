@@ -1,7 +1,8 @@
 // Turning words into a day. The rules read them first, and the browser has shown what they made of it. Only when they were
 // not sure of something a model reads them too. The words are deleted as soon as that is done.
 // elsewhere-ignore-file: the plans of a day are closed first, and people's words must not live on in one
-import type { Day } from "day-rules";
+import { canItMove, loose, QUESTIONS } from "day-rules";
+import type { Day, Does, Question } from "day-rules";
 import type { MutationCtx } from "../_generated/server";
 import { v } from "convex/values";
 import { enter, key, refuse } from "../access";
@@ -14,7 +15,7 @@ import { openAsk, stopAsk } from "../desk";
 import { atMostForAll, limiter, READ_MS, SPEND_PER_READING } from "../limits";
 import { wake } from "../phone/phones";
 import { byRules, hear, takeIn, together } from "./check";
-import type { Found } from "./check";
+import type { Found, Read } from "./check";
 import { load, save } from "../rows";
 import { found } from "../schema";
 import { TEXT_CHARS } from "../sizes";
@@ -55,6 +56,7 @@ export async function listen(
     await ctx.db.delete("readings", old._id);
 
   const reading = await ctx.db.insert("readings", { day: day._id, what, text, unsure: [] });
+  if (env.READER_MODEL) return await askTheReader(ctx, reading);
   const {
     found: { unsure },
   } = byRulesOf(await load(ctx, day), text);
@@ -72,6 +74,14 @@ export async function listen(
   return null;
 }
 
+/** A model reads all of it, and what the rules made of it is only what the screen shows meanwhile. */
+async function askTheReader(ctx: MutationCtx, reading: Id<"readings">): Promise<null> {
+  const { ok } = await limiter.limit(ctx, "modelSpend", { count: SPEND_PER_READING });
+  if (ok) await ctx.scheduler.runAfter(0, internal.words.careful.words, { reading });
+  await ctx.scheduler.runAfter(ok ? READ_MS : 0, internal.words.read.carefully, { reading, read: null });
+  return null;
+}
+
 const byRulesOf = (day: Day, text: string) => byRules(day, hear(day, text));
 
 /** What a model needs to know to go on from where the rules stopped. */
@@ -86,27 +96,115 @@ export const brief = internalQuery({
   },
 });
 
+/** What the careful reader gets: the words, and the day they are about. */
+export const told = internalQuery({
+  args: { reading: v.id("readings") },
+  handler: async (ctx, { reading }) => {
+    const row = await ctx.db.get("readings", reading);
+    const day = row && (await ctx.db.get("days", row.day));
+    return !day || row.text === null ? null : { what: row.what, text: row.text, day: await load(ctx, day) };
+  },
+});
+
 /** The model has read it, or has not in time. Whichever comes first counts. */
 export const done = internalMutation({
   args: { reading: v.id("readings"), more: v.union(found, v.null()) },
   handler: (ctx, { reading, more }) => finish(ctx, reading, more),
 });
 
+/** The careful reader is done. Without an answer the rules read it, and that is said: they misread more than they notice. */
+export const carefully = internalMutation({
+  args: { reading: v.id("readings"), read: v.union(found, v.null()) },
+  handler: async (ctx, { reading: id, read }) => {
+    const { reading, row } = await stillOpen(ctx, id);
+    if (!reading) return;
+    const before = await load(ctx, row);
+    if (read) await close(ctx, reading, row, before, takeIn(before, read), read.questions ?? []);
+    else {
+      const taken = takeIn(before, byRulesOf(before, reading.text).found);
+      taken.unsure.push("I could not read this as carefully as I wanted to. Check that the day is right.");
+      await close(ctx, reading, row, before, taken, []);
+    }
+  },
+});
+
 async function finish(ctx: MutationCtx, id: Id<"readings">, more: Found | null) {
-  const reading = await ctx.db.get("readings", id);
-  const row = reading && (await ctx.db.get("days", reading.day));
-  if (!row || reading.text === null) return;
+  const { reading, row } = await stillOpen(ctx, id);
+  if (!reading) return;
   const before = await load(ctx, row),
     sure = byRulesOf(before, reading.text);
-  const { day, unsure, changed } = takeIn(before, more ? together(sure, more) : sure.found);
+  await close(ctx, reading, row, before, takeIn(before, more ? together(sure, more) : sure.found), []);
+}
+
+type Open = Omit<Doc<"readings">, "text"> & { text: string };
+async function stillOpen(
+  ctx: MutationCtx,
+  id: Id<"readings">,
+): Promise<{ reading: Open; row: Doc<"days"> } | { reading: null; row: null }> {
+  const reading = await ctx.db.get("readings", id);
+  const row = reading && (await ctx.db.get("days", reading.day));
+  return row && reading.text !== null
+    ? { reading: { ...reading, text: reading.text }, row }
+    : { reading: null, row: null };
+}
+
+/** The day as it is now, the words are gone, and what is left to ask stays until somebody answers it. */
+async function close(
+  ctx: MutationCtx,
+  reading: Open,
+  row: Doc<"days">,
+  before: Day,
+  { day, unsure, changed }: Read,
+  asked: Question[],
+) {
   await save(ctx, row, before, day);
-  if (!changed && !unsure.length)
+  const canMove = canItMove(day, reading.text);
+  const questions = [...asked, ...(canMove ? [canMove] : [])].slice(0, QUESTIONS);
+  if (!changed && !unsure.length && !questions.length)
     unsure.push(
       reading.what === "day"
         ? "I could not find anything to do in that. Try something like: dentist at 11, lunch with Dad at 1."
         : "I could not make out what changed. Say who can't do what, or what has a new time.",
     );
-  if (unsure.length) await ctx.db.patch("readings", id, { text: null, unsure });
-  else await ctx.db.delete("readings", id);
+  if (unsure.length || questions.length)
+    await ctx.db.patch("readings", reading._id, { text: null, unsure, questions });
+  else await ctx.db.delete("readings", reading._id);
   await wake(ctx, row._id, "reading");
+}
+
+/** A tap on an answer. Everything it does was decided when the question was asked, so no model has to read it. */
+export const answer = mutation({
+  args: { day: v.id("days"), ...key, question: v.string(), answer: v.number() },
+  returns: v.null(),
+  handler: async (ctx, { day: id, question, answer: which, ...who }) => {
+    const { day: row } = await enter(ctx, id, who, "change");
+    const reading = await ctx.db
+      .query("readings")
+      .withIndex("by_day", (q) => q.eq("day", row._id))
+      .first();
+    const asked = reading?.questions?.find((one) => one.key === question),
+      does = asked?.answers[which]?.does;
+    if (!reading || !does) refuse("That question is answered already.");
+    if (does.shock || does.loosen !== null) {
+      const ask = await openAsk(ctx, row._id);
+      if (ask) await stopAsk(ctx, ask);
+      const before = await load(ctx, row);
+      await save(ctx, row, before, answered(before, does));
+    }
+    const questions = reading.questions!.filter((one) => one.key !== question);
+    if (questions.length || reading.unsure.length) await ctx.db.patch("readings", reading._id, { questions });
+    else await ctx.db.delete("readings", reading._id);
+    await wake(ctx, row._id, "reading");
+    return null;
+  },
+});
+
+function answered(before: Day, { shock, loosen }: Does): Day {
+  const { day } = takeIn(before, { people: [], things: [], busy: [], travel: null, shock, unsure: [] });
+  return {
+    ...day,
+    // An answer says more about what happened. It is not a second thing that went wrong.
+    wrong: before.wrong ?? (shock?.says || null),
+    things: day.things.map((one) => (one.key === loosen ? loose(one) : one)),
+  };
 }

@@ -16,6 +16,8 @@ export type Person = {
   side: "home" | "work";
   /** 0 to 7. */
   ink: number;
+  /** Said no to something today. Then a plan gives them nothing more to do: a second favour right after a no is a lot to ask. */
+  saidNo?: true;
 };
 
 /**

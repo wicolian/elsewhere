@@ -47,7 +47,7 @@ const inShort = (all: Measure) =>
  * only says what the copy comes to now.
  */
 export const byCrew = internalMutation({
-  args: { day: v.id("days"), pulls: v.array(pulled), strict: v.boolean(), not: v.array(v.object({ who: v.string(), titles: v.array(v.string()) })) },
+  args: { day: v.id("days"), pulls: v.array(pulled), strict: v.boolean(), not: v.array(v.object({ who: v.string(), titles: v.union(v.array(v.string()), v.null()) })) },
   returns: v.object({ told: v.array(v.object({ says: v.string(), done: v.boolean() })), outcome: v.union(outcome, v.null()) }),
   handler: async (ctx, { day, pulls, strict, not }) => {
     if (!ctx.world) throw new Error("An agent only works in a copy");
@@ -58,7 +58,7 @@ export const byCrew = internalMutation({
     for (const { name, args } of pulls) {
       try {
         const title = after.things.find((one) => one.key === args.thing)?.title;
-        if (title && not.some(({ who, titles }) => who === args.to && titles.includes(title))) throw new LeverError("They can't take this one. Ask somebody else.");
+        if (title && not.some(({ who, titles }) => who === args.to && (titles?.includes(title) ?? true))) throw new LeverError("They can't take this one. Ask somebody else.");
         const done = pullOn(after, name, args);
         after = done.day;
         told.push({ says: done.says, done: true });

@@ -330,8 +330,8 @@ The browser shows the same day while you type through `hear`, `byRules` and `tak
 the times they had to guess, and it cannot change what they were sure of. The words are deleted as soon as they are read.
 
 People you keep: a phone number and an email address go to the owner's own page only, never into a plan, to a guest or to a
-model. Whoever said no to a thing is not asked for the same thing again: the rules plan around it, and a model's lever is
-refused without saying why.
+model. Whoever says no is asked to take over nothing else that day, and with an account they are not asked for that same
+thing on another day either: the rules plan around it, and a model's lever is refused without saying why.
 
 How a plan is made: the agent reads the day and its problems, pulls levers in its world, and is told what the checker says.
 At most 4 rounds. If a problem is left, the rule planner finishes the job inside the same world and `fixedByRules` is true.

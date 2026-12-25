@@ -102,7 +102,7 @@ function* ways(day: Day, given: Thing, ends: Minute[]): Generator<Outcome> {
   if (spare.length) places.push(...places.map((at) => ({ ...at, with: at.with.filter((p) => !spare.includes(p)) })));
 
   for (const at of places) {
-    for (const who of [thing.doer, ...adults(day, thing)]) {
+    for (const who of [thing.doer, ...helpers(day, thing)]) {
       const given = who === null || who === thing.doer ? at : giveTo(at, who);
       yield [given];
       if (freedom !== 1) continue;
@@ -117,6 +117,8 @@ function* ways(day: Day, given: Thing, ends: Minute[]): Generator<Outcome> {
 }
 /** Everybody who could do it instead of whoever has it. */
 const adults = (day: Day, thing: Thing): string[] => day.people.filter((p) => p.key !== thing.doer && canTake(day, thing, p.key)).map((p) => p.key);
+/** Everybody of those who can still be asked today. */
+const helpers = (day: Day, thing: Thing): string[] => adults(day, thing).filter((key) => !day.people.find((p) => p.key === key)?.saidNo);
 const lengths = (day: Day, t: Thing) => (!canShorten(day, t) || t.end - t.start <= SHORTEST ? [t.end - t.start] : [t.end - t.start, SHORTEST]);
 
 /** If a thing fits anywhere, it also fits right at the start of a gap: now, or when something else ends. */
@@ -132,7 +134,7 @@ function starts(day: Day, thing: Thing, others: Minute[]): Minute[] {
 
 /** Adults take turns until the thing is over. A turn that led nowhere is not tried twice. */
 function* relays(day: Day, thing: Thing): Generator<Outcome> {
-  const team = [...(thing.doer === null ? [] : [thing.doer]), ...adults(day, thing)].map((who) => {
+  const team = [...(thing.doer === null ? [] : [thing.doer]), ...helpers(day, thing)].map((who) => {
     const theirs = who === thing.doer ? thing : giveTo(thing, who);
     return { theirs, spans: busy(day, who, theirs) };
   });

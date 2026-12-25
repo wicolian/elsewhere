@@ -1,0 +1,8 @@
+node_modules
+dist
+.convex
+.env.local
+.env*.local
+*.log
+.DS_Store
+shots

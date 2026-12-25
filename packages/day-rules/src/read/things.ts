@@ -14,8 +14,8 @@ const TRAILING = /[\s,:.\-(]+(?:today|tomorrow|tonight|this (?:morning|afternoon
 const HESITATION = /(?:^|\s)(?:um+|uh+|erm*|like,)(?=\s|$)/gi;
 const RELATION = /\b(?:my|our) (?=(?:mum|mom|mummy|mommy|dad|daddy|grandma|granny|gran|nan|nana|grandpa|grandad)\b)/gi;
 
-const BASE: Record<string, string> = { picks: "pick", picking: "pick", takes: "take", taking: "take", drops: "drop", dropping: "drop", collects: "collect", collecting: "collect", fetches: "fetch", fetching: "fetch", gets: "get", getting: "get", brings: "bring", bringing: "bring", walks: "walk", walking: "walk" };
-const SOMEBODY_DOES = new RegExp(`^(?<who>(?:my |our |the )?[a-zà-ÿ][a-zà-ÿ'-]*)(?:'s| is| will| can)? (?<verb>${Object.keys(BASE).join("|")}|pick|take|drop|collect|fetch|get|bring|walk)(?<rest> .+)$`, "i");
+const BASE: Record<string, string> = { picks: "pick", picking: "pick", takes: "take", taking: "take", drops: "drop", dropping: "drop", collects: "collect", collecting: "collect", fetches: "fetch", fetching: "fetch", gets: "get", getting: "get", brings: "bring", bringing: "bring", walks: "walk", walking: "walk", "looks after": "look after", "looking after": "look after", babysits: "babysit", babysitting: "babysit" };
+const SOMEBODY_DOES = new RegExp(`^(?<who>(?:my |our |the )?[a-zà-ÿ][a-zà-ÿ'-]*)(?:'s| is| will| can)? (?<verb>${Object.keys(BASE).join("|")}|pick|take|drop|collect|fetch|get|bring|walk|look after|babysit)(?<rest> .+)$`, "i");
 /** "Mum is coming for dinner" is dinner with Mum, at home. */
 const COMING = /^(?<who>(?:my |our )?[\p{L}'-]+)(?: is|'s| are|'re)? (?:coming|comes|visiting|joining)(?: over| round)?(?: for (?<what>.+))?$/iu;
 const TO_PLACE = /^(?<who>.+?) to (?:the )?(?<place>school|nursery|daycare|kindergarten|preschool|swimming|football|ballet|dance|training|practice)\b/i;

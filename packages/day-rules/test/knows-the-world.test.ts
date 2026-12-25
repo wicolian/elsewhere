@@ -72,3 +72,14 @@ it("when one thing can't be saved, the rest of the day still is", () => {
   expect(problems(day).length).toBeGreaterThan(2);
   for (const { key } of TEMPERS) expect(problems(plan(day, key).day, day).flatMap((p) => p.things), key).toEqual([thing(day, "pick up").key]);
 });
+
+it("when the flight moves to the morning, you pack before it and not in Rome", () => {
+  const day = typed("groceries at 9, pack at 1, flight to Rome at 3pm. The flight moved to 11am.", 420);
+  expect(problems(day).map((p) => p.says)).toContain("The flight to Rome is before that, so packing can't happen as planned.");
+  expect(refusal(day, "move", { thing: thing(day, "pack").key, start: 18 * 60 })).toMatch(/^Packing comes before the flight to Rome/);
+  for (const { key } of TEMPERS) {
+    const after = plan(day, key).day;
+    expect(problems(after, day), key).toEqual([]);
+    expect(thing(after, "pack").end, key).toBeLessThanOrEqual(11 * 60);
+  }
+});

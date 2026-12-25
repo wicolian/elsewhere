@@ -22,7 +22,7 @@ const NAME = "[A-Za-zÀ-ÖØ-öø-ÿ][A-Za-zÀ-ÖØ-öø-ÿ'-]*";
 const WITH = new RegExp(`\\b(?:with|w/|and|for)\\s+((?:(?:my|our|the|old|new)\\s+)*${NAME})`, "gi");
 /** Whoever a verb is about: "pick up Leo", "meeting Lena", "call mum". */
 export const FETCH = "pick(?:s|ing)? up|pick(?:s|ing)?|collect(?:s|ing)?|fetch(?:es|ing)?|drop(?:s|ping)?(?: off)?|get(?:s|ting)?|bring(?:s|ing)?|tak(?:es?|ing)|walk(?:s|ing)?";
-const VERB = new RegExp(`\\b(?:${FETCH}|meet(?:ing)?|interview(?:ing)?|call|ring|phone|facetime|see|visit)\\s+((?:(?:my|our|the)\\s+)*${NAME})`, "gi");
+const VERB = new RegExp(`\\b(?:${FETCH}|look(?:s|ing)? after|babysit(?:s|ting)?|meet(?:ing)?|interview(?:ing)?|call|ring|phone|facetime|see|visit)\\s+((?:(?:my|our|the)\\s+)*${NAME})`, "gi");
 const OWNER = new RegExp(`(?<!at )\\b(${NAME})'s?\\s+(?!evening|meeting|play)`, "g");
 const BRACKETS = new RegExp(`\\((${NAME})\\)`, "g");
 
@@ -74,7 +74,7 @@ export class People {
       // "And" only goes on with a list of names. "Lunch and Berlin" is not one.
       if (spot.and && !open) continue;
       // Ballet, swimming and homework with a name in front are a child's. "Ella's party" can be anybody's.
-      const isChild = spot.owner && /^\S+ (?:ballet|swimming|football|soccer|gymnastics|judo|karate|dance|piano|violin|homework|nap|bath|bedtime|school|nursery|playdate|sports day|recital|parents'? evening)\b/i.test(said.slice(spot.at));
+      const isChild = /^(?:look|babysit)/i.test(said.slice(spot.at)) || (spot.owner && /^\S+ (?:ballet|swimming|football|soccer|gymnastics|judo|karate|dance|piano|violin|homework|nap|bath|bedtime|school|nursery|playdate|sports day|recital|parents'? evening)\b/i.test(said.slice(spot.at)));
       const person = this.find(spot.name, { side, child: isChild });
       if (person && person.role !== "you") found.add(person);
       open = person !== null;

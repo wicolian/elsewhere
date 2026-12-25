@@ -1,8 +1,9 @@
 import { isNamedIn } from "./fixed.ts";
+import { comesFirst } from "./levers.ts";
 import { nightEnds, nowIn } from "./now.ts";
 import { HOME } from "./types.ts";
 import type { Day, Shock, Thing } from "./types.ts";
-import { childIn, isLift } from "./words.ts";
+import { childIn, isLift, nameThing, upper } from "./words.ts";
 
 /**
  * Fold a shock into the day. A shock told late starts late: nothing it brings begins in the past, or in the night before the day.
@@ -17,7 +18,7 @@ export function applyShock(day: Day, shock: Shock): Day {
 
   const moves = new Map(shock.move.map((m) => [m.thing, shift(m)]));
   const stuck = new Map(shock.stuck.map((s) => [s.thing, s.why]));
-  return {
+  const after: Day = {
     ...day,
     travel: shock.travel ?? day.travel,
     wrong: shock.says,
@@ -31,6 +32,14 @@ export function applyShock(day: Day, shock: Shock): Day {
       ...shock.add.map(shift),
     ].map((t) => (moves.has(t.key) ? t : withoutThem(day, shock, atHomeInstead(day, shock, t)))),
   };
+  return { ...after, things: after.things.map((t) => tooLate(after, moves, t)) };
+}
+
+/** The flight moved to an earlier time, and the packing is after it now. */
+function tooLate(after: Day, moves: ReadonlyMap<string, unknown>, thing: Thing): Thing {
+  if (thing.state !== "on" || thing.stuck !== null || thing.end <= after.minute) return thing;
+  const next = comesFirst(after, thing, thing.start);
+  return next && moves.has(next.key) ? { ...thing, stuck: `${upper(nameThing(next))} is before that.` } : thing;
 }
 
 /** A child who is ill at home is not at school, so nobody brings or fetches them. */

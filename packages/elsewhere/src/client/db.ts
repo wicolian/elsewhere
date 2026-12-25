@@ -35,7 +35,7 @@ export function dbOf(timeline: Timeline, raw: GenericDatabaseReader<GenericDataM
     get: withTable((table, id) => timeline.get(table, id), 2),
     query: (table: string) => {
       if (!schema.tables[table]) throw new ElsewhereError("UNKNOWN_TABLE", `The schema has no table "${table}".`);
-      return new WorldQuery({ db: raw, schema, table, changed: () => timeline.changed(table) });
+      return new WorldQuery({ db: raw, schema, table, changed: (place) => timeline.changed(table, place) });
     },
     ...writes,
   };

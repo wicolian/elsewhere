@@ -32,8 +32,13 @@ const counts = { epoch: v.number(), open: v.number() };
  * Where a world leaves the scope it was opened from, where that one left the next, and so on up to reality. A world
  * sees each of those scopes as it was when that epoch began. Each world keeps its own list, so refreshing one never
  * moves the ground under the worlds opened from it.
+ *
+ * `filedBy` is for the last one, reality: the fields its history is filed by since then, as "table.field".
  */
-export const forks = v.array(v.object({ scope, epoch: v.number() }));
+export const forks = v.array(v.object({ scope, epoch: v.number(), filedBy: v.optional(v.array(v.string())) }));
+
+/** One place in a table: all rows with this value in this field. A row without the field has no value. */
+export const place = { field: v.string(), value: v.optional(v.any()) };
 
 export default defineSchema({
   /** One row: the counts of reality. Real mutations only read it, so they never conflict with each other over it. */
@@ -60,6 +65,9 @@ export default defineSchema({
   /**
    * Copy on write. The first time a row changes in an epoch, what it was before is kept here.
    * `before: null` means there was no row. No `before` at all means this world had not touched the row.
+   *
+   * Everybody writes to reality, so its history is filed by place, once for each place the row was in or came to. A world
+   * that reads one place then looks at nothing else, and what happens elsewhere in the table does not concern it.
    */
   history: defineTable({
     scope,
@@ -67,9 +75,12 @@ export default defineSchema({
     docId: v.string(),
     epoch: v.number(),
     before: v.optional(v.any()),
+    field: v.optional(place.field),
+    value: place.value,
   })
     .index("by_doc", ["scope", "docId", "epoch"])
     .index("by_table", ["scope", "table", "epoch"])
+    .index("by_place", ["scope", "table", "field", "value", "epoch"])
     .index("by_epoch", ["scope", "epoch"]),
 
   /** What a world changed. `doc: null` means removed here, `base: null` means added here. */

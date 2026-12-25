@@ -24,12 +24,19 @@ const shown = ({ _id: id, name, kind, parent, state, openedAt, asOf, ttl, clock,
 });
 
 /** Leave from a scope as it is now. That starts a new epoch there. No row is copied. */
-async function leave(ctx: MutationCtx, parent: Doc<"worlds"> | null, opened: 0 | 1): Promise<Infer<typeof forks>> {
+async function leave(
+  ctx: MutationCtx,
+  parent: Doc<"worlds"> | null,
+  opened: 0 | 1,
+  filedBy: string[],
+): Promise<Infer<typeof forks>> {
   const from = parent ?? (await ctx.db.query("reality").first());
   const counts = { epoch: (from?.epoch ?? 0) + 1, open: (from?.open ?? 0) + opened };
   if (from) await ctx.db.patch(from._id, counts);
   else await ctx.db.insert("reality", counts);
-  return [{ scope: parent?._id ?? "reality", epoch: counts.epoch }, ...(parent?.forks ?? [])];
+  return parent ?
+      [{ scope: parent._id, epoch: counts.epoch }, ...parent.forks]
+    : [{ scope: "reality", epoch: counts.epoch, filedBy }];
 }
 
 export const open = mutation({
@@ -40,16 +47,17 @@ export const open = mutation({
     meta: v.any(),
     clock: v.optional(v.number()),
     ttl: v.number(),
+    filedBy: v.array(v.string()),
   },
   returns: v.id("worlds"),
-  handler: async (ctx, { name, kind, from, meta, clock, ttl }) => {
+  handler: async (ctx, { name, kind, from, meta, clock, ttl, filedBy }) => {
     const parent = from && (await openWorld(ctx, from));
     const now = Date.now();
     const id = await ctx.db.insert("worlds", {
       name, kind, meta, ttl,
       state: "open",
       parent: from,
-      forks: await leave(ctx, parent, 1),
+      forks: await leave(ctx, parent, 1, filedBy),
       openedAt: now,
       asOf: now,
       clock: clock ?? parent?.clock ?? now,
@@ -64,12 +72,12 @@ export const open = mutation({
 
 /** Leave again, from the same scope as it is now. The caller has already carried this world's own rows along. */
 export const refresh = mutation({
-  args: { id: v.id("worlds") },
+  args: { id: v.id("worlds"), filedBy: v.array(v.string()) },
   returns: v.null(),
-  handler: async (ctx, { id }) => {
+  handler: async (ctx, { id, filedBy }) => {
     const world = await openWorld(ctx, id);
     const parent = world.parent && (await openWorld(ctx, world.parent));
-    await ctx.db.patch("worlds", id, { forks: await leave(ctx, parent, 0), asOf: Date.now() });
+    await ctx.db.patch("worlds", id, { forks: await leave(ctx, parent, 0, filedBy), asOf: Date.now() });
     if (parent) await inheritJobs(ctx, parent._id, id);
     await ctx.scheduler.runAfter(0, internal.sweep.run, { scope: parent?._id ?? "reality" });
     return null;

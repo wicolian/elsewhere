@@ -2,6 +2,7 @@ import type { GenericDatabaseReader, GenericDataModel, PaginationOptions, Pagina
 import { compareValues, convexToJson, jsonToConvex, type JSONValue, type Value } from "convex/values";
 import { ElsewhereError } from "../errors.js";
 import { toRowTest, type FilterPredicate, type RowTest } from "./filter.js";
+import type { Place } from "./places.js";
 import { copy, fieldAt, indexFields, type AnySchema, type Row } from "./values.js";
 
 type Order = "asc" | "desc";
@@ -33,8 +34,11 @@ export type Source = {
   db: GenericDatabaseReader<GenericDataModel>;
   schema: AnySchema;
   table: string;
-  /** The rows this world sees differently from reality. `null` is a row that is not there. */
-  changed: () => Promise<ReadonlyMap<string, Row | null>>;
+  /**
+   * The rows this world sees differently from reality. `null` is a row that is not there. With a place, those that are
+   * in that place here or in reality. A row that is in neither may come along, in any shape: it is out of range anyway.
+   */
+  changed: (place?: Place) => Promise<ReadonlyMap<string, Row | null>>;
 };
 
 type Plan = { index: string; bounds: Bound[]; order: Order; tests: RowTest[] };
@@ -145,8 +149,7 @@ export class WorldQuery implements AsyncIterable<Row> {
   /** Every row in range, in order, before filters. */
   async *#rows(after?: Position): AsyncGenerator<Row> {
     const { index, bounds, order } = this.plan;
-    // A copy, so writes made while someone walks this query do not move rows under their feet.
-    const changed = new Map(await this.source.changed());
+    const changed = await this.source.changed(this.#place);
     const isNext = (row: Row) => !after || this.#compare(this.#position(row), after) > 0;
 
     const ours = [...changed.values()]
@@ -191,6 +194,11 @@ export class WorldQuery implements AsyncIterable<Row> {
     return ranges.length > 0 ? ranges : [bounds];
   }
 
+  /** `eq` on the first field of an index of the app stays in one place. Anything else can reach the whole table. */
+  get #place(): Place | undefined {
+    const first = this.plan.bounds[0];
+    return first?.op === "eq" && !first.field.startsWith("_") ? first : undefined;
+  }
   #fieldsMemo?: string[];
   get #fields() {
     return (this.#fieldsMemo ??= indexFields(this.source.schema, this.source.table, this.plan.index));

@@ -1,9 +1,13 @@
+import { convexToJson, type Value } from "convex/values";
+import type { Place } from "./places.js";
 import { chunks, type Env, type RawCtx, type Timeline } from "./timeline.js";
 import { copy, fieldsOf, type Fields, type Row } from "./values.js";
 
 /** A world: the real tables, seen through everything that is different here. */
 export class World implements Timeline {
-  #tables = new Map<string, Promise<Map<string, Row | null>>>();
+  /** What the component said. */
+  #asked = new Map<string, Promise<Map<string, Row | null>>>();
+  /** What this function wrote since. */
   #dirty = new Map<string, { table: string; id: string; doc: Row | null; base: Row | null }>();
   #line: Promise<unknown> = Promise.resolve();
 
@@ -20,28 +24,36 @@ export class World implements Timeline {
     return turn;
   }
 
-  /** The rows of a table that differ from reality. One component call per table, then remembered. */
-  changed(table: string) {
-    return this.#inOrder(() => this.#changed(table));
+  /** The rows of a table that differ from reality, or those that matter to one place. A new map every time. */
+  changed(table: string, place?: Place) {
+    return this.#inOrder(async () => {
+      const rows = new Map(await this.#ask(table, place && { field: place.field, value: place.value }));
+      for (const [id, row] of this.#dirty) if (row.table === table) rows.set(id, row.doc);
+      return rows;
+    });
   }
-  #changed(table: string) {
-    let rows = this.#tables.get(table);
+
+  /** One component call for each question, then remembered. */
+  #ask(table: string, only?: { id: string } | Place) {
+    const question = JSON.stringify([table, only && convexToJson(only as Value)]);
+    let rows = this.#asked.get(question);
     if (!rows) {
       rows = this.raw
-        .runQuery(this.env.component.rows.changes, { world: this.id, table })
+        .runQuery(this.env.component.rows.changes, { world: this.id, table, only })
         .then((found) => new Map(found.map(({ id, doc }) => [id, doc as Row | null])));
-      this.#tables.set(table, rows);
+      this.#asked.set(question, rows);
     }
     return rows;
   }
 
   async #see(table: string, id: string) {
-    const changed = await this.#changed(table);
+    const mine = this.#dirty.get(id);
+    if (mine) return mine.doc;
+    const changed = await this.#ask(table, { id });
     return changed.has(id) ? changed.get(id)! : ((await this.raw.db.get(table, id as never)) as Row | null);
   }
 
-  async #put(table: string, id: string, base: Row | null, doc: Row | null) {
-    (await this.#changed(table)).set(id, doc);
+  #put(table: string, id: string, base: Row | null, doc: Row | null) {
     const first = this.#dirty.get(id);
     this.#dirty.set(id, { table, id, base: first ? first.base : base, doc });
     return id;
@@ -63,7 +75,7 @@ export class World implements Timeline {
     if (!row) throw new Error(`Update on nonexistent document ID ${id}`);
     const { _id, _creationTime } = row;
     const checked = await this.#rehearse(table, next(row));
-    await this.#put(table, id, row, { ...checked, _id, _creationTime });
+    this.#put(table, id, row, { ...checked, _id, _creationTime });
   }
 
   get(table: string, id: string) {
@@ -72,7 +84,7 @@ export class World implements Timeline {
   insert(table: string, fields: Fields) {
     return this.#inOrder(async () => {
       const row = await this.#rehearse(table, fields);
-      return await this.#put(table, row._id, null, row);
+      return this.#put(table, row._id, null, row);
     });
   }
   patch(table: string, id: string, fields: Fields) {
@@ -85,24 +97,25 @@ export class World implements Timeline {
     return this.#inOrder(async () => {
       const row = await this.#see(table, id);
       if (!row) throw new Error(`Delete on nonexistent document ID ${id}`);
-      await this.#put(table, id, row, null);
+      this.#put(table, id, row, null);
     });
   }
   /** The row keeps its id: both worlds got it from the same real table. */
   adopt(table: string, row: Row) {
-    return this.#inOrder(() => this.#put(table, row._id, null, row));
+    return this.#inOrder(async () => this.#put(table, row._id, null, row));
   }
 
-  async flush() {
-    await this.#line;
-    const rows = [...this.#dirty.values()];
-    this.#dirty.clear();
-    for (const some of chunks(rows)) {
-      await this.raw.runMutation(this.env.component.rows.write, { world: this.id, rows: some });
-    }
+  flush() {
+    return this.#inOrder(async () => {
+      for (const rows of chunks([...this.#dirty.values()])) {
+        await this.raw.runMutation(this.env.component.rows.write, { world: this.id, rows });
+      }
+      this.#dirty.clear();
+      this.forget();
+    });
   }
   forget() {
-    this.#tables.clear();
+    this.#asked.clear();
   }
 }
 

@@ -4,6 +4,7 @@ import { ElsewhereError } from "../errors.js";
 import { advance } from "./advance.js";
 import { diff } from "./diff.js";
 import { merge, preview } from "./merge.js";
+import { filedBy } from "./places.js";
 import { refresh } from "./refresh.js";
 import { sessionOf } from "./session.js";
 import type { Env } from "./timeline.js";
@@ -36,7 +37,10 @@ export function createWorlds<DataModel extends GenericDataModel>(env: Env) {
       },
     ): Promise<WorldId> {
       const { raw, world } = await sessionOf(ctx);
-      return await raw.runMutation(component.worlds.open, { name, kind, from: from ?? world?.id ?? null, meta, clock, ttl });
+      const parent = from ?? world?.id ?? null;
+      return await raw.runMutation(component.worlds.open, {
+        name, kind, from: parent, meta, clock, ttl, filedBy: filedBy(env.schema),
+      });
     },
 
     async get(ctx: CanRead, id: WorldId): Promise<WorldInfo | null> {

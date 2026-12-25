@@ -125,18 +125,21 @@ function DayList() {
   if (!days) return null;
   return (
     <section className="days" aria-label="Your days">
-      {days.length === 0 && <p>No days yet. The first one takes a sentence or two.</p>}
-      <ol>
-        {days.map(({ day, midnight, says }) => (
-          <li key={day}>
-            <Link href={`/day/${day}`}>
-              <b>{dateOf(midnight)}</b> <span>{says}</span>
-            </Link>
-          </li>
-        ))}
-      </ol>
+      {days.length === 0 ? (
+        <p>No days yet. The first one takes a sentence or two.</p>
+      ) : (
+        <ol>
+          {days.map(({ day, midnight, says }) => (
+            <li key={day}>
+              <Link href={`/day/${day}`}>
+                <b>{dateOf(midnight)}</b> <span>{says}</span>
+              </Link>
+            </li>
+          ))}
+        </ol>
+      )}
       <Link href="/new" className="go">
-        {days.length ? "Say another day" : "Say your day"}
+        {days.length ? "Plan another day" : "Say your day"}
       </Link>
     </section>
   );

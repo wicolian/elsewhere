@@ -37,6 +37,8 @@ export function New() {
   const [picked, setPicked] = useState<number | null>(null);
   const [building, setBuilding] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  /** They pressed the button, and there was no day in the words yet. */
+  const [early, setEarly] = useState(false);
   const box = useRef<HTMLTextAreaElement>(null);
 
   const later = picked ?? dayIn(text) ?? (new Date().getHours() >= EVENING ? 1 : 0);
@@ -47,8 +49,13 @@ export function New() {
   const start = useMutation(api.days.start);
   const tell = useMutation(api.read.day);
   const forget = useMutation(api.days.forget);
+  const helped = useQuery(api.read.helped);
   const build = async () => {
     if (building || !text.trim()) return;
+    if (!day.things.length && helped === false) {
+      setEarly(true);
+      return box.current?.focus();
+    }
     stop();
     setBuilding(true);
     const who = { visitor: visitor() };
@@ -99,6 +106,12 @@ export function New() {
           }}
         >
           <Words {...{ text, marks, write, box }} done={() => void build()}>
+            {early && !day.things.length && (
+              <p>
+                There is no day in that yet. Say what is on and when, like "stand-up at 9, lunch with Sam at
+                1".
+              </p>
+            )}
             {calm.notes.slice(0, NOTES).map(({ says, guess }) => (
               <p key={says} className={guess ? "guess" : ""}>
                 {says}

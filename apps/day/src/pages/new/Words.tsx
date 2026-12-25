@@ -5,6 +5,7 @@ export type Mark = { from: number; to: number; is: "thing" | "wrong" | "unsure" 
 
 type Props = {
   text: string;
+  disabled?: boolean;
   marks: Mark[];
   write(text: string): void;
   /** Ctrl or Cmd with Enter, as in every other box you write in */
@@ -18,11 +19,11 @@ type Props = {
  * A text box that underlines what it understood. A browser can't style a part of a text box, so the marks are in a copy
  * of the text that lies under it with the same letters in the same places. The copy also makes the box as tall as it is.
  */
-export function Words({ text, marks, write, done, box, children }: Props) {
+export function Words({ text, marks, write, done, box, disabled, children }: Props) {
   const about = useId();
   return (
     <>
-      <div className="said">
+      <div className="dictation">
         <p className="marks" aria-hidden="true">
           {pieces(text, marks).map(({ from, words, is }) =>
             is ? (
@@ -37,6 +38,7 @@ export function Words({ text, marks, write, done, box, children }: Props) {
         </p>
         <textarea
           ref={box}
+          disabled={disabled}
           value={text}
           maxLength={1200}
           autoFocus
@@ -45,10 +47,15 @@ export function Words({ text, marks, write, done, box, children }: Props) {
           aria-describedby={about}
           placeholder="9 standup, 11 dentist, lunch with Sam at 1, pick up Leo from school at 3"
           onChange={(event) => write(event.target.value)}
-          onKeyDown={(event) => event.key === "Enter" && (event.metaKey || event.ctrlKey) && done()}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && (event.metaKey || event.ctrlKey) && !event.nativeEvent.isComposing) {
+              event.preventDefault();
+              done();
+            }
+          }}
         />
       </div>
-      <div id={about} className="heard" aria-live="polite">
+      <div id={about} className="unclear" aria-live="polite">
         {children}
       </div>
     </>

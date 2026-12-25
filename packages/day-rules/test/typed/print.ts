@@ -1,16 +1,16 @@
-// Every day next to what became of it, to read as the person who typed it: node test/typed/print.ts [words of "who", or: bad, unseen]
+// Every day next to what became of it, to read as the person who typed it: node test/typed/print.ts [words of "who", or: bad, unseen, again]
 import { nameOf, problems } from "../../src/index.ts";
 import { DAYS, HELP, MORE, NEWS } from "./days.ts";
-import { UNSEEN } from "./unseen.ts";
+import { UNSEEN, UNSEEN_AGAIN } from "./unseen.ts";
 import { broken, score, troubleOf } from "./score.ts";
 
 const time = (m: number) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`;
 const about = process.argv[2];
 const count = { right: 0, asked: 0, wrong: 0 };
-for (const typed of (about === "unseen" ? UNSEEN : [...DAYS, ...MORE, ...HELP, ...NEWS])) {
+for (const typed of (about === "unseen" ? UNSEEN : about === "again" ? UNSEEN_AGAIN : [...DAYS, ...MORE, ...HELP, ...NEWS])) {
   const { verdict, misses, reading } = score(typed), { day, shock, unsure } = reading;
   count[verdict]++;
-  if (about && about !== "unseen" && !(about === "bad" ? verdict !== "right" : typed.who.includes(about))) continue;
+  if (about && about !== "unseen" && about !== "again" && !(about === "bad" ? verdict !== "right" : typed.who.includes(about))) continue;
   console.log(`\n${verdict.toUpperCase()}  ${typed.who}\n  "${typed.text.replace(/\n/g, " / ")}"`);
   for (const t of [...day.things].sort((a, b) => a.start - b.start))
     console.log(`    ${time(t.start)}-${time(t.end)}  ${t.title}  [${t.where}${t.with.length ? `, with ${t.with.map((p) => nameOf(day, p)).join(", ")}` : ""}${t.doer === "you" ? "" : `, by ${nameOf(day, t.doer)}`}${t.light ? ", light" : ""}]`);

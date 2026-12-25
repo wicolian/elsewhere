@@ -15,14 +15,14 @@ import { orSigned, sign } from "../signed.js";
 import type { ActionCtx, Builder, MutationCtx, QueryCtx } from "./builders.js";
 import { runIn } from "./ctx.js";
 import { mustBeOpen, type AnyCtx } from "./session.js";
-import type { Env, Labels } from "./timeline.js";
+import type { Allow, Env, Labels } from "./timeline.js";
 import type { WorldInfo } from "./types.js";
 import { declaresWorld, withWorld, type ArgsValidator, type WorldArgument } from "./world-argument.js";
 import { createWorlds } from "./worlds.js";
 
 export { ElsewhereError, type ElsewhereCode } from "../errors.js";
 export type { ActionCtx, MutationCtx, QueryCtx } from "./builders.js";
-export type { Labels } from "./timeline.js";
+export type { Allow, Labels } from "./timeline.js";
 export type {
   Change,
   Choice,
@@ -41,19 +41,20 @@ export type {
  * Convex's own function builders, for an app that can be copied. Use them in place of `./_generated/server`. Without a
  * `world` argument their functions behave exactly as before.
  *
- * `labels` names scheduled jobs for people, by function: `{ "ai:chat": (args) => "Ask the AI to answer" }`.
+ * `labels` names scheduled jobs for people, by function: `{ "ai:chat": (args) => "Ask the AI to answer" }`. `allow` lets
+ * a world do what it refuses otherwise.
  */
 export function createElsewhere<Schema extends SchemaDefinition<GenericSchema, boolean>>(
   component: ComponentApi,
   schema: Schema,
-  { labels = {} }: { labels?: Labels } = {},
+  { labels = {}, allow = {} }: { labels?: Labels; allow?: Allow } = {},
 ) {
   type DataModel = DataModelFromSchemaDefinition<Schema>;
   type Query<V extends "public" | "internal"> = Builder<"query", QueryCtx<DataModel>, V>;
   type Mutation<V extends "public" | "internal"> = Builder<"mutation", MutationCtx<DataModel>, V>;
   type Action<V extends "public" | "internal"> = Builder<"action", ActionCtx<DataModel>, V>;
 
-  const env: Env = { component, schema, labels };
+  const env: Env = { component, schema, labels, allow };
 
   const wrap =
     (kind: "query" | "mutation" | "action", build: (definition: any) => unknown) =>

@@ -5,9 +5,10 @@ import {
   type FunctionReference,
 } from "convex/server";
 import type { Value } from "convex/values";
-import { notHere, refuse } from "../errors.js";
+import { notHere } from "../errors.js";
 import { callIn, unaware } from "../signed.js";
 import { dbOf } from "./db.js";
+import { storageOf } from "./files.js";
 import { Reality } from "./reality.js";
 import { SESSION, settle, type AnyCtx, type Session } from "./session.js";
 import type { Env, Timeline } from "./timeline.js";
@@ -42,7 +43,7 @@ export async function runIn<T>(
   const ctx = {
     ...raw,
     ...(world ? inWorld(raw, env, world, timeline, leaks) : inReality(raw, timeline)),
-    ...(timeline && { db: dbOf(timeline, raw.db, env.schema) }),
+    ...(timeline && { db: dbOf(timeline, raw, env) }),
     ...(kind !== "action" && { real: readsOf(raw.db as object as Args) }),
     [SESSION]: { raw, timeline, world } satisfies Session,
   };
@@ -68,15 +69,10 @@ function inReality(raw: AnyCtx, timeline: Timeline | null) {
 
 type Effect = { label: string; payload: Args; run: AnyFunction };
 
-function inWorld(
-  raw: AnyCtx,
-  { component, labels }: Env,
-  world: WorldInfo,
-  timeline: Timeline | null,
-  leaks: Error[],
-) {
+function inWorld(raw: AnyCtx, env: Env, world: WorldInfo, timeline: Timeline | null, leaks: Error[]) {
+  const { component, labels } = env;
   const hold = async (
-    what: { kind: string; label: string; ticket?: string; state?: "due"; at?: number },
+    what: { kind: string; label: string; ticket?: string; name?: string; state?: "due"; at?: number },
     run: AnyFunction,
     payload: Args = {},
   ) => {
@@ -107,7 +103,9 @@ function inWorld(
     const state = isComponent(run) ? {} : ({ state: "due" } as const);
     const name = nameOf(run);
     const label = labels[name]?.((payload ?? {}) as Record<string, Value>) ?? `Run ${name}`;
-    await hold({ kind: "job", label, ticket, at: Number(time), ...state }, run, payload);
+    // The list of jobs would call it by the name of the function that does nothing.
+    const alias = timeline ? undefined : name.replace(":", ".js:");
+    await hold({ kind: "job", label, ticket, name: alias, at: Number(time), ...state }, run, payload);
     return ticket;
   };
 
@@ -158,14 +156,10 @@ function inWorld(
       runAt,
       runAfter: (delay: number, run: AnyFunction, payload?: Args) => runAt(world.clock + delay, run, payload),
       cancel: async (ticket: string) => {
-        await raw.runMutation(component.held.cancel, { world: world.id, ticket });
+        await raw.runMutation(component.held.end, { world: world.id, ticket, kind: "cancel" });
       },
     },
-    storage: refuse(
-      "Files are shared by every world",
-      "Store and delete files in reality, and keep only their ids in rows.",
-      looksOf(raw.storage as object as Args),
-    ),
+    storage: storageOf(raw, env, world.id),
     vectorSearch: () => {
       throw notHere("Vector search only knows the real rows", "Read the rows with an index instead.");
     },
@@ -174,8 +168,6 @@ function inWorld(
 
 type Run = (target: AnyFunction, ...rest: any[]) => Promise<unknown>;
 
-/** Looking at a file changes nothing. Which of these there are depends on the kind of function. */
-const looksOf = ({ getUrl, getMetadata, get }: Args) => ({ getUrl, getMetadata, get });
 const readsOf = ({ get, query, normalizeId, system }: Args) => ({ get, query, normalizeId, system });
 
 /** What we call can see what we wrote, and we can see what it wrote. */

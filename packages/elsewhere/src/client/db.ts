@@ -1,17 +1,16 @@
-import type { GenericDatabaseReader, GenericDataModel } from "convex/server";
-import { ElsewhereError, refuse } from "../errors.js";
+import { ElsewhereError } from "../errors.js";
 import type { Place } from "./places.js";
 import { WorldQuery } from "./query.js";
-import type { Timeline } from "./timeline.js";
-import type { AnySchema, Fields } from "./values.js";
+import type { AnyCtx } from "./session.js";
+import { systemOf } from "./system.js";
+import type { Env, Timeline } from "./timeline.js";
+import type { Fields } from "./values.js";
 import { World } from "./world.js";
 
 /** Dress a timeline up as `ctx.db`. */
-export function dbOf(
-  timeline: Timeline,
-  raw: GenericDatabaseReader<GenericDataModel>,
-  schema: AnySchema,
-): object {
+export function dbOf(timeline: Timeline, ctx: AnyCtx, env: Env): object {
+  const { schema } = env;
+  const raw = ctx.db;
   /** `patch(id, value)` is the older way to write `patch("table", id, value)`. The id knows its table. */
   const withTable =
     <Rest extends unknown[], T>(
@@ -40,10 +39,7 @@ export function dbOf(
   return {
     normalizeId: raw.normalizeId,
     ...("vars" in raw && { vars: raw.vars }),
-    system: refuse(
-      "System tables describe the real deployment",
-      "Keep what you need in a table of your own.",
-    ),
+    system: systemOf(ctx, env, timeline.id),
     get: withTable((table, id) => {
       timeline.saw(id);
       return timeline.get(table, id);

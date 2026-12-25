@@ -5,9 +5,14 @@ import type { AnySchema, Fields, Row } from "./values.js";
 
 export type RawCtx = Pick<GenericMutationCtx<GenericDataModel>, "db" | "runQuery" | "runMutation">;
 /** What the app gave to `createElsewhere`. */
-export type Env = { component: ComponentApi; schema: AnySchema; labels: Labels };
+export type Env = { component: ComponentApi; schema: AnySchema; labels: Labels; allow: Allow };
 /** Sentences for scheduled jobs, by the name of the function they run. */
 export type Labels = Record<string, (args: Record<string, Value>) => string>;
+/** What a world refuses until the app says that it is fine. */
+export type Allow = {
+  /** List jobs with `ctx.db.system.query`. Those of everybody else are in it as they are now. */
+  jobs?: boolean;
+};
 
 /**
  * One line of history: reality, or a world. Writes are noted in memory and reach the component in one call, at the end

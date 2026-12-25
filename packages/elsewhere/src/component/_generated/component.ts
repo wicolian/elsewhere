@@ -23,11 +23,28 @@ import type { FunctionReference } from "convex/server";
  */
 export type ComponentApi<Name extends string | undefined = string | undefined> =
   {
-    held: {
-      cancel: FunctionReference<
+    files: {
+      forget: FunctionReference<
         "mutation",
         "internal",
-        { ticket: string; world: string },
+        { files: Array<string> },
+        null,
+        Name
+      >;
+      stored: FunctionReference<
+        "mutation",
+        "internal",
+        { file: string; world: string },
+        null,
+        Name
+      >;
+      unwanted: FunctionReference<"query", "internal", {}, Array<string>, Name>;
+    };
+    held: {
+      end: FunctionReference<
+        "mutation",
+        "internal",
+        { kind: "cancel" | "file"; ticket: string; world: string },
         null,
         Name
       >;
@@ -36,9 +53,14 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "internal",
         {
           at: number;
+          ended?:
+            | { kind: "success" }
+            | { kind: "canceled" }
+            | { error: string; kind: "failed" };
           inherited: boolean;
           kind: string;
           label: string;
+          name?: string;
           payload: any;
           run: string | null;
           state: "due" | "held" | "done";
@@ -48,17 +70,45 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         null,
         Name
       >;
+      known: FunctionReference<
+        "query",
+        "internal",
+        { ticket?: string; world: string },
+        Array<{
+          at: number;
+          ended?:
+            | { kind: "success" }
+            | { kind: "canceled" }
+            | { error: string; kind: "failed" };
+          id: string;
+          inherited: boolean;
+          kind: string;
+          label: string;
+          madeAt: number;
+          name?: string;
+          payload: any;
+          run: string | null;
+          state: "due" | "held" | "done";
+          ticket: string | null;
+        }>,
+        Name
+      >;
       list: FunctionReference<
         "query",
         "internal",
         { world: string },
         Array<{
           at: number;
+          ended?:
+            | { kind: "success" }
+            | { kind: "canceled" }
+            | { error: string; kind: "failed" };
           id: string;
           inherited: boolean;
           kind: string;
           label: string;
           madeAt: number;
+          name?: string;
           payload: any;
           run: string | null;
           state: "due" | "held" | "done";
@@ -79,11 +129,16 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         { to: number; world: string },
         {
           at: number;
+          ended?:
+            | { kind: "success" }
+            | { kind: "canceled" }
+            | { error: string; kind: "failed" };
           id: string;
           inherited: boolean;
           kind: string;
           label: string;
           madeAt: number;
+          name?: string;
           payload: any;
           run: string | null;
           state: "due" | "held" | "done";
@@ -179,7 +234,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "mutation",
         "internal",
         { id: string; state: "merged" | "discarded" },
-        null,
+        { litter: boolean },
         Name
       >;
       get: FunctionReference<
@@ -234,7 +289,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           name: string;
           ttl: number;
         },
-        string,
+        { id: string; litter: boolean },
         Name
       >;
       refresh: FunctionReference<

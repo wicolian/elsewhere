@@ -2,6 +2,7 @@ import { v, type Infer } from "convex/values";
 import { internal } from "./_generated/api.js";
 import type { Doc, Id } from "./_generated/dataModel.js";
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server.js";
+import { anyUnwanted, letGoOfFiles } from "./files.js";
 import { inheritJobs } from "./held.js";
 import { kind, state, type forks } from "./schema.js";
 import { openWorld } from "./scope.js";
@@ -53,6 +54,9 @@ async function leave(
   return parent ? [{ scope, epoch }, ...parent.forks] : [{ scope, epoch, filedBy }];
 }
 
+/** `litter`: there are files to throw away, and only the caller can. */
+const litter = v.boolean();
+
 export const open = mutation({
   args: {
     name: v.string(),
@@ -63,7 +67,7 @@ export const open = mutation({
     ttl: v.number(),
     filedBy: v.array(v.string()),
   },
-  returns: v.id("worlds"),
+  returns: v.object({ id: v.id("worlds"), litter }),
   handler: async (ctx, { name, kind, from, meta, clock, ttl, filedBy }) => {
     const parent = from && (await openWorld(ctx, from));
     const now = Date.now();
@@ -83,7 +87,7 @@ export const open = mutation({
     });
     if (from) await inheritJobs(ctx, from, id);
     if (ttl < Infinity) await ctx.scheduler.runAfter(ttl, internal.worlds.expire, { id });
-    return id;
+    return { id, litter: await anyUnwanted(ctx) };
   },
 });
 
@@ -146,10 +150,10 @@ export const setClock = mutation({
 /** Close a world and everything opened from it. Closing twice is fine. */
 export const close = mutation({
   args: { id: v.id("worlds"), state: v.union(v.literal("merged"), v.literal("discarded")) },
-  returns: v.null(),
+  returns: v.object({ litter }),
   handler: async (ctx, { id, state }) => {
     await closeWorld(ctx, id, state);
-    return null;
+    return { litter: await anyUnwanted(ctx) };
   },
 });
 
@@ -182,6 +186,7 @@ async function closeWorld(ctx: MutationCtx, id: Id<"worlds">, state: "merged" | 
 
 async function closeAll(ctx: MutationCtx, id: Id<"worlds">, state: "merged" | "discarded") {
   await ctx.db.patch("worlds", id, { state, watched: false, closedAt: Date.now() });
+  await letGoOfFiles(ctx, id, state);
   await ctx.scheduler.runAfter(0, internal.sweep.run, { scope: id });
   for (const child of await openFrom(ctx, id).collect()) await closeAll(ctx, child._id, "discarded");
 }

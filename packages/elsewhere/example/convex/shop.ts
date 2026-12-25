@@ -135,6 +135,15 @@ export const place = mutation({
   },
 });
 
+/** How the next step of an order stands, or null if there is none. */
+export const reminder = query({
+  args: { order: v.id("orders") },
+  handler: async (ctx, { order }) => {
+    const job = (await ctx.db.get(order))?.reminder;
+    return job ? ((await ctx.db.system.get("_scheduled_functions", job))?.state.kind ?? null) : null;
+  },
+});
+
 export const moveOn = internalMutation({
   args: { order: v.id("orders") },
   handler: async (ctx, { order }) => {

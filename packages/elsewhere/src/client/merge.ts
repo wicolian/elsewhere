@@ -1,6 +1,7 @@
 import type { FunctionHandle } from "convex/server";
 import type { GenericId } from "convex/values";
 import { ElsewhereError } from "../errors.js";
+import { deleteFile, dropFiles } from "./files.js";
 import { findWorld, parentOf, type AnyCtx } from "./session.js";
 import { undecided, weigh, type Choose, type OwnRow } from "./three-way.js";
 import type { Env, Timeline } from "./timeline.js";
@@ -27,7 +28,9 @@ async function weighAll(ctx: AnyCtx, env: Env, world: WorldInfo, target: Timelin
 /** Real jobs this world cancelled that did not wait for it. Nothing can bring those back, so somebody has to know. */
 async function ranAlready(ctx: AnyCtx, { component }: Env, world: WorldInfo): Promise<Clash[]> {
   const held = await ctx.runQuery(component.held.list, { world: world.id });
-  const cancels = held.filter(({ run }) => run === null).map(({ ticket }) => ticket!);
+  const cancels = held
+    .filter(({ run, kind }) => run === null && kind !== "file")
+    .map(({ ticket }) => ticket!);
   const clashes = cancels.map(async (id): Promise<Clash[]> => {
     const job = await ctx.db.system.get(id as GenericId<"_scheduled_functions">);
     const state = job?.state.kind ?? "gone";
@@ -98,7 +101,8 @@ export async function merge(ctx: AnyCtx, env: Env, id: string, choose: Choose): 
     }
   }
   await target.flush();
-  await ctx.runMutation(component.worlds.close, { id, state: "merged" });
+  const { litter } = await ctx.runMutation(component.worlds.close, { id, state: "merged" });
+  if (litter) await dropFiles(ctx, env);
   return { ok: true, ...counts, sent, ids: Object.fromEntries(ids) };
 }
 
@@ -111,8 +115,9 @@ async function send(
   rename: (from: string, to: string) => void,
 ) {
   const held = await ctx.runQuery(component.held.list, { world });
-  for (const { run, payload, at, ticket } of held) {
-    if (run === null) await ctx.scheduler.cancel(ticket as never);
+  for (const { run, kind, payload, at, ticket } of held) {
+    if (run === null && kind === "file") await deleteFile(ctx, ticket!);
+    else if (run === null) await ctx.scheduler.cancel(ticket as never);
     else {
       const when = ticket ? Math.max(at, Date.now()) : Date.now();
       const job = await ctx.scheduler.runAt(when, run as FunctionHandle<"action">, rewrite(payload, ids));

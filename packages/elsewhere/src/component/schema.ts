@@ -11,16 +11,29 @@ export const held = {
   kind: v.string(),
   label: v.string(),
   payload: v.any(),
-  /** A function handle. `null` asks to cancel the job in `ticket`, which was scheduled before this world opened. */
+  /**
+   * A function handle. `null` is about something that was there before this world opened, and asks the merge to end it:
+   * to delete the file in `ticket` if the kind is "file", and to cancel the job in it otherwise.
+   */
   run: v.union(v.string(), v.null()),
+  /** A job has the name of its function, as Convex writes it. */
+  name: v.optional(v.string()),
   at: v.number(),
-  /** The job id the app was given. Effects have none. */
+  /** The job id the app was given, or a file to delete. Effects have none. */
   ticket: v.union(v.string(), v.null()),
   /**
    * `due`: a job that runs when the world's clock reaches `at`. `held`: waits for the merge.
    * `done`: it ran or was cancelled here. Kept, because the merge must do the same to the parent's copy of the job.
    */
   state: v.union(v.literal("due"), v.literal("held"), v.literal("done")),
+  /** How a job that is done went, in the words of Convex's own table of jobs. */
+  ended: v.optional(
+    v.union(
+      v.object({ kind: v.literal("success") }),
+      v.object({ kind: v.literal("canceled") }),
+      v.object({ kind: v.literal("failed"), error: v.string() }),
+    ),
+  ),
   /** A copy of a job that was already pending in the parent. */
   inherited: v.boolean(),
 };
@@ -130,4 +143,13 @@ export default defineSchema({
     .index("by_world", ["world"])
     .index("by_state", ["world", "state", "at"])
     .index("by_ticket", ["world", "ticket"]),
+
+  /**
+   * Files that were stored in a world. They are real from the start, so when nobody keeps the world, somebody has to
+   * throw them away. No world means just that. Only the app can, so they wait here until it opens or closes a world.
+   */
+  files: defineTable({ world: v.union(v.id("worlds"), v.null()), file: v.string() }).index("by_world", [
+    "world",
+    "file",
+  ]),
 });

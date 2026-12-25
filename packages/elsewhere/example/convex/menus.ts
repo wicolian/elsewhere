@@ -1,5 +1,7 @@
 import { v } from "convex/values";
-import { mutation, query } from "./elsewhere";
+import { api } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
+import { action, mutation, query } from "./elsewhere";
 import schema from "./schema";
 
 const { fields } = schema.tables.menus.validator;
@@ -37,4 +39,33 @@ export const change = mutation({
     offer: v.optional(fields.offer),
   },
   handler: (ctx, { menu, ...changed }) => ctx.db.patch(menu, changed),
+});
+
+/** A photo that is stored where the menu is changed. */
+export const paint = action({
+  args: { menu: v.id("menus"), photo: v.string() },
+  handler: async (ctx, { menu, photo }): Promise<Id<"_storage">> => {
+    const file = await ctx.storage.store(new Blob([photo]));
+    await ctx.runMutation(api.menus.hang, { menu, photo: file });
+    return file;
+  },
+});
+
+export const hang = mutation({
+  args: { menu: v.id("menus"), photo: fields.photo },
+  handler: async (ctx, { menu, photo }) => {
+    const old = (await ctx.db.get(menu))?.photo;
+    if (old) await ctx.storage.delete(old);
+    await ctx.db.patch(menu, { photo });
+  },
+});
+
+/** Is there such a file here, and does the list of files have it too? */
+export const hasPhoto = query({
+  args: { file: v.id("_storage") },
+  handler: async (ctx, { file }) => ({
+    url: (await ctx.storage.getUrl(file)) !== null,
+    row: (await ctx.db.system.get("_storage", file)) !== null,
+    listed: (await ctx.db.system.query("_storage").collect()).some(({ _id }) => _id === file),
+  }),
 });

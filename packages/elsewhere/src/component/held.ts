@@ -6,6 +6,7 @@ import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } fr
 import type { ElsewhereError } from "../errors.js";
 import { callIn, unaware } from "../signed.js";
 import { held as fields } from "./schema.js";
+import { moveFiles } from "./files.js";
 import { openWorld } from "./scope.js";
 
 const held = v.object({ id: v.id("held"), ...fields, madeAt: v.number() });
@@ -47,29 +48,67 @@ export const list = query({
   },
 });
 
-/** Cancel a job. One that was scheduled before this world opened is only cancelled if the world merges. */
-export const cancel = mutation({
-  args: { world: v.id("worlds"), ticket: v.string() },
-  returns: v.null(),
+/**
+ * Everything a world knows about jobs and deleted files, or about one of them: its own, and what the worlds it was opened
+ * from knew when it left them.
+ */
+export const known = query({
+  args: { world: v.id("worlds"), ticket: v.optional(v.string()) },
+  returns: v.array(held),
   handler: async (ctx, { world, ticket }) => {
+    const found = new Map<string, Doc<"held">>();
+    let until = Infinity;
+    for (let at: Id<"worlds"> | null = world; at;) {
+      const rows =
+        ticket === undefined
+          ? await ctx.db
+              .query("held")
+              .withIndex("by_world", (q) => q.eq("world", at!))
+              .collect()
+          : [await withTicket(ctx, at, ticket)];
+      for (const row of rows)
+        if (row?.ticket && row._creationTime <= until && !found.has(row.ticket)) found.set(row.ticket, row);
+      const world: Doc<"worlds"> = (await ctx.db.get("worlds", at))!;
+      // Two rows of one millisecond still have an order, so its own time is better than ours as long as it is right.
+      until = Math.min(until, world.asOf === world.openedAt ? world._creationTime : world.asOf);
+      at = world.parent;
+    }
+    return [...found.values()].map(shown);
+  },
+});
+
+/** What a world can end that was there before it opened. It waits for the merge, and this is what a person reads. */
+const ends = { cancel: "Cancel a scheduled job", file: "Delete a file" };
+
+/** Cancel a job or delete a file. A job that was scheduled in this world is cancelled at once. */
+export const end = mutation({
+  args: { world: v.id("worlds"), ticket: v.string(), kind: v.union(v.literal("cancel"), v.literal("file")) },
+  returns: v.null(),
+  handler: async (ctx, { world, ticket, kind }) => {
     const { clock } = await openWorld(ctx, world);
-    await cancelIn(ctx, world, ticket, clock);
+    await endIn(ctx, world, ticket, kind, clock);
     return null;
   },
 });
 
-async function cancelIn(ctx: MutationCtx, world: Id<"worlds">, ticket: string, at: number) {
+async function endIn(
+  ctx: MutationCtx,
+  world: Id<"worlds">,
+  ticket: string,
+  kind: keyof typeof ends,
+  at: number,
+) {
   const job = await withTicket(ctx, world, ticket);
-  if (job?.run === null) return; // already a note to cancel it
-  if (job) await ctx.db.patch("held", job._id, { state: "done" });
+  if (job?.run === null) return; // already a note to end it
+  if (job) await ctx.db.patch("held", job._id, { state: "done", ended: { kind: "canceled" } });
   else {
     await ctx.db.insert("held", {
       world,
       ticket,
       at,
-      kind: "cancel",
-      label: "Cancel a scheduled job",
-      payload: null,
+      kind,
+      label: ends[kind],
+      payload: kind === "file" ? { file: ticket } : null,
       run: null,
       state: "held",
       inherited: false,
@@ -89,7 +128,7 @@ export const next = mutation({
       .first();
     await ctx.db.patch("worlds", world, { clock: Math.max(clock, job ? job.at : to) });
     if (!job) return null;
-    await ctx.db.patch("held", job._id, { state: "done" });
+    await ctx.db.patch("held", job._id, { state: "done", ended: { kind: "success" } });
     return shown(job);
   },
 });
@@ -107,9 +146,10 @@ export const run = mutation({
       await ctx.runMutation(internal.held.attempt, { id });
     } catch (error) {
       if (cannotRunHere(error)) {
-        await ctx.db.patch("held", id, { state: "held" });
+        await ctx.db.patch("held", id, { state: "held", ended: undefined });
         return false;
       }
+      await ctx.db.patch("held", id, { ended: { kind: "failed", error: String(error) } });
       console.error(`${job.label} failed in the world ${job.world}:`, error);
     }
     return true;
@@ -162,6 +202,7 @@ export const move = mutation({
   handler: async (ctx, { from, to }) => {
     await openWorld(ctx, from);
     await openWorld(ctx, to);
+    await moveFiles(ctx, from, to);
     let moved = 0;
     for (const row of await ctx.db
       .query("held")
@@ -169,9 +210,10 @@ export const move = mutation({
       .collect()) {
       if (row.inherited) {
         const theirs = row.state === "done" && (await withTicket(ctx, to, row.ticket));
-        if (theirs) await ctx.db.patch("held", theirs._id, { state: "done" });
+        if (theirs) await ctx.db.patch("held", theirs._id, { state: "done", ended: row.ended });
       } else if (row.state !== "done") {
-        if (row.run === null) await cancelIn(ctx, to, row.ticket!, row.at);
+        if (row.run === null)
+          await endIn(ctx, to, row.ticket!, row.kind === "file" ? "file" : "cancel", row.at);
         else await ctx.db.patch("held", row._id, { world: to });
         moved++;
       }

@@ -3,6 +3,7 @@ import type { Value } from "convex/values";
 import { ElsewhereError } from "../errors.js";
 import { advance } from "./advance.js";
 import { diff } from "./diff.js";
+import { dropFiles } from "./files.js";
 import { merge, preview } from "./merge.js";
 import { filedBy } from "./places.js";
 import { refresh } from "./refresh.js";
@@ -17,7 +18,7 @@ type CanRun = Pick<GenericMutationCtx<any>, "runQuery" | "runMutation">;
 type CanReadRows<DataModel extends GenericDataModel> = Pick<GenericQueryCtx<DataModel>, "db" | "runQuery">;
 type CanWriteRows<DataModel extends GenericDataModel> = Pick<
   GenericMutationCtx<DataModel>,
-  "db" | "runQuery" | "runMutation" | "scheduler"
+  "db" | "runQuery" | "runMutation" | "scheduler" | "storage"
 >;
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -49,7 +50,7 @@ export function createWorlds<DataModel extends GenericDataModel>(env: Env) {
     ): Promise<WorldId> {
       const { raw, world } = await sessionOf(ctx);
       const parent = from ?? world?.id ?? null;
-      return await raw.runMutation(component.worlds.open, {
+      const { id, litter } = await raw.runMutation(component.worlds.open, {
         name,
         kind,
         from: parent,
@@ -58,6 +59,8 @@ export function createWorlds<DataModel extends GenericDataModel>(env: Env) {
         ttl,
         filedBy: filedBy(env.schema),
       });
+      if (litter) await dropFiles(raw, env);
+      return id;
     },
 
     async get(ctx: CanRead, id: WorldId): Promise<WorldInfo | null> {
@@ -113,7 +116,8 @@ export function createWorlds<DataModel extends GenericDataModel>(env: Env) {
     /** Throw a world away, with every world opened from it. */
     async discard(ctx: CanRun, id: WorldId): Promise<void> {
       const { raw } = await sessionOf(ctx);
-      await raw.runMutation(component.worlds.close, { id, state: "discarded" });
+      const { litter } = await raw.runMutation(component.worlds.close, { id, state: "discarded" });
+      if (litter) await dropFiles(raw, env);
     },
 
     /** Move the world's clock without running anything. */

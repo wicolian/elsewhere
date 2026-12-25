@@ -10,6 +10,7 @@
 
 import type * as big from "../big.js";
 import type * as crons from "../crons.js";
+import type * as files from "../files.js";
 import type * as held from "../held.js";
 import type * as rows from "../rows.js";
 import type * as scope from "../scope.js";
@@ -26,6 +27,7 @@ import { anyApi, componentsGeneric } from "convex/server";
 const fullApi: ApiFromModules<{
   big: typeof big;
   crons: typeof crons;
+  files: typeof files;
   held: typeof held;
   rows: typeof rows;
   scope: typeof scope;

@@ -1,10 +1,11 @@
-// How well a deployment reads whole days with their trouble: node scripts/typed.ts URL [tune|held] [out.json] [filter]
+// How well a deployment reads whole days with their trouble: node scripts/typed.ts URL [tune|held|fresh] [out.json] [filter]
 // Goes through the same doors as the site, and only counts what somebody would see. The days that are held back are only counted.
 import { writeFileSync } from "node:fs";
 import { ConvexHttpClient } from "convex/browser";
 import { problems } from "../../../packages/day-rules/src/index.ts";
 import { TYPED } from "../../../packages/day-rules/made-up/typed/days.ts";
 import type { TypedDay } from "../../../packages/day-rules/made-up/typed/days.ts";
+import { FRESH } from "../../../packages/day-rules/made-up/typed/fresh.ts";
 import { HELD } from "../../../packages/day-rules/made-up/typed/held.ts";
 import { scoreOf } from "../../../packages/day-rules/made-up/typed/score.ts";
 import type { Seen } from "../../../packages/day-rules/made-up/typed/score.ts";
@@ -52,7 +53,7 @@ async function whenRead(day: Id<"days">, visitor: string) {
   throw new Error("Nobody ever read it");
 }
 
-const days = (which === "held" ? HELD : TYPED).filter(({ id }) => id.includes(only)),
+const days = ({ held: HELD, fresh: FRESH }[which] ?? TYPED).filter(({ id }) => id.includes(only)),
   results: { id: string; run: Run; score: ReturnType<typeof scoreOf> }[] = [];
 const queue = [...days];
 await Promise.all(
@@ -68,7 +69,7 @@ await Promise.all(
   }),
 );
 
-if (which !== "held")
+if (which !== "held" && which !== "fresh")
   for (const { id, score, run } of results)
     if (score.wrong.length + score.asked.length + score.invented.length || score.falselyWell)
       console.log(

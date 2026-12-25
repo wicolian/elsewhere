@@ -45,6 +45,6 @@ const nameOf = (kind: unknown) => {
   const status = kind instanceof Error && "statusCode" in kind && typeof kind.statusCode === "number" ? `_${kind.statusCode}` : "";
   return (typeof name === "string" && /^\w{1,40}$/.test(name) ? name : "Error") + status;
 };
-/** Files and lines of our own code, oldest first. The rest of a stack begins with the message. */
+/** Files and lines of our own code, oldest first. The rest of a stack begins with the message. The two runtimes name a file each in their own way. */
 const framesOf = ({ stack = "" }: Error) =>
-  [...stack.matchAll(/^ +at .*?\b(convex\/\w+\.ts):(\d+)/gm)].map(([, filename, line]) => ({ filename, lineno: Number(line) })).reverse();
+  [...stack.matchAll(/^ +at .*?\/(?:convex|user)\/(\w+)\.[jt]s:(\d+)/gm)].map(([, file, line]) => ({ filename: `convex/${file}`, lineno: Number(line) })).reverse();

@@ -37,8 +37,7 @@ export class IdMap extends Map<string, string> {
 
 /** A deep copy with every id in `ids` swapped for its new one: in values, in the keys of records and inside a text. */
 export function rewrite<T>(value: T, ids: IdMap): T {
-  const text = (at: string) =>
-    ids.size === 0 ? at : (ids.get(at) ?? at.replace(MAYBE_ID, ids.inText));
+  const text = (at: string) => (ids.size === 0 ? at : (ids.get(at) ?? at.replace(MAYBE_ID, ids.inText)));
   const walk = (at: unknown): unknown =>
     typeof at === "string"
       ? text(at)

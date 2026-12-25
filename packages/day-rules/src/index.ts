@@ -30,7 +30,7 @@ export type { Amiss } from "./told/amiss.ts";
 export { choiceIn } from "./told/choice.ts";
 export type { Choice } from "./told/choice.ts";
 export { nobodyMoves } from "./told/nobody-moves.ts";
-export { NEWS, QUESTIONS } from "./told/told.ts";
+export { NEWS, QUESTIONS, written } from "./told/told.ts";
 export type { Does, Question, Told, ToldNews, ToldThing } from "./told/told.ts";
 export { settle } from "./told/settle.ts";
 export type { Settled } from "./told/settle.ts";

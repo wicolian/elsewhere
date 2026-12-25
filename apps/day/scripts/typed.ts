@@ -31,15 +31,17 @@ async function run({ text, trouble, now = "7:00" }: TypedDay): Promise<Run> {
     await client.mutation(i ? api.shocks.tell : api.words.read.day, { day, visitor, text: words });
     const seen = await whenRead(day, visitor);
     ms = Math.max(ms, Date.now() - began);
-    says.push(...seen.unsure);
+    says.push(...seen.unsure, ...seen.questions.map(({ about, says: asks }) => `${asks} (${about})`));
   }
   const last = await client.query(api.days.view, { day, visitor });
   await client.mutation(api.days.forget, { day, visitor });
   return { day: last.day, says, saysItWorks: claims(last), ms };
 }
 
-/** What the screen of this version says about a day without a problem. */
-const claims = ({ day }: { day: Seen["day"] }) => problems(day).length === 0;
+type Last = { day: Seen["day"]; unsure: string[]; questions: unknown[] };
+/** The screen says that a day works when there is no problem in it, and nothing left that we did not understand or have to ask. */
+const claims = ({ day, unsure, questions }: Last) =>
+  !problems(day).length && !unsure.length && !questions.length;
 
 async function whenRead(day: Id<"days">, visitor: string) {
   for (const began = Date.now(); Date.now() - began < LONGEST_MS;) {

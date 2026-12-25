@@ -23,6 +23,11 @@ export type Account = {
   questions: Question[];
 };
 
+const NOT_BEFORE =
+  /(?:\bnot|n['’]?t)\b[^.,]*\bbefore\b|(?:\bnot|n['’]?t)\b[^.,]*\b(?:here|there|arriv\w+|come|open|start)\b[^.,]*\b(?:till|until)\b/i;
+const FETCH = /\b(?:pick.?up|pick|collect|fetch|get|bring)\b/i;
+const SCHOOL = /\b(?:school|nursery|kindergarten|daycare|day care|creche|preschool|childminder)\b/i;
+const isTheJob = ({ name }: Person) => /^(?:the |your )?(?:work|job|office|boss|manager)$/i.test(name);
 const DAY = 24 * 60,
   HALF_DAY = 12 * 60,
   HOUR = 60,
@@ -30,6 +35,8 @@ const DAY = 24 * 60,
   /** Somebody needs you, and nobody can say how long. */
   A_WHILE = 2 * HOUR,
   SOME_TIME = 45,
+  EVENING = 16 * HOUR,
+  A_SHIFT = 4 * HOUR,
   FAR = 24 * HOUR,
   /** The evening before, the day begins at six. */
   MORNING = 6 * HOUR;
@@ -186,7 +193,8 @@ class Accountant {
           start,
           end: end === null ? start + minutes : end > start ? end : end + nextTurn(start, end),
         },
-        guessed: { start: false, end: end === null },
+        // Nobody shortens a wedding so that there is time for a funeral.
+        guessed: { start: false, end: end === null && !isFirm },
       };
     }
     if (by !== null)
@@ -194,7 +202,7 @@ class Accountant {
         thing: { ...thing, start: Math.max(by - minutes, 0), end: by },
         guessed: { start: true, end: false },
       };
-    this.#askWhen(thing, minutes, others);
+    if (!isTheWay(title)) this.#askWhen(thing, minutes, others);
     return null;
   }
 
@@ -278,7 +286,7 @@ class Accountant {
   /** Everything that happened, as one shock. Null when it comes to nothing. */
   #shock(news: readonly ToldNews[], day: Day): Shock | null {
     const shock = nothing(sentence(news.find(({ what }) => what !== "nothing")?.why ?? ""));
-    for (const one of news) this.#hear(one, day, shock);
+    for (const one of news) this.#hear(one, day, shock, news);
     const isEmpty =
       !shock.blocks.length &&
       !shock.add.length &&
@@ -288,7 +296,7 @@ class Accountant {
     return isEmpty ? null : shock;
   }
 
-  #hear(news: ToldNews, day: Day, shock: Shock) {
+  #hear(news: ToldNews, day: Day, shock: Shock, all: readonly ToldNews[]) {
     const why = sentence(news.why),
       from = minuteIn(news.from),
       until = minuteIn(news.until);
@@ -298,15 +306,23 @@ class Accountant {
     switch (news.what) {
       case "cannot": {
         const who = this.#who(news.who ?? "you");
-        // A carer who is off sick is not on your day. What is missing without them is.
+        if (!who || who.role === "desk") return;
+        // A sitter who is off sick is not on your day. Whoever has to be looked after now is, and that is news of its own.
         const isIn =
-          who?.role === "you" ||
-          this.#before.people.some(({ key }) => key === who?.key) ||
-          day.things.some((t) => t.doer === who?.key || t.with.includes(who?.key ?? ""));
-        if (who && !isIn) this.#gone.add(who.key);
-        // A carer who is off sick is not on your day. What is missing without them is.
-        if (!who || who.role === "desk" || !isIn) return;
+          who.role === "you" || day.things.some((t) => t.doer === who.key || t.with.includes(who.key));
+        if (!isIn && all.some(({ what }) => what === "minding")) {
+          if (!this.#before.people.includes(who)) this.#gone.add(who.key);
+          return;
+        }
         const begins = from ?? this.#now;
+        const longer =
+          who.role === "you" && until !== null && news.place === "work"
+            ? day.things.find((t) => t.doer === "you" && t.place === "work" && t.end === begins)
+            : undefined;
+        if (longer) {
+          shock.move.push({ thing: longer.key, start: longer.start, end: ends(longer.start, until) });
+          return;
+        }
         shock.blocks.push({
           key: `cannot-${shock.blocks.length + 1}`,
           who: who.key,
@@ -322,17 +338,28 @@ class Accountant {
         return this.#beThere(news, day, shock);
       case "newTime":
         for (const { key, start, end } of things) {
-          const begins = from ?? start;
-          shock.move.push({
-            thing: key,
-            start: begins,
-            end: until === null ? (from === null ? end : begins + end - start) : ends(begins, until),
-          });
+          // "She won't be here before two" is from two.
+          const isNotBefore = from === null && NOT_BEFORE.test(news.said),
+            begins = from ?? (isNotBefore ? until! : start);
+          if (isNotBefore) {
+            shock.move.push({ thing: key, start: begins, end: begins + end - start });
+            continue;
+          }
+          // A meeting that moves takes as long as before. A shift that starts at another time still ends when it ends.
+          const same = end - start >= A_SHIFT && end > begins ? end : begins + end - start;
+          shock.move.push({ thing: key, start: begins, end: until === null ? same : ends(begins, until) });
         }
         return;
-      case "off":
+      case "off": {
+        // A nursery that is shut is a child at home, and not only a way you don't have to go.
+        const child = this.#people.all.find(
+          ({ key, role }) =>
+            role === "child" && things.some((t) => t.place === "school" && t.with.includes(key)),
+        );
+        if (child && this.#noSchool({ ...news, place: "school" }, child, day, shock)) return;
         shock.stuck.push(...things.map(({ key }) => ({ thing: key, why })));
         return;
+      }
       case "noRide": {
         // Whoever comes to you, and whatever is on a screen, needs no car.
         const away = things.filter(({ place, where }) => place !== "online" && where !== HOME);
@@ -347,25 +374,65 @@ class Accountant {
 
   /** Somebody needs you, or somebody has to be with the children. Either way it is on your day now, and somebody has to do it. */
   #beThere(news: ToldNews, day: Day, shock: Shock) {
-    const isMinding = news.what === "minding",
-      who = this.#who(news.who ?? "you") ?? this.#people.you,
+    const from = this.#from(news);
+    // They wrote it down as a thing already.
+    const written = day.things.filter(
+      ({ key, doer, start }) =>
+        doer === "you" && start >= from && (news.things ?? []).some((one) => this.#keys.get(one) === key),
+    );
+    if (news.what === "needed" && written.some((one) => !this.#before.things.includes(one))) return;
+    const said = this.#who(news.who ?? "you") ?? this.#people.you,
+      needy = this.#everybody(news.with);
+    const who = said.role === "child" || needy.includes(said) ? this.#people.you : said,
       // The one who needs somebody, and not whoever let you down.
-      others = this.#everybody(news.with).filter((one) => one !== who);
+      others = needy.filter((one) => one !== who);
+    const child = others.find(({ role }) => role === "child");
+    if (child && this.#noSchool(news, child, day, shock)) return;
+    const isMinding = news.what === "minding",
+      isWork = !isMinding && (news.place === "work" || said.key === "work" || others.some(isTheJob));
     const names = list(others.map(({ name }) => inside(name))) || "them";
-    const from = minuteIn(news.from) ?? this.#now;
-    const missing = isMinding ? whileYouAreOut(day, from) : null;
+    // Until somebody fetches them they are at school.
+    const fetched = day.things.find(
+      (one) => one.place === "school" && one.with.includes(child?.key ?? "") && FETCH.test(one.title),
+    );
+    const missing = isMinding ? whileYouAreOut(day, Math.max(from, fetched?.end ?? 0)) : null;
     const start = news.from ? from : (missing?.start ?? from),
       until = minuteIn(news.until);
     const end = until === null ? (missing?.end ?? start + A_WHILE) : ends(start, until);
+    // Somebody else was going to, and has let you down. It is on the day already.
+    const theirs = day.things.find(
+      (one) =>
+        one.doer !== null &&
+        one.doer !== "you" &&
+        one.with.some((key) => others.some((other) => other.key === key)) &&
+        one.start <= start + SOME_TIME &&
+        one.end >= Math.min(end, one.end) - SOME_TIME &&
+        one.end > start,
+    );
+    if (isMinding && theirs) {
+      const { doer } = theirs;
+      shock.blocks.push({
+        ...{ key: `${doer}-cannot`, who: doer!, from: this.#now, until: DAY, where: null },
+        why: sentence(news.why),
+      });
+      return;
+    }
     const title = isMinding
       ? `Look after ${names}`
-      : others.length
-        ? `Be with ${names}`
-        : upper(news.where ?? "Be there");
+      : isWork
+        ? "Work"
+        : others.length
+          ? `Be with ${names}`
+          : upper(news.where ?? "Be there");
     const { place, where } = isMinding
       ? { place: "home" as const, where: HOME }
       : this.#place(
-          { place: news.place ?? "other", where: news.where ?? `${upper(names)}'s` },
+          isWork
+            ? { place: "work", where: null }
+            : {
+                place: news.place ?? "other",
+                where: news.where ?? (others.length ? `${upper(names)}'s` : "Somewhere else"),
+              },
           title,
           undefined,
         );
@@ -377,16 +444,69 @@ class Accountant {
       start,
       end,
       doer: who.role === "adult" || who.role === "you" ? who.key : "you",
-      with: others.map(({ key }) => key),
+      with: isWork ? [] : others.map(({ key }) => key),
       weight: 3,
-      firm: isMinding ? ["time", "place", "today"] : ["time", "place", "today"],
+      firm: ["time", "place", "today"],
       light: isMinding,
       state: "on",
       stuck: null,
     };
+    const isThere = [...day.things, ...shock.add].some(
+      (one) => one.title === title && one.start <= end && one.end >= start,
+    );
+    if (isThere) return;
     shock.add.push(thing);
     if (until === null && !this.#questions.some(({ kind }) => kind === "howLong"))
       this.#askHowLong(thing, day);
+  }
+
+  /**
+   * School is shut, or it calls because a child is ill. The child is at home until school would have been over, and somebody
+   * is with them. Whoever would have brought or fetched them does not have to, unless they are there already.
+   */
+  #noSchool(news: ToldNews, child: Person, day: Day, shock: Shock): boolean {
+    if (news.place !== "school" && !SCHOOL.test(news.said)) return false;
+    const trips = day.things.filter(
+      (one) => one.state === "on" && one.place === "school" && one.with.includes(child.key),
+    );
+    const from = this.#from(news),
+      fetch = trips.findLast(({ title, end }) => FETCH.test(title) && end > from),
+      isThere = news.what === "needed" && news.place === "school";
+    if (!isThere && !trips.length) return false;
+    let home = trips[0] && !isThere ? Math.max(Math.min(from, trips[0].start), this.#now) : from;
+    if (isThere) {
+      const minutes = fetch ? fetch.end - fetch.start : 15;
+      if (fetch) shock.move.push({ thing: fetch.key, start: from, end: from + minutes });
+      else shock.add.push(this.#fetch(child, from, minutes, day));
+      home = from + minutes + day.travel;
+    }
+    const until = minuteIn(news.until) ?? Math.max(fetch?.end ?? trips.at(-1)?.end ?? 0, home + A_WHILE);
+    const title = `Look after ${inside(child.name)}`;
+    shock.blocks.push({
+      key: `${child.key}-home`,
+      who: child.key,
+      from: home,
+      until: Math.max(until, DAY),
+      where: HOME,
+      why: sentence(news.why),
+    });
+    shock.add.push({
+      ...this.#fetch(child, home, until - home, day),
+      ...{ key: keyOf(title, day.things), title, place: "home", where: HOME, light: true },
+    });
+    return true;
+  }
+  /** From when, as far as they said. */
+  #from = (news: ToldNews): Minute =>
+    minuteIn(news.from) ??
+    (/\b(?:tonight|evening)\b/i.test(news.said) ? Math.max(this.#now, EVENING) : this.#now);
+  #fetch(child: Person, start: Minute, minutes: Minute, day: Day): Thing {
+    const title = `Pick up ${inside(child.name)}`;
+    return {
+      ...{ key: keyOf(title, day.things), title, place: "school", where: `${upper(child.name)}'s school` },
+      ...{ start, end: start + minutes, doer: "you", with: [child.key], weight: 3, light: false },
+      ...{ firm: ["time", "place", "today"], state: "on", stuck: null },
+    };
   }
 
   /** How long somebody needs you is what the rest of the day hangs on. */
@@ -444,6 +564,10 @@ export const loose = (thing: Thing): Thing => ({
   ...thing,
   firm: thing.firm.filter((what) => what !== "time" && what !== "today"),
 });
+
+/** The bus to work is the way to something that is on the day, unless it has a time of its own. */
+export const isTheWay = (title: string) =>
+  /^(?:bus|walk|drive|cycle|train|tube|taxi|cab|lift|tram) (?:to|home|back)\b/i.test(title);
 
 export const nothing = (says: string): Shock => ({
   says,

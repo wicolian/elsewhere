@@ -62,6 +62,14 @@ export class Words {
     return found;
   }
 
+  /** Every hour on a clock that they give for certain, and where. */
+  clocks(): (Span & { at: number })[] {
+    return timesIn(flat(this.text)).flatMap(({ from, to, start, end }) => [
+      { from, to, at: start.minute },
+      ...(end ? [{ from, to, at: end.minute }] : []),
+    ]);
+  }
+
   /** How long things take, or how much later they are: "an hour late", "stay 40 minutes longer". */
   lengths(): number[] {
     const low = flat(this.text);

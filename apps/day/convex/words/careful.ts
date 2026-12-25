@@ -5,7 +5,7 @@ import { Agent } from "@mastra/core/agent";
 import { noopLogger } from "@mastra/core/logger";
 import { createTool } from "@mastra/core/tools";
 import { v } from "convex/values";
-import { amiss, NEWS, PLACE_KINDS, settle } from "day-rules";
+import { amiss, NEWS, PLACE_KINDS, settle, written } from "day-rules";
 import type { Amiss, Day, Told } from "day-rules";
 import { z } from "zod";
 import { internal } from "../_generated/api";
@@ -42,11 +42,16 @@ export const words = internalAction({
     }),
 });
 
-type Job = { what: "day" | "trouble"; text: string; day: Day };
+export type Job = { what: "day" | "trouble"; text: string; day: Day };
 /** What the model wrote last, and what is wrong with it. When its time runs out in the second turn, the first one counts. */
-type Answer = { last: { told: Told; wrong: Amiss[] } | null };
+export type Answer = { last: { told: Told; wrong: Amiss[] } | null };
 
-async function ask(model: NonNullable<Awaited<ReturnType<typeof theModel>>>, job: Job, answer: Answer) {
+export async function ask(
+  model: NonNullable<Awaited<ReturnType<typeof theModel>>>,
+  job: Job,
+  answer: Answer,
+  how: object = howWeAsk(model),
+): Promise<number> {
   const write = createTool({
     id: "write",
     description: "Write down everything they said.",
@@ -76,7 +81,7 @@ async function ask(model: NonNullable<Awaited<ReturnType<typeof theModel>>>, job
     toolChoice: "required",
     modelSettings: { maxOutputTokens: TOKENS_PER_READING },
     abortSignal: AbortSignal.timeout(READ_MS - 1_000),
-    ...howWeAsk(model),
+    ...how,
   });
   return costOf(await totalUsage);
 }
@@ -84,9 +89,9 @@ async function ask(model: NonNullable<Awaited<ReturnType<typeof theModel>>>, job
 const time = z.string().nullish();
 const said = z.string().describe("Their exact words, copied letter by letter.");
 const news = z.object({
-  what: z.enum(NEWS),
   said,
   why: z.string().describe('What happened, one short plain sentence about "you".'),
+  what: z.enum(NEWS),
   who: z.string().nullish(),
   with: z.array(z.string()).nullish(),
   things: z.array(z.string()).nullish().describe("Keys of things."),
@@ -130,7 +135,6 @@ const heard = z.object({
     }),
   ),
 });
-const written = (at: number) => `${Math.floor(at / 60)}:${String(at % 60).padStart(2, "0")}`;
 /** The day in as few words as it takes to know what they are talking about. */
 function tell({ what, text, day }: Job): string {
   const name = new Map(day.people.map((one) => [one.key, one.role === "you" ? "you" : one.name]));
@@ -159,25 +163,28 @@ const instructions = `You write down what somebody says about their day, for a p
 
 Call write once. Every part of what they said must be in it: every name, every number, every half sentence. Copy the words each entry comes from into "said", exactly as they wrote them, mistakes and all.
 
-THINGS are what was planned, each once, at the time that was planned BEFORE anything went wrong.
-- Times are "14:30". People leave out am and pm: go by what the thing is and by the order they tell it in. Work "8 til 5" is 8:00 to 17:00. A call "8.30" after dinner is 20:30. A shift "7pm to 7am" ends at "31:00".
+THINGS are what was planned, each once, at the time that was planned BEFORE anything went wrong, and new things that come up.
+- Times are "14:30". People leave out am and pm: go by what it is and by the order they tell it in, which is nearly always from morning to evening. "bake 5 to 8.30, shop 9 til 1" is 5:00 to 8:30 and 9:00 to 13:00. "dinner at 6, 8:30 call mum" is 18:00 and 20:30. A shift "7pm to 7am" ends at "31:00".
 - start is when it begins. "before 6", "by 5" or "due at noon" is by, without a start. Leave end out unless they say when it ends or how long it takes. Never make up a time: without any, leave start, end and by out.
-- "Pick up Ella at 3" is a thing you do, with Ella. "Tom takes Mia to school" is done by Tom, with Mia. who is only for a person who does it instead of you.
-- place is home when it happens at their own home, also when somebody comes to them. A call or a video meeting is online.
+- title says what and with whom, short: "Lunch with Sam", "Pick up Ella from school".
+- who is only for somebody else who does it, the way it was planned: "Tom takes Mia to school" is who Tom, with Mia. "My wife was taking Ben to football" is football with Ben, who my wife. Everything else is theirs.
+- place is home only when it happens at their own home, also when somebody comes to them. Mum's house is other. A call or a video meeting is online.
 - fixed is true for what nobody can move or miss: surgery, court, an exam, a funeral, a wedding, a flight or train they have a ticket for, and whatever they say can't move.
+- How they get to a thing, such as the bus to work, is part of that thing. Only a train, a coach or a flight with a time of its own is a thing.
 
-NEWS is what went wrong or changed. Most days have none. Pick what fits:
-- cannot: who can do nothing between from and until. Ill, stuck, kept somewhere, locked out. who is "you" when it is them. Add where when they are kept at a place. Without until it is the rest of the day.
-- needed: they have to be somewhere they did not plan, with somebody or at a place: "mum fell over and needs me now". with is who needs them, from is now unless they say.
-- minding: nobody is there for children, a parent or a pet who can't be alone, because a sitter, a nursery or a school let them down. with is who has to be looked after, never the sitter. from and until only when they say.
-- newTime: a thing of the day starts or ends at another time. things is its key, from the new start, until the new end. Work that has to start earlier, a train that is late, "moved to 3".
-- off: the things in things can't happen as they are: the place is closed, the other side cancelled, something needed for it broke.
-- noRide: no car, no licence, a hurt foot, a flat tyre, a bus strike, a cancelled train. things are the keys of what they need that ride for: everything away from home that they drive to, and nothing where people come to them.
+NEWS is what went wrong or changed. Most days have none. One event is one news, the first of these that fits:
+- newTime: a thing of the day starts or ends at another time. things is its key, from the new start, until the new end. For work that has to start earlier or go on longer, a late train, a guest who will not be there before two, a pick-up that is at 12 now. Never for a thing you add yourself.
+- minding: nobody is there for children, a parent or a pet who can't be alone, because a sitter, a carer, a grandparent, a nursery or a school let them down. with is who has to be looked after, never the one who let them down. from and until only when they say.
+- needed: they have to go to somebody they did not plan to see: "mum fell over and needs me now", "school called, Leo has a fever" (place school, with Leo). with is who needs them. from only when they say.
+- cannot: who can do nothing between from and until. Ill, stuck, kept somewhere, locked out, working late. who is "you" when it is them. Add where when they are kept at a place. Without until it is the rest of the day.
+- noRide: no car, no licence, a hurt foot, a flat tyre, a car still at the garage, a bus strike. things are the keys of everything away from home that they drive to, and nothing where people come to them.
+- off: the things in things can't happen as they are: the place is closed, the other side cancelled, something needed for it broke. With no power or no internet that is every call and everything they do on a computer at home until it is back.
 - slower: every way takes longer. minutes is how long one way takes now, 40 when they do not say.
-- nothing: words that change nothing about the day, such as a wish or how they feel.
-When a cancelled train or flight is followed by the next one, that is one newTime for the ride, to the time of the next one. When it only says when the next one arrives, until is that time.
-why is for them to read, such as "The van has a flat tyre." or "Your mum fell over and needs you."
+- nothing: words that change nothing about the day: a wish, how they feel, "day off".
+Extra work or a meeting that somebody puts on their day is not news. It is a new thing, with its time.
+When a cancelled train or flight is followed by the next one, that is one newTime for the ride. When it only says when the next one arrives, until is that time.
+why is for them to read. Keep their words and change only "I" and "my": "The van has a flat tyre.", "Your mum fell over and needs you."
 
-PEOPLE are everybody they name, and everybody in who and with. A sitter who cancelled is in nobody's day: leave them out.
+PEOPLE are everybody they name, and everybody in who and with, with from and until only when they say when somebody can help. Leave out a sitter or a carer who cancelled.
 
 QUESTIONS are only for words that you can't make out and that change the day, at most two. Each has two or three short answers they can tap, with the news each one comes to. If you know what they mean, do not ask. Usually this is empty.`;

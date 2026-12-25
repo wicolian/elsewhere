@@ -87,3 +87,5 @@ export function minuteIn(time: string | null | undefined): Minute | null {
   const [hour, minute] = [Number(found[1]), Number(found[2])];
   return hour <= 36 && minute < 60 ? hour * 60 + minute : null;
 }
+/** Minutes the way a reader writes them. */
+export const written = (at: Minute) => `${Math.floor(at / 60)}:${String(at % 60).padStart(2, "0")}`;

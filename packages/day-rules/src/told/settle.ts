@@ -1,9 +1,9 @@
 import type { Day } from "../types.ts";
 import { nameThing } from "../words.ts";
-import { account } from "./account.ts";
+import { account, isTheWay } from "./account.ts";
 import type { Account } from "./account.ts";
 import type { Amiss } from "./amiss.ts";
-import { minuteIn } from "./told.ts";
+import { minuteIn, written } from "./told.ts";
 import type { Told, ToldNews, ToldThing } from "./told.ts";
 import { Words } from "./words.ts";
 
@@ -11,7 +11,6 @@ import { Words } from "./words.ts";
 export type Settled = Account & { unsure: string[] };
 
 const HALF_DAY = 12 * 60;
-const written = (at: number) => `${Math.floor(at / 60)}:${String(at % 60).padStart(2, "0")}`;
 
 /**
  * The reader has had its second go. What the words still do not bear out is taken out again, and what they say and nobody
@@ -26,7 +25,9 @@ export function settle(day: Day, text: string, told: Told, wrong: readonly Amiss
 
   const things = told.things.flatMap((thing): ToldThing[] => {
     const is = of(thing);
-    if (is.has("key")) return [];
+    if (is.has("key") || day.things.some(({ key }) => key === thing.key)) return [];
+    // What comes up while things go wrong is nearly always yours to do.
+    if (is.has("who")) thing = { ...thing, who: null, with: [...(thing.with ?? []), thing.who!] };
     // Not letter by letter, but these are their words. Otherwise somebody made it up.
     if (is.has("quote") && !isSaid(words, thing.title)) return [];
     if (is.has("time")) return [{ ...thing, start: null, end: null, by: null }];
@@ -35,6 +36,12 @@ export function settle(day: Day, text: string, told: Told, wrong: readonly Amiss
   const keys = new Set([...day.things, ...things].map(({ key }) => key));
   const news = told.news.flatMap((one): ToldNews[] => {
     const is = of(one);
+    if (is.has("who") && (!one.who || one.who === "you")) {
+      const someone = told.people.find(({ name }) => one.said.toLowerCase().includes(name.toLowerCase()));
+      if (someone) return [{ ...one, who: someone.name }];
+    }
+    // The new thing is on the day with that time. There is nothing to move.
+    if (is.has("fresh")) return [];
     const about = one.things?.filter((key) => keys.has(key)) ?? null;
     if (is.has("half") || (is.has("key") && !about?.length) || (is.has("time") && one.what === "newTime")) {
       lost(is.has("quote") ? one.why : one.said);
@@ -52,6 +59,7 @@ export function settle(day: Day, text: string, told: Told, wrong: readonly Amiss
   // A thing without a time, and no hour left to offer for it.
   for (const { title, start, by, end } of things) {
     if (minuteIn(start) ?? minuteIn(by) ?? minuteIn(end) ?? null) continue;
+    if (isTheWay(title)) continue;
     if (
       !all.questions.some(({ kind, about }) => kind === "when" && about.toLowerCase() === title.toLowerCase())
     )

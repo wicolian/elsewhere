@@ -2,19 +2,21 @@ import { literal } from "../literal.ts";
 import type { Span } from "../read/text.ts";
 import type { Day, Minute, Thing } from "../types.ts";
 import { clock } from "../words.ts";
-import { minuteIn } from "./told.ts";
+import { minuteIn, written } from "./told.ts";
 import type { Told, ToldNews, ToldThing } from "./told.ts";
 import { Words } from "./words.ts";
 
 /** What is wrong with an answer, in a sentence for whoever gave it, and what is about to be left out because of it. */
 export type Amiss = {
-  /** quote: nobody said it. time: nobody said that hour. night: twelve hours off. key: the wrong key. half: something is missing. unused: words left out. still: a trouble that changes nothing. */
-  wrong: "quote" | "time" | "night" | "key" | "half" | "unused" | "still";
+  /** quote: nobody said it. time: nobody said that hour. night: twelve hours off. key: the wrong key. half: something is missing. who: probably somebody else. hour: an hour that is in none of the times. fresh: a new time for something new. order: twelve hours off, going by what they said before and after. unused: words left out. still: a trouble that changes nothing. */
+  wrong:
+    "quote" | "time" | "night" | "key" | "half" | "fresh" | "order" | "who" | "hour" | "unused" | "still";
   says: string;
   about: ToldThing | ToldNews | string;
 };
 
 const HALF_DAY = 12 * 60,
+  DAY = 24 * 60,
   /** Nobody means three in the night when they say three, unless they work nights. */
   NIGHT = 5 * 60,
   NIGHTS = /\b(?:am|a\.m|night|nights|flight|fly|airport|bake|baker|bakery|baking|early|dawn|market)\b/i;
@@ -35,6 +37,16 @@ export function amiss(day: Day, text: string, told: Told, isTrouble: boolean): A
     ...day.things.map((one) => [one.key, one] as const),
     ...told.things.map((one) => [one.key, one] as const),
   ]);
+  const isInDay = (name: string) => {
+    const bare = bareName(name),
+      keys = day.people.filter((one) => bareName(one.name) === bare).map(({ key }) => key);
+    return (
+      told.things.some(({ who, with: guests }) =>
+        [who, ...(guests ?? [])].some((one) => one && bareName(one) === bare),
+      ) || day.things.some((one) => [one.doer, ...one.with].some((key) => key && keys.includes(key)))
+    );
+  };
+  const isOn = (key: string) => day.things.some((one) => one.key === key);
   const isPossible = possible(words, day);
 
   for (const thing of told.things) {
@@ -47,7 +59,7 @@ export function amiss(day: Day, text: string, told: Told, isTrouble: boolean): A
         `"${thing.said}" is not in their words. Copy the words "${thing.title}" comes from exactly.`,
       );
     if (thing.start && start === null) add("time", thing, `"${thing.start}" is no time. Write 14:30.`);
-    if (day.things.some(({ key }) => key === thing.key))
+    if (isOn(thing.key) && !told.news.some(({ things }) => things?.includes(thing.key)))
       add(
         "key",
         thing,
@@ -64,6 +76,13 @@ export function amiss(day: Day, text: string, told: Told, isTrouble: boolean): A
       );
   }
 
+  for (const { thing, better } of outOfOrder(words, told.things))
+    add(
+      "order",
+      thing,
+      `They say "${thing.title}" in between things of another time of day. Is it at ${written(better)}?`,
+    );
+
   for (const news of told.news) {
     if (!words.has(news.said))
       add("quote", news, `"${news.said}" is not in their words. Copy the words exactly.`);
@@ -74,8 +93,30 @@ export function amiss(day: Day, text: string, told: Told, isTrouble: boolean): A
       until = minuteIn(news.until);
     if (news.what === "newTime") {
       if (news.things?.length !== 1) add("half", news, "newTime is about exactly one thing. Give its key.");
+      const [key = ""] = news.things ?? [];
+      if (isTrouble && day.things.length && !isOn(key) && told.things.some((one) => one.key === key))
+        add(
+          "fresh",
+          news,
+          `"${key}" is new. Which thing that was on the day already gets this time? Give the key of that one, and leave "${key}" out of things. If it is none of them, leave the news out.`,
+        );
       if (from === null && until === null)
         add("half", news, `newTime needs the new time in from, until or both.`);
+    }
+    if (news.what === "minding" && !news.with?.length)
+      add("half", news, "minding needs with: who has to be looked after?");
+    if (news.what === "cannot") {
+      const someone = told.people.find(({ name }) =>
+        new RegExp(`\\b${literal(name)}\\b`, "i").test(news.said),
+      );
+      if (someone && isYou(news.who) && !/\b(?:i|me|i['’]?m|we|us|im)\b/i.test(news.said))
+        add("who", news, `Who can't, "${someone.name}" or the person whose day it is? Put that in who.`);
+      else if (!isYou(news.who) && !isInDay(news.who!))
+        add(
+          "who",
+          news,
+          `"${news.who}" is in none of the things. Which one were they going to do or come to? Put them in its who or with. If there is none, leave it.`,
+        );
     }
     if ((news.what === "off" || news.what === "noRide") && !news.things?.length)
       add("half", news, `${news.what} needs the keys of the things that cannot happen because of it.`);
@@ -86,6 +127,14 @@ export function amiss(day: Day, text: string, told: Told, isTrouble: boolean): A
         if (at !== null && !isPossible(at) && !isHourOf(told, at))
           add("time", news, `Nobody said ${clock(at)}. Where does it come from in "${news.said}"?`);
   }
+  if (isTrouble)
+    for (const thing of told.things)
+      if (!isYou(thing.who) && !isOn(thing.key))
+        add(
+          "who",
+          thing,
+          `Does "${thing.who}" do "${thing.title}"? If they only want it, or are in it too, leave who out.`,
+        );
   if (
     isTrouble &&
     !told.news.some(({ what }) => what !== "nothing") &&
@@ -98,6 +147,29 @@ export function amiss(day: Day, text: string, told: Told, isTrouble: boolean): A
       "They say that something went wrong, and you changed nothing. Say what it does to the day, or ask.",
     );
 
+  // An hour that stands in no answer was overheard: "the theatre list till 6" with a start and nothing else.
+  const taken = new Set(
+    [
+      ...told.things.flatMap(({ start, end, by }) => [start, end, by]),
+      ...allNews(told).flatMap(({ from, until }) => [from, until]),
+      ...told.people.flatMap(({ from, until }) => [from, until]),
+    ].flatMap((at) => (minuteIn(at) === null ? [] : [minuteIn(at)! % HALF_DAY])),
+  );
+  for (const one of day.things) for (const at of [one.start, one.end]) taken.add(at % HALF_DAY);
+  const titles = [...told.things, ...day.things].map(({ title }) => title).join(" ");
+  for (const { at, from, to } of words.clocks()) {
+    const quote = text.slice(from, to);
+    if (taken.has(at % HALF_DAY) || titles.includes(quote)) continue;
+    const lengths = words.lengths();
+    if (lengths.some((length) => taken.has((at + length) % HALF_DAY))) continue;
+    const said = around(text, { from, to });
+    add(
+      "hour",
+      said,
+      `The ${quote} in "${said}" is in none of your times. Is it when something starts, or when it ends?`,
+    );
+  }
+
   const used = [
     ...told.things,
     ...told.news,
@@ -107,7 +179,13 @@ export function amiss(day: Day, text: string, told: Told, isTrouble: boolean): A
     used.some((one) => one.from <= from && one.to >= to);
   // "My sister Nora is free until 2" is somebody who can help, and stands with the people.
   const help = told.people.flatMap(({ name, from, until }) =>
-    words.spansOf(name.split(" ").at(-1)!).map((span) => ({ ...span, hours: !!(from ?? until) })),
+    words
+      .spansOf(name.split(" ").at(-1)!)
+      .map((span) => ({ ...span, hours: !!(from ?? until) }))
+      .filter((span) => {
+        const part = partAt(text, span);
+        return HELPS.test(text.slice(part.from, part.to));
+      }),
   );
   const isAbout = (part: { from: number; to: number }, needsHours: boolean) =>
     help.some((one) => one.from < part.to && one.to > part.from && (one.hours || !needsHours));
@@ -125,6 +203,40 @@ export function amiss(day: Day, text: string, told: Told, isTrouble: boolean): A
   for (const [said, what] of left)
     add("unused", said, `You did not use "${what}"${what === said ? "" : ` in "${said}"`}.`);
   return found;
+}
+
+const allNews = ({ news, questions }: Told) => [
+  ...news,
+  ...questions.flatMap(({ answers }) => answers.flatMap((one) => one.news ?? [])),
+];
+const isYou = (name: string | null | undefined) => !name || /^(?:you|me|i|myself)$/i.test(name.trim());
+const bareName = (name: string) =>
+  name
+    .trim()
+    .toLowerCase()
+    .replace(/^(?:my|your|our|the) /, "");
+
+const HELPS =
+  /\b(?:helps?|free|around|available|(?:can|could|might|will|would) (?:also )?(?:take|have|drive|do|mind|pick|help|watch|look|fetch|collect|cover|come|step))\b/i;
+
+const OF_DAY =
+  /\b\d*(?:am|a\.m|pm|p\.m|noon|midday|midnight|morning|afternoon|evening|tonight|night)\b|\b(?:1[3-9]|2[0-3])[:.h]?\d{2}\b|\b0\d/i;
+/** People tell a day from morning to evening. One time that is twelve hours off stands out. */
+function outOfOrder(words: Words, things: readonly ToldThing[]) {
+  const rows = things
+    .flatMap((thing) => {
+      const start = minuteIn(thing.start),
+        at = words.spansOf(thing.said)[0]?.from;
+      return start === null || at === undefined ? [] : [{ thing, start, at }];
+    })
+    .sort((a, b) => a.at - b.at);
+  return rows.flatMap(({ thing, start }, i) => {
+    const before = rows[i - 1]?.start ?? NIGHT,
+      after = rows[i + 1]?.start ?? DAY,
+      better = start < HALF_DAY ? start + HALF_DAY : start - HALF_DAY;
+    const fits = (at: Minute) => at >= before && at <= after;
+    return !OF_DAY.test(thing.said) && !fits(start) && fits(better) ? [{ thing, better }] : [];
+  });
 }
 
 const twelveLater = (at: Minute) => clock(at + HALF_DAY);

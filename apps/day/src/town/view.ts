@@ -3,8 +3,14 @@ import type { Plot, View } from "./stage";
 
 const HOUR = 60;
 
-/** Turns a day into what the town needs to draw it. In a copy, `real` is the day it was copied from. */
-export function viewOf(day: Day, o: { real?: Day; you?: number; found?: Problem[] } = {}): View {
+/**
+ * Turns a day into what the town needs to draw it. In a copy, `real` is the day it was copied from. The road is at least
+ * `hours` long.
+ */
+export function viewOf(
+  day: Day,
+  o: { real?: Day; you?: number; found?: Problem[]; hours?: number } = {},
+): View {
   const found = o.found ?? problems(day);
   const inTrouble = new Set(found.flatMap((problem) => problem.things));
   const was = new Map((o.real?.things ?? []).map((thing) => [thing.key, thing]));
@@ -30,9 +36,10 @@ export function viewOf(day: Day, o: { real?: Day; you?: number; found?: Problem[
       trouble: thing.state === "on" && inTrouble.has(thing.key),
     };
   });
+  const shown = span(day, o.hours ?? 6);
   return {
-    ...span(day),
-    you: o.you ?? day.minute,
+    ...shown,
+    you: Math.max(shown.start, o.you ?? day.minute),
     plots,
     cracks: cracksOf(day, found),
     epicentre: found[0]?.at ?? day.minute,
@@ -42,13 +49,13 @@ export function viewOf(day: Day, o: { real?: Day; you?: number; found?: Problem[
 const alike = (a: Thing, b: Thing) =>
   a.start === b.start && a.end === b.end && a.doer === b.doer && a.state === b.state && a.place === b.place;
 
-/** From the full hour before now to the full hour after the last thing. */
-function span(day: Day) {
-  const last = Math.max(
-    day.minute + 6 * HOUR,
-    ...day.things.filter((thing) => thing.state === "on").map((thing) => thing.end),
-  );
-  const start = Math.floor((day.minute - 20) / HOUR) * HOUR;
+/** From the full hour before now, or before the first thing when that is later, to the full hour after the last. */
+function span(day: Day, hours: number) {
+  const on = day.things.filter((thing) => thing.state === "on");
+  const first = on.length ? Math.min(...on.map((thing) => thing.start)) - HOUR : day.minute;
+  const begins = Math.max(day.minute, first);
+  const last = Math.max(begins + hours * HOUR, ...on.map((thing) => thing.end));
+  const start = Math.floor((begins - 20) / HOUR) * HOUR;
   return { start, end: Math.ceil((last + 20) / HOUR) * HOUR };
 }
 

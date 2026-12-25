@@ -1,0 +1,49 @@
+import { Link } from "wouter";
+import { useTitle } from "../site/title";
+import { Footer } from "../ui/Footer";
+import { Header } from "../ui/Header";
+
+export function Privacy() {
+  useTitle("Privacy");
+  return (
+    <div className="page">
+      <Header />
+      <main className="plain long">
+        <h1>What we keep, and for how long.</h1>
+        <h2>Your day</h2>
+        <p>
+          We keep what you typed: the things in your day, the names in it, and the messages you sent from it.
+          Without an account it is deleted two days after you last open it. With an account it stays until you
+          delete it. You can delete a day yourself at any moment, from the day itself.
+        </p>
+        <h2>Who can see it</h2>
+        <p>
+          You, and whoever you give a link to. A person you send a message to sees that message and the things
+          it is about. They don't see the rest of your day.
+        </p>
+        <h2>The AIs</h2>
+        <p>
+          When a model works on your day, it gets the day and the first names in it. It never gets a phone
+          number, an email address, or anything from another day. When no model is switched on, plain rules do
+          the work and nothing goes to anybody.
+        </p>
+        <h2>Speaking your day</h2>
+        <p>
+          The sound goes from your browser straight to a speech service, which sends words back. It does not
+          pass through us, and we don't keep it.
+        </p>
+        <h2>This browser</h2>
+        <p>
+          We store one random token here, so your days open for you and for nobody else. There are no adverts
+          and nothing follows you to other sites.
+        </p>
+        <h2>Deleting</h2>
+        <p>
+          With an account, <Link href="/days">your days page</Link> deletes all of it in two taps. Without
+          one, delete the day, or wait two days.
+        </p>
+      </main>
+      <Footer />
+    </div>
+  );
+}

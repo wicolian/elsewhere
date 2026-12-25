@@ -4,6 +4,7 @@ import "@fontsource/zen-kaku-gothic-new/latin-700.css";
 import "./styles/base.css";
 import "./styles/day.css";
 import "./styles/home.css";
+import "./styles/pages.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { Site } from "./site/Site";

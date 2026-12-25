@@ -11,7 +11,13 @@ export default defineConfig({
     // Code is coloured while the site is built, so no page carries a highlighter.
     {
       enforce: "pre",
-      ...mdx({ remarkPlugins: [remarkGfm], rehypePlugins: [rehypeSlug, [rehypeShiki, { theme: twoInks, langs: ["ts", "tsx", "sh", "json", "diff"] }]] }),
+      ...mdx({
+        remarkPlugins: [remarkGfm],
+        rehypePlugins: [
+          rehypeSlug,
+          [rehypeShiki, { theme: twoInks, langs: ["ts", "tsx", "sh", "json", "diff"] }],
+        ],
+      }),
     },
     react({ include: /\.(mdx|tsx?)$/ }),
   ],

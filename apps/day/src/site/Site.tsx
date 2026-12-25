@@ -1,9 +1,12 @@
 import { lazy, Suspense } from "react";
 import { Route, Switch, useLocation } from "wouter";
-import { Server } from "../live/account";
+import { server, Server } from "../live/account";
+import { Callback, Days, SignIn } from "../pages/Account";
 import { DayRoute } from "../pages/DayRoute";
 import { Home } from "../pages/Home";
 import { Lost } from "../pages/Lost";
+import { Privacy } from "../pages/Privacy";
+import { Reply } from "../pages/Reply";
 import { Paper } from "../ui/Paper";
 import { Mishap } from "./Mishap";
 
@@ -18,6 +21,11 @@ export function Site() {
           <Switch>
             <Route path="/" component={Home} />
             <Route path={/^\/(?:demo|day\/(?<id>\w+))\/?$/} component={DayRoute} />
+            <Route path="/r/:token" component={server ? Reply : Lost} />
+            <Route path="/days" component={Days} />
+            <Route path="/sign-in" component={SignIn} />
+            <Route path="/callback" component={Callback} />
+            <Route path="/privacy" component={Privacy} />
             <Route path="/docs/*?">
               <Suspense>
                 <Docs />

@@ -3,7 +3,7 @@
 // The browser shows what the rules make of it while somebody types, and that is the very day they get: whatever the rules
 // found goes through here unchanged, down to its keys and colours.
 import { applyShock, HOME, nameOf, read } from "day-rules";
-import type { Day, Person, Reading, Shock, Thing } from "day-rules";
+import type { Block, Day, Person, Reading, Shock, Thing } from "day-rules";
 import type { Infer } from "convex/values";
 import { PEOPLE, THINGS, TITLE_CHARS } from "../sizes";
 import type { found } from "../schema";
@@ -40,10 +40,15 @@ export function byRules(
     ({ key }: { key: string }) =>
       !all.some((one) => one.key === key);
   const asked = new Set(unsure.filter(({ kind }) => kind === "guessed").map(({ from }) => from));
+  const blocksOf = ({ blocks }: Day, who: string) => blocks.filter((one) => one.who === who);
   return {
     found: {
       people: day.people.filter(isNew(before.people)),
       things: day.things.filter(isNew(before.things)),
+      busy: day.people
+        .map(({ key: who }) => ({ who, blocks: blocksOf(day, who) }))
+        .filter(({ who, blocks }) => JSON.stringify(blocks) !== JSON.stringify(blocksOf(before, who))),
+      travel: day.travel === before.travel ? null : day.travel,
       shock,
       unsure: unsure.map(({ says }) => says),
     },
@@ -51,7 +56,7 @@ export function byRules(
   };
 }
 
-export function takeIn(before: Day, { people, things, shock, unsure }: Found): Read {
+export function takeIn(before: Day, { people, things, busy, travel, shock, unsure }: Found): Read {
   const left: string[] = [];
   // Somebody the day knows already is that person, whatever the reader calls them.
   const known = new Map(before.people.map(({ key }) => [key, key]));
@@ -103,14 +108,25 @@ export function takeIn(before: Day, { people, things, shock, unsure }: Found): R
       fresh.push(own);
       return [own];
     });
-  const day: Day = { ...before, people: all, things: [...before.things, ...accept(things)] };
+  const day: Day = {
+    ...before,
+    travel: wayOf(travel) ?? before.travel,
+    people: all,
+    things: [...before.things, ...accept(things)],
+    blocks: before.blocks.filter((one) => !busy.some(({ who: key }) => who(key) === one.who)),
+  };
+  const hours = busy.flatMap(({ blocks }) => blocks);
+  day.blocks = [...day.blocks, ...blocksIn(day, hours, who)];
   const trouble =
     shock && whatIsLeft(day, { ...shock, add: accept(shock.add) }, who, (key) => names.get(key) ?? null);
   return {
     day: trouble ? applyShock(day, trouble) : day,
     unsure: [...left, ...unsure.map((one) => line(one, WHY_CHARS))].slice(0, NOT_SURE),
     changed:
-      day.things.length > before.things.length || all.length > before.people.length || trouble !== null,
+      day.things.length > before.things.length ||
+      all.length > before.people.length ||
+      busy.length > 0 ||
+      trouble !== null,
   };
 }
 
@@ -133,16 +149,19 @@ export function together({ found: sure, guessed }: ReturnType<typeof byRules>, m
       }),
       ...more.things.filter((one) => !isKnown(one)),
     ],
-    shock: sure.shock ?? more.shock,
+    ...{ busy: sure.busy, travel: sure.travel, shock: sure.shock ?? more.shock },
     unsure: more.unsure,
   };
 }
 
 type Find = (key: string) => string | null;
-/** The part of a shock that is about people and things there are. Null when that is nothing. */
-function whatIsLeft(day: Day, shock: Shock, who: Find, what: Find): Shock | null {
+const wayOf = (minutes: number | null) =>
+  minutes !== null && minutes >= 0 && minutes <= FARTHEST ? Math.round(minutes) : null;
+
+/** The hours that people of this day can't, under keys that nobody has yet. */
+function blocksIn(day: Day, blocks: Block[], who: Find): Block[] {
   const taken = [...day.blocks];
-  const blocks = shock.blocks.flatMap((block) => {
+  return blocks.flatMap((block) => {
     const key = who(block.who);
     if (key === null || !isSpan(block.from, block.until)) return [];
     const why = line(block.why, WHY_CHARS) || `${nameOf(day, key)} can't.`;
@@ -156,6 +175,11 @@ function whatIsLeft(day: Day, shock: Shock, who: Find, what: Find): Shock | null
     taken.push(own);
     return [own];
   });
+}
+
+/** The part of a shock that is about people and things there are. Null when that is nothing. */
+function whatIsLeft(day: Day, shock: Shock, who: Find, what: Find): Shock | null {
+  const blocks = blocksIn(day, shock.blocks, who);
   const about = <T extends { thing: string }>(all: T[]) =>
     all.flatMap((one) => (what(one.thing) === null ? [] : [{ ...one, thing: what(one.thing)! }]));
   const move = about(shock.move).filter(({ start, end }) => isSpan(start, end));
@@ -163,8 +187,7 @@ function whatIsLeft(day: Day, shock: Shock, who: Find, what: Find): Shock | null
     thing,
     why: line(why, WHY_CHARS) || "It can't happen.",
   }));
-  const travel =
-    shock.travel !== null && shock.travel >= 0 && shock.travel <= FARTHEST ? Math.round(shock.travel) : null;
+  const travel = wayOf(shock.travel);
   if (!blocks.length && !move.length && !stuck.length && !shock.add.length && travel === null) return null;
   return {
     says: line(shock.says, WHY_CHARS) || "My day just changed.",

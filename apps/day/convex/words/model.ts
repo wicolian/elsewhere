@@ -1,6 +1,6 @@
 "use node";
 // Somebody told us about their day, and the rules were not sure of all of it. One question to a model, with one tool to
-// answer through. What comes back is checked like anything else (`reading.ts`), and no answer at all is fine too.
+// answer through. What comes back is checked like anything else (`check.ts`), and no answer at all is fine too.
 import { Agent } from "@mastra/core/agent";
 import { noopLogger } from "@mastra/core/logger";
 import { createTool } from "@mastra/core/tools";
@@ -137,7 +137,7 @@ const asFound = ({ people, things, trouble, unsure }: z.infer<typeof heard>): Fo
   return {
     people: people.map((one) => ({ ...one, ink: 0 })),
     things: things.map(whole),
-    unsure,
+    ...{ busy: [], travel: null, unsure },
     shock: trouble && {
       ...trouble,
       add: trouble.add.map(whole),

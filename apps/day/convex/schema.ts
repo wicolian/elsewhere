@@ -58,27 +58,35 @@ const thing = v.object({
   state: words("on", "off", "later"),
   stuck: maybe,
 });
-/** What a reader makes of somebody's words, a model or the rules. Nothing in it is believed before `reading.ts` has looked. */
+const person = v.object({
+  key: v.string(),
+  name: v.string(),
+  role,
+  side: words("home", "work"),
+  ink: v.number(),
+});
+const block = v.object({
+  key: v.string(),
+  who: v.string(),
+  from: v.number(),
+  until: v.number(),
+  where: maybe,
+  why: v.string(),
+});
+/** What a reader makes of somebody's words, a model or the rules. Nothing in it is believed before `words/check.ts` has looked. */
 export const found = v.object({
-  people: v.array(
-    v.object({ key: v.string(), name: v.string(), role, side: words("home", "work"), ink: v.number() }),
-  ),
+  people: v.array(person),
   things: v.array(thing),
+  /** When these people have no time. It replaces what the day knew of each of them. */
+  busy: v.array(v.object({ who: v.string(), blocks: v.array(block) })),
+  /** Shorter ways, when the hours they gave leave less time between two things than we allowed for. */
+  travel: v.union(v.number(), v.null()),
   shock: v.union(
     v.null(),
     v.object({
       says: v.string(),
       add: v.array(thing),
-      blocks: v.array(
-        v.object({
-          key: v.string(),
-          who: v.string(),
-          from: v.number(),
-          until: v.number(),
-          where: maybe,
-          why: v.string(),
-        }),
-      ),
+      blocks: v.array(block),
       move: v.array(v.object({ thing: v.string(), start: v.number(), end: v.number() })),
       stuck: v.array(v.object({ thing: v.string(), why: v.string() })),
       travel: v.union(v.number(), v.null()),
@@ -124,39 +132,9 @@ export default defineSchema({
   })
     .index("by_visitor", ["visitor"])
     .index("by_account", ["account"]),
-  people: defineTable({
-    day,
-    key: v.string(),
-    name: v.string(),
-    role,
-    side: words("home", "work"),
-    ink: v.number(),
-  }).index("by_day", ["day"]),
-  things: defineTable({
-    day,
-    key: v.string(),
-    title: v.string(),
-    place,
-    where: v.string(),
-    start: v.number(),
-    end: v.number(),
-    doer: maybe,
-    with: v.array(v.string()),
-    weight: words(1, 2, 3),
-    firm: v.array(words(...FIRM)),
-    light: v.boolean(),
-    state: words("on", "off", "later"),
-    stuck: maybe,
-  }).index("by_day", ["day"]),
-  blocks: defineTable({
-    day,
-    key: v.string(),
-    who: v.string(),
-    from: v.number(),
-    until: v.number(),
-    where: maybe,
-    why: v.string(),
-  }).index("by_day", ["day"]),
+  people: defineTable({ day, ...person.fields }).index("by_day", ["day"]),
+  things: defineTable({ day, ...thing.fields }).index("by_day", ["day"]),
+  blocks: defineTable({ day, ...block.fields }).index("by_day", ["day"]),
   letters: defineTable({
     day,
     to: v.string(),

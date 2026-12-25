@@ -117,6 +117,20 @@ test("the day you get is the day you saw while you typed, whether things are on 
   expect(await kept()).not.toMatch(/standup|fever/);
 });
 
+test("a helper is only free when they say so, the last word on it counts, and your own tight hours are believed", async () => {
+  const day = await blank();
+  await tell(day, "gym 9 to 10, dentist 10:10 to 11");
+  expect((await whenRead(day)).day.travel).toBe(10);
+  const kims = async (words: string) => {
+    await tell(day, words);
+    const { blocks, people } = (await whenRead(day)).day;
+    const kim = people.find(({ name }) => name === "Kim")!.key;
+    return blocks.filter(({ who }) => who === kim).map(({ from, until }) => [from, until]);
+  };
+  expect(await kims("Kim can help after 2")).toEqual([[expect.any(Number), 14 * 60]]);
+  expect(await kims("Kim is free until 4")).toEqual([[16 * 60, 24 * 60]]);
+});
+
 test("trouble on a day that is still to come begins in its morning, not in the evening before", async () => {
   const day = await a.t.mutation(api.days.start, { visitor: ME, midnight: Date.now() + 2 * HOUR });
   await tell(day, SURE);

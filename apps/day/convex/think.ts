@@ -27,7 +27,7 @@ export const work = internalAction({
     watched("think.work", async () => {
       const brief = await ctx.runQuery(internal.crew.briefs, args);
       const model = await theModel();
-      if (brief) await Promise.all(brief.jobs.map((job) => think(ctx, brief.day, job, model)));
+      if (brief) await Promise.all(brief.jobs.map((job) => think(ctx, brief, job, model)));
     }),
 });
 
@@ -82,14 +82,14 @@ export function costOf(usage: Usage): number {
  * sends a plan back that does not do what its name says, and takes out what was not needed. Whatever goes wrong here goes
  * wrong for this agent only, and the rules finish its day.
  */
-async function think(ctx: ActionCtx, day: Day, job: Job, model: Model | null) {
+async function think(ctx: ActionCtx, brief: Brief, job: Job, model: Model | null) {
   const { agent, lease } = job;
   let spent = 0,
     problem: unknown = null;
   try {
     if (!model) throw new Error("There is no model to ask");
     spent = SPEND_PER_RUN;
-    spent = await plan(ctx, day, job, model);
+    spent = await plan(ctx, brief, job, model);
   } catch (error) {
     // The kind of error and nothing else: the message may quote the day.
     console.warn(`An agent goes on by the rules: ${error instanceof Error ? error.name : "unknown error"}`);
@@ -101,7 +101,12 @@ async function think(ctx: ActionCtx, day: Day, job: Job, model: Model | null) {
 }
 
 /** Lets the model work on its copy until the day works or its turns are over. Returns what that cost. */
-async function plan(ctx: ActionCtx, before: Day, { agent, lease, temper: key, others }: Job, model: Model) {
+async function plan(
+  ctx: ActionCtx,
+  { day: before, taken }: Brief,
+  { agent, lease, temper: key, others }: Job,
+  model: Model,
+) {
   const temper = TEMPERS.find((one) => one.key === key)!;
   const pullIn = (pulls: Pull[], isAfresh = false) =>
     ctx.runMutation(internal.crew.tryLevers, { agent, lease, pulls, isAfresh });
@@ -144,7 +149,7 @@ async function plan(ctx: ActionCtx, before: Day, { agent, lease, temper: key, ot
     abortSignal: AbortSignal.timeout(THINK_MS),
     ...howWeAsk(model),
   });
-  const least = at.works && tidied(before, at.works, temper, at.now);
+  const least = at.works && tidied(before, at.works, temper, at.now, others ? taken : []);
   if (least?.length) await pullIn(least as Pull[], true);
   return costOf(await totalUsage);
 }

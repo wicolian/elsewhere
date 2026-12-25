@@ -17,6 +17,7 @@ export type { Measure } from "./measure.ts";
 export { TEMPERS } from "./tempers.ts";
 export type { Temper, TemperKey } from "./tempers.ts";
 export { promise } from "./promise.ts";
+export { further } from "./plan/further.ts";
 export { plan } from "./plan/plan.ts";
 export type { Plan, Pull } from "./plan/pulls.ts";
 export { truer, untrue } from "./plan/truer.ts";

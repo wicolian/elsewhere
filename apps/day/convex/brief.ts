@@ -100,9 +100,13 @@ export const tellMissed = ({ name }: Temper, missed: string, help: Way["pulls"] 
       : "When that cannot be done, just say done."
   }`;
 
-/** For an agent whose plan came out the same as somebody else's. */
-export const tellOthers = (plans: string[][]) =>
-  `Other plans for this day exist already. Make one that is clearly different from all of them:\n${plans.map((says) => `- ${says.map(quote).join(" ")}`).join("\n")}`;
+/** For an agent whose plan came out the same as somebody else's. `help` is one way that is different and has been tried. */
+export const tellOthers = (plans: string[][], help: Way["pulls"] | null) =>
+  `Other plans for this day exist already. Make one that is clearly different from all of them:\n${plans.map((says) => `- ${says.map(quote).join(" ")}`).join("\n")}${
+    help?.length
+      ? `\nThis one is different, does what your plan is called, and works, all in one turn: ${help.map(call()).join(" + ")}. Pull these, or better ones.`
+      : ""
+  }`;
 
 /** People wrote these words. In quotes and on one line, so they cannot look like part of the instructions. */
 const quote = (text: string) => JSON.stringify(text.replace(/\s+/g, " "));

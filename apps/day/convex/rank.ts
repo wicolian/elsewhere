@@ -1,5 +1,5 @@
 // When all eight are done: whoever made the same day as somebody else gets another go, and then the best comes first.
-import { plan, promise } from "day-rules";
+import { further, promise } from "day-rules";
 import type { Day } from "day-rules";
 import { newToken } from "./access";
 import { internal } from "./_generated/api";
@@ -13,42 +13,54 @@ import { shapeOf } from "./same";
 
 type Agent = Doc<"agents">;
 
-/** Send whoever has the same day as somebody before them back to work. Says whether anybody went. */
+/**
+ * Send whoever has the same day as somebody else back to work, when there is a way to go further with what the name of their
+ * plan says. Says whether anybody went. The others agree: a day with few ways out gets fewer than eight plans, and not one
+ * that is only different.
+ */
 export async function partTwins(ctx: MutationCtx, ask: Doc<"asks">, agents: Agent[], real: Day) {
-  const taken = new Set<string>();
-  const twins = agents.filter(
-    ({ outcome }) => outcome && (taken.has(outcome.shape) || !taken.add(outcome.shape)),
+  const made = await Promise.all(
+    agents
+      .filter(({ outcome }) => outcome)
+      .map(async (agent) => ({
+        agent,
+        shape: agent.outcome!.shape,
+        day: (await ctx.runQuery(internal.crew.dayIn, { world: agent.world, day: agent.day })) as Day,
+      })),
   );
+  // One of them keeps the day they share: whoever wants to tell the fewest people, or else the last who finds nothing better.
+  const order = made.toSorted((a, b) => +isQuiet(a.agent) - +isQuiet(b.agent));
   let toThink = 0,
     toRules = 0;
-  for (const twin of twins) {
-    if (twin.again === 0 && twin.mode === "ai" && (await canPay(ctx))) {
-      await startOver(ctx, twin, { mode: "ai", todo: null });
+  for (const one of order) {
+    const { agent, shape } = one;
+    if (agent.again > 1 || !made.some((other) => other !== one && other.shape === shape)) continue;
+    const way = further(
+      real,
+      temperOf(agent),
+      made.map(({ day }) => day),
+    );
+    if (!way) continue;
+    [one.day, one.shape] = [way.day, shapeOf(way.day)];
+    const todo = way.pulls as Pull[];
+    if (agent.again === 0 && agent.mode === "ai" && (await canPay(ctx))) {
+      await startOver(ctx, agent, { mode: "ai", todo });
       toThink++;
-    } else if (twin.again < 2 && (await differ(ctx, twin, real, taken))) toRules++;
+    } else {
+      const lease = await startOver(ctx, agent, { mode: "rules", todo });
+      await ctx.scheduler.runAfter(0, internal.crew.step, { agent: agent._id, lease });
+      toRules++;
+    }
   }
   if (toThink) await ctx.scheduler.runAfter(0, internal.think.work, { ask: ask._id });
   return toThink + toRules > 0;
 }
+const isQuiet = (agent: Agent) => temperOf(agent).key === "quiet";
 
 const canPay = async (ctx: MutationCtx) =>
   (await limiter.limit(ctx, "modelSpend", { count: SPEND_PER_RUN })).ok;
 
-/**
- * Somebody has this very day already. When the rules know another one that suits this temper, it becomes that one. When
- * they don't, the two agree: a day with few ways out gets fewer than eight plans, and not one that is only different.
- */
-async function differ(ctx: MutationCtx, twin: Agent, real: Day, taken: Set<string>): Promise<boolean> {
-  const { pulls, day } = plan(real, temperOf(twin).key);
-  const shape = shapeOf(day);
-  if (taken.has(shape) || !pulls.length) return false;
-  taken.add(shape);
-  const lease = await startOver(ctx, twin, { mode: "rules", todo: pulls as Pull[] });
-  await ctx.scheduler.runAfter(0, internal.crew.step, { agent: twin._id, lease });
-  return true;
-}
-
-/** A new copy and a new lease for an agent whose plan was no use. */
+/** A new copy and a new lease for an agent whose plan was no use. For a model `todo` is a way it may take, and for the rules it is the plan. */
 async function startOver(ctx: MutationCtx, agent: Agent, how: Pick<Agent, "mode" | "todo">): Promise<string> {
   await worlds.discard(ctx, agent.world);
   const lease = newToken();

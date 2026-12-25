@@ -24,3 +24,31 @@ export function apart(a: string[], b: string[], isRoomy: boolean): number {
   if (isRoomy) return [2000, 500, 1.5][many] ?? 0;
   return many ? 0 : 6;
 }
+
+/** Two plans that only differ by less than this are one plan to whoever lives it. */
+const NOTICED = 60;
+/** The same people do the same things at the same places, at about the same time. */
+export function isAlike(before: Day, a: Day, b: Day): boolean {
+  const partsOf = (day: Day, key: string) =>
+    day.things
+      .filter((t) => t.key === key || cameFrom(before, t)?.key === key)
+      .sort((x, y) => x.start - y.start);
+  return before.things.every((was) => {
+    const mine = partsOf(a, was.key),
+      theirs = partsOf(b, was.key);
+    return (
+      mine.length === theirs.length &&
+      mine.every((t, i) => {
+        const other = theirs[i]!;
+        if (t.state !== other.state) return false;
+        if (t.state !== "on") return true;
+        return (
+          t.doer === other.doer &&
+          t.where === other.where &&
+          Math.abs(t.start - other.start) < NOTICED &&
+          Math.abs(t.end - other.end) < NOTICED
+        );
+      })
+    );
+  });
+}

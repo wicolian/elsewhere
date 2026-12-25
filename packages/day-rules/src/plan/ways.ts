@@ -5,6 +5,7 @@ import { isAhead, troubles } from "../problems.ts";
 import { BROKEN } from "../tempers.ts";
 import type { Temper } from "../tempers.ts";
 import type { Day } from "../types.ts";
+import { isAlike } from "./apart.ts";
 import { trimmer } from "./needed.ts";
 import { options, put } from "./options.ts";
 import { replay } from "./pulls.ts";
@@ -61,10 +62,18 @@ function tryAll(before: Day, day: Day) {
 /**
  * A finished day without what it turned out not to need, as levers. A model solves one problem after the other, and what
  * helped with the first is often no use any more after the last. Null when `now`, what became of it since, is that already.
+ * What sets it apart from the `others`, if anything does, stays.
  */
-export function tidied(before: Day, day: Day, temper: Temper, now = day): Pull[] | null {
+export function tidied(
+  before: Day,
+  day: Day,
+  temper: Temper,
+  now = day,
+  others: readonly Day[] = [],
+): Pull[] | null {
   const whole = replay(before, day);
   if (!whole) return null;
-  const least = trimmer(before)(whole, temper);
+  const isNew = (one: Day) => !others.some((other) => isAlike(before, one, other));
+  const least = trimmer(before)(whole, temper, isNew(whole.day) ? (less) => isNew(less.day) : undefined);
   return JSON.stringify(least.day.things) === JSON.stringify(now.things) ? null : least.pulls;
 }

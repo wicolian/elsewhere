@@ -119,6 +119,55 @@ test("eight models with one idea are asked for another, once, and then the rules
   expect(again).toHaveLength(7);
 }, 30_000);
 
+test("after a no there is little left to repair, and whoever has the same plan as somebody else goes further instead", async () => {
+  const day = await a.brokenDay();
+  model = () =>
+    pulls(
+      ["hand", { thing: "standup", to: "maya" }],
+      ["hand", { thing: "pitch", to: "maya" }],
+      ["later", { thing: "dentist" }],
+      ["drop", { thing: "swim" }],
+      ["atHome", { thing: "lunch" }],
+      ["later", { thing: "dinner" }],
+      ["split", { thing: "care", at: 660, to: "dad" }],
+    );
+  const { agents: first } = await done(await ask(day));
+  const kept = first.find(({ fixedByRules }) => !fixedByRules)!;
+  expect(kept.problems).toEqual([]);
+  await a.t.mutation(api.ask.keep, { world: kept.world, visitor: ME });
+  const letter = await vi.waitFor(async () => {
+    const { letters } = await a.view(day, { visitor: ME });
+    return letters.find(({ to, token }) => to === "dad" && token)!.token!;
+  });
+  await a.t.mutation(api.replies.answer, { token: letter, answer: "no" });
+
+  // Everybody has the shortest repair. Whoever is sent back is offered one way, and takes it.
+  model = ({ messages }) => {
+    const way = /works, all in one turn: (.+?)\. Pull these/.exec(JSON.stringify(messages))?.[1];
+    if (!way) return pulls(["hand", { thing: "care~2", to: "you" }], ["later", { thing: "lunch" }]);
+    return pulls(
+      ...way.split(" + ").map((call): [string, object] => {
+        const [, name, args] = /^(\w+)\((.*)\)$/.exec(call)!;
+        const given = args!.split(", ").map((one) => one.split("="));
+        return [name!, Object.fromEntries(given.map(([k, v]) => [k, /^\d+$/.test(v!) ? Number(v) : v]))];
+      }),
+    );
+  };
+  const { agents } = await done(await ask(day));
+  expect(agents.map(({ problems }) => problems)).toEqual(Array(8).fill([]));
+  expect(agents.every(({ mode, fixedByRules }) => mode === "ai" && !fixedByRules)).toBe(true);
+  const says = (key: string) =>
+    agents
+      .find((one) => one.key === key)!
+      .changes.map(({ says }) => says)
+      .join(" ");
+  expect(says("ask")).toContain("Jo looks after Leo");
+  expect(says("keep")).toContain("The birthday dinner for Jo is back on");
+  // Nobody is asked again who said no, and nobody does something only to be different.
+  expect(agents.some(({ changes }) => changes.some(({ says }) => /^Dad /.test(says)))).toBe(false);
+  expect(says("big")).toBe(says("quiet"));
+}, 30_000);
+
 test("a model that is down leaves all eight to the rules, and not a word of the day in the log", async () => {
   model = () => Response.json({ error: { message: `cannot do ${SPELL}` } }, { status: 400 });
   const { agents } = await done(await ask(await spelled()));

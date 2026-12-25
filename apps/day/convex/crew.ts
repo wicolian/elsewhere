@@ -115,16 +115,20 @@ export const briefs = rawQuery({
     const row = agents[0] && (await ctx.db.get("days", agents[0].day));
     if (!row) return null;
     const day = await load(ctx, row);
-    const others = all
-      .filter(({ state }) => state === "done")
-      .map(({ outcome }) => outcome!.changes.map(({ says }) => says));
+    const done = all.filter(({ state }) => state === "done");
+    const others = done.map(({ outcome }) => outcome!.changes.map(({ says }) => says));
+    const again = agents.some((agent) => agent.again);
     const jobs = agents.map((agent) => ({
       agent: agent._id,
       lease: agent.lease,
       temper: temperOf(agent).key,
-      others: agent.again ? tellOthers(others) : null,
+      others: agent.again ? tellOthers(others, agent.todo as Parameters<typeof tellOthers>[1]) : null,
     }));
-    return { day, jobs };
+    // What a planner on its second go made has to stay different from these, also when it is tidied up.
+    const taken: Day[] = again
+      ? await Promise.all(done.map(({ world }) => ctx.runQuery(internal.crew.dayIn, { world, day: row._id })))
+      : [];
+    return { day, jobs, taken };
   },
 });
 

@@ -1,0 +1,23 @@
+{
+  "home": "home",
+  "work": "office",
+  "school": "school",
+  "clinic": "clinic",
+  "food": "food",
+  "cafe": "cafe",
+  "shop": "shop",
+  "gym": "gym",
+  "pool": "pool",
+  "park": "park",
+  "party": "party",
+  "airport": "airport",
+  "station": "station",
+  "online": "online",
+  "salon": "salon",
+  "garage": "garage",
+  "stage": "stage",
+  "hotel": "hotel",
+  "worship": "worship",
+  "other": "other",
+  "unknown": "unknown"
+}

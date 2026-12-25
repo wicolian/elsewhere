@@ -5,7 +5,7 @@ import { keepName, lastName } from "../../live/name";
 import type { Clash, DayApp, Letter, Plan, Settled } from "../../live/types";
 import { COPY_INKS } from "../../town/inks";
 import { viewOf } from "../../town/view";
-import { usePress } from "../../ui/Paper";
+import { usePress } from "../../town/Legacy";
 import { Pins, thingPins } from "../../ui/Pins";
 import { TownPrint } from "../../ui/TownPrint";
 import { Change } from "./Change";

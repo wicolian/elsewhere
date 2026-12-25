@@ -127,17 +127,7 @@ async function plan(ctx: ActionCtx, before: Day, { agent, lease, temper: key, ot
     name: "Planner",
     instructions: instructions(temper, ROUNDS),
     model,
-    tools: Object.fromEntries(
-      LEVERS.map(({ name, says, args }) => [
-        name,
-        createTool({
-          id: name,
-          description: says,
-          inputSchema: args,
-          execute: (given) => pull({ name, args: { ...(given as object) } }),
-        }),
-      ]),
-    ),
+    tools: tools(pull),
     maxRetries: 2,
   });
   // Its own log quotes what a provider complains about, and that may quote the day.
@@ -155,6 +145,20 @@ async function plan(ctx: ActionCtx, before: Day, { agent, lease, temper: key, ot
   if (least?.length) await pullIn(least as Pull[], true);
   return costOf(await totalUsage);
 }
+
+/** The levers of the rules, as tools. None of them takes a world: which copy they work on was decided before the model spoke. */
+const tools = (pull: (one: Pull) => Promise<string>) =>
+  Object.fromEntries(
+    LEVERS.map(({ name, says, args }) => [
+      name,
+      createTool({
+        id: name,
+        description: says,
+        inputSchema: args,
+        execute: (given) => pull({ name, args: { ...(given as object) } }),
+      }),
+    ]),
+  );
 
 /** What the name of a plan says and the plan does not do, unless nobody could. */
 function missing(temper: Temper, before: Day, day: Day): string | null {

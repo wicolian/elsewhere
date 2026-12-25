@@ -22,7 +22,7 @@ The [day planner](/demo) on this site is a Convex app that uses Elsewhere. When 
 
 ```
 
-Each world gets a planner. When a model is switched on, the planners are [Mastra](https://mastra.ai) agents, and one action runs all eight side by side. Otherwise plain rules plan in the same worlds. An agent does not write rows. It gets levers: move a thing, hand it to somebody, leave it for another day. Each lever is a tool:
+Each world gets a planner: a [Mastra](https://mastra.ai) agent with a small, cheap model behind it. One action runs all eight side by side. An agent does not write rows. It gets levers: move a thing, hand it to somebody, leave it for another day. Each lever is a tool:
 
 ```ts app=convex/think.ts show=tools
 
@@ -37,6 +37,19 @@ Look at what the model can say: the name of a lever, and its arguments. There is
 So a model that is confused, or that was talked into something by a sentence in somebody's day, still pulls levers in its own copy of its own day. There is nothing it could name to get at another one.
 
 The eight work at the same time and never wait for each other. Your other users do not disturb them either: a world only looks at the rows that its functions ask for, [and not at what changes elsewhere](/docs/engine/how-it-works#neighbours-do-not-meet).
+
+## A small model is enough
+
+A model is good at choosing and bad at sums. So we never ask it for a sum. Before every turn, code pulls each lever in memory and lists the ones that work, with what each of them fixes:
+
+```ts app=convex/think.ts show=plan
+
+```
+
+- **It picks from a list.** Nothing on the list is impossible, so no turn is lost on a pickup nobody can reach.
+- **Code does the checking.** After every turn the agent hears what is still broken.
+- **The name counts.** A plan called "Stay home" that sends you across town goes back once.
+- **Code tidies up.** Changes that were not needed after all are taken out before you see the plan.
 
 ## Why no message gets out
 
@@ -78,4 +91,4 @@ Somebody answers a message while eight plans are open, and the real day changes.
 
 ## When the model fails
 
-A model can be slow, or down, or wrong. Our agents have a time limit, a money limit and a number of turns. Whatever is not finished by then goes to a planner made of plain rules, which works on in the same world. So a slow model never leaves you waiting. With no model at all the rules make all eight plans, and every plan says who made it.
+A model can be slow, or down, or wrong. Our agents have a time limit, a money limit and a number of turns. Whatever is not finished by then goes to a planner made of plain rules, which works on in the same world. So a slow model never leaves you waiting, and every plan says who made it.

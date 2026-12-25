@@ -4,6 +4,7 @@ import { literal } from "./literal.ts";
 import { forChild } from "./school-run.ts";
 import { HOME } from "./types.ts";
 import type { Day, Firm, Person, Thing } from "./types.ts";
+import { mayWait } from "./wishes/wait.ts";
 import { byTitle, childIn, isAction, isErrand, isLift, personOf } from "./words.ts";
 
 /**
@@ -11,6 +12,8 @@ import { byTitle, childIn, isAction, isErrand, isLift, personOf } from "./words.
  * Whoever wrote the day down may have forgotten that Dad can't sit in the dentist's chair for you.
  */
 export function isFixed(day: Day, thing: Thing, what: Firm): boolean {
+  // They said themselves that it can wait, and they know best.
+  if (what === "today" && mayWait(day, thing)) return false;
   if (thing.firm.includes(what)) return true;
   if (what === "who") return isYours(day, thing);
   // Nobody is left to bring or fetch. That is no plan of yours, that is what happened.

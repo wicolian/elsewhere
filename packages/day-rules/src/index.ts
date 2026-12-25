@@ -21,6 +21,8 @@ export { plan } from "./plan/plan.ts";
 export type { Plan, Pull } from "./plan/pulls.ts";
 export { tidied, ways } from "./plan/ways.ts";
 export type { Way, Ways } from "./plan/ways.ts";
+export { needsPlan, unkept } from "./wishes/unkept.ts";
+export type { Unkept } from "./wishes/unkept.ts";
 export { read } from "./read/read.ts";
 export type { Guessed, Reading } from "./read/read.ts";
 export { account, canItMove, loose } from "./told/account.ts";

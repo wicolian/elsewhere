@@ -7,6 +7,7 @@ import { unheard } from "./to-tell.ts";
 import { HOME } from "./types.ts";
 import type { Trouble } from "./problems.ts";
 import type { Day, Minute, Thing } from "./types.ts";
+import { eased } from "./wishes/wished.ts";
 import { childIn, isDear, isErrand, nameOf, personOf } from "./words.ts";
 
 export type Measure = {
@@ -99,7 +100,9 @@ function broken(day: Day): Set<string> {
 }
 
 /** The day in numbers, next to the day it was made from. */
-export function measure(before: Day, after: Day, found: Trouble[] = troubles(after, before)): Measure {
+export function measure(real: Day, made: Day, found: Trouble[] = troubles(made, real)): Measure {
+  const before = eased(real),
+    after = eased(made);
   const parts = new Map<Thing, Thing[]>();
   const old = new Map(before.things.map((t) => [t.key, t]));
   for (const t of after.things) {

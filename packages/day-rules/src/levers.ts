@@ -11,6 +11,7 @@ import { forChild } from "./school-run.ts";
 import { fitsBlock, inThing, isAhead } from "./problems.ts";
 import { HOME, PLACE_KINDS } from "./types.ts";
 import type { Day, Person, PlaceKind, Thing } from "./types.ts";
+import { needsDriving } from "./wishes/wished.ts";
 import {
   agree,
   atThing,
@@ -427,7 +428,8 @@ const ride = lever({
   }),
   act(day, { thing: key, to }) {
     const thing = open(day, key);
-    if (thing.ride === undefined || (thing.ride === "lost" && thing.stuck === null))
+    const isAsked = day.wishes?.some(({ kind }) => kind === "drive") && needsDriving(day, thing);
+    if (!isAsked && (thing.ride === undefined || (thing.ride === "lost" && thing.stuck === null)))
       refuse(`${whoIn(day, thing.doer)} can still get to ${nameThing(thing)}.`);
     if (to === thing.ride) refuse(`${nameThing(thing)} ${agree(thing, "has")} that already.`);
     if (to !== "taxi" && !canDrive(thing, grownUp(day, thing, to)))

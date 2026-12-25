@@ -4,10 +4,12 @@ import { TEMPERS } from "../tempers.ts";
 import type { Temper, TemperKey } from "../tempers.ts";
 import { considerate } from "../their-day.ts";
 import type { Day } from "../types.ts";
+import { granted } from "../wishes/possible.ts";
+import { needsDriving, wished } from "../wishes/wished.ts";
 import { apart, endings, looksAlike } from "./apart.ts";
 import { trimmer } from "./needed.ts";
 import type { Trim } from "./needed.ts";
-import { replay } from "./pulls.ts";
+import { follow, replay } from "./pulls.ts";
 import type { Plan } from "./pulls.ts";
 import { givenUp, rescue } from "./rescue.ts";
 import { idOf, search, variants } from "./search.ts";
@@ -26,11 +28,40 @@ const NEEDLESS = 6;
 /** The eight plans for a day are made together, because each has to differ from the others. A day never changes, so keep them. */
 const made = new WeakMap<Day, Map<TemperKey, Plan>>();
 
-/** Fix the day the way this temper would. No model, no luck: the same day always gives the same plan. */
+/** Fix the day the way this temper would, and as they wished, as far as that goes. No model, no luck: the same day always gives the same plan. */
 export function plan(day: Day, temper: TemperKey): Plan {
   let plans = made.get(day);
-  if (!plans) made.set(day, (plans = eight(day)));
+  if (!plans) made.set(day, (plans = day.wishes ? asTheyWish(day) : eight(day)));
   return plans.get(temper)!;
+}
+
+/** The eight plans for the day in which their wishes have come true, as levers for the day as it is. */
+function asTheyWish(day: Day): Map<TemperKey, Plan> {
+  const [asked] = granted(day) as [Day];
+  if (asked === day) return eight(day);
+  const plans = eight(asked);
+  made.set(asked, plans);
+  // Without the wishes there may be a plan where with them there is none.
+  let plain: Map<TemperKey, Plan> | undefined;
+  return new Map(
+    [...plans].map(([temper, { pulls }]) => {
+      const plan = withLifts(day, follow(day, pulls)),
+        left = plan && troubles(plan.day, day).length;
+      if (left === 0) return [temper, plan!];
+      const other = (plain ??= eight(wished(day, []))).get(temper)!,
+        again = follow(day, other.pulls);
+      return [temper, again && (left === null || troubles(again.day, day).length < left) ? again : plan!];
+    }),
+  );
+}
+
+/** What was cancelled, or was somebody else's, is yours to get to now, and you'd rather not drive there. */
+function withLifts(day: Day, plan: Plan | null): Plan | null {
+  if (!plan || !day.wishes!.some(({ kind }) => kind === "drive")) return plan;
+  const lifts = plan.day.things
+    .filter((one) => needsDriving(plan.day, one))
+    .map(({ key }) => ({ name: "ride" as const, args: { thing: key, to: "taxi" } }));
+  return lifts.length ? (follow(day, [...plan.pulls, ...lifts]) ?? plan) : plan;
 }
 
 /** A way the day could go. Without a plan nobody has pulled the levers yet, so the cost is only what it looks like. */

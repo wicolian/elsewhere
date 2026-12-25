@@ -88,6 +88,21 @@ export type Block = {
   why: string;
 };
 
+/**
+ * What they ask of every plan. The day itself stays as it is, so a wish that is taken back leaves no trace.
+ * spare: nothing more for this person to do. keep: what `what` says about a thing stays as it is. wait: a thing may give way.
+ * home: home from then on. free: nothing in that time. drive: no driving, so every way they go needs a lift or a taxi.
+ */
+export type Wanted =
+  | { kind: "spare"; who: string }
+  | { kind: "keep"; thing: string; what: Firm[] }
+  | { kind: "wait"; thing: string }
+  | { kind: "home"; from: Minute }
+  | { kind: "free"; from: Minute; until: Minute }
+  | { kind: "drive" };
+/** `says` is what the screen shows: "Not Dad", "Home by 5 pm". */
+export type Wish = { key: string; says: string } & Wanted;
+
 export type Day = {
   minute: Minute;
   /** Minutes between two places. */
@@ -97,6 +112,8 @@ export type Day = {
   people: Person[];
   things: Thing[];
   blocks: Block[];
+  /** Left out when there is none. */
+  wishes?: Wish[];
 };
 
 export type Shock = {

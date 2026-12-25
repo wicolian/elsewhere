@@ -15,6 +15,8 @@ type Hours = { from: Minute; until: Minute };
 /** Somebody, and the hours they have for you. None: they can't help today. Null: nobody said when. */
 type Helper = { who: Person; free: Hours[] | null };
 
+/** When people are up to help you, if they don't say morning or evening. */
+const HELPING_HOURS = [7 * 60, 22 * 60] as const;
 const NOON = 12 * 60, EVENING = 18 * 60, MIDNIGHT = 24 * 60;
 
 const MAYBE = "(?: (?:also|too|maybe|probably|perhaps|always|usually|definitely|easily|still|just|even|only|actually|happily|all))*";
@@ -172,8 +174,8 @@ export class Helpers {
     const isGap = from !== null && until !== null && until <= from;
     return { rest, free: isGap ? [{ from: 0, until: until! }, { from: from!, until: MIDNIGHT }] : [{ from: from ?? 0, until: until ?? MIDNIGHT }], isAt, isRange };
   }
-  /** "After 2" is after two in the afternoon. */
-  #at = (start: Clock): Minute => settle([{ time: { from: 0, to: 0, role: "at", start, end: null }, kind: null, part: null, minutes: 30 }], this.#now)[0]!.start;
+  /** "After 2" is after two in the afternoon, also for somebody who types it at night. */
+  #at = (start: Clock): Minute => settle([{ time: { from: 0, to: 0, role: "at", start, end: null }, kind: null, part: null, minutes: 30, hours: HELPING_HOURS }], this.#now)[0]!.start;
 
   /** The hours they are not free, each with a reason to read. What they are in already, they have time for. */
   blocksWith(things: readonly Thing[], taken: readonly Block[]): Block[] {

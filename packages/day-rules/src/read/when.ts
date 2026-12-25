@@ -26,6 +26,7 @@ const NINE = 9 * 60, EIGHT = 8 * 60, SHORTEST = 15, HALF_A_DAY = 4 * 60, MIDNIGH
 /** What people do by a time is done then. But they are at a place by then, and dinner by 7 is on the table: "at the office by 9". */
 const BEGINS_BY = /\b(?:office|work|school|nursery|church|airport|station|hotel|check-?(?:in|out)|gate|site|court|leaving|arriving|bedtime|breakfast|lunch|dinner)\b/i;
 const AT_A_PLACE = /^\W*(?:(?:i|i've|need|have|got|to|be|get|me|and|then|must|should)\W+)*(?:at|in|there|back|home)\b/i;
+const CHECK_IN = /\bcheck.?in\b/i;
 /** "Essay due at 5" */
 const HANDED_IN = /\b(?:deadline|due|hand in|submit)\b/i;
 /** Everybody knows about when these are, also when they are not in the day. */
@@ -44,7 +45,9 @@ export function whenOf(drafts: readonly Draft[], now: Minute, travel: Minute, be
   // Whoever writes 14:20 most likely also means the morning when they write 9:15.
   const is24 = timed.some(({ piece: { time } }) => [time!.start, time!.end].some((c) => c?.digital && c.sure && (c.minute >= 13 * 60 || c.minute < 60)));
   for (const d of timed) d.piece = { ...d.piece, time: untilMorning(d, d === drafts.at(-1), now) };
-  const settled = settle(timed.map((d) => ({ time: d.piece.time!, kind: d.kind && (NIGHT.test(d.thing.title) || IN_BED.test(d.thing.title)) ? { ...d.kind, hours: AT_NIGHT } : d.kind, part: d.piece.part, minutes: usual(d), is24, opens: d.piece.opens })), now);
+  // A check-in before a flight is at the airport, and that opens early. The hotel is for the afternoon.
+  const isToBoard = (d: Draft) => CHECK_IN.test(d.thing.title) && !/\bhotel\b/i.test(d.thing.title) && timed.slice(timed.indexOf(d) + 1).some((next) => /\b(?:flight|fly|plane|ferry)\b/i.test(next.thing.title));
+  const settled = settle(timed.map((d) => ({ time: d.piece.time!, hours: isToBoard(d) ? [4 * 60, 22 * 60] : undefined, kind: d.kind && (NIGHT.test(d.thing.title) || IN_BED.test(d.thing.title)) ? { ...d.kind, hours: AT_NIGHT } : d.kind, part: d.piece.part, minutes: usual(d), is24, opens: d.piece.opens })), now);
 
   const found: (When | null)[] = drafts.map(() => null);
   const inDay = (): Thing[] => [...before, ...drafts.flatMap((d, i) => (found[i] ? [{ ...d.thing, ...pick(found[i]) }] : []))];

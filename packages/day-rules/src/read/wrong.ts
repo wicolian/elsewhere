@@ -12,6 +12,7 @@ import {
 } from "./sounds.ts";
 import { lengthsIn, timesIn } from "./times.ts";
 import type { Clock, Time } from "./times.ts";
+import { whichRides } from "./which-ride.ts";
 
 export type Trouble = { shock: Shock; /** Said, and not understood. */ missed: number[]; /** Said, understood, and still a bit of a guess. */ guessed: { clause: number; says: string }[] };
 
@@ -435,7 +436,7 @@ class Reader {
     const all = this.#day.things.filter((t) => t.state === "on" && isAhead(this.#day, t) && off.some((service) => (isBy(t) ? isBy(t) === service : service.place === t.place)));
     // "No trains after 4" leaves the one in the morning alone.
     const [time] = this.#times, from = time && this.#settled(time, this.#now), isOff = (t: Thing) => from === undefined || (time!.role === "until" || time!.role === "by" ? t.start < from : t.start >= from);
-    for (const t of all.filter(isOff)) this.#stuck(t);
+    for (const t of whichRides(this.#low, all.filter(isOff), from)) this.#stuck(t);
     return all.some(isOff);
   }
 
@@ -477,14 +478,15 @@ class Reader {
   /** "3" is the 3 that makes sense: not over yet, and in the hours of such a thing. */
   #settled(time: Time, near: Minute, thing?: Thing, least = 0): Minute {
     const [found] = settle([{ time: { ...time, role: "at", end: null }, kind: thing ? kindOf(thing.title) : null, part: null, minutes: 30 }], Math.min(near, this.#now));
-    const at = found!.start;
-    return at < this.#now + least && at + NOON < MIDNIGHT && !time.start.sure ? at + NOON : at;
+    // Nothing starts before eight on its own, but the dentist can move to eight sharp.
+    const at = found!.start, now = thing ? this.#day.minute : this.#now;
+    return at < now + least && at + NOON < MIDNIGHT && !time.start.sure ? at + NOON : at;
   }
 
   /** "At 11 now", about a shift that was at two: of the two elevens the one that is nearer to it, and still to come. */
   #nearest(time: Time, thing: Thing): Minute {
     const { minute, sure } = time.start, far = (at: Minute) => Math.abs(at - thing.start);
-    const all = sure || minute >= NOON ? [] : [minute, minute + NOON].filter((at) => at > this.#now && at >= EARLIEST);
+    const all = sure || minute >= NOON ? [] : [minute, minute + NOON].filter((at) => at > this.#day.minute && at >= EARLIEST);
     return all.sort((a, b) => far(a) - far(b))[0] ?? this.#settled(time, thing.start, thing);
   }
 

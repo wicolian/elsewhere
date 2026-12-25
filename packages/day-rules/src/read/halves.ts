@@ -8,8 +8,10 @@ const PARTS: Record<PartOfDay, [number, number]> = { morning: [4 * 60, NOON], af
 export const PLANNED_IN: Record<PartOfDay, readonly [from: number, to: number]> = { morning: [7 * 60, NOON], afternoon: [NOON, 18 * 60], evening: [18 * 60, 22 * 60] };
 /** When people do things we know nothing about. */
 const ANY_HOURS: readonly [from: number, to: number] = [7.5 * 60, 21.5 * 60];
+/** Whoever is up at half past four does things at five. Whoever is still up at one does nothing at two. */
+const NIGHT_ENDS = 4 * 60;
 
-export type Timed = { time: Time; kind: Kind | null; part: PartOfDay | null; minutes: number; /** They write 14:20 for the afternoon, so 9:15 is in the morning. */ is24?: boolean; /** It begins a sentence. */ opens?: boolean };
+export type Timed = { time: Time; kind: Kind | null; part: PartOfDay | null; minutes: number; /** They write 14:20 for the afternoon, so 9:15 is in the morning. */ is24?: boolean; /** It begins a sentence. */ opens?: boolean; /** When this happens, whatever the kind says. */ hours?: readonly [from: number, to: number] };
 export type Settled = { start: number; end: number | null; /** The other time it could just as well be. */ other: number | null };
 
 /** "3" is 3 am or 3 pm. */
@@ -24,10 +26,9 @@ const endAfter = (start: number, end: Clock) => [end.minute, end.minute + NOON, 
 export function settle(items: readonly Timed[], now: number): Settled[] {
   const choices = items.map((item) => candidates(item.time.start));
   const alone = (i: number, at: number) => {
-    const { time, kind, part, minutes, is24 } = items[i]!;
+    const { time, kind, part, minutes, is24, hours } = items[i]!;
     const start = time.role === "until" || time.role === "by" ? at - minutes : at;
-    // Whoever is up at half past four does things at five.
-    const [from, to] = kind?.hours ?? [Math.min(ANY_HOURS[0], now), ANY_HOURS[1]];
+    const [from, to] = hours ?? kind?.hours ?? [now < NIGHT_ENDS ? ANY_HOURS[0] : Math.min(ANY_HOURS[0], now), ANY_HOURS[1]];
     let cost = Math.max(0, from - start, start - to) / 60;
     // Whoever says "morning" in the afternoon is not talking about today's.
     if (part && PARTS[part][1] > now && (at < PARTS[part][0] || at > PARTS[part][1])) cost += 10;

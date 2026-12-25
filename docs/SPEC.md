@@ -145,13 +145,16 @@ type Stall = { key; plot: string; name: string; dish: string; price: number; coo
 type Link  = { key: LinkId; open: boolean; hiredUntil: number | null };
 type Rules = { batch: 1|2|3|4; pick: "oldest" | "nearest" | "hot"; fee: Record<IsleId, number>; promise: Record<IsleId, number>;
                pausedUntil: Record<IsleId, number>; patience: Record<IsleId, number> /* grace earned by telling people */ };
-type City  = { minute: number; cash: number; storm: Storm | null; seed: number };
+type City  = { minute: number; cash: number; storm: Storm | null; seed: number;
+               tally: { onTime; late; lost; angry; busy; shift } /* running totals: load only live orders into run() */ };
 
 // src/run.ts: pure and deterministic. The same code runs in reality, in dreams and in a sandbox.
 run(state: CityState, opts: { until: number; seed: number; storyline: Storyline; trace?: boolean }):
   { state: CityState; trace: Trace | null; stats: Stats }
-type Trace = { legs: [riderIdx, startMin, ...cells and minutes][]; marks: [minute, kind, cell][]; curve: Stats[] /* every 5 min */ };
-type Stats = { minute; done; onTime; late; lost; waiting; cash; angry };
+type Trace = { legs: [riderIdx, cell, minute, cell, minute, ...][]; marks: [minute, kind, cell][]; curve: Stats[] /* every 5 min */ };
+type Stats = { minute; done; onTime; late; lost; waiting; cash; angry; load /* percent of paid rider time spent working */ };
+onTimePct(stats): number   // the one way to turn Stats into a percent
+breakBridge(state): CityState   // for storms.breakBridge
 ```
 
 Path finding uses cached distance fields per destination and per set of open links. A 180 minute dream from a busy

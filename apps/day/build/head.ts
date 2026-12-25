@@ -1,3 +1,4 @@
+import { examples } from "./examples.ts";
 import type { HtmlTagDescriptor, Plugin } from "vite";
 import { SITE } from "../src/docs/site.ts";
 import { HEADLINE, PITCH, START } from "../src/pages/home/pitch.ts";
@@ -22,6 +23,13 @@ const AHEAD = [
 export function head(): Plugin {
   return {
     name: "head",
+    resolveId(id) {
+      if (id === "virtual:examples") return "\0virtual:examples";
+    },
+    load(id) {
+      if (id === "\0virtual:examples")
+        return `export const { film, store, install } = ${JSON.stringify(examples())};`;
+    },
     transformIndexHtml: {
       order: "post",
       handler(html, { bundle }) {

@@ -8,6 +8,7 @@ export function Footer() {
         <Link href="/demo">Try a sample day</Link>
         {server && <Link href="/new">Use my own day</Link>}
         <Link href="/docs">How it works</Link>
+        <Link href="/dry-run">For builders</Link>
         <Link href="/docs/numbers">What we measured</Link>
         <Link href="/privacy">Privacy</Link>
       </nav>

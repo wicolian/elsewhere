@@ -180,25 +180,28 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "query",
         "internal",
         {
-          only?: { id: string } | { field: string; value?: any };
+          asFound?: boolean;
+          only?: { ids: Array<string> } | { field: string; value?: any };
           table: string;
           world: string;
         },
-        Array<{ doc: any; id: string }>,
+        Array<Array<{ doc: any; id: string }>>,
         Name
       >;
       own: FunctionReference<
         "query",
         "internal",
         { world: string },
-        Array<{
-          base: any;
-          doc: any;
-          id: string;
-          madeAt: number;
-          read: boolean;
-          table: string;
-        }>,
+        Array<
+          Array<{
+            base: any;
+            doc: any;
+            id: string;
+            madeAt: number;
+            read: boolean;
+            table: string;
+          }>
+        >,
         Name
       >;
       rebase: FunctionReference<

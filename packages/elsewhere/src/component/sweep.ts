@@ -5,7 +5,7 @@ import { internalMutation, type MutationCtx, type QueryCtx } from "./_generated/
 import { halfFull } from "../limits.js";
 import { drop } from "./big.js";
 import { scope } from "./schema.js";
-import type { Scope } from "./scope.js";
+import { ANY_ROW, type Scope } from "./scope.js";
 
 const BATCH = 200;
 /** What became of a world can be asked for this long. */
@@ -45,6 +45,11 @@ async function* garbage(ctx: MutationCtx, scope: Scope): AsyncGenerator<() => Pr
       await ctx.db.delete("history", _id);
     };
   }
+  const inBulk = ctx.db
+    .query("filed")
+    .withIndex("by_doc", (q) => q.eq("scope", scope).eq("docId", ANY_ROW).lt("epoch", oldest));
+  for await (const { _id } of inBulk) yield () => ctx.db.delete("filed", _id);
+
   if (scope === "reality" || (await ctx.db.get("worlds", scope))?.state === "open") return;
   for await (const { _id, doc, base } of ctx.db
     .query("overlay")

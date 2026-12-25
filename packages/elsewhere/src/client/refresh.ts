@@ -9,7 +9,7 @@ export async function refresh(ctx: AnyCtx, env: Env, id: string): Promise<{ clas
   const { component, schema } = env;
   const world = await findWorld(ctx, env, id);
   const parent = parentOf(ctx, env, world);
-  const own = (await ctx.runQuery(component.rows.own, { world: id })) as OwnRow[];
+  const own = (await ctx.runQuery(component.rows.own, { world: id })).flat() as OwnRow[];
   const compared = await Promise.all(
     own
       .filter(({ base }) => base) // a row added here is only here, so nobody else can have changed it

@@ -12,7 +12,7 @@ export async function diff(ctx: AnyCtx, { component }: Env, world: string): Prom
   ]);
   const changes: Change[] = [];
   const counts = { added: 0, changed: 0, removed: 0, held: held.length };
-  for (const { table, id, doc, base, madeAt } of rows as OwnRow[]) {
+  for (const { table, id, doc, base, madeAt } of rows.flat() as OwnRow[]) {
     const fields: Change["fields"] = {};
     for (const [field, from, to] of differences(base, doc))
       fields[field] = { from: from ?? null, to: to ?? null };

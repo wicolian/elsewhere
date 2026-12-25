@@ -31,7 +31,7 @@ export const vectorSearchOf =
   async (table: string, index: string, asked: Asked): Promise<Hit[]> => {
     const { vector, limit = 10, filter } = asked;
     const field = vectorField(schema, table, index);
-    const changed = await raw.runQuery(component.rows.changes, { world, table });
+    const changed = (await raw.runQuery(component.rows.changes, { world, table })).flat();
     // Some of the nearest may be rows that are different here, so ask for as many more.
     const enough = Math.max(limit, Math.min(limit + changed.length, MOST));
     const real = (await raw.vectorSearch(

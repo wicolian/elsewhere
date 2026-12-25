@@ -39,6 +39,8 @@ export interface Timeline {
   adopt(table: string, row: Row): Promise<string>;
   /** The app has seen this row, so a number it writes there next may be counted on from the old one. */
   saw(id: string): void;
+  /** This is what the row is, so there is no need to read it again. */
+  knows(id: string, row: Row | null): void;
   flush(): Promise<void>;
   forget(): void;
 }

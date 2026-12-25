@@ -7,20 +7,52 @@ import { findWorld, parentOf, type AnyCtx } from "./session.js";
 import { undecided, weigh, type Choose, type OwnRow } from "./three-way.js";
 import type { Env, Timeline } from "./timeline.js";
 import type { Clash, MergeResult, WorldInfo } from "./types.js";
-import { fieldsOf, same, type Fields } from "./values.js";
+import { fieldsOf, same, type Fields, type Row } from "./values.js";
 
 type Held = FunctionReturnType<Env["component"]["held"]["list"]>[number];
 const isCall = ({ answer }: Held) => answer !== undefined;
 
+/**
+ * So many real rows can be read and changed one by one. Each is a question of its own, and Convex lets a function ask
+ * 4,096. A stretch of a table is one question, and so is everything we do to the rows in it.
+ */
+const ONE_BY_ONE = 3500;
+
+/** What a row is now where the world came from. Of the tables with very many, we read the stretch these rows are in. */
+async function readerOf(ctx: AnyCtx, world: WorldInfo, target: Timeline, rows: OwnRow[]) {
+  const read = (row: OwnRow) => target.get(row.table, row.id);
+  const real = rows.filter(({ base }) => base);
+  let left = real.length;
+  if (world.parent || left <= ONE_BY_ONE) return read;
+
+  const tables = new Map<string, string[]>();
+  for (const { table, id } of real) {
+    if (!tables.has(table)) tables.set(table, []);
+    tables.get(table)!.push(id);
+  }
+  const found = new Map<string, Row>();
+  for (const [table, ids] of [...tables].sort(([, a], [, b]) => b.length - a.length)) {
+    if (left <= ONE_BY_ONE) break;
+    left -= ids.length;
+    ids.sort();
+    const stretch = ctx.db
+      .query(table)
+      .withIndex("by_id", (q) => q.gte("_id", ids[0] as never).lte("_id", ids.at(-1) as never));
+    for await (const row of stretch as AsyncIterable<Row>) found.set(row._id, row);
+  }
+  return async (row: OwnRow) => found.get(row.id) ?? (await read(row));
+}
+
 async function weighAll(ctx: AnyCtx, env: Env, world: WorldInfo, target: Timeline, choose: Choose) {
-  const rows = (await ctx.runQuery(env.component.rows.own, { world: world.id })) as OwnRow[];
+  const rows = (await ctx.runQuery(env.component.rows.own, { world: world.id })).flat() as OwnRow[];
+  const nowOf = await readerOf(ctx, world, target, rows);
   // What goes out for real. Merging into another world, it goes on waiting there.
   const held = world.parent ? [] : await ctx.runQuery(env.component.held.list, { world: world.id });
   const weighed = await Promise.all(
-    rows.map(async (row) => ({
-      ...row,
-      ...weigh(env.schema, row, row.base && (await target.get(row.table, row.id)), choose),
-    })),
+    rows.map(async (row) => {
+      const now = row.base && (await nowOf(row));
+      return { ...row, now, ...weigh(env.schema, row, now, choose) };
+    }),
   );
   return {
     held,
@@ -69,27 +101,43 @@ export async function merge(ctx: AnyCtx, env: Env, id: string, choose: Choose): 
     clashes.push(...(await answeredDifferently(ctx, env, world)).filter((clash) => !choose(clash)));
   if (clashes.length > 0) return { ok: false, clashes };
 
-  const counts = { added: 0, changed: 0, removed: 0 };
+  // Close it first. If no other world is open, nobody needs to know what the rows were before this.
+  const moved = world.parent
+    ? await ctx.runMutation(component.held.move, { from: id, to: world.parent })
+    : null;
+  const { litter } = await ctx.runMutation(component.worlds.close, { id, state: "merged" });
+
   const ids = new Map<string, string>();
   const rename = (from: string, to: string) => void (from !== to && ids.set(from, to));
+  const added = await addRows(target, steps, ids, rename);
+  const sent = moved ?? (await send(ctx, held, ids, rename));
+  await fixRows(target, added, ids);
+  const counts = await changeRows(target, steps, ids);
+  await target.flush();
+  if (litter) await dropFiles(ctx, env);
+  return withIds({ ok: true, added: added.length, ...counts, sent }, ids);
+}
 
-  // New rows first, oldest first, because everything else may point at them. Most only point at older ones.
+type Steps = Awaited<ReturnType<typeof weighAll>>["steps"];
+type Ids = ReadonlyMap<string, string>;
+type Rename = (from: string, to: string) => void;
+
+/** New rows first, oldest first, because everything else may point at them. Most only point at older ones. */
+async function addRows(target: Timeline, steps: Steps, ids: Ids, rename: Rename) {
   const adds = steps.flatMap(({ table, step }) => (step?.op === "add" ? [{ table, row: step.row }] : []));
   adds.sort((a, b) => a.row._creationTime - b.row._creationTime);
   const added = [];
   for (const { table, row } of adds) {
     const now = rewrite(row, ids);
-    const newId = await target.adopt(table, now);
-    rename(row._id, newId);
-    added.push({ table, row: now, id: newId });
-    counts.added++;
+    const id = await target.adopt(table, now);
+    rename(row._id, id);
+    added.push({ table, row: now, id });
   }
+  return added;
+}
 
-  const sent = world.parent
-    ? await ctx.runMutation(component.held.move, { from: id, to: world.parent })
-    : await send(ctx, held, ids, rename);
-
-  // Now every new id is known. Fix the rows that pointed at something younger than themselves.
+/** Now every new id is known. Fix the rows that pointed at something younger than themselves. */
+async function fixRows(target: Timeline, added: Awaited<ReturnType<typeof addRows>>, ids: Ids) {
   for (const { table, row, id } of added) {
     const patch: Fields = {};
     for (const [field, value] of Object.entries(fieldsOf(row))) {
@@ -98,7 +146,12 @@ export async function merge(ctx: AnyCtx, env: Env, id: string, choose: Choose): 
     }
     if (Object.keys(patch).length > 0) await target.patch(table, id, patch);
   }
-  for (const { table, id, step, read } of steps) {
+}
+
+async function changeRows(target: Timeline, steps: Steps, ids: Ids) {
+  const counts = { changed: 0, removed: 0 };
+  for (const { table, id, step, read, now } of steps) {
+    target.knows(id, now);
     if (step?.op === "change") {
       if (read) target.saw(id);
       await target.patch(table, id, rewrite(step.patch, ids));
@@ -108,10 +161,16 @@ export async function merge(ctx: AnyCtx, env: Env, id: string, choose: Choose): 
       counts.removed++;
     }
   }
-  await target.flush();
-  const { litter } = await ctx.runMutation(component.worlds.close, { id, state: "merged" });
-  if (litter) await dropFiles(ctx, env);
-  return { ok: true, ...counts, sent, ids: Object.fromEntries(ids) };
+  return counts;
+}
+
+/** Convex cannot hand on an object with more fields than this. */
+const MOST_FIELDS = 1024;
+
+/** With very many new rows the ids are there for the function that merges, but are left out of what it returns. */
+function withIds(result: Omit<Extract<MergeResult, { ok: true }>, "ids">, ids: Ids): MergeResult {
+  const enumerable = ids.size <= MOST_FIELDS;
+  return Object.defineProperty(result, "ids", { value: Object.fromEntries(ids), enumerable }) as MergeResult;
 }
 
 /** What another component answered the world, and would answer differently now. A query cannot ask it to try. */
@@ -124,12 +183,7 @@ async function answeredDifferently(ctx: AnyCtx, { component }: Env, world: World
 }
 
 /** Let out everything the world held. All of it is part of this transaction, so it happens exactly once or never. */
-async function send(
-  ctx: AnyCtx,
-  held: Held[],
-  ids: ReadonlyMap<string, string>,
-  rename: (from: string, to: string) => void,
-) {
+async function send(ctx: AnyCtx, held: Held[], ids: Ids, rename: Rename) {
   for (const one of held) {
     const { run, kind, payload, at, ticket } = one;
     if (run === null && kind === "file") await deleteFile(ctx, ticket!);

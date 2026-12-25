@@ -18,7 +18,8 @@ export const list = query({
   },
   handler: (ctx, args) => worlds.list(ctx, args),
 });
-export const diff = query({ args: { id: v.string() }, handler: (ctx, { id }) => worlds.diff(ctx, id) });
+/** An argument of your own called `world` means just that: the function runs in reality and is told about a world. */
+export const review = query({ args: { world: v.string() }, handler: (ctx, { world }) => worlds.diff(ctx, world) });
 export const preview = query({ args: { id: v.string() }, handler: (ctx, { id }) => worlds.preview(ctx, id) });
 export const merge = mutation({
   args: { id: v.string(), settle: v.optional(v.record(v.string(), v.union(v.literal("reality"), v.literal("world")))) },

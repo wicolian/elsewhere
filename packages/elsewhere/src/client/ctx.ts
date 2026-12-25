@@ -6,7 +6,6 @@ import {
   type GenericDataModel,
   type GenericMutationCtx,
 } from "convex/server";
-import type { Value } from "convex/values";
 import { ElsewhereError } from "../errors.js";
 import { dbOf, Reality, World, type Env, type RawCtx, type Timeline } from "./timeline.js";
 import type { WorldInfo } from "./types.js";
@@ -15,7 +14,7 @@ type AnyFunction = FunctionReference<any, any>;
 type Args = Record<string, unknown>;
 type Kind = "query" | "mutation" | "action";
 /** Loosely, whichever ctx Convex gave us. Each kind of function only gets the parts its own ctx has. */
-type AnyCtx = GenericMutationCtx<GenericDataModel> & GenericActionCtx<GenericDataModel>;
+export type AnyCtx = GenericMutationCtx<GenericDataModel> & GenericActionCtx<GenericDataModel>;
 
 /** On every ctx we hand out, so `worlds.*` can find its way back to Convex's own. Survives `{ ...ctx }`. */
 const SESSION = Symbol("elsewhere");
@@ -177,5 +176,3 @@ function nameOf(run: AnyFunction) {
     return "a scheduled function";
   }
 }
-
-export type { AnyCtx, Value };

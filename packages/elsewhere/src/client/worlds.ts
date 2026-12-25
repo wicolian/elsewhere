@@ -1,6 +1,6 @@
 import type { FunctionHandle, GenericDataModel, GenericMutationCtx, GenericQueryCtx } from "convex/server";
 import type { Value } from "convex/values";
-import { step } from "./ctx.js";
+import { step, type AnyCtx } from "./ctx.js";
 import { diff, merge, preview } from "./merge.js";
 import type { Env } from "./timeline.js";
 import type { Clash, ClashKey, Diff, MergeResult, WorldId, WorldInfo } from "./types.js";
@@ -87,16 +87,35 @@ export function createWorlds(env: Env) {
      */
     async advance(ctx: CanRun, id: WorldId, { to }: { to: number }): Promise<{ ran: number; done: boolean }> {
       const { raw } = await step(ctx);
-      for (let ran = 0; ran < JOBS_AT_ONCE; ran++) {
+      let ran = 0;
+      while (ran < JOBS_AT_ONCE && !(await halfFull(raw))) {
         const job = await raw.runMutation(component.held.next, { world: id, to });
         if (!job) return { ran, done: true };
         try {
           await raw.runMutation(job.run as FunctionHandle<"mutation">, { ...job.payload, world: id });
         } catch (error) {
-          throw error;
+          if (isAction(error)) {
+            // Actions reach outside, so this one waits for the merge like any other effect.
+            const { id: _, ...rest } = job;
+            await raw.runMutation(component.held.hold, { world: id, ...rest, due: false });
+            continue;
+          }
+          // As in reality, a job that fails has failed. Its own writes are undone and time goes on.
+          console.error(`${job.label} failed in the world ${id}:`, error);
         }
+        ran++;
       }
-      return { ran: JOBS_AT_ONCE, done: false };
+      return { ran, done: false };
     },
   };
+}
+
+/** Nothing on a function reference says if it is a mutation or an action, so we find out by trying. */
+const isAction = (error: unknown) =>
+  error instanceof Error && /but it is defined as Action|is not a mutation/.test(error.message);
+
+/** Has this transaction used half of anything Convex lets it use? In an action there is no transaction to fill. */
+async function halfFull({ meta }: AnyCtx) {
+  if (!("getTransactionMetrics" in meta)) return false;
+  return Object.values(await meta.getTransactionMetrics()).some(({ used, remaining }) => used > remaining);
 }

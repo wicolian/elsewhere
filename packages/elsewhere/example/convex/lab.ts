@@ -1,4 +1,5 @@
 import { v } from "convex/values";
+import { api, components } from "./_generated/api";
 import { mutation, query } from "./elsewhere";
 
 // Plain reads and writes on the `items` table, driven from outside, so a script can compare every world with a model.
@@ -61,3 +62,34 @@ export const read = query({
 });
 
 export const byId = query({ args: { id: v.id("items") }, handler: (ctx, { id }) => ctx.db.get(id) });
+
+/** Things a world cannot do. */
+export const refused = mutation({
+  args: {
+    what: v.union(v.literal("file"), v.literal("search"), v.literal("system table"), v.literal("other component")),
+  },
+  handler: async (ctx, { what }) => {
+    if (what === "file") await ctx.storage.generateUploadUrl();
+    if (what === "system table") await ctx.db.system.query("_scheduled_functions").first();
+    if (what === "search") await ctx.db.query("couriers").withSearchIndex("by_name", (q) => q.search("name", "ana")).first();
+    if (what === "other component") await ctx.runMutation(components.elsewhere.worlds.close, { id: "", state: "discarded" });
+  },
+});
+
+/** Two patches to one row at the same time, then a function called on the way, which must see both. */
+export const together = mutation({
+  args: { courier: v.id("couriers") },
+  handler: async (ctx, { courier }): Promise<{ load: number; name: string }[]> => {
+    await Promise.all([ctx.db.patch(courier, { load: 7 }), ctx.db.patch(courier, { name: "Both" })]);
+    await ctx.runMutation(api.shop.setLoad, { courier, load: 8 });
+    const row = await ctx.db.get(courier);
+    return await ctx.runQuery(api.shop.zone, { zone: row!.zone });
+  },
+});
+
+export const misfit = mutation({
+  args: { courier: v.id("couriers") },
+  handler: async (ctx, { courier }) => {
+    await ctx.db.patch(courier, { load: "a lot" as never });
+  },
+});

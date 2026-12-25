@@ -1,18 +1,119 @@
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
-import { internalMutation, mutation, query } from "./elsewhere";
+import { internalAction, internalMutation, mutation, query } from "./elsewhere";
+
+// Ordinary app code. Nothing here knows about worlds, and all of it runs in one.
 
 export const zone = query({
   args: { zone: v.number() },
-  handler: (ctx, { zone }) => ctx.db.query("couriers").withIndex("by_zone", (q) => q.eq("zone", zone)).collect(),
+  handler: (ctx, { zone }) =>
+    ctx.db.query("couriers").withIndex("by_zone", (q) => q.eq("zone", zone)).collect(),
 });
+
 export const quietest = query({
   args: { zone: v.number(), count: v.number() },
-  handler: (ctx, { zone, count }) => ctx.db.query("couriers").withIndex("by_zone", (q) => q.eq("zone", zone)).take(count),
+  handler: (ctx, { zone, count }) =>
+    ctx.db.query("couriers").withIndex("by_zone", (q) => q.eq("zone", zone)).take(count),
 });
+
+export const orders = query({ args: {}, handler: (ctx) => ctx.db.query("orders").collect() });
+export const outbox = query({ args: {}, handler: (ctx) => ctx.db.query("outbox").collect() });
+
 export const setLoad = mutation({
   args: { courier: v.id("couriers"), load: v.number() },
   handler: async (ctx, { courier, load }) => {
     await ctx.db.patch(courier, { load });
   },
 });
+
+export const rename = mutation({
+  args: { courier: v.id("couriers"), name: v.string() },
+  handler: async (ctx, { courier, name }) => {
+    await ctx.db.patch("couriers", courier, { name });
+  },
+});
+
+export const letGo = mutation({
+  args: { courier: v.id("couriers") },
+  handler: async (ctx, { courier }) => {
+    await ctx.db.delete(courier);
+  },
+});
+
+/** Hire someone and hand them a new order. Two new rows, one pointing at the other. */
+export const hire = mutation({
+  args: { name: v.string(), zone: v.number(), dish: v.string() },
+  handler: async (ctx, { name, zone, dish }) => {
+    const courier = await ctx.db.insert("couriers", { name, zone, load: 1 });
+    const order = await ctx.db.insert("orders", { dish, courier, status: "out", placedAt: ctx.now(), together: [] });
+    return { courier, order };
+  },
+});
+
+/** Two orders that point at each other. */
+export const placeTogether = mutation({
+  args: { dishes: v.array(v.string()) },
+  handler: async (ctx, { dishes }) => {
+    const order = { courier: null, status: "cooking" as const, placedAt: ctx.now(), together: [] };
+    const ids = [];
+    for (const dish of dishes) ids.push(await ctx.db.insert("orders", { ...order, dish }));
+    for (const id of ids) await ctx.db.patch(id, { together: ids.filter((other) => other !== id) });
+    return ids;
+  },
+});
+
+/** An order that is out after ten minutes and done after twenty, on whatever clock it was placed. */
+export const place = mutation({
+  args: { dish: v.string() },
+  handler: async (ctx, { dish }) => {
+    const order = await ctx.db.insert("orders", { dish, courier: null, status: "cooking", placedAt: ctx.now(), together: [] });
+    const reminder = await ctx.scheduler.runAfter(10 * MINUTE, internal.shop.moveOn, { order });
+    await ctx.db.patch(order, { reminder });
+    return order;
+  },
+});
+
+export const moveOn = internalMutation({
+  args: { order: v.id("orders") },
+  handler: async (ctx, { order }) => {
+    const row = await ctx.db.get(order);
+    if (row?.status === "cooking") {
+      const reminder = await ctx.scheduler.runAfter(10 * MINUTE, internal.shop.moveOn, { order });
+      await ctx.db.patch(order, { status: "out", reminder });
+    } else if (row?.status === "out") await ctx.db.patch(order, { status: "done", reminder: undefined });
+  },
+});
+
+/** Cancelling tells the customer, and that is something nobody can take back. */
+export const cancel = mutation({
+  args: { order: v.id("orders"), customer: v.string() },
+  handler: async (ctx, { order, customer }) => {
+    const row = await ctx.db.get(order);
+    if (row?.reminder) await ctx.scheduler.cancel(row.reminder);
+    await ctx.db.patch(order, { status: "cancelled", reminder: undefined });
+    await ctx.effect("text", {
+      label: `Tell ${customer} their ${row?.dish} is cancelled`,
+      payload: { to: customer, text: `Sorry, no ${row?.dish} tonight.`, order },
+      run: internal.shop.send,
+    });
+  },
+});
+
+const message = { to: v.string(), text: v.string(), order: v.id("orders") };
+
+/** Stands in for a text message service. */
+export const send = internalAction({
+  args: message,
+  handler: async (ctx, args) => {
+    await ctx.runMutation(internal.shop.delivered, args);
+  },
+});
+
+export const delivered = internalMutation({
+  args: message,
+  handler: async (ctx, args) => {
+    await ctx.db.insert("outbox", args);
+  },
+});
+
+const MINUTE = 60 * 1000;

@@ -121,7 +121,7 @@ export class WorldQuery implements AsyncIterable<Row> {
 
     const end = endCursor && endCursor !== END ? parse(endCursor) : null;
     let read = 0;
-    for await (const row of this.#rows(cursor && cursor !== START ? parse(cursor) : undefined)) {
+    for await (const row of this.#rows(cursor && cursor !== START ? this.#start(cursor) : undefined)) {
       if (end && this.#compare(this.#position(row), end) > 0) return done(endCursor!);
       if (this.#passes(row)) page.push(row);
       read++;
@@ -129,6 +129,15 @@ export class WorldQuery implements AsyncIterable<Row> {
       if (!endCursor && (page.length >= numItems || read >= maximumRowsRead)) return done(this.#cursor(row));
     }
     return done(endCursor ?? END);
+  }
+
+  /** Cursors come back from the browser, so anyone can make one up. It must not lead out of the range we were given. */
+  #start(cursor: string): Position {
+    const position = parse(cursor);
+    if (position.length !== this.#fields.length + 1 || !this.#inBounds((field) => position[this.#fields.indexOf(field)])) {
+      throw new Error("InvalidCursor: this cursor is not from this query.");
+    }
+    return position;
   }
 
   // The two streams
@@ -142,7 +151,7 @@ export class WorldQuery implements AsyncIterable<Row> {
 
     const ours = [...changed.values()]
       .filter((row) => row !== null)
-      .filter((row) => bounds.every((b) => holds[b.op](compareValues(fieldAt(row, b.field), b.value))) && isNext(row))
+      .filter((row) => this.#inBounds((field) => fieldAt(row, field)) && isNext(row))
       .map((row) => ({ row, position: this.#position(row) }))
       .sort((a, b) => this.#compare(a.position, b.position));
     let i = 0;
@@ -186,6 +195,8 @@ export class WorldQuery implements AsyncIterable<Row> {
   get #fields() {
     return (this.#fieldsMemo ??= indexFields(this.source.schema, this.source.table, this.plan.index));
   }
+  #inBounds = (read: (field: string) => Value | undefined) =>
+    this.plan.bounds.every(({ op, field, value }) => holds[op](compareValues(read(field), value)));
   #passes = (row: Row) => this.plan.tests.every((test) => test(row));
   #position = (row: Row): Position => [...this.#fields.map((field) => fieldAt(row, field)), row._id];
   #cursor = (row: Row) => format(this.#position(row));

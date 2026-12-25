@@ -1,5 +1,4 @@
-import type { Value } from "convex/values";
-import { compareValues } from "convex/values";
+import { compareValues, convexToJson, type Value } from "convex/values";
 import { fieldAt, type Row } from "./values.js";
 
 /** `q.field("a")` and friends, as something we can run on a row that is not in the database. */
@@ -7,9 +6,16 @@ class Expression {
   constructor(readonly on: (row: Row) => Value | undefined) {}
 }
 type Operand = Expression | Value | undefined;
-type Number = number | bigint;
 
 const read = (operand: Operand, row: Row) => (operand instanceof Expression ? operand.on(row) : operand);
+
+/** Convex refuses to guess whether "yes" or 1 means true. */
+function isTrue(operand: Operand, row: Row): boolean {
+  const value = read(operand, row);
+  if (typeof value !== "boolean") throw new Error(`Cannot use ${show(value)} as a boolean in a filter.`);
+  return value;
+}
+const show = (value: Value | undefined) => (value === undefined ? "a missing field" : JSON.stringify(convexToJson(value)));
 
 const compare = (holds: (order: number) => boolean) => (a: Operand, b: Operand) =>
   new Expression((row) => holds(compareValues(read(a, row), read(b, row))));
@@ -38,11 +44,16 @@ const builder = {
   mul: math((a, b) => a * b, (a, b) => a * b),
   div: math((a, b) => a / b, (a, b) => a / b),
   mod: math((a, b) => a % b, (a, b) => a % b),
-  neg: (a: Operand) => new Expression((row) => -(read(a, row) as Number)),
+  neg: (a: Operand) =>
+    new Expression((row) => {
+      const x = read(a, row);
+      if (typeof x === "number" || typeof x === "bigint") return -x;
+      throw new Error(`Cannot negate ${show(x)} in a filter.`);
+    }),
 
-  and: (...all: Operand[]) => new Expression((row) => all.every((one) => read(one, row) === true)),
-  or: (...any: Operand[]) => new Expression((row) => any.some((one) => read(one, row) === true)),
-  not: (a: Operand) => new Expression((row) => read(a, row) !== true),
+  and: (...all: Operand[]) => new Expression((row) => all.every((one) => isTrue(one, row))),
+  or: (...any: Operand[]) => new Expression((row) => any.some((one) => isTrue(one, row))),
+  not: (a: Operand) => new Expression((row) => !isTrue(a, row)),
 };
 
 export type FilterPredicate = (q: typeof builder) => Operand;
@@ -50,5 +61,5 @@ export type RowTest = (row: Row) => boolean;
 
 export function toRowTest(predicate: FilterPredicate): RowTest {
   const expression = predicate(builder);
-  return (row) => read(expression, row) === true;
+  return (row) => isTrue(expression, row);
 }

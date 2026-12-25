@@ -1,6 +1,6 @@
 import type { FunctionHandle } from "convex/server";
 import type { Value } from "convex/values";
-import { step, findWorld, type AnyCtx } from "./ctx.js";
+import { findWorld, type AnyCtx } from "./ctx.js";
 import { ElsewhereError } from "../errors.js";
 import { Reality, World, type Env, type Timeline } from "./timeline.js";
 import type { Change, Clash, ClashKey, Diff, MergeResult, WorldInfo } from "./types.js";
@@ -172,5 +172,3 @@ async function send(
   }
   return held.length;
 }
-
-export { step };

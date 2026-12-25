@@ -52,12 +52,13 @@ export function useLocalDay({ sample = SAMPLES[0]!, broke = null, solved = false
     state: {
       id: sample.key,
       day: room.real,
+      mine: true,
       sample: { key: sample.key, name: sample.name, says: sample.says, shocks: sample.shocks },
       letters: room.letters,
       reading: false,
     },
     plans,
-    usePlanDay: (key) => (key ? room.copies?.[key]?.day : undefined),
+    usePlanDay: (key) => room.copies?.[key]?.day,
     useClashes: () => [],
     shock(key) {
       const shock = sample.shocks.find((one) => one.key === key);
@@ -97,7 +98,7 @@ export function useLocalDay({ sample = SAMPLES[0]!, broke = null, solved = false
     },
     async keep(key) {
       const copy = room.copies?.[key];
-      if (!copy) return;
+      if (!copy) return false;
       const held = lettersOf(room.real, copy);
       setRoom({
         real: copy.day,
@@ -115,6 +116,7 @@ export function useLocalDay({ sample = SAMPLES[0]!, broke = null, solved = false
           })),
         );
       });
+      return true;
     },
     async pull(key, name, args) {
       try {
@@ -165,7 +167,7 @@ function rank(real: Day, copies: Record<string, Copy>): Plan[] {
   const order = [...all].sort((a, b) => general(b.m) - general(a.m));
   return all.map((one) => ({
     ...{ key: one.temper.key, name: one.temper.name, says: one.temper.says, doing: one.copy.doing },
-    ...{ rank: done ? order.indexOf(one) + 1 : null, byRules: true, measure: one.m },
+    ...{ rank: done ? order.indexOf(one) + 1 : null, by: "rules", world: null, failed: false, problems: [] },
     ...{ changes: changes(real, one.copy.day), letters: lettersOf(real, one.copy) },
   }));
 }

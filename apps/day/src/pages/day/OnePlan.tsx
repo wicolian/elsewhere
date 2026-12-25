@@ -1,6 +1,6 @@
 import { nameOf, problems, type Day } from "day-rules";
-import { useMemo, useRef, useState } from "react";
-import type { DayApp, Letter, Plan } from "../../live/types";
+import { useMemo, useState } from "react";
+import type { Clash, DayApp, Letter, Plan, Settled } from "../../live/types";
 import { COPY_INKS } from "../../town/inks";
 import { viewOf } from "../../town/view";
 import { usePress } from "../../ui/Paper";
@@ -8,36 +8,48 @@ import { Pins, thingPins } from "../../ui/Pins";
 import { TownPrint } from "../../ui/TownPrint";
 import { Change } from "./Change";
 import { Walk } from "./Walk";
-import { messages } from "./words";
+import { MADE_BY, messages } from "./words";
 
 /** How long full colour takes to run over the whole picture when a plan becomes real. */
 const FLOOD = 1300;
 
+type Props = { app: DayApp; real: Day; plan: Plan; back(): void };
+
 /** Inside one copy: walk through it, change it, read what it would send, and make it real. */
-export function OnePlan({ app, real, plan, back }: { app: DayApp; real: Day; plan: Plan; back(): void }) {
+export function OnePlan({ app, real, plan, back }: Props) {
   const day = app.usePlanDay(plan.key) ?? real;
   const clashes = app.useClashes(plan.key);
-  const place = app.plans!.findIndex((one) => one.key === plan.key);
-  const ink = COPY_INKS[place % COPY_INKS.length]!;
+  const ink = COPY_INKS[app.plans!.indexOf(plan) % COPY_INKS.length]!;
   const [you, setYou] = useState(day.minute);
   const [picked, setPicked] = useState<string | null>(null);
+  const [settled, setSettled] = useState<Settled>({});
   const [keeping, setKeeping] = useState(false);
   const press = usePress();
-  const button = useRef<HTMLButtonElement>(null);
 
   const found = useMemo(() => problems(day), [day]);
   const view = useMemo(() => viewOf(day, { real, you, found }), [day, real, you, found]);
   const trouble = new Set(found.flatMap((problem) => problem.things));
+  const open = clashes.some((clash) => !settled[clash.key]);
 
   const keep = async () => {
     setKeeping(true);
     const print = press?.prints.get(plan.key);
-    if (print?.rect && !press!.calm) await flood(print, Math.hypot(print.rect.w, print.rect.h));
-    await app.keep(plan.key);
+    const reach = print?.rect ? Math.hypot(print.rect.w, print.rect.h) : 0;
+    if (print && !press!.calm) await flood(print, reach);
+    if (await app.keep(plan.key, settled)) return;
+    if (print) print.flood = [0.5, 0.5, 0];
+    setKeeping(false);
   };
 
   return (
     <div className="one" style={{ "--copy": ink } as React.CSSProperties}>
+      <header className="title">
+        <button type="button" className="quiet" onClick={back}>
+          All eight
+        </button>
+        <h1>{plan.name}</h1>
+        <p>{plan.says}</p>
+      </header>
       <div className="look">
         <TownPrint
           id={plan.key}
@@ -56,22 +68,13 @@ export function OnePlan({ app, real, plan, back }: { app: DayApp; real: Day; pla
             key={picked}
             day={day}
             thing={picked}
+            wrong={found.find((problem) => problem.things.includes(picked))?.says ?? null}
             pull={(name, args) => app.pull(plan.key, name, args)}
             close={() => setPicked(null)}
           />
         )}
       </div>
-      <aside className="sheet">
-        <button type="button" className="quiet back" onClick={back}>
-          All eight
-        </button>
-        <h1>{plan.name}</h1>
-        <p className="lead">{plan.says}</p>
-        {found.length > 0 && (
-          <div className="warn" role="status">
-            <b>This no longer works.</b> {found[0]!.says}
-          </div>
-        )}
+      <div className="sheet">
         <h2>What changes</h2>
         <ul className="changes">
           {plan.changes.map((change) => (
@@ -93,24 +96,32 @@ export function OnePlan({ app, real, plan, back }: { app: DayApp; real: Day; pla
             </ul>
           </>
         )}
-        {clashes.map((clash) => (
-          <div className="warn" key={clash.key}>
-            {clash.says}
-          </div>
-        ))}
+        <p className="by">{MADE_BY[plan.by]}</p>
         <div className="commit">
+          {found.length > 0 && (
+            <p className="warn" role="status">
+              {found[0]!.says}
+            </p>
+          )}
+          {clashes.map((clash) => (
+            <Settle
+              key={clash.key}
+              clash={clash}
+              choice={settled[clash.key]}
+              choose={(side) => setSettled((now) => ({ ...now, [clash.key]: side }))}
+            />
+          ))}
           <button
             type="button"
-            ref={button}
             className="go"
             onClick={keep}
-            disabled={keeping || found.length > 0}
+            disabled={keeping || open || found.length > 0 || !app.state!.mine}
           >
             {keeping ? "Making it real" : "Make this my day"}
           </button>
-          <p>{messages(plan.letters.length)} Until then this is only a copy.</p>
+          <p>{messages(plan.letters.length, app.state!.sample !== null)} Until then this is only a copy.</p>
         </div>
-      </aside>
+      </div>
     </div>
   );
 }
@@ -126,6 +137,22 @@ const flood = (print: { flood: [number, number, number] }, reach: number) =>
     };
     requestAnimationFrame(step);
   });
+
+type SettleProps = { clash: Clash; choice: string | undefined; choose(side: "reality" | "world"): void };
+
+/** The real day moved on while this copy was open. You say which side counts. */
+function Settle({ clash, choice, choose }: SettleProps) {
+  return (
+    <fieldset className="settle">
+      <legend>{clash.says}</legend>
+      {(["reality", "world"] as const).map((side) => (
+        <button key={side} type="button" aria-pressed={choice === side} onClick={() => choose(side)}>
+          {side === "reality" ? "Today says" : "This copy says"} {clash[side]}
+        </button>
+      ))}
+    </fieldset>
+  );
+}
 
 function Words({ day, letter, write }: { day: Day; letter: Letter; write(text: string): void }) {
   const [text, setText] = useState(letter.text);
@@ -145,7 +172,7 @@ function Words({ day, letter, write }: { day: Day; letter: Letter; write(text: s
           rows={3}
           maxLength={600}
           onChange={(event) => setText(event.target.value)}
-          onBlur={() => text !== letter.text && write(text)}
+          onBlur={() => text.trim() && text !== letter.text && write(text)}
         />
       </label>
     </li>

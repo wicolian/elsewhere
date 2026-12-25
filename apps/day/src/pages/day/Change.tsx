@@ -4,12 +4,14 @@ import { useEffect, useRef, useState } from "react";
 type Props = {
   day: Day;
   thing: string;
+  /** what does not work about it as it stands */
+  wrong: string | null;
   pull(name: string, args: Record<string, unknown>): Promise<string | null>;
   close(): void;
 };
 
 /** Change one thing by hand. Only what can really be done is offered: every button is tried on the day first. */
-export function Change({ day, thing: key, pull, close }: Props) {
+export function Change({ day, thing: key, wrong, pull, close }: Props) {
   const thing = day.things.find((one) => one.key === key);
   const [no, setNo] = useState<string | null>(null);
   const card = useRef<HTMLDivElement>(null);
@@ -103,7 +105,7 @@ export function Change({ day, thing: key, pull, close }: Props) {
           </button>
         ))}
       </div>
-      {no && <p role="alert">{no}</p>}
+      <p role="alert">{no ?? wrong}</p>
     </div>
   );
 }

@@ -1,0 +1,89 @@
+import { useMutation } from "convex/react";
+import { SAMPLES, type Sample } from "day-rules";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useLocation, useParams, useSearch } from "wouter";
+import { api } from "../../convex/_generated/api";
+import type { Id } from "../../convex/_generated/dataModel";
+import { server } from "../live/account";
+import { sentence, useLiveDay } from "../live/day";
+import { useLocalDay } from "../live/local";
+import type { DayState } from "../live/types";
+import { visitor } from "../live/visitor";
+import { useTitle } from "../site/title";
+import { Notice } from "../ui/Notice";
+import { DayPage } from "./Day";
+
+/**
+ * `/demo` makes a fresh sample day and becomes `/day/:id`, on the same screen. `?broke=fever&open=ask` arrives with the
+ * day broken and one plan open, `?who=student` with somebody else's day.
+ */
+export function DayRoute() {
+  useTitle("Your day");
+  const { id } = useParams<{ id?: string }>();
+  const search = new URLSearchParams(useSearch());
+  // Read once: the address changes as soon as the day has one of its own.
+  const [wanted] = useState(() => ({
+    broke: search.get("broke"),
+    open: search.get("open"),
+    sample: SAMPLES.find((one) => one.key === search.get("who")) ?? SAMPLES[0]!,
+  }));
+  const share = search.get("share");
+  return server ? <OnServer id={id} share={share} {...wanted} /> : <InBrowser {...wanted} />;
+}
+
+type Wanted = { broke: string | null; open: string | null; sample: Sample };
+
+function InBrowser({ broke, open, sample }: Wanted) {
+  return <DayPage app={useLocalDay({ sample, broke, solved: open !== null })} first={open} />;
+}
+
+function OnServer({ id, share, ...first }: Wanted & { id: string | undefined; share: string | null }) {
+  const [, go] = useLocation();
+  const [sample, setSample] = useState(first.sample);
+  const [problem, setProblem] = useState<string | null>(null);
+  const start = useMutation(api.days.start);
+  const shock = useMutation(api.shocks.sample);
+  const solve = useMutation(api.ask.start);
+  const arrival = useRef<Wanted | null>(first);
+
+  const making = useRef(false);
+  useEffect(() => {
+    if (id || making.current) return;
+    making.current = true;
+    const { broke = null, open = null } = arrival.current ?? {};
+    arrival.current = null;
+    const who = { visitor: visitor() };
+    (async () => {
+      const day = await start({ ...who, sample: sample.key });
+      if (broke) await shock({ day, shock: broke, ...who });
+      if (broke && open) await solve({ day, ...who });
+      go(`/day/${day}`, { replace: true });
+    })()
+      .catch((error: unknown) => setProblem(sentence(error)))
+      .finally(() => (making.current = false));
+  }, [id, sample, start, shock, solve, go]);
+
+  // The words and the town are there at once. The day behind them follows a moment later.
+  const meanwhile = useMemo((): DayState | undefined => {
+    if (id) return undefined;
+    const { key, name, says, day } = sample;
+    return { id: "", day, mine: false, sample: { key, name, says, shocks: [] }, letters: [], reading: false };
+  }, [id, sample]);
+  const app = useLiveDay({
+    id: (id as Id<"days"> | undefined) ?? null,
+    share,
+    tell: setProblem,
+    restart: () => go(app.state?.sample ? "/demo" : "/new"),
+    ...(meanwhile ? { meanwhile } : {}),
+  });
+  const other = (key: string) => {
+    setSample(SAMPLES.find((one) => one.key === key)!);
+    go("/demo");
+  };
+  return (
+    <>
+      <DayPage app={app} first={first.open} other={other} />
+      <Notice says={problem} close={() => setProblem(null)} />
+    </>
+  );
+}

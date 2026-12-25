@@ -1,4 +1,6 @@
+import type { ReactNode } from "react";
 import { Link } from "wouter";
+import { useAccount } from "../live/account";
 
 /** The mark is a road that leaves the sheet. */
 export const Mark = () => (
@@ -14,7 +16,8 @@ export const Mark = () => (
   </svg>
 );
 
-export function Header({ children }: { children?: React.ReactNode }) {
+export function Header({ children }: { children?: ReactNode }) {
+  const { state } = useAccount();
   return (
     <header className="top">
       <Link href="/" className="brand" aria-label="Elsewhere, home">
@@ -23,7 +26,7 @@ export function Header({ children }: { children?: React.ReactNode }) {
       <nav aria-label="Site">
         {children}
         <Link href="/docs">Docs</Link>
-        <Link href="/sign-in">Sign in</Link>
+        {state === "in" ? <Link href="/days">Your days</Link> : <Link href="/sign-in">Sign in</Link>}
       </nav>
     </header>
   );

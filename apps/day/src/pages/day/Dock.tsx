@@ -1,6 +1,7 @@
 import { nameOf, type Day, type Problem } from "day-rules";
 import { useState } from "react";
 import type { DayApp, Letter } from "../../live/types";
+import { inside } from "./words";
 
 /** The strip under the town: the one thing to do next. */
 export function WhatHappened({ app }: { app: DayApp }) {
@@ -42,7 +43,9 @@ export function WhatHappened({ app }: { app: DayApp }) {
 /** A phone shows two of the problems, so the way out stays on the screen. The town shows them all. */
 const SHOWN = { wide: 4, narrow: 2 };
 
-export function Broken({ found, solve, undo }: { found: Problem[]; solve(): void; undo(): void }) {
+type BrokenProps = { found: Problem[]; solve(): void; undo: (() => void) | null };
+
+export function Broken({ found, solve, undo }: BrokenProps) {
   return (
     <section className="dock broken" aria-label="What no longer works">
       <ul className="problems">
@@ -64,9 +67,11 @@ export function Broken({ found, solve, undo }: { found: Problem[]; solve(): void
         <button type="button" className="go" onClick={solve}>
           Find me a day that works
         </button>
-        <button type="button" className="quiet" onClick={undo}>
-          It didn't happen
-        </button>
+        {undo && (
+          <button type="button" className="quiet" onClick={undo}>
+            It didn't happen
+          </button>
+        )}
       </div>
     </section>
   );
@@ -74,18 +79,41 @@ export function Broken({ found, solve, undo }: { found: Problem[]; solve(): void
 
 const STANDS: Record<Letter["state"], string> = { held: "Not sent", sent: "Waiting", yes: "Yes", no: "No" };
 
-export function Answers({ day, letters }: { day: Day; letters: Letter[] }) {
+export function Answers({ day, letters, own }: { day: Day; letters: Letter[]; own: boolean }) {
   return (
     <section className="dock answers" aria-label="Messages">
       <ul>
         {letters.map((letter) => (
           <li key={letter.to} className={letter.asks ? letter.state : "told"}>
             <b>{nameOf(day, letter.to)}</b>
-            <span className="stand">{letter.asks ? STANDS[letter.state] : "Told"}</span>
+            <span className="stand">{letter.asks ? STANDS[letter.state] : own ? "To tell" : "Told"}</span>
             <p>{letter.note ?? letter.text}</p>
+            {own && letter.link && letter.state === "sent" && (
+              <PassOn
+                name={nameOf(day, letter.to)}
+                text={letter.text}
+                link={letter.asks ? letter.link : null}
+              />
+            )}
           </li>
         ))}
       </ul>
     </section>
+  );
+}
+
+/** On your own day you send the messages yourself, with whatever you use to talk to that person. */
+function PassOn({ name, text, link }: { name: string; text: string; link: string | null }) {
+  const [copied, setCopied] = useState(false);
+  const all = link ? `${text}\n\n${link}` : text;
+  const send = async () => {
+    if (navigator.share) return navigator.share({ text: all }).catch(() => undefined); // they closed the sheet
+    await navigator.clipboard.writeText(all);
+    setCopied(true);
+  };
+  return (
+    <button type="button" className="quiet" onClick={send}>
+      {copied ? "Copied. Paste it in a message" : `Send to ${inside(name)}`}
+    </button>
   );
 }

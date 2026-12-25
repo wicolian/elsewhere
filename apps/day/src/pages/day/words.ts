@@ -13,8 +13,11 @@ export function people(day: Day, { letters }: Plan): string {
   return asks ? `Asks ${asks}.` : `Asks nobody. Tells ${tells}.`;
 }
 
-export const messages = (n: number) =>
-  n === 0 ? "No messages to send." : n === 1 ? "Sends 1 message." : `Sends ${n} messages.`;
+/** On a sample day the app sends and answers. On your own day you pass each message on yourself. */
+export const messages = (n: number, sample: boolean) =>
+  n === 0
+    ? "Nobody has to be told."
+    : `${sample ? "Sends" : "Gets you"} ${n} ${n === 1 ? "message" : "messages"}${sample ? "" : " ready to send"}.`;
 
 const LOUD: Change["kind"][] = ["handed", "split", "online", "home", "moved", "later", "dropped"];
 
@@ -30,3 +33,13 @@ export function gist(plan: Plan, plans: Plan[]): string {
     .map((change) => change.says)
     .join(" ");
 }
+
+const NUMBERS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"];
+/** A number at the start of a sentence. */
+export const count = (n: number) => NUMBERS[n] ?? String(n);
+
+export const MADE_BY: Record<Plan["by"], string> = {
+  ai: "An AI made this one. The checker found nothing wrong with it.",
+  helped: "An AI started this one and plain rules finished it. The checker found nothing wrong with it.",
+  rules: "Plain rules made this one, without an AI. The checker found nothing wrong with it.",
+};

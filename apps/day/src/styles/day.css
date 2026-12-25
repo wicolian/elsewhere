@@ -27,6 +27,15 @@
   font-size: 18px;
   text-wrap: pretty;
 }
+.others button {
+  color: var(--ink);
+  margin-left: 14px;
+}
+.opening {
+  padding-top: 20vh;
+  font: 400 24px/1.2 var(--sign);
+  animation: arrive 300ms 900ms both;
+}
 .broken .say h1 {
   color: var(--pink);
 }
@@ -266,10 +275,25 @@ ol.eight {
 }
 .one {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 400px;
-  gap: 28px;
+  grid-template: "look title" auto "look sheet" minmax(0, 1fr) / minmax(0, 1fr) 400px;
+  column-gap: 28px;
   height: calc(100svh - 60px);
   min-height: 560px;
+}
+.one .title {
+  grid-area: title;
+}
+.title h1 {
+  font-size: 34px;
+  margin-top: 12px;
+  color: var(--copy);
+}
+.title p {
+  color: var(--ink-2);
+  margin-top: 4px;
+}
+.one .look {
+  grid-area: look;
 }
 .look {
   position: relative;
@@ -304,6 +328,7 @@ ol.eight {
   height: 28px;
 }
 .sheet {
+  grid-area: sheet;
   overflow: auto;
   overscroll-behavior: contain;
   display: flex;
@@ -313,18 +338,6 @@ ol.eight {
 }
 .sheet > * {
   flex: none;
-}
-.sheet .back {
-  align-self: flex-start;
-}
-.sheet h1 {
-  font-size: 34px;
-  margin-top: 14px;
-  color: var(--copy);
-}
-.sheet .lead {
-  color: var(--ink-2);
-  margin-top: 6px;
 }
 .sheet h2 {
   font-size: 17px;
@@ -366,8 +379,34 @@ ol.eight {
   line-height: 1.4;
   field-sizing: content;
 }
-.warn {
-  margin-top: 16px;
+.by {
+  margin-top: 22px;
+  color: var(--ink-2);
+  font-size: 14px;
+}
+.settle {
+  margin-bottom: 12px;
+  display: grid;
+  gap: 6px;
+}
+.settle legend {
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+.settle button {
+  padding: 8px 12px 9px;
+  border-radius: 4px;
+  background: var(--paper-lit);
+  box-shadow: inset 0 0 0 1.5px var(--ink);
+}
+.settle button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--paper-lit);
+}
+.commit .warn {
+  margin: 0 0 12px;
+  text-align: left;
+  font-size: 15px;
   padding: 11px 14px 13px;
   background: var(--pink);
   color: #fff;
@@ -463,6 +502,9 @@ ol.eight {
 .change button:disabled:not([aria-pressed="true"]) {
   opacity: 0.35;
 }
+.change [role="alert"]:empty {
+  display: none;
+}
 .change [role="alert"] {
   color: var(--pink);
   font-weight: 700;
@@ -505,11 +547,18 @@ ol.eight {
     display: block;
     height: auto;
   }
+  .title h1 {
+    font-size: 27px;
+    margin-top: 4px;
+  }
+  .one .title {
+    padding-bottom: 10px;
+  }
   .look {
     display: block;
   }
   .one .town {
-    height: 62svh;
+    height: 54svh;
   }
   .sheet {
     overflow: visible;

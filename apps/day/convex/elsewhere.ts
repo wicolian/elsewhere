@@ -4,7 +4,7 @@ import { createElsewhere } from "convex-elsewhere";
 import { components } from "./_generated/api";
 import schema from "./schema";
 
-export const { query, mutation, internalQuery, internalMutation, worlds } = createElsewhere(
+export const { query, mutation, internalQuery, internalMutation, internalAction, worlds } = createElsewhere(
   components.elsewhere,
   schema,
 );

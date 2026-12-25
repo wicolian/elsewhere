@@ -46,8 +46,16 @@ export const PRICE_PER_TOKEN = { input: 3, output: 15 };
 export const SPEND_PER_RUN = 0.01 * DOLLAR;
 export const SPEND_PER_DAY = DOLLAR;
 
+/** The shop of a visitor (`shop/`) closes this long after they were last there. Its agents have a purse of their own. */
+export const SHOP_LIFE_MS = HOUR;
+export const SHOP_THINK_MS = 45_000,
+  SHOP_ROUNDS = 6,
+  SHOP_CALLS = 40;
+export const SPEND_PER_JOB = 0.01 * DOLLAR,
+  SHOP_SPEND_PER_DAY = 0.5 * DOLLAR;
+
 /** What all visitors share in a day. */
-const FOR_ALL = { day: 1_500, ask: 1_500, read: 2_000, voice: 300, pair: 150 };
+const FOR_ALL = { day: 1_500, ask: 1_500, read: 2_000, voice: 300, pair: 150, shop: 500, job: 500 };
 /** One address gets a fifth of it at most, so nobody can close the place for everybody else. An office is one address too. */
 const forAll = (rate: number) => ({ kind: "fixed window" as const, rate, period: DAY });
 const forOne = (rate: number) => forAll(rate / 5);
@@ -72,6 +80,14 @@ const LIMITS = {
   textPerPhone: { kind: "fixed window", rate: 40, period: HOUR },
   strangerPerPhone: { kind: "fixed window", rate: 5, period: HOUR },
   hushPerPhone: { kind: "fixed window", rate: 1, period: HOUR },
+  shopPerVisitor: { kind: "fixed window", rate: 20, period: HOUR },
+  shopPerAddress: forOne(FOR_ALL.shop),
+  shopPerDay: forAll(FOR_ALL.shop),
+  jobPerVisitor: { kind: "fixed window", rate: 20, period: HOUR },
+  jobPerAddress: forOne(FOR_ALL.job),
+  jobPerDay: forAll(FOR_ALL.job),
+  changePerShop: { kind: "token bucket", rate: 120, period: MINUTE, capacity: 60 },
+  shopSpend: { kind: "fixed window", rate: SHOP_SPEND_PER_DAY, period: DAY },
   modelSpend: { kind: "fixed window", rate: SPEND_PER_DAY, period: DAY },
   calendarPerAccount: { kind: "fixed window", rate: 60, period: HOUR },
   calendarPerDay: { kind: "fixed window", rate: 3_000, period: DAY },

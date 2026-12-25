@@ -1,0 +1,158 @@
+// "Clean up my customer list." Every agent gets a copy of the shop, and at most one of the copies becomes real.
+import { v } from "convex/values";
+import type { Clash } from "convex-elsewhere";
+import { refuse } from "../access";
+import type { Doc } from "../_generated/dataModel";
+import { env, query } from "../_generated/server";
+import type { MutationCtx, QueryCtx } from "../_generated/server";
+import { internal } from "../_generated/api";
+import { mutation, worlds } from "../elsewhere";
+import { atMostForAll, limiter, SHOP_LIFE_MS, SHOP_THINK_MS, SPEND_PER_JOB } from "../limits";
+import { all, enter, shopOf, visitor } from "./door";
+import { AGENTS, MANNERS } from "./job";
+import { EARLIER } from "./recorded";
+
+const LONGEST = 200;
+/** An agent that has said nothing by then is not waited for. */
+const LATE_MS = 8_000;
+
+export const start = mutation({
+  args: { ...visitor, says: v.string() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const shop = await enter(ctx, args.visitor);
+    const says = args.says.trim();
+    if (says.length < 3 || says.length > LONGEST) refuse(`Say it in 3 to ${LONGEST} letters.`);
+    await atMostForAll(ctx, "job", args.visitor, {
+      visitor: "That is all the work for this hour.",
+      all: "That is all the work we can give out today.",
+    });
+    const live =
+      !!env.AGENT_MODEL && (await limiter.limit(ctx, "shopSpend", { count: AGENTS * SPEND_PER_JOB })).ok;
+    if (!live && !EARLIER.some((one) => one.says === says))
+      refuse("There is no model to ask right now. The sentences below play an earlier run.");
+    const before = await openRun(ctx, shop._id);
+    if (before) await closeRun(ctx, before, null);
+
+    const mode = live ? ("live" as const) : ("earlier" as const);
+    const run = await ctx.db.insert("shopRuns", {
+      ...{ shop: shop._id, says, mode, state: "open", at: Date.now() },
+    });
+    for (const [index, { name }] of MANNERS.entries()) {
+      const world = await openCopy(ctx, shop, name);
+      const agent = { shop: shop._id, run, index, world, state: "working" as const };
+      await ctx.db.insert("shopAgents", { ...agent, calls: [], said: null, spent: 0 });
+      if (live)
+        await ctx.scheduler.runAfter(0, internal.shop.think.work, { ...{ says, index }, ...args, world });
+      else await ctx.scheduler.runAfter(400 * (index + 1), internal.shop.crew.play, { world });
+    }
+    if (live) await ctx.scheduler.runAfter(SHOP_THINK_MS + LATE_MS, internal.shop.crew.late, { run });
+    return null;
+  },
+});
+
+/** A copy of the whole app for one agent, which only opens for the owner of this shop. */
+const openCopy = (ctx: MutationCtx, shop: Doc<"shops">, name: string) =>
+  worlds.open(ctx, { name, meta: { shop: shop._id }, ttl: SHOP_LIFE_MS });
+
+export const agentsOf = (ctx: Pick<QueryCtx, "db">, { _id }: Pick<Doc<"shopRuns">, "_id">) =>
+  ctx.db
+    .query("shopAgents")
+    .withIndex("by_run", (q) => q.eq("run", _id))
+    .collect();
+
+export async function openRun(ctx: Pick<QueryCtx, "db">, shop: Doc<"shops">["_id"]) {
+  const last = await ctx.db
+    .query("shopRuns")
+    .withIndex("by_shop", (q) => q.eq("shop", shop))
+    .order("desc")
+    .first();
+  return last?.state === "open" ? last : null;
+}
+
+/** The copies nobody keeps are thrown away. */
+export async function closeRun(ctx: MutationCtx, run: Doc<"shopRuns">, kept: string | null) {
+  for (const { world } of await agentsOf(ctx, run)) if (world !== kept) await worlds.discard(ctx, world);
+  await ctx.db.patch("shopRuns", run._id, { state: kept ? "kept" : "thrown" });
+}
+
+/** What the three are doing. Null while nobody is at work. */
+export const now = query({
+  args: visitor,
+  handler: async (ctx, { visitor }) => {
+    const shop = await shopOf(ctx, visitor);
+    const run = shop && (await openRun(ctx, shop._id));
+    if (!run) return null;
+    const earlier = run.mode === "earlier" ? EARLIER.find(({ says }) => says === run.says) : undefined;
+    return {
+      says: run.says,
+      /** Whose run is played here, and when that was. */
+      earlier: earlier ? { model: earlier.model, on: earlier.on } : null,
+      agents: (await agentsOf(ctx, run)).map(({ index, world, state, calls, said }) => ({
+        ...{ name: MANNERS[index]!.name, world, state, said },
+        calls: calls.map(({ tool, args, says }) => ({ tool, args, says })),
+      })),
+    };
+  },
+});
+
+/** Whether a model is there, and who did the sentences on the page earlier. */
+export const model = query({
+  args: {},
+  handler: async () => ({
+    live: !!env.AGENT_MODEL,
+    earlier: EARLIER[0] ? { model: EARLIER[0].model, on: EARLIER[0].on } : null,
+  }),
+});
+
+/** Make a copy real: its rows and everything it holds, in this one transaction. */
+export const keep = mutation({
+  args: {
+    ...visitor,
+    world: v.string(),
+    settle: v.optional(v.union(v.literal("reality"), v.literal("world"))),
+  },
+  handler: async (ctx, { visitor, world, settle }) => {
+    const { shop, run, asOf } = await copyOf(ctx, visitor, world);
+    const merged = await worlds.merge(ctx, world, { settle: () => settle });
+    if (!merged.ok)
+      return { ok: false as const, clashes: merged.clashes.length, about: about(merged.clashes) };
+    const came = (await all(ctx, "shopOrders", shop._id)).filter(({ _creationTime }) => _creationTime > asOf);
+    // Somebody it removed has ordered in the meantime. Whoever orders is a customer.
+    const stay = (await all(ctx, "shopCustomers", shop._id)).filter(
+      ({ no, removed, into }) =>
+        removed !== null && into === null && came.some(({ customer }) => customer === no),
+    );
+    for (const { _id } of stay) await ctx.db.patch("shopCustomers", _id, { removed: null });
+    await closeRun(ctx, run, world);
+    return {
+      ok: true as const,
+      changed: merged.added + merged.changed + merged.removed,
+      sent: merged.sent,
+      came: came.map(({ no }) => no),
+      stay: stay.map(({ name }) => name),
+    };
+  },
+});
+const about = (clashes: Clash[]) => [...new Set(clashes.map(({ field }) => field ?? "customer"))];
+
+/** Throw all three away. It never happened. */
+export const throwAway = mutation({
+  args: visitor,
+  returns: v.null(),
+  handler: async (ctx, { visitor }) => {
+    const run = await openRun(ctx, (await enter(ctx, visitor))._id);
+    if (run) await closeRun(ctx, run, null);
+    return null;
+  },
+});
+
+async function copyOf(ctx: MutationCtx, visitor: string, world: string) {
+  const shop = await enter(ctx, visitor);
+  const run = await openRun(ctx, shop._id);
+  const agent = run && (await agentsOf(ctx, run)).find((one) => one.world === world);
+  const copy = agent && (await worlds.get(ctx, world));
+  if (!run || !copy) refuse("This copy is not there any more.");
+  if (agent.state === "working") refuse("This agent is still at work.");
+  return { shop, run, asOf: copy.asOf };
+}

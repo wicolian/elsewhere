@@ -24,7 +24,7 @@
   align-self: start;
   margin-top: 24px;
 }
-.bubble {
+.invitation .bubble {
   font-size: clamp(18px, 1.46vw, 22px);
   line-height: 1.42;
   white-space: pre-line;

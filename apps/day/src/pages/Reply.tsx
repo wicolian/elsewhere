@@ -88,9 +88,7 @@ function Message({ letter, token }: { letter: Letter; token: string }) {
   );
 }
 
-const SETTLED: Record<Letter["state"], string> = {
-  yes: "You said yes.",
-  no: "You said no.",
+const SETTLED: Record<Exclude<Letter["state"], "yes" | "no">, string> = {
   replaced: "There’s a newer message for you.",
   sent: "No reply needed.",
   sending: "You can reply in a moment.",

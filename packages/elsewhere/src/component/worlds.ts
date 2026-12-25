@@ -176,7 +176,7 @@ async function closeWorld(ctx: MutationCtx, id: Id<"worlds">, state: "merged" | 
 }
 
 async function closeAll(ctx: MutationCtx, id: Id<"worlds">, state: "merged" | "discarded") {
-  await ctx.db.patch("worlds", id, { state, open: 0 });
+  await ctx.db.patch("worlds", id, { state, open: 0, closedAt: Date.now() });
   await ctx.scheduler.runAfter(0, internal.sweep.run, { scope: id });
   const children = ctx.db
     .query("worlds")

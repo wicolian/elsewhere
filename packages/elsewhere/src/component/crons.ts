@@ -1,0 +1,6 @@
+import { cronJobs } from "convex/server";
+import { internal } from "./_generated/api.js";
+
+const crons = cronJobs();
+crons.interval("forget worlds that closed a week ago", { hours: 24 }, internal.sweep.forget, {});
+export default crons;

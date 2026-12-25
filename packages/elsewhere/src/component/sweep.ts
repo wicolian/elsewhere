@@ -6,6 +6,8 @@ import { scope } from "./schema.js";
 import type { Scope } from "./scope.js";
 
 const BATCH = 200;
+/** What became of a world can be asked for this long. */
+const REMEMBER_MS = 7 * 24 * 60 * 60_000;
 
 /**
  * Throw away what nobody can see any more, a batch at a time: history from before every
@@ -38,6 +40,21 @@ export const run = internalMutation({
       left -= held.length;
     }
     if (left === 0) await ctx.scheduler.runAfter(0, internal.sweep.run, { scope });
+    return null;
+  },
+});
+
+/** Runs once a day. A world that closed long ago is a row nobody asks for, and an app may open thousands of worlds a day. */
+export const forget = internalMutation({
+  args: {},
+  returns: v.null(),
+  handler: async (ctx) => {
+    const old = await ctx.db
+      .query("worlds")
+      .withIndex("by_closed", (q) => q.gt("closedAt", 0).lt("closedAt", Date.now() - REMEMBER_MS))
+      .take(BATCH);
+    for (const { _id } of old) await ctx.db.delete("worlds", _id);
+    if (old.length === BATCH) await ctx.scheduler.runAfter(0, internal.sweep.forget, {});
     return null;
   },
 });

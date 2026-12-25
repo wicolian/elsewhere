@@ -3,6 +3,7 @@ import { defineSchema, defineTable } from "convex/server";
 import { api, components } from "../example/convex/_generated/api.js";
 import schema from "../example/convex/schema.js";
 import { createElsewhere } from "../src/client/index.js";
+import { internal } from "../src/component/_generated/api.js";
 import { MINUTE, start } from "./setup.js";
 
 let t: ReturnType<typeof start>;
@@ -447,6 +448,18 @@ describe("forgotten worlds", () => {
     expect(await state(world)).toBe("open");
     await later(2);
     expect(await state(world)).toBe("discarded");
+  });
+
+  test("what became of a world can be asked for a week, and then its row is gone. An open one stays", async () => {
+    const [closed, kept] = [await open("closed"), await open("kept", { ttl: Infinity })];
+    await t.mutation(api.worlds.discard, { id: closed });
+    const forget = () => t.inside((ctx) => ctx.runMutation(internal.sweep.forget, {}));
+    await later(6 * 24);
+    await forget();
+    expect([await state(closed), await state(kept)]).toEqual(["discarded", "open"]);
+    await later(2 * 24);
+    await forget();
+    expect([await state(closed), await state(kept)]).toEqual([undefined, "open"]);
   });
 
   test("the list is newest first, closed worlds and all", async () => {

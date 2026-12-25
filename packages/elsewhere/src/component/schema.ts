@@ -58,11 +58,14 @@ export default defineSchema({
     ttl: v.number(),
     clock: v.number(),
     meta: v.any(),
+    /** When it was merged or discarded. This row says what became of it for a week, and then goes too. */
+    closedAt: v.optional(v.number()),
     ...counts,
   })
     .index("by_parent", ["parent"])
     .index("by_parent_state", ["parent", "state"])
-    .index("by_state", ["state"]),
+    .index("by_state", ["state"])
+    .index("by_closed", ["closedAt"]),
 
   /**
    * Copy on write. The first time a row changes in an epoch, what it was before is kept here.

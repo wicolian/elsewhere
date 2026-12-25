@@ -1,4 +1,4 @@
-import type { Day, Person, Thing } from "../src/index.ts";
+import type { Block, Day, Person, Thing } from "../src/index.ts";
 import type { MadeUp } from "./day.ts";
 import { firmOf, referee } from "./referee.ts";
 
@@ -27,6 +27,8 @@ export function question(made: MadeUp): string {
       t.light && "One only has to be there, so something else fits next to it at the same place or online.",
       t.stuck && `It can't happen like this: ${t.stuck}`,
     ].filter(Boolean).join(" ");
+  const busy = (b: Block) =>
+    b.from === b.until ? `Right now: ${b.why}` : `${name(b.who)}, ${time(b.from)} to ${time(b.until)}: ${b.where ? `has to be here: ${b.where}` : "can't do anything"}. ${b.why}`;
   return [
     "My day just fell apart. Please make a plan that works.",
     "",
@@ -38,7 +40,7 @@ export function question(made: MadeUp): string {
     ...day.people.filter((p) => p.role !== "you").map((p) => `${p.name}: ${whoIs(p)}`),
     "",
     "Who is busy or can't leave:",
-    ...(day.blocks.length ? day.blocks.map((b) => `${name(b.who)}, ${time(b.from)} to ${time(b.until)}: ${b.where ? `has to be here: ${b.where}` : "can't do anything"}. ${b.why}`) : ["Nobody"]),
+    ...(day.blocks.length ? day.blocks.map(busy) : ["Nobody"]),
     ...(over.length ? ["", "Already over:", ...over.map((t) => `${time(t.start)} to ${time(t.end)}, ${t.title}. Where: ${t.where}.`)] : []),
     "",
     "The rest of the day:",
@@ -46,6 +48,7 @@ export function question(made: MadeUp): string {
     "",
     "What a plan has to respect:",
     "Nobody can be in two places at once, and everybody needs the time for the trip.",
+    "Right now you are where your last thing was, or at home. Nothing moves to a time when you can't be there yet.",
     "Everybody who is there now still has to be there, but whoever takes a thing over can be one of them.",
     "What is fixed stays as it is. What has to happen today happens today. Everything else can move, get shorter, go to somebody else or wait for another day.",
     "Nothing moves into the past or into the night, and shops, clinics and offices keep their usual hours.",

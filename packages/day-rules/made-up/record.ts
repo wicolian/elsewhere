@@ -11,7 +11,7 @@ import { referee } from "./referee.ts";
  * The first seed of the days we publish numbers for. Nobody looked at the days from here on while the rules were written.
  * After somebody looks at a day that failed and changes a rule, this has to move on to days that are new again.
  */
-export const FIRST = 20_000;
+export const FIRST = 30_000;
 
 /** What happened to one made-up day. Everything in the tables is counted from these. */
 export type DayRecord = {

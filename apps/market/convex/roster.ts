@@ -2,16 +2,18 @@
 import { v } from "convex/values";
 import { clock, FERRIES, HOME_BY_ID, ISLES, onTimePct, stats } from "market-sim";
 import type { FerryId, IsleId } from "market-sim";
+import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, internalQuery } from "./_generated/server";
-import type { QueryCtx } from "./_generated/server";
+import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { load } from "./city";
-import { agentsOf, readyIfDone } from "./desk";
+import { agentsOf } from "./desk";
 import { internalQuery as cityQuery, worlds } from "./elsewhere";
 import { limiter } from "./limits";
-import { pulled } from "./schema";
+import { mix, pulled } from "./schema";
 import { sameLever, TEMPERS } from "./search";
 import type { Mix } from "./search";
+import { pullAll } from "./tools";
 
 /** The agent, while somebody still waits for it. */
 async function busyAgent(ctx: Pick<QueryCtx, "db">, id: Id<"agents">): Promise<{ agent: Doc<"agents">; ask: Doc<"asks"> } | null> {
@@ -20,6 +22,15 @@ async function busyAgent(ctx: Pick<QueryCtx, "db">, id: Id<"agents">): Promise<{
   return ask?.state === "thinking" && agent!.state !== "failed" ? { agent: agent!, ask } : null;
 }
 const agentArg = { agent: v.id("agents") };
+
+export const wakeAll = internalMutation({
+  args: { ask: v.id("asks") },
+  handler: async (ctx, args) => {
+    const ask = await ctx.db.get("asks", args.ask);
+    if (ask?.state !== "thinking") return;
+    for (const { _id: agent } of await agentsOf(ctx, ask)) await ctx.scheduler.runAfter(0, internal.agents.work, { agent });
+  },
+});
 
 /** Everything an agent has to know to start. */
 export const job = internalQuery({
@@ -37,9 +48,9 @@ export const job = internalQuery({
 });
 
 export const tell = internalMutation({
-  args: { ...agentArg, state: v.union(v.literal("acting"), v.literal("dreaming")), doing: v.string() },
-  handler: async (ctx, { agent, ...news }) => {
-    if (await busyAgent(ctx, agent)) await ctx.db.patch("agents", agent, news);
+  args: { ...agentArg, doing: v.string() },
+  handler: async (ctx, { agent, doing }) => {
+    if (await busyAgent(ctx, agent)) await ctx.db.patch("agents", agent, { state: "dreaming", doing });
   },
 });
 
@@ -55,15 +66,17 @@ export const did = internalMutation({
 });
 
 /** A world costs nothing to open, so undoing everything is simply a new one. */
+async function freshWorld(ctx: MutationCtx, agent: Doc<"agents">): Promise<string> {
+  await worlds.discard(ctx, agent.world);
+  return worlds.open(ctx, { name: TEMPERS[agent.index]!.name, meta: { city: agent.city } });
+}
 export const startOver = internalMutation({
   args: agentArg,
   handler: async (ctx, args): Promise<string | null> => {
     const found = await busyAgent(ctx, args.agent);
     if (!found) return null;
-    const { agent, ask } = found;
-    await worlds.discard(ctx, agent.world);
-    const world = await worlds.open(ctx, { name: TEMPERS[agent.index]!.name, meta: { city: ask.city } });
-    await ctx.db.patch("agents", agent._id, { world, inWorld: [], trying: [], state: "acting", doing: "Starting over with a clean city" });
+    const world = await freshWorld(ctx, found.agent);
+    await ctx.db.patch("agents", args.agent, { world, inWorld: [], trying: [], state: "acting", doing: "Starting over with a clean city" });
     return world;
   },
 });
@@ -80,15 +93,26 @@ export const leader = internalQuery({
   },
 });
 
-export const finish = internalMutation({
-  args: agentArg,
-  handler: async (ctx, args) => {
+/** Leave exactly this mix in the agent's world, because that world is what a merge makes real. */
+export const decide = internalMutation({
+  args: { ...agentArg, plan: mix },
+  handler: async (ctx, args): Promise<true | null> => {
     const found = await busyAgent(ctx, args.agent);
-    if (!found?.agent.best) return;
-    const { agent: { inWorld, best }, ask } = found;
-    // The plan is what really is in the world now, not what was meant to be.
-    await ctx.db.patch("agents", args.agent, { state: "done", best: { ...best, mix: inWorld }, doing: `Best evening: ${onTimePct(best.stats)} percent on time` });
-    await readyIfDone(ctx, ask);
+    const city = found && (await ctx.db.get("cities", found.agent.city));
+    if (!city || !found.agent.best) return null;
+    const { agent, ask } = found;
+    const { best } = agent;
+    let { world, inWorld } = agent;
+    if (JSON.stringify(inWorld.map(({ name, args }) => [name, args])) !== JSON.stringify(args.plan.map(({ name, args }) => [name, args]))) {
+      if (inWorld.length) world = await freshWorld(ctx, agent);
+      inWorld = await pullAll(ctx, { world, city: city._id, visitor: city.visitor }, args.plan);
+    }
+    // From here on the plan is what really is in the world, not what was meant to be.
+    await ctx.db.patch("agents", args.agent, {
+      world, inWorld, trying: inWorld, state: "done", best: { ...best!, mix: inWorld }, doing: `Best evening: ${onTimePct(best!.stats)} percent on time`,
+    });
+    await ctx.scheduler.runAfter(0, internal.roster.ready, { ask: ask._id });
+    return true;
   },
 });
 
@@ -98,7 +122,21 @@ export const fail = internalMutation({
     const found = await busyAgent(ctx, agent);
     if (!found) return;
     await ctx.db.patch("agents", agent, { state: "failed", doing: why });
-    await readyIfDone(ctx, found.ask);
+    await ctx.scheduler.runAfter(0, internal.roster.ready, { ask: found.ask._id });
+  },
+});
+
+/**
+ * The ask is ready to choose from once no agent is still at work. A step of its own, because it reads all eight agents:
+ * inside `decide` every dream of a neighbour would make a whole plan start again.
+ */
+export const ready = internalMutation({
+  args: { ask: v.id("asks") },
+  handler: async (ctx, args) => {
+    const ask = await ctx.db.get("asks", args.ask);
+    if (ask?.state !== "thinking") return;
+    const busy = (await agentsOf(ctx, ask)).some(({ state }) => state !== "done" && state !== "failed");
+    if (!busy) await ctx.db.patch("asks", ask._id, { state: "ready" });
   },
 });
 

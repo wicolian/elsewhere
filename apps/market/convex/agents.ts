@@ -2,11 +2,12 @@
 // the app's own public mutations, and dreams.
 import type { FunctionReturnType } from "convex/server";
 import { ConvexError, v } from "convex/values";
-import { clock, ISLES, LAST_ORDERS } from "market-sim";
+import { clock, ISLES, LAST_ORDERS, LEVERS } from "market-sim";
 import type { IsleId } from "market-sim";
 import { internal } from "./_generated/api";
 import { env, internalAction } from "./_generated/server";
 import type { ActionCtx } from "./_generated/server";
+import { dream, NTH } from "./dreams";
 import { AGENTS, DREAMS_PER_AGENT, PRICE_PER_TOKEN, STEPS_PER_RUN, TOKENS_PER_REPLY, TOKENS_PER_RUN } from "./limits";
 import { chat, guessTokens, ModelError } from "./model";
 import type { Message, Model } from "./model";
@@ -24,8 +25,7 @@ export const work = internalAction({
       const job = await ctx.runQuery(internal.roster.job, args);
       if (!job) return;
       const plan = job.mode === "ai" ? await think(ctx, job) : await lookAround(ctx, job);
-      await decide(ctx, job, plan);
-      await ctx.runMutation(internal.roster.finish, args);
+      if ((await ctx.runMutation(internal.roster.decide, { ...args, plan })) === null) stopWorking();
     } catch (error) {
       if (error instanceof NotNeeded) return;
       console.error(error);
@@ -36,58 +36,37 @@ export const work = internalAction({
 
 type Job = NonNullable<FunctionReturnType<typeof internal.roster.job>>;
 
-/** One evening with this mix pulled on top of what is already in the agent's world. */
-async function dream(ctx: ActionCtx, job: Job, mix: Mix) {
-  return (await ctx.runMutation(internal.dreams.live, { ask: job.ask, agent: job.agent, mix })) ?? stopWorking();
-}
+const live = async (ctx: ActionCtx, job: Job, mix: Mix) => (await dream(ctx, job, mix)) ?? stopWorking();
 function stopWorking(): never {
   throw new NotNeeded();
 }
-const tell = (ctx: ActionCtx, job: Job, state: "acting" | "dreaming", doing: string) =>
-  ctx.runMutation(internal.roster.tell, { agent: job.agent, state, doing });
+const tell = (ctx: ActionCtx, job: Job, doing: string) => ctx.runMutation(internal.roster.tell, { agent: job.agent, doing });
 
 /** Pull one lever in the agent's own world. The market may refuse, and says why. */
 async function pull(ctx: ActionCtx, job: Job, { name, args }: Pull): Promise<{ ok: boolean; says: string }> {
   try {
-    const says = await ctx.runMutation(TOOLS[name]!, { world: job.world, city: job.city, visitor: job.visitor, ...args });
+    const says = await ctx.runMutation(TOOLS[name]!, { ...args, world: job.world, city: job.city, visitor: job.visitor });
     await ctx.runMutation(internal.roster.did, { agent: job.agent, pull: { name, args, says } });
     return { ok: true, says };
   } catch (error) {
     if (error instanceof ConvexError) return { ok: false, says: String(error.data) };
-    // Wrong argument types from a model end up here. Anything the validators refuse has changed nothing.
+    // The validators refused an argument of the wrong type. Nothing has changed.
     if (/Validat/i.test(String(error))) return { ok: false, says: `Those are not valid arguments for ${name}.` };
     throw error;
   }
 }
 
-/** Leave exactly the best mix in the agent's world, because that world is what a merge would make real. */
-async function decide(ctx: ActionCtx, job: Job, plan: { inWorld: Mix; best: Mix }) {
-  const same = JSON.stringify(plan.inWorld) === JSON.stringify(plan.best);
-  if (same) return;
-  if (plan.inWorld.length) await startOver(ctx, job);
-  for (const step of plan.best) await pull(ctx, job, step);
-}
-async function startOver(ctx: ActionCtx, job: Job) {
-  job.world = (await ctx.runMutation(internal.roster.startOver, { agent: job.agent })) ?? stopWorking();
-}
-
 // ---- without a model ----
 
-async function lookAround(ctx: ActionCtx, job: Job) {
-  const best = await search(TEMPERS[job.index]!, sceneFor(job.minute, job.wish), job.wish, DREAMS_PER_AGENT, {
-    tryOut: async (mix) => {
-      await tell(ctx, job, "dreaming", mix.length ? `Living tonight with ${mix.length} ${mix.length === 1 ? "change" : "changes"}` : "Living tonight as it is");
-      return dream(ctx, job, mix);
-    },
+const lookAround = (ctx: ActionCtx, job: Job): Promise<Mix> =>
+  search(TEMPERS[job.index]!, sceneFor(job.minute, job.wish), job.wish, DREAMS_PER_AGENT, {
+    tryOut: (mix) => live(ctx, job, mix),
     peek: () => ctx.runQuery(internal.roster.leader, { agent: job.agent }),
   });
-  await tell(ctx, job, "acting", "Putting the best plan together");
-  return { inWorld: [], best };
-}
 
 // ---- with a model ----
 
-async function think(ctx: ActionCtx, job: Job) {
+async function think(ctx: ActionCtx, job: Job): Promise<Mix> {
   const model: Model = { url: env.AGENT_BASE_URL!, key: env.AGENT_API_KEY!, name: env.AGENT_MODEL! };
   const tools = toolsFor(job.wish);
   const messages: Message[] = [
@@ -122,41 +101,50 @@ async function think(ctx: ActionCtx, job: Job) {
   }
   if (!best) {
     // It acted but never looked at the result. A plan without an evening behind it cannot be ranked.
-    await tell(ctx, job, "dreaming", "Living tonight with this plan");
-    await dream(ctx, job, []);
+    await tell(ctx, job, "Living tonight with this plan");
+    await live(ctx, job, []);
     best = inWorld;
   }
-  return { inWorld, best };
+  return best;
 
   /** Carry out one tool call. Returns what to tell the model, or null when it is finished. */
   async function use(name: string, json: string): Promise<string | null> {
     if (name === "finish") return best ? null : "Call dream at least once before you finish.";
     if (name === "start_over") {
-      await startOver(ctx, job);
+      job.world = (await ctx.runMutation(internal.roster.startOver, { agent: job.agent })) ?? stopWorking();
       inWorld = [];
       return "Your world is the real city again, as it is right now.";
     }
     if (name === "dream") {
       if (dreams === DREAMS_PER_AGENT) return "You have lived all the evenings you get. Call finish.";
-      await tell(ctx, job, "dreaming", `Living tonight for the ${["first", "second", "third", "fourth", "fifth"][dreams] ?? "next"} time`);
-      const lived = await dream(ctx, job, []);
+      await tell(ctx, job, `Living tonight for the ${NTH[dreams] ?? "next"} time`);
+      const lived = await live(ctx, job, []);
       dreams++;
       if (lived.best) best = inWorld;
       return `${describe(lived.evening)} ${lived.best ? "This is your best evening so far." : "An earlier evening was better."} ${DREAMS_PER_AGENT - dreams} evenings left.`;
     }
     if (!tools.some((tool) => tool.function.name === name) || !TOOLS[name]) return `There is no tool called ${name}.`;
-    let args: Pull["args"];
-    try {
-      args = JSON.parse(json || "{}");
-    } catch {
-      return "Those arguments are not valid JSON.";
-    }
+    const args = readArgs(name, json);
+    if (!args) return `Those are not valid arguments for ${name}.`;
     const next = withPull(inWorld, { name, args });
     const { budget } = job.wish;
     if (budget !== null && hiringCost(next, job.minute) > budget) return `That goes over the ${budget} coins the visitor wants to spend on hiring.`;
     const { ok, says } = await pull(ctx, job, { name, args });
     if (ok) inWorld = next;
     return says;
+  }
+}
+
+/** What a model sends is text from outside. Only the lever's own arguments get through, never `city`, `visitor` or `world`. */
+function readArgs(name: string, json: string): Pull["args"] | null {
+  try {
+    const given: unknown = JSON.parse(json || "{}");
+    const allowed = LEVERS.find((lever) => lever.name === name)!.args;
+    if (!given || typeof given !== "object" || Array.isArray(given)) return null;
+    return Object.entries(given).every(([key, value]) => Object.hasOwn(allowed, key) && (typeof value === "string" || typeof value === "number"))
+      ? given as Pull["args"] : null;
+  } catch {
+    return null;
   }
 }
 

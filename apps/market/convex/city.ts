@@ -14,6 +14,8 @@ const EVERY_PART: Part[] = ["riders", "orders", "stalls", "links"];
 /** Orders stay on the map this many market minutes after they finish. After that only their numbers remain. */
 const SHOWN_MIN = 6;
 
+export const stillShown = ({ doneAt }: Order, minute: number) => doneAt === null || doneAt > minute - SHOWN_MIN;
+
 export type Loaded = {
   row: Doc<"cities">; state: CityState;
   isles: Doc<"isles">[]; dispatch: Doc<"dispatch">; rows: { [P in Part]: Doc<P>[] };
@@ -79,7 +81,7 @@ export async function save(ctx: Write, { row, isles, dispatch, rows }: Loaded, a
 /** Save after time has passed: also move the clock, and skip the orders that came and went unseen. */
 export async function saveTime(ctx: Write, loaded: Loaded, after: CityState, clock: { realAt: number; awake: boolean }) {
   const { minute, cash, storm, tally } = after.city;
-  await save(ctx, loaded, { ...after, orders: after.orders.filter((order) => order.doneAt === null || order.doneAt > minute - SHOWN_MIN) });
+  await save(ctx, loaded, { ...after, orders: after.orders.filter((order) => stillShown(order, minute)) });
   await ctx.db.patch("cities", loaded.row._id, { minute, cash, storm, tally, ...clock });
 }
 

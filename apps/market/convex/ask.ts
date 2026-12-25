@@ -47,17 +47,16 @@ export const start = mutation({
     ].filter(Boolean);
 
     const ask = await ctx.db.insert("asks", {
-      city: city._id, question, wish, mode, state: "thinking", note: notes.join(" ") || null, kept: null, baseline: null, rowsInCity: 0,
+      city: city._id, question, wish, mode, state: "thinking", note: notes.join(" ") || null, kept: null, baseline: null, nothing: [], rowsInCity: 0,
       seed: Math.floor(Math.random() * 1e9), stormAt: !city.storm && wish.storm ? city.minute + STORM_IN : null,
     });
-    await ctx.scheduler.runAfter(0, internal.dreams.live, { ask, agent: null, mix: [] });
     for (const [index, { name }] of TEMPERS.slice(0, AGENTS).entries()) {
       const world = await worlds.open(ctx, { name, meta: { city: city._id } });
-      const agent = await ctx.db.insert("agents", {
+      await ctx.db.insert("agents", {
         city: city._id, ask, index, world, state: "looking", doing: "Looking at the city", dreams: 0, trace: null, inWorld: [], trying: [], best: null,
       });
-      await ctx.scheduler.runAfter(0, internal.agents.work, { agent });
     }
+    await ctx.scheduler.runAfter(0, internal.dreams.nothing, { ask });
     await ctx.scheduler.runAfter(ASK_BUSY_MS, internal.ask.hurry, { ask });
     await ctx.scheduler.runAfter(ASK_LIFE_MS, internal.ask.expire, { ask });
     return ask;
@@ -71,7 +70,8 @@ export const view = query({
     const agents = await agentsOf(ctx, ask);
     const order = agents.filter(({ state, best }) => state === "done" && best).sort((a, b) => b.best!.rank - a.best!.rank);
     return {
-      id: ask._id, question: ask.question, state: ask.state, mode: ask.mode, note: ask.note, baseline: ask.baseline,
+      id: ask._id, question: ask.question, state: ask.state, mode: ask.mode, note: ask.note,
+      baseline: ask.baseline, nothing: ask.nothing,
       dreams: agents.reduce((sum, { dreams }) => sum + dreams, 0),
       agents: agents.map((agent) => {
         const { index, world, state, doing, dreams, best } = agent;

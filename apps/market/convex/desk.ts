@@ -20,9 +20,3 @@ export async function stopAsk(ctx: MutationCtx, ask: Doc<"asks">) {
   await discardPlans(ctx, ask);
   await ctx.db.patch("asks", ask._id, { state: "stopped" });
 }
-
-/** The ask is ready to choose from once no agent is still at work. */
-export async function readyIfDone(ctx: MutationCtx, ask: Doc<"asks">) {
-  const busy = (await agentsOf(ctx, ask)).some(({ state }) => state !== "done" && state !== "failed");
-  if (!busy && ask.state === "thinking") await ctx.db.patch("asks", ask._id, { state: "ready" });
-}

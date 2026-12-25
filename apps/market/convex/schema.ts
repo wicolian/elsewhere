@@ -90,7 +90,8 @@ export default defineSchema({
     mode: v.union(v.literal("ai"), v.literal("scripted")),
     /** Who orders what in this ask's dreams. Every agent gets the same guess, and it is never the city's own seed. */
     seed: v.number(), stormAt: nullable(v.number()),
-    baseline: v.union(stats, v.null()), rowsInCity: v.number(),
+    /** The evening in which nobody does anything: how it ends, and how it gets there. */
+    baseline: v.union(stats, v.null()), nothing: v.array(stats), rowsInCity: v.number(),
     kept: v.union(v.null(), v.object({ world: v.string(), at: v.number(), predicted: v.array(stats) })),
   }).index("by_city", ["city"]),
 

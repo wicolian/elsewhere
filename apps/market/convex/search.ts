@@ -21,9 +21,10 @@ export function byIsle(marks: Trace["marks"]): Evening["isles"] {
   return isles;
 }
 
-/** One number for a whole evening, higher is better. Ten points on time weigh as much as 400 coins or 20 angry people. */
-export function score({ stats, onTimePct: pct, isles }: Evening, care: Care, focus: IsleId | null): number {
-  const total = care.time * pct + (care.cash * stats.cash) / 40 - (care.people * (stats.angry + stats.lost)) / 2;
+/** One number for a whole evening, higher is better. 25 dinners on time weigh as much as 400 coins or 20 angry people.
+ *  It counts dinners and not a percentage, because a long promise wins the percentage by feeding fewer people. */
+export function score({ stats, isles }: Evening, care: Care, focus: IsleId | null): number {
+  const total = care.time * (stats.onTime + stats.late / 3) / 2.5 + (care.cash * stats.cash) / 40 - (care.people * (stats.angry + stats.lost)) / 2;
   if (!focus) return total;
   const { done, late, lost } = isles[focus];
   return total + (done + lost ? (150 * (done - late)) / (done + lost) : 0);

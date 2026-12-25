@@ -1,11 +1,14 @@
 import { Link } from "wouter";
 
-const CODE = `import { mutation, worlds } from "./elsewhere";
+const CODE = `import { v } from "convex/values";
+import { internal } from "./_generated/api";
+import { mutation, worlds } from "./elsewhere";
 
 export const tryIt = mutation({
-  handler: async (ctx) => {
-    const world = await worlds.open(ctx, { name: "What if" });
-    await ctx.scheduler.runAfter(0, internal.agent.run, { world });
+  args: { idea: v.string() },
+  handler: async (ctx, { idea }) => {
+    const world = await worlds.open(ctx, { name: idea });
+    await ctx.scheduler.runAfter(0, internal.agent.think, { world, idea });
   },
 });
 

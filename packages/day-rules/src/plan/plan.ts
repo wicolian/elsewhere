@@ -27,10 +27,12 @@ type Choice = { plan: Plan; ends: string[]; costs: number[] };
 function eight(before: Day): Map<TemperKey, Plan> {
   let ideas = search(before).map((idea) => ({ day: idea.day, problems: idea.measure.problems, ends: endings(before, idea.day), costs: TEMPERS.map((t) => t.weigh(idea.measure)) }));
   const picks: Choice[] = [];
+  // When nothing broke, "nothing changes" is the best plan, and more than one of them may say so.
+  const isFine = !troubles(before).length;
   // Everybody picks in turn, away from what the others have. Then everybody may think again, now that all eight are known.
   for (let round = 0; round < ROUNDS; round++) {
     for (const i of TEMPERS.keys()) {
-      const others = picks.filter((_, j) => j !== i).map((p) => p.ends);
+      const others = isFine ? [] : picks.filter((_, j) => j !== i).map((p) => p.ends);
       while (ideas.length) {
         const idea = cheapest(ideas, i, others);
         const plan = replay(before, idea.day);
@@ -74,5 +76,5 @@ function endings(before: Day, after: Day): string[] {
 function tooClose(a: string[], b: string[]): number {
   let differ = 0;
   for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) differ++;
-  return [a.length < SHORT_DAY ? 6 + 4 ** (a.length - 4) : 500, Math.max(2, Math.min(8, 2 * (a.length - 3))), 1.5][differ] ?? 0;
+  return [a.length < SHORT_DAY ? 2 + 4 ** (a.length - 4) : 500, Math.max(2, Math.min(8, 2 * (a.length - 3))), 1.5][differ] ?? 0;
 }

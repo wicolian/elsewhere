@@ -46,5 +46,5 @@ export function canTake(day: Day, thing: Thing, who: string): boolean {
 /** Nobody sends a colleague to fetch their child or to wait for the plumber, or their dad to the stand-up. */
 export const isOnTheirSide = (day: Day, thing: Thing, { side }: Person): boolean => {
   if (side === "home") return !isJob(thing);
-  return thing.place === "online" || thing.place === "work" || isJob(thing) || !(thing.light || isErrand(thing.title) || childIn(day, thing));
+  return thing.place === "work" || isJob(thing) || !(thing.light || isErrand(thing.title) || childIn(day, thing));
 };

@@ -28,6 +28,12 @@ it("knows it from the name alone, when whoever wrote the day down forgot to say 
   expect(refusal(forgot, "move", { thing: thing(forgot, "pick up").key, start: 22 * 60 })).toMatch(/^The time of picking up Sam from the station is fixed/);
 });
 
+it("a colleague does not do things with your child, not even on a screen", () => {
+  const people = SAMPLES[0]!.day.people.filter((p) => ["you", "leo", "maya"].includes(p.key));
+  const day = pull({ minute: 480, travel: 20, wrong: null, people, things: [], blocks: [] }, "add", { title: "Story time", place: "online", start: 600, minutes: 30, with: ["leo"] }).day;
+  expect(refusal(day, "hand", { thing: "story-time", to: "maya" })).toBe("Maya is somebody from work and can't do the story time for you. Ask family or a friend.");
+});
+
 it("the checker finds it too, in a day no lever made", () => {
   const swapped = (word: string, doer: string): Day => ({ ...NIGHT, blocks: [], travel: 0, things: [{ ...thing(NIGHT, word), doer, with: [] }] });
   expect(problems(swapped("pick up", "sam"), NIGHT).map((p) => p.says)).toEqual(["Sam can't pick up Sam from the station for you."]);

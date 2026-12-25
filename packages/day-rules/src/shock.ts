@@ -10,13 +10,16 @@ import { childIn, isLift, nameThing, upper } from "./words.ts";
  * What somebody else moved has their time now, so you can't move it back.
  */
 export function applyShock(day: Day, shock: Shock): Day {
-  const starts = [...shock.add, ...shock.move].map((t) => t.start);
+  // A shift that began at 9 and takes longer still began at 9.
+  const begins = new Map(day.things.map((t) => [t.key, t.start]));
+  const goesOn = (m: Shock["move"][number]) => begins.get(m.thing) === m.start;
+  const starts = [...shock.add, ...shock.move.filter((m) => !goesOn(m))].map((t) => t.start);
   const first = Math.min(...starts);
   const late = first < nightEnds(day) ? nowIn(day) - first : 0;
   const shift = <T extends { start: number; end: number }>(t: T): T =>
     late ? { ...t, start: t.start + late, end: Math.max(t.end, t.start + late + Math.min(t.end - t.start, 30)) } : t;
 
-  const moves = new Map(shock.move.map((m) => [m.thing, shift(m)]));
+  const moves = new Map(shock.move.map((m) => [m.thing, goesOn(m) ? m : shift(m)]));
   const stuck = new Map(shock.stuck.map((s) => [s.thing, s.why]));
   const after: Day = {
     ...day,

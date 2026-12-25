@@ -62,6 +62,9 @@ const isClose = (day: Day, who: string) =>
 /** The exam, the flight, the wedding: there is no other day for it, and nobody gives it up for a dinner. */
 const isOnce = (day: Day, thing: Thing) => thing.weight === 3 && isFixed(day, thing, "time") && isFixed(day, thing, "who");
 
+/** Nobody walks out in the middle of a shift when it can be helped. */
+const COUNTS_WHEN_BEGUN = 4;
+
 /** The keys of the things with a problem. Asked for thousands of times about the same day, so it is kept. */
 const brokenIn = new WeakMap<Day, Set<string>>();
 function broken(day: Day): Set<string> {
@@ -98,7 +101,7 @@ export function measure(before: Day, after: Day, found: Trouble[] = troubles(aft
     } else {
       const dropped = now.every((t) => t.state === "off");
       m[dropped ? "dropped" : "later"]++;
-      m.lost[isWork(before, was) ? "work" : "home"] += was.weight ** 2 * (dropped ? 2 : 1) * (isOnce(before, was) ? 4 : 1);
+      m.lost[isWork(before, was) ? "work" : "home"] += was.weight ** 2 * (dropped ? 2 : 1) * (isOnce(before, was) ? 4 : 1) * (was.start < before.minute ? COUNTS_WHEN_BEGUN : 1);
     }
     if (was.weight === 3 && !on.some((t) => t.doer === was.doer && t.start === was.start && t.where === was.where && t.end >= was.end)) m.keptBig = false;
     if (now.some((t) => t !== was) && !broken(before).has(was.key)) {

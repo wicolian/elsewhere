@@ -83,3 +83,21 @@ it("when the flight moves to the morning, you pack before it and not in Rome", (
     expect(thing(after, "pack").end, key).toBeLessThanOrEqual(11 * 60);
   }
 });
+
+it("a shift that takes longer still began when it did, and nobody walks out in the middle of it", () => {
+  const day = typed("Shift at the cafe 9 to 3, pick up Ella at 3:30, dentist at 5, dinner with Ben at 7:30. My shift runs over by 2 hours.", 660);
+  expect(thing(day, "shift")).toMatchObject({ start: 9 * 60, end: 17 * 60 });
+  for (const { key } of TEMPERS) expect(thing(plan(day, key).day, "shift"), key).toMatchObject({ state: "on", doer: "you", start: 9 * 60, end: 17 * 60 });
+});
+
+it("when nothing broke, nothing has to change", () => {
+  const day = typed("8:30 drop Mia at nursery, 10 meeting with Raj, 1 lunch with Ana, pick up Mia at 4, 7 yoga. My car won't start.", 450);
+  expect(problems(day)).toEqual([]);
+  for (const key of ["ask", "keep", "big", "quiet"] as const) expect(plan(day, key).pulls, key).toEqual([]);
+});
+
+it("hears when somebody says they come later", () => {
+  const { day, shock } = read("Plumber between 9 and 12, call with Kim at 1. The plumber says he comes at 2.", { minute: 480 });
+  expect(day.things.map((t) => t.title)).toEqual(["Plumber", "Call with Kim"]);
+  expect(shock!.move).toMatchObject([{ thing: thing(day, "plumber").key, start: 14 * 60 }]);
+});

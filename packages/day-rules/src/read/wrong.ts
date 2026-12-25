@@ -28,9 +28,12 @@ const RIDE = /\b(?:car|van|motor|engine|bike|motorbike|scooter|buse?s?|trains?|t
 const RIDE_TROUBLE = /\b(?:won't start|wont start|broke\w*|broken|died|dead|flat|stolen|towed|strike|not running|no|cancell?ed|jam|jammed|awful|terrible|closed|slow|longer|twice|double|takes?|snow\w*|flood\w*|suspended)\b/;
 const WEATHER = /\b(?:strike|snow(?:ing|ed)?|storm|blizzard|traffic (?:is|jam))\b/;
 
+/** "The plumber says he comes at 2." */
+const SAYS_WHEN = /\b(?:says?|said) (?:that )?(?:he|she|it|they)(?:'s|'ll|'re| will| is| are| can)? (?:only |now )?(?:be |here |there |come|comes|coming|arriv\w*|start\w*)\b.*\d/;
+
 /** Does this sound like something went wrong, and not like one more thing to do? */
 export const soundsWrong = (said: string) =>
-  ILL.test(said) || NOT_FREE.test(said) || STOPPED.test(said) || CANT.test(said) || HELD.test(said) || FETCH_NOW.test(said) || WEATHER.test(said) || (RIDE.test(said) && /won't start|wont start|broke|died|dead|flat|stolen|towed|strike|twice|not running/.test(said)) ||
+  ILL.test(said) || NOT_FREE.test(said) || STOPPED.test(said) || CANT.test(said) || HELD.test(said) || SAYS_WHEN.test(said) || FETCH_NOW.test(said) || WEATHER.test(said) || (RIDE.test(said) && /won't start|wont start|broke|died|dead|flat|stolen|towed|strike|twice|not running/.test(said)) ||
   (LATE.test(said) && /\b(?:running|i'm|is|be|was|been|overslept|by)\b/.test(said)) || OVER.test(said) || /\b(?:moved|pushed|pulled|brought forward|bumped|shifted|rescheduled|postponed)\b/.test(said) ||
   /\b(?:hours?|minutes?|mins?) (?:earlier|early|later|sooner)\b|\bis now (?:at )?\d/.test(said) || (SCHOOL.test(said) && /\b(?:finish\w*|clos\w*|lets out|ends) (?:early )?(?:at )?\b/.test(said));
 

@@ -12,7 +12,7 @@ async function weighAll(ctx: AnyCtx, env: Env, world: WorldInfo, target: Timelin
   const weighed = await Promise.all(
     rows.map(async (row) => ({
       ...row,
-      ...weigh(row, row.base && (await target.get(row.table, row.id)), choose),
+      ...weigh(env.schema, row, row.base && (await target.get(row.table, row.id)), choose),
     })),
   );
   return {

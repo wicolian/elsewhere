@@ -15,7 +15,11 @@ export async function refresh(ctx: AnyCtx, env: Env, id: string): Promise<{ clas
       .filter(({ base }) => base) // a row added here is only here, so nobody else can have changed it
       .map(async (row) => {
         const now = await parent.get(row.table, row.id);
-        return { row, next: carryOver(row, now), clashes: weigh(row, now, undecided).clashes };
+        return {
+          row,
+          next: carryOver(schema, row, now),
+          clashes: weigh(schema, row, now, undecided).clashes,
+        };
       }),
   );
   const rows = compared

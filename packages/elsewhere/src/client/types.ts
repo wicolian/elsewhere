@@ -46,7 +46,7 @@ type ValueOf<Doc, Field> = Doc extends unknown
     : never
   : never;
 
-/** `table/id/field`, or `table/id` when the whole row is in question. */
+/** `table/id/field`, `table/id/field.part` inside an object, or `table/id` when the whole row is in question. */
 export type ClashKey = string;
 /** Whose value it will be. `both` is for a number, and adds up what either side did to it: from 10 to 9 twice is 8. */
 export type Choice = "reality" | "world" | "both";
@@ -57,6 +57,7 @@ export type Clash = {
   key: ClashKey;
   table: string;
   id: string;
+  /** With a dot where it is only a part of an object: `prices.tea`. */
   field: string | null;
   base: Value;
   reality: Value;

@@ -12,6 +12,14 @@ It was made for letting agents loose on real data: give each one a world, compar
 
 ## Install
 
+```sh
+npm install convex-elsewhere@https://adept-wombat-789.convex.site/get/elsewhere-0.1.0.tgz
+```
+
+The address is the packed component, served by [our own site](https://adept-wombat-789.convex.site/docs/engine), where a whole first app is written down too. It works with pnpm, yarn and bun after `add`. npm follows, and then the name alone will do. You need a Convex app with a schema, `convex` 1.50 or later, and TypeScript 5.0 or later.
+
+Tell Convex about it:
+
 ```ts
 // convex/convex.config.ts
 import { defineApp } from "convex/server";
@@ -22,6 +30,8 @@ app.use(elsewhere);
 export default app;
 ```
 
+Make one file that builds your functions:
+
 ```ts
 // convex/elsewhere.ts
 import { createElsewhere } from "convex-elsewhere";
@@ -31,8 +41,6 @@ import schema from "./schema";
 export const { query, mutation, action, internalQuery, internalMutation, internalAction, worlds } =
   createElsewhere(components.elsewhere, schema);
 ```
-
-The package is not on npm yet. In this repo an app depends on `"convex-elsewhere": "workspace:*"`, or on `file:` and the path if it uses another React than the rest of the workspace. TypeScript 5.0 or later.
 
 ## The one change
 
@@ -135,11 +143,11 @@ createElsewhere(components.elsewhere, schema, { labels: { "ai:chat": (args) => `
 
 **Opening writes a number.** Reality and every world count the worlds opened from them. That count is an epoch, and a world remembers the epoch it left in, for each scope on the way up to reality. Refreshing gives it a new list. Nobody else's list changes, so nobody else notices.
 
-**Real writes keep the past, only when someone needs it.** While a world is open, the first write to a row in each epoch saves what the row was. With no world open, a write reads one small row and saves nothing. Real mutations only ever read the counter, so they do not conflict with each other over it.
+**Real writes keep the past, only when someone needs it.** While a world is open, the first write to a row in each epoch saves what the row was. With no world open, a write reads one row of ours and saves nothing. [Measured](#what-it-costs), one row took 26.2 ms in plain Convex, 39.4 ms with the component and no world open, and 51.3 ms with one open. Real mutations only ever read the counter, so they do not conflict with each other over it.
 
 **Neighbours do not meet.** What a row was is filed by the first field of each index of its table, both where the row was and where it is now. A world that asks for `eq("day", today)` then looks only at what changed in that day, and `ctx.db.get(id)` only at that row. Whatever others do elsewhere in the table, its functions do not run again and do not conflict. There is nothing to declare: indexes that begin with whose rows they hold are enough. Any other query looks at everything that changed in the table since the fork.
 
-**Reads mix two sorted streams.** One is your own index, read lazily. The other is the short list of rows that differ in this world, sorted in memory by the same index. So `take(10)` on a big table reads about ten rows, and order, bounds, filters and pages work as usual.
+**Reads mix two sorted streams.** One is your own index, read lazily. The other is the short list of rows that differ in this world, sorted in memory by the same index. So `take(10)` on a table with 10,010 rows reads twelve documents, your ten and two of ours. Order, bounds, filters and pages work as usual.
 
 **New rows get real ids.** A world inserts the row, takes its id and deletes it again in one transaction. Your schema is checked on the way, so a bad row fails in the world and not at the merge.
 
@@ -171,11 +179,7 @@ Then two people use the app at once, each in a zone of their own and with eight 
 
 The same script makes random writes and reads in reality and in worlds inside worlds, and compares every answer with a plain copy of the data. The tests do that too, with fixed seeds.
 
-```sh
-pnpm test            # with convex-test
-npx convex dev       # then, in another terminal, on a real Convex:
-pnpm prove
-```
+`pnpm test` runs in memory, with `convex-test`. For a real Convex, leave `npx convex dev` running and start `pnpm prove` in another terminal.
 
 ## Reading the code
 
@@ -214,7 +218,7 @@ About 2,300 lines, in two halves. A component cannot see the app's tables, so [`
 
 **Who may look.** A world id works like any other argument a client can send. Your own checks still run inside the world, on the world's rows. Pagination cursors in a world contain the index values of the last row, so do not page over an index with a secret in it.
 
-**Where this was tried.** The measurements and the random check ran on a local Convex. In Convex's cloud the day planner of this repository runs on it, but the measurements have not been repeated there.
+**Where this was tried.** [The day planner](https://adept-wombat-789.convex.site) runs on it in Convex's cloud, with eight worlds for every question. The measurements and the random check ran on one machine with a local Convex.
 
 ## License
 

@@ -10,6 +10,7 @@ import { Menu, PageList } from "./Menu";
 import { OnThisPage } from "./OnThisPage";
 import { PAGES } from "./pages";
 import { parts } from "./parts";
+import { REPOSITORY } from "./site";
 
 export default function Docs() {
   const [place] = useLocation();
@@ -27,6 +28,7 @@ export default function Docs() {
       <Header>
         <Find />
         <Menu here={path} />
+        {REPOSITORY && <a href={REPOSITORY}>Code</a>}
       </Header>
       <div className="desk">
         <nav className="pages" aria-label="Docs">

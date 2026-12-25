@@ -11,15 +11,15 @@ Import them from `convex-elsewhere/react` in place of `convex/react`:
 + import { useMutation, useQuery } from "convex-elsewhere/react";
 ```
 
-There are four: `useQuery`, `usePaginatedQuery`, `useMutation` and `useAction`. Outside of a `<World>` they are Convex's own hooks. Inside, they pass the world along. Your components do not change:
+There are four: `useQuery`, `usePaginatedQuery`, `useMutation` and `useAction`. Outside of a `<World>` they are Convex's own hooks. Inside, they pass the world along. Your `ConvexProvider` stays where it is, and your components do not change:
 
-```tsx sample=app/Plan.tsx show=Couriers
+```tsx sample=src/Plan.tsx show=imports,Couriers
 
 ```
 
 ## Two worlds side by side
 
-```tsx sample=app/Plan.tsx show=SideBySide
+```tsx sample=src/Plan.tsx show=SideBySide
 
 ```
 
@@ -27,15 +27,23 @@ The first list is real. The second is the same list in the plan. Press "Send hom
 
 `<Review />` asks one query, with no arguments. The query calls `worlds.diff(ctx)` without an id, so it answers for the world it is asked in:
 
-```tsx sample=app/Plan.tsx show=Review
+```tsx sample=src/Plan.tsx show=Review
 
 ```
+
+In [the kitchen of the first page](/docs/engine#from-an-empty-folder), those three parts are `src/Plan.tsx`, and this is all of `src/main.tsx`:
+
+```tsx sample=src/main.tsx
+
+```
+
+Run `npm run dev`, open a new plan as you did there, and put its id behind the address: `http://localhost:5173/?plan=` and what `echo $WORLD` prints. Merge the plan from the terminal and watch both lists.
 
 ## Which world am I in
 
 `useWorld()` gives the id of the nearest world, or `null` in reality. A button that works anywhere can ask:
 
-```tsx sample=app/Keep.tsx
+```tsx sample=src/Keep.tsx
 
 ```
 
@@ -51,6 +59,6 @@ Nothing throws. What is inside keeps its last answer for a moment, and then `<Wo
 
 An update written for the real list works in a world as well. There it touches the world's queries, and the real ones stay as they are:
 
-```tsx sample=app/Optimistic.tsx show=optimistic
+```tsx sample=src/Optimistic.tsx
 
 ```

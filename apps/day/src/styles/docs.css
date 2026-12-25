@@ -245,9 +245,13 @@
   font: 400 14px/1.62 var(--mono);
   tab-size: 2;
 }
-/* without a file name there is only the button, next to the first line where there is room */
+/* commands have no file name, only the button. You see a long one whole, because you have to trust it */
 .code .bare {
   justify-content: flex-end;
+}
+.code .bare + pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 @media (min-width: 861px) {
   .code .bare {
@@ -255,7 +259,7 @@
     right: 0;
   }
   .code .bare + pre {
-    padding-top: 14px;
+    padding: 14px 76px 18px 18px;
   }
 }
 

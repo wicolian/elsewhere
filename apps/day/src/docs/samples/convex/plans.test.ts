@@ -1,4 +1,5 @@
 // @vitest-environment edge-runtime
+/// <reference types="vite/client" />
 import { register } from "convex-elsewhere/test";
 import { convexTest } from "convex-test";
 import { expect, test } from "vitest";

@@ -1,5 +1,5 @@
 import { canTake, isFixed } from "../fixed.ts";
-import { canBeAtHome, canGoOnline, canRebook, canShorten, comesFirst, isOffToday, otherSide, SHORTEST, SHORTEST_PART } from "../levers.ts";
+import { canBeAtHome, canGoOnline, canRebook, canShorten, canSplit, comesFirst, isOffToday, otherSide, SHORTEST, SHORTEST_PART } from "../levers.ts";
 import { earliestIn, latestIn } from "../now.ts";
 import { isAhead, troubles } from "../problems.ts";
 import { HOME } from "../types.ts";
@@ -31,7 +31,7 @@ export function rescue(before: Day, lost: Lost = NOTHING, most = MOST_STEPS): Da
   const base = { ...cleared, things: cleared.things.filter((t) => !waiting.includes(t)) };
 
   const ends = endsOf(before);
-  let steps = 0;
+  let steps = 0, inTurns = false;
   const settle = (day: Day, left: Thing[]): Day | null => {
     const [thing, ...rest] = left;
     if (!thing) return works(before, cleared, day, lost);
@@ -39,7 +39,7 @@ export function rescue(before: Day, lost: Lost = NOTHING, most = MOST_STEPS): Da
     const next = freedom(thing) === 1 ? left.filter((t) => freedom(t) === 1) : [thing];
     for (const turn of next) {
       const others = turn === thing ? rest : left.filter((t) => t !== turn);
-      for (const rows of ways(day, turn, ends)) {
+      for (const rows of ways(day, turn, ends, inTurns)) {
         if (++steps > most) return null;
         const placed = place(day, turn, rows);
         // A full day only gets fuller. What has no room now will not have any later.
@@ -50,7 +50,12 @@ export function rescue(before: Day, lost: Lost = NOTHING, most = MOST_STEPS): Da
     }
     return null;
   };
-  const settled = settle(base, waiting);
+  let settled = settle(base, waiting);
+  // Only when no person can do a whole thing do people take turns. There are thousands of ways to do that.
+  if (!settled) {
+    [steps, inTurns] = [0, true];
+    settled = settle(base, waiting);
+  }
   return settled && putBack(before, settled, lost);
 }
 
@@ -68,7 +73,7 @@ export function givenUp(before: Day): Lost {
   return lost;
 }
 
-const hasToHappen = (day: Day, thing: Thing) => isAhead(day, thing) && thing.firm.includes("today");
+const hasToHappen = (day: Day, thing: Thing) => isAhead(day, thing) && isFixed(day, thing, "today");
 
 const place = (day: Day, thing: Thing, rows: Outcome) => put({ ...day, things: [...day.things, thing] }, thing, rows);
 function hasRoom(day: Day, thing: Thing, lost: Lost, ends: Minute[]): boolean {
@@ -77,7 +82,7 @@ function hasRoom(day: Day, thing: Thing, lost: Lost, ends: Minute[]): boolean {
 }
 
 /** 0: its time is fixed and one person does all of it. 1: it can move. 2: people can share it. */
-const freedomIn = (day: Day) => (t: Thing) => (!isFixed(day, t, "time") || canRebook(t) ? 1 : !isFixed(day, t, "who") && t.end - t.start >= 2 * SHORTEST_PART ? 2 : 0);
+const freedomIn = (day: Day) => (t: Thing) => (!isFixed(day, t, "time") || canRebook(t) ? 1 : !isFixed(day, t, "who") && canSplit(day, t) && t.end - t.start >= 2 * SHORTEST_PART ? 2 : 0);
 
 /** The levers have the last word on whether a day can be reached. */
 function works(before: Day, cleared: Day, found: Day, lost: Lost): Day | null {
@@ -90,11 +95,11 @@ function works(before: Day, cleared: Day, found: Day, lost: Lost): Day | null {
 const endsOf = (day: Day) => day.things.filter((t) => isFixed(day, t, "time")).map((t) => t.end);
 
 /** Every way to do a thing that has to happen, when only the things in `day` are in the way. */
-function* ways(day: Day, given: Thing, ends: Minute[]): Generator<Outcome> {
+function* ways(day: Day, given: Thing, ends: Minute[], inTurns = true): Generator<Outcome> {
   if (given.state !== "on" && given.start < day.minute) return;
   const thing: Thing = { ...given, state: "on" }, freedom = freedomIn(day)(thing);
   const places = [thing];
-  if (canGoOnline(thing) && thing.place !== "online") places.push({ ...thing, place: "online", where: "Online", stuck: null });
+  if (canGoOnline(day, thing) && thing.place !== "online") places.push({ ...thing, place: "online", where: "Online", stuck: null });
   if (canBeAtHome(day, thing) && thing.where !== HOME)
     places.push({ ...thing, place: "home", where: HOME, stuck: null, with: thing.with.filter((p) => day.people.find((x) => x.key === p)?.role !== "desk") });
   // Two adults at one thing is one more than it needs.
@@ -111,9 +116,9 @@ function* ways(day: Day, given: Thing, ends: Minute[]): Generator<Outcome> {
         for (const start of starts(day, given, ends)) yield [{ ...given, start, end: start + minutes, stuck: null }];
       }
     }
-    // Taking turns does not open a closed place, and it is no help to somebody who has to be there all the time.
-    if (freedom === 2 && at.stuck === null && at.with.every((p) => free(busy(day, p, at), at))) yield* relays(day, at);
   }
+  // Taking turns does not open a closed place, and it is no help to somebody who has to be there all the time.
+  if (freedom === 2 && inTurns) for (const at of places) if (at.stuck === null && at.with.every((p) => free(busy(day, p, at), at))) yield* relays(day, at);
 }
 /** Everybody who could do it instead of whoever has it. */
 const adults = (day: Day, thing: Thing): string[] => day.people.filter((p) => p.key !== thing.doer && canTake(day, thing, p.key)).map((p) => p.key);

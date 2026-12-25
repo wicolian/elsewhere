@@ -9,38 +9,37 @@ export type Kind = {
   /** The hours in which it can start. The reader guesses morning or evening with it, the planner moves things inside it. */
   hours: [number, number];
   weight: 1 | 2 | 3;
+  /** What nobody can change about it. This holds too when a day forgets to say it: your teeth, your exam, your lunch with a friend. */
   firm: Firm[];
   light: boolean;
   /** Comes round again by itself, so you skip it. Nobody finds a new day for a stand-up. */
   routine: boolean;
   /** Part of a job. Your mum does not do your stand-up. */
   job: boolean;
-  /** Nobody can do it for you, also when the day forgets to say so: your teeth, your exam, your lunch with a friend. */
-  own: boolean;
 };
 
-type Extra = Partial<Pick<Kind, "weight" | "firm" | "light" | "routine" | "job" | "own">>;
+type Extra = Partial<Pick<Kind, "weight" | "firm" | "light" | "routine" | "job">>;
 const kind = (words: string, place: PlaceKind, minutes: number, from: number, to: number, extra: Extra = {}): Kind =>
-  ({ words: words.split(", "), place, minutes, hours: [from * 60, to * 60], weight: 1, firm: [], light: false, routine: false, job: place === "work", own: false, ...extra });
+  ({ words: words.split(", "), place, minutes, hours: [from * 60, to * 60], weight: 1, firm: [], light: false, routine: false, job: place === "work", ...extra });
 
 const CARE: Firm[] = ["time", "place", "today"];
-const TICKET: Firm[] = ["time", "who", "place"];
-const YOURS: Extra = { firm: ["who"], own: true };
-const YOUR_BODY: Extra = { firm: ["who", "place"], own: true };
+const TICKET: Extra = { firm: ["time", "who", "place"] };
+const YOURS: Extra = { firm: ["who"] };
+const YOUR_BODY: Extra = { firm: ["who", "place"] };
 
 // The first kind with a word in the title wins, so the more telling words come first.
 export const KINDS: readonly Kind[] = [
-  kind("school run, nursery run, drop off, school drop off, school pickup, school pick up", "school", 15, 7, 18, { weight: 2, firm: CARE }),
+  kind("school run, nursery run, school drop off, school pickup, school pick up", "school", 15, 7, 18, { weight: 2, firm: CARE }),
   kind("look after, babysit, watch the kids, mind the kids", "home", 180, 7, 20, { weight: 2, firm: CARE, light: true }),
   kind("health visitor, nurse visit, home visit", "home", 45, 8, 18, { firm: ["place"] }),
   kind("plumber, electrician, delivery, gas man, engineer visit, handyman, wait for", "home", 120, 8, 16, { firm: ["place"], light: true }),
   // Before the clinics and the food: a shift at the hospital is a job, and so is closing the cafe.
   kind("shift", "work", 480, 6, 22, { weight: 2, firm: ["time", "place"], routine: true }),
   kind("open the, close the, opening up, closing up, lunch hours, lunch service, lunch rush, dinner service", "work", 60, 6, 22, { weight: 2, firm: CARE }),
-  kind("flight, plane, fly", "airport", 180, 5, 22, { weight: 3, firm: TICKET }),
-  kind("train, coach to, ferry", "station", 120, 5, 22, { weight: 2, firm: TICKET }),
-  kind("exam, finals, driving test", "school", 120, 8, 17, { weight: 3, firm: TICKET, own: true }),
-  kind("wedding, funeral, ceremony, christening", "worship", 120, 10, 18, { weight: 3, firm: TICKET }),
+  kind("flight, plane, fly", "airport", 180, 5, 22, { weight: 3, ...TICKET }),
+  kind("train, coach to, ferry", "station", 120, 5, 22, { weight: 2, ...TICKET }),
+  kind("exam, finals, driving test", "school", 120, 8, 17, { weight: 3, ...TICKET }),
+  kind("wedding, funeral, ceremony, christening", "worship", 120, 10, 18, { weight: 3, ...TICKET }),
   kind("stand-up, standup, stand up, daily, scrum", "online", 15, 8, 12, { routine: true, job: true }),
   kind("photo shoot, photoshoot, photos", "work", 90, 8, 18, { weight: 2 }),
   kind("job interview, interview", "work", 60, 8, 18, { weight: 3, ...YOURS }),
@@ -62,7 +61,7 @@ export const KINDS: readonly Kind[] = [
   kind("pizza, sushi, curry, burgers, meal, restaurant", "food", 90, 11.5, 20.5, YOURS),
   kind("date, date night", "food", 120, 17, 21, YOURS),
   kind("swimming, swim, aqua", "pool", 60, 6, 20, YOUR_BODY),
-  kind("movie, film, cinema, concert, gig, theatre, theater, show, opera, match", "stage", 150, 13, 21, { firm: TICKET }),
+  kind("movie, film, cinema, concert, gig, theatre, theater, show, opera, match", "stage", 150, 13, 21, TICKET),
   kind("rehearsal, band practice, choir", "stage", 90, 10, 21, { firm: ["who", "place"] }),
   kind("football, soccer, tennis, cricket, basketball, climbing, ballet, dance, karate, judo, gymnastics, padel, badminton", "gym", 60, 7, 21, YOUR_BODY),
   kind("gym, yoga, pilates, spin, workout, crossfit, training, practice", "gym", 60, 6, 21, { ...YOUR_BODY, routine: true }),
@@ -88,17 +87,20 @@ export const KINDS: readonly Kind[] = [
   kind("emails, email, admin, paperwork, invoices, inbox, accounts, bookkeeping", "work", 30, 7, 21, { firm: ["who"], routine: true }),
   kind("work, working", "work", 480, 6, 14, { weight: 2, firm: ["who"], routine: true }),
   kind("viewing, house viewing, flat viewing", "other", 30, 9, 18.5, { weight: 2, firm: ["place"] }),
-  kind("pack, packing", "home", 45, 7, 23, { firm: ["who", "today"], own: true }),
+  kind("pack, packing", "home", 45, 7, 23, { firm: ["who", "today"] }),
   kind("homework, nap, bed", "home", 45, 7, 23, YOURS),
   kind("laundry, clean, cleaning, bath, bedtime, story, tidy, garden", "home", 45, 7, 21),
 ];
 
 const MATCHERS = KINDS.map((k) => ({ kind: k, match: new RegExp(`(^|[^a-z0-9])(${k.words.map(literal).join("|")})s?(?![a-z0-9])`, "i") }));
 
+/** On its own it is about the children. "Drop off the car" is not. */
+const BARE_RUN = /^(?:drop.?off|pick.?up)$/i;
+
 const known = new Map<string, Kind | null>();
 export function kindOf(title: string): Kind | null {
   let found = known.get(title);
-  if (found === undefined) known.set(title, (found = MATCHERS.find((m) => m.match.test(title))?.kind ?? null));
+  if (found === undefined) known.set(title, (found = BARE_RUN.test(title) ? KINDS[0]! : (MATCHERS.find((m) => m.match.test(title))?.kind ?? null)));
   return found;
 }
 

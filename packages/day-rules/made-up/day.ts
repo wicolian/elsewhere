@@ -70,11 +70,12 @@ function placed(idea: Idea, home: Household, things: Thing[], truth: Map<string,
   // Now and then the other one at home does it.
   const other = idea.truth.own || idea.truth.by === "work" || idea.weight === 3 ? null : home.members.find((m) => m.part === "partner")?.part;
   const doer = idea.by ?? (other && !idea.with.includes(other) && roll.chance(0.2) ? other : "you");
+  const isForgotten = idea.obvious && roll.chance(0.3);
   for (let tries = 0; tries < MOST_TRIES; tries++) {
     const start = idea.from * 60 + QUARTER * roll.upTo(((idea.to - idea.from) * 60) / QUARTER + 1);
     const thing: Thing = {
       key: title.toLowerCase().replace(/[^a-z]+/g, "-"), title, place: idea.place, where: named(idea.where), start, end: start + minutes,
-      doer, with: idea.with, weight: idea.weight, firm: idea.firm, light: idea.light, state: "on", stuck: null,
+      doer, with: idea.with, weight: idea.weight, firm: isForgotten ? [] : idea.firm, light: idea.light, state: "on", stuck: null,
     };
     const inOrder = things.every((t) => (truth.get(t.key)!.before !== title || t.end <= start) && (idea.truth.before !== t.title || thing.end <= t.start));
     if (inOrder && thing.end <= 24 * 60 && fits(thing, things, blocks, travel)) return thing;

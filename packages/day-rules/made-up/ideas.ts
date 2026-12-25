@@ -16,6 +16,8 @@ export type Truth = {
   by: "work" | "home" | "anybody";
   /** The title of the thing that this has to come before: you pack before the flight. */
   before: string | null;
+  /** What nobody can change about it, also when the day forgets to say so. */
+  firm: Firm[];
 };
 
 /** One thing that people do on a day. {child}, {partner}, {friend}, {parent}, {boss} and {mate} become names. */
@@ -33,16 +35,18 @@ export type Idea = {
   with: string[];
   /** Who does it, when that is not you. */
   by: string | null;
+  /** Everybody knows from the title what is fixed about it. So now and then the day does not say. */
+  obvious: boolean;
   truth: Truth;
 };
 
-type Extra = Partial<Pick<Idea, "weight" | "firm" | "light" | "with" | "by">> & Partial<Omit<Truth, "open" | "by">> & { open?: [number, number]; job?: boolean };
+type Extra = Partial<Pick<Idea, "weight" | "firm" | "light" | "with" | "by" | "obvious">> & Partial<Omit<Truth, "open" | "by" | "firm">> & { open?: [number, number]; job?: boolean };
 function idea(title: string, place: PlaceKind, where: string, minutes: number | number[], from: number, to: number, extra: Extra = {}): Idea {
-  const { weight = 1, firm = [], light = false, with: others = [], by = null, own = firm.includes("who"), online = place === "online", home = place === "home", open = [0, 36], least, job = false, before = null } = extra;
+  const { weight = 1, firm = [], light = false, with: others = [], by = null, obvious = false, own = firm.includes("who"), online = place === "online", home = place === "home", open = [0, 36], least, job = false, before = null } = extra;
   const lengths = [minutes].flat();
   return {
-    title, place, where, minutes: lengths, from, to, weight, firm, light, with: others, by,
-    truth: { own, online, home, open: [open[0] * 60, open[1] * 60], least: least ?? Math.min(...lengths) / 2, by: job ? "work" : place === "work" ? "anybody" : "home", before },
+    title, place, where, minutes: lengths, from, to, weight, firm, light, with: others, by, obvious,
+    truth: { own, online, home, open: [open[0] * 60, open[1] * 60], least: least ?? Math.min(...lengths) / 2, by: job ? "work" : place === "work" ? "anybody" : "home", before, firm },
   };
 }
 
@@ -98,17 +102,17 @@ export const JOBS: Record<string, Idea[]> = {
     idea("Quote for a new bathroom", "work", "Park Road 9", 45, 10, 17, { job: true, firm: ["place"], open: [8, 20] }),
   ],
   "studies": [
-    idea("Lecture", "school", "Campus", 90, 9, 14, { firm: ["time", "who"], own: true, online: true }),
-    idea("Exam", "school", "Campus", 120, 10, 14, { firm: TICKET, own: true, weight: 3, least: 120 }),
+    idea("Lecture", "school", "Campus", 90, 9, 14, { firm: ["time", "who"], own: true, online: true, obvious: true }),
+    idea("Exam", "school", "Campus", 120, 10, 14, { firm: TICKET, own: true, weight: 3, least: 120, obvious: true }),
     idea("Revise", "home", "Home", [60, 90], 7, 11, { own: true, firm: ["who"], weight: 2, before: "Exam" }),
     idea("Study group", "school", "Library", [60, 90], 10, 17, { firm: ["who"], online: true, with: ["mate"], open: [8, 22] }),
-    idea("Shift at the bar", "work", "The Anchor", 240, 17, 18, { job: true, firm: ["time", "place"], weight: 2 }),
+    idea("Shift at the bar", "work", "The Anchor", 240, 17, 18, { job: true, obvious: true, firm: ["time", "place"], weight: 2 }),
     idea("Lab class", "school", "Campus", 120, 13, 15, { firm: TICKET, own: true, weight: 2 }),
   ],
   "plays in a band": [
     idea("Rehearsal", "stage", "Studio 5", [90, 120], 11, 16, { firm: YOUR_BODY, job: true, with: ["mate"], weight: 2, open: [9, 23] }),
     idea("Sound check", "stage", "The Dome", 45, 16, 17.5, { firm: TICKET, job: true, with: ["mate"], weight: 2 }),
-    idea("Concert", "stage", "The Dome", 120, 19.5, 20, { firm: TICKET, job: true, with: ["mate"], weight: 3 }),
+    idea("Concert", "stage", "The Dome", 120, 19.5, 20, { firm: TICKET, obvious: true, job: true, with: ["mate"], weight: 3 }),
     idea("Teach guitar", "home", "Home", 45, 14, 18, { job: true, online: true, own: true, firm: ["who"] }),
     idea("Interview on the radio", "online", "Online", 20, 9, 13, { firm: ["time"], job: true, weight: 2 }),
   ],
@@ -140,7 +144,7 @@ export const WITH_FRIEND: Idea[] = [
 
 export const WITH_PARTNER: Idea[] = [
   idea("Dinner with {partner}", "food", "Luigi's", [90, 120], 18.5, 20, { firm: ["who"], with: ["partner", "restaurant"], weight: 2, home: true, open: [17, 23] }),
-  idea("Film with {partner}", "stage", "Cinema", 120, 19, 20.5, { firm: TICKET, with: ["partner"] }),
+  idea("Film with {partner}", "stage", "Cinema", 120, 19, 20.5, { firm: TICKET, obvious: true, with: ["partner"] }),
   idea("Flat viewing with {partner}", "other", "Lake Street 3", 30, 16, 18.5, { firm: ["place"], with: ["partner"], weight: 3, open: [9, 20] }),
   idea("Cook dinner", "home", "Home", 45, 17, 18.5),
 ];
@@ -153,8 +157,8 @@ export const WITH_PARENT: Idea[] = [
 ];
 
 export const WITH_CHILD: Idea[] = [
-  idea("Bring {child} to school", "school", "{child}'s school", 15, 8, 8.5, { firm: WAITING, with: ["child"], weight: 2 }),
-  idea("Pick up {child} from school", "school", "{child}'s school", 15, 14.5, 16, { firm: WAITING, with: ["child"], weight: 2 }),
+  idea("Bring {child} to school", "school", "{child}'s school", 15, 8, 8.5, { firm: WAITING, obvious: true, with: ["child"], weight: 2 }),
+  idea("Pick up {child} from school", "school", "{child}'s school", 15, 14.5, 16, { firm: WAITING, obvious: true, with: ["child"], weight: 2 }),
   idea("Swimming with {child}", "pool", "Pool", 60, 16, 17.5, { firm: ["time", "place"], with: ["child"], open: [8, 20] }),
   idea("{child}'s football", "park", "Football field", 60, 16, 17.5, { firm: ["time", "place"], with: ["child"] }),
   idea("Take {child} to the doctor", "clinic", "Doctor", 30, 15.5, 17, { firm: ["place"], with: ["child", "doctor"], weight: 2, open: [8, 18], least: 30 }),
@@ -165,11 +169,11 @@ export const WITH_CHILD: Idea[] = [
 /** Now and then somebody travels. The trip first, then the packing. */
 export const TRIPS: Idea[][] = [
   [
-    idea("Train to Leeds", "station", "Station", 120, 15, 20, { firm: TICKET, weight: 3, least: 120 }),
+    idea("Train to Leeds", "station", "Station", 120, 15, 20, { firm: TICKET, obvious: true, weight: 3, least: 120 }),
     idea("Pack for Leeds", "home", "Home", 30, 8, 17, { own: true, firm: ["who"], weight: 2, before: "Train to Leeds" }),
   ],
   [
-    idea("Flight to Rome", "airport", "Airport", 180, 12, 19, { firm: TICKET, weight: 3, least: 180 }),
+    idea("Flight to Rome", "airport", "Airport", 180, 12, 19, { firm: TICKET, obvious: true, weight: 3, least: 180 }),
     idea("Pack for Rome", "home", "Home", 45, 7, 16, { own: true, firm: ["who"], weight: 2, before: "Flight to Rome" }),
   ],
 ];

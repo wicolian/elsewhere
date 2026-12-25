@@ -1,6 +1,8 @@
-import { kindOf } from "./kinds.ts";
+import { isThere } from "./journey.ts";
+import { isDeskWork, kindOf } from "./kinds.ts";
 import { literal } from "./literal.ts";
 import { forChild } from "./school-run.ts";
+import { HOME } from "./types.ts";
 import type { Day, Firm, Person, Thing } from "./types.ts";
 import { childIn, isErrand, isLift, personOf } from "./words.ts";
 
@@ -54,11 +56,12 @@ export function isNamedIn({ title }: Thing, { name }: Person): boolean {
 export function canTake(day: Day, thing: Thing, who: string): boolean {
   const person = personOf(day, who);
   if (person?.role !== "adult" && person?.role !== "you") return false;
-  return !isFixed(day, thing, "who") && (person.role === "you" || (!isNamedIn(thing, person) && isOnTheirSide(day, thing, person)));
+  return !isFixed(day, thing, "who") && (person.role === "you" || (!isNamedIn(thing, person) && isOnTheirSide(day, thing, person) && isThere(day, thing, who)));
 }
 
 /** Nobody sends a colleague to fetch their child or to wait for the plumber, or their dad to the stand-up. */
 export const isOnTheirSide = (day: Day, thing: Thing, { side }: Person): boolean => {
   if (side === "home") return !isJob(thing);
+  if (thing.where === HOME && !isDeskWork(thing.title)) return false;
   return thing.place === "work" || isJob(thing) || !(thing.light || isErrand(thing.title) || childIn(day, thing));
 };

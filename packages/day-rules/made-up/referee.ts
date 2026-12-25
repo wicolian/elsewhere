@@ -47,8 +47,11 @@ export function referee(made: MadeUp, after: Day): string[] {
     }
   }
   for (const { key, name } of day.people) if (isOwnDay(day, name) && helpsOut(day, after, key) && !noWay(without(made, key))) wrong.push(`${name} is asked to help out on ${name}'s birthday`);
+  // A friend on a video call may sit in another country.
+  for (const { key, name, side } of day.people) if (side === "home" && isOnlyOnline(day, key) && helpsOut(day, onSite(after), key) && !noWay(without(made, key))) wrong.push(`${name} is only in a call today, and is asked to come over`);
   return wrong;
 }
+const onSite = (day: Day): Day => ({ ...day, things: day.things.filter((t) => t.place !== "online") });
 
 const isOwnDay = (day: Day, name: string) => day.things.some((t) => t.state === "on" && /birthday/i.test(t.title) && isNamed(t.title, name));
 const helpsOut = (day: Day, after: Day, who: string) => after.things.some((t) => t.state === "on" && t.doer === who && day.things.find((was) => was.key === t.key.split("~")[0])?.doer !== who);
@@ -75,9 +78,18 @@ export function whyNotBy(made: MadeUp, was: Thing, person: Person): string | nul
   return isNamed(was.title.replace(/ with .*/, ""), name) ? `is about ${name}` : null;
 }
 
+const isOnlyOnline = (day: Day, who: string) => {
+  if (day.things.some((t) => t.doer === who)) return false;
+  const places = day.things.filter((t) => t.with.includes(who)).map((t) => t.place);
+  return places.length > 0 && !places.some((place) => place !== "online");
+};
+
 /** A cancelled flight can be swapped for a later one, but there is none five minutes after it. Nothing else with a fixed time moves. */
 export const isLater = (was: Thing, start: number, end: number): boolean =>
-  was.stuck !== null && !/^pick up/i.test(was.title) && (was.place === "airport" || was.place === "station") && start >= was.start + (was.place === "airport" ? 60 : 30) && end - start === lengthOf(was);
+  was.stuck !== null && !NO_RIDES.test(was.stuck) && !/^pick up/i.test(was.title) && (was.place === "airport" || was.place === "station") && start >= was.start + (was.place === "airport" ? 60 : 30) && end - start === lengthOf(was);
+
+/** Then there is no later one either. */
+const NO_RIDES = /\bstrike\b|\b(?:trains|flights) are\b|\bno (?:trains|flights)\b|\b(?:airport|station) is closed\b/i;
 
 /** Why a thing can't run from `start` to `end`. */
 export function whyNotAt(made: MadeUp, was: Thing, start: number, end: number): string | null {

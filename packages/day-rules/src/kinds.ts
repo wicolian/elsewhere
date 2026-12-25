@@ -59,7 +59,7 @@ export const KINDS: readonly Kind[] = [
   kind("lunch", "food", 60, 11.5, 14.5, YOURS),
   kind("dinner, supper, anniversary", "food", 120, 17.5, 20, { weight: 2, ...YOURS }),
   kind("pizza, sushi, curry, burgers, meal, restaurant", "food", 90, 11.5, 20.5, YOURS),
-  kind("date, date night", "food", 120, 17, 21, YOURS),
+  kind("date, date night", "food", 120, 17, 20, YOURS),
   kind("swimming, swim, aqua", "pool", 60, 6, 20, YOUR_BODY),
   kind("movie, film, cinema, concert, gig, theatre, theater, show, opera, match", "stage", 150, 13, 21, TICKET),
   kind("rehearsal, band practice, choir", "stage", 90, 10, 21, { firm: ["who", "place"] }),

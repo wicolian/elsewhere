@@ -1,6 +1,8 @@
 import { canTake, isFixed } from "./fixed.ts";
+import { strays } from "./journey.ts";
+import type { Stray } from "./journey.ts";
 import { cameFrom } from "./parts.ts";
-import { atThing, clock, doThing, nameThing, noStop, personOf, upper, whoIn } from "./words.ts";
+import { agree, atThing, clock, doThing, nameThing, noStop, personOf, upper, whoIn } from "./words.ts";
 import { HOME } from "./types.ts";
 import type { Block, Day, Minute, Person, Problem, Thing } from "./types.ts";
 
@@ -10,6 +12,8 @@ export type Trouble = {
   block?: Block;
   /** Who should do it, when somebody else does and can't. */
   whose?: string;
+  /** The ride that leaves them in the wrong town. It is the second thing. */
+  stray?: Stray["why"];
 };
 
 const same = (a: string, b: string) => a === b || a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -30,7 +34,7 @@ export const isAhead = (day: Day, thing: Thing) => thing.end > day.minute;
 export function troubles(day: Day, before?: Day): Trouble[] {
   const found: Trouble[] = [];
   const people = new Map(day.people.map((p) => [p.key, p]));
-  const add = (kind: Problem["kind"], things: Thing[], who: string | null, at: Minute, more: Pick<Trouble, "block" | "whose"> = {}) =>
+  const add = (kind: Problem["kind"], things: Thing[], who: string | null, at: Minute, more: Pick<Trouble, "block" | "whose" | "stray"> = {}) =>
     found.push({ kind, things, who, at: Math.max(at, day.minute), ...more });
 
   if (before) {
@@ -41,6 +45,7 @@ export function troubles(day: Day, before?: Day): Trouble[] {
       const whose = givenAway(before, thing, old.get(thing.key) ?? cameFrom(before, thing));
       if (whose !== null && isAhead(day, thing)) add("nobody", [thing], thing.doer, thing.start, { whose });
     }
+    for (const { thing, who, ride, why } of strays(before, day)) if (thing.stuck === null) add("travel", [thing, ride], who, thing.start, { stray: why });
   }
 
   const ahead: Thing[] = [];
@@ -113,12 +118,13 @@ function givenAway(before: Day, thing: Thing, was: Thing | undefined): string | 
 export const problems = (day: Day, before?: Day): Problem[] =>
   troubles(day, before).map((t) => ({ kind: t.kind, things: t.things.map((x) => x.key), who: t.who, at: t.at, says: upper(say(day, t)) }));
 
-function say(day: Day, { kind, things, who, block, whose }: Trouble): string {
+function say(day: Day, { kind, things, who, block, whose, stray }: Trouble): string {
   const [a, b] = things as [Thing, Thing | undefined];
   const name = whoIn(day, who);
   switch (kind) {
     case "clash": return `${name} can't ${both(day, a, b!, who!)} at the same time.`;
     case "travel": {
+      if (stray) return sayStray(day, a, b!, who!, stray);
       const [from, to, minutes] = block
         ? a.start < block.from ? [nameThing(a), place(block), block.from - a.end] : [place(block), nameThing(a), a.start - block.until]
         : [nameThing(a), nameThing(b!), room(a, b!)];
@@ -137,6 +143,17 @@ function say(day: Day, { kind, things, who, block, whose }: Trouble): string {
       if (who) return `${name} is a child and can't be in charge of ${nameThing(a)}.`;
       return doThing(a) ? `nobody is there to ${doThing(a)} at ${clock(a.start)}.` : `nobody is down for ${nameThing(a)} at ${clock(a.start)}.`;
     }
+  }
+}
+
+function sayStray(day: Day, thing: Thing, ride: Thing, who: string, why: Stray["why"]): string {
+  const name = whoIn(day, who), there = `be ${atThing(day, thing, who)}`, does = thing.doer === who ? doThing(thing) ?? there : there;
+  switch (why) {
+    case "gone": return `without ${nameThing(ride)} ${name} can't ${does}.`;
+    case "late": return `${nameThing(ride)} ${agree(ride, "comes")} too late, so ${name} can't ${does}.`;
+    case "side": return `${nameThing(thing)} ${agree(thing, "is")} at the other end of ${nameThing(ride)}, so ${name} can't be there at ${clock(thing.start)}.`;
+    case "empty": return `there is nothing left to do at the other end of ${nameThing(thing)}, so ${name} ${name === "you" ? "don't" : "doesn't"} need it.`;
+    case "pointless": return `without ${nameThing(ride)} ${name} ${name === "you" ? "don't" : "doesn't"} need ${nameThing(thing)}.`;
   }
 }
 

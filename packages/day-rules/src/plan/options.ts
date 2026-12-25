@@ -82,7 +82,8 @@ function hands(day: Day, thing: Thing, was: Thing): Outcome[] {
 
 /** Can do nothing at all just then. That is also how a no is written down. */
 const hasSaidNo = (day: Day, thing: Thing, who: string) => day.blocks.some((b) => b.who === who && b.where === null && b.from < thing.end && b.until > thing.start);
-const isRoutine = (thing: Thing) => kindOf(thing.title)?.routine ?? false;
+/** Your stand-up, your run, or lunch on your own. */
+const isRoutine = (thing: Thing) => (kindOf(thing.title)?.routine ?? false) || (/^(?:lunch|breakfast)\b/i.test(thing.title) && !thing.with.length);
 const has = (day: Day, thing: Thing, role: Person["role"]) => thing.with.some((key) => day.people.some((p) => p.key === key && p.role === role));
 export const giveTo = (thing: Thing, who: string): Thing => ({ ...thing, doer: who, with: thing.with.filter((p) => p !== who) });
 const broughtHome = (day: Day, thing: Thing): Thing => ({

@@ -50,6 +50,7 @@ export function question(made: MadeUp): string {
     "What is fixed stays as it is. What has to happen today happens today. Everything else can move, get shorter, go to somebody else or wait for another day.",
     "Nothing moves into the past or into the night, and shops, clinics and offices keep their usual hours.",
     "Ask the right people: a child can't be in charge, a colleague does not fetch your child, and your dad does not give your pitch.",
+    "Family and friends who are only in a call today may live anywhere. They can take over what is online, and nothing else unless there is no other way.",
     "Nobody is asked to help out on their own birthday, unless there is no other way.",
     "Only a cancelled flight or train can be swapped for a later one: a flight at least an hour later, a train at least half an hour later.",
     "",

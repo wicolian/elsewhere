@@ -1,9 +1,10 @@
 import { isNamedIn } from "./fixed.ts";
+import { isRide } from "./journey.ts";
 import { comesFirst } from "./levers.ts";
 import { nightEnds, nowIn } from "./now.ts";
 import { HOME } from "./types.ts";
-import type { Day, Shock, Thing } from "./types.ts";
-import { childIn, isLift, nameThing, upper } from "./words.ts";
+import type { Block, Day, Shock, Thing } from "./types.ts";
+import { childIn, isLift, nameThing, personOf, upper } from "./words.ts";
 
 /**
  * Fold a shock into the day. A shock told late starts late: nothing it brings begins in the past, or in the night before the day.
@@ -25,7 +26,7 @@ export function applyShock(day: Day, shock: Shock): Day {
     ...day,
     travel: shock.travel ?? day.travel,
     wrong: shock.says,
-    blocks: [...day.blocks, ...shock.blocks.map((b) => (late ? { ...b, from: b.from + late, until: Math.max(b.until, b.from + late) } : b))],
+    blocks: [...day.blocks, ...shock.blocks.map((b) => (late ? { ...b, from: b.from + late, until: Math.max(b.until, b.from + late) } : b)), ...waits(day, shock, moves)],
     things: [
       ...day.things.map((t) => {
         const to = moves.get(t.key), why = stuck.get(t.key);
@@ -36,6 +37,17 @@ export function applyShock(day: Day, shock: Shock): Day {
     ].map((t) => (moves.has(t.key) ? t : withoutThem(day, shock, atHomeInstead(day, shock, t)))),
   };
   return { ...after, things: after.things.map((t) => tooLate(after, moves, t)) };
+}
+
+/** Your train leaves later, and what you wanted to do there in the meantime can't be. When it leaves earlier, the same is true at home. */
+function waits(day: Day, shock: Shock, moves: ReadonlyMap<string, { start: number }>): Block[] {
+  return day.things.flatMap((ride) => {
+    const now = moves.get(ride.key)?.start ?? ride.start;
+    if (now === ride.start || ride.state !== "on" || !isRide(ride)) return [];
+    const from = Math.min(now, ride.start), until = Math.max(now, ride.start);
+    return [ride.doer, ...ride.with].flatMap((who) =>
+      who === null || personOf(day, who)?.role === "desk" || shock.blocks.some((b) => b.who === who && b.from <= from && b.until >= until) ? [] : [{ key: `wait-${ride.key}-${who}`, who, from, until, where: ride.where, why: shock.says }]);
+  });
 }
 
 /** The flight moved to an earlier time, and the packing is after it now. */

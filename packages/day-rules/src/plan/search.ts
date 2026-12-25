@@ -30,7 +30,7 @@ const PROMISES: [keeps: (m: Measure) => boolean, things: (day: Day) => Thing[], 
   [(m) => m.keptBig, bigOnes, ["today", "who", "time", "place"]],
 ];
 
-const idOf = (day: Day) => day.things.map((t) => `${originOf(t.key)},${t.state},${t.start},${t.end},${t.doer},${t.where},${t.with.length}`).sort().join("|");
+export const idOf = (day: Day) => day.things.map((t) => `${originOf(t.key)},${t.state},${t.start},${t.end},${t.doer},${t.where},${t.with.length}`).sort().join("|");
 const hunch = (temper: Temper, m: Measure) => temper.weigh(m) - m.problems * (BROKEN - STILL_BROKEN);
 
 /** Every finished day the search came across. What is lost may stay broken in it. */
@@ -88,14 +88,9 @@ export function search(before: Day, lost: Lost = NOTHING): Idea[] {
     let [idea] = best([...done.values()], (i) => temper.weigh(i.measure), 1);
     for (let round = 0; idea && round < POLISH; round++) {
       const near: Idea[] = [];
-      for (const was of before.things) {
-        if (was.end <= before.minute || lost.has(was.key)) continue;
-        const cleared = { ...without(idea.day, (t) => t.key !== was.key && cameFrom(before, t) === was) };
-        const base = { ...cleared, things: cleared.things.map((t) => (t.key === was.key ? was : t)) };
-        for (const rows of [[was], ...options(base, was)]) {
-          const other = look(put(base, was, rows));
-          if (other && !other.troubles.length) near.push(other);
-        }
+      for (const day of variants(before, idea.day, lost)) {
+        const other = look(day);
+        if (other && !other.troubles.length) near.push(other);
       }
       const [better] = best(near, (i) => temper.weigh(i.measure), 1);
       if (!better || temper.weigh(better.measure) >= temper.weigh(idea.measure)) break;
@@ -103,6 +98,16 @@ export function search(before: Day, lost: Lost = NOTHING): Idea[] {
     }
   }
   return [...done.values()];
+}
+
+/** The same day, with one thing done in another way. */
+export function* variants(before: Day, day: Day, lost: Lost = NOTHING): Generator<Day> {
+  for (const was of before.things) {
+    if (was.end <= before.minute || lost.has(was.key)) continue;
+    const cleared = without(day, (t) => t.key !== was.key && cameFrom(before, t) === was);
+    const base = { ...cleared, things: cleared.things.map((t) => (t.key === was.key ? was : t)) };
+    for (const rows of [[was], ...options(base, was)]) yield put(base, was, rows);
+  }
 }
 
 /** The lowest few, without sorting all of them. The first found wins a draw, so the same day always gives the same plan. */

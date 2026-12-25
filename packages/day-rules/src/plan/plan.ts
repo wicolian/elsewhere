@@ -1,17 +1,24 @@
-import { cameFrom } from "../parts.ts";
-import { troubles } from "../problems.ts";
+import { measure } from "../measure.ts";
+import { isAhead, troubles } from "../problems.ts";
 import { TEMPERS } from "../tempers.ts";
-import type { TemperKey } from "../tempers.ts";
+import type { Temper, TemperKey } from "../tempers.ts";
 import { considerate } from "../their-day.ts";
 import type { Day } from "../types.ts";
+import { apart, endings, looksAlike } from "./apart.ts";
+import { trimmer } from "./needed.ts";
+import type { Trim } from "./needed.ts";
 import { replay } from "./pulls.ts";
 import type { Plan } from "./pulls.ts";
 import { givenUp, rescue } from "./rescue.ts";
-import { search } from "./search.ts";
+import { idOf, search, variants } from "./search.ts";
+import type { Idea } from "./search.ts";
 
 const ROUNDS = 3;
-/** With fewer things than this there may not be eight sensible ways to go. */
-const SHORT_DAY = 6;
+/** This many things and other people, and there are eight ways to go that are clearly different and hurt nobody. With fewer, some plans agree. */
+const ROOM_FOR_EIGHT = 13;
+const hasRoom = (day: Day) => day.things.filter((t) => t.state === "on" && isAhead(day, t)).length + day.people.filter((p) => p.role !== "you").length >= ROOM_FOR_EIGHT;
+/** What a lever costs that is only there to make a plan different. */
+const NEEDLESS = 6;
 
 /** The eight plans for a day are made together, because each has to differ from the others. A day never changes, so keep them. */
 const made = new WeakMap<Day, Map<TemperKey, Plan>>();
@@ -23,61 +30,87 @@ export function plan(day: Day, temper: TemperKey): Plan {
   return plans.get(temper)!;
 }
 
-type Choice = { plan: Plan; ends: string[]; costs: number[] };
+/** A way the day could go. Without a plan nobody has pulled the levers yet, so the cost is only what it looks like. */
+type Choice = { id: string; day: Day; problems: number; ends: string[]; cost: number; plan?: Plan };
 
 function eight(before: Day): Map<TemperKey, Plan> {
-  // On their own day people are only asked when nothing else works.
-  const kind = search(considerate(before));
-  let ideas = (kind.some((idea) => !idea.measure.problems) || considerate(before) === before ? kind : search(before)).map((idea) => ({ day: idea.day, problems: idea.measure.problems, ends: endings(before, idea.day), costs: TEMPERS.map((t) => t.weigh(idea.measure)) }));
+  // When nothing broke, "nothing changes" is the best plan, and all of them say so.
+  if (!troubles(before).length) return forAll(() => ({ pulls: [], day: before }));
+  // Whoever has their birthday, or is only in a call today, gets asked when nothing else works.
+  let asking = considerate(before), ideas = search(asking);
+  if (asking !== before && !ideas.some((idea) => !idea.measure.problems)) ideas = search((asking = before));
+  const trim = trimmer(before);
+  const picks = (hasRoom(before) && pick(before, asking, ideas, trim, true)) || pick(before, asking, ideas, trim, false);
+  if (picks) return forAll((i) => picks[i]!.plan!);
+  // The levers could not reach any of these ideas. What the last resort finds, they can.
+  const saved = rescue(before) ?? rescue(before, givenUp(before));
+  const last = (saved && replay(before, saved)) ?? { pulls: [], day: before };
+  return forAll(() => last);
+}
+const forAll = (planOf: (i: number) => Plan) => new Map(TEMPERS.map((t, i) => [t.key, planOf(i)]));
+
+/** One plan for every temper. With `isRoomy` they are all clearly different, and it returns null when that can't be. Without, no plan holds a change that it does not need. */
+function pick(before: Day, asking: Day, ideas: Idea[], trim: Trim, isRoomy: boolean): Choice[] | null {
+  const choiceOf = (plan: Plan, temper: Temper, needless = 0): Choice => {
+    const m = measure(before, plan.day);
+    return { id: idOf(plan.day), day: plan.day, plan, problems: m.problems, ends: endings(before, plan.day), cost: temper.weigh(m) + needless * NEEDLESS };
+  };
+  const ends = new Map(ideas.map((idea) => [idea, endings(before, idea.day)]));
+  const pools = TEMPERS.map((temper) => new Map(ideas.map((idea): [string, Choice] => [idea.id, { id: idea.id, day: idea.day, ends: ends.get(idea)!, problems: idea.measure.problems, cost: temper.weigh(idea.measure) }])));
+
+  /** The cheapest that is different enough from the others. */
+  const choose = (i: number, others: string[][]): Choice | undefined => {
+    const pool = pools[i]!, temper = TEMPERS[i]!;
+    while (pool.size) {
+      const choice = cheapest([...pool.values()], others, isRoomy);
+      if (choice.plan) return choice;
+      pool.delete(choice.id);
+      const whole = replay(before, choice.day);
+      // The levers have the last word, also on whether it still works when they made it.
+      if (!whole || troubles(whole.day, before).length > choice.problems) continue;
+      const least = choiceOf(trim(whole, temper), temper);
+      if (!pool.get(least.id)?.plan) pool.set(least.id, least);
+      // On a day with room a plan may keep more than it needs, when that is what makes it different.
+      const needless = whole.pulls.length - least.plan!.pulls.length;
+      if (isRoomy && needless && isHarmless(measure(before, least.day), measure(before, whole.day), temper)) pool.set(choice.id, choiceOf(whole, temper, needless));
+    }
+    return undefined;
+  };
+
   const picks: Choice[] = [];
-  // When nothing broke, "nothing changes" is the best plan, and more than one of them may say so.
-  const isFine = !troubles(before).length;
+  const others = (i: number) => picks.filter((_, j) => j !== i).map((p) => p.ends);
   // Everybody picks in turn, away from what the others have. Then everybody may think again, now that all eight are known.
   for (let round = 0; round < ROUNDS; round++) {
-    for (const i of TEMPERS.keys()) {
-      const others = isFine ? [] : picks.filter((_, j) => j !== i).map((p) => p.ends);
-      while (ideas.length) {
-        const idea = cheapest(ideas, i, others);
-        const plan = replay(before, idea.day);
-        // The levers have the last word, also on whether it still works when they made it.
-        if (plan && troubles(plan.day, before).length <= idea.problems) { picks[i] = { ...idea, plan }; break; }
-        ideas = ideas.filter((other) => other !== idea);
+    for (const [i, temper] of TEMPERS.entries()) {
+      let mine = choose(i, others(i));
+      if (mine && isRoomy && looksAlike(mine.ends, others(i))) {
+        for (const day of variants(asking, { ...asking, things: mine.day.things })) {
+          const id = idOf(day), m = measure(asking, day);
+          if (!pools[i]!.has(id) && !m.problems) pools[i]!.set(id, { id, day, ends: endings(before, day), problems: 0, cost: temper.weigh(m) });
+        }
+        mine = choose(i, others(i));
       }
+      if (!mine) return null;
+      picks[i] = mine;
     }
   }
-  // The levers could not reach any of these ideas. What the last resort finds, they can.
-  const saved = picks.length ? null : (rescue(before) ?? rescue(before, givenUp(before)));
-  const last = (saved && replay(before, saved)) ?? { pulls: [], day: before };
-  return new Map(TEMPERS.map((t, i) => [t.key, picks[i]?.plan ?? last]));
+  if (!isRoomy) return picks;
+  if (picks.some((p, i) => looksAlike(p.ends, others(i)))) return null;
+  // Now that all of them are different, take out what is not even needed for that.
+  for (const [i, temper] of TEMPERS.entries()) picks[i] = choiceOf(trim(picks[i]!.plan!, temper, (less) => !looksAlike(endings(before, less.day), others(i))), temper);
+  return picks;
 }
 
-function cheapest<T extends { ends: string[]; costs: number[] }>(ideas: T[], temper: number, others: string[][]): T {
-  let lowest = Infinity;
-  let found = ideas[0]!;
-  for (const idea of ideas) {
-    let cost = idea.costs[temper]!;
-    // On a short day two people may well want the same, and that is better than a silly change to look different.
-    if (idea.ends.length < SHORT_DAY) {
-      const close = others.map((ends) => tooClose(idea.ends, ends)), most = Math.max(0, ...close);
-      cost += most + (close.reduce((sum, c) => sum + c, 0) - most) / 3;
-    }
-    else for (const ends of others) if (cost < lowest) cost += tooClose(idea.ends, ends);
-    if (cost < lowest) [found, lowest] = [idea, cost];
+type Measure = ReturnType<typeof measure>;
+/** To be different a plan may do more than it needs. But nothing against its own name, and nothing that gives up something big. */
+const isHarmless = (least: Measure, more: Measure, temper: Temper) => temper.does(more) >= temper.does(least) && more.gaveUpBig <= least.gaveUpBig;
+
+function cheapest(choices: Choice[], others: string[][], isRoomy: boolean): Choice {
+  let lowest = Infinity, found = choices[0]!;
+  for (const choice of choices) {
+    let cost = choice.cost;
+    for (const ends of others) if (cost < lowest) cost += apart(choice.ends, ends, isRoomy);
+    if (cost < lowest) [found, lowest] = [choice, cost];
   }
   return found;
-}
-
-/** How each thing of the day ends up, in the order of the day before. */
-function endings(before: Day, after: Day): string[] {
-  return before.things.map((was) =>
-    after.things
-      .filter((t) => cameFrom(before, t) === was)
-      .map((t) => (t.state === "on" ? `${t.start} ${t.doer} ${t.where}` : "not today")).sort().join());
-}
-
-/** What it costs a plan to look like one that another temper already has. A short day has only so many ways to go, so there it costs less. */
-function tooClose(a: string[], b: string[]): number {
-  let differ = 0;
-  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) differ++;
-  return [a.length < SHORT_DAY ? 2 + 4 ** (a.length - 4) : 500, a.length < SHORT_DAY ? 2 * Math.max(1, a.length - 3) : 20, 1.5][differ] ?? 0;
 }

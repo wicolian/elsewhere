@@ -16,6 +16,10 @@ const MOST_STEPS = 20_000;
 /** When it is already clear that not everything can be saved, a quick look at each half will do. */
 export const FEW_STEPS = 1_000;
 
+/** The day before anything was taken out of it. It still knows who is around, and when things end. */
+type Whole = { day: Day; ends: Minute[] };
+const wholeOf = (day: Day): Whole => ({ day, ends: endsOf(day) });
+
 /**
  * The last resort, when no sensible plan works: clear the day down to what has to happen, find any way to do that,
  * and put back whatever still fits. Returns null when there is no way at all, and undefined when it gave up looking.
@@ -31,7 +35,7 @@ export function rescue(before: Day, lost: Lost = NOTHING, most = MOST_STEPS): Da
   const waiting = before.things.filter(must).sort((a, b) => freedom(a) - freedom(b));
   const base = { ...cleared, things: cleared.things.filter((t) => !waiting.includes(t)) };
 
-  const ends = endsOf(before);
+  const whole = wholeOf(before);
   let steps = 0, inTurns = false;
   const settle = (day: Day, left: Thing[]): Day | null => {
     const [thing, ...rest] = left;
@@ -40,11 +44,11 @@ export function rescue(before: Day, lost: Lost = NOTHING, most = MOST_STEPS): Da
     const next = freedom(thing) === 1 ? left.filter((t) => freedom(t) === 1) : [thing];
     for (const turn of next) {
       const others = turn === thing ? rest : left.filter((t) => t !== turn);
-      for (const rows of ways(day, turn, ends, inTurns)) {
+      for (const rows of ways(day, turn, whole, inTurns)) {
         if (++steps > most) return null;
         const placed = place(day, turn, rows);
         // A full day only gets fuller. What has no room now will not have any later.
-        if (open(troubles(placed), lost).length || !others.every((t) => hasRoom(placed, t, lost, ends))) continue;
+        if (open(troubles(placed), lost).length || !others.every((t) => hasRoom(placed, t, lost, whole))) continue;
         const done = settle(placed, others);
         if (done) return done;
       }
@@ -64,7 +68,7 @@ export function rescue(before: Day, lost: Lost = NOTHING, most = MOST_STEPS): Da
 export function givenUp(before: Day): Lost {
   const alone = { ...before, things: before.things.filter((t) => !isAhead(before, t)) };
   const must = before.things.filter((t) => hasToHappen(before, t)).sort((a, b) => a.weight - b.weight);
-  const lost = new Set(must.filter((t) => !hasRoom(alone, t, NOTHING, endsOf(before))).map((t) => t.key));
+  const lost = new Set(must.filter((t) => !hasRoom(alone, t, NOTHING, wholeOf(before))).map((t) => t.key));
   while (!rescue(before, lost, FEW_STEPS)) {
     const left = must.filter((t) => !lost.has(t.key));
     const next = left.find((t) => rescue(before, new Set([...lost, t.key]), FEW_STEPS)) ?? left[0];
@@ -77,8 +81,8 @@ export function givenUp(before: Day): Lost {
 const hasToHappen = (day: Day, thing: Thing) => isAhead(day, thing) && isFixed(day, thing, "today");
 
 const place = (day: Day, thing: Thing, rows: Outcome) => put({ ...day, things: [...day.things, thing] }, thing, rows);
-function hasRoom(day: Day, thing: Thing, lost: Lost, ends: Minute[]): boolean {
-  for (const rows of ways(day, thing, ends)) if (!open(troubles(place(day, thing, rows)), lost).length) return true;
+function hasRoom(day: Day, thing: Thing, lost: Lost, whole: Whole): boolean {
+  for (const rows of ways(day, thing, whole)) if (!open(troubles(place(day, thing, rows)), lost).length) return true;
   return false;
 }
 
@@ -96,7 +100,7 @@ function works(before: Day, cleared: Day, found: Day, lost: Lost): Day | null {
 const endsOf = (day: Day) => day.things.filter((t) => isFixed(day, t, "time")).map((t) => t.end);
 
 /** Every way to do a thing that has to happen, when only the things in `day` are in the way. */
-function* ways(day: Day, given: Thing, ends: Minute[], inTurns = true): Generator<Outcome> {
+function* ways(day: Day, given: Thing, whole: Whole, inTurns = true): Generator<Outcome> {
   if (given.state !== "on" && given.start < day.minute) return;
   const thing: Thing = { ...given, state: "on" }, freedom = freedomIn(day)(thing);
   const places = [thing];
@@ -104,22 +108,22 @@ function* ways(day: Day, given: Thing, ends: Minute[], inTurns = true): Generato
   if (canBeAtHome(day, thing) && thing.where !== HOME)
     places.push({ ...thing, place: "home", where: HOME, stuck: null, with: thing.with.filter((p) => day.people.find((x) => x.key === p)?.role !== "desk") });
   // Two adults at one thing is one more than it needs.
-  const spare = adults(day, thing).filter((p) => thing.with.includes(p));
+  const spare = adults(whole.day, thing).filter((p) => thing.with.includes(p));
   if (spare.length) places.push(...places.map((at) => ({ ...at, with: at.with.filter((p) => !spare.includes(p)) })));
 
   for (const at of places) {
-    for (const who of [thing.doer, ...helpers(day, thing)]) {
+    for (const who of [thing.doer, ...helpers(whole.day, thing)]) {
       const given = who === null || who === thing.doer ? at : giveTo(at, who);
       yield [given];
       if (freedom !== 1) continue;
       for (const minutes of lengths(day, given)) {
         if (at.stuck === null && given.start + minutes > day.minute) yield [{ ...given, end: given.start + minutes }];
-        for (const start of starts(day, given, ends)) yield [{ ...given, start, end: start + minutes, stuck: null }];
+        for (const start of starts(day, given, whole.ends)) yield [{ ...given, start, end: start + minutes, stuck: null }];
       }
     }
   }
   // Taking turns does not open a closed place, and it is no help to somebody who has to be there all the time.
-  if (freedom === 2 && inTurns) for (const at of places) if (at.stuck === null && at.with.every((p) => free(busy(day, p, at), at))) yield* relays(day, at);
+  if (freedom === 2 && inTurns) for (const at of places) if (at.stuck === null && at.with.every((p) => free(busy(day, p, at), at))) yield* relays(day, at, whole.day);
 }
 /** Everybody who could do it instead of whoever has it. */
 const adults = (day: Day, thing: Thing): string[] => day.people.filter((p) => p.key !== thing.doer && canTake(day, thing, p.key)).map((p) => p.key);
@@ -140,8 +144,8 @@ function starts(day: Day, thing: Thing, others: Minute[]): Minute[] {
 }
 
 /** Adults take turns until the thing is over. A turn that led nowhere is not tried twice. */
-function* relays(day: Day, thing: Thing): Generator<Outcome> {
-  const team = [...(thing.doer === null ? [] : [thing.doer]), ...helpers(day, thing)].map((who) => {
+function* relays(day: Day, thing: Thing, whole: Day): Generator<Outcome> {
+  const team = [...(thing.doer === null ? [] : [thing.doer]), ...helpers(whole, thing)].map((who) => {
     const theirs = who === thing.doer ? thing : giveTo(thing, who);
     return { theirs, spans: busy(day, who, theirs) };
   });

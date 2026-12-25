@@ -7,8 +7,8 @@ import { sentence } from "../../live/problem";
 import { Notice } from "../../ui/Notice";
 
 const SERVICES: [Service, string, string][] = [
-  ["calendar", "Google Calendar", "Your day comes from it, and the new day goes back into it."],
-  ["mail", "Gmail", "Your messages leave from your own address."],
+  ["calendar", "Google Calendar", "Read a day and approve changes."],
+  ["mail", "Gmail", "Send from your address."],
 ];
 
 /** What this account may use at Google, and the way to take it back. */
@@ -19,14 +19,14 @@ export function Services() {
   const here = SERVICES.filter(([key]) => services[key].possible);
   if (!here.length) return null;
   return (
-    <section className="people services" aria-labelledby="services">
-      <h2 id="services">Your calendar and your mail</h2>
+    <section className="connections" aria-labelledby="services">
+      <h2 id="services">Connections</h2>
       <ul>
         {here.map(([key, name, does]) => (
           <li key={key}>
             <b>{name}</b>
             <span>{does}</span>
-            <div className="acts">
+            <div className="choices">
               {services[key].connected ? (
                 <button
                   type="button"
@@ -36,7 +36,9 @@ export function Services() {
                   Disconnect
                 </button>
               ) : (
-                <Link href={connecting(key, "/days")}>Connect</Link>
+                <Link aria-label={`Connect ${name}`} className="quiet" href={connecting(key, "/days")}>
+                  Connect
+                </Link>
               )}
             </div>
           </li>

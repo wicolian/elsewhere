@@ -1,64 +1,61 @@
 import { useQuery } from "convex/react";
-import { SAMPLES } from "day-rules";
 import { useEffect, useState } from "react";
 import { Link, Redirect, useSearch } from "wouter";
 import { api } from "../../convex/_generated/api";
-import { useAccount, within } from "../live/account";
+import { Strip } from "../land";
+import { blank } from "../live/understand";
+import { server, useAccount, within } from "../live/account";
 import { useTitle } from "../site/title";
-import { viewOf } from "../town/view";
 import { Footer } from "../ui/Footer";
 import { Header } from "../ui/Header";
-import { TownPrint } from "../ui/TownPrint";
-import { dateOf } from "../ui/when";
+import { dateOf, midnightOf } from "../ui/when";
+import { Invitation, Moment } from "./account/Invitation";
 import { Leaving } from "./account/Leaving";
 import { People } from "./account/People";
 import { Services } from "./account/Services";
 
-const EVENING = viewOf(SAMPLES[0]!.day);
-
-/** Sign-in is for keeping things. It never stands in front of the product, so this page also says how to go on without. */
 export function SignIn() {
   useTitle("Sign in");
   const { state, signIn } = useAccount();
   const back = within(new URLSearchParams(useSearch()).get("back"));
   if (state === "in") return <Redirect to={back} replace />;
   return (
-    <div className="page account">
-      <Header />
-      <main className="plain">
-        <TownPrint id="real" view={EVENING} ink="#1d2a78" full={0} fade={0.2} className="town" label="" />
-        <h1>Keep your days, and your people.</h1>
-        <ul className="gets">
-          <li>
-            <b>Your days stay.</b> Without an account, a day is deleted two days after you last open it.
-          </li>
-          <li>
-            <b>The same day on your phone and your laptop.</b> Start it here, look at it on the way.
-          </li>
-          <li>
-            <b>We remember who said no to what.</b> So nobody gets asked the same thing twice.
-          </li>
-        </ul>
-        {state === "off" ? (
-          <p>This copy of the site has no sign-in set up. Everything else works.</p>
-        ) : (
+    <Invitation
+      title={state === "off" ? "Plan without an account" : "Keep your days and your people"}
+      minute={1140}
+    >
+      {state === "off" ? (
+        <>
+          <p>Sign-in is off here. We delete each guest day two days after you last open it.</p>
+          <Link href={server ? "/new" : "/demo"} className="go">
+            {server ? "Plan your day" : "Try a sample day"}
+          </Link>
+        </>
+      ) : (
+        <>
+          <p>
+            Open your days on any device. Remember who said no. Guest days expire two days after you last open
+            them.
+          </p>
           <button type="button" className="go" disabled={state === "loading"} onClick={() => signIn(back)}>
             {state === "loading" ? "One moment" : "Sign in or make an account"}
           </button>
-        )}
-        <p>
-          You don't need one to <Link href="/new">fix your day</Link> or to{" "}
-          <Link href="/demo">break a made-up one</Link>.
-        </p>
-      </main>
-      <Footer />
-    </div>
+          <Link className="quiet" href="/new">
+            Plan without an account
+          </Link>
+        </>
+      )}
+      {server && (
+        <Link className="quiet" href="/demo">
+          Try a sample day
+        </Link>
+      )}
+    </Invitation>
   );
 }
 
 const PATIENCE = 8000;
 
-/** Where the sign-in service sends you back to. Mostly it is gone before anybody can read it. */
 export function Callback() {
   useTitle("Signing in");
   const { state, signIn } = useAccount();
@@ -69,25 +66,19 @@ export function Callback() {
     return () => clearTimeout(timer);
   }, []);
   if (state === "in") return <Redirect to="/days" replace />;
+  if (!refused && !late && state !== "off") return <Moment says="Signing you in" />;
   return (
-    <div className="page account">
-      <Header />
-      <main className="plain">
-        {refused || late || state === "off" ? (
-          <>
-            <h1>That did not sign you in.</h1>
-            <p>Nothing is lost: your days are still in this browser.</p>
-            <button type="button" className="go" onClick={() => signIn("/days")}>
-              Try again
-            </button>
-          </>
-        ) : (
-          <p className="opening" role="status">
-            Signing you in
-          </p>
-        )}
-      </main>
-    </div>
+    <Invitation title="You’re still signed out">
+      <p>{state === "off" ? "Sign-in is off here." : "Your days are still in this browser."}</p>
+      {state !== "off" && (
+        <button type="button" className="go" onClick={() => signIn("/days")}>
+          Try again
+        </button>
+      )}
+      <Link className={state === "off" ? "go" : "quiet"} href={server ? "/new" : "/demo"}>
+        Continue without signing in
+      </Link>
+    </Invitation>
   );
 }
 
@@ -95,27 +86,21 @@ export function Days() {
   useTitle("Your days");
   const { state, name, signOut } = useAccount();
   if (state === "off" || state === "out") return <Redirect to="/sign-in" replace />;
+  if (state === "loading") return <Moment says="Opening your days" />;
   return (
-    <div className="page account">
-      <Header>
-        <button type="button" className="quiet" onClick={signOut}>
-          Sign out
-        </button>
-      </Header>
+    <div className="saved-days">
+      <Header />
       <main>
-        {state === "in" ? (
-          <>
-            <h1>{name ? `${name}'s days` : "Your days"}</h1>
-            <DayList />
-            <People />
-            <Services />
-            <Leaving />
-          </>
-        ) : (
-          <p className="opening" role="status">
-            Opening your days
-          </p>
-        )}
+        <div className="account-title">
+          <h1>{name ? `${name}'s days` : "Your days"}</h1>
+          <button type="button" className="quiet" onClick={signOut}>
+            Sign out
+          </button>
+        </div>
+        <DayList />
+        <People />
+        <Services />
+        <Leaving />
       </main>
       <Footer />
     </div>
@@ -124,17 +109,23 @@ export function Days() {
 
 function DayList() {
   const days = useQuery(api.account.days);
-  if (!days) return null;
+  if (!days) return <p role="status">Opening your days</p>;
   return (
-    <section className="days" aria-label="Your days">
+    <section className="day-list" aria-label="Your days">
       {days.length === 0 ? (
-        <p>No days yet. The first one takes a sentence or two.</p>
+        <>
+          <Strip day={blank(midnightOf(0))} className="unplanned" />
+          <p>No days yet. Start with a sentence or two.</p>
+        </>
       ) : (
         <ol>
           {days.map(({ day, midnight, says }) => (
             <li key={day}>
               <Link href={`/day/${day}`}>
-                <b>{dateOf(midnight)}</b> <span>{says}</span>
+                <b>
+                  <time>{dateOf(midnight)}</time>
+                </b>{" "}
+                <span>{says}</span>
               </Link>
             </li>
           ))}

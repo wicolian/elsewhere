@@ -560,9 +560,12 @@ class Accountant {
       ({ name, role }) =>
         role !== "you" && role !== "child" && isIn(news.said, name.replace(/^(?:the|your|my) /i, "")),
     );
-    const gone = day.things.filter(
-      ({ title, doer, with: others }) =>
-        COMES.test(title) && missing.some(({ key }) => doer === key || others.includes(key)),
+    const gone = day.things.filter(({ title, doer, with: others }) =>
+      missing.some(
+        (one) =>
+          (doer === one.key || others.includes(one.key)) &&
+          (COMES.test(title) || isCalled(one, title.toLowerCase())),
+      ),
     );
     if (!gone.length) return 0;
     shock.gone = [...(shock.gone ?? []), ...gone.map(({ key }) => key)];

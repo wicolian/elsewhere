@@ -61,6 +61,18 @@ export function amiss(day: Day, text: string, told: Told, isTrouble: boolean): A
   };
   const isOn = (key: string) => day.things.some((one) => one.key === key);
   const isPossible = possible(words, day);
+  /** They gave a new hour, and this is another one. That something else ends just then is no excuse. */
+  const isNotThatHour = ({ what, said, things }: ToldNews, at: Minute) => {
+    if (what !== "newTime" || words.lengths().length) return false;
+    const quote = new Words(said),
+      old = (things ?? []).flatMap((key) => {
+        const one = known.get(key);
+        return (one && startOf(one)) ?? [];
+      });
+    const isNew = quote.clocks().some((one) => old.every((start) => (one.at - start) % HALF_DAY !== 0));
+    // "They need me till 3" starts when it did.
+    return isNew && !old.includes(at) && !words.hours().has(at % HALF_DAY);
+  };
 
   for (const thing of told.things) {
     const start = minuteIn(thing.start),
@@ -166,7 +178,10 @@ export function amiss(day: Day, text: string, told: Told, isTrouble: boolean): A
       add("half", news, "slower needs minutes: how long a way takes now.");
     if (news.what === "newTime" || news.what === "cannot")
       for (const at of [from, until])
-        if (at !== null && !isPossible(at) && !isHourOf(told, at))
+        if (
+          at !== null &&
+          ((!isPossible(at) && !isHourOf(told, at)) || (at === from && isNotThatHour(news, at)))
+        )
           add("time", news, `Nobody said ${clock(at)}. Where does it come from in "${news.said}"?`);
   }
   if (isTrouble)

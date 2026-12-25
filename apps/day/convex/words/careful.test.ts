@@ -1,0 +1,149 @@
+// @vitest-environment node
+// Every word somebody types is read by a model, and code holds what it wrote against the words. Mastra and the app are the
+// real ones. Only the model at the other end of the line is not.
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { api } from "../_generated/api";
+import type { Id } from "../_generated/dataModel";
+// Loaded before the model is switched on, as on a server that has been up for a while.
+import "./careful";
+import type { Body } from "../../scripts/fake-model";
+import { answer } from "../../scripts/fake-model";
+import { app, HOUR, ME, MODEL_URL, refusal, STRANGER, switchOnModel } from "../test.setup";
+import type { App } from "../test.setup";
+
+const COURT = "court hearing at 10, statistics exam at 2, dinner with Ana at 7";
+const COURT_READ = {
+  people: [{ name: "Ana", role: "adult", side: "home" }],
+  things: [
+    { key: "court", said: "court hearing at 10", title: "Court hearing", place: "other", start: "10:00" },
+    { key: "exam", said: "statistics exam at 2", title: "Statistics exam", place: "school", start: "14:00" },
+    {
+      ...{ key: "dinner", said: "dinner with Ana at 7", title: "Dinner with Ana", place: "food" },
+      ...{ start: "19:00", with: ["Ana"] },
+    },
+  ],
+};
+const MOVED = "The court moved my hearing to 2 pm";
+const moved = (from: string) => ({
+  news: [{ what: "newTime", said: MOVED, why: MOVED, things: ["court-hearing"], from }],
+});
+let a: App, heard: Body[], said: string[], answers: (object | null)[], switchOff: () => void;
+
+beforeEach(() => {
+  a = app();
+  [heard, said, answers] = [[], [], []];
+  vi.stubEnv("READER_MODEL", "pretend");
+  switchOff = switchOnModel();
+  vi.stubGlobal("fetch", async (to: unknown, init: RequestInit) => {
+    if (!String(to).startsWith(MODEL_URL)) throw new Error("Nobody lives there");
+    heard.push(JSON.parse(String(init.body)) as Body);
+    const next = answers.shift();
+    return next ? written(next) : new Response("busy", { status: 400 });
+  });
+  for (const how of ["log", "info", "warn", "error", "debug"] as const)
+    vi.spyOn(console, how).mockImplementation((...all) => void said.push(all.join(" ")));
+});
+afterEach(() => {
+  switchOff();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+const written = (given: object) =>
+  Response.json({
+    ...answer({ messages: [] }),
+    choices: [
+      {
+        index: 0,
+        finish_reason: "tool_calls",
+        message: {
+          role: "assistant",
+          content: null,
+          tool_calls: [
+            {
+              id: "call_0",
+              type: "function",
+              function: {
+                name: "write",
+                arguments: JSON.stringify({ people: [], things: [], news: [], questions: [], ...given }),
+              },
+            },
+          ],
+        },
+      },
+    ],
+  });
+const blank = () => a.t.mutation(api.days.start, { visitor: ME, midnight: Date.now() - 8 * HOUR });
+const whenRead = (day: Id<"days">) =>
+  vi.waitFor(
+    async () => {
+      const seen = await a.view(day);
+      expect(seen.reading).toBe(false);
+      return seen;
+    },
+    { timeout: 10_000, interval: 50 },
+  );
+const tell = async (day: Id<"days">, how: "day" | "trouble", text: string, ...given: (object | null)[]) => {
+  answers = given;
+  await a.t.mutation(how === "day" ? api.words.read.day : api.shocks.tell, { day, visitor: ME, text });
+  return await whenRead(day);
+};
+const startOf = ({ day }: Awaited<ReturnType<App["view"]>>, title: string) =>
+  day.things.find((one) => one.title === title)?.start;
+
+test("what the words do not say goes back to the model once, with what is wrong with it", async () => {
+  const day = await blank();
+  await tell(day, "day", COURT, COURT_READ);
+  expect(heard).toHaveLength(1);
+  const seen = await tell(day, "trouble", MOVED, moved("16:00"), moved("14:00"));
+  expect(heard).toHaveLength(3);
+  expect(JSON.stringify(heard[2]!.messages)).toMatch(/Not right yet.*4 pm/s);
+  expect(startOf(seen, "Court hearing")).toBe(14 * 60);
+  expect(said.join()).not.toMatch(/hearing/i);
+});
+
+test("a hopeless day says so and gets no plans until you choose, and only you choose", async () => {
+  const day = await blank();
+  await tell(day, "day", COURT, COURT_READ);
+  const { choice, questions } = await tell(day, "trouble", MOVED, moved("14:00"));
+  expect(choice?.things).toHaveLength(2);
+  expect(questions).toMatchObject([{ kind: "canItMove", answers: ["No", "Yes"] }]);
+  expect(await refusal(a.t.mutation(api.ask.start, { day, visitor: ME }))).toBe(choice!.says);
+
+  const miss = { day, thing: choice!.things[1]! };
+  expect(await refusal(a.t.mutation(api.days.giveUp, { ...miss, visitor: STRANGER }))).not.toBe(
+    "nothing was refused",
+  );
+  await a.t.mutation(api.days.giveUp, { ...miss, visitor: ME });
+  const after = await a.view(day);
+  expect(after.choice).toBeNull();
+  expect(after.day.things.find(({ key }) => key === miss.thing)?.state).toBe("off");
+});
+
+test("a question stays until it is answered, and what the answer does needs no model", async () => {
+  const day = await blank();
+  await tell(day, "day", COURT, COURT_READ);
+  const { questions } = await tell(day, "trouble", MOVED, moved("14:00"));
+  const [asked] = questions;
+  const reply = { day, question: asked!.key, answer: 1 };
+  expect(await refusal(a.t.mutation(api.words.read.answer, { ...reply, visitor: STRANGER }))).not.toBe(
+    "nothing was refused",
+  );
+  expect((await a.view(day)).questions).toHaveLength(1);
+  const calls = heard.length;
+  await a.t.mutation(api.words.read.answer, { ...reply, visitor: ME });
+  const after = await a.view(day);
+  expect(after.questions).toEqual([]);
+  expect(after.choice).toBeNull();
+  expect(heard).toHaveLength(calls);
+  expect(await refusal(a.t.mutation(api.words.read.answer, { ...reply, visitor: ME }))).toMatch(/already/);
+});
+
+test("without an answer from the model the rules read it, and the day says that it may be wrong", async () => {
+  const { day, unsure } = await tell(await blank(), "day", COURT, null);
+  expect(day.things.map(({ title }) => title)).toEqual([
+    "Court hearing",
+    "Statistics exam",
+    "Dinner with Ana",
+  ]);
+  expect(unsure.join()).toMatch(/Check that the day is right/);
+});

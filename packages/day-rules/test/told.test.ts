@@ -1,0 +1,211 @@
+// What a model wrote down of somebody's words becomes a day. The answers here are the kind that models really give.
+import { describe, expect, it } from "vitest";
+import {
+  amiss,
+  applyShock,
+  canItMove,
+  choiceIn,
+  LeverError,
+  loose,
+  problems,
+  pull,
+  read,
+  settle,
+} from "../src/index.ts";
+import type { Day, Settled, Told, ToldNews, ToldThing } from "../src/index.ts";
+
+const EIGHT = 8 * 60,
+  at = (hour: number, minute = 0) => hour * 60 + minute;
+const dayOf = (text: string): Day => read(text, { minute: EIGHT }).day;
+const thing = (said: string, title: string, more: Partial<ToldThing> = {}): ToldThing => ({
+  ...{ key: title.toLowerCase().replaceAll(" ", "-"), said, title, place: "other" },
+  ...more,
+});
+const news = (what: ToldNews["what"], said: string, more: Partial<ToldNews> = {}): ToldNews => ({
+  ...{ what, said, why: said },
+  ...more,
+});
+const hear = (day: Day, text: string, given: Partial<Told>, isTrouble = true) => {
+  const told: Told = { people: [], things: [], news: [], questions: [], ...given };
+  return settle(day, text, told, amiss(day, text, told, isTrouble), isTrouble);
+};
+const after = (day: Day, { people, things, travel, shock }: Settled): Day => {
+  const all = {
+    ...day,
+    people: [...day.people, ...people],
+    things: [...day.things, ...things],
+    travel: travel ?? day.travel,
+  };
+  return shock ? applyShock(all, shock) : all;
+};
+const titled = (day: Day, title: RegExp) => day.things.find((one) => title.test(one.title));
+const no = (day: Day, name: string, args: object): string => {
+  try {
+    pull(day, name, args);
+  } catch (error) {
+    expect(error).toBeInstanceOf(LeverError);
+    return (error as LeverError).message;
+  }
+  return "It worked";
+};
+
+describe("nothing gets on the day that nobody said, and nothing they said is lost in silence", () => {
+  const EMPTY = dayOf("");
+  it("leaves out a thing with words that are not theirs", () => {
+    const text = "dentist at 11";
+    const { things } = hear(
+      EMPTY,
+      text,
+      {
+        things: [
+          thing("dentist at 11", "Dentist", { start: "11:00", place: "clinic" }),
+          thing("yoga at noon", "Yoga", { start: "12:00", place: "gym" }),
+        ],
+      },
+      false,
+    );
+    expect(things.map(({ title }) => title)).toEqual(["Dentist"]);
+  });
+  it("asks when a thing is, and does not take an hour that nobody said", () => {
+    const { things, questions, unsure } = hear(
+      EMPTY,
+      "dentist at 11, call the bank",
+      {
+        things: [
+          thing("dentist at 11", "Dentist", { start: "11:00", place: "clinic" }),
+          thing("call the bank", "Call the bank", { start: "14:00", place: "online" }),
+        ],
+      },
+      false,
+    );
+    expect(things.map(({ title }) => title)).toEqual(["Dentist"]);
+    expect(questions).toMatchObject([{ kind: "when", about: "Call the bank" }]);
+    expect(questions[0]!.answers.length).toBeGreaterThan(1);
+    expect(unsure).toEqual([]);
+  });
+  it("says which words it did not understand when the reader left them out", () => {
+    const { unsure } = hear(
+      EMPTY,
+      "dentist at 11, then the frobnicator with Priya at 4",
+      { things: [thing("dentist at 11", "Dentist", { start: "11:00", place: "clinic" })] },
+      false,
+    );
+    expect(unsure.join(" ")).toMatch(/Priya at 4/);
+  });
+  it("says so when a trouble changes nothing", () => {
+    const { shock, unsure } = hear(dayOf("dentist at 11, gym at 5"), "the boiler is acting up", {
+      news: [news("nothing", "the boiler is acting up")],
+    });
+    expect(shock).toBeNull();
+    expect(unsure.length).toBeGreaterThan(0);
+  });
+});
+
+describe("two things nobody moves", () => {
+  const COURT = "court hearing at 10, statistics exam at 2, dinner with Ana at 7";
+  const MOVED = news("newTime", "The court moved my hearing to 2 pm", {
+    things: ["court-hearing"],
+    from: "14:00",
+  });
+  const clash = (day: Day) => {
+    const { key } = titled(day, /hearing/i)!;
+    return after(day, hear(day, MOVED.said, { news: [{ ...MOVED, things: [key] }] }));
+  };
+  it("are not moved, and the day says that you have to choose", () => {
+    const day = clash(dayOf(COURT));
+    expect(choiceIn(day)).toMatchObject({
+      things: expect.arrayContaining([titled(day, /hearing/i)!.key, titled(day, /exam/i)!.key]),
+      says: expect.stringMatching(/^This day can't be saved as it is\..*court hearing.*statistics exam/),
+    });
+    for (const { key } of [titled(day, /hearing/i)!, titled(day, /exam/i)!])
+      expect(no(day, "move", { thing: key, start: at(17) })).toMatch(/fixed/);
+  });
+  it("are asked about once, unless they said that it can't move, and can move when they say so", () => {
+    const day = clash(dayOf(COURT)),
+      question = canItMove(day, MOVED.said)!;
+    expect(question.answers.map(({ says }) => says)).toEqual(["No", "Yes"]);
+    expect(canItMove(day, `${MOVED.said} and I can't miss either`)).toBeNull();
+    const free = {
+      ...day,
+      things: day.things.map((one) => (one.key === question.thing ? loose(one) : one)),
+    };
+    expect(choiceIn(free)).toBeNull();
+    expect(no(free, "move", { thing: question.thing, start: at(17) })).toBe("It worked");
+  });
+});
+
+it("somebody who has to be somewhere is driven there in time, and by nobody else when it has to be you", () => {
+  const day = dayOf("Knee surgery at the hospital at 9, dinner at 7. Nora can help");
+  const text = "My mum has to be at the airport at 10";
+  const drive = (more: string) =>
+    after(
+      day,
+      hear(day, text + more, {
+        people: [{ name: "Mum", role: "adult", side: "home" }],
+        things: [
+          thing(text, "Drive Mum to the airport", { start: "10:00", with: ["Mum"], place: "airport" }),
+        ],
+        // The model takes "the only one who can drive her" for a lost car now and then.
+        news: more ? [news("noRide", more.trim(), { things: ["drive-mum-to-the-airport"] })] : [],
+      }),
+    );
+  const alone = drive(" and I'm the only one who can drive her"),
+    shared = drive("");
+  expect(titled(alone, /airport/)).toMatchObject({ end: at(10), stuck: null });
+  expect(choiceIn(alone)?.says).toMatch(/nobody can go for you/);
+  expect(choiceIn(shared)).toBeNull();
+});
+
+describe("you can't drive", () => {
+  const typed = "Physio at 11, my grandson Theo comes over at 1, choir at 6",
+    text = "I sprained my ankle and can't drive";
+  const day = after(
+    dayOf(""),
+    hear(
+      dayOf(""),
+      typed,
+      {
+        people: [{ name: "Theo", role: "child", side: "home" }],
+        things: [
+          thing("Physio at 11", "Physio", { start: "11:00", place: "clinic" }),
+          thing("my grandson Theo comes over at 1", "Theo comes over", {
+            ...{ start: "13:00", place: "home", with: ["Theo"] },
+          }),
+          thing("choir at 6", "Choir", { start: "18:00" }),
+        ],
+      },
+      false,
+    ),
+  );
+  const hurt = after(
+    day,
+    hear(day, text, { news: [news("noRide", text, { things: day.things.map(({ key }) => key) })] }),
+  );
+  const stuck = hurt.things.filter((one) => one.stuck !== null).map(({ title }) => title);
+  it("stops what is away from home, and not who comes to you", () => {
+    expect(stuck.join()).toMatch(/Physio.*Choir/);
+    expect(stuck.join()).not.toMatch(/Theo/);
+  });
+  it("is solved by a taxi, and not by another time", () => {
+    const { key, title } = titled(hurt, /physio/i)!;
+    expect(no(hurt, "move", { thing: key, start: at(15) })).not.toBe("It worked");
+    const { day: there } = pull(hurt, "ride", { thing: key, to: "taxi" });
+    const about = (one: Day) => problems(one).filter(({ things }) => things.includes(key));
+    expect(about(hurt).length, title).toBeGreaterThan(0);
+    expect(about(there)).toEqual([]);
+  });
+});
+
+it("when the sitter cancels you look after the children from when the sitter would have come, and the sitter does not help", () => {
+  const day = dayOf(
+    "Work 9 to 5, pick up the twins at 5:30, dinner with Marco at 7:30, the babysitter comes at 7",
+  );
+  const text = "The babysitter just cancelled for tonight";
+  const now = after(day, hear(day, text, { news: [news("minding", text, { with: ["the twins"] })] }));
+  const minding = titled(now, /look after/i)!;
+  expect(minding.start).toBeGreaterThanOrEqual(at(19));
+  expect(titled(now, /babysitter/i)?.state).toBe("off");
+  const sitter = now.people.find(({ name }) => /sitter/i.test(name))!;
+  const { day: asked } = pull(now, "hand", { thing: minding.key, to: sitter.key });
+  expect(problems(asked).some(({ things }) => things.includes(minding.key))).toBe(true);
+});

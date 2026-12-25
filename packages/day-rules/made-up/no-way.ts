@@ -1,7 +1,7 @@
 import type { Thing } from "../src/index.ts";
 import { slowProblems } from "../test/slow.ts";
 import type { MadeUp } from "./day.ts";
-import { needed, otherPlaces, isLater, truthOf, whyNotAt, whyNotBy } from "./referee.ts";
+import { firmOf, needed, otherPlaces, isLater, truthOf, whyNotAt, whyNotBy } from "./referee.ts";
 
 const STEP = 5, QUARTER = 15;
 type Span = { was: Thing; start: number; end: number };
@@ -14,7 +14,7 @@ type Span = { was: Thing; start: number; end: number };
  */
 export function noWay(made: MadeUp): Thing[] | null {
   const { day } = made, seen = new Map<string, boolean>();
-  const must = day.things.filter((t) => t.firm.includes("today") && t.end > day.minute);
+  const must = day.things.filter((t) => t.state === "on" && firmOf(made, t, "today") && t.end > day.minute);
   const works = (moments: Thing[]) => {
     const id = moments.map((m) => `${m.key} ${m.start} ${m.doer} ${m.where} ${m.stuck}`).join("|");
     if (!seen.has(id)) seen.set(id, !slowProblems({ ...day, things: moments }).size);
@@ -59,9 +59,10 @@ export function noWay(made: MadeUp): Thing[] | null {
 function spansOf(made: MadeUp, was: Thing): Span[] {
   const whole = was.end - was.start, { least, open } = truthOf(made, was), found: Span[] = [];
   const add = (start: number, end: number) => { if (!whyNotAt(made, was, start, end)) found.push({ was, start, end }); };
-  if (was.firm.includes("time")) add(was.start, was.end);
+  const isFixed = firmOf(made, was, "time");
+  if (isFixed) add(was.start, was.end);
   else add(was.start, was.start + Math.min(least, whole));
-  const length = was.firm.includes("time") ? whole : Math.min(least, whole);
+  const length = isFixed ? whole : Math.min(least, whole);
   for (let start = Math.max(0, Math.ceil(made.day.minute / STEP) * STEP); start < 24 * 60; start += STEP) {
     // Closed is only closed there. Online and at home it can still happen, so the hours count only when it can be nowhere else.
     const isOpen = start >= open[0] && start + length <= open[1];

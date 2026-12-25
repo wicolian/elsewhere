@@ -1,5 +1,6 @@
 import { kindOf } from "./kinds.ts";
 import { literal } from "./literal.ts";
+import { forChild } from "./school-run.ts";
 import type { Day, Firm, Person, Thing } from "./types.ts";
 import { childIn, isErrand, isLift, personOf } from "./words.ts";
 
@@ -7,8 +8,17 @@ import { childIn, isErrand, isLift, personOf } from "./words.ts";
  * What nobody can change about a thing: what the day says, and what everybody knows from its name.
  * Whoever wrote the day down may have forgotten that Dad can't sit in the dentist's chair for you.
  */
-export const isFixed = (day: Day, thing: Thing, what: Firm): boolean =>
-  thing.firm.includes(what) || (what === "who" ? isYours(day, thing) : what === "time" && isArrival(thing));
+export function isFixed(day: Day, thing: Thing, what: Firm): boolean {
+  if (thing.firm.includes(what)) return true;
+  if (what === "who") return isYours(day, thing);
+  // Nobody is left to bring or fetch. That is no plan of yours, that is what happened.
+  if (what === "today" && thing.state === "off" && thing.stuck !== null) return false;
+  // Trains, exams, the dentist and whoever plans the shifts all have a clock and a door of their own.
+  if (kindOf(thing.title)?.firm.includes(what)) return true;
+  // And so has the school. A child is waiting there.
+  const child = forChild(day, thing);
+  return what === "time" ? child !== null || isArrival(thing) : child === "run" || (what === "today" && child === "minding");
+}
 
 /** Whoever gets off a train is there when the train is. */
 const isArrival = (thing: Thing) => (thing.place === "station" || thing.place === "airport") && isLift(thing.title) && thing.with.length > 0;
@@ -21,7 +31,7 @@ export const isWork = (day: Day, thing: Thing) =>
 
 /** Your haircut is yours alone, and so is a coffee with a friend. But any grown-up can take Leo to the dentist. */
 const isYours = (day: Day, thing: Thing) =>
-  !childIn(day, thing) && !isErrand(thing.title) && ((kindOf(thing.title)?.own ?? false) || day.people.some((p) => p.role === "adult" && thing.with.includes(p.key) && isNamedIn(thing, p)));
+  !childIn(day, thing) && !forChild(day, thing) && !isErrand(thing.title) && ((kindOf(thing.title)?.firm.includes("who") ?? false) || day.people.some((p) => p.role === "adult" && thing.with.includes(p.key) && isNamedIn(thing, p)));
 
 const named = new Map<string, boolean>();
 /** Is it about this person? */

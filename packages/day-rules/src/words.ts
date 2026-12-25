@@ -43,18 +43,24 @@ const NEEDS_NOTHING = /^(wait|look|pack|cook|bake|clean|tidy|shop|study|revise|p
 /** A book club books nothing, and a post office posts nothing. */
 const NOT_DOING = /^(work (?!with|from|for|on|at|in)|study (group|session|hall|leave)|book (club|group|fair|launch|signing)|post office|run club|return (flight|train|trip)|watch party|call cent|set design)/i;
 
+const BASE: Record<string, string> = { taking: "take", bringing: "bring", dropping: "drop", picking: "pick", collecting: "collect", fetching: "fetch", getting: "get", looking: "look", babysitting: "babysit", minding: "mind", driving: "drive", walking: "walk" };
+/** "Taking baby to nursery" is the same as "take baby to nursery". But a driving lesson drives nobody. */
+export const asVerb = (title: string) =>
+  title.replace(/^(?:(taking|bringing|dropping|picking|collecting|fetching|getting|looking(?= after)|babysitting|minding)|(driving|walking)(?= .*\b(?:to|from|home)\b))(?= )/i, (verb) => BASE[verb.toLowerCase()]!);
+
 /** "Pick up Leo" is something you do. "Call with Mum" and "Dentist" are things you are at. */
-export const isAction = byTitle((title) => {
+export const isAction = byTitle((given) => {
+  const title = asVerb(given);
   const [first = "", second] = title.toLowerCase().split(/\s+/);
   if (NOT_DOING.test(title)) return false;
   if (second === undefined) return NEEDS_NOTHING.test(first) && first !== "look" && first !== "work";
   return VERBS.has(first) && (!VERB_NEXT.test(second) || NEEDS_NOTHING.test(first));
 });
 /** Bringing somebody or something from one place to another. */
-export const isLift = (title: string) => /^(?:pick|collect|fetch|drop|take|get|bring|drive)\b/i.test(title);
+export const isLift = (title: string) => /^(?:pick|collect|fetch|drop|take|get|bring|drive)\b/i.test(asVerb(title));
 /** Something it does not matter who does it, as long as somebody does. */
 export const isErrand = byTitle((title) =>
-  isAction(title) && /^(?:pick|collect|fetch|drop|take|get|bring|drive|walk|look|watch|mind|babysit|help|feed|water|wash|clean|tidy|cook|bake|mow|buy|shop|order|return|post|send|print|hand|give|fix|hang|build|wait)\b/i.test(title));
+  isAction(title) && /^(?:pick|collect|fetch|drop|take|get|bring|drive|walk|look|watch|mind|babysit|help|feed|water|wash|clean|tidy|cook|bake|mow|buy|shop|order|return|post|send|print|hand|give|fix|hang|build|wait)\b/i.test(asVerb(title)));
 /** "Leo's dentist" is just "Dentist" once you know that it is Leo who goes. */
 export const childless = (title: string, child: Person) => {
   const short = without(title, child.name).replace(new RegExp(`^${literal(child.name)}['’]s? (?=\\S)`, "i"), "");
@@ -92,7 +98,7 @@ const thirdPerson = (verb: string) =>
 const gerund = (verb: string) =>
   /[^e]e$/.test(verb) ? `${verb.slice(0, -1)}ing` : /^(?:[^aeiou]*[aeiou][bdgmnprt]|babysit)$/.test(verb) ? `${verb}${verb.slice(-1)}ing` : `${verb}ing`;
 const onVerb = (title: string, change: (verb: string) => string) => {
-  const [first = "", ...rest] = title.split(/\s+/);
+  const [first = "", ...rest] = asVerb(title).split(/\s+/);
   return [change(first.toLowerCase()), ...rest].join(" ");
 };
 

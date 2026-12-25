@@ -2,7 +2,7 @@ import { earliestIn, latestIn } from "../now.ts";
 import { newPartKey } from "../parts.ts";
 import { canTake, isFixed, isWork } from "../fixed.ts";
 import { kindOf } from "../kinds.ts";
-import { canBeAtHome, canGoOnline, canRebook, canShorten, comesFirst, isOffToday, otherSide } from "../levers.ts";
+import { canBeAtHome, canGoOnline, canRebook, canShorten, canSplit, comesFirst, isOffToday, otherSide } from "../levers.ts";
 import { fitsBlock, fitTogether, isAhead, travelBetween, inThing } from "../problems.ts";
 import { HOME } from "../types.ts";
 import type { Day, Minute, Person, Thing } from "../types.ts";
@@ -34,7 +34,7 @@ export function options(day: Day, thing: Thing, was: Thing = thing): Outcome[] {
 function changes(day: Day, thing: Thing, was: Thing): Outcome[] {
   const found: Outcome[] = [];
   if (thing.state !== "on") return thing.start >= day.minute ? [[{ ...thing, state: "on" }]] : [];
-  if (!thing.firm.includes("today")) {
+  if (!isFixed(day, thing, "today")) {
     // Nobody finds a new day for a stand-up or a concert. But you can ask for another exam, because it is yours alone.
     // And a plumber comes back.
     const pointless = isRoutine(thing) || comesFirst(day, thing) !== undefined;
@@ -45,7 +45,7 @@ function changes(day: Day, thing: Thing, was: Thing): Outcome[] {
 
   const places = [thing];
   const inPlace = thing.where === was.where;
-  if (inPlace && thing.place !== "online" && canGoOnline(thing)) places.push({ ...thing, place: "online", where: "Online", stuck: null });
+  if (inPlace && thing.place !== "online" && canGoOnline(day, thing)) places.push({ ...thing, place: "online", where: "Online", stuck: null });
   if (inPlace && thing.where !== HOME && canBeAtHome(day, thing)) places.push(broughtHome(day, thing));
   for (const at of places) {
     if (at !== thing) found.push([at]);
@@ -60,7 +60,7 @@ function hands(day: Day, thing: Thing, was: Thing): Outcome[] {
   // Priya can take over the meeting with Priya. But if she hands it on, she is no longer in it.
   if (thing.doer !== was.doer && was.with.includes(thing.doer ?? "")) return [];
   const found: Outcome[] = [];
-  const team = helpers(day, thing, was), long = length(thing) >= 90;
+  const team = helpers(day, thing, was), long = length(thing) >= 90 && canSplit(day, thing);
   const later = rigid(day);
   for (const who of team) {
     const given = giveTo(thing, who);

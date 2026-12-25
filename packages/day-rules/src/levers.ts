@@ -5,6 +5,7 @@ import { canTake, isFixed, isOnTheirSide } from "./fixed.ts";
 import { kindOf } from "./kinds.ts";
 import { earliestIn, latestIn } from "./now.ts";
 import { newPartKey, originOf } from "./parts.ts";
+import { forChild } from "./school-run.ts";
 import { fitsBlock, inThing, isAhead } from "./problems.ts";
 import { HOME, PLACE_KINDS } from "./types.ts";
 import type { Day, Person, PlaceKind, Thing } from "./types.ts";
@@ -29,10 +30,12 @@ export const canRebook = (thing: Thing) => thing.stuck !== null && (thing.place 
 export const isOffToday = (thing: Thing) =>
   thing.stuck !== null && !canRebook(thing) && /\b(?:cancell?ed|called off|closed|shut|flooded|burn(?:ed|t) down|sold out|out of order)\b(?!.*\buntil\b)/i.test(thing.stuck);
 /** The place and the name both count: a "dentist" at a place we know nothing about still needs your teeth there. */
-export const canGoOnline = (thing: Thing) =>
-  !thing.firm.includes("place") && !thing.light && !isErrand(thing.title) && CAN_GO_ONLINE.has(thing.place) && CAN_GO_ONLINE.has(kindOf(thing.title)?.place ?? thing.place);
+export const canGoOnline = (day: Day, thing: Thing) =>
+  !isFixed(day, thing, "place") && !thing.light && !isErrand(thing.title) && CAN_GO_ONLINE.has(thing.place) && CAN_GO_ONLINE.has(kindOf(thing.title)?.place ?? thing.place);
 export const canBeAtHome = (day: Day, thing: Thing) =>
-  !thing.firm.includes("place") && CAN_BE_AT_HOME.has(thing.place) && !(kindOf(thing.title)?.job ?? false) && !awayAt(day, thing);
+  !isFixed(day, thing, "place") && CAN_BE_AT_HOME.has(thing.place) && !(kindOf(thing.title)?.job ?? false) && !awayAt(day, thing);
+/** Nobody fetches half a child. */
+export const canSplit = (day: Day, thing: Thing) => forChild(day, thing) !== "run";
 export const canShorten = (day: Day, thing: Thing) => !isFixed(day, thing, "time") && !TAKES_WHAT_IT_TAKES.has(thing.place);
 
 /** Flights and trains of whoever does this thing. After one they are in another city, after two they are back. */
@@ -111,7 +114,7 @@ function helper(day: Day, thing: Thing, to: string): string {
 /** Somebody is waiting for it, so it cannot simply go away. */
 function letGo(day: Day, key: string): Thing {
   const thing = open(day, key);
-  if (thing.firm.includes("today")) refuse(`${doThing(thing) ? `Somebody has to ${doThing(thing)}` : `${nameThing(thing)} has to happen`} today. Hand it to somebody instead.`);
+  if (isFixed(day, thing, "today")) refuse(`${doThing(thing) ? `Somebody has to ${doThing(thing)}` : `${nameThing(thing)} has to happen`} today. Hand it to somebody instead.`);
   return thing;
 }
 
@@ -169,6 +172,7 @@ const split = lever({
   args: z.strictObject({ thing: aThing, at: aMinute("When the other person takes over."), to: aPerson("takes the second part") }),
   act(day, { thing: key, at, to }) {
     const thing = open(day, key);
+    if (!canSplit(day, thing)) refuse(`One person has to ${doThing(thing) ?? `do ${nameThing(thing)}`} from start to end. Hand it over instead.`);
     const doer = helper(day, thing, to);
     if (at < day.minute) refuse(`It is already ${clock(day.minute)}. Pick a later time to split ${nameThing(thing)}.`);
     if (at < thing.start + SHORTEST_PART || at > thing.end - SHORTEST_PART)
@@ -205,7 +209,7 @@ const goOnline = lever({
   act(day, { thing: key }) {
     const thing = open(day, key);
     if (thing.place === "online") refuse(`${nameThing(thing)} ${agree(thing, "is")} online already.`);
-    if (!canGoOnline(thing)) refuse(`${nameThing(thing)} can't happen on a screen. Somebody has to be there.`);
+    if (!canGoOnline(day, thing)) refuse(`${nameThing(thing)} can't happen on a screen. Somebody has to be there.`);
     return replace(day, thing, { ...thing, place: "online", where: "Online", stuck: null });
   },
 });

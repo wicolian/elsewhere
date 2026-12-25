@@ -1,6 +1,6 @@
 import type { Day, Person, Thing } from "../src/index.ts";
 import type { MadeUp } from "./day.ts";
-import { referee } from "./referee.ts";
+import { firmOf, referee } from "./referee.ts";
 
 const HOME = "Home", ONLINE = "Online";
 const time = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
@@ -10,19 +10,20 @@ const ahead = (day: Day) => day.things.filter((t) => t.end > day.minute);
 const whoIs = ({ role, side }: Person) => (role === "child" ? "a child" : role === "desk" ? "a business" : side === "work" ? "somebody from work" : "family or a friend");
 
 /** A day that fell apart as plain text, for whoever wants to fix it: a language model, or you. It says all that the planner knows. */
-export function question({ day }: MadeUp): string {
+export function question(made: MadeUp): string {
+  const { day } = made;
   const name = (key: string | null) => day.people.find((p) => p.key === key)?.name ?? "nobody";
   const over = day.things.filter((t) => t.end <= day.minute);
   const line = (t: Thing, i: number) =>
-    [
+    t.state !== "on" ? `${i + 1}. ${t.title} is off already. ${t.stuck ?? ""} Write: ${i + 1} | another day` : [
       `${i + 1}. ${time(t.start)} to ${time(t.end)}, ${t.title}. Who does it: ${name(t.doer)}.`,
       t.with.length && `Also there: ${t.with.map(name).join(", ")}.`,
       `Where: ${t.where}.`,
       t.weight === 3 && "This is what the day is about.",
-      t.firm.includes("today") && "It has to happen today.",
-      t.firm.includes("time") && "The time is fixed.",
-      t.firm.includes("place") && "The place is fixed.",
-      t.firm.includes("who") && "Nobody else can do it.",
+      firmOf(made, t, "today") && "It has to happen today.",
+      firmOf(made, t, "time") && "The time is fixed.",
+      firmOf(made, t, "place") && "The place is fixed.",
+      firmOf(made, t, "who") && "Nobody else can do it.",
       t.light && "One only has to be there, so something else fits next to it at the same place or online.",
       t.stuck && `It can't happen like this: ${t.stuck}`,
     ].filter(Boolean).join(" ");
@@ -69,7 +70,7 @@ export function answered({ day }: MadeUp, answer: string): { day: Day; unread: s
     const was = coming[Number(number) - 1], before = things.filter((t) => t.key.split("~")[0] === was?.key).length;
     const clocks = [...when.matchAll(/(\d{1,2})[:.](\d{2})/g)].map(([, hour, minute]) => Number(hour) * 60 + Number(minute));
     const doer = day.people.find((p) => p.name.toLowerCase() === who.toLowerCase());
-    if (was && /another day/i.test(when)) things.push({ ...was, state: "later" });
+    if (was && /another day/i.test(when)) things.push(was.state === "on" ? { ...was, state: "later" } : was);
     else if (was && clocks.length === 2 && clocks[0]! < clocks[1]! && doer) things.push(changed(day, was, before, clocks[0]!, clocks[1]!, doer, where));
     else unread.push(`Can't read "${line.trim()}"`);
   }

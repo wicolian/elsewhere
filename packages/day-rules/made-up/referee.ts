@@ -1,6 +1,6 @@
 import { clock } from "../src/index.ts";
-import type { Day, Person, Thing } from "../src/index.ts";
-import { slowProblems } from "../test/slow.ts";
+import type { Day, Firm, Person, Thing } from "../src/index.ts";
+import { childWaits, slowProblems } from "../test/slow.ts";
 import type { MadeUp } from "./day.ts";
 import type { Truth } from "./ideas.ts";
 
@@ -23,6 +23,7 @@ export function referee(made: MadeUp, after: Day): string[] {
       continue;
     }
     const [first, last] = [on[0], on[on.length - 1]];
+    if (was.state === "on" && !on.length && firmOf(made, was, "today") && !wrong.includes(`nobody: ${was.key}`)) say("has to happen today, and does not");
     if (!first || !last || was.state !== "on") continue;
 
     const isMoved = first.start !== was.start || last.end !== was.end, real = truthOf(made, was);
@@ -47,16 +48,20 @@ export function referee(made: MadeUp, after: Day): string[] {
   return wrong;
 }
 
+/** What nobody can change: what the day says, what is true even when the day forgot to say it, and whatever a child is waiting for. */
+export const firmOf = (made: MadeUp, was: Thing, what: Firm): boolean =>
+  was.firm.includes(what) || (made.truth.get(was.key)?.firm.includes(what) ?? false) || (what !== "who" && !(what === "place" && was.light) && childWaits(made.day, was));
+
 /** Trouble has no truth of its own: what came with it is as firm as it says. */
 export const truthOf = ({ truth }: MadeUp, was: Thing): Truth =>
-  truth.get(was.key) ?? { own: was.firm.includes("who"), online: was.place === "work", home: was.place === "home", open: [0, 36 * 60], least: lengthOf(was), by: was.place === "work" ? "work" : "home", before: null };
+  truth.get(was.key) ?? { own: was.firm.includes("who"), online: was.place === "work", home: was.place === "home", open: [0, 36 * 60], least: lengthOf(was), by: was.place === "work" ? "work" : "home", before: null, firm: was.firm };
 
 /** Why somebody can't do a thing for whoever does it now. You can take anything back, and it is no news that the doer does it. */
 export function whyNotBy(made: MadeUp, was: Thing, person: Person): string | null {
   const real = truthOf(made, was), { name, role, side } = person;
   if (person.key === was.doer || role === "you") return null;
   if (person.saidNo) return `was handed to ${name}, who said no today`;
-  if (real.own || was.firm.includes("who")) return `can't be done by ${name}`;
+  if (real.own || firmOf(made, was, "who")) return `can't be done by ${name}`;
   if (role !== "adult") return `is not what ${name} is for`;
   if (real.by !== "anybody" && real.by !== side) return real.by === "work" ? `is a job, and ${name} is not a colleague` : `is not what ${name} from work does for you`;
   // "Pick up Sam" is about Sam. "Meet Ann with Sam" is something Sam could also do alone.
@@ -68,10 +73,10 @@ export const isLater = (was: Thing, start: number, end: number): boolean =>
   was.stuck !== null && (was.place === "airport" || was.place === "station") && start > was.start && end - start === lengthOf(was);
 
 /** Why a thing can't run from `start` to `end`. */
-export function whyNotAt({ day, truth }: MadeUp, was: Thing, start: number, end: number): string | null {
+export function whyNotAt(made: MadeUp, was: Thing, start: number, end: number): string | null {
   if (start === was.start && end === was.end) return null;
-  const least = Math.min(truth.get(was.key)?.least ?? lengthOf(was), lengthOf(was)), starts = day.things.map((t) => t.start);
-  if (was.firm.includes("time") && !isLater(was, start, end)) return `has a fixed time, and is now from ${clock(start)} to ${clock(end)}`;
+  const { day, truth } = made, least = Math.min(truth.get(was.key)?.least ?? lengthOf(was), lengthOf(was)), starts = day.things.map((t) => t.start);
+  if (firmOf(made, was, "time") && !isLater(was, start, end)) return `has a fixed time, and is now from ${clock(start)} to ${clock(end)}`;
   if (start !== was.start && start < day.minute) return "moved into the past";
   if (start < Math.min(SEVEN, ...starts) || start > Math.max(TEN_PM, ...starts)) return `is in the night now, at ${clock(start)}`;
   return end - start < least ? `is only ${end - start} minutes long` : null;
@@ -80,7 +85,7 @@ export function whyNotAt({ day, truth }: MadeUp, was: Thing, start: number, end:
 /** Where else a thing can happen. */
 export function otherPlaces(made: MadeUp, was: Thing): Pick<Thing, "place" | "where">[] {
   const real = truthOf(made, was);
-  if (was.firm.includes("place")) return [];
+  if (firmOf(made, was, "place")) return [];
   return [...(real.online ? [{ place: "online" as const, where: ONLINE }] : []), ...(real.home ? [{ place: "home" as const, where: HOME }] : [])];
 }
 

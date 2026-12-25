@@ -1,4 +1,4 @@
-import { canTake } from "./fixed.ts";
+import { canTake, isFixed } from "./fixed.ts";
 import { cameFrom } from "./parts.ts";
 import { atThing, clock, doThing, nameOf, nameThing, noStop, personOf, upper } from "./words.ts";
 import { HOME } from "./types.ts";
@@ -47,7 +47,7 @@ export function troubles(day: Day, before?: Day): Trouble[] {
   for (const thing of day.things) {
     if (!isAhead(day, thing)) continue;
     if (thing.state === "on") ahead.push(thing);
-    else if (thing.firm.includes("today")) add("nobody", [thing], null, thing.start);
+    else if (isFixed(day, thing, "today")) add("nobody", [thing], null, thing.start);
   }
 
   for (const thing of ahead) {

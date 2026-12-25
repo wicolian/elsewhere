@@ -261,7 +261,7 @@ export function amiss(day: Day, text: string, told: Told, isTrouble: boolean): A
       ...told.things.flatMap(({ start, end, by }) => [start, end, by]),
       ...allNews(told).flatMap(({ from, until }) => [from, until]),
       ...told.people.flatMap(({ from, until }) => [from, until]),
-      ...(told.wishes ?? []).flatMap(({ from, until }) => [from, until]),
+      ...allWishes(told).flatMap(({ from, until }) => [from, until]),
     ].flatMap((at) => (minuteIn(at) === null ? [] : [minuteIn(at)! % HALF_DAY])),
   );
   for (const one of day.things) for (const at of [one.start, one.end]) taken.add(at % HALF_DAY);
@@ -326,13 +326,17 @@ function amissInWish(
 ) {
   const { what, said } = wish;
   if (!words.has(said)) add("quote", wish, `"${said}" is not in their words. Copy the words exactly.`);
-  if (what === "spare" && (isYou(wish.who) || !(isOfDay(day, wish.who!) || isInDay(wish.who!)))) {
-    const names = day.people.flatMap(({ name, role }) => (role === "you" ? [] : [name])).join(", ");
-    add(
-      "key",
-      wish,
-      `Who is to be left alone in "${said}"? "${wish.who ?? ""}" is not on the day. The people are: ${names}. If you can't tell which of them, leave the wish out and ask.`,
-    );
+  if (what === "spare") {
+    const others = day.people.filter(({ role }) => role !== "you"),
+      isThere = !isYou(wish.who) && (isOfDay(day, wish.who!) || isInDay(wish.who!));
+    // "Not her again" could be anybody, unless there is only one person to ask.
+    const isNamed = others.length < 2 || nameWords(day, wish.who).some((word) => words.has(word));
+    if (!isThere || !isNamed)
+      add(
+        "key",
+        wish,
+        `Who is to be left alone in "${said}"? ${isThere ? `They do not name "${wish.who}".` : `"${wish.who ?? ""}" is not on the day.`} The people are: ${others.map(({ name }) => name).join(", ")}. If you can't tell which of them, leave the wish out and put these words in a question.`,
+      );
   }
   if ((what === "keep" || what === "wait") && !known.has(wish.thing ?? ""))
     add(
@@ -345,11 +349,15 @@ function amissInWish(
     until = minuteIn(wish.until);
   if (from === null || (until !== null && until <= from))
     return add("half", wish, `${what} needs from, the time from which it holds, and until only after that.`);
-  if (from <= Math.max(day.minute, NIGHT))
+  // Nobody who wants to be home by nine means nine in the morning.
+  if (
+    from <= Math.max(day.minute, NIGHT) ||
+    (what === "home" && from < HALF_DAY && !/\b\d*(?:am|a\.m|morning)\b/i.test(said))
+  )
     return add(
       "night",
       wish,
-      `${clock(from)} in "${said}" is over, or in the middle of the night. Is it ${twelveLater(from)}?`,
+      `${clock(from)} in "${said}" is over, or not what anybody means. Write "${written(from + HALF_DAY)}" and do not ask.`,
     );
   const isPossible = possible(words, day);
   for (const at of [from, until])
@@ -358,6 +366,10 @@ function amissInWish(
 }
 const isOfDay = (day: Day, name: string) =>
   day.people.some((one) => one.key === name || bareName(one.name) === bareName(name));
+const nameWords = (day: Day, who: string | null | undefined) =>
+  bareName(day.people.find(({ key }) => key === who)?.name ?? who ?? "")
+    .split(" ")
+    .filter((word) => word.length > 1);
 /** "Keep my evening free" says no hour, and everybody knows about when that is. */
 const isPartOfDay = (said: string, at: Minute) =>
   PARTS.some(([word, from, until]) => word.test(said) && at >= from && at <= until);
@@ -371,6 +383,10 @@ const PARTS: [RegExp, Minute, Minute][] = [
 const allNews = ({ news, questions }: Told) => [
   ...news,
   ...questions.flatMap(({ answers }) => answers.flatMap((one) => one.news ?? [])),
+];
+const allWishes = ({ wishes, questions }: Told) => [
+  ...(wishes ?? []),
+  ...questions.flatMap(({ answers }) => answers.flatMap((one) => one.wishes ?? [])),
 ];
 const BY_CAR =
   /\b(?:car|van|truck|motorbike|scooter|driv\w*|licen[cs]e|ankle|foot|leg|wrist|get about|get around|tyre|tire|battery)\b/i;

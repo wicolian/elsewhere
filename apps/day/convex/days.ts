@@ -106,7 +106,8 @@ export const view = query({
       ),
     );
     const day = await load(ctx, row);
-    const { wishes: _, ...forGuests } = day;
+    const { wishes: _, ...rest } = day,
+      forGuests: Day = rest;
     return {
       /** With `wishes`, what they ask of every plan. Not for guests: "Not Dad" may be read by Dad. */
       day: owner ? day : forGuests,

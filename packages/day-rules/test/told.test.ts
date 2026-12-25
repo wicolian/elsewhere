@@ -12,7 +12,7 @@ import {
   read,
   settle,
 } from "../src/index.ts";
-import type { Day, Settled, Told, ToldNews, ToldThing } from "../src/index.ts";
+import type { Day, Settled, Told, ToldNews, ToldThing, ToldWish } from "../src/index.ts";
 
 const EIGHT = 8 * 60,
   at = (hour: number, minute = 0) => hour * 60 + minute;
@@ -299,5 +299,36 @@ describe("what went wrong is never made to fit", () => {
     });
     expect(shock).toBeNull();
     expect(unsure.join()).toMatch(/Hughes/);
+  });
+});
+
+describe("what they ask of every plan is a wish, and held against their words like everything else", () => {
+  const day = dayOf("dentist at 11, lunch with Dad at 1, pitch at 3");
+  const wish = (said: string, more: Partial<ToldWish>): ToldWish => ({ said, what: "home", ...more });
+  it("an evening is an evening, whichever nine the reader wrote down", () => {
+    const text = "have to be home 9 at the latest";
+    const { wishes, unsure } = hear(day, text, { wishes: [wish(text, { from: "9:00" })] });
+    expect(wishes).toEqual([{ kind: "home", from: at(21) }]);
+    expect(unsure).toEqual([]);
+  });
+  it("an hour that nobody said is no wish", () => {
+    const text = "I want to be home early";
+    const { wishes, unsure } = hear(day, text, { wishes: [wish(text, { from: "16:40" })] });
+    expect(wishes).toBeUndefined();
+    expect(unsure.join()).toContain(text);
+  });
+  it("whoever is not on the day is not put there to be left alone", () => {
+    const text = "don't ask Karen",
+      people = [{ name: "Karen", role: "adult", side: "work" } as const];
+    const heard = hear(day, text, { people, wishes: [wish(text, { what: "spare", who: "Karen" })] });
+    expect(heard).toMatchObject({ people: [], unsure: [expect.stringContaining("Nobody called Karen")] });
+    expect(heard.wishes).toBeUndefined();
+  });
+  it("a question that no answer to would change anything is not asked", () => {
+    const text = "make it nicer",
+      answers = [{ says: "The morning" }, { says: "The evening" }];
+    const heard = hear(day, text, { questions: [{ about: text, asks: "What should be nicer?", answers }] });
+    expect(heard.questions).toEqual([]);
+    expect(heard.unsure).toEqual(['I did not understand "make it nicer".']);
   });
 });

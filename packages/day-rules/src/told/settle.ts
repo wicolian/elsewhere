@@ -4,7 +4,7 @@ import { account, isTheWay } from "./account.ts";
 import type { Account } from "./account.ts";
 import { bareName } from "./amiss.ts";
 import type { Amiss } from "./amiss.ts";
-import { minuteIn, written } from "./told.ts";
+import { minuteIn, QUESTIONS, written } from "./told.ts";
 import type { Told, ToldNews, ToldThing, ToldWish } from "./told.ts";
 import { Words } from "./words.ts";
 
@@ -119,6 +119,9 @@ export function settle(
     unsure.add(
       `I read "${heard.said.replace(/[.!?]+$/, "")}", but it changes nothing from now on. Check that the day is right.`,
     );
+  // Nobody can ask it in a way that an answer would help.
+  for (const { about } of told.questions)
+    if (all.questions.length < QUESTIONS && !all.questions.some((one) => one.about === about)) lost(about);
   // A thing without a time, and no hour left to offer for it.
   for (const { title, start, by, end } of things) {
     if (minuteIn(start) ?? minuteIn(by) ?? minuteIn(end) ?? null) continue;
@@ -131,7 +134,8 @@ export function settle(
   return { ...all, unsure: [...unsure] };
 }
 
-export const notUnderstood = (said: string) => `I did not understand "${said.replace(/[.!?]+$/, "")}".`;
+export const notUnderstood = (said: string) =>
+  `I did not understand "${said.replace(/^["“”]+|[.!?"“”]+$/g, "")}".`;
 
 const later = (time: string | null | undefined) => {
   const at = minuteIn(time);

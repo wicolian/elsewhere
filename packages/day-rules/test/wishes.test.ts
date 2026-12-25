@@ -1,6 +1,18 @@
 // What people ask of all eight plans: "not Dad", "home by five", "lunch stays". A plan keeps it, or says that it can't.
 import { expect, it } from "vitest";
-import { applyShock, plan, problems, pull, SAMPLES, TEMPERS, unkept, ways } from "../src/index.ts";
+import {
+  applyShock,
+  plan,
+  problems,
+  pull,
+  SAMPLES,
+  TEMPERS,
+  unkept,
+  ways,
+  wishesIn,
+  withoutWish,
+  withWishes,
+} from "../src/index.ts";
 import type { Day, Wanted } from "../src/index.ts";
 
 const broken = (sample: string, shock: string): Day => {
@@ -85,4 +97,31 @@ it("taken back, a wish leaves nothing behind", () => {
   const day = broken("parent", "car");
   for (const { key } of TEMPERS)
     expect(plan({ ...asking(day, CAN_BE[0]![2]), wishes: [] }, key).pulls).toEqual(plan(day, key).pulls);
+});
+
+it.each([
+  ["Don't ask Dad.", ["Not Dad"], ""],
+  ["please don't move the dentist", ["The dentist stays"], ""],
+  ["not Maya again and I'd rather not drive", ["Not Maya", "No driving"], ""],
+  ["home by 5, whatever happens", ["Home by 5 pm"], ""],
+  ["nothing after 6", ["Free from 6 pm"], ""],
+  ["Maya is ill. The pitch can wait", ["The big pitch can wait"], "Maya is ill."],
+  // News, or nobody can know what it is about.
+  ["Dad can't", [], "Dad can't"],
+  ["not today", [], "not today"],
+  ["the meeting can wait", [], "the meeting can wait"],
+  ["home at 5 with Leo", [], "home at 5 with Leo"],
+])("the rules hear %s", (text, says, left) => {
+  const day = broken("parent", "car"),
+    { wishes, rest } = wishesIn(day, text);
+  expect((withWishes(day, wishes).wishes ?? []).map((one) => one.says)).toEqual(says);
+  expect(rest.trim()).toBe(left);
+});
+
+it("the last thing said about something counts", () => {
+  const day = broken("parent", "car");
+  const say = (now: Day, text: string) => withWishes(now, wishesIn(now, text).wishes);
+  const after = say(say(day, "lunch stays, home by 5"), "lunch can wait, home by 6");
+  expect(after.wishes?.map(({ says }) => says)).toEqual(["Lunch with Dad can wait", "Home by 6 pm"]);
+  expect(after.wishes!.reduce((now, { key }) => withoutWish(now, key), after)).toEqual(day);
 });

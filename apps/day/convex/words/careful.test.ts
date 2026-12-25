@@ -147,3 +147,31 @@ test("without an answer from the model the rules read it, and the day says that 
   ]);
   expect(unsure.join()).toMatch(/Check that the day is right/);
 });
+
+test("a wish that could be about anybody is asked about, and the answer is a wish and not news", async () => {
+  const day = await a.t.mutation(api.days.start, { visitor: ME, sample: "parent" });
+  const said = "not her again",
+    spare = (who: string) => ({ says: who, wishes: [{ what: "spare", said, who }] });
+  const seen = await tell(
+    day,
+    "trouble",
+    said,
+    { wishes: [{ what: "spare", said, who: "Maya" }] },
+    {
+      questions: [
+        { about: said, asks: "Who do you want to leave alone?", answers: ["Maya", "Jo"].map(spare) },
+      ],
+    },
+  );
+  expect(seen.day.wishes).toBeUndefined();
+  await a.t.mutation(api.words.read.answer, {
+    day,
+    visitor: ME,
+    question: seen.questions[0]!.key,
+    answer: 1,
+  });
+  const after = await a.view(day);
+  expect(after.day.wishes?.map(({ says }) => says)).toEqual(["Not Jo"]);
+  expect(after.day.wrong).toBeNull();
+  expect(after.questions).toEqual([]);
+});

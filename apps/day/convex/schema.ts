@@ -117,7 +117,10 @@ export const question = v.object({
   thing: maybe,
   says: v.string(),
   answers: v.array(
-    v.object({ says: v.string(), does: v.object({ shock: v.union(v.null(), shock), loosen: maybe }) }),
+    v.object({
+      says: v.string(),
+      does: v.object({ shock: v.union(v.null(), shock), loosen: maybe, wishes: v.optional(v.array(wanted)) }),
+    }),
   ),
 });
 /** What a reader makes of somebody's words, a model or the rules. Nothing in it is believed before `words/check.ts` has looked. */

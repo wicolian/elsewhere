@@ -111,6 +111,15 @@ const news = z.object({
   place: z.enum(PLACE_KINDS).nullish(),
   where: z.string().nullish(),
 });
+const wish = z.object({
+  said,
+  what: z.enum(WISHES),
+  who: z.string().nullish().describe("spare: the name of who is to be left alone."),
+  thing: z.string().nullish().describe("keep and wait: the key of the thing."),
+  hold: z.enum(HOLDS).nullish().describe("keep: what about it has to stay."),
+  from: time,
+  until: time,
+});
 const heard = z.object({
   people: z.array(
     z.object({
@@ -137,25 +146,14 @@ const heard = z.object({
     }),
   ),
   news: z.array(news),
-  wishes: z
-    .array(
-      z.object({
-        said,
-        what: z.enum(WISHES),
-        who: z.string().nullish().describe("spare: the name of who is to be left alone."),
-        thing: z.string().nullish().describe("keep and wait: the key of the thing."),
-        hold: z.enum(HOLDS).nullish().describe("keep: what about it has to stay."),
-        from: time,
-        until: time,
-      }),
-    )
-    .nullish()
-    .describe("What they ask of the plan. Usually empty."),
+  wishes: z.array(wish).nullish().describe("What they ask of the plan. Usually empty."),
   questions: z.array(
     z.object({
       about: said,
       asks: z.string(),
-      answers: z.array(z.object({ says: z.string(), news: z.array(news).nullish() })),
+      answers: z.array(
+        z.object({ says: z.string(), news: z.array(news).nullish(), wishes: z.array(wish).nullish() }),
+      ),
     }),
   ),
 });
@@ -213,13 +211,13 @@ why is for them to read. Keep their words and change only "I" and "my": "The van
 
 WISHES are what they ask of whoever plans the day. Nothing happened: it is what they want. One entry for each person, thing or hour.
 - spare: somebody is not to be asked for anything: "don't ask Dad", "not Maya again", "Kit has done enough", "leave Jo out of it". who is the name. Somebody who can't do it is news, not a wish: "Dad can't", "Maya is ill".
-- keep: a thing that is on the day has to stay: "lunch stays", "the dinner is sacred", "don't move the dentist". thing is its key. hold is all, or today when it may move and only has to happen ("I'm not cancelling lunch", "Leo has to get his swim in"), time when only the hour must stay, who when the same person has to do it ("I want to do it myself").
+- keep: a thing that is on the day has to stay: "lunch stays", "the dinner is sacred", "don't move the dentist". thing is its key. hold is all, also for "don't move it". It is today when it only has to happen, at whatever time: "I'm not cancelling lunch", "I still want to call Ann", "Leo has to get his swim in". It is time when they name the hour that must stay, and who when the same person has to do it: "I want to do it myself".
 - wait: a thing that may move, go to somebody else or not happen: "the pitch can wait", "the call isn't important", "I don't mind missing it". It is still on. A thing that they say is off is news.
 - home: they want to be at home from then on: "home by 5" is from "17:00".
 - free: they want nothing in that time: "nothing after 6" is from "18:00", "keep 1 to 2 free" has from and until, "keep my evening free" is from "18:00" when they say no hour.
 - noDriving: they would rather not drive, or can't face it. A broken car is news.
-What can't move, said while they tell you of a thing for the first time, is fixed, and not a wish. A wish that you can't tell what it is about is no wish: ask, or leave it as nothing.
+What can't move, said while they tell you of a thing for the first time, is fixed, and not a wish. When you can't tell who or what a wish is about, it is a question and not a wish.
 
 PEOPLE are everybody they name, and everybody in who and with, with from and until only when they say when somebody can help. Leave out a sitter or a carer who cancelled.
 
-QUESTIONS are only for words that you can't make out and that change the day, at most two. Each has two or three short answers they can tap, with the news each one comes to. If you know what they mean, do not ask. Usually this is empty.`;
+QUESTIONS are only for words that you can't make out and that change the day, at most two. asks is short, with times like "9 pm". Each has two or three short answers they can tap, with the news or the wishes each one comes to: "Who do you want to leave alone?" has a spare for each person it could be. When you can't think of answers like that, do not ask, and leave it as nothing. If you know what they mean, do not ask. Usually this is empty.`;

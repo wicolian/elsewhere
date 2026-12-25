@@ -1,6 +1,6 @@
 // What a careful reader writes down of somebody's words. A model fills this in, and nothing in it is believed: `amiss.ts`
 // holds it against the words, and `account.ts` makes a day of it.
-import type { Minute, Person, PlaceKind, Shock } from "../types.ts";
+import type { Minute, Person, PlaceKind, Shock, Wanted } from "../types.ts";
 
 /** Everything that can happen to a day. A trouble that is none of these is not understood, and gets asked about. */
 export const NEWS = ["cannot", "needed", "minding", "newTime", "off", "noRide", "slower", "nothing"] as const;
@@ -46,11 +46,6 @@ export type ToldPerson = {
   from?: string | null;
   until?: string | null;
 };
-export type ToldQuestion = {
-  about: string;
-  asks: string;
-  answers: { says: string; news?: ToldNews[] | null }[];
-};
 /** What they ask of every plan, whatever happened. */
 export const WISHES = ["spare", "keep", "wait", "home", "free", "noDriving"] as const;
 /** What about a thing has to stay. */
@@ -66,6 +61,11 @@ export type ToldWish = {
   from?: string | null;
   until?: string | null;
 };
+export type ToldQuestion = {
+  about: string;
+  asks: string;
+  answers: { says: string; news?: ToldNews[] | null; wishes?: ToldWish[] | null }[];
+};
 export type Told = {
   people: ToldPerson[];
   things: ToldThing[];
@@ -79,6 +79,8 @@ export type Does = {
   shock: Shock | null;
   /** This thing can move after all. */
   loosen: string | null;
+  /** They ask this of every plan. Not there when they don't. */
+  wishes?: Wanted[];
 };
 /** One short question with two or three answers to tap. */
 export type Question = {

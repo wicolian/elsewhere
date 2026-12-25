@@ -185,7 +185,7 @@ export const answer = mutation({
     const asked = reading?.questions?.find((one) => one.key === question),
       does = asked?.answers[which]?.does;
     if (!reading || !does) refuse("That question is answered already.");
-    if (does.shock || does.loosen !== null) {
+    if (does.shock || does.loosen !== null || does.wishes) {
       const ask = await openAsk(ctx, row._id);
       if (ask) await stopAsk(ctx, ask);
       const before = await load(ctx, row);
@@ -199,8 +199,16 @@ export const answer = mutation({
   },
 });
 
-function answered(before: Day, { shock, loosen }: Does): Day {
-  const { day } = takeIn(before, { people: [], things: [], busy: [], travel: null, shock, unsure: [] });
+function answered(before: Day, { shock, loosen, wishes = [] }: Does): Day {
+  const { day } = takeIn(before, {
+    people: [],
+    things: [],
+    busy: [],
+    travel: null,
+    shock,
+    wishes,
+    unsure: [],
+  });
   return {
     ...day,
     // An answer says more about what happened. It is not a second thing that went wrong.

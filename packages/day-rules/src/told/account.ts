@@ -116,11 +116,13 @@ class Accountant {
     const busy = this.#busy(told.people, day);
     const shock = this.#shock(told.news, day);
     const asked = told.questions.flatMap((one, i): Question[] => {
-      const answers = one.answers.slice(0, ANSWERS).map(({ says, news }) => ({
-        says,
-        does: { shock: news?.length ? this.#shock(news, day) : null, loosen: null },
-      }));
-      return answers.length < 2
+      const answers = one.answers.slice(0, ANSWERS).map(({ says, news, wishes: asks }) => {
+        const wishes = (asks ?? []).flatMap((wish) => this.#wish(wish));
+        const shock = news?.length ? this.#shock(news, day) : null;
+        return { says, does: { shock, loosen: null, ...(wishes.length ? { wishes } : {}) } };
+      });
+      // With answers that all do nothing, somebody taps one and waits for something to happen.
+      return answers.length < 2 || !answers.some(({ does }) => does.shock ?? does.wishes)
         ? []
         : [{ key: `unclear-${i}`, kind: "unclear", about: one.about, thing: null, says: one.asks, answers }];
     });
@@ -142,7 +144,7 @@ class Accountant {
       from = minuteIn(since);
     switch (what) {
       case "spare": {
-        const one = this.#who(who);
+        const one = this.#met(who);
         return one && one !== this.#people.you ? [{ kind: "spare", who: one.key }] : [];
       }
       case "keep":
@@ -158,13 +160,19 @@ class Accountant {
     }
   }
 
+  /** Somebody who is on the day already, or was named as somebody to be on it. */
+  #met(name: string | null | undefined): Person | undefined {
+    const low = (name ?? "").trim().toLowerCase();
+    return this.#known.get(low) ?? this.#people.all.find((one) => one.key === low || isCalled(one, low));
+  }
+
   /** Whoever goes by this name. "you" is you. Null for nobody at all. */
   #who(name: string | null | undefined, given: Partial<ToldPerson> = {}): Person | null {
     const said = (name ?? "").trim().replace(/['’]s$/, ""),
       low = said.toLowerCase();
     if (!low || /^(?:nobody|no one|none|null)$/.test(low)) return null;
     if (/^(?:you|me|i|myself|yourself)$/.test(low)) return this.#people.you;
-    const known = this.#known.get(low) ?? this.#people.all.find((one) => isCalled(one, low));
+    const known = this.#met(said);
     if (known) return known;
     const { role = "adult", side = "home" } = given;
     const bare = low.replace(/^(?:my|your|our|the|a|an) /, ""),

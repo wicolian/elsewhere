@@ -127,6 +127,16 @@ export function amiss(day: Day, text: string, told: Told, isTrouble: boolean): A
           news,
           `"${key}" is new. Which thing that was on the day already gets this time? Give the key of that one, and leave "${key}" out of things. If it is none of them, leave the news out.`,
         );
+      // "I'm covering his shift from four" is a shift more, and yours stays where it is.
+      const more = told.things.find(
+        (one) => !isOn(one.key) && one.key !== key && from !== null && minuteIn(one.start) === from,
+      );
+      if (isTrouble && isOn(key) && more)
+        add(
+          "fresh",
+          news,
+          `"${more.key}" is new and starts then. Does "${key}" really move there too? If not, leave the news out.`,
+        );
       const moved = day.things.find((one) => one.key === key) ?? told.things.find((one) => one.key === key);
       if (moved && from !== null && from === startOf(moved) && !sharesAWord(moved.title, news.said))
         add(

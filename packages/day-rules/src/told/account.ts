@@ -12,7 +12,7 @@ import { HOME } from "../types.ts";
 import type { Block, Day, Firm, Minute, Person, Shock, Thing } from "../types.ts";
 import { clock, inside, list, nameThing, upper } from "../words.ts";
 import { firmly, nobodyMoves } from "./nobody-moves.ts";
-import { ANSWERS, minuteIn, QUESTIONS } from "./told.ts";
+import { ANSWERS, minuteIn, QUESTIONS, written } from "./told.ts";
 import type { Question, Told, ToldNews, ToldPerson, ToldThing } from "./told.ts";
 
 /** What an answer comes to, in the shape in which everything joins a day. */
@@ -29,6 +29,7 @@ const NOT_BEFORE =
   /(?:\bnot|n['’]?t)\b[^.,]*\bbefore\b|(?:\bnot|n['’]?t)\b[^.,]*\b(?:here|there|arriv\w+|come|open|start)\b[^.,]*\b(?:till|until)\b/i;
 const NOT_OVER =
   /(?:\bnot|n['’]?t)\b[^.,]*\b(?:out|done|finish\w*|over|away|free|leave)\b[^.,]*\b(?:before|till?|until)\b/i;
+const CLOSES_AT = /\b(?:clos\w+|shut\w*|finish\w*|end\w*)\b[^.,]*\b(?:at|from)\b/i;
 const DEADLINE = /\b(?:deadline|due|hand(?:ed)? in|submit\w*)\b/i;
 const BRING = /\b(?:to (?:the )?(?:school|nursery|daycare|kindergarten)|drop|take|school run)\b/i;
 const FETCH = /\b(?:pick.?up|pick|collect|fetch|get|bring)\b/i;
@@ -176,6 +177,7 @@ class Accountant {
       rows.map((row) => ({ ...row, thing: fromHome(row.thing, planned) })),
       { ...before, people: this.#people.all },
       keyOf,
+      { isTrouble: this.#isTrouble },
     );
     // A planned day of work has other things in it. A shift that somebody just gave you has not.
     const heavy = new Set(rows.filter(({ thing }) => !thing.light).map(({ thing }) => thing.key));
@@ -416,7 +418,10 @@ class Accountant {
           ({ key, role }) =>
             role === "child" && things.some((t) => t.place === "school" && t.with.includes(key)),
         );
-        if (child && this.#noSchool({ ...news, place: "school" }, child, day, shock)) return;
+        // "Closing at one" is when somebody has to be there, and not how long it is shut.
+        const shuts = CLOSES_AT.test(news.said) ? minuteIn(news.from ?? news.until) : null,
+          then = shuts === null ? {} : { what: "needed" as const, from: written(shuts), until: null };
+        if (child && this.#noSchool({ ...news, ...then, place: "school" }, child, day, shock)) return;
         // The power is back at four, and the dentist is at half past.
         const hit = things.filter((t) => t.start < (until ?? FAR) && t.end > (from ?? 0));
         shock.stuck.push(...hit.map(({ key }) => ({ thing: key, why })));

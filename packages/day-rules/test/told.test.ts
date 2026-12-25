@@ -209,3 +209,48 @@ it("when the sitter cancels you look after the children from when the sitter wou
   const { day: asked } = pull(now, "hand", { thing: minding.key, to: sitter.key });
   expect(problems(asked).some(({ things }) => things.includes(minding.key))).toBe(true);
 });
+
+describe("what went wrong is never made to fit", () => {
+  const wrongAt = (day: Day) => problems(day).flatMap(({ things }) => things);
+  it("whoever waits in from 11 to 4 is at home all that time, also while there is a lunch", () => {
+    const day = dayOf("lunch with Greta at 12:30, passport office at 3"),
+      text = "waiting in for the gas engineer, any time from 11 to 4";
+    const now = after(
+      day,
+      hear(day, text, {
+        things: [thing(text, "Gas engineer", { start: "11:00", end: "16:00", place: "home" })],
+      }),
+    );
+    const waits = now.things.filter(({ title }) => /gas engineer/i.test(title));
+    expect(waits.map(({ start, end }) => [start, end])).toEqual([[at(11), at(16)]]);
+    expect(wrongAt(now)).toContain(waits[0]!.key);
+  });
+  it("a nursery that closes at one is a child to fetch at one, and to be with after that", () => {
+    const day = dayOf("client meeting at 2, pick up Ada from nursery at 5:15"),
+      text = "nursery is closing at 1 today";
+    const { key } = titled(day, /ada/i)!;
+    const now = after(day, hear(day, text, { news: [news("off", text, { things: [key], until: "13:00" })] }));
+    expect(titled(now, /pick up/i)).toMatchObject({ start: at(13), state: "on", stuck: null });
+    expect(titled(now, /look after/i)!.end).toBeGreaterThan(at(14));
+    expect(wrongAt(now)).toContain(titled(now, /client/i)!.key);
+  });
+  it("not being out before three is when it ends", () => {
+    const day = dayOf("workshop 8 to 1, clinic 2 to 5"),
+      text = "the workshop is overrunning, I won't be out before 3";
+    const { key } = titled(day, /workshop/i)!;
+    const now = after(
+      day,
+      hear(day, text, { news: [news("newTime", text, { things: [key], until: "15:00" })] }),
+    );
+    expect(titled(now, /workshop/i)).toMatchObject({ start: at(8), end: at(15) });
+  });
+  it("a new time for the wrong thing changes nothing, and is said", () => {
+    const day = dayOf("ceiling at Hughes 8 to 12, quote in Barnet at 1"),
+      text = "the Hughes job won't be done till 3";
+    const { shock, unsure } = hear(day, text, {
+      news: [news("newTime", text, { things: [titled(day, /quote/i)!.key], until: "15:00" })],
+    });
+    expect(shock).toBeNull();
+    expect(unsure.join()).toMatch(/Hughes/);
+  });
+});

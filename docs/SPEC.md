@@ -94,37 +94,44 @@ import { createElsewhere } from "convex-elsewhere";
 import { components } from "./_generated/api";
 import schema from "./schema";
 export const { query, mutation, action, internalQuery, internalMutation, internalAction, worlds } =
-  createElsewhere(components.elsewhere, schema);
+  createElsewhere(components.elsewhere, schema, { labels: { "letters:send": ({ to }) => `Send the letter to ${to}` } });
 ```
 
 Then an app changes one import per file: `./_generated/server` becomes `./elsewhere`. Its functions now accept a hidden
 optional `world` argument and work in any world. With no `world` they behave exactly as before. A function that declares
 an argument of its own called `world` is about worlds: it runs in reality and gets the id like any other value.
 
+`labels` is optional and names scheduled jobs for people, by function. A job without one reads "Run letters:send".
+
+`npx convex-elsewhere check [folder]` lists every function that still writes through Convex's own builders, with its line,
+and exits with 1 when there is one. `// elsewhere-ignore: reason` above a function says it is meant to be like that.
+
 ### Inside a wrapped function
 
 - `ctx.db`: same types as Convex's own reader and writer. In a world, `get`, `query().withIndex/order/filter/collect/take/
   first/unique/paginate/for await`, `insert`, `patch`, `replace`, `delete`, `normalizeId` all work.
 - `ctx.now(): number`
-- `ctx.world: { id, name, kind, clock } | null`
+- `ctx.world: World | null`
 - `ctx.effect(kind, { label, payload, run })`: `run` is a function reference (action or mutation). Reality: scheduled at
   once. World: held. `label` is a sentence a person can read, because the merge screen shows it.
 - `ctx.scheduler.runAfter / runAt / cancel`: Reality: unchanged. World: kept in the world and run on the world's clock by
   `worlds.advance` (wrapped mutations), or held as an effect (actions).
 - `ctx.runQuery / runMutation / runAction` pass the world along to every function of the app. In a world, a mutation or
   action of another component throws, because it would act for real. Its queries work and see it as it is now.
-- `ctx.storage`, vector search, text search and `ctx.db.system` inside a world throw `ElsewhereError` with code
+- `ctx.storage` can read in a world: `getUrl`, `getMetadata`, `get`. Everything on it that writes, vector search, text search and `ctx.db.system` inside a world throw `ElsewhereError` with code
   `NOT_IN_A_WORLD` and a sentence saying what to do instead. The other codes are `WORLD_NOT_FOUND`, `WORLD_CLOSED`,
   `DREAMS_DO_NOT_MERGE` and `UNKNOWN_TABLE`. `error.data.code` reaches the browser.
 
 ### `worlds` (used inside the app's own functions, so the app decides who may call it)
 
 ```ts
-worlds.open(ctx, { name, kind?: "decision" | "dream", from?: WorldId, meta?, clock? }): Promise<WorldId>
+worlds.open(ctx, { name, kind?: "decision" | "dream", from?: WorldId, meta?, clock?, ttl? /* ms, a day. Infinity keeps it */ }): Promise<WorldId>
 worlds.get(ctx, id): Promise<World | null>
 worlds.list(ctx, { parent?, state?, limit? }): Promise<World[]>
-worlds.diff(ctx, id): Promise<{ changes: Change[]; effects: HeldEffect[]; counts: { added, changed, removed, held } }>
-worlds.preview(ctx, id): Promise<{ clashes: Clash[] }>              // what merge would say right now, live in a query
+worlds.diff(ctx, id?): Promise<{ changes: Change[]; effects: HeldEffect[]; counts: { added, changed, removed, held } }>  // both lists oldest first
+worlds.preview(ctx, id?): Promise<{ clashes: Clash[] }>             // what merge would say right now, live in a query
+//   diff and preview without an id mean the world the function runs in
+worlds.refresh(ctx, id): Promise<{ clashes: Clash[] }>              // catch up with what it was opened from
 worlds.merge(ctx, id, { settle?: Record<ClashKey, "reality" | "world"> }): Promise<
   | { ok: true; added; changed; removed; sent; ids: Record<string, string> }
   | { ok: false; clashes: Clash[] }>
@@ -132,23 +139,30 @@ worlds.discard(ctx, id): Promise<void>                              // also disc
 worlds.advance(ctx, id, { to: number }): Promise<{ ran: number; done: boolean }>   // runs due held jobs in clock order
 worlds.setClock(ctx, id, ms): Promise<void>
 
-type Change  = { table; id; op: "added" | "changed" | "removed"; fields: Record<string, { from: Value; to: Value }>; doc: Value }
+type Change  = { table; id; op: "added" | "changed" | "removed"; fields: { [field]?: { from; to } }; doc; madeAt: number }
+//   from worlds.diff it is a union by table, from the app's schema: check `table` and `doc` and `fields` have their types
 type Clash   = { key: ClashKey; table; id; field: string | null; base: Value; reality: Value; world: Value; why: "both-changed" | "removed-in-reality" | "removed-in-world" }
-type HeldEffect = { id; kind; label; payload: Value; at: number }
-type World   = { id; name; kind; parent: WorldId | null; state: "open" | "merged" | "discarded"; openedAt; clock; meta }
+type HeldEffect = { id; kind; label; payload: Value; at: number /* due, on the world's clock */; madeAt: number /* real time */ }
+type World   = { id; name; kind; parent: WorldId | null; state: "open" | "merged" | "discarded"; openedAt; asOf; expiresAt; clock; meta }
+//   asOf: the moment it shows of what it was opened from. When it opened, or its last refresh
 ```
 
 Merge is one transaction: every row and every held effect, or nothing. Merging a dream throws `DREAMS_DO_NOT_MERGE`.
 A decision merges only into what it was opened from. `clashes` holds only what `settle` does not answer yet. `ids` maps the
 id each new row and each job had in the world to the one it has now. `worlds.open` called inside a world opens from it.
 
+A refresh keeps the world's own changes. A field both sides changed keeps the world's value and stays a clash until a merge
+settles it. The clock does not move, and the `ttl` starts again. Worlds opened from the refreshed one do not move with it:
+they go on seeing what they saw until they are refreshed themselves.
+
 ### How it works
 
-- Component tables: `reality { epoch, open }`, `worlds { name, kind, state, parent, forkSeq, openedAt, clock, meta, epoch,
-  open }`, `history { scope, table, docId, seq, before }`, `overlay { world, table, docId, doc, base }`, and one table for
-  everything held, `held { world, kind, label, payload, run, at, ticket, due, inherited }`. The component cannot see the
+- Component tables: `reality { epoch, open }`, `worlds { name, kind, state, parent, forks, openedAt, asOf, ttl, clock, meta,
+  epoch, open }`, `history { scope, table, docId, epoch, before }`, `overlay { world, table, docId, doc, base }`, and one table for
+  everything held, `held { world, kind, label, payload, run, at, ticket, state, inherited }`. The component cannot see the
   app's tables; the client half runs in the app and does the mixing.
-- Every scope counts the worlds opened from it. That count is its epoch, and `forkSeq` is the parent's epoch at the fork.
+- Every scope counts the worlds that left it. That count is its epoch. `forks` lists where a world left its parent, where
+  that one had left its own, and so on up to reality. Each world has its own list, so a refresh moves no other world.
   History keeps a row once per epoch. So real mutations only read the counter and never conflict with each other over it.
 - `scope` is `"reality"` or a world id, so a world can be opened from a world. A child sees its parent as of the fork,
   and reality as of the parent's fork.
@@ -163,8 +177,10 @@ id each new row and each job had in the world to the one it has now. `worlds.ope
 
 ### React (`convex-elsewhere/react`)
 
-`<World id={worldId | null}>` plus `useQuery`, `usePaginatedQuery`, `useMutation`, `useAction` that pass the nearest world.
-Any screen of the app, unchanged, shows any world.
+`<World id={worldId | null} closed={<Something />}>` plus `useQuery`, `usePaginatedQuery`, `useMutation`, `useAction` that pass the nearest world.
+Any screen of the app, unchanged, shows any world. When the world closes, or was never there, the screens inside keep their
+last answer until `closed` (or nothing) takes their place. No query throws on the server or in the browser. To make that
+so, the hooks send `world: { onScreen: id }`. A plain id, over HTTP or from another function, still gets `WORLD_CLOSED`.
 
 ---
 

@@ -201,6 +201,8 @@ export default defineSchema({
     kept: maybe,
     startedAt: v.number(),
     readyAt: v.union(v.number(), v.null()),
+    /** All eight are done, and one step is comparing them. */
+    comparing: v.optional(v.boolean()),
   }).index("by_day", ["day"]),
   agents: defineTable({
     day,

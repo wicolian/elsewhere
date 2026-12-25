@@ -21,7 +21,7 @@ export function LedgerDemo() {
   };
   const begin = () => {
     setSettle({});
-    go(engine.open(ledger), "Open. That wrote one number, and copied no rows.");
+    go(engine.open(ledger), "Open. That wrote a row of its own, and copied none of yours.");
   };
   const real = (id: string, start: number) => {
     const next = engine.write(ledger, id, start);
@@ -169,11 +169,12 @@ function Time({ title, where, start, change }: TimeProps) {
 }
 
 /** The component's own tables, as rows. */
-function Stored({ ledger: { epoch, history, world } }: { ledger: Ledger }) {
+function Stored({ ledger: { epoch, history, world, last } }: { ledger: Ledger }) {
   const tables: [name: string, rows: string[]][] = [
-    ["reality", [`epoch: ${epoch}, open: ${world ? 1 : 0}`]],
-    ["worlds", world ? [`left in epoch ${world.epoch}`] : []],
+    ["reality", [`epoch: ${epoch}, watched: ${!!world}`]],
+    ["worlds", world ? [`open, left in epoch ${world.epoch}`] : last ? [last] : []],
     ["history", history.map((row) => `${row.id}, epoch ${row.epoch}, before: ${clock(row.before)}`)],
+    ["filed", history.map((row) => `${row.id}, epoch ${row.epoch}`)],
     [
       "overlay",
       (world?.overlay ?? []).map((row) => `${row.id}, doc: ${clock(row.doc)}, base: ${clock(row.base)}`),

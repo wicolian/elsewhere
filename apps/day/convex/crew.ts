@@ -254,25 +254,42 @@ export const catchUp = internalMutation({
 });
 
 /**
- * Nobody is at work any more, so compare. A step of its own, because it reads all eight agents: inside `finish` every
- * lever of a neighbour would make it start again. When it is plain, the rules are left out of it: they need a while, and a
- * step that takes too long is stopped and not tried again.
+ * Is nobody at work any more? A step of its own, because it reads all eight agents: inside `finish` every lever of a
+ * neighbour would make it start again. The last few often finish at the same moment, so whoever sees it first says so, and
+ * the eight are compared once.
  */
 export const ready = internalMutation({
+  args: { ask: v.id("asks") },
+  handler: async (ctx, { ask: id }) => {
+    const ask = await ctx.db.get("asks", id);
+    if (ask?.state !== "working" || ask.comparing) return;
+    if ((await agentsOf(ctx, id)).some(isWorking)) return;
+    await ctx.db.patch("asks", id, { comparing: true });
+    await ctx.scheduler.runAfter(0, internal.crew.compare, { ask: id });
+  },
+});
+const isWorking = ({ state }: Doc<"agents">) => state === "working";
+
+/**
+ * Compare the eight. When it is plain, the rules are left out of it: they need a while, and a step that takes too long is
+ * stopped and not tried again.
+ */
+export const compare = internalMutation({
   args: { ask: v.id("asks"), isPlain: v.optional(v.boolean()) },
   handler: async (ctx, { ask: id, isPlain = false }) => {
     const ask = await ctx.db.get("asks", id);
     if (ask?.state !== "working") return;
+    const goOn = () => ctx.db.patch("asks", id, { comparing: undefined });
     const agents = await agentsOf(ctx, id);
-    if (agents.some(({ state }) => state === "working")) return;
+    if (agents.some(isWorking)) return void (await goOn());
 
     const row = (await ctx.db.get("days", ask.day))!;
     // One `Day` for all of them: the rules make their eight plans once for each day they are handed.
     const real = isPlain ? null : await toPlan(ctx, row, await load(ctx, row));
-    if (real && (await partTwins(ctx, ask, agents, real))) return;
+    if (real && (await partTwins(ctx, ask, agents, real))) return void (await goOn());
     const best = await bestFirst(ctx, agents, real);
     for (const [place, { _id }] of best.entries()) await ctx.db.patch("agents", _id, { rank: place + 1 });
-    await ctx.db.patch("asks", id, { state: "ready", readyAt: Date.now() });
+    await ctx.db.patch("asks", id, { state: "ready", readyAt: Date.now(), comparing: undefined });
     await wake(ctx, ask.day, id);
   },
 });

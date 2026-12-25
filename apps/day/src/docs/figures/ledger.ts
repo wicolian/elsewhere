@@ -1,5 +1,5 @@
-// The engine in miniature: one table, one world, one field to change. The real one is packages/elsewhere, and files
-// history by place as well. A table without an index has no places, so there is nothing of that to show here.
+// The engine in miniature: one table, one world, one field to change. The real one is packages/elsewhere, and files what
+// changed by place as well. A table without an index has no places, so here each change is filed once, in none.
 type Minute = number;
 export type Row = { id: string; title: string; start: Minute };
 /** What a world wrote in a row, and what the row was when the world opened. */
@@ -11,6 +11,8 @@ export type Ledger = {
   history: Kept[];
   /** The epoch it left in, and what it changed. */
   world: { epoch: number; overlay: Own[] } | null;
+  /** What became of the last world. Its row says so for a week. */
+  last: "merged" | "discarded" | null;
 };
 export type From = "own" | "history" | "table";
 export type Clash = { row: Row; base: Minute; world: Minute };
@@ -28,11 +30,12 @@ export const START: Ledger = {
   epoch: 4,
   history: [],
   world: null,
+  last: null,
 };
 
-/** Opening writes one number up, and remembers it. */
+/** A world remembers the epoch it leaves in. A new one begins only if something was kept in this one. */
 export const open = (ledger: Ledger): Ledger => {
-  const epoch = ledger.epoch + 1;
+  const epoch = ledger.epoch + (ledger.history.length ? 1 : 0);
   return { ...ledger, epoch, world: { epoch, overlay: [] } };
 };
 
@@ -84,7 +87,7 @@ export function merge(ledger: Ledger, settle: Record<string, Side>): Ledger | nu
   const wins = (own: Own) => changed(own) && settle[own.id] !== "reality";
   const steps = new Map(ledger.world!.overlay.filter(wins).map(({ id, doc }) => [id, doc]));
   const rows = ledger.rows.map((row) => ({ ...row, start: steps.get(row.id) ?? row.start }));
-  return { ...discard(ledger), rows };
+  return { ...close(ledger, "merged"), rows };
 }
 
 /** Leave again, from the table as it is now. What both sides changed stays a clash. */
@@ -99,5 +102,11 @@ export function refresh(ledger: Ledger): Ledger {
   return { ...next, history: [], world: { epoch: next.epoch, overlay } };
 }
 
+export const discard = (ledger: Ledger) => close(ledger, "discarded");
 /** Nobody looks back any more, so nothing is kept. */
-export const discard = (ledger: Ledger): Ledger => ({ ...ledger, history: [], world: null });
+const close = (ledger: Ledger, last: Ledger["last"]): Ledger => ({
+  ...ledger,
+  history: [],
+  world: null,
+  last,
+});

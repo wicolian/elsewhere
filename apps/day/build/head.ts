@@ -2,29 +2,19 @@ import type { HtmlTagDescriptor, Plugin } from "vite";
 import { SITE } from "../src/docs/site.ts";
 import { HEADLINE, PITCH, START } from "../src/pages/home/pitch.ts";
 
-/**
- * Files the first page always needs, but that the browser would only find halfway: the letters, and the town's press. On a
- * slow line the press waits for the rest.
- */
+const FIRST_WORDS = `<div class="home">
+<header class="top"><a href="/" class="brand"><img src="/icon.svg" width="34" height="34" alt="">Elsewhere</a><span class="made">Made with Convex</span><nav><a href="/docs">How it works</a></nav></header>
+<main><section class="hero"><h1>${HEADLINE[0]}<br>${HEADLINE[1]}</h1>
+<div class="film"></div><div class="entry"><a href="${START.href.replace("&", "&amp;")}" class="go">${START.says}</a><p>${PITCH}</p></div></section></main></div>
+<script>if(location.pathname!=="/")document.getElementById("root").replaceChildren()</script>`;
+
+/** Latin text and the largest model are visible on the first frame. */
 const AHEAD = [
-  { is: /^assets\/.*\.woff2$/, attrs: { rel: "preload", as: "font", type: "font/woff2", crossorigin: true } },
-  { is: /^assets\/press-.*\.js$/, attrs: { rel: "modulepreload", crossorigin: true, fetchpriority: "low" } },
+  {
+    is: /^assets\/dm-sans-latin-wght.*\.woff2$/,
+    attrs: { rel: "preload", as: "font", type: "font/woff2", crossorigin: true },
+  },
 ];
-
-/**
- * The top of the front page, as `Hero` lays it out, with room for its pictures. React replaces it, and until then the
- * link in it already works. Every address gets the same file, so on any other page it goes away before it is ever seen.
- */
-const FIRST_WORDS = `<div class="page home">
-      <header class="top"><a href="/" class="brand"><img src="/icon.svg" width="28" height="28" alt="" /> Elsewhere</a></header>
-      <main><section class="hero">
-        <h1><span>${HEADLINE[0]}</span> <span style="visibility: hidden">${HEADLINE[1]}</span></h1>
-        <div class="pitch"><p>${PITCH}</p><div class="ways"><a href="${START.href}" class="go">${START.says}</a></div></div>
-        <div class="town"></div><ol class="strip">${"<li></li>".repeat(8)}</ol>
-      </section></main>
-    </div>
-    <script>if (location.pathname !== "/") document.getElementById("root").replaceChildren()</script>`;
-
 /**
  * The first words of the body, and what goes in the head once the names of the built files are known: what to fetch
  * early, and the card for a shared link.
@@ -41,7 +31,10 @@ export function head(): Plugin {
         );
         // A card needs a full address.
         const card = [meta("og:image", `${SITE}/card.jpg`), meta("og:url", SITE)];
-        return { html: html.replace("<!-- first words -->", FIRST_WORDS), tags: [...early, ...card] };
+        return {
+          html: html.replace("<!-- first words -->", FIRST_WORDS),
+          tags: [...early, link({ rel: "preload", as: "image", href: "/toys/office.webp" }), ...card],
+        };
       },
     },
   };

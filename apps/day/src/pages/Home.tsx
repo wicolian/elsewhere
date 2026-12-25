@@ -1,25 +1,29 @@
+import { useEffect, useState } from "react";
 import { useTitle } from "../site/title";
 import { Footer } from "../ui/Footer";
 import { Header } from "../ui/Header";
-import { AskNow } from "./home/AskNow";
-import { Checked } from "./home/Checked";
-import { ForApps } from "./home/ForApps";
-import { Held } from "./home/Held";
 import { Hero } from "./home/Hero";
-import { Walkable } from "./home/Walkable";
+import { Moments, type SampleFilm } from "./home/Moments";
+import { ForApps } from "./home/ForApps";
 
 export function Home() {
   useTitle("Elsewhere");
+  const [film, set] = useState<SampleFilm>({ days: [], letter: "" });
+  useEffect(() => {
+    const worker = new Worker(new URL("./home/sample.worker.ts", import.meta.url), { type: "module" });
+    worker.onmessage = ({ data }: MessageEvent<SampleFilm>) => {
+      set(data);
+      worker.terminate();
+    };
+    return () => worker.terminate();
+  }, []);
   return (
-    <div className="page home">
-      <Header />
+    <div className="home">
+      <Header home />
       <main>
-        <Hero />
-        <Walkable />
-        <Held />
-        <Checked />
+        <Hero days={film.days} />
+        <Moments {...film} />
         <ForApps />
-        <AskNow />
       </main>
       <Footer />
     </div>

@@ -1,125 +1,89 @@
-import { problems } from "day-rules";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useLocation } from "wouter";
-import { useLocalDay } from "../../live/local";
-import type { DayApp, Plan } from "../../live/types";
-import { COPY_INKS } from "../../town/inks";
-import { viewOf } from "../../town/view";
-import { usePress } from "../../town/Legacy";
-import { Pins, thingPins } from "../../ui/Pins";
-import { TownPrint } from "../../ui/TownPrint";
-import { gist } from "../day/words";
+import { useQuery } from "convex/react";
+import type { Day } from "day-rules";
+import { useState } from "react";
+import { useLocation } from "wouter";
+import { api } from "../../../convex/_generated/api";
+import { Canvas } from "../../land";
+import { server } from "../../live/account";
 import type { Given } from "../New";
+import { film } from "./film";
 import { HEADLINE, PITCH, START } from "./pitch";
 
-const BROKE = "fever";
-
-/** The whole idea in five seconds: a day, it breaks, eight copies peel off it and mend. Worked out live, not a film. */
-export function Hero() {
-  const app = useLocalDay();
-  const latest = useRef(app);
-  latest.current = app;
-  const press = usePress();
-  useEffect(() => {
-    if (!press) return;
-    const calm = press.calm;
-    const acts = [
-      setTimeout(() => latest.current.shock(BROKE), calm ? 0 : 1500),
-      setTimeout(() => latest.current.solve(), calm ? 50 : 3300),
-    ];
-    return () => acts.forEach(clearTimeout);
-  }, [press]);
-
-  const { day } = app.state!;
-  const found = useMemo(() => problems(day), [day]);
-  const view = useMemo(() => viewOf(day, { found }), [day, found]);
-  const trouble = useMemo(() => new Set(found.flatMap((problem) => problem.things)), [found]);
+function Planners() {
+  const status = useQuery(api.ask.planners);
   return (
-    <section className="hero">
-      <h1>
-        <span>{HEADLINE[0]}</span> <span>{HEADLINE[1]}</span>
-      </h1>
-      <div className="pitch">
-        <p>{PITCH}</p>
-        <div className="ways">
-          <Link href={START.href} className="go">
-            {START.says}
-          </Link>
-        </div>
-      </div>
-      <MyDay />
-      <TownPrint
-        id="real"
-        view={view}
-        fade={0.1}
-        className="town"
-        label="A day drawn as a road through a paper town. The road breaks where the day does not work any more."
-      >
-        <Pins print="real" pins={thingPins(day, trouble)} />
-      </TownPrint>
-      <ol className="strip" aria-label="Eight days that still work">
-        {Array.from({ length: 8 }, (_, place) => (
-          <li key={place}>{app.plans && <Stamp app={app} plan={app.plans[place]!} place={place} />}</li>
-        ))}
-      </ol>
-      <p className="note">
-        {day.wrong ?? "A made-up day."} Your browser is working these eight out right now, with the same rules
-        that check every plan.
-      </p>
-    </section>
+    <>
+      {status?.live
+        ? PITCH
+        : status?.earlier
+          ? "Eight planners can replay a previous AI run."
+          : "Eight planners, each in its own copy of your day."}
+    </>
   );
 }
-
-/** The other way in: your own day, in one line. The page behind it takes over from here. */
-function MyDay() {
-  const [text, setText] = useState("");
+export function Hero({ days }: { days: Day[] }) {
   const [, go] = useLocation();
+  const [text, set] = useState("");
+  const [replay, play] = useState(0);
+  function start() {
+    if (!text.trim()) go(START.href);
+    else go("/new", { state: { said: text.trim(), start: true } satisfies Given });
+  }
   return (
-    <form
-      className="tell"
-      onSubmit={(event) => {
-        event.preventDefault();
-        go("/new", { state: { said: text.trim() } satisfies Given });
-      }}
-    >
-      <input
-        value={text}
-        onChange={(event) => setText(event.target.value)}
-        aria-label="Your own day"
-        placeholder="Or type your own: 9 standup, 11 dentist, pick up Leo at 3"
-        maxLength={1200}
-      />
-      <button type="submit" className="quiet">
-        Use my day
-      </button>
-    </form>
-  );
-}
-
-function Stamp({ app, plan, place }: { app: DayApp; plan: Plan; place: number }) {
-  const real = app.state!.day;
-  const day = app.usePlanDay(plan.key) ?? real;
-  const view = useMemo(() => viewOf(day, { real }), [day, real]);
-  const ink = COPY_INKS[place]!;
-  return (
-    <Link
-      href={`/demo?broke=${BROKE}&see=${plan.key}`}
-      style={{ "--copy": ink } as React.CSSProperties}
-      aria-label={plan.name}
-      title={plan.doing === null ? gist(plan, app.plans!) : undefined}
-    >
-      <TownPrint
-        id={plan.key}
-        view={view}
-        ink={ink}
-        full={0}
-        order={place + 1}
-        wait={place * 0.09}
-        from="real"
-        className="small"
-        label=""
-      />
-      <b>{plan.name}</b>
-    </Link>
+    <section className="hero" aria-labelledby="promise">
+      <h1 id="promise">
+        {HEADLINE[0]}
+        <br />
+        {HEADLINE[1]}
+      </h1>
+      <div className="film">
+        <Canvas
+          key={replay}
+          paint={(frame) => film(frame, days)}
+          label="The school run breaks the day. Eight plaster copies open, with a different repair in colour on each."
+        />
+        <div className="scale" aria-hidden="true">
+          {["8 am", "10", "12 pm", "2", "4", "6", "8", "10 pm"].map((t) => (
+            <span key={t}>{t}</span>
+          ))}
+        </div>
+        <button type="button" className="replay quiet" onClick={() => play((n) => n + 1)}>
+          Replay
+        </button>
+      </div>
+      <div className="entry">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            start();
+          }}
+        >
+          {server && (
+            <>
+              <label htmlFor="words">What’s on your calendar?</label>
+              <div className="compose">
+                <textarea
+                  rows={1}
+                  id="words"
+                  maxLength={1200}
+                  placeholder="Dentist at 10, pitch at 11:30, school pickup at 3…"
+                  value={text}
+                  onChange={(e) => set(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                      e.preventDefault();
+                      start();
+                    }
+                  }}
+                />
+                <button className="go">{text.trim() ? "Use my day" : START.says}</button>
+              </div>
+            </>
+          )}
+          {!server && <button className="go">{START.says}</button>}
+        </form>
+        <p>{server ? <Planners /> : "Eight planners work in your browser."}</p>
+      </div>
+    </section>
   );
 }

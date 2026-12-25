@@ -2,10 +2,11 @@
 import * as z from "zod/mini";
 import { changes } from "./changes.ts";
 import { canTake, isFixed, isOnTheirSide } from "./fixed.ts";
+import { isRide, isThere } from "./journey.ts";
 import { isDeskWork, kindOf } from "./kinds.ts";
 import { earliestIn, latestIn } from "./now.ts";
 import { newPartKey, originOf } from "./parts.ts";
-import { canRebook, nextOne } from "./rebook.ts";
+import { canRebook, isNoneToday, nextOne } from "./rebook.ts";
 import { forChild } from "./school-run.ts";
 import { fitsBlock, inThing, isAhead } from "./problems.ts";
 import { HOME, PLACE_KINDS } from "./types.ts";
@@ -28,7 +29,7 @@ const CAN_BE_AT_HOME: ReadonlySet<PlaceKind> = new Set(["food", "cafe", "party"]
 export const canHelp = (person: Person | undefined) => person?.role === "you" || person?.role === "adult";
 /** Closed today is closed all day. But a restaurant that said no to 7 may say yes to 8, and there are more flights. */
 export const isOffToday = (thing: Thing) =>
-  thing.stuck !== null && !canRebook(thing) && /\b(?:cancell?ed|called off|closed|shut|flooded|burn(?:ed|t) down|sold out|out of order)\b(?!.*\buntil\b)/i.test(thing.stuck);
+  thing.stuck !== null && !canRebook(thing) && (isRide(thing) && isNoneToday(thing.stuck) || /\b(?:cancell?ed|called off|closed|shut|flooded|burn(?:ed|t) down|sold out|out of order)\b(?!.*\buntil\b)/i.test(thing.stuck));
 /** The place and the name both count: a "dentist" at a place we know nothing about still needs your teeth there. */
 export const canGoOnline = (day: Day, thing: Thing) =>
   !isFixed(day, thing, "place") && !thing.light && !isErrand(thing.title) && !isDeskWork(thing.title) && CAN_GO_ONLINE.has(thing.place) && CAN_GO_ONLINE.has(kindOf(thing.title)?.place ?? thing.place);
@@ -36,14 +37,14 @@ export const canGoOnline = (day: Day, thing: Thing) =>
 const WITH_A_CROWD = /\b(?:team|staff|office|company|client|customer|rehearsal|wedding|charity|class|leaving|networking)\b/i;
 export const canBeAtHome = (day: Day, thing: Thing) =>
   !isFixed(day, thing, "place") && !awayAt(day, thing) &&
-  (isDeskWork(thing.title) || (CAN_BE_AT_HOME.has(thing.place) && !WITH_A_CROWD.test(thing.title) && !(kindOf(thing.title)?.job ?? false)));
+  (isDeskWork(thing.title) || ((CAN_BE_AT_HOME.has(thing.place) || (kindOf(thing.title)?.place === "food" && !thing.with.length)) && !WITH_A_CROWD.test(thing.title) && !(kindOf(thing.title)?.job ?? false)));
 /** Nobody fetches half a child. */
 export const canSplit = (day: Day, thing: Thing) => forChild(day, thing) !== "run";
 export const canShorten = (day: Day, thing: Thing) => !isFixed(day, thing, "time") && !TAKES_WHAT_IT_TAKES.has(thing.place);
 
 /** Flights and trains of whoever does this thing. After one they are in another city, after two they are back. */
 const trips = (day: Day, thing: Thing) =>
-  day.things.filter((t) => t.state === "on" && t !== thing && (t.place === "airport" || t.place === "station") && inThing(t, thing.doer ?? "you"));
+  day.things.filter((t) => t.state === "on" && t !== thing && isRide(t) && inThing(t, thing.doer ?? "you"));
 /** The trip that has already taken them away from home when this thing starts. */
 const awayAt = (day: Day, thing: Thing): Thing | undefined => {
   const before = trips(day, thing).filter((t) => t.start <= thing.start);
@@ -111,6 +112,8 @@ function helper(day: Day, thing: Thing, to: string): string {
   if (person.role === "adult" && !isOnTheirSide(day, thing, person))
     refuse(person.side === "work" ? `${inside(person.name)} is somebody from work and can't ${doThing(thing) ?? `do ${nameThing(thing)}`} for ${whoIn(day, thing.doer)}. Ask family or a friend.`
       : `${nameThing(thing)} ${agree(thing, "is")} part of a job, so ${inside(person.name)} can't do it for ${whoIn(day, thing.doer)}. Ask somebody from work, or move it.`);
+  if (person.role === "adult" && !isThere(day, thing, to))
+    refuse(`${inside(person.name)} is in another town and can't ${doThing(thing) ?? `be ${atThing(day, thing, to)}`}. Do it online, leave it for another day, or ask somebody who is there.`);
   if (!canTake(day, thing, to)) refuse(`${nameThing(thing)} is about ${inside(person.name)}, so ${inside(person.name)} can't do it for ${whoIn(day, thing.doer)}. Ask somebody else.`);
   return to;
 }
@@ -129,8 +132,8 @@ const move = lever({
     const thing = open(day, key);
     // Nobody can move a flight. But when it is cancelled you can look for a later one.
     const rebook = canRebook(thing);
-    if (isFixed(day, thing, "time") && !rebook) refuse(`The time of ${nameThing(thing)} is fixed. Hand it over, or leave it for another day.`);
     if (isOffToday(thing)) refuse(`${noStop(thing.stuck!)}, so another time today does not help. Leave it for another day, or do it somewhere else.`);
+    if (isFixed(day, thing, "time") && !rebook) refuse(`The time of ${nameThing(thing)} is fixed. Hand it over, or leave it for another day.`);
     if (rebook && start < nextOne(thing).least) refuse(`${nameThing(thing)} can only be swapped for a later one. Pick ${clock(nextOne(thing).least)} or later, and look for one that really leaves then.`);
     if (start === thing.start) refuse(`${nameThing(thing)} ${agree(thing, "is")} already at ${clock(start)}.`);
     if (start < day.minute) refuse(`${nameThing(thing)} can't move to ${clock(start)}, because it is already ${clock(day.minute)}. Pick a later time.`);

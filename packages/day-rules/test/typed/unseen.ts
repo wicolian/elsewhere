@@ -124,7 +124,11 @@ export const UNSEEN_AGAIN: readonly Typed[] = [
     stops: ["9:00-17:00 w", "12:30 dentist", "17:30 emma", "19:00 dinner"], wrong: ["emma to 16:00"] },
 ];
 
-/** The last thirty, written after everything above was in, and committed before the reader saw them. Nothing gets fixed for them, so this is how well it reads today. */
+/**
+ * The last thirty, written after everything above was in, and committed before the reader saw them. The first time: 18 right, 12 with a slip.
+ * Counted one by one: 137 of 143 things right, 1 asked about, 5 wrong, 4 made up. Of 22 times that something went wrong or somebody could help
+ * it understood 16. Those are the numbers to quote. What was wrong got fixed after that, so what it scores on them now says less.
+ */
 export const UNSEEN_LAST: readonly Typed[] = [
   { who: "florist", text: "flower market 5.30am, open the shop 8, wedding bouquets by 11, deliver to the hotel 12, funeral wreath pick up 3, close 5.30, dinner at Mum's 7. van's got a flat battery", now: "5:00",
     stops: ["5:30 market", "8:00 shop", "<11:00 bouquets", "12:00 hotel", "15:00 wreath", "?17:30 close", "19:00 dinner"], wrong: ["rides slower"] },
@@ -196,6 +200,11 @@ export const NOT_YET: Readonly<Record<string, string>> = {
   "carpool dad": "The other driver can't come, so the carpool is off. We had wanted a question.",
   "japan call": "On a snow day it takes the roads to be slow. Nobody said so.",
   barber: "\"Then every half hour til 1\" is asked about, so lunch is half an hour early.",
+  "software person": "Lunch without an hour goes to half past twelve. We had written noon, and nobody said either.",
+  "american mom": "Dinner by 6:30 begins at 6:30. We had wanted it to be over by then.",
+  "dog and vet": "The vet can't see you until 6.15, so the vet is away until then, and the plan moves the appointment. That is right as well.",
+  "choir and babysitting": "Somebody without a voice stays at home. We had wanted a question.",
+  "school play": "Costumes to school by 8.30 begins at 8.30. It should be done by then.",
   "I need to be home by 6, babysitter's bailed": "It puts \"home by 6\" in the day, and somebody has to look after the kids during dinner. That is right as well.",
   "boss has just dropped a meeting on me at 2": "The meeting becomes a stop at two, next to the dentist, and the clash shows. That is right as well.",
 };

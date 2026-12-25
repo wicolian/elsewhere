@@ -326,5 +326,12 @@ export const NEWS: readonly Typed[] = [
   { who: "dentist at 3 is late", text: "dentist at 3 is running an hour late, gym 6", stops: ["15:00 dentist", "18:00 gym"], wrong: ["dentist to 16:00-16:40"] },
   { who: "a dentist nobody spoke of", text: "lunch with Bea at 1, dentist is running an hour late", stops: ["13:00 lunch with Bea"], asks: ["dentist"] },
   { who: "the bus is late and so are you", text: "work 9, drinks 6. the bus is 20 minutes late", stops: ["9:00 work", "18:00 drinks"], wrong: ["you until 9:20"], clashes: true },
+  { who: "delayed until", text: "checkout 11, taxi 3, flight 5.45. flight delayed until 8", stops: ["11:00 checkout", "15:00 taxi", "17:45 flight"], wrong: ["flight to 20:00"] },
+  { who: "the vet can't", text: "walk Biscuit 7, vet 5.30, dinner 8. the vet has an emergency and can't see us until 6.15", now: "6:30", stops: ["7:00 walk Biscuit", "17:30 vet", "20:00 dinner"], wrong: ["vet until 18:15"] },
+  // No commas, and hardly a word more than the thing and its hour
+  { who: "three words, three hours", text: "lunch 1 dentist 3 gym 6", stops: ["13:00 lunch", "15:00 dentist", "18:00 gym"] },
+  { who: "and then the car", text: "walk dog 8 vet 10 my car broke down", now: "7:30", stops: ["8:00 walk dog", "10:00 vet"], wrong: ["rides slower"] },
+  { who: "three clients and breakfast", text: "clients at 6, 7 and 8am, breakfast, dentist 11", now: "5:30", stops: ["6:00 client", "7:00 client", "8:00 client", "~ breakfast", "11:00 dentist"] },
+  { who: "the flight that has not left", text: "flight at 5, dinner 9", now: "7:30", stops: ["17:00 flight", "21:00 dinner"] },
   { who: "the morning is over", text: "morning: laundry. call 4", now: "14:00", stops: ["16:00 call"], asks: ["laundry"] },
 ];

@@ -25,7 +25,7 @@ export type Measure = {
   tells: string[];
   /** Minutes over that every one of your stops can run before something breaks. At most 120. */
   slack: number;
-  /** Your free minutes from now to 10 pm. */
+  /** Your free minutes from now to 10 pm. Whatever comes after 10 counts against them, so a party that moves into the night frees nothing. */
   free: number;
   /** When your last thing ends. */
   endsAt: Minute;
@@ -151,8 +151,8 @@ function yourDay(day: Day, now: Minute) {
     for (const block of day.blocks)
       if (block.who === "you" && block.from >= a.end && !fitsBlock(a, block)) slack = Math.min(slack, block.from - a.end);
     if (isWork(day, a)) work += a.end - Math.max(a.start, now);
-    const start = Math.max(a.start, reached), end = Math.min(a.end, EVENING);
-    if (end > start) busy += end - start;
+    const start = Math.max(a.start, reached);
+    if (a.end > start) busy += a.end - start;
     reached = Math.max(reached, a.end);
   }
   return {

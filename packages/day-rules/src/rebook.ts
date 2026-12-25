@@ -1,8 +1,13 @@
 import type { Minute, Thing } from "./types.ts";
 import { isLift, nameThing } from "./words.ts";
 
+const FLEET = "(?:trains|flights|planes|ferries|coaches|buses)";
+/** One cancelled train has a next one. A strike or a closed airport has none today. */
+const NONE_TODAY = new RegExp(`\\bstrik(?:es?|ing)\\b|\\bgrounded\\b|\\b(?:no|all|any|every|the) (?:more )?${FLEET}\\b|\\b${FLEET} (?:are|have been|were)\\b|\\b(?:airport|airspace|station|line|tracks?)\\b.*\\b(?:closed|shut|down|blocked|evacuated)\\b|\\bnothing (?:runs|flies|leaves)\\b`, "i");
+export const isNoneToday = (why: string) => NONE_TODAY.test(why);
+
 /** Your flight is cancelled, and there are more flights. Nobody gets on the train of the friend they pick up. */
-export const canRebook = (thing: Thing) => thing.stuck !== null && (thing.place === "airport" || thing.place === "station") && !isLift(thing.title);
+export const canRebook = (thing: Thing) => thing.stuck !== null && !isNoneToday(thing.stuck) && (thing.place === "airport" || thing.place === "station") && !isLift(thing.title);
 
 /** How long it takes until the next one leaves. `least` is the first that a lever takes, `usual` is what a plan counts on. */
 const GAPS = { airport: { least: 60, usual: 150 }, station: { least: 30, usual: 60 } };

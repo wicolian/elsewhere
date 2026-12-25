@@ -40,7 +40,7 @@ export const STAY_ON = any(
   "(?:have|has|got|need) to stay (?:on|late|later|longer|until|till|an?|another)",
 );
 
-export const MOVED = any("cut|moved|pushed|pulled|brought|bumped|shifted|changed|switched|rescheduled|postponed|(?:it's|is) now|now at|starts?|instead|want|wants|finish\\w*|ends?|lets? out|clos(?:es|ing)|next one|rebooked|(?:can|could|shall) we (?:do|make it|say|try)|how about|what about");
+export const MOVED = any("cut|now (?:coming|arriving|starting)|moved|pushed|pulled|brought|bumped|shifted|changed|switched|rescheduled|postponed|(?:it's|is) now|now at|starts?|instead|want|wants|finish\\w*|ends?|lets? out|clos(?:es|ing)|next one|rebooked|(?:can|could|shall) we (?:do|make it|say|try)|how about|what about");
 export const SOONER_LATER = /\b(?<way>earlier|early|sooner|forward|later|back|late|delayed|behind)\b/;
 export const OVER = /\b(?:runs?|running|goes|going|went|ran) over\b|\boverr[ua]n\w*\b|\b(?:(?:is|are|'s) going to|gonna|will|'ll) (?:go|run|last|carry)(?: on)? (?:until|till|til|for)\b|\blonger\b/;
 export const STOPPED = any("cancell?ed|cancels|called off|closed|shut|fell through|falls through|flooded|not happening|burned down|out of order|sold out|no longer|(?<!i'm |we're |am |are )(?:fully|double) booked(?! (?:us|me))|booked (?:up|out|solid)|(?:'s|is|are) off(?=$| then| again| after all| because| as| since)");
@@ -61,6 +61,8 @@ export const LASTS = /\b(?:going to (?:be|take|last)|gonna (?:be|take|last)|will
 export const ONLY_THEN = /^(?:.*, )?(?:he|she|they) can (?:now )?only .*\d/;
 /** "The bus never showed up" */
 export const NEVER_CAME = /\b(?:bus|train|tram|taxi|cab|uber|lift|ferry)(?: has| just)? (?:never|didn't|hasn't|did not|has not|not) (?:show|turn|c[ao]me|arriv)\w*/;
+/** "Flight delayed until 8", "my 1 pm wants to move to 3" */
+const NEW_HOUR = /\bdelayed (?:until|till|to|by)\b.*\d|\bwants? to (?:move|push|change|swap|switch)\b.*\d/;
 /** "They've cut my shift", "swapped with Dan" */
 const OTHER_HOURS = /\bcut (?:my|the|our) (?:shift|hours)\b|\bswapped (?:shifts? )?with\b/;
 /** "The keys won't be ready until 3", "it won't be done til tomorrow". */
@@ -86,7 +88,7 @@ const NO_WHEELS = any(
   `${VEHICLE}(?:'s| is| still| has been|'s still)* in the shop|(?:broke|broken|breaking) down on|(?:i|we|i've|we've) (?:just |have )*(?:broke|broken) down`,
   `(?:stole|took|clamped|towed|crashed|hit|totall?ed|wrecked) (?:my|our|the) ${VEHICLE}|${VEHICLE} (?:keys|(?:is |was |has |got |been |just )+(?:gone|clamped|crashed|totall?ed|vandali[sz]ed|broken into))`,
   `(?:don't|can't|shouldn't|not (?:safe|allowed|fit) to) drive (?:it|the ${VEHICLE})|making a (?:funny|weird|strange|horrible) noise`,
-  "(?:out of|no) (?:petrol|gas|fuel|diesel)",
+  `(?:out of|no) (?:petrol|gas|fuel|diesel)|no ${VEHICLE}(?= (?:until|till|today|tomorrow|this|for|all|now)\\b|$)`,
 );
 const FIXING = /^(?:(?:get|got to|need to) )?(?:fix|change|repair|mend)\b|\b(?:repair|fixed)\b/, HAS_A_BATTERY = /\b(?:phone|laptop|tablet|ipad|watch|computer|remote|camera|headphones?|alarm|keyboard|mouse)\b/;
 /** The car or the bike is gone, also when nobody says "car": a flat tyre, a dead battery. A phone has a battery too. */
@@ -108,13 +110,13 @@ export const WAITING_FOR = /\b(?:until|till) (?:the |my |our )?[\p{L}' ]+? (?:ha
 /** "The appointment hasn't started yet" */
 export const NOT_STARTED = /\b(?:hasn't|haven't|not|has not) (?:even )?(?:started|begun)\b/;
 /** Something broke, and only they know what that does to their day. */
-const BROKE = any("broke|broken|broken down|died|smashed|burst|leaking|leaked|stolen|power cut|power(?:'s| is) (?:out|off|down)|no (?:power|water|internet|wifi|electricity|sleep)|won't stop|locked out|pouring|(?:chucking|tipping|bucketing|hammering) (?:it )?down|raining|lost (?:my|the|our)|on fire|overnight");
+const BROKE = any("failed|(?:going to|gonna|will|it'll) (?:rain|snow|pour)|rain(?:s|ing)? all|broke|broken|broken down|died|smashed|burst|leaking|leaked|stolen|power cut|power(?:'s| is) (?:out|off|down)|no (?:power|water|internet|wifi|electricity|sleep)|won't stop|locked out|pouring|(?:chucking|tipping|bucketing|hammering) (?:it )?down|raining|lost (?:my|the|our)|on fire|overnight");
 const NEW_HOURS = /\b(?:hours?|minutes?|mins?) (?:earlier|early|later|late|sooner)\b|\bdelayed (?:by )?\d|(?:\bis|'s) now (?:at )?\d/;
 const HAS_TIME = /\d|\b(?:noon|midday|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b/;
 
 /** Does this sound like something went wrong, and not like one more thing to do? */
 export const soundsWrong = (said: string): boolean =>
-  [ILL, HURT, OFF_SCHOOL, OVERSLEPT, CALLED_IN, STAY_ON, NOT_FREE, NOT_READY, STOPPED, CANT, HELD, SAYS_WHEN, FETCH_NOW, WEATHER, OVER, NEW_HOURS, IN_REPAIR, MISSED, NOT_STARTED, SENT_HOME, LASTS, ONLY_THEN, NEVER_CAME, OTHER_HOURS, BROKE].some((sound) => sound.test(said)) ||
+  [ILL, HURT, OFF_SCHOOL, OVERSLEPT, CALLED_IN, STAY_ON, NOT_FREE, NOT_READY, STOPPED, CANT, HELD, SAYS_WHEN, FETCH_NOW, WEATHER, OVER, NEW_HOURS, IN_REPAIR, MISSED, NOT_STARTED, SENT_HOME, LASTS, ONLY_THEN, NEVER_CAME, OTHER_HOURS, NEW_HOUR, BROKE].some((sound) => sound.test(said)) ||
   (RIDE.test(said) && NO_RIDE.test(said)) || isStranded(said) || NO_SERVICE.test(said) ||
   (LATE.test(said) && /\b(?:running|i'm|is|be|was|been|by)\b/.test(said)) ||
   /\b(?:moved|pushed|pulled|brought forward|bumped|rescheduled|postponed)\b/.test(said) ||

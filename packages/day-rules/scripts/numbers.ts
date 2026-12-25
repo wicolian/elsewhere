@@ -48,7 +48,8 @@ function plansTable(records: DayRecord[]): Table {
       `A script made up ${count(records.length)} days with 5 to 14 things in them, and something went wrong in every one. ${impossible ? `${count(impossible)} of them can't be saved by anybody, and there is a proof for each.` : "Each of them can be saved."} Of the other ${count(possible.length)}, all eight plans work on ${count(saved.length)}.${open ? ` On ${count(open)} at least one of the eight leaves a problem.` : ""}`,
       "A plan works when nobody is in two places at once, everybody has time for the trip, nothing that has to happen today is left out, no shop is closed, and nobody does what only you can do. A second checker decides that. It shares no code with the planner, and it knows opening hours and other things the planner is never told.",
       `All eight plans together take ${at(0.5)} milliseconds on a normal day and ${at(0.95)} on a hard one (1 in 20 takes longer), on a busy shared server.`,
-      "We made up the days and wrote the second checker too, so this shows that the plans hold together. It does not show that you will like them. No rule was changed after looking at these days.",
+      "We made up the days and wrote the second checker too, so this shows that the plans hold together. It does not show that you will like them.",
+      "No rule was changed after looking at these days. An earlier planner had its own 1,000 new days, and all eight plans worked on 921 of the 925 that could be saved. We looked at what went wrong there and changed rules, so we measure on days that are new again.",
     ],
     columns: ["Plan", "Days it saves", "Things still on", "At another time", "Done by somebody else", "Another day or dropped", "People to write to"],
     rows: TEMPERS.map(({ key, name }) => {

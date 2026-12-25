@@ -50,15 +50,16 @@ const VERBS = new Set(
   (
     "pick drop look watch call buy take walk meet finish get collect fetch bring send write visit return clean cook make " +
     "teach open close repair feed wait pack fix water ring see do go help prepare post pay mind babysit book order wash plan read study bake tidy hand " +
-    "print sign give grab run renew file submit practise revise drive move set hang mow build change shop work paint hoover vacuum wrap invoice iron"
+    "print sign give grab run renew file submit practise revise drive move set hang mow build change shop work paint hoover vacuum wrap invoice iron deliver interview be"
   ).split(" "),
 );
 const VERB_NEXT = /^(with|from|for|about|and|at|on|in|of|through)$/;
 /** "Pack for the trip" is something you do. "Call with Mum" and "walk with Jo" are things you are at. */
-const NEEDS_NOTHING = /^(wait|look|pack|cook|bake|clean|tidy|shop|study|revise|prepare|practise|work|meet)$/;
+const NEEDS_NOTHING =
+  /^(be|wait|look|pack|cook|bake|clean|tidy|shop|study|revise|prepare|practise|work|meet)$/;
 /** A book club books nothing, and a post office posts nothing. */
 const NOT_DOING =
-  /^(work (?!with|from|for|on|at|in)|study (group|session|hall|leave)|book (club|group|fair|launch|signing)|post office|run club|return (flight|train|trip)|watch party|call cent|set design|paint (job|shop|party|class|night)|invoice (review|run|meeting|check)|iron man)/i;
+  /^(be(?! with)|interview (?!an? |the |my )|work (?!with|from|for|on|at|in)|study (group|session|hall|leave)|book (club|group|fair|launch|signing)|post office|run club|return (flight|train|trip)|watch party|call cent|set design|paint (job|shop|party|class|night)|invoice (review|run|meeting|check)|iron man)/i;
 
 const BASE: Record<string, string> = {
   taking: "take",
@@ -121,6 +122,7 @@ const COMMON = new Set([
     "language french spanish english german italian latin physics chemistry biology geography music law medical dental mental health business marketing budget strategy security data code sprint customer partner supplier " +
     "investor press media podcast radio video photo film charity volunteer community neighbourhood residents summer winter spring autumn christmas easter halloween engagement baby shower hen stag leaving farewell " +
     "welcome housewarming graduation retirement memorial rehearsal evening morning afternoon night lunchtime online group private public local open double extra half full free fire emergency annual daily florist baker butcher tailor jeweller caterer photographer lawyer solicitor banker accountant notary printer " +
+    "knee hip shoulder ankle hand heart parent-teacher parents hospital client candidate exam " +
     "deep focus faculty site library museum gallery zoo aquarium beach theme shops bakery uni university college campus chem court jury embassy estate broadband removal chimney " +
     "tapas soup takeaway barbecue bbq bowls bridge bingo matinee orchestra brass carol nativity soundcheck crew speech wrap table five six escape allotment buggy toddler brownies cubs scouts " +
     "doctor smear x-ray flu ultrasound antenatal vaccine bloods tattoo manicure lashes brows personal oil tyre tire van taxi cab checkout keys results survey stock stocktake ward portfolio thesis viva crit critique " +
@@ -160,7 +162,7 @@ const withArticle = (title: string) => {
   return own || isBare || BARE_LAST.test(head) ? soft : `the ${soft}`;
 };
 
-const IRREGULAR: Record<string, string> = { do: "does", go: "goes" };
+const IRREGULAR: Record<string, string> = { do: "does", go: "goes", be: "is" };
 const thirdPerson = (verb: string) =>
   IRREGULAR[verb] ??
   (/(s|x|z|ch|sh)$/.test(verb)
@@ -169,7 +171,7 @@ const thirdPerson = (verb: string) =>
       ? `${verb.slice(0, -1)}ies`
       : `${verb}s`);
 const gerund = (verb: string) =>
-  /[^e]e$/.test(verb)
+  /[^be]e$/.test(verb)
     ? `${verb.slice(0, -1)}ing`
     : /^(?:[^aeiou]*[aeiou][bdgmnprt]|babysit)$/.test(verb)
       ? `${verb}${verb.slice(-1)}ing`

@@ -18,7 +18,8 @@ const NAME_CHARS = 40,
   LATEST = 36 * 60,
   MORNING = 6 * 60,
   NOT_SURE = 5,
-  FARTHEST = 240;
+  FARTHEST = 240,
+  MOST_EARLY = 180;
 const line = (text: string, most: number) => text.replace(/\s+/g, " ").trim().slice(0, most);
 const isMinute = (at: number) => Number.isInteger(at) && at >= 0 && at <= LATEST;
 const isSpan = (from: number, until: number) => isMinute(from) && isMinute(until) && from < until;
@@ -100,6 +101,8 @@ export function takeIn(before: Day, { people, things, busy, travel, shock, unsur
         firm: [...new Set(thing.firm)],
         state: "on",
         stuck: null,
+        ...(thing.early ? { early: Math.min(thing.early, MOST_EARLY) } : {}),
+        ...(thing.sure ? { sure: true } : {}),
         where:
           place === "home" ? HOME : place === "online" ? "Online" : line(thing.where, TITLE_CHARS) || title,
         with: [...new Set(thing.with.map(who))].filter((one): one is string => one !== null && one !== doer),
@@ -189,7 +192,9 @@ function whatIsLeft(day: Day, shock: Shock, who: Find, what: Find): Shock | null
   }));
   const travel = wayOf(shock.travel);
   const rides = (shock.rides ?? []).flatMap((one) => what(one) ?? []);
-  if (!blocks.length && !move.length && !stuck.length && !shock.add.length && travel === null) return null;
+  const gone = (shock.gone ?? []).flatMap((one) => what(one) ?? []);
+  if (!gone.length && !blocks.length && !move.length && !stuck.length && !shock.add.length && travel === null)
+    return null;
   return {
     says: line(shock.says, WHY_CHARS) || "My day just changed.",
     blocks,
@@ -198,6 +203,7 @@ function whatIsLeft(day: Day, shock: Shock, who: Find, what: Find): Shock | null
     stuck,
     travel,
     ...(rides.length ? { rides } : {}),
+    ...(gone.length ? { gone } : {}),
   };
 }
 

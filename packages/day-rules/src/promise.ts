@@ -5,7 +5,7 @@ import { plan } from "./plan/plan.ts";
 import { bigOnes, everything, keeping, withYourPeople } from "./plan/keeping.ts";
 import { NOTHING } from "./plan/lost.ts";
 import { FEW_STEPS, rescue } from "./plan/rescue.ts";
-import { fitTogether, inThing, isAhead, room, travelBetween, troubles } from "./problems.ts";
+import { fitTogether, inThing, isAhead, room, troubles, wayBetween } from "./problems.ts";
 import { EVENING_STARTS, ROOM, TEMPERS } from "./tempers.ts";
 import type { TemperKey } from "./tempers.ts";
 import { HOME } from "./types.ts";
@@ -116,7 +116,7 @@ function tightest(after: Day): string | null {
   const all = yours(after);
   for (const [i, a] of all.entries())
     for (const b of all.slice(i + 1)) {
-      const spare = room(a, b) - travelBetween(after, a, b);
+      const spare = room(a, b) - wayBetween(after, a, b);
       if (b.start < a.end || spare >= ROOM || fitTogether(a, b)) continue;
       return upper(
         spare

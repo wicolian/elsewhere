@@ -32,6 +32,11 @@ export const fitTogether = (a: Thing, b: Thing) =>
   (a.light || b.light) && (online(a) || online(b) || samePlace(a, b));
 export const travelBetween = (day: Pick<Day, "travel">, a: Thing, b: Thing) =>
   online(a) || online(b) || samePlace(a, b) ? 0 : day.travel;
+/** What has to lie between two things: the way, and at an airport the time you have to be there before it leaves. */
+export const wayBetween = (day: Pick<Day, "travel">, first: Thing, next: Thing) => {
+  const travel = travelBetween(day, first, next);
+  return travel && travel + (next.early ?? 0);
+};
 /** Can the person do the thing while the block lasts? */
 export const fitsBlock = (thing: Thing, block: Block) =>
   block.where !== null && (online(thing) || same(thing.where, block.where));
@@ -114,7 +119,7 @@ export function troubles(day: Day, before?: Day): Trouble[] {
     for (let j = i + 1; j < ahead.length; j++) {
       const [a, b] = ahead[i]!.start <= ahead[j]!.start ? [ahead[i]!, ahead[j]!] : [ahead[j]!, ahead[i]!];
       const clash = overlap(a, b);
-      if (clash ? fitTogether(a, b) : room(a, b) >= travelBetween(day, a, b)) continue;
+      if (clash ? fitTogether(a, b) : room(a, b) >= wayBetween(day, a, b)) continue;
       const who = inBoth(a, b, people);
       if (who) add(clash ? "clash" : "travel", [a, b], who, b.start);
     }
@@ -190,7 +195,7 @@ function say(day: Day, { kind, things, who, block, whose, stray }: Trouble): str
           : [place(block), nameThing(a), a.start - block.until]
         : [nameThing(a), nameThing(b!), room(a, b!)];
       const time = minutes > 0 ? `only ${minutes} minutes` : "no time";
-      return `${name} ${who === "you" || name === "you" ? "have" : "has"} ${time} to get from ${from} to ${to}, and it takes ${day.travel}${minutes > 0 ? "" : " minutes"}.`;
+      return `${name} ${who === "you" || name === "you" ? "have" : "has"} ${time} to get from ${from} to ${to}, and it takes ${day.travel}${minutes > 0 ? "" : " minutes"}${b?.early ? `. You have to be there ${b.early} minutes before` : ""}.`;
     }
     case "blocked": {
       const why = noStop(block!.why);

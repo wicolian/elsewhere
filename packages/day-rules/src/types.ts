@@ -72,6 +72,10 @@ export type Thing = {
    * the thing needs no way there any more, because somebody else does it or it is online. Only a thing that is stuck waits for one.
    */
   ride?: string;
+  /** Minutes before the start at which you have to be there: nobody walks onto a plane. */
+  early?: number;
+  /** They said themselves that it can't change, so nobody asks again. */
+  sure?: true;
 };
 
 /** where null: can do nothing. where set: has to be at that place, and can still do things there or online. */
@@ -105,6 +109,8 @@ export type Shock = {
   travel: number | null;
   /** The stuck things that are only stuck because you can't get there. */
   rides?: string[];
+  /** Things that just don't happen now, and nobody misses them: the sitter who cancelled does not come at seven. */
+  gone?: string[];
 };
 
 export type Problem = {

@@ -58,6 +58,8 @@ const thing = v.object({
   state: words("on", "off", "later"),
   stuck: maybe,
   ride: v.optional(v.string()),
+  early: v.optional(v.number()),
+  sure: v.optional(v.literal(true)),
 });
 const person = v.object({
   key: v.string(),
@@ -82,6 +84,7 @@ const shock = v.object({
   stuck: v.array(v.object({ thing: v.string(), why: v.string() })),
   travel: v.union(v.number(), v.null()),
   rides: v.optional(v.array(v.string())),
+  gone: v.optional(v.array(v.string())),
 });
 /** One short question about something the reader could not know, with its answers ready to tap. No answer needs a model. */
 export const question = v.object({

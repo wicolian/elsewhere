@@ -16,7 +16,7 @@ import {
   theirOwnWay,
 } from "../levers.ts";
 import { canRebook, nextOne } from "../rebook.ts";
-import { fitsBlock, fitTogether, inThing, isAhead, isBusiness, travelBetween, wayTo } from "../problems.ts";
+import { fitsBlock, fitTogether, inThing, isAhead, isBusiness, wayBetween, wayTo } from "../problems.ts";
 import { HOME } from "../types.ts";
 import type { Day, Minute, Person, Thing } from "../types.ts";
 
@@ -162,8 +162,10 @@ export function busy(day: Day, who: string, thing: Thing): Span[] {
       fitTogether(thing, other)
     )
       continue;
-    const travel = travelBetween(day, thing, other);
-    spans.push({ from: other.start - travel, to: other.end + travel });
+    spans.push({
+      from: other.start - wayBetween(day, thing, other),
+      to: other.end + wayBetween(day, other, thing),
+    });
   }
   for (const block of day.blocks) {
     if (block.who !== who || (block.until <= day.minute && !isHere(day, block)) || fitsBlock(thing, block))

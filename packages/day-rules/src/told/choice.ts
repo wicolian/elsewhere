@@ -2,7 +2,7 @@ import { canTake, isFixed } from "../fixed.ts";
 import { canGoOnline } from "../levers.ts";
 import { troubles } from "../problems.ts";
 import type { Day, Thing } from "../types.ts";
-import { agree, clock, nameThing, noStop, upper } from "../words.ts";
+import { agree, clock, doThing, nameThing, noStop, upper } from "../words.ts";
 
 /** Why no plan can save this day, and what you can choose between. */
 export type Choice = { says: string; things: string[] };
@@ -33,4 +33,7 @@ export function choiceIn(day: Day): Choice | null {
   }
   return null;
 }
-const told = (thing: Thing) => `${nameThing(thing)} ${agree(thing, "is")} at ${clock(thing.start)}`;
+const told = (thing: Thing) =>
+  doThing(thing)
+    ? `you have to ${doThing(thing)} at ${clock(thing.start)}`
+    : `${nameThing(thing)} ${agree(thing, "is")} at ${clock(thing.start)}`;

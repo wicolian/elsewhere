@@ -2,16 +2,7 @@ import { isFixed, isJob, isWork } from "./fixed.ts";
 import { news, ASKS } from "./news.ts";
 import { nowIn } from "./now.ts";
 import { cameFrom } from "./parts.ts";
-import {
-  fitsBlock,
-  fitTogether,
-  inThing,
-  isAhead,
-  online,
-  room,
-  travelBetween,
-  troubles,
-} from "./problems.ts";
+import { fitsBlock, fitTogether, inThing, isAhead, online, room, wayBetween, troubles } from "./problems.ts";
 import { unheard } from "./to-tell.ts";
 import { HOME } from "./types.ts";
 import type { Trouble } from "./problems.ts";
@@ -212,7 +203,7 @@ function yourDay(day: Day, now: Minute) {
     reached = now;
   for (const [i, a] of yours.entries()) {
     for (const b of yours.slice(i + 1)) {
-      if (b.start >= a.end) slack = Math.min(slack, Math.max(0, room(a, b) - travelBetween(day, a, b)));
+      if (b.start >= a.end) slack = Math.min(slack, Math.max(0, room(a, b) - wayBetween(day, a, b)));
       else if (fitTogether(a, b) && !(a.light && b.light)) juggled++;
     }
     for (const block of day.blocks)

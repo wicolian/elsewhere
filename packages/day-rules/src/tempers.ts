@@ -1,0 +1,77 @@
+import type { Measure } from "./measure.ts";
+
+export type TemperKey = "ask" | "keep" | "big" | "quiet" | "home" | "room" | "evening" | "people";
+export type Temper = {
+  key: TemperKey;
+  name: string;
+  /** One sentence for the person. */
+  says: string;
+  /** What the model gets told. */
+  brief: string;
+  /** Lower is better. */
+  weigh(m: Measure): number;
+};
+
+export const BROKEN = 1000;
+/** What nobody likes, whatever they are after. Every temper bends some of these. */
+const DISLIKES = {
+  problems: BROKEN, work: 1, home: 1, ask: 0.8, tell: 0.4, moved: 0.6, handed: 0.6, juggled: 1.5, big: 6, helped: 1 / 90, handovers: 0.7, extra: 3, heaviest: 1.2,
+};
+
+const weigher = (bend: Partial<typeof DISLIKES>, more: (m: Measure) => number = () => 0) => (m: Measure): number => {
+  const d = { ...DISLIKES, ...bend };
+  return m.problems * d.problems + m.lost.work * d.work + m.lost.home * d.home + m.asks.length * d.ask + m.tells.length * d.tell +
+    m.moved * d.moved + m.handed * d.handed + m.juggled * d.juggled + (m.keptBig ? 0 : d.big) + m.helped * d.helped +
+    m.handovers * d.handovers + m.extra * d.extra + (Math.max(0, m.heaviest - 180) / 60) * d.heaviest + Math.max(0, 10 - m.slack) / 5 + more(m);
+};
+
+export const TEMPERS: readonly Temper[] = [
+  {
+    key: "ask", name: "Ask for help",
+    says: "The people around you take things over, so you carry less.",
+    brief: "Hand things to people who can really do them. Prefer handing over to dropping. Spread it, so nobody gets everything.",
+    weigh: weigher({ ask: 0.1, handed: -2, helped: -1 / 60, handovers: 0.2, heaviest: 3 }),
+  },
+  {
+    key: "keep", name: "Keep every promise",
+    says: "Everything that can still happen today does, even if it moves.",
+    brief: "Drop nothing and leave nothing for another day unless there is no other way. Move, shorten, go online or hand over instead.",
+    weigh: weigher({ work: 4, home: 4, ask: 0.3, tell: 0.2, moved: 0.3, handed: 0.5, juggled: 3 }),
+  },
+  {
+    key: "big", name: "Protect the big one",
+    says: "What today is about gets all of you. The rest makes room.",
+    brief: "The things with weight 3 stay at their time, done by the same person, with nothing else going on around them. Give up smaller things to make room.",
+    weigh: weigher({ big: 60, juggled: 8, work: 0.5, home: 0.8 }, (m) => -Math.min(m.slack, 45) / 8),
+  },
+  {
+    key: "quiet", name: "Tell the fewest people",
+    says: "As few messages as possible. You sort most of it out yourself.",
+    brief: "Every person you have to write to counts against you. Solve it with changes that touch nobody else, or the same person twice.",
+    weigh: weigher({ ask: 5, tell: 4, juggled: 0.5, work: 0.7, home: 0.7, big: 15 }),
+  },
+  {
+    key: "home", name: "Do it from home",
+    says: "You stay in. Calls go online and people come to you.",
+    brief: "Leave the house as little as you can. Take meetings online, have meals at home, hand over what needs somebody outside.",
+    weigh: weigher({ juggled: 0.2, big: 4.5 }, (m) => m.trips * 5),
+  },
+  {
+    key: "room", name: "Leave room to breathe",
+    says: "Fewer things and longer gaps, so nothing else can break.",
+    brief: "Give up small things until there is a real gap between everything that is left. At least half an hour everywhere.",
+    weigh: weigher({ work: 0.8, home: 0.5, juggled: 4, extra: 1, big: 12 }, (m) => -Math.min(m.slack, 60) / 6 - m.free / 50),
+  },
+  {
+    key: "evening", name: "Free evening",
+    says: "Done by late afternoon. Tonight is for the sofa.",
+    brief: "Nothing after about 5 pm. Bring things forward, leave the evening things for another day.",
+    weigh: weigher({ home: 0.6, extra: 1 }, (m) => Math.max(0, m.endsAt - 17 * 60) / 12),
+  },
+  {
+    key: "people", name: "People first",
+    says: "Work gives way. The people in your life don't.",
+    brief: "Keep every thing with family and friends. Hand over, shorten or postpone work, even the big one.",
+    weigh: weigher({ home: 3, work: 0.8, big: 0, handed: 0, helped: 0, heaviest: 0.3, extra: 1 }, (m) => m.work / 12),
+  },
+];

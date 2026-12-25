@@ -1,2 +1,17 @@
 export * from "./types.ts";
 export { SAMPLES } from "./samples/index.ts";
+export { applyShock } from "./shock.ts";
+export { problems } from "./problems.ts";
+export { clock, list, nameOf } from "./words.ts";
+export { LEVERS, LeverError, pull } from "./levers.ts";
+export type { Lever, LeverName } from "./levers.ts";
+export { changedRows, changes } from "./changes.ts";
+export type { Change } from "./changes.ts";
+export { letters } from "./letters.ts";
+export type { Letter } from "./letters.ts";
+export { measure } from "./measure.ts";
+export type { Measure } from "./measure.ts";
+export { TEMPERS } from "./tempers.ts";
+export type { Temper, TemperKey } from "./tempers.ts";
+export { plan } from "./plan/plan.ts";
+export type { Plan, Pull } from "./plan/pulls.ts";

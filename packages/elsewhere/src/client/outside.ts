@@ -22,7 +22,7 @@ export async function keepInside<T>(
   guard();
   let refused: Error | undefined;
   const check = (call: Outgoing) => {
-    if (["data:", "blob:"].includes(call.url.protocol) || may(call)) return;
+    if (["data:", "blob:"].includes(call.url.protocol) || isForToken(call) || may(call)) return;
     refused = notHere(
       `The call to ${call.url.host} would happen for real`,
       'Put it in a function of its own and hand that to ctx.effect, so it happens if this world merges. Or say which calls may go out: createElsewhere(components.elsewhere, schema, { allow: { fetch: ({ method }) => method === "GET" } }).',
@@ -36,6 +36,10 @@ export async function keepInside<T>(
     throw refused ?? error;
   }
 }
+
+/** `getServiceToken` in Node: Convex asks its own server for a key. That tells nobody anything, and using the key is a call of its own. */
+const isForToken = ({ url: { origin, pathname } }: Outgoing) =>
+  pathname === "/api/actions/create_service_token" && origin === globalThis.process?.env.CONVEX_CLOUD_URL;
 
 /** The same functions, for our own use: in Node, Convex itself goes over the network when we call one. */
 export function unguarded<T>(part: T): T {

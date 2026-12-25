@@ -18,6 +18,7 @@ import type * as crons from "../crons.js";
 import type * as days from "../days.js";
 import type * as desk from "../desk.js";
 import type * as elsewhere from "../elsewhere.js";
+import type * as gateway from "../gateway.js";
 import type * as google_calendar from "../google/calendar.js";
 import type * as google_composio from "../google/composio.js";
 import type * as google_events from "../google/events.js";
@@ -87,6 +88,7 @@ declare const fullApi: ApiFromModules<{
   days: typeof days;
   desk: typeof desk;
   elsewhere: typeof elsewhere;
+  gateway: typeof gateway;
   "google/calendar": typeof google_calendar;
   "google/composio": typeof google_composio;
   "google/events": typeof google_events;

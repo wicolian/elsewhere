@@ -14,10 +14,10 @@ import { internalAction } from "./_generated/server";
 import type { ActionCtx } from "./_generated/server";
 import { instructions, tellDay, tellMissed, tellWays } from "./brief";
 import type { Pull } from "./crew";
+import { GATEWAY } from "./gateway";
 import { DOLLAR, PRICE_PER_TOKEN, ROUNDS, SPEND_PER_RUN, THINK_MS, TOKENS_PER_REPLY } from "./limits";
 import { report, watched } from "./report";
 
-const GATEWAY = "https://ai-gateway.convex.dev/v1";
 type Brief = NonNullable<FunctionReturnType<typeof internal.crew.briefs>>;
 type Job = Brief["jobs"][number];
 

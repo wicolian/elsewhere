@@ -28,7 +28,7 @@ These three stop with an error in a world until you say how you want them:
 
 ```
 
-- `fetch` is asked about every call that an action of a world makes, also by a library and in both runtimes. What it does not let through stops the action. It does not see what goes over a connection that was open before, like one to a database.
+- `fetch` is asked about every call that an action of a world makes, also by a library and in both runtimes. What it does not let through stops the action. Convex's own `getServiceToken` always works. It does not see what goes over a connection that was open before, like one to a database.
 - `search` lets `withSearchIndex` find the world's rows among the real ones. Their place in the list is our own estimate: more of your words first, then a text with little else in it.
 - `jobs` lets `ctx.db.system.query` list scheduled functions. The world's own jobs are among them, and those of everybody else are shown as they are now.
 

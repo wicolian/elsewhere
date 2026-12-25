@@ -126,3 +126,28 @@ test("a model that is down leaves all eight to the rules, and not a word of the 
   expect(agents.every(({ fixedByRules }) => fixedByRules)).toBe(true);
   expect(said.join("\n")).not.toContain(SPELL);
 }, 30_000);
+
+test("an agent of the shop reaches its model from inside its copy, and what it does stays there", async () => {
+  model = ({ messages }) =>
+    messages.some(({ role }) => role === "tool")
+      ? Response.json(answer({ messages: Array(3).fill({ role: "assistant", content: "" }) }))
+      : pulls(["removeCustomers", { customers: [1] }]);
+  await a.t.mutation(api.shop.visits.open, { visitor: ME });
+  await a.t.mutation(api.shop.runs.start, { visitor: ME, says: "Remove everybody who stopped buying" });
+  const { agents, earlier } = await vi.waitFor(
+    async () => {
+      const run = (await a.t.query(api.shop.runs.now, { visitor: ME }))!;
+      expect(run.agents.map(({ state }) => state)).toEqual(["done", "done", "done"]);
+      return run;
+    },
+    { timeout: 20_000, interval: 100 },
+  );
+  expect(earlier).toBeNull();
+  for (const { calls, world } of agents) {
+    expect(calls.map(({ tool }) => tool)).toEqual(["removeCustomers"]);
+    const inside = await a.t.query(api.shop.counter.view, { visitor: ME, world });
+    expect(inside.filter(({ removed }) => removed)).toHaveLength(1);
+  }
+  const real = await a.t.query(api.shop.counter.view, { visitor: ME });
+  expect(real.filter(({ removed }) => removed)).toEqual([]);
+}, 30_000);

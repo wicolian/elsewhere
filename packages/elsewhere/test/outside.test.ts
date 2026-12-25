@@ -1,6 +1,6 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { afterEach, beforeEach, expect, test } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { api } from "../example/convex/_generated/api.js";
 import { start } from "./setup.js";
 
@@ -23,6 +23,7 @@ beforeEach(async () => {
   world = await t.mutation(api.worlds.open, { name: "plan" });
 });
 afterEach(() => {
+  vi.unstubAllEnvs();
   server.closeAllConnections();
   server.close();
 });
@@ -46,6 +47,16 @@ test("only the calls that the app lets through leave a world", async () => {
   await expect(call("post")).rejects.toMatchObject(refusal);
   await expect(call("GET", "/secret")).rejects.toMatchObject(refusal);
   expect(calls).toEqual(["GET /"]);
+});
+
+test("an action in a world may ask Convex for a service token, and its own deployment for nothing else", async () => {
+  const token = "/api/actions/create_service_token";
+  const call = (path: string) => t.action(api.outsideInNode.call, { url: url + path, way: "fetch", world });
+  await expect(call(token)).rejects.toMatchObject(refusal);
+  vi.stubEnv("CONVEX_CLOUD_URL", url);
+  await expect(call(token)).resolves.toBe("hello");
+  await expect(call("/api/mutation")).rejects.toMatchObject(refusal);
+  expect(calls).toEqual([`GET ${token}`]);
 });
 
 test("an HTTP action runs in the world that its address names, and nowhere if that is closed", async () => {

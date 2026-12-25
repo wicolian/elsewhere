@@ -66,6 +66,8 @@ const LEFT_OUT_WORDS = new Set(("still really so very a an the bit got have has 
   "coming down totally completely pretty quite super proper turns out seem to it's actually sorry well not mild raging high possible probably maybe suspected oh no ugh then stomach head some kind of food").split(" "));
 /** The hairdresser does your hair, and the photographer takes the photos: the same word goes on differently. */
 const IS_JOB = /^[a-z]{3,}(?:er|or|ist|ian|man|nurse|chef|teacher|coach|guy|lady)$/i, SAME_START = 4;
+/** "The makeup artist is ill": the word before says what they do. */
+const DOES_IT = /^(?:(?:and|but|so) )?(?:(?:the|my|our) )?([\p{L}-]+) (?:artist|teacher|technician|engineer|instructor|therapist|fitter)\b/u;
 /** "My fever is back" and "back has gone" are about you. Whoever else is ill is not. */
 const IS_YOURS = /^(?:fever|temperature|flu|cold|cough|covid|migraine|headache|head|back|knee|ankle|foot|leg|arm|wrist|hand|finger|toe|shoulder|hip|neck|ribs?|hamstring|throat|voice|stomach|tummy|belly|tooth|eye|ear|chest|body|it|this|that|today|everything|asthma|hangover|period|allergy|allergies)$/;
 const SITTER = /\b(?:babysitter|sitter|nanny|childminder|au pair)\b/;
@@ -454,6 +456,9 @@ class Reader {
     const minutes = this.#length() ?? 30, who = this.#somebody();
     // A dentist they never told us about is late: that alone does not keep them from lunch.
     if (who.role === "you" && this.#subject && !IS_YOURS.test(this.#subject) && !RIDE.test(this.#subject) && !BRINGS_YOU.test(this.#subject)) return false;
+    // "Flight delayed until 8": no thing we know, and an hour.
+    const until = this.#times.find((t) => t.role === "until");
+    if (until) return this.#block(who, this.#now, this.#settled(until, this.#now, undefined, 5), null);
     if (!this.#length()) this.#guess("You did not say how late. I took half an hour.");
     // Late for the next thing, also when that is still hours away.
     const next = Math.min(...this.#day.things.filter((t) => t.state === "on" && inThing(t, who.key) && t.start >= this.#now).map((t) => t.start));
@@ -509,6 +514,10 @@ class Reader {
   #taught(): Thing | null {
     const taught = TEACHES.filter(([who]) => who.test(this.#low)).map(([, what]) => what);
     const ahead = this.#day.things.filter((t) => t.state === "on" && isAhead(this.#day, t)), who = this.#subject;
+    if (!taught.length) {
+      const what = DOES_IT.exec(this.#low)?.[1], done = ahead.find((t) => what && t.title.toLowerCase().split(/\s+/).includes(what));
+      if (done) return done;
+    }
     if (!taught.length && IS_JOB.test(who)) return ahead.find((t) => t.title.toLowerCase().split(/\s+/).some((word) => word.length >= SAME_START && word.slice(0, SAME_START) === who.slice(0, SAME_START))) ?? null;
     if (!taught.length) return null;
     return this.#thing(null, { onlyByName: true }) ?? taught.flatMap((what) => ahead.filter((t) => what.test(t.title)))[0] ?? null;

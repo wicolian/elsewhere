@@ -100,6 +100,9 @@ const partIn = (said: string): PartOfDay | null =>
 
 const looksLikeAThing = (said: string) => kindOf(said) !== null || isAction(said.replace(/^(?:i )?(?:need|have|want|got) to /, ""));
 
+/** "Parents evening 5.45 school rang Leo is ill": after the hour somebody new begins, and that is another story. */
+export const SOMEBODY_NEW = /^\s*(?:the |my |our )?(?!(?:is|has|it|that|which|who|what|and|so|but|then|at|in|on|to|for|with|there)\b)[\p{L}-]+(?:'s (?!\p{L}+(?:\s*$|,))| (?:is|has|rang|just|called|texted|says|said|can't|won't|needs|wants|broke|died|got|bailed|cancell?ed|isn't|hasn't)\b)/u;
+
 export function cuts(low: string, span: Span, times: Time[]): Span[] {
   const at: number[] = [];
   const and = (from: number, to: number) => [...findAll(low, AND, { from, to })].at(-1);
@@ -116,6 +119,7 @@ export function cuts(low: string, span: Span, times: Time[]): Span[] {
   if (last) {
     const more = and(last.to, span.to), earlier = and(span.from, first!.from);
     if (more && isThing(more.to, span.to)) at.push(more.from);
+    else if (SOMEBODY_NEW.test(inside(low, { from: last.to, to: span.to })) && !timeFirst) at.push(last.to);
     if (earlier && isThing(span.from, earlier.from) && isThing(earlier.to, first!.from)) at.unshift(earlier.from);
   }
   return [span.from, ...at].map((from, i) => trim(low, { from, to: at[i] ?? span.to }));
@@ -135,7 +139,8 @@ function add(low: string, pieces: Piece[], next: Piece): void {
   const join = (more: Partial<Piece>) => { pieces[pieces.length - 1] = { ...last!, to: next.to, ...more }; };
   if (!last) pieces.push(next);
   else if (!last.time && next.time && isOnlyTimes(low, next, [next.time])) join({ time: next.time, part: next.part ?? last.part });
-  else if (last.time && !next.time && isOnlyTimes(low, last, [last.time])) join({ words: next.words, minutes: next.minutes ?? last.minutes });
+  // "8am, breakfast" is one thing. In "clients at 6, 7 and 8am, breakfast" the 8 is a client.
+  else if (last.time && !next.time && isOnlyTimes(low, last, [last.time]) && !(pieces.length > 1 && /^\s*and\b/.test(last.words) && !/\D/.test(low.slice(pieces.at(-2)!.to, last.from).trim()))) join({ words: next.words, minutes: next.minutes ?? last.minutes });
   // "Party for Ruby, 2 to 4.30 at the village hall"
   else if (!last.time && next.time && next.time.from === next.from && GOES_ON.test(rest) && !looksLikeAThing(rest) && !/[.!?\n]/.test(low.slice(last.to, next.from))) join({ words: `${last.words} ${next.words.trim()}`, time: next.time, part: next.part ?? last.part, minutes: next.minutes ?? last.minutes });
   // "3 hour induction at 2, finish 5.30": it is the day that ends then.

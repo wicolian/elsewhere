@@ -8,7 +8,7 @@ import { Helpers } from "./helpers.ts";
 import { nearIn } from "./near.ts";
 import { isSameTime, namedIn, toldAgain } from "./new-times.ts";
 import { People } from "./people.ts";
-import { clauses, cuts, piecesIn } from "./pieces.ts";
+import { SOMEBODY_NEW, clauses, cuts, piecesIn } from "./pieces.ts";
 import type { Piece } from "./pieces.ts";
 import { CALLED_IN, IN_REPAIR, IS_OVER, LATE, NOT_READY, NOT_STARTED, OFF_SCHOOL, OVERSLEPT, soundsWrong, STAY_ON } from "./sounds.ts";
 import { isTalk } from "./talk.ts";
@@ -173,11 +173,11 @@ function splitWrong(low: string, span: Span): Span[] {
   if (!soundsWrong(inside(low, span))) return [span];
   // "Work 9-5 dentist 12.30 pick up Emma 5.30 Emma needs collecting at 4": only the last bit of the list is news.
   const listed = cuts(low, span, timesIn(low, span)), isNews = listed.map((c) => soundsWrong(inside(low, c)));
-  if (listed.length > 2 && isNews.indexOf(true) === listed.length - 1) return listed;
+  if (isNews.indexOf(true) === listed.length - 1 && (listed.length > 2 || (listed.length > 1 && SOMEBODY_NEW.test(inside(low, listed.at(-1)!))))) return listed;
   for (const m of inside(low, span).matchAll(/\s(?:and|so)\s/g)) {
     const here = span.from + m.index;
     const left = { from: span.from, to: here }, right = { from: here + m[0].length, to: span.to };
-    if (soundsWrong(inside(low, left)) && STILL_THEM.test(inside(low, right))) continue;
+    if ((soundsWrong(inside(low, left)) || SOMEBODY_HAS.test(inside(low, left))) && STILL_THEM.test(inside(low, right))) continue;
     // Not in the middle of "Kim and Theo bailed".
     if (!/ /.test(inside(low, left).trim()) && !soundsWrong(inside(low, left))) continue;
     if (soundsWrong(inside(low, right))) return [...splitWrong(low, left), right];
@@ -185,7 +185,9 @@ function splitWrong(low: string, span: Span): Span[] {
   return [span];
 }
 
-const HE_COMES = /^(?:(?:and|so|but) )?(?:he|she|it|they)(?:'s|'ll|'re| will| is| are| can)? (?:only |now )?(?:be |here |there |back |come|comes|coming|arriv|start|begin|land|leav|ready|at|open)\S*.*\d/;
+/** "The vet has an emergency and can't see us until 6": it is the vet who can't. */
+const SOMEBODY_HAS = /^(?:the |my |our )?[\p{L}-]+(?:'s| is| has|'s got| got)\b\D*$/u;
+const HE_COMES = /^(?:(?:and|so|but) )?(?:(?:he|she|it|they)(?:'s|'ll|'re| will| is| are| can)? (?:only |now )?|now )(?:be |here |there |back |come|comes|coming|arriv|start|begin|land|leav|ready|at|open)\S*.*\d/;
 const HE_IS_OFF = /^(?:(?:and|so|but) )?(?:he|she|they)(?:'s|'re| is| are) /;
 /** "Kev asked me to cover his late shift, so I'm working till 10" */
 const WORKING_TILL = /^(?:(?:and|so) )?(?:i'm|i am|i'll be|i|i have to|i've got to) (?:now )?(?:be )?(?:working|work|in|on|here|there)\b.*\b(?:until|till|til)\b.*\d/;
@@ -217,10 +219,13 @@ function goesOn(low: string, all: Span[]): Span[] {
 }
 
 const IT = /^((?:and|but|so) )?(?:it|that)('s|'ll| is| has| was| got)?(?= (?:been |just |now |got |be |only )*(?:moved|pushed|pulled|brought|cancell?ed|postponed|rescheduled|called|off|delayed|late|closed|shut|at \d|now|running|over|starts?|not)\b)/i;
+/** "My flight is at 5, delayed until 8" */
+const SAYS_NO_WHAT = /^(?:now )?(?:delayed|postponed|moved|pushed|rescheduled|cancell?ed)\b/i;
 /** "Dentist at 3. It got moved to 5": say what "it" is. */
 function aboutIt(said: string, clause: Span, all: readonly Span[], drafts: readonly Draft[]): string {
   const before = all[all.indexOf(clause) - 1];
   const it = before && drafts.findLast((d) => d.piece.from >= before.from && d.piece.to <= before.to);
+  if (it && SAYS_NO_WHAT.test(said)) return `${nameThing(it.thing)} ${agree(it.thing, "is")} ${said}`;
   return it ? said.replace(IT, (_, first: string | undefined, is: string | undefined) => `${first ?? ""}${nameThing(it.thing)}${is === "'s" ? ` ${agree(it.thing, "is")}` : (is ?? "")}`) : said;
 }
 

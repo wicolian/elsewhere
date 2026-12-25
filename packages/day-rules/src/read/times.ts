@@ -42,7 +42,7 @@ const NOT_A_TIME = new RegExp(`^(?:\\s?(?:${[
 ].join("|")})\\b(?!')|\\s?%|-(?:year|hour|minute|day|month)|:\\d|[.]\\d)`);
 const A_FEW = /^\s(?:\w+\s)?(?:meetings|calls|things|classes|lessons|lectures|errands|appointments|interviews|parties|shifts|reviews|deliveries|jobs|clients|stops|loads)\b/;
 /** "Buy 6 eggs" */
-const COUNTS = /\b(?:buy|get|order|bake|make|book|send|pack|bring|sell|write|read|mark|run|print|sign|for|the|my|a|of|about|around|room|number) $/;
+const COUNTS = /\b(?:buy|get|order|bake|make|book|send|pack|bring|sell|write|read|mark|run|print|sign|for|with|the|my|a|of|about|around|room|number) $/;
 /** What a time is said before: "at the clinic at 3 with Leo". */
 const CLOSES = /^\s*(?:$|[,;.!?()\n/]|(?:and|then|but|so|with|w\/|in|at|on|near|before|after|over|until|till|today|tonight|tomorrow|this|because|which|that|instead|now|works|suits|(?:is|would be|might be) (?:better|easier|fine|ok|okay|good)|for (?:about |around )?(?:\d+(?:\.\d)?|an?|half an|one|two|three|four|five)(?: and a half)?[ -]?(?:hours?|hrs?|minutes?|mins?))\b)/;
 const JOINED = /^\s*(?:-|to|until|till|til|through)\s*$/;
@@ -52,6 +52,8 @@ const THEN_A_TIME = new RegExp(`^\\s*(?:-|to|until|till|til|through)\\s*(?:\\d|(
 const NAMES = /\b(?:(?:\d+|five|six|seven|eight)[ -]a[ -]side|1:1|1-1|1 ?(?:to|on|2) ?1|one (?:to|on) one|24\/7|9\/11|\d+(?:st|nd|rd|th)|(?:room|gate|terminal|platform|flat|number|line|level|floor|year|yr|grade|chapter|part|phase) \d+)\b(?![:.]\d)/g;
 
 const OPENS = /^[\s,;:.\-*•(/]*(?:(?:and|then|so|but|tomorrow|today|tonight)\s+)*$/;
+/** "Vet 10 my car broke down" */
+const BEGINS_A_STORY = /^ (?:my|our|the) [a-z]+(?:'s| is| has| won't| can't| broke| died| got| just)/;
 const startsAThing = (after: string) => {
   const next = /^\s+([a-z][a-z' -]*)/.exec(after)?.[1]?.split(" ").slice(0, 3).join(" ");
   return next !== undefined && (isAction(next) || kindOf(next) !== null);
@@ -81,8 +83,10 @@ export function timesIn(text: string, span: Span = { from: 0, to: text.length })
       // "10 physio 12 lunch with Bea 4 pick up Zoe": in a list without commas every number opens the next thing.
       const inList = !g.word && found[0]?.opens === true && startsAThing(after);
       const isInRow = !g.word && found.length > 1 && / [a-z]+ $/.test(before) && !COUNTS.test(before) && /^ (?![a-z]+s\b)[a-z]/.test(after);
+      // "Lunch 1 dentist 3 gym 6": between two things it is the hour of the first.
+      const isBetween = !g.word && !COUNTS.test(before) && (startsAThing(after) || BEGINS_A_STORY.test(after)) && kindOf(text.slice(last?.to ?? span.from, m.from).trim()) !== null;
       // "One" is mostly not a time: a quiet one, one more thing.
-      if (g.word === "one" ? !lead && !afterRange : !lead && !opens && !closes && !range && !afterRange && !inList && !isInRow) continue;
+      if (g.word === "one" ? !lead && !afterRange : !lead && !opens && !closes && !range && !afterRange && !inList && !isInRow && !isBetween) continue;
     }
     const opens = OPENS.test(text.slice(span.from, m.from));
     found.push({ from: m.from, to: m.to, opens, clock: time, lead: lead?.groups!.word ?? null, leadFrom: lead ? m.from - before.length + lead.index + lead[0].search(/\S/) : m.from, strong });

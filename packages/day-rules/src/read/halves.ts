@@ -36,6 +36,8 @@ export function settle(items: readonly Timed[], now: number): Settled[] {
     const until = time.end && endAfter(at, time.end);
     if (until && until > 24 * 60 && !time.start.sure) cost += 2;
     if ((time.end ? (endAfter(at, time.end) ?? at) : at + (time.role === "at" ? minutes : 0)) <= now) cost += 1.25;
+    // Nobody types in a flight that left an hour ago, when it could be the one tonight.
+    else if (at + 60 <= now && !time.end) cost += 0.5;
     return cost;
   };
   // "Before 11" says how long there is time for it. It can stand anywhere in the list. A new sentence may go back in time.

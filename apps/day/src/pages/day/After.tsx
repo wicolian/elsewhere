@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import type { DayApp } from "../../live/types";
 import { Answers } from "./Dock";
 import { Face } from "./Care";
-import { Landscape } from "./Landscape";
+import { ReadDay } from "./ReadDay";
 import { Phone } from "./Phone";
 
 export function After({ app }: { app: DayApp }) {
@@ -34,7 +34,7 @@ export function After({ app }: { app: DayApp }) {
         <h1>This is your day now.</h1>
         {sample && <p>The app plays the people.</p>}
       </div>
-      <Landscape day={day} id="real" view={phone ? "phone" : "kept"} visitor={person?.ink} />
+      <ReadDay day={day} view={phone ? "phone" : "kept"} visitor={person?.ink} />
       {phone ? (
         <Phone
           app={app}

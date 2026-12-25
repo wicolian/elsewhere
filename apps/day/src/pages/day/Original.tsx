@@ -1,18 +1,15 @@
-import { clock, type Problem } from "day-rules";
+import { type Problem } from "day-rules";
 import { Strip } from "../../land";
 import { Link } from "wouter";
-import { useState } from "react";
 import type { DayApp } from "../../live/types";
 import { count } from "./words";
-import { Landscape } from "./Landscape";
+import { ReadDay } from "./ReadDay";
 import { WhatHappened, Broken } from "./Dock";
 import { CameAlong } from "./Calendar";
 
 type Props = { app: DayApp; found: Problem[]; solve(): void; asking: boolean };
 export function Original({ app, found, solve, asking }: Props) {
   const { day, sample, reading, unsure, mine } = app.state!;
-  const [key, inspect] = useState("");
-  const picked = day.things.find((t) => t.key === key);
   const trouble = new Set(found.flatMap((p) => p.things));
   const text = trouble.size === 1 ? "One thing" : count(trouble.size) + " things";
   const works = trouble.size === 1 ? "works" : "work";
@@ -60,29 +57,7 @@ export function Original({ app, found, solve, asking }: Props) {
         )}
         {!broken && sample && <p>{sample.says}</p>}
       </div>
-      <Landscape id="real" day={day} view="day" pick={(t) => inspect(t.key)} />
-      {picked && (
-        <dialog
-          className="details sheet"
-          ref={(dialog) => {
-            if (dialog && !dialog.open) dialog.showModal();
-          }}
-          onCancel={() => inspect("")}
-        >
-          <h2>{picked.title}</h2>
-          <p>
-            {clock(picked.start)} to {clock(picked.end)} at {picked.where}
-          </p>
-          {found
-            .filter((p) => p.things.includes(key))
-            .map((p) => (
-              <p key={p.says}>{p.says}</p>
-            ))}
-          <button className="quiet" onClick={() => inspect("")}>
-            Close
-          </button>
-        </dialog>
-      )}
+      <ReadDay day={day} view="day" found={found} />
       {unsure.map((one) => (
         <p key={one}>{one}</p>
       ))}

@@ -115,7 +115,11 @@ export class Scene {
             : moveLand(dock, end, ease((since - 295) / 445));
       } else item.at = moveLand(from, end, t);
       const reach = item.at.angle ? item.at.w / 2 + 60 : item.at.u * 3;
-      if (item.at.y + reach < 0 || item.at.y - reach > height) continue;
+      if (item.at.y + reach < 0 || item.at.y - reach > height) {
+        // A row just outside the viewport can still be travelling into it.
+        active ||= t < 1 && end.y + reach > 0 && end.y - reach < height;
+        continue;
+      }
       const falling = previous?.damage.length ? 1 : t;
       draw(brush, {
         model,

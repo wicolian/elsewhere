@@ -16,12 +16,37 @@ export function Care({ model, row = false }: { model: Model; row?: boolean }) {
   const who = (t: Thing) => day.people.find((p) => p.key === t.doer);
   const child = (t: Thing) => day.people.find((p) => p.role === "child" && t.with.includes(p.key));
   const x = (m: number) => hourPos(land, span, m);
+  const unavailable = (t: Thing) =>
+    !model.copy &&
+    day.blocks.some((b) => b.who === t.doer && b.where === null && b.from < t.end && b.until > t.start);
+  // Two adjoining shifts with the same person are one uninterrupted visit.
+  const together = (things: Thing[]) => {
+    const visits: Thing[] = [];
+    for (const t of things) {
+      const last = visits.at(-1);
+      if (
+        last &&
+        last.end === t.start &&
+        last.doer === t.doer &&
+        last.where === t.where &&
+        last.title === t.title &&
+        unavailable(last) === unavailable(t) &&
+        last.with.length === t.with.length &&
+        last.with.every((k) => t.with.includes(k))
+      ) {
+        last.end = t.end;
+      } else visits.push({ ...t });
+    }
+    return visits;
+  };
   if (row) {
-    const shifts = care.filter(
-      (t) =>
-        who(t) &&
-        model.real?.things.find((b) => b.key === t.key)?.doer !== t.doer &&
-        (t.doer !== "you" || model.real?.things.some((b) => b.key === t.key)),
+    const shifts = together(
+      care.filter(
+        (t) =>
+          who(t) &&
+          model.real?.things.find((b) => b.key === t.key)?.doer !== t.doer &&
+          (t.doer !== "you" || model.real?.things.some((b) => b.key === t.key)),
+      ),
     );
     const top = land.y + land.u * 0.988;
     return (
@@ -67,18 +92,8 @@ export function Care({ model, row = false }: { model: Model; row?: boolean }) {
     <div className="care">
       <strong>{child(first)?.name ? child(first)!.name + " at home" : first.title}</strong>
       <div>
-        {care.map((t) => (
-          <span
-            key={t.key}
-            className={
-              !model.copy &&
-              day.blocks.some(
-                (b) => b.who === t.doer && b.where === null && b.from < t.end && b.until > t.start,
-              )
-                ? "unavailable"
-                : ""
-            }
-          >
+        {together(care).map((t) => (
+          <span key={t.key} className={unavailable(t) ? "unavailable" : ""}>
             <b>{who(t)?.name ?? "Nobody"}</b> {clock(t.start).replace(/ [ap]m/, "")} to{" "}
             {clock(t.end).replace(/ [ap]m/, "")}
           </span>

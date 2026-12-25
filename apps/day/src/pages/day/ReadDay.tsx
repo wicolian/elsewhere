@@ -1,0 +1,45 @@
+import { clock, list, nameOf, type Day, type Problem } from "day-rules";
+import { useState } from "react";
+import { Landscape } from "./Landscape";
+
+type Props = { day: Day; found?: Problem[]; visitor?: number; view: "day" | "phone" | "kept" };
+
+/** The same inspection on the real day before and after a repair. Editing belongs to the copy. */
+export function ReadDay({ day, found = [], visitor, view }: Props) {
+  const [key, inspect] = useState("");
+  const picked = day.things.find((t) => t.key === key);
+  const people = picked
+    ? [picked.doer, ...picked.with]
+        .filter((k) => k && day.people.find((p) => p.key === k)?.role !== "desk")
+        .map((k) => nameOf(day, k))
+    : [];
+  return (
+    <>
+      <Landscape id="real" day={day} view={view} visitor={visitor} pick={(t) => inspect(t.key)} />
+      {picked && (
+        <dialog
+          className="details sheet"
+          aria-labelledby="event-title"
+          ref={(node) => {
+            if (node && !node.open) node.showModal();
+          }}
+          onCancel={() => inspect("")}
+        >
+          <h2 id="event-title">{picked.title}</h2>
+          <p>
+            {clock(picked.start)} to {clock(picked.end)} at {picked.where}
+          </p>
+          {!!people.length && <p>With {list(people)}</p>}
+          {found
+            .filter((p) => p.things.includes(key))
+            .map((p) => (
+              <p key={p.says}>{p.says}</p>
+            ))}
+          <button className="quiet" onClick={() => inspect("")}>
+            Close
+          </button>
+        </dialog>
+      )}
+    </>
+  );
+}

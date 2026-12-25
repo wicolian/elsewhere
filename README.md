@@ -6,7 +6,7 @@ School calls: Leo has a fever. The dentist, the pitch, lunch with Dad and the bi
 
 **[Break a day now](https://elsewhere.kelashik.in/demo?broke=fever)**. No account, nothing to install.
 
-![Eight different ways to save the same broken day, side by side.](apps/day/public/card.jpg)
+![A day as a small town. Leo has a fever, and six things in it have turned red.](apps/day/public/card.jpg)
 
 ## Built on Convex, and for Convex
 

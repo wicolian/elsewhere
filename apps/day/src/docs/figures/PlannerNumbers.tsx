@@ -1,3 +1,5 @@
+import type { Section } from "../build/sections";
+
 /** One file for each thing that was measured, written by a script in packages/day-rules. */
 type Result = {
   title: string;
@@ -16,13 +18,28 @@ const RESULTS = Object.entries(
   }),
 );
 
+const ID = "how-good-are-the-plans";
+const TITLE = "How good are the plans?";
+
+/** For "On this page" and the find box. They know what is written in a page, and this comes from the files. */
+export const planned: Section[] = RESULTS.length
+  ? [
+      {
+        id: ID,
+        depth: 2,
+        title: TITLE,
+        words: RESULTS.flatMap(([, { title, says }]) => [title, ...says]).join(" "),
+      },
+    ]
+  : [];
+
 /** The half about the day planner. While nothing was measured there is nothing to say, not even that. */
 export function PlannerNumbers() {
   if (!RESULTS.length) return null;
   return (
     <>
-      <h2 id="how-good-are-the-plans">
-        <a href="#how-good-are-the-plans">How good are the plans?</a>
+      <h2 id={ID}>
+        <a href={`#${ID}`}>{TITLE}</a>
       </h2>
       {RESULTS.map(([file, { title, says, command, columns, rows }]) => (
         <section key={file} className="planned">

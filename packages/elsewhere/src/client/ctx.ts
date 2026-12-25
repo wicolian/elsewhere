@@ -6,7 +6,7 @@ import {
   type GenericDataModel,
   type GenericMutationCtx,
 } from "convex/server";
-import { ElsewhereError } from "../errors.js";
+import { ElsewhereError, notHere, refuse } from "../errors.js";
 import { dbOf, Reality, World, type Env, type RawCtx, type Timeline } from "./timeline.js";
 import type { WorldInfo } from "./types.js";
 
@@ -154,16 +154,6 @@ const settled =
       timeline?.forget();
     }
   };
-
-const notHere = (why: string, instead: string) => new ElsewhereError("NOT_IN_A_WORLD", `${why}, so this cannot run inside a world. ${instead}`);
-
-/** An object where using anything explains why not. */
-const refuse = (why: string, instead: string) =>
-  new Proxy({}, {
-    get: () => () => {
-      throw notHere(why, instead);
-    },
-  });
 
 /** `components.x.y.z`, as opposed to `api.y.z` or `internal.y.z`. */
 const isComponent = (target: AnyFunction) =>

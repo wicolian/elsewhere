@@ -47,7 +47,8 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "prove": "node --env-file=.env.local example/prove.ts"
   },
   "peerDependencies": {
     "convex": "^1.50.0",

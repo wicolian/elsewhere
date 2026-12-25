@@ -8,6 +8,7 @@
  * @module
  */
 
+import type * as bench from "../bench.js";
 import type * as elsewhere from "../elsewhere.js";
 import type * as lab from "../lab.js";
 import type * as shop from "../shop.js";
@@ -20,6 +21,7 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  bench: typeof bench;
   elsewhere: typeof elsewhere;
   lab: typeof lab;
   shop: typeof shop;

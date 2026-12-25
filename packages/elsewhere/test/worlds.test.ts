@@ -204,6 +204,18 @@ describe("time", () => {
     expect((await t.query(api.worlds.review, { world: decision })).counts.held).toBe(1);
   });
 
+  test("a scheduled action is never run by the world's clock, only by the merge", async () => {
+    const { order } = await hire("Ana");
+    const world = await open("plan", { clock: 0 });
+    await t.mutation(api.shop.remind, { order, customer: "Mia", at: MINUTE, world });
+    expect(await t.mutation(api.worlds.advance, { id: world, to: 2 * MINUTE })).toEqual({ ran: 0, done: true });
+    await t.settle();
+    expect(await outbox()).toEqual([]);
+    expect(await merge(world)).toMatchObject({ ok: true, sent: 1 });
+    await t.settle();
+    expect(await outbox()).toMatchObject([{ to: "Mia" }]);
+  });
+
   test("a job still waiting at the merge runs for real", async () => {
     const world = await open();
     await t.mutation(api.shop.place, { dish: "Tea", world });

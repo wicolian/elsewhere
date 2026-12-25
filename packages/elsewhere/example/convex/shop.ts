@@ -1,3 +1,4 @@
+import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalAction, internalMutation, mutation, query } from "./elsewhere";
@@ -14,6 +15,11 @@ export const quietest = query({
   args: { zone: v.number(), count: v.number() },
   handler: (ctx, { zone, count }) =>
     ctx.db.query("couriers").withIndex("by_zone", (q) => q.eq("zone", zone)).take(count),
+});
+
+export const roster = query({
+  args: { paginationOpts: paginationOptsValidator },
+  handler: (ctx, { paginationOpts }) => ctx.db.query("couriers").order("desc").paginate(paginationOpts),
 });
 
 export const orders = query({ args: {}, handler: (ctx) => ctx.db.query("orders").collect() });
@@ -96,6 +102,14 @@ export const cancel = mutation({
       payload: { to: customer, text: `Sorry, no ${row?.dish} tonight.`, order },
       run: internal.shop.send,
     });
+  },
+});
+
+/** A text at closing time. In a world it is held, like any other text. */
+export const remind = mutation({
+  args: { order: v.id("orders"), customer: v.string(), at: v.number() },
+  handler: async (ctx, { order, customer, at }) => {
+    await ctx.scheduler.runAt(at, internal.shop.send, { to: customer, text: "We close soon.", order });
   },
 });
 

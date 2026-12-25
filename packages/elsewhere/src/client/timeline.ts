@@ -1,6 +1,6 @@
 import type { GenericDatabaseReader, GenericDatabaseWriter, GenericDataModel, GenericMutationCtx } from "convex/server";
 import type { ComponentApi } from "../component/_generated/component.js";
-import { ElsewhereError } from "../errors.js";
+import { ElsewhereError, refuse } from "../errors.js";
 import { WorldQuery } from "./query.js";
 import { copy, fieldsOf, type AnySchema, type Fields, type Row } from "./values.js";
 
@@ -190,7 +190,7 @@ function* chunks<T>(rows: T[], size = 500) {
 }
 
 /** Dress a timeline up as `ctx.db`. */
-export function dbOf(timeline: Timeline, raw: GenericDatabaseReader<GenericDataModel>, schema: AnySchema) {
+export function dbOf(timeline: Timeline, raw: GenericDatabaseReader<GenericDataModel>, schema: AnySchema): object {
   /** `patch(id, value)` is the older way to write `patch("table", id, value)`. The id knows its table. */
   const withTable =
     <Rest extends unknown[], T>(run: (table: string, id: string, ...rest: Rest) => Promise<T>, full: number) =>
@@ -215,12 +215,7 @@ export function dbOf(timeline: Timeline, raw: GenericDatabaseReader<GenericDataM
   return {
     normalizeId: raw.normalizeId,
     ...("vars" in raw && { vars: raw.vars }),
-    get system(): never {
-      throw new ElsewhereError(
-        "NOT_IN_A_WORLD",
-        "System tables describe the real deployment, so a world cannot read them. Keep what you need in your own table.",
-      );
-    },
+    system: refuse("System tables describe the real deployment", "Keep what you need in a table of your own."),
     get: withTable((table, id) => timeline.get(table, id), 2),
     query: (table: string) => {
       if (!schema.tables[table]) throw new ElsewhereError("UNKNOWN_TABLE", `The schema has no table "${table}".`);

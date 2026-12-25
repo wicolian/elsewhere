@@ -1,5 +1,5 @@
 import type { Day } from "../types.ts";
-import { nameThing } from "../words.ts";
+import { inside, nameThing, upper } from "../words.ts";
 import { account, isTheWay } from "./account.ts";
 import type { Account } from "./account.ts";
 import type { Amiss } from "./amiss.ts";
@@ -68,6 +68,16 @@ export function settle(
   });
   for (const { wrong: what, about } of wrong) {
     if (what === "unused" && typeof about === "string") lost(about);
+    if (
+      what === "who" &&
+      typeof about === "object" &&
+      "what" in about &&
+      about.who &&
+      !/^(?:you|me|i)$/i.test(about.who)
+    )
+      unsure.add(
+        `I don't know what ${inside(upper(about.who.replace(/^my /i, "your ")))} was going to do in your day.`,
+      );
     if (what === "still")
       unsure.add("I could not make out what this changes. Say who can't do what, or what has a new time.");
   }

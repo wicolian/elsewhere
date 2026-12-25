@@ -5,6 +5,7 @@ import type { DayApp, Plan } from "../../live/types";
 import { COPY_INKS } from "../../town/inks";
 import { viewOf } from "../../town/view";
 import { TownPrint } from "../../ui/TownPrint";
+import { Wishes } from "./Asked";
 import { Tell } from "./Dock";
 import { agree, count, daysOf, gist, people } from "./words";
 
@@ -14,12 +15,13 @@ type EightProps = {
   plans: Plan[];
   open(key: string): void;
   back(): void;
-  /** there is somebody else who could help: say who, and all eight try again */
-  help(who: string): void;
+  /** there is somebody else who could help, or you want it another way: say so, and all eight try again */
+  help(says: string): void;
+  takeBack(wish: string): void;
 };
 
 /** Eight live copies of the day, each being fixed in its own way. */
-export function Eight({ app, real, plans, open, back, help }: EightProps) {
+export function Eight({ app, real, plans, open, back, help, takeBack }: EightProps) {
   const ready = plans.filter((plan) => plan.doing === null).length;
   const done = ready === plans.length;
   const days = useMemo(() => daysOf(plans), [plans]);
@@ -46,6 +48,7 @@ export function Eight({ app, real, plans, open, back, help }: EightProps) {
             {one}
           </p>
         ))}
+        <Wishes app={app} takeBack={takeBack} />
         <button type="button" className="quiet" onClick={back}>
           Back to the broken day
         </button>
@@ -72,6 +75,12 @@ export function Eight({ app, real, plans, open, back, help }: EightProps) {
           </InCopy>
         ))}
       </ol>
+      {done && work > 0 && app.state!.mine && (
+        <section className="dock ask own help" aria-labelledby="all-eight">
+          <h2 id="all-eight">Tell all eight</h2>
+          <Tell tell={help} act="Try again" label="Tell all eight" hint="Not Dad. Home by 5. Lunch stays" />
+        </section>
+      )}
     </>
   );
 }
@@ -100,7 +109,7 @@ function Copy({ app, real, plan, also, others, place, best, open }: CopyProps) {
   const view = useMemo(() => viewOf(day, { real }), [day, real]);
   const ink = COPY_INKS[place % COPY_INKS.length]!;
   const isThere = plan.doing === null && !plan.failed;
-  const [stuck] = plan.problems;
+  const stuck = plan.problems[0] ?? plan.unkept[0]?.says;
   const misses = useMemo(
     () => (isThere ? (stuck ?? promise(plan.key as TemperKey, real, day)) : null),
     [isThere, stuck, plan.key, real, day],

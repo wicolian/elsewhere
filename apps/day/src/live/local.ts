@@ -12,6 +12,8 @@ import {
   promise,
   pull,
   toTell,
+  unkept,
+  withoutWish,
   type Day,
   type TemperKey,
   type Sample,
@@ -84,6 +86,7 @@ export function useLocalDay({ sample = SAMPLES[0]!, broke = null, solved = false
       setRoom((now) => ({ ...now, real: understand(text, now.real).day, letters: [], copies: null })),
     // Only the server asks. In the browser the rules read what they can, and there is nobody to answer to.
     answer: () => {},
+    takeBack: (wish) => setRoom((now) => ({ ...now, real: withoutWish(now.real, wish), copies: null })),
     giveUp: (thing) =>
       setRoom((now) => ({
         ...now,
@@ -191,7 +194,9 @@ function rank(real: Day, copies: Record<string, Copy>): Plan[] {
     const m = measure(real, copy.day);
     const left = problems(copy.day, real).map(({ says }) => says);
     const word = promise(temper.key, real, copy.day) ? 0 : KEEPS_ITS_WORD;
-    return { temper, copy, left, score: general(m) + word - left.length * STILL_BROKEN };
+    const missed = unkept(real, copy.day);
+    const score = general(m) + word - left.length * STILL_BROKEN - missed.length * NOT_AS_ASKED;
+    return { temper, copy, left, missed, score };
   });
   const done = all.every(({ copy }) => copy.doing === null);
   const order = [...all].sort((a, b) => b.score - a.score);
@@ -204,6 +209,7 @@ function rank(real: Day, copies: Record<string, Copy>): Plan[] {
       world: null,
       failed: false,
       problems: one.left,
+      unkept: one.missed,
     },
     ...{ changes: changes(real, one.copy.day), letters: lettersOf(real, one.copy) },
     shape: one.copy.doing === null ? shapeOf(one.copy.day) : null,
@@ -213,7 +219,8 @@ function rank(real: Day, copies: Record<string, Copy>): Plan[] {
 /** A plan that does what its name says comes before one that does not quite. */
 const KEEPS_ITS_WORD = 3;
 /** And a day that works comes before all that do not. */
-const STILL_BROKEN = 100;
+const STILL_BROKEN = 100,
+  NOT_AS_ASKED = 30;
 /** Which plan most people would look at first: keeps the most, asks the least. */
 const general = (m: ReturnType<typeof measure>) =>
   m.kept * 3 +

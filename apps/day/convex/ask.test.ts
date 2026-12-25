@@ -371,3 +371,31 @@ describe("letters and answers", () => {
     expect(await wrongAfterNo("pickup")).toBe("Dad can't pick up Leo.");
   });
 });
+
+test("what you ask of all eight is kept by all eight, is nobody else's to read or undo, and one tap takes it back", async () => {
+  const day = await a.brokenDay();
+  const share = (await a.t.mutation(api.days.share, { day, visitor: ME }))!;
+  /** How many of the eight give Dad something to do. */
+  const withDad = async ({ agents }: Awaited<ReturnType<App["plans"]>>) => {
+    const days = await Promise.all(agents.map(({ world }) => a.view(day, { world, visitor: ME })));
+    return days.filter((one) => one.day.things.some(({ doer }) => doer === "dad")).length;
+  };
+  expect(await withDad(await a.plans(day))).toBeGreaterThan(0);
+
+  await a.t.mutation(api.shocks.tell, { day, visitor: ME, text: "Don't ask Dad. The pitch can wait" });
+  await a.pass(200, 5);
+  const { wishes } = (await a.view(day)).day;
+  expect(wishes?.map(({ says }) => says)).toEqual(["Not Dad", "The big pitch can wait"]);
+  // Dad may be the one with the link.
+  expect((await a.view(day, { share })).day).not.toHaveProperty("wishes");
+  const seen = await a.plans(day);
+  expect(await withDad(seen)).toBe(0);
+  expect(seen.agents.map(({ problems, unkept }) => [problems, unkept])).toEqual(Array(8).fill([[], []]));
+
+  const dad = { day, wish: wishes![0]!.key };
+  expect(await refusal(a.t.mutation(api.days.takeBack, { ...dad, share }))).toMatch(/Only the person/);
+  expect((await a.view(day)).day.wishes).toHaveLength(2);
+  await a.t.mutation(api.days.takeBack, { ...dad, visitor: ME });
+  expect((await a.view(day)).day.wishes?.map(({ says }) => says)).toEqual(["The big pitch can wait"]);
+  expect(await a.t.query(api.ask.current, { day, visitor: ME })).toBeNull();
+});

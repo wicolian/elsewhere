@@ -1,4 +1,4 @@
-import { SAMPLES, nameOf, problems, type Day, type Problem } from "day-rules";
+import { SAMPLES, nameOf, needsPlan, problems, type Day, type Problem } from "day-rules";
 import { useEffect, useMemo, useRef } from "react";
 import { Link } from "wouter";
 import { InCopy } from "../live/day";
@@ -8,7 +8,7 @@ import { Header } from "../ui/Header";
 import { Pins, thingPins } from "../ui/Pins";
 import { TownPrint } from "../ui/TownPrint";
 import { CameAlong, hasNews } from "./day/Calendar";
-import { Choose, Questions } from "./day/Asked";
+import { Choose, Questions, Wishes } from "./day/Asked";
 import { Answers, Broken, WhatHappened } from "./day/Dock";
 import { Eight } from "./day/Eight";
 import { OnePlan } from "./day/OnePlan";
@@ -46,11 +46,15 @@ export function DayPage({ app, other }: Props) {
     again.current = known(day!);
     app.tell(who);
   };
+  const takeBack = (wish: string) => {
+    again.current = 0;
+    app.takeBack(wish);
+  };
   useEffect(() => {
     if (again.current === null || plans || !state || state.reading) return;
     const isHeard = !state.unsure.length || known(state.day) > again.current;
     again.current = null;
-    if (found.length && isHeard) solve();
+    if (needsPlan(state.day) && isHeard) solve();
   });
   if (!state || !day) return <Opening />;
 
@@ -79,7 +83,15 @@ export function DayPage({ app, other }: Props) {
             <OnePlan app={app} real={day} plan={chosen} back={() => look(EIGHT)} />
           </InCopy>
         ) : plans && at ? (
-          <Eight app={app} real={day} plans={plans} open={look} back={() => look(null)} help={help} />
+          <Eight
+            app={app}
+            real={day}
+            plans={plans}
+            open={look}
+            back={() => look(null)}
+            help={help}
+            takeBack={takeBack}
+          />
         ) : (
           <Today app={app} found={found} other={other} solve={solve} />
         )}
@@ -88,8 +100,8 @@ export function DayPage({ app, other }: Props) {
   );
 }
 
-/** Goes up when somebody comes in, or says when they are busy. */
-const known = ({ people, blocks }: Day) => people.length + blocks.length;
+/** Goes up when somebody comes in, or says when they are busy, or you ask for something. */
+const known = ({ people, blocks, wishes = [] }: Day) => people.length + blocks.length + wishes.length;
 /** You picked a plan, and somebody has to hear about it. */
 const isKept = ({ letters, yours }: DayState) => letters.length + yours.length > 0;
 /** A plan that asks nobody can still be news to your calendar. */
@@ -116,6 +128,8 @@ function Today({ app, found, other, solve }: TodayProps) {
   const view = useMemo(() => viewOf(day, { found }), [day, found]);
   const trouble = new Set(found.flatMap((problem) => problem.things));
   const calendar = app.owning?.calendar;
+  // It works, and it is not what they asked for.
+  const wants = useMemo(() => needsPlan(day), [day]);
   if (!day.things.length && !reading) return <Nothing app={app} />;
   return (
     <>
@@ -164,6 +178,7 @@ function Today({ app, found, other, solve }: TodayProps) {
             </p>
           ))}
         <Questions app={app} />
+        <Wishes app={app} />
         {!letters.length && calendar?.brought && <CameAlong brought={calendar.brought} />}
         {app.owning && <Owned owning={app.owning} state={app.state!} />}
       </div>
@@ -178,7 +193,7 @@ function Today({ app, found, other, solve }: TodayProps) {
         <Guest />
       ) : choice ? (
         <Choose app={app} />
-      ) : found.length ? (
+      ) : found.length || (wants && !isKept(app.state!)) ? (
         <Broken app={app} found={found} solve={solve} />
       ) : isKept(app.state!) || tellsCalendar(app) ? (
         <Answers app={app} />

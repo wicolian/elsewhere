@@ -1,4 +1,4 @@
-import type { Change, Choice, Day, ToTell } from "day-rules";
+import type { Change, Choice, Day, ToTell, Unkept } from "day-rules";
 import type { Id } from "../../convex/_generated/dataModel";
 import type { Channel } from "../../convex/phone/photon";
 import type { Brought, Due } from "./calendar";
@@ -124,6 +124,8 @@ export type Plan = {
   earlier: { model: string; on: string } | null;
   /** what does not work in it, or not yet. A plan that is ready with something in here could not save the whole day */
   problems: string[];
+  /** what you asked of all eight and this one does not do. `never`: no plan can */
+  unkept: Unkept[];
   changes: Change[];
   letters: Letter[];
 };
@@ -146,6 +148,8 @@ export type DayApp = {
   tell(text: string): void;
   /** tap an answer, by its number, to a question of the day */
   answer(question: string, answer: number): void;
+  /** something you asked of all eight, by the key it has in `day.wishes`, does not count any more */
+  takeBack(wish: string): void;
   /** miss a thing that nobody can move, because the day cannot hold it */
   giveUp(thing: string): void;
   solve(): void;

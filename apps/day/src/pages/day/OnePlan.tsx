@@ -64,6 +64,11 @@ export function OnePlan({ app, real, plan, back }: Props) {
         <h1>{plan.name}</h1>
         <p>{plan.says}</p>
         {misses && <p className="but">{misses}</p>}
+        {plan.unkept.map(({ wish, says }) => (
+          <p key={wish} className="but">
+            {says}
+          </p>
+        ))}
         {also && <p>{also}</p>}
       </header>
       <div className="look">

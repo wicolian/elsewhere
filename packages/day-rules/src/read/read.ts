@@ -1,7 +1,10 @@
 import { kindOf } from "../kinds.ts";
+import { problems } from "../problems.ts";
 import type { Day, Minute, Shock, Thing } from "../types.ts";
 import { agree, doThing, isLift, nameThing, upper } from "../words.ts";
+import { withoutBrackets } from "./brackets.ts";
 import { fitted, fromHome } from "./fit.ts";
+import { Helpers } from "./helpers.ts";
 import { nearIn } from "./near.ts";
 import { People } from "./people.ts";
 import { clauses, piecesIn } from "./pieces.ts";
@@ -38,15 +41,20 @@ const TRAVEL = 20;
 
 /** Plain words into a day, by rules only: "9 standup, 11 dentist, pick up Leo at 3". Never throws, and never hides a guess. */
 export function read(text: string, { minute, day: about }: { minute: Minute; day?: Day }): Reading {
-  const { text: source, typed } = tidy(text.slice(0, MOST)), low = flat(source);
+  const { text: whole, typed } = tidy(text.slice(0, MOST)), { text: source, asides } = withoutBrackets(whole), low = flat(source);
   const quoted = (span: Span) => inside(text, typed(span)).replace(/\s+/g, " ");
   const people = new People(about, source);
   const before: Day = about ?? { minute, travel: TRAVEL, wrong: null, people: [], things: [], blocks: [] };
   const unsure: Reading["unsure"] = [], pieces: Reading["pieces"] = [];
   const ask = (span: Span, kind: "left out" | "guessed", says: string) => { if (quoted(span)) unsure.push({ ...typed(span), kind, says }); };
 
-  const all = goesOn(low, clauses(low).flatMap((c) => splitWrong(low, c)));
-  const isWrong = (c: Span) => soundsWrong(inside(low, c));
+  const helpers = new Helpers(people, before.minute, before.wrong !== null || problems(before).length > 0), gone: Gone[] = [];
+  const told = clauses(low).flatMap((c) => withoutHelp(source, c, helpers, gone));
+  // An aside is about help, or bad news, or for nobody but themselves.
+  const added = asides.flatMap((aside) => clauses(flat(inside(whole, aside))).map((c) => ({ from: aside.from + c.from, to: aside.from + c.to }))).filter((c) => !helpers.hears(inside(whole, c)) && soundsWrong(asItsOwn(inside(whole, c))));
+  const all = [...goesOn(low, told.flatMap((c) => splitWrong(low, c))), ...added].sort(inOrder);
+  const saidIn = (c: Span) => (added.includes(c) ? asItsOwn(inside(whole, c)) : inside(source, c));
+  const isWrong = (c: Span) => added.includes(c) || soundsWrong(inside(low, c));
   const drafts: Draft[] = [];
   const take = (piece: Piece) => {
     const draft = draftOf(piece, people, drafts.at(-1));
@@ -57,9 +65,14 @@ export function read(text: string, { minute, day: about }: { minute: Minute; day
   // "Exam at 1.30, lunch, then the exam": they come back to what they told us already.
   for (const again of drafts.filter((d) => !d.piece.time && drafts.some((o) => o.piece.time && o.thing.title.toLowerCase() === d.thing.title.toLowerCase()))) drafts.splice(drafts.indexOf(again), 1);
 
+  // "Jo is away" is bad news for lunch with Jo. For anybody else it only says who not to ask.
+  const isNeeded = (who: string) => [...before.things, ...drafts.map((d) => d.thing)].some((t) => t.doer === who || t.with.includes(who));
+  for (const c of gone) if (c.who.some((who) => isNeeded(who) || (before.people.some((p) => p.key === who) && isWrong(c)))) { helpers.forget(c.who); all.push(c); }
+  all.sort(inOrder);
+
   // "My boss wants me in at 12" moves the shift they told us about. When they told us about none, it is one.
   const hasJob = [...before.things, ...drafts.map((d) => d.thing)].some((t) => t.doer === "you" && isJob(t));
-  const wrong = all.filter(isWrong).filter((c) => {
+  const wrong = all.filter((c) => isWrong(c) || gone.includes(c as Gone)).filter((c) => {
     const [time] = timesIn(low, c);
     if (hasJob || !time || !CALLED_IN.test(inside(low, c))) return true;
     // It is still to come: "be in at 4", said in the morning, is this afternoon.
@@ -82,11 +95,13 @@ export function read(text: string, { minute, day: about }: { minute: Minute; day
   const planned = [...before.things, ...rows.map((r) => r.thing)];
   const placed = rows.map((r) => fromHome(r.thing, planned));
   const { things, travel } = fitted(rows.map((r, i) => ({ thing: placed[i]!, guessed: { start: r.guessed.includes("start"), end: r.guessed.includes("end") } })), { ...before, people: people.all }, keyOf);
-  let day: Day = { ...before, travel, people: people.all, things: standsOut(before.things, things) };
+  // Whatever was known about somebody's day, they have just told us better.
+  const blocks = before.blocks.filter((b) => !helpers.has(b.who));
+  let day: Day = { ...before, travel, people: people.all, things: standsOut(before.things, things), blocks: [...blocks, ...helpers.blocksWith([...before.things, ...things], blocks)] };
 
   let shock: Shock | null = null;
   if (wrong.length) {
-    const trouble = wrongWith({ ...day, people: people.all.filter((p) => isIn(p.key, before, day, null)) }, wrong.map((c) => aboutIt(source, c, all, drafts)), people);
+    const trouble = wrongWith({ ...day, people: people.all.filter((p) => helpers.has(p.key) || isIn(p.key, before, day, null)) }, wrong.map((c) => aboutIt(saidIn(c), c, all, drafts)), people);
     for (const [i, c] of wrong.entries()) {
       if (trouble.missed.includes(i)) ask(c, "left out", `What does "${quoted(c)}" change in your day?`);
       else pieces.push({ ...typed(c), thing: null, guessed: [] });
@@ -94,12 +109,32 @@ export function read(text: string, { minute, day: about }: { minute: Minute; day
     for (const g of trouble.guessed) ask(wrong[g.clause]!, "guessed", g.says);
     if (trouble.missed.length < wrong.length) shock = trouble.shock;
   }
-  day = { ...day, people: people.all.filter((p) => isIn(p.key, before, day, shock)) };
+  day = { ...day, people: people.all.filter((p) => helpers.has(p.key) || isIn(p.key, before, day, shock)) };
   if (text.length > MOST) unsure.push({ from: MOST, to: text.length, kind: "left out", says: "That is a lot of text. I stopped reading here." });
   return { day, shock, pieces: pieces.filter((p) => p.from < p.to).sort(inOrder), unsure: unsure.sort(inOrder) };
 }
 
 const inOrder = (a: Span, b: Span) => a.from - b.from;
+
+type Gone = Span & { who: readonly string[] };
+/** Takes out who can help. "I have a fever and Tom can help" is one of those, and one that is not. */
+function withoutHelp(source: string, span: Span, helpers: Helpers, gone: Gone[]): Span[] {
+  const isHelp = (part: Span) => {
+    const heard = helpers.hears(inside(source, part));
+    if (heard === "gone") gone.push({ ...part, who: helpers.last });
+    return heard !== null;
+  };
+  if (isHelp(span)) return [];
+  for (const m of inside(source, span).matchAll(/\s(?=(?:and|or|so|though|while|as)\s)/gi)) {
+    const at = span.from + m.index, left = { from: span.from, to: at }, right = { from: at + 1, to: span.to };
+    if (isHelp(left)) return withoutHelp(source, right, helpers, gone);
+    if (isHelp(right)) return withoutHelp(source, left, helpers, gone);
+  }
+  return [span];
+}
+
+/** "Lunch with Bo at 1 (moved to 2)": it is the lunch that moved. */
+const asItsOwn = (said: string) => (IT.test(`it ${said}`) ? `it ${said}` : said);
 
 /** "The photographer is stuck in traffic and will be an hour late": still about the photographer. */
 const STILL_THEM = /^\s*(?:(?:he|she|they)(?:'\w+)?|will|won't|is|isn't|are|aren't|has|hasn't|have|can|can't|cannot|be|not|might|may|probably|only|now|running|going to|gonna|says?|said)\b/;
@@ -135,8 +170,8 @@ function goesOn(low: string, all: Span[]): Span[] {
 
 const IT = /^((?:and|but|so) )?(?:it|that)('s|'ll| is| has| was| got)?(?= (?:been |just |now |got |be |only )*(?:moved|pushed|pulled|brought|cancell?ed|postponed|rescheduled|called|off|delayed|late|closed|shut|at \d|now|running|over|starts?|not)\b)/i;
 /** "Dentist at 3. It got moved to 5": say what "it" is. */
-function aboutIt(source: string, clause: Span, all: readonly Span[], drafts: readonly Draft[]): string {
-  const said = inside(source, clause), before = all[all.indexOf(clause) - 1];
+function aboutIt(said: string, clause: Span, all: readonly Span[], drafts: readonly Draft[]): string {
+  const before = all[all.indexOf(clause) - 1];
   const it = before && drafts.findLast((d) => d.piece.from >= before.from && d.piece.to <= before.to);
   return it ? said.replace(IT, (_, first: string | undefined, is: string | undefined) => `${first ?? ""}${nameThing(it.thing)}${is === "'s" ? ` ${agree(it.thing, "is")}` : (is ?? "")}`) : said;
 }
@@ -167,7 +202,7 @@ function draftOf(piece: Piece, people: People, last: Draft | undefined): Draft |
 
   const child = everybody.find((p) => p.role === "child"), { place, where } = placeOf(title, child, last?.thing);
   const known = kind !== null || near?.near.how === "about" || piece.time !== null || piece.minutes !== null || place !== "other" || doThing({ title }) !== null || everybody.length > 0;
-  if (!known || (!piece.time && isTalk(title))) return null;
+  if (!known || (!piece.time && (isTalk(title) || isTalk(said)))) return null;
 
   const carer = named.doer.role === "you" ? CARES.exec(title) : null, doer = (carer && people.find(`the ${/respite/i.test(carer[1]!) ? "carer" : carer[1]}`)) || named.doer;
   const desk = deskOf(title), guests = everybody.filter((p) => p !== doer);

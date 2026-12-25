@@ -13,8 +13,9 @@ const span = ({ start, end }: { start: number; end: number }) => `${time(start)}
 const words = (text: string) => text.toLowerCase().split(/\s+/).filter(Boolean);
 const hasAll = (text: string, all: string[]) => all.every((word) => text.toLowerCase().includes(word));
 
-export function hear({ text, now }: Typed): Reading {
-  return read(text, { minute: minutes(now ?? EIGHT) });
+export function hear({ text, now, before }: Typed): Reading {
+  const minute = minutes(now ?? EIGHT);
+  return read(text, before === undefined ? { minute } : { minute, day: broken(read(before, { minute })) });
 }
 
 /** The day they had planned, with what went wrong in it. */
@@ -41,7 +42,9 @@ export function score(typed: Typed): Score {
   const asked = unsure.filter((u) => u.kind === "left out").map((u) => typed.text.slice(u.from, u.to));
   const isAsked = (all: string[]) => asked.some((said) => all.some((word) => word.length > 2 && said.toLowerCase().includes(word)));
 
-  const left = whole(reading);
+  // What the day was before is not what this text says.
+  const old = typed.before === undefined ? null : broken(read(typed.before, { minute: minutes(typed.now ?? EIGHT) }));
+  const left = whole(old ? { ...reading, day: { ...day, things: day.things.filter((t) => !old.things.some((o) => o.key === t.key)) } } : reading);
   // The ones with a time first, so "15:00 call" does not take the call at eleven.
   for (const want of typed.stops) {
     const { maybe, when, named } = parse(want);
@@ -65,9 +68,26 @@ export function score(typed: Typed): Score {
     if (!got.length && !maybe) misses.push(`does not see: ${want}`);
   }
   for (const line of extra) misses.push(`made up trouble: ${line}`);
-  if (!typed.clashes) for (const { says } of problems(day)) misses.push(`breaks before anything went wrong: ${says}`);
+  const helps = helpersOf(reading);
+  for (const want of typed.helps ?? []) if (!helps.includes(want)) misses.push(`does not know who helps: ${want}`);
+  for (const help of helps) if (!typed.helps?.includes(help)) misses.push(`made up help: ${help}`);
+  if (!typed.clashes && !typed.before) for (const { says } of problems(day)) misses.push(`breaks before anything went wrong: ${says}`);
 
   return { verdict: misses.length ? "wrong" : open.length ? "asked" : "right", misses: [...misses, ...open], reading };
+}
+
+/** Everybody without a part in the day, and the hours they have for you. */
+function helpersOf({ day, shock }: Reading): string[] {
+  const all = [...day.things, ...(shock?.add ?? [])], busy = (who: string) => day.blocks.filter((b) => b.who === who && /-busy(?:-\d+)?$/.test(b.key));
+  return day.people.filter((p) => p.role === "adult" && !shock?.blocks.some((b) => b.who === p.key) && (busy(p.key).length || !all.some((t) => t.doer === p.key || t.with.includes(p.key)))).map((p) => {
+    const free = freeIn(busy(p.key), day.minute);
+    return `${p.name}${!busy(p.key).length ? "" : !free ? " never" : ` ${span(free)}`}`;
+  });
+}
+function freeIn(busy: { from: number; until: number }[], now: number): { start: number; end: number } | null {
+  let start = now, end = 24 * 60;
+  for (const { from, until } of busy) if (from <= start) start = until; else if (until === 24 * 60) end = from;
+  return start < end ? { start, end } : null;
 }
 
 /** Work that is cut around lunch is still one thing. The parts after the first one have no words of their own. */

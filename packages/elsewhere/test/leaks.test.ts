@@ -1,5 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { leaksIn } from "../cli/find-leaks.js";
+import { plainMutations } from "../src/test.js";
+import { modules } from "./setup.js";
 
 const plain = `import { mutation, internalMutation as hidden, query } from "./_generated/server";\n`;
 
@@ -102,4 +104,14 @@ describe("a function is no leak when it", () => {
   ])("%s", (_, source) => {
     expect(leaksIn(source)).toEqual([]);
   });
+});
+
+test("a mutation made with another builder is found by looking at the functions themselves", async () => {
+  expect(await plainMutations(modules)).toEqual([
+    "bench:clear",
+    "bench:cost",
+    "bench:fill",
+    "bench:plainSetLoad",
+    "lab:forgotten",
+  ]);
 });

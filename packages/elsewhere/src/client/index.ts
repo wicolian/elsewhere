@@ -12,6 +12,7 @@ import {
 } from "convex/server";
 import type { ComponentApi } from "../component/_generated/component.js";
 import { closedAnswer, orClosed } from "../closed.js";
+import { markOurs } from "../ours.js";
 import { orSigned, sign } from "../signed.js";
 import type { ActionCtx, Builder, MutationCtx, QueryCtx } from "./builders.js";
 import { runIn } from "./ctx.js";
@@ -63,8 +64,9 @@ export function createElsewhere<Schema extends SchemaDefinition<GenericSchema, b
   guard();
 
   const wrap =
-    (kind: "query" | "mutation" | "action", build: (definition: any) => unknown) =>
+    (kind: "query" | "mutation" | "action", make: (definition: any) => object) =>
     (given: Definition | Handler) => {
+      const build = (definition: object) => markOurs(make(definition));
       const definition: Definition = typeof given === "function" ? { handler: given } : given;
       const { args, returns, handler, ...rest } = definition;
       if (declaresWorld(args)) {

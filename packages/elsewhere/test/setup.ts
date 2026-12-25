@@ -9,7 +9,7 @@ import tallySchema from "../example/convex/tally/schema.js";
 type Inside = GenericMutationCtx<DataModelFromSchemaDefinition<typeof componentSchema>>;
 
 // @ts-ignore Vitest fills this in.
-const modules: Record<string, () => Promise<unknown>> = import.meta.glob([
+export const modules: Record<string, () => Promise<unknown>> = import.meta.glob([
   "../example/convex/**/*.*s",
   "!../example/convex/tally/**",
 ]);

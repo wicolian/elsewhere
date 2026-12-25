@@ -1,5 +1,5 @@
 import { canTake, isFixed } from "../fixed.ts";
-import { canBeAtHome, canGoOnline, canRebook, canShorten, comesFirst, otherSide, SHORTEST, SHORTEST_PART } from "../levers.ts";
+import { canBeAtHome, canGoOnline, canRebook, canShorten, comesFirst, isOffToday, otherSide, SHORTEST, SHORTEST_PART } from "../levers.ts";
 import { earliestIn, latestIn } from "../now.ts";
 import { isAhead, troubles } from "../problems.ts";
 import { HOME } from "../types.ts";
@@ -123,11 +123,12 @@ const lengths = (day: Day, t: Thing) => (!canShorten(day, t) || t.end - t.start 
 
 /** If a thing fits anywhere, it also fits right at the start of a gap: now, or when something else ends. */
 function starts(day: Day, thing: Thing, others: Minute[]): Minute[] {
+  if (isOffToday(thing)) return [];
   const earliest = Math.max(day.minute, Math.min(earliestIn(day), thing.start)), [opens, closes] = hoursOf(day, thing);
   // Near the time it had, and when people do such a thing. The pharmacy at 7 in the morning is the last idea.
   const oddness = (m: Minute) => Math.abs(m - thing.start) + (m < opens || m > closes ? 24 * 60 : 0);
   const ends = [thing.start, ...others, ...day.things.filter((t) => t.state === "on").map((t) => t.end), ...day.blocks.map((b) => b.until)].flatMap((m) => [m, m + day.travel]);
-  return [...new Set([earliest, ...ends])].filter((m) => m >= earliest && m <= latestIn(day) && (thing.stuck === null || !canRebook(thing) || m > thing.start) && !otherSide(day, thing, m) && !comesFirst(day, thing, m))
+  return [...new Set([earliest, ...ends])].filter((m) => m >= earliest && m <= latestIn(day) && (thing.stuck === null || (canRebook(thing) ? m > thing.start : m !== thing.start)) && !otherSide(day, thing, m) && !comesFirst(day, thing, m))
     .sort((a, b) => oddness(a) - oddness(b));
 }
 

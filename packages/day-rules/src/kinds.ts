@@ -34,6 +34,9 @@ export const KINDS: readonly Kind[] = [
   kind("look after, babysit, watch the kids, mind the kids", "home", 180, 7, 20, { weight: 2, firm: CARE, light: true }),
   kind("health visitor, nurse visit, home visit", "home", 45, 8, 18, { firm: ["place"] }),
   kind("plumber, electrician, delivery, gas man, engineer visit, handyman, wait for", "home", 120, 8, 16, { firm: ["place"], light: true }),
+  // Before the clinics and the food: a shift at the hospital is a job, and so is closing the cafe.
+  kind("shift", "work", 480, 6, 22, { weight: 2, firm: ["time", "place"], routine: true }),
+  kind("open the, close the, opening up, closing up, lunch hours, lunch service, lunch rush, dinner service", "work", 60, 6, 22, { weight: 2, firm: CARE }),
   kind("flight, plane, fly", "airport", 180, 5, 22, { weight: 3, firm: TICKET }),
   kind("train, coach to, ferry", "station", 120, 5, 22, { weight: 2, firm: TICKET }),
   kind("exam, finals, driving test", "school", 120, 8, 17, { weight: 3, firm: TICKET, own: true }),
@@ -63,7 +66,6 @@ export const KINDS: readonly Kind[] = [
   kind("gym, yoga, pilates, spin, workout, crossfit, training, practice", "gym", 60, 6, 21, { ...YOUR_BODY, routine: true }),
   kind("party, birthday, reception", "party", 120, 11, 21, { weight: 2, firm: ["who"] }),
   kind("church, mass, mosque, prayers, temple, synagogue", "worship", 60, 7, 20, { firm: ["time", "who", "place"] }),
-  kind("shift", "work", 480, 6, 22, { weight: 2, firm: ["time", "place"], routine: true }),
   kind("lecture, seminar, class, lab, tutorial, lesson, tutoring", "school", 60, 8, 20, { firm: ["time", "who"], routine: true }),
   kind("teaching, teach", "school", 360, 7, 20, { weight: 2, firm: ["time", "place"], job: true }),
   kind("study, studying, revision, revise, study group, essay", "school", 90, 8, 20.5, YOURS),

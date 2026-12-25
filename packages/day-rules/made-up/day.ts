@@ -46,7 +46,7 @@ export function madeUp(seed: number): MadeUp {
 /** Fills a day from 5 to 14 things that fit together, the ones that can't be left out first. */
 function wholeDay(home: Household, work: Idea[], roll: Dice): { day: Day; truth: Map<string, Truth> } {
   const size = 5 + roll.upTo(10);
-  const trip = roll.chance(0.12) ? [roll.one(TRIPS)] : [];
+  const trip = roll.chance(0.12) ? roll.one(TRIPS) : [];
   const school = home.ideas.filter((i) => i.with.includes("child") && i.firm.includes("today") && roll.chance(0.8));
   const others = roll.shuffled([...work, ...roll.shuffled(everydayOf(home)).slice(0, 12)]).filter((i) => !school.includes(i));
   const blocks = blocksOf(home, roll), travel = roll.one([10, 15, 20, 20, 30]);
@@ -54,7 +54,7 @@ function wholeDay(home: Household, work: Idea[], roll: Dice): { day: Day; truth:
   const things: Thing[] = [], truth = new Map<string, Truth>(), parts = new Set<string>();
   for (const idea of [...trip, ...school, ...others]) {
     if (things.length === size) break;
-    const thing = placed(idea, home, things, blocks, travel, roll);
+    const thing = placed(idea, home, things, truth, blocks, travel, roll);
     if (!thing) continue;
     things.push(thing);
     truth.set(thing.key, idea.truth);
@@ -64,7 +64,7 @@ function wholeDay(home: Household, work: Idea[], roll: Dice): { day: Day; truth:
   return { day: { minute: nowFor(things, roll), travel, wrong: null, people: peopleOf(home, parts), things, blocks }, truth };
 }
 
-function placed(idea: Idea, home: Household, things: Thing[], blocks: Block[], travel: number, roll: Dice): Thing | null {
+function placed(idea: Idea, home: Household, things: Thing[], truth: Map<string, Truth>, blocks: Block[], travel: number, roll: Dice): Thing | null {
   const named = (words: string) => words.replace(/\{(\w+)\}/g, (_, part: string) => nameOfPart(home, part));
   const title = named(idea.title), minutes = roll.one(idea.minutes);
   // Now and then the other one at home does it.
@@ -76,7 +76,8 @@ function placed(idea: Idea, home: Household, things: Thing[], blocks: Block[], t
       key: title.toLowerCase().replace(/[^a-z]+/g, "-"), title, place: idea.place, where: named(idea.where), start, end: start + minutes,
       doer, with: idea.with, weight: idea.weight, firm: idea.firm, light: idea.light, state: "on", stuck: null,
     };
-    if (thing.end <= 24 * 60 && fits(thing, things, blocks, travel)) return thing;
+    const inOrder = things.every((t) => (truth.get(t.key)!.before !== title || t.end <= start) && (idea.truth.before !== t.title || thing.end <= t.start));
+    if (inOrder && thing.end <= 24 * 60 && fits(thing, things, blocks, travel)) return thing;
   }
   return null;
 }

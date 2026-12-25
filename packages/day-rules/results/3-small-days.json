@@ -1,0 +1,25 @@
+{
+  "title": "Small days, where a computer can try every plan",
+  "says": [
+    "On 368 other days with up to three things, a slow program tried every plan there is, with times on the half hour. It looks for days that can be saved and that the planner gave up on."
+  ],
+  "columns": [
+    "Small days",
+    "Days"
+  ],
+  "rows": [
+    [
+      "All eight plans work",
+      299
+    ],
+    [
+      "No plan exists",
+      69
+    ],
+    [
+      "A plan exists and the planner missed it",
+      0
+    ]
+  ],
+  "command": "pnpm --filter day-rules numbers"
+}

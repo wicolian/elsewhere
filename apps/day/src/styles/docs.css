@@ -289,6 +289,19 @@
   border-bottom: 2px solid var(--ink);
   white-space: nowrap;
 }
+/* measured by a script: many narrow columns under long names */
+.results thead th {
+  white-space: normal;
+  vertical-align: bottom;
+}
+.results td {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.results td:first-child {
+  min-width: 8em;
+  white-space: normal;
+}
 .table :is(th, td):last-child {
   padding-right: 0;
 }

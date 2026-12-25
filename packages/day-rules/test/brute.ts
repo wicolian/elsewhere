@@ -36,7 +36,7 @@ function* everyPull(day: Day, row: Thing, step: number): Generator<[LeverName, R
   const thing = row.key;
   // "Later" is left out: for the rest of the day it is the same as "drop".
   for (const name of ["drop", "restore", "goOnline", "atHome"] as const) yield [name, { thing }];
-  const adults = day.people.filter((p) => p.role === "adult" || p.role === "you").map((p) => p.key);
+  const adults = day.people.filter((p) => (p.role === "adult" && !p.saidNo) || p.role === "you").map((p) => p.key);
   for (const to of adults) yield ["hand", { thing, to }];
   for (let at = Math.max(day.minute, 7 * 60); at < 900; at += step) {
     yield ["move", { thing, start: at }];

@@ -35,7 +35,7 @@ function byTitle(ask: (title: string) => boolean): (title: string) => boolean {
 }
 
 const VERBS = new Set(("pick drop look watch call buy take walk meet finish get collect fetch bring send write visit return clean cook make " +
-  "open close repair feed wait pack fix water ring see do go help prepare post pay mind babysit book order wash plan read study bake tidy hand " +
+  "teach open close repair feed wait pack fix water ring see do go help prepare post pay mind babysit book order wash plan read study bake tidy hand " +
   "print sign give grab run renew file submit practise revise drive move set hang mow build change shop work").split(" "));
 const VERB_NEXT = /^(with|from|for|about|and|at|on|in|of|through)$/;
 /** "Pack for the trip" is something you do. "Call with Mum" and "walk with Jo" are things you are at. */
@@ -70,7 +70,7 @@ const COMMON = new Set([...KIND_WORDS, ...("big birthday family party band flat 
   "language french spanish english german italian latin physics chemistry biology geography music law medical dental mental health business marketing budget strategy security data code sprint customer partner supplier " +
   "investor press media podcast radio video photo film charity volunteer community neighbourhood residents summer winter spring autumn christmas easter halloween engagement baby shower hen stag leaving farewell " +
   "welcome housewarming graduation retirement memorial rehearsal evening morning afternoon night lunchtime online group private public local open double extra half full free fire emergency annual daily").split(" ")]);
-const BARE_FIRST = /^(lunch|dinner|breakfast|brunch|supper|coffee|tea|drinks|church|work|revision|homework|groceries|errands|therapy|physio|yoga|pilates|ballet|football|soccer|tennis|cricket|basketball|karate|judo|choir|bedtime|swim|date|\w+ing|\S+['’]s?)$/;
+const BARE_FIRST = /^(lunch|dinner|breakfast|brunch|supper|coffee|tea|drinks|church|work|revision|homework|groceries|errands|therapy|physio|yoga|pilates|ballet|football|soccer|tennis|cricket|basketball|karate|judo|choir|bedtime|date|\w+ing|\S+['’]s?)$/;
 const BARE_LAST = /(^|\s)(practice|training|school|pizza|curry|sushi|yoga|coffee|homework|shopping|prep)$/;
 
 /** Lower case at the start, unless the word looks like a name. */

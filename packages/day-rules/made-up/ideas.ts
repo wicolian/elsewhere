@@ -14,6 +14,8 @@ export type Truth = {
   least: number;
   /** Who else can do it: somebody from work, family and friends, or anybody. You can always do it yourself. */
   by: "work" | "home" | "anybody";
+  /** The title of the thing that this has to come before: you pack before the flight. */
+  before: string | null;
 };
 
 /** One thing that people do on a day. {child}, {partner}, {friend}, {parent}, {boss} and {mate} become names. */
@@ -36,11 +38,11 @@ export type Idea = {
 
 type Extra = Partial<Pick<Idea, "weight" | "firm" | "light" | "with" | "by">> & Partial<Omit<Truth, "open" | "by">> & { open?: [number, number]; job?: boolean };
 function idea(title: string, place: PlaceKind, where: string, minutes: number | number[], from: number, to: number, extra: Extra = {}): Idea {
-  const { weight = 1, firm = [], light = false, with: others = [], by = null, own = firm.includes("who"), online = place === "online", home = place === "home", open = [0, 36], least, job = false } = extra;
+  const { weight = 1, firm = [], light = false, with: others = [], by = null, own = firm.includes("who"), online = place === "online", home = place === "home", open = [0, 36], least, job = false, before = null } = extra;
   const lengths = [minutes].flat();
   return {
     title, place, where, minutes: lengths, from, to, weight, firm, light, with: others, by,
-    truth: { own, online, home, open: [open[0] * 60, open[1] * 60], least: least ?? Math.min(...lengths) / 2, by: job ? "work" : place === "work" ? "anybody" : "home" },
+    truth: { own, online, home, open: [open[0] * 60, open[1] * 60], least: least ?? Math.min(...lengths) / 2, by: job ? "work" : place === "work" ? "anybody" : "home", before },
   };
 }
 
@@ -98,6 +100,7 @@ export const JOBS: Record<string, Idea[]> = {
   "studies": [
     idea("Lecture", "school", "Campus", 90, 9, 14, { firm: ["time", "who"], own: true, online: true }),
     idea("Exam", "school", "Campus", 120, 10, 14, { firm: TICKET, own: true, weight: 3, least: 120 }),
+    idea("Revise", "home", "Home", [60, 90], 7, 11, { own: true, firm: ["who"], weight: 2, before: "Exam" }),
     idea("Study group", "school", "Library", [60, 90], 10, 17, { firm: ["who"], online: true, with: ["mate"], open: [8, 22] }),
     idea("Shift at the bar", "work", "The Anchor", 240, 17, 18, { job: true, firm: ["time", "place"], weight: 2 }),
     idea("Lab class", "school", "Campus", 120, 13, 15, { firm: TICKET, own: true, weight: 2 }),
@@ -159,7 +162,14 @@ export const WITH_CHILD: Idea[] = [
   idea("Bedtime story for {child}", "home", "Home", 30, 19, 19.5, { with: ["child"] }),
 ];
 
-export const TRIPS: Idea[] = [
-  idea("Train to Leeds", "station", "Station", 120, 15, 20, { firm: TICKET, weight: 3, least: 120 }),
-  idea("Flight to Rome", "airport", "Airport", 180, 12, 19, { firm: TICKET, weight: 3, least: 180 }),
+/** Now and then somebody travels. The trip first, then the packing. */
+export const TRIPS: Idea[][] = [
+  [
+    idea("Train to Leeds", "station", "Station", 120, 15, 20, { firm: TICKET, weight: 3, least: 120 }),
+    idea("Pack for Leeds", "home", "Home", 30, 8, 17, { own: true, firm: ["who"], weight: 2, before: "Train to Leeds" }),
+  ],
+  [
+    idea("Flight to Rome", "airport", "Airport", 180, 12, 19, { firm: TICKET, weight: 3, least: 180 }),
+    idea("Pack for Rome", "home", "Home", 45, 7, 16, { own: true, firm: ["who"], weight: 2, before: "Flight to Rome" }),
+  ],
 ];

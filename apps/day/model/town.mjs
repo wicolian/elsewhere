@@ -77,7 +77,7 @@ function toy(key, angle, fn, unit = 146) {
     }
   }
   const input = Buffer.from(new Float32Array(out).buffer);
-  const r = spawnSync("node_modules/.bin/bake-town", ["public/toys/" + key + ".webp", unit], { input });
+  const r = spawnSync(process.env.RENDERER, ["public/toys/" + key + ".webp", unit], { input });
   if (r.status !== 0) throw new Error(String(r.stderr));
   console.log(key);
 }

@@ -2,7 +2,7 @@
 
 - **Project:** Elsewhere
 - **Event:** Build Break
-- **What it does:** When one thing breaks your day, eight planners each mend the whole day in a live copy of the database, and only the copy you keep becomes real and sends its messages.
+- **What it does:** When one thing breaks your day, eight planners each mend the whole day in a live copy of the database, and only the copy you keep becomes real. Until then nobody hears a word.
 - **Live app:** https://adept-wombat-789.convex.site
 - **Repo:** none
 - **Frontend:** Convex static hosting
@@ -51,5 +51,5 @@ Type or say your own day and watch the town being built, with the same reader in
 pages of docs with samples that compile. The site is live, served by Convex next to its backend. Your own Google Calendar
 comes in, the new day goes back when you say so, and your own Gmail can send the messages, all through Composio and
 rehearsed against a stand-in. The engine got a second look: a write by one visitor no longer makes the copies of another
-run again, 0 times instead of about 135 in the same test. Convex features: static hosting, internal
+run again. Convex features: static hosting, internal
 functions (`apps/day/convex/google/calendar.ts`, `apps/day/convex/google/mail.ts`, `apps/day/src/docs`, `packages/elsewhere/src/component`).

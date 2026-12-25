@@ -15,7 +15,7 @@ export const THINK_MS = 45_000;
 /** The pace of the rules, so that a person can follow what happens in the eight copies. */
 /** How long the rules may take over what a model left, before we go on without that agent. */
 export const RULES_MS = 15_000;
-export const STEP_MS = 300, LEVERS_PER_STEP = 2;
+export const STEP_MS = 300, LEVERS_PER_STEP = 3;
 
 export const THINGS = 60, PEOPLE = 24;
 /** People an account keeps between days. */

@@ -50,7 +50,7 @@ export default defineSchema({
     /** The words the rules wrote. While these stay the same, words of your own are left alone. */
     drafted: v.string(),
     state: letterState, note: maybe, at: v.number(),
-  }).index("by_day", ["day"]),
+  }).index("by_day", ["day", "to"]),
 
   // ---- the desk ----
   /** The people an account keeps between days. No model ever sees more of them than the name. */

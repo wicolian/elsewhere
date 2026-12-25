@@ -57,7 +57,7 @@ export function planned(day: Day, temper: TemperKey): { pulls: Pull[]; day: Day 
   }
 }
 
-/** Follow the rules, two levers at a time, so that the change can be followed on the screen. */
+/** Follow the rules, a few levers at a time, so that the change can be followed on the screen. */
 // elsewhere-ignore: the desk is about plans, so none of it is ever inside one
 export const step = internalMutation({
   args: lease,
@@ -216,12 +216,14 @@ export const ready = internalMutation({
 
     const taken = new Set<string>();
     const twins = agents.filter(({ outcome }) => outcome && (taken.has(outcome.shape) || !taken.add(outcome.shape)));
+    // One `Day` for all of them: the rules make their eight plans once for each day they are handed.
+    const real = twins.length ? await load(ctx, (await ctx.db.get("days", ask.day))!) : null;
     let different = false, thinking = false;
     for (const twin of twins) {
       if (twin.again === 0 && twin.mode === "ai" && (await limiter.limit(ctx, "modelSpend", { count: SPEND_PER_RUN })).ok) {
         await startOver(ctx, twin, { mode: "ai", todo: null });
         different = thinking = true;
-      } else if (twin.again < 2) different = (await differ(ctx, twin, taken)) || different;
+      } else if (twin.again < 2) different = (await differ(ctx, twin, real!, taken)) || different;
     }
     if (thinking) await ctx.scheduler.runAfter(0, internal.think.work, args);
     if (different) return;
@@ -240,8 +242,7 @@ function worth({ outcome }: Doc<"agents">): number {
 }
 
 /** Somebody has this very day already. The rules make another one, with whatever temper gives a new shape. */
-async function differ(ctx: MutationCtx, twin: Doc<"agents">, taken: Set<string>): Promise<boolean> {
-  const real = await load(ctx, (await ctx.db.get("days", twin.day))!);
+async function differ(ctx: MutationCtx, twin: Doc<"agents">, real: Day, taken: Set<string>): Promise<boolean> {
   const own = temperOf(twin);
   for (const temper of [own, ...TEMPERS.filter((one) => one !== own)]) {
     const { pulls, day } = planned(real, temper.key);

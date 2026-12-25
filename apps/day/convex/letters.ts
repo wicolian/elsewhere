@@ -51,8 +51,8 @@ export const send = internalMutation({
     const day = letter && (await ctx.db.get("days", letter.day));
     if (!day || (letter.state !== "held" && letter.state !== "sending")) return;
     // An open question about the same thing is not a question any more.
-    for (const older of await rowsOf(ctx, "letters", day._id))
-      if (older.to === letter.to && older.state === "sent" && older.about.some((thing) => letter.about.includes(thing)))
+    for (const older of await ctx.db.query("letters").withIndex("by_day", (q) => q.eq("day", day._id).eq("to", letter.to)).collect())
+      if (older.state === "sent" && older.about.some((thing) => letter.about.includes(thing)))
         await ctx.db.patch("letters", older._id, { state: "replaced" });
     await ctx.db.insert("replies", { day: day._id, letter: letter._id, token: newToken() });
     await ctx.db.patch("letters", letter._id, { state: "sent", at: ctx.now() });

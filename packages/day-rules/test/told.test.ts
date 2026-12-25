@@ -275,6 +275,22 @@ describe("what went wrong is never made to fit", () => {
     );
     expect(titled(now, /workshop/i)).toMatchObject({ start: at(8), end: at(15) });
   });
+  it("nothing ends earlier because something overruns", () => {
+    const day = dayOf("workshop 8 to 1, clinic 2 to 5"),
+      text = "the last one is overrunning, I won't be out before 3";
+    const { shock, unsure } = hear(day, text, {
+      news: [news("newTime", text, { things: [titled(day, /clinic/i)!.key], until: "15:00" })],
+    });
+    expect(shock).toBeNull();
+    expect(unsure.join()).toMatch(/overrunning/);
+  });
+  it("an hour that is in no thing is said", () => {
+    const text = "waiting in for the gas engineer, any time from 11 to 4";
+    const { unsure } = hear(dayOf("lunch with Greta at 12:30"), text, {
+      things: [thing(text, "Gas engineer", { start: "11:00", place: "home" })],
+    });
+    expect(unsure.join()).toMatch(/11 to 4/);
+  });
   it("a new time for the wrong thing changes nothing, and is said", () => {
     const day = dayOf("ceiling at Hughes 8 to 12, quote in Barnet at 1"),
       text = "the Hughes job won't be done till 3";

@@ -12,6 +12,7 @@ import { HOME } from "../types.ts";
 import type { Block, Day, Firm, Minute, Person, Shock, Thing } from "../types.ts";
 import { clock, inside, list, nameThing, upper } from "../words.ts";
 import { firmly, nobodyMoves } from "./nobody-moves.ts";
+import { NOT_OVER } from "./amiss.ts";
 import { ANSWERS, minuteIn, QUESTIONS, written } from "./told.ts";
 import type { Question, Told, ToldNews, ToldPerson, ToldThing } from "./told.ts";
 
@@ -27,8 +28,6 @@ export type Account = {
 
 const NOT_BEFORE =
   /(?:\bnot|n['’]?t)\b[^.,]*\bbefore\b|(?:\bnot|n['’]?t)\b[^.,]*\b(?:here|there|arriv\w+|come|open|start)\b[^.,]*\b(?:till|until)\b/i;
-const NOT_OVER =
-  /(?:\bnot|n['’]?t)\b[^.,]*\b(?:out|done|finish\w*|over|away|free|leave)\b[^.,]*\b(?:before|till?|until)\b/i;
 const CLOSES_AT = /\b(?:clos\w+|shut\w*|finish\w*|end\w*)\b[^.,]*\b(?:at|from)\b/i;
 const WAS = /\b(?:over)?slept\b|\b(?:was|were|had|woke|got up)\b/i;
 const DEADLINE = /\b(?:deadline|due|hand(?:ed)? in|submit\w*)\b/i;

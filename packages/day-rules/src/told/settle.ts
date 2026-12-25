@@ -80,7 +80,7 @@ export function settle(
     return [{ ...one, things: about, ...(is.has("time") ? { from: null, until: null } : {}) }];
   });
   for (const { wrong: what, about } of wrong) {
-    if (what === "unused" && typeof about === "string") lost(about);
+    if ((what === "unused" || what === "hour") && typeof about === "string") lost(about);
     if (
       what === "who" &&
       typeof about === "object" &&

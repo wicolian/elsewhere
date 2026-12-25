@@ -167,6 +167,20 @@ export function amiss(day: Day, text: string, told: Told, isTrouble: boolean): A
             `Is "${news.said}" about "${moved.title}", which they do not name? If it is something of its own, put it in things with its own title and time, and leave this out of news.`,
           );
       }
+      const over = until ?? from,
+        ended = moved && minuteIn(typeof moved.end === "number" ? written(moved.end) : moved.end);
+      if (
+        moved &&
+        over !== null &&
+        ended &&
+        over < ended &&
+        (NOT_OVER.test(news.said) || LONGER.test(news.said))
+      )
+        add(
+          "other",
+          news,
+          `"${moved.title}" goes on until ${clock(ended)} anyway. Which thing before it takes longer? Give the key of that one.`,
+        );
       if (from === null && until === null)
         add("half", news, `newTime needs the new time in from, until or both.`);
     }
@@ -321,6 +335,10 @@ const isSpokenOf = ({ title, where, with: others }: Thing | ToldThing, said: str
 const ABOUT_WORK =
     /\b(?:work|shift|start|stay|boss|manager|control|cover|finish|overrun\w*|out|done|get away|job|late)\b/i,
   POINTS_BACK = /\b(?:it|its|it['’]s|that|they|he|she|this)\b/i;
+/** "I won't be out before three" is when it ends. */
+export const NOT_OVER =
+  /(?:\bnot|n['’]?t)\b[^.,]*\b(?:out|done|finish\w*|over|away|free|leave)\b[^.,]*\b(?:before|till?|until)\b/i;
+const LONGER = /\b(?:overrun\w*|over ?running|running over|longer)\b/i;
 const isYou = (name: string | null | undefined) => !name || /^(?:you|me|i|myself)$/i.test(name.trim());
 const bareName = (name: string) =>
   name

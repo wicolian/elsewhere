@@ -174,8 +174,11 @@ A `Minute` is minutes after midnight of the day, in the person's own time. 8:40 
 
 ```ts
 type PlaceKind = "home" | "work" | "school" | "clinic" | "food" | "cafe" | "shop" | "gym" | "pool" | "park" | "party"
-  | "airport" | "station" | "online" | "salon" | "garage" | "stage" | "hotel" | "worship" | "other";
-type Person = { key: string; name: string; role: "you" | "adult" | "child" | "desk" /* a business */; ink: number /* 0..7 */ };
+  | "airport" | "station" | "online" | "salon" | "garage" | "stage" | "hotel" | "worship" | "other";      // PLACE_KINDS
+type Person = {
+  key: string; name: string; role: "you" | "adult" | "child" | "desk" /* a business */;
+  side: "home" | "work";    // who to ask for what: your dad does not give your pitch, a colleague does not fetch your child
+  ink: number /* 0..7 */ };
 type Thing = {
   key: string; title: string; place: PlaceKind;
   where: string;            // tells two places of one kind apart ("Leo's school"). Same place and where: no travel between them
@@ -183,38 +186,49 @@ type Thing = {
   doer: string | null;      // the person who has to be there. null: nobody yet, which is a problem
   with: string[];           // everyone else in it
   weight: 1 | 2 | 3;        // 3: what today is about
+  firm: ("time" | "who" | "place" | "today")[];   // what nobody can change: when (a flight), who goes (your own dentist),
+                            // where (a swim), that it happens today (a child is waiting: dropping it is a problem)
+  light: boolean;           // you only have to be there (a child asleep, waiting for the plumber): something else fits, there or online
   state: "on" | "off" | "later";   // off: dropped. later: another day
-  stuck: string | null;     // why it cannot happen as it stands ("The flight is cancelled"). A problem until it changes
+  stuck: string | null;     // why it cannot happen as it stands ("The flight is cancelled"). A problem until its time or place changes
 };
 type Block = { key: string; who: string; from: Minute; until: Minute; where: string | null; why: string };
 //   where null: can do nothing. where set: has to be at that place, and can still do things there or online
-type Day = { minute: Minute; travel: number /* minutes between two places */; people: Person[]; things: Thing[]; blocks: Block[] };
-type Shock = { says: string; blocks: Block[]; add: Thing[]; stuck: { thing: string; why: string }[]; travel: number | null };
+//   Everything at your own home has where: HOME ("Home")
+type Day = { minute: Minute; travel: number /* minutes between two places */; wrong: string | null /* what went wrong, letters start with it */;
+  people: Person[]; things: Thing[]; blocks: Block[] };
+type Shock = { says: string; blocks: Block[]; add: Thing[]; move: { thing: string; start: Minute; end: Minute }[];
+  stuck: { thing: string; why: string }[]; travel: number | null };
 
-applyShock(day, shock): Day
-problems(day): Problem[]          // [] means the day works. Only what is still ahead of day.minute counts
+applyShock(day, shock): Day       // a shock told late starts late: nothing it brings begins in the past
+problems(day, before?): Problem[] // [] means the day works. Only what is still ahead of day.minute counts
+//   before: the day it was made from. With it the checker also catches a thing that was moved into the past
 type Problem = { kind: "clash" | "travel" | "blocked" | "stuck" | "nobody" | "past"; things: string[]; who: string | null; at: Minute; says: string };
 
-LEVERS: move, shorten, hand, split, drop, later, goOnline, add, restore     // each with a zod schema, a sentence for the model
+LEVERS: move, shorten, hand, split, drop, later, goOnline, atHome, add, restore
+//   each { name, title, says /* one sentence for the model */, args /* zod object */, pull }. Times in args are Minutes
 pull(day, name, args): { day: Day; says: string }                           // throws LeverError with a sentence
-changedRows(before, after)        // the rows to write. An untouched row keeps its identity
+changedRows(before, after): { people; things; blocks }   // the rows to write. An untouched row keeps its identity
 
 changes(before, after): { says: string; thing: string; kind }[]             // "Dad picks up Leo instead of you"
 letters(before, after): { to: string; asks: boolean; about: string[]; text: string }[]   // one per person, never two
-measure(before, after): { problems; kept; moved; dropped; later; handed; asks: string[]; tells: string[]; slack; free; endsAt; keptBig }
+measure(before, after): { problems; kept; moved; dropped; later; handed; asks: string[]; tells: string[]; slack; free; endsAt; keptBig; juggled; trips; lost }
+//   asks, tells, letter.to: person keys. letter.about: thing keys
 //   slack: how many minutes over every stop can run before something breaks
+//   juggled: things you do while you also look after something. trips: stops away from home. lost: { work, home } weight given up
 
-TEMPERS: 8 of { key, name, says, brief /* for the model */, weigh(measure): number }
-plan(day, temper): { pulls: { name; args }[]; day: Day }    // the rule planner: no model. Deterministic. Always ends with
+TEMPERS: 8 of { key, name, says, brief /* for the model */, weigh(measure): number /* lower is better */ }
+plan(day, temper.key): { pulls: { name; args }[]; day: Day }    // the rule planner: no model. Deterministic. Always ends with
 //   problems(day) = [] when any plan can, and eight tempers give clearly different days
-read(text, opts): { people; things; shock: Shock | null; unsure: string[] }   // the rule reader for "9 standup, 11 dentist, pick up Leo at 3"
-SAMPLES: sample days, each with the things that can go wrong with it, ready to use with no model
+read(text, { minute, day? }): { people; things; shock: Shock | null; unsure: string[] }   // the rule reader for "9 standup, 11 dentist, pick up Leo at 3"
+//   day: the day it is said about, so "the 11 moved to 3" finds its thing
+SAMPLES: { key, name, says, day, shocks: (Shock & { key })[] }[]   // ready to use with no model. The first is the front page
 ```
 
 Everything a person reads (`says`, `text`) follows the copy rules above and talks to "you".
 
-A letter asks when it needs a yes: somebody takes over a thing, or a thing with other people in it gets a new time. It only
-tells when something is dropped. A letter to a business asks for another day, it never claims one.
+A letter asks when it needs an answer: somebody takes over a thing, or a thing with other people in it gets a new time, a new
+place or another day. It only tells when something is dropped. A letter to a business asks for another day, it never claims one.
 
 ## Contract 3: the backend (`apps/day/convex`)
 

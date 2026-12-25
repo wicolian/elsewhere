@@ -1,0 +1,94 @@
+/** Minutes after midnight of the day, in the person's own time. 8:40 is 520. It may pass 1440. */
+export type Minute = number;
+
+export const PLACE_KINDS = [
+  "home", "work", "school", "clinic", "food", "cafe", "shop", "gym", "pool", "park", "party",
+  "airport", "station", "online", "salon", "garage", "stage", "hotel", "worship", "other",
+] as const;
+export type PlaceKind = (typeof PLACE_KINDS)[number];
+
+export type Person = {
+  key: string;
+  name: string;
+  /** desk: a business, not somebody you know. */
+  role: "you" | "adult" | "child" | "desk";
+  /** Who to ask for what. Your dad does not give your pitch, and a colleague does not fetch your child. */
+  side: "home" | "work";
+  /** 0 to 7. */
+  ink: number;
+};
+
+/**
+ * What nobody can change about a thing.
+ * time: when it is (a flight, the school bell). who: who goes (your own dentist). place: where it is (a swim).
+ * today: that it happens today (a child is waiting). Dropping it, or leaving it for another day, is a problem.
+ */
+export const FIRM = ["time", "who", "place", "today"] as const;
+export type Firm = (typeof FIRM)[number];
+
+export type Thing = {
+  key: string;
+  title: string;
+  place: PlaceKind;
+  /** Tells two places of one kind apart ("Leo's school"). Same place and where: no travel between them. */
+  where: string;
+  start: Minute;
+  end: Minute;
+  /** The person who has to be there. null: nobody yet, which is a problem. */
+  doer: string | null;
+  /** Everyone else in it. */
+  with: string[];
+  /** 3: what today is about. */
+  weight: 1 | 2 | 3;
+  firm: Firm[];
+  /** You only have to be there (a child asleep, waiting for the plumber). Something else fits, in the same place or online. */
+  light: boolean;
+  /** off: dropped. later: another day. */
+  state: "on" | "off" | "later";
+  /** Why it cannot happen as it stands ("The flight is cancelled"). A problem until its time or place changes. */
+  stuck: string | null;
+};
+
+/** where null: can do nothing. where set: has to be at that place, and can still do things there or online. */
+export type Block = { key: string; who: string; from: Minute; until: Minute; where: string | null; why: string };
+
+export type Day = {
+  minute: Minute;
+  /** Minutes between two places. */
+  travel: number;
+  /** What went wrong, in the words it was told in. Letters start with it. */
+  wrong: string | null;
+  people: Person[];
+  things: Thing[];
+  blocks: Block[];
+};
+
+export type Shock = {
+  says: string;
+  blocks: Block[];
+  add: Thing[];
+  /** Things that have a new time now, whether you like it or not. */
+  move: { thing: string; start: Minute; end: Minute }[];
+  stuck: { thing: string; why: string }[];
+  travel: number | null;
+};
+
+export type Problem = {
+  kind: "clash" | "travel" | "blocked" | "stuck" | "nobody" | "past";
+  things: string[];
+  who: string | null;
+  at: Minute;
+  says: string;
+};
+
+export type Sample = {
+  key: string;
+  /** Whose day it is, in a few words. */
+  name: string;
+  says: string;
+  day: Day;
+  shocks: (Shock & { key: string })[];
+};
+
+/** The place of everything that happens at your own home. */
+export const HOME = "Home";

@@ -53,7 +53,7 @@ export const work = internalAction({
       const customers = await ctx.runQuery(api.shop.counter.view, { visitor });
       // #endregion
       agent.__setLogger(noopLogger);
-      const { text, totalUsage } = await agent.generate(tell(says, customers, ctx.now()), {
+      const { text, steps, totalUsage } = await agent.generate(tell(says, customers, ctx.now()), {
         maxSteps: SHOP_ROUNDS,
         stopWhen: () => isOver,
         toolCallConcurrency: 1,
@@ -61,7 +61,7 @@ export const work = internalAction({
         abortSignal: AbortSignal.timeout(SHOP_THINK_MS),
         ...howWeAsk(model),
       });
-      end.said = text.trim() || null;
+      end.said = (steps.at(-1)?.text ?? text).trim() || null; // what it says at the end, not on the way
       end.spent = Math.min(costOf(await totalUsage), SPEND_PER_JOB);
     } catch (error) {
       console.warn(`An agent of a shop stopped: ${error instanceof Error ? error.name : "unknown error"}`);

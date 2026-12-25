@@ -1,6 +1,6 @@
 // What an agent is told: who it is, what the owner said, and the list as it is in its copy.
 import type { Listed } from "./counter";
-import { dollars } from "./door";
+import { dollars } from "./words";
 import { MANNERS } from "./job";
 
 const DAY = 86_400_000;

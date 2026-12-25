@@ -5,8 +5,9 @@ import { refuse } from "../access";
 import type { Id } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
 import { mutation, query } from "../elsewhere";
-import { all, customer, dollars, enter, list, visitor } from "./door";
+import { all, customer, enter, visitor } from "./door";
 import { slow } from "./pace";
+import { dollars, list } from "./words";
 
 const LONGEST = 200;
 

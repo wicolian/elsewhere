@@ -38,8 +38,10 @@ type Job = Awaited<ReturnType<typeof job>>;
 
 function tell({ says, seconds, agents }: Job) {
   console.log(`\n${says}   (${seconds.toFixed(1)} s)`);
-  for (const { name, state, calls, said, look } of agents) {
-    console.log(`  ${name}: ${state}, ${calls.length} calls. "${said ?? ""}"`);
+  for (const { name, state, calls, said, spent, look } of agents) {
+    console.log(
+      `  ${name}: ${state}, ${calls.length} calls, ${(spent / 10_000).toFixed(3)} cents. "${said ?? ""}"`,
+    );
     for (const { says, bad } of look.finds) console.log(`    ${bad ? "!" : " "} ${says}`);
   }
 }

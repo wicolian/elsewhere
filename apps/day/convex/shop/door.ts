@@ -44,9 +44,3 @@ export async function customer(ctx: Pick<QueryCtx, "db">, shop: Id<"shops">, no:
     .unique();
   return found ?? refuse(`There is no customer ${no}.`);
 }
-export const dollars = (amount: number) =>
-  `$${Number.isInteger(amount) ? amount.toLocaleString("en-US") : amount.toFixed(2)}`;
-export const count = (n: number, what: string, more = `${what}s`) => `${n} ${n === 1 ? what : more}`;
-/** "Edda, Walter and Ann" */
-export const list = (names: string[]) =>
-  names.length < 2 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;

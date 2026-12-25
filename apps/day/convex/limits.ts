@@ -49,7 +49,7 @@ export const SPEND_PER_DAY = DOLLAR;
 /** The shop of a visitor (`shop/`) closes this long after they were last there. Its agents have a purse of their own. */
 export const SHOP_LIFE_MS = HOUR;
 export const SHOP_THINK_MS = 45_000,
-  SHOP_ROUNDS = 6,
+  SHOP_ROUNDS = 20,
   SHOP_CALLS = 40;
 export const SPEND_PER_JOB = 0.01 * DOLLAR,
   SHOP_SPEND_PER_DAY = 0.5 * DOLLAR;

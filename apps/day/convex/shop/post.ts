@@ -3,8 +3,9 @@ import { v } from "convex/values";
 import { refuse } from "../access";
 import { internal } from "../_generated/api";
 import { internalMutation, mutation } from "../elsewhere";
-import { all, count, customer, dollars, enter, list, visitor } from "./door";
+import { all, customer, enter, visitor } from "./door";
 import { slow } from "./pace";
+import { count, dollars, list } from "./words";
 
 const MAIL_CHARS = 1_200,
   MOST_BACK = 500;
@@ -24,6 +25,7 @@ export const mail = mutation({
         cannot.push(name);
         continue;
       }
+      // #region hold
       const row = await ctx.db.insert("shopMails", {
         shop: shop._id,
         customer: no,
@@ -36,6 +38,7 @@ export const mail = mutation({
         payload: { mail: row },
         run: internal.shop.post.send,
       });
+      // #endregion
       written.push(name);
     }
     const sorry = cannot.length ? ` There is no address for ${list(cannot)}.` : "";

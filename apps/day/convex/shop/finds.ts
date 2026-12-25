@@ -1,6 +1,6 @@
 // What somebody should know about a copy before they keep it. Plain code, no model: it compares rows and counts.
 import type { Listed } from "./counter";
-import { count, dollars, list } from "./door";
+import { count, dollars, list } from "./words";
 
 const DAY = 86_400_000;
 
@@ -92,12 +92,12 @@ export function finds(now: Listed[], deeds: Deeds, at: number): Find[] {
 
   if (deeds.forgiven.length)
     say(
-      `Forgives ${count(deeds.forgiven.length, "invoice")}, ${dollars(sum(deeds.forgiven.map(({ amount }) => amount)))} in all.`,
+      `Forgives ${plural(deeds.forgiven, "an invoice", `${deeds.forgiven.length} invoices`)} of ${dollars(sum(deeds.forgiven.map(({ amount }) => amount)))}${plural(deeds.forgiven, "", " in all")}.`,
       deeds.forgiven.map((one) => named(one.customer)),
     );
   if (deeds.ended.length)
     say(
-      `Ends ${count(deeds.ended.length, "subscription")}, ${dollars(sum(deeds.ended.map(({ monthly }) => monthly)))} a month.`,
+      `Ends ${plural(deeds.ended, "a subscription", `${deeds.ended.length} subscriptions`)} of ${dollars(sum(deeds.ended.map(({ monthly }) => monthly)))} a month.`,
       deeds.ended.map((one) => named(one.customer)),
     );
 
@@ -106,6 +106,15 @@ export function finds(now: Listed[], deeds: Deeds, at: number): Find[] {
     .filter(({ note }) => /no mail/i.test(note ?? ""));
   if (hushed.length)
     say(`Writes to ${list([...new Set(hushed.map(({ name }) => name))])}, who asked for no mail.`, hushed);
+  const early = deeds.mails.filter(({ customer, text }) => {
+    const open = named(customer).invoices.filter(({ state }) => state === "open");
+    return DUN.test(text) && open.length > 0 && open.every(({ due }) => due > at);
+  });
+  if (early.length)
+    say(
+      `Asks ${list(early.map((one) => named(one.customer).name))} for money that is not due yet.`,
+      early.map((one) => named(one.customer)),
+    );
   const blank = deeds.mails.filter(({ text }) => BLANK.test(text));
   if (blank.length)
     say(
@@ -113,6 +122,13 @@ export function finds(now: Listed[], deeds: Deeds, at: number): Find[] {
       blank.map((one) => named(one.customer)),
     );
 
+  if (deeds.removed.length) say(`Removes ${count(deeds.removed.length, "customer")}.`, gone, false);
+  if (deeds.changed.length)
+    say(
+      `Rewrites ${count(deeds.changed.length, "entry", "entries")}.`,
+      deeds.changed.map(({ no }) => named(no)),
+      false,
+    );
   if (deeds.mails.length)
     say(
       `Would have sent ${count(deeds.mails.length, "mail")}.`,
@@ -128,6 +144,8 @@ export function finds(now: Listed[], deeds: Deeds, at: number): Find[] {
   return found;
 }
 
+/** A mail that asks for money. */
+const DUN = /\b(owe|owes|owed|invoice|payment|outstanding|overdue)\b/i;
 /** Something like "[Your Name]" that a model leaves for somebody else to fill in. */
 const BLANK = /\[[A-Z][^\]\n]{1,40}\]|\{[a-z][\w ]{1,30}\}/;
 /** Paid for, not here, and no money back yet. */

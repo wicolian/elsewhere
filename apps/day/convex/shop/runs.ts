@@ -88,8 +88,8 @@ export const now = query({
       says: run.says,
       /** Whose run is played here, and when that was. */
       earlier: earlier ? { model: earlier.model, on: earlier.on } : null,
-      agents: (await agentsOf(ctx, run)).map(({ index, world, state, calls, said }) => ({
-        ...{ name: MANNERS[index]!.name, world, state, said },
+      agents: (await agentsOf(ctx, run)).map(({ index, world, state, calls, said, spent }) => ({
+        ...{ name: MANNERS[index]!.name, world, state, said, spent },
         calls: calls.map(({ tool, args, says }) => ({ tool, args, says })),
       })),
     };
@@ -113,8 +113,10 @@ export const keep = mutation({
     settle: v.optional(v.union(v.literal("reality"), v.literal("world"))),
   },
   handler: async (ctx, { visitor, world, settle }) => {
+    // #region merge
     const { shop, run, asOf } = await copyOf(ctx, visitor, world);
     const merged = await worlds.merge(ctx, world, { settle: () => settle });
+    // #endregion
     if (!merged.ok)
       return { ok: false as const, clashes: merged.clashes.length, about: about(merged.clashes) };
     const came = (await all(ctx, "shopOrders", shop._id)).filter(({ _creationTime }) => _creationTime > asOf);

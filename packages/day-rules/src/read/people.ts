@@ -5,7 +5,7 @@ import { flat } from "./text.ts";
 
 /** People who go by what they are to you. Some of them you call that to their face: "Hi Mum". */
 const CALLED = /^(?:mum|mom|mummy|mommy|dad|daddy|grandma|granny|gran|nan|nana|grandpa|grandad|granddad|amma|appa|papa|nani|dadi)$/;
-const FAMILY = /^(?:mother|father|wife|husband|partner|girlfriend|boyfriend|fiance|fiancee|brother|sister|aunt|uncle|cousin|nanny|babysitter|sitter|childminder|flatmate|roommate|housemate|friend|mate|neighbour|neighbor)$/;
+const FAMILY = /^(?:mother|father|wife|husband|partner|girlfriend|boyfriend|fiance|fiancee|brother|sister|aunt|uncle|cousin|nanny|babysitter|sitter|childminder|flatmate|roommate|housemate|friend|mate|neighbour|neighbor|ex|stepmum|stepmom|stepdad|godmother|godfather|(?:mother|father|brother|sister|son|daughter)-in-law)$/;
 const CHILD = /^(?:kids?|children|child|son|daughter|baby|toddler|twins|little one|boys?|girls?|grandkids|grandchildren|grandson|granddaughter|niece|nephew)$/;
 /** One of them is "your son", more of them are "the kids". */
 const ONE_CHILD = /^(?:kid|son|daughter|boy|girl|grandson|granddaughter|niece|nephew)$/;
@@ -40,6 +40,11 @@ const OWNER = new RegExp(`(?<!at )\\b(${NAME})'s?\\s+(?!evening|meeting|play)`, 
 /** What they are to you, with a name after it. */
 const RELATIVE = /\b(?:(?:my|our) )?(son|daughter|niece|nephew|baby|toddler|aunt|auntie|uncle|cousin|sister|brother|friend|mate|husband|wife|partner|girlfriend|boyfriend|neighbour|neighbor) (?=(\p{Lu}[\p{L}'-]+))/gu;
 const BRACKETS = new RegExp(`\\((${NAME})\\)`, "g");
+
+/** In "Will can help" it is a name. */
+const NAMES_TOO = /^(?:Will|May|Rose|Summer|Autumn|June|April|August|Paris|Sydney|London)$/;
+/** What can be free, or come, and is nobody. */
+const NOBODYS = /^(?:parking|entry|admission|wifi|slot|seat|table|space|calendar|diary|schedule|court|pitch|engineer|technician|courier|driver|gardener|builder|handyman|surveyor|cancel|skip|undo|stop|postpone|headache|rain|storm|maybe|perhaps|probably|possibly|too|also|please|though|both|either|anyone|everyone|which|what|who|why|how|else|help|idk|dunno|god|weather|car|bike|traffic|hers|ours|yours|theirs)$/;
 
 /** Collects the people of a day. Whoever is in it already is found again, also as "my dad". */
 export class People {
@@ -80,6 +85,28 @@ export class People {
     return isName ? this.#add(upper(word), given.child ? "child" : "adult", given.side ?? "home") : null;
   }
 
+  /**
+   * Somebody who can take things over, so a grown-up. "My husband Tom" is Tom, and somebody without a name is your neighbour.
+   * Sure: only who we know, or who goes by what they are to you. In "deep work until 12" nobody works.
+   */
+  helper(said: string, { sure = false } = {}): Person | null {
+    const words = /^(?:(?:my|our|the|a) )?(?:(?:old|best|good|next[ -]door|older|big|little|younger|other) )*(?<what>[\p{L}'-]+)(?: (?<name>[\p{L}'-]+))?$/iu.exec(said.replace(/ in law\b/i, "-in-law"))?.groups;
+    if (!words) return null;
+    const what = flat(words.what!), name = words.name, side = COLLEAGUE.test(what) ? "work" : "home";
+    const isCalled = CALLED.test(what), isRelation = isCalled || FAMILY.test(what) || COLLEAGUE.test(what) || CHILD.test(what) || what === "family";
+    const grownUp = (person: Person | undefined) => (person?.role === "adult" ? person : null);
+    const known = (...names: string[]) => this.all.find((p) => names.includes(p.name.toLowerCase()));
+    if (name !== undefined && (!isRelation || !(this.#lowerCase || /^\p{Lu}/u.test(name)))) return null;
+    if (isRelation && known(`your ${what}`, `the ${what}`, what)) return grownUp(known(`your ${what}`, `the ${what}`, what));
+    const own = name ?? (isRelation ? null : words.what!);
+    if (own !== null) {
+      const low = flat(own);
+      if (known(low)) return grownUp(known(low));
+      if ((sure && !isRelation) || low.length < 2 || NOBODYS.test(low) || KIND_WORDS.has(low) || CHILD.test(low) || BUSINESS.test(low) || (NO_NAME.has(low) && !NAMES_TOO.test(own))) return null;
+      return this.#add(upper(own), "adult", side);
+    }
+    return this.#add(isCalled ? upper(what) : /sitter|nanny|childminder/.test(what) ? `The ${what}` : `Your ${what}`, "adult", side);
+  }
   /** A business you have an appointment with, so there is somebody to write to. */
   desk(name: string, side: Person["side"]): Person {
     return this.all.find((p) => p.name === name) ?? this.#add(name, "desk", side);

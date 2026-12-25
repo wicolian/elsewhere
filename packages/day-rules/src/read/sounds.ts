@@ -11,7 +11,7 @@ export const ILL = any(
 );
 /** Hurt is a bit less than ill: some people hobble on. */
 export const HURT = any(
-  "injured|(?:sprained|twisted|broke|broken|pulled|hurt|fractured|tore|done|put) (?:my|his|her) (?:\\w+ )?(?:arm|leg|foot|ankle|wrist|knee|back|neck|hip|shoulder|toe|finger|hand|ribs?|hamstring)",
+  "injured|(?:sprained|twisted|broke|broken|pulled|hurt|fractured|tore|strained|cracked|burned|burnt|cut|slipped|threw|thrown|done|put) (?:my|his|her) (?:\\w+ )?(?:arm|leg|foot|ankle|wrist|knee|back|neck|hip|shoulder|toe|finger|hand|ribs?|hamstring)",
   "(?:knee|back|neck|hip|shoulder|ankle)(?:'s| is| has)? (?:gone|gave out|given out|gave way|playing up|killing me|out again)",
 );
 const SCHOOL_WORD = "\\b(?:school|nursery|daycare|kindergarten|preschool|childminder)\\b";
@@ -50,6 +50,8 @@ export const CANT = any(
 export const HELD = any("stuck (?!in (?:traffic|a jam))|held up|trapped|kept (?:in|at)|locked out");
 /** "Jo is busy until 8", but not "I work until 5" or "working until 5": that is a thing in your day. */
 export const NOT_FREE = /^(?!\s*(?:and |but |so )?(?:i|i'm|i've|we|busy|work|working|teaching|out|away)\b).*\b(?:busy|asleep|teaching|working|works|at work|(?:has|have) to work|away|out|can't|cannot|won't|not|isn't)\b.*\b(?:until|till|til)\b/;
+/** "Jo is away" */
+export const NOT_THERE = /^\s*(?:(?:and|but|so) )?(?!(?:i|i'm|we|it|it's|he|she)\b).*(?:'s| is| are) (?:\w+ )?(?:away|out of town|abroad|travell?ing|busy|unavailable|on holiday|on a trip|overseas|not (?:around|free|available|here|there))\b|\b(?:isn't|aren't|won't be) (?:around|free|available|here|there)\b/;
 /** "The keys won't be ready until 3", "it won't be done til tomorrow". */
 export const NOT_READY = /\b(?:won't|not|isn't|can't) (?:be )?(?:ready|available|done|finished|fixed|open|here|back|arriv\w*|deliver\w*)\b/;
 export const ANOTHER_DAY = /\b(?:tomorrow|next week|next month|days?|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/;

@@ -6,9 +6,10 @@
  *   With a "?" in front, asking is as good.
  * wrong: words of what the trouble does, as `troubleOf` in score.ts puts it. "a | b": one of the two. "?" in front: may be left out.
  * clashes: they told us so themselves. The engineer comes while they present.
+ * helps: who could take something over, and when: "Tom", "Jo 14:00-24:00", "Mum never".
  * asks: a word of everything that has to be asked about, because nobody can know it.
  */
-export type Typed = { who: string; text: string; now?: string; stops: string[]; wrong?: string[]; asks?: string[]; clashes?: boolean };
+export type Typed = { who: string; text: string; now?: string; stops: string[]; wrong?: string[]; asks?: string[]; clashes?: boolean; /** What the day was before, when this is said later. */ before?: string; helps?: string[] };
 
 export const DAYS: readonly Typed[] = [
   // Parents
@@ -27,7 +28,7 @@ export const DAYS: readonly Typed[] = [
   { who: "new parent", text: "baby nap at 10, health visitor at 11.30, buggy walk with Tom 2ish, bath 6.30 bed at 7. baby wont stop crying and ive had no sleep",
     stops: ["10:00 nap", "11:30 health visitor", "14:00 walk with Tom", "18:30 bath", "19:00 bed"], asks: ["crying"] },
   { who: "parent with calls", text: "Leo's got a fever so he's off school, I've got a client call at 10, another at 11:30, and Dad can come from 1 to 4",
-    stops: ["10:00 client call", "11:30 call", "?13:00-16:00 Dad"], wrong: ["new look after leo"] },
+    stops: ["10:00 client call", "11:30 call"], helps: ["Dad 13:00-16:00"], wrong: ["new look after leo"] },
   { who: "parent with a dog", text: "take the dog to the vet at 9:15, pick up prescriptions, meet Sarah for coffee at 11, collect Ava from nursery by 1. car has a flat tyre",
     stops: ["9:15 dog vet", "11:00 Sarah coffee", "-13:00 collect Ava nursery"], wrong: ["rides slower"], asks: ["prescriptions"] },
   // Students
@@ -119,7 +120,7 @@ export const DAYS: readonly Typed[] = [
     stops: ["10:00 passport office", "12:00 bank", "15:00 meeting with CA", "18:00 temple with amma"], wrong: ["rides slower"] },
   // Talking, not typing
   { who: "voice note", text: "ok so um today is a bit mad, basically I've got a standup at nine fifteen and then like straight after that I'm interviewing a candidate, that's at ten, then lunch with Priya at one ish, and oh yeah I need to pick up Leo at three fifteen because Tom can't do it, and then there's dinner at my mum's at seven",
-    stops: ["9:15 standup", "10:00 interview candidate", "13:00 lunch with Priya", "15:15 pick up Leo", "19:00 dinner mum"], wrong: ["?Tom"] },
+    stops: ["9:15 standup", "10:00 interview candidate", "13:00 lunch with Priya", "15:15 pick up Leo", "19:00 dinner mum"], wrong: ["?Tom"], helps: ["Tom never"] },
   { who: "voice note about the gas man", text: "right so I've got the gas engineer coming sometime between 8 and 12 which is annoying, need to be at work for 1, finish at 9, and somewhere in there I have to ring the council. The gas man just texted he's coming at 2",
     stops: ["8:00-12:00 gas engineer", "13:00 work"], wrong: ["gas engineer to 14:00"], asks: ["council"] },
   { who: "one long sentence", text: "I'm meeting Jo at the station at 11 and then we're going for brunch and then at 3 I've got therapy and after that I'm cooking dinner for 6 people at 7",
@@ -219,4 +220,59 @@ export const MORE: readonly Typed[] = [
   { who: "night shift ahead", text: "optician 3, dinner 6, night shift 10 to 6", stops: ["15:00 optician", "18:00 dinner", "22:00-30:00 night shift"] },
   { who: "kids without a verb", text: "Kids from school 3.30, swimming 4.30", stops: ["15:30 kids from school", "16:30 swimming"] },
   { who: "bare school run", text: "Drop off 8.30, client call 10, pick up 3", stops: ["8:30 drop off", "10:00 client call", "15:00 pick up"] },
+];
+
+/** Who could help: said along with the day, or later on, when the page asks for it. */
+export const HELP: readonly Typed[] = [
+  { who: "ill, with a husband", text: "standup at 9, pick up Leo at 3, client call at 4. I have a fever. My husband Tom can help", stops: ["9:00 standup", "15:00 pick up Leo", "16:00 client call"], wrong: ["you home"], helps: ["Tom"] },
+  { who: "mum all day", text: "nursery run 8.30, clinic 11, pick up Zara 3. I threw up all night. My mum is around all day.", stops: ["8:30 nursery run", "11:00 clinic", "15:00 pick up Zara"], wrong: ["you home"], helps: ["Mum"] },
+  { who: "free after two", text: "swimming with Ada at 11, pick up Ben 3.15. car won't start. Tom is free after 2", stops: ["11:00 swimming with Ada", "15:15 pick up Ben"], wrong: ["rides slower"], helps: ["Tom 14:00-24:00"] },
+  { who: "a sister who drives", text: "airport 2pm, dinner 8. my car broke down. my sister Ana can drive", stops: ["14:00 airport", "20:00 dinner"], wrong: ["rides slower"], helps: ["Ana"] },
+  { who: "ask Jo", text: "pick up Mia 3, meeting till 4 from 2. ask Jo", stops: ["15:00 pick up Mia", "14:00-16:00 meeting"], helps: ["Jo"], clashes: true },
+  { who: "a neighbour without a name", text: "8.45 school run, 10 dentist. My back is gone. my neighbour could do it", stops: ["8:45 school run", "10:00 dentist"], wrong: ["you home"], helps: ["Your neighbour"] },
+  { who: "husband is home", text: "gym 7, kids to school 8.30, work 9-5. I have a migraine and my husband Tom is home", stops: ["7:00 gym", "8:30 kids to school", "9:00-17:00 work"], wrong: ["you home"], helps: ["Tom"], now: "6:00" },
+  // In brackets, and the stop stays
+  { who: "in brackets", text: "8am drop off Mia (Jo can do it if needed), 9 standup", stops: ["8:00 drop off Mia", "9:00 standup"], helps: ["Jo"], now: "7:00" },
+  { who: "brackets with a time", text: "pick up Leo 3 (my mum could too, she's free from 1), call 4", stops: ["15:00 pick up Leo", "16:00 call"], helps: ["Mum 13:00-24:00"] },
+  { who: "brackets of no use", text: "8am drop off Mia (she hates it), 9 standup (30 min), dentist 11 (Leo), lunch 1 (nice place, booked by Jo), party 7 (bring wine!)", now: "7:00",
+    stops: ["8:00 drop off Mia", "9:00-9:30 standup", "11:00 dentist with Leo", "13:00 lunch", "19:00 party"] },
+  { who: "brackets with bad news", text: "gym 9 (cancelled), lunch with Bo 1 (moved to 2), call 4 (online)", stops: ["9:00 gym", "13:00 lunch with Bo", "16:00 call"], wrong: ["gym off", "lunch with Bo to 14:00"] },
+  // When
+  { who: "until four", text: "pick up Leo 5, gym 6. I'm ill. Dad can help until 4", stops: ["17:00 pick up Leo", "18:00 gym"], wrong: ["you home"], helps: ["Dad 8:00-16:00"] },
+  { who: "between", text: "vet 2, pick up Kai 3.30. bike got stolen. My friend Lou is free between 1 and 3", stops: ["14:00 vet", "15:30 pick up Kai"], wrong: ["rides slower"], helps: ["Lou 13:00-15:00"] },
+  { who: "not before noon", text: "pick up Leo 12.30, physio 10. I feel awful. Kim can take over but not before noon", stops: ["12:30 pick up Leo", "10:00 physio"], wrong: ["you home"], helps: ["Kim 12:00-24:00"] },
+  { who: "two of them, each with a time", text: "school run 8.30, pick up 3. fever. Tom is free after 2 and Jo until 12", stops: ["8:30 school run", "15:00 pick up"], wrong: ["you home"], helps: ["Tom 14:00-24:00", "Jo 8:00-12:00"] },
+  { who: "in the morning", text: "drop off Ida 9, dentist 4. Sprained my ankle. Grandma can help in the morning", stops: ["9:00 drop off Ida", "16:00 dentist"], wrong: ["you home"], helps: ["Grandma 8:00-12:00"] },
+  { who: "home by six", text: "football practice with Leo 6.30, dinner 8. I'm sick. my wife gets home by 6", stops: ["18:30 football practice with Leo", "20:00 dinner"], wrong: ["you home"], helps: ["Your wife 18:00-24:00"] },
+  { who: "a colleague", text: "standup 9, demo to the client 2. lost my voice. my colleague Raj can cover the demo", stops: ["9:00 standup", "14:00 demo to the client"], wrong: ["you home"], helps: ["Raj"] },
+  // The opposite
+  { who: "can't help", text: "pick up Leo at 3. I have a fever. Tom can't help, Jo is away", stops: ["15:00 pick up Leo"], wrong: ["you home"], helps: ["Tom never", "Jo never"] },
+  { who: "away till Thursday", text: "pick up Leo at 3, call 4. My husband is away until Thursday. My mum can come over though", stops: ["15:00 pick up Leo", "16:00 call"], helps: ["Your husband never", "Mum"] },
+  { who: "busy and then free", text: "pick up Leo at 3. I'm ill. Jo is busy until 2 but then she can help", stops: ["15:00 pick up Leo"], wrong: ["you home"], helps: ["Jo 14:00-24:00"] },
+  // Not somebody who helps
+  { who: "a lift by dad stays a stop", text: "9 standup, Dad can pick up Leo at 3, lunch is free, parking is free after 6", stops: ["9:00 standup", "15:00 pick up Leo"], asks: [] },
+  // Later, when the day exists and the page asks "Who could help?"
+  { who: "bare name", before: "school run 8.30, pick up Leo at 3. I have a fever", text: "Tom", stops: [], helps: ["Tom"] },
+  { who: "bare small name", before: "pick up Leo at 3. I have a fever", text: "tom", stops: [], helps: ["Tom"] },
+  { who: "bare sister", before: "pick up Leo at 3. I have a fever", text: "my sister Ana", stops: [], helps: ["Ana"] },
+  { who: "a name and a maybe", before: "pick up Leo at 3. I have a fever", text: "my sister Ana, maybe", stops: [], helps: ["Ana"] },
+  { who: "either of them", before: "pick up Leo at 3. I have a fever", text: "Tom or Jo", stops: [], helps: ["Tom", "Jo"] },
+  { who: "three with commas", before: "pick up Leo at 3. I have a fever", text: "Tom, my mum, maybe the neighbour", stops: [], helps: ["Tom", "Mum", "Your neighbour"] },
+  { who: "bare name with a time", before: "pick up Leo at 3. I have a fever", text: "Tom after 2", stops: [], helps: ["Tom 14:00-24:00"] },
+  { who: "nobody", before: "pick up Leo at 3. I have a fever", text: "nobody", stops: [] },
+  { who: "nobody, in a sentence", before: "pick up Leo at 3. I have a fever", text: "there is no one, sorry", stops: [] },
+  { who: "somebody we know", before: "pick up Leo at 3, dinner with Tom 7. I have a fever", text: "Tom can do it, he's free from 1", stops: [], helps: ["Tom 13:00-24:00"] },
+  { who: "she changed her mind", before: "pick up Leo at 3. I have a fever. Jo is away", text: "Jo can help after all", stops: [], helps: ["Jo"] },
+  { who: "a new time", before: "pick up Leo at 3. I have a fever. Tom is free after 2", text: "Tom is only free after 4", stops: [], helps: ["Tom 16:00-24:00"] },
+  { who: "a sentence later", before: "pick up Leo at 3. car won't start", text: "my flatmate can lend a hand", stops: [], helps: ["Your flatmate"] },
+  { who: "a name in a day that works", before: "pick up Leo at 3", text: "Tom", stops: [], asks: ["Tom"] },
+  { who: "one sentence about her, two verbs", text: "standup 9, pick up Leo 3, dinner 7. fever. my sister in law lives nearby and could pick him up",
+    stops: ["9:00 standup", "15:00 pick up Leo", "19:00 dinner"], wrong: ["you home until 24:00"], helps: ["Your sister-in-law"] },
+  { who: "a neighbour with a car until noon", text: "Drop off Mia 8.30, meeting 10, pickup 3.15. Car's dead. Our neighbour Pat has a car and is around until noon",
+    stops: ["8:30 drop off Mia", "10:00 meeting", "15:15 pickup"], wrong: ["rides slower"], helps: ["Pat 8:00-12:00"] },
+  { who: "one can, one can't", text: "10 dentist, 3 pick up Leo. I'm sick. Tom can help but Jo can't", stops: ["10:00 dentist", "15:00 pick up Leo"], wrong: ["you home until 24:00"], helps: ["Tom", "Jo never"] },
+  { who: "works until five", text: "dentist 10, deep work until 12, pick up Leo 3. I'm sick. Tom works until 5, my wife is working from home",
+    stops: ["10:00 dentist", "-12:00 deep work", "15:00 pick up Leo"], wrong: ["you home until 24:00"], helps: ["Tom 17:00-24:00", "Your wife"] },
+  { who: "nobody to help", text: "dentist 10, call 2. I need someone to help with Leo. Can Tom help?", stops: ["10:00 dentist", "14:00 call"], helps: ["Tom"] },
+  { who: "mum is a visitor", text: "standup 9, Mum is here at 2, dinner 7", stops: ["9:00 standup", "14:00 mum visit", "19:00 dinner"] },
 ];

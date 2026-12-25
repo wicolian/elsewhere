@@ -8,7 +8,7 @@ import { agree, clock, nameThing, toYou, upper } from "../words.ts";
 import { settle } from "./halves.ts";
 import type { People } from "./people.ts";
 import {
-  ANOTHER_DAY, CALLED_IN, CANT, FETCH_NOW, HELD, HURT, ILL, IN_REPAIR, IS_OVER, isStranded, LATE, MISSED, MOVED, NOT_FREE, NOT_READY, NOT_STARTED, OFF_SCHOOL, ON_THE_WAY, OVER, OVERSLEPT, RIDE, RIDE_TROUBLE, SCHOOL, SOONER_LATER, STAY_ON, STOPPED, WEATHER,
+  ANOTHER_DAY, CALLED_IN, CANT, FETCH_NOW, HELD, HURT, ILL, IN_REPAIR, IS_OVER, isStranded, LATE, MISSED, MOVED, NOT_FREE, NOT_READY, NOT_STARTED, NOT_THERE, OFF_SCHOOL, ON_THE_WAY, OVER, OVERSLEPT, RIDE, RIDE_TROUBLE, SCHOOL, SOONER_LATER, STAY_ON, STOPPED, WEATHER,
 } from "./sounds.ts";
 import { lengthsIn, timesIn } from "./times.ts";
 import type { Time } from "./times.ts";
@@ -109,7 +109,7 @@ class Reader {
     if (IN_REPAIR.test(low)) return this.#notReady();
     if (isStranded(low) || (RIDE.test(low) && RIDE_TROUBLE.test(low) && !/\bflight\b/.test(low))) return this.#slower();
     if (SITTER.test(low) && (CANT.test(low) || STOPPED.test(low))) return this.#noSitter();
-    if (CANT.test(low) && this.#away()) return true;
+    if ((CANT.test(low) || NOT_THERE.test(low)) && this.#away()) return true;
     if (STOPPED.test(low)) return this.#stop();
     if (WEATHER.test(low)) return this.#slower();
     if (LATE.test(low)) return this.#late();

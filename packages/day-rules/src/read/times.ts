@@ -42,7 +42,7 @@ const NOT_A_TIME = new RegExp(`^(?:\\s?(?:${[
 ].join("|")})\\b(?!')|\\s?%|-(?:year|hour|minute|day|month)|:\\d|[.]\\d)`);
 const A_FEW = /^\s(?:\w+\s)?(?:meetings|calls|things|classes|lessons|lectures|errands|appointments|interviews|parties|shifts|reviews|deliveries|jobs|clients|stops|loads)\b/;
 /** What a time is said before: "at the clinic at 3 with Leo". */
-const CLOSES = /^\s*(?:$|[,;.!?)\n/]|(?:and|then|but|so|with|w\/|in|at|on|near|before|after|over|until|till|today|tonight|tomorrow|this|because|which|that)\b)/;
+const CLOSES = /^\s*(?:$|[,;.!?()\n/]|(?:and|then|but|so|with|w\/|in|at|on|near|before|after|over|until|till|today|tonight|tomorrow|this|because|which|that)\b)/;
 const JOINED = /^\s*(?:-|to|until|till|til|through)\s*$/;
 const THEN_A_TIME = new RegExp(`^\\s*(?:-|to|until|till|til|through)\\s*(?:\\d|(?:${HOUR_WORD}|noon|midnight)\\b)`);
 
@@ -95,6 +95,10 @@ function join(text: string, found: Found[]): Time[] {
     const between = two && text.slice(one.to, two.from);
     if (two && (JOINED.test(between!) || (one.lead === "between" && /^\s*and\s*$/.test(between!)))) {
       times.push({ from: one.leadFrom, to: two.to, role: "at", start: one.clock, end: two.clock });
+      i++;
+    } else if (two?.lead === "from" && roleOf(one.lead) === "until" && !text.slice(one.to, two.leadFrom).trim()) {
+      // "Till 4 from 2"
+      times.push({ from: one.leadFrom, to: two.to, role: "at", start: two.clock, end: one.clock });
       i++;
     } else times.push({ from: one.leadFrom, to: one.to, role: roleOf(one.lead), start: one.clock, end: null });
   }

@@ -72,13 +72,15 @@ const SOMEBODY_DOES = new RegExp(`^(?<who>(?:my |our |the )?[a-zà-ÿ][a-zà-ÿ'
 /** "Ella has a birthday party" is Ella's birthday party. */
 const HAS = /^(?<who>(?:my |our |the )?[\p{L}-]+)(?: has| have|'s| has got|'s got) (?:got )?(?:a |an |the |his |her |their )(?<what>\S.*)$/iu;
 /** "Mum is coming for dinner" is dinner with Mum, at home. */
-const COMING = /^(?<who>(?:my |our )?[\p{L}'-]+)(?: is|'s| are|'re| can)? (?:coming|comes|come|visiting|joining)(?: over| round)?(?: for (?<what>.+))?$/iu;
+const COMING = /^(?<who>(?:my |our )?[\p{L}'-]+)(?: is|'s| are|'re| can)? (?:coming|comes|come|visiting|joining|here)(?: over| round)?(?: for (?<what>.+))?$/iu;
 /** "The plumber comes at 2", "photographer arrives 10.30", "Engineer can only come 1-3": a visit goes by the name of who comes. */
 const ARRIVES = /^(?<who>(?:(?!\b(?:i|we|you|they|he|she|it)\b)[\p{L}'-]+ ){0,3}?[\p{L}'-]+?)(?:'s| is| are| can| should| will)?(?: only| probably)? (?:be here|here|coming|comes|come|arrives?|arriving|turns up|due|visits)(?: over| round| here)?$/iu;
 const TO_PLACE = /^(?<who>.+?) to (?:the )?(?<place>school|nursery|daycare|kindergarten|preschool|swimming|football|ballet|dance|training|practice)\b/i;
 /** "Noah judo" is Noah's judo. */
 const OWN_THING = /^(?<who>\p{L}+) (?<what>ballet|swimming|football|soccer|gymnastics|judo|karate|dance|piano|violin|guitar|homework|nap|bath|bedtime|dentist|doctor|haircut|party|birthday|training|practice)\b/iu;
 
+/** "Dentist (Leo)" is with Leo. "Physio (knee)" is only the physio. */
+const IN_BRACKETS = /\s*\(([\p{L}'-]+)\)/gu;
 /** The rest of the sentence says something about the thing: "gas engineer, which is annoying", "meeting with Raj that I can't miss". */
 const ASIDE = /\s*[,(]?\s*\b(?:which|that|who|whom|because|since|if|when|while|although|though|unless|except)\b.*$/i;
 
@@ -112,7 +114,7 @@ export type Named = { title: string; doer: Person };
 export const titleOf = (said: string, people: People): Named | null => named(said, people) ?? (ASIDE.test(said) ? named(said.replace(ASIDE, ""), people) : null);
 
 function named(said: string, people: People): Named | null {
-  let rest = said.replace(/\((?:me|for me)\)/gi, " ").replace(/\s+/g, " ").trim();
+  let rest = said.replace(/\((?:me|for me)\)/gi, " ").replace(IN_BRACKETS, (_, one: string) => (people.find(one) ? ` with ${one}` : " ")).replace(/\s+/g, " ").trim();
   const strip = () => {
     for (let was = ""; was !== rest; ) {
       was = rest;

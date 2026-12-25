@@ -23,24 +23,19 @@ export const work = internalAction({
       if (!model) throw new Error("There is no model to ask");
       end.spent = SPEND_PER_JOB; // until we know better
       let isOver = false;
+      const noted = async (tool: string, args: object, doing: Promise<string>) => {
+        const says = await doing.catch(refusalOf); // the shop said no, and the agent hears why
+        isOver = !(await ctx.runMutation(internal.shop.crew.did, { world, call: { tool, args, says } }));
+        return says;
+      };
       // #region agent
-      // Every call goes to the shop's own mutation. It lands in the copy, because this action runs in it.
+      // Every call goes to the shop's own mutation, and lands in the copy.
       const tools = Object.entries(TOOLS).map(([id, { says, args, run }]) =>
         createTool({
           id,
           description: says,
           inputSchema: args,
-          execute: async (given) => {
-            const told = args.parse(given);
-            try {
-              const says = await ctx.runMutation(run, { ...told, visitor });
-              const call = { tool: id, args: told, says };
-              isOver = !(await ctx.runMutation(internal.shop.crew.did, { world, call }));
-              return says;
-            } catch (error) {
-              return refusalOf(error); // the shop said no, and the agent hears why
-            }
-          },
+          execute: (given) => noted(id, given, ctx.runMutation(run, { ...args.parse(given), visitor })),
         }),
       );
       const agent = new Agent({

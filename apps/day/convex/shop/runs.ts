@@ -51,7 +51,7 @@ export const start = mutation({
   },
 });
 
-/** A copy of the whole app for one agent, which only opens for the owner of this shop. */
+/** A copy of the whole app. It only opens for the owner of this shop. */
 const openCopy = (ctx: MutationCtx, shop: Doc<"shops">, name: string) =>
   worlds.open(ctx, { name, meta: { shop: shop._id }, ttl: SHOP_LIFE_MS });
 

@@ -10,7 +10,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, internalQuery as rawQuery } from "./_generated/server";
 import { tellDay, tellOthers } from "./brief";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
-import { agentsOf, isOpen } from "./desk";
+import { agentsOf, contactsIn, isOpen, toPlan } from "./desk";
 import { internalQuery, worlds } from "./elsewhere";
 import { ASK_LIFE_MS, atMost, LEVERS_PER_STEP, limiter, RULES_MS, SPEND_PER_RUN, STEP_MS } from "./limits";
 import { load, shapeOf } from "./rows";
@@ -40,10 +40,15 @@ export const dayIn = internalQuery({
 export const openCopy = (ctx: MutationCtx, day: Id<"days">, index: number) =>
   worlds.open(ctx, { name: TEMPERS[index]!.name, meta: { day }, ttl: 2 * ASK_LIFE_MS });
 
+type No = { who: string; titles: string[] };
+/** Who said no to what before. A model is not told, only that it has to ask somebody else. */
+const noes = async (ctx: QueryCtx, day: Id<"days">): Promise<No[]> =>
+  (await contactsIn(ctx, (await ctx.db.get("days", day))!)).map(({ key, contact }) => ({ who: key, titles: contact.saidNo }));
+
 type Pulled = { told: { says: string; done: boolean }[]; outcome: Doc<"agents">["outcome"]; doing: string };
 /** Levers pulled by an agent in its own copy. The copy and the day come from its row, never from what it says. */
-export async function pullFor(ctx: MutationCtx, agent: Doc<"agents">, pulls: Pull[], strict: boolean): Promise<Pulled> {
-  const { told, outcome }: Omit<Pulled, "doing"> = await ctx.runMutation(internal.levers.byCrew, { world: agent.world, day: agent.day, pulls, strict });
+export async function pullFor(ctx: MutationCtx, agent: Doc<"agents">, pulls: Pull[], strict: boolean, not: No[] = []): Promise<Pulled> {
+  const { told, outcome }: Omit<Pulled, "doing"> = await ctx.runMutation(internal.levers.byCrew, { world: agent.world, day: agent.day, pulls, strict, not });
   return { told, outcome: outcome ?? agent.outcome, doing: told.findLast(({ done }) => done)?.says ?? agent.doing };
 }
 
@@ -57,7 +62,7 @@ export const step = internalMutation({
     let { todo, plans } = agent;
     if (!todo) {
       const day: Day = await ctx.runQuery(internal.crew.dayIn, { world: agent.world, day: agent.day });
-      todo = problems(day).length ? (plan(day, temperOf(agent).key).pulls as Pull[]) : [];
+      todo = problems(day).length ? (plan(await toPlan(ctx, (await ctx.db.get("days", agent.day))!, day), temperOf(agent).key).pulls as Pull[]) : [];
       plans++;
     }
     if (!todo.length) return void (await finish(ctx, agent));
@@ -65,6 +70,8 @@ export const step = internalMutation({
     const refused = told.some(({ done }) => !done);
     const rest = todo.slice(LEVERS_PER_STEP);
     const now = { ...agent, outcome, doing };
+    // What a model did before may not fit any more. Then the rules go on from here, as they do for a live one.
+    if (agent.mode === "replay" && (refused || (!rest.length && outcome?.problems.length))) return void (await handToRules(ctx, now));
     if (refused ? plans >= PLANS : !rest.length) return void (await finish(ctx, now));
     // After a refusal the day has moved on under the plan. Look again and make a new one from here.
     await ctx.db.patch("agents", agent._id, { outcome, doing, plans, todo: refused ? null : rest });
@@ -96,7 +103,7 @@ export const tryLevers = internalMutation({
   handler: async (ctx, { pulls, ...given }) => {
     const agent = await atWork(ctx, given);
     if (!agent) return { says: pulls.map(() => "Nobody is waiting for this plan any more. Stop."), works: true };
-    const { told, outcome, doing } = await pullFor(ctx, agent, pulls, false);
+    const { told, outcome, doing } = await pullFor(ctx, agent, pulls, false, await noes(ctx, agent.day));
     await ctx.db.patch("agents", agent._id, { outcome, doing });
     const left = outcome?.problems ?? [];
     const works = outcome !== null && left.length === 0;
@@ -166,7 +173,7 @@ export async function handToRules(ctx: MutationCtx, agent: Doc<"agents">) {
   const taken = { agent: agent._id, lease: newToken() };
   const { outcome, doing, plans } = agent;
   await ctx.db.patch("agents", agent._id, {
-    outcome, doing, plans, lease: taken.lease, mode: "rules", fixedByRules: agent.fixedByRules || agent.mode === "ai", state: "working", todo: null,
+    outcome, doing, plans, lease: taken.lease, mode: "rules", fixedByRules: agent.fixedByRules || agent.mode !== "rules", state: "working", todo: null,
   });
   await ctx.scheduler.runAfter(0, internal.crew.step, taken);
 }
@@ -207,7 +214,7 @@ export const ready = internalMutation({
     const taken = new Set<string>();
     const twins = agents.filter(({ outcome }) => outcome && (taken.has(outcome.shape) || !taken.add(outcome.shape)));
     // One `Day` for all of them: the rules make their eight plans once for each day they are handed.
-    const real = twins.length ? await load(ctx, (await ctx.db.get("days", ask.day))!) : null;
+    const row = twins.length ? await ctx.db.get("days", ask.day) : null, real = row && (await toPlan(ctx, row, await load(ctx, row)));
     let different = false, thinking = false;
     for (const twin of twins) {
       if (twin.again === 0 && twin.mode === "ai" && (await limiter.limit(ctx, "modelSpend", { count: SPEND_PER_RUN })).ok) {
@@ -252,7 +259,7 @@ async function startOver(ctx: MutationCtx, agent: Doc<"agents">, how: Pick<Doc<"
   const lease = newToken();
   await ctx.db.patch("agents", agent._id, {
     ...how, lease, world: await openCopy(ctx, agent.day, agent.index), state: "working", again: agent.again + 1, outcome: null,
-    fixedByRules: agent.fixedByRules || (agent.mode === "ai" && how.mode === "rules"), doing: "Another plan is the same, so making a different one",
+    fixedByRules: agent.fixedByRules || (agent.mode !== "rules" && how.mode === "rules"), doing: "Another plan is the same, so making a different one",
   });
   return lease;
 }

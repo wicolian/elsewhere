@@ -6,16 +6,16 @@ import type { MutationCtx } from "convex-elsewhere";
 import { v } from "convex/values";
 import { enter, key, newToken, refuse } from "./access";
 import { internal } from "./_generated/api";
-import type { DataModel, Id } from "./_generated/dataModel";
+import type { DataModel, Doc } from "./_generated/dataModel";
 import { internalMutation, mutation } from "./elsewhere";
-import { LETTER_CHARS } from "./limits";
+import { LETTER_CHARS } from "./sizes";
 import { rowsOf } from "./rows";
 
 export type Ctx = MutationCtx<DataModel>;
 
 /** Make the letters say what is true now. For real they go at once, in a copy they wait. */
-export async function retell(ctx: Ctx, day: Id<"days">, before: Day, after: Day) {
-  const wanted = draft(before, after);
+export async function retell(ctx: Ctx, { _id: day, midnight }: Doc<"days">, before: Day, after: Day) {
+  const wanted = draft(before, after).map((letter) => (after.minute < 0 ? { ...letter, text: dated(letter.text, midnight) } : letter));
   const said: { to: string; asks: boolean; text: string }[] = [];
   const held = ctx.world ? (await rowsOf(ctx, "letters", day)).filter(({ state }) => state === "held" || state === "unneeded") : [];
   for (const { to, asks, about, text } of wanted) {
@@ -37,6 +37,16 @@ export async function retell(ctx: Ctx, day: Id<"days">, before: Day, after: Day)
   for (const letter of held)
     if (letter.state === "held" && !wanted.some(({ to }) => to === letter.to)) await ctx.db.patch("letters", letter._id, { state: "unneeded" });
   return said;
+}
+
+const NOON_ANYWHERE = 13 * 3_600_000;
+const dateOf = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+/** The rules write as if the day had begun. The evening before, "today" is the wrong day, and no day at all is a riddle. */
+function dated(text: string, midnight: number): string {
+  // Midnight where you are is some other hour in UTC. Thirteen hours on, it is the same date in UTC as well.
+  const on = `This is about ${dateOf.format(midnight + NOON_ANYWHERE).replace(",", "")}.`;
+  const [hello, ...rest] = text.split(". ");
+  return [`${hello}. ${on}`, rest.join(". ").replace(/ today(?=[.?,])/g, " that day")].filter(Boolean).join(" ");
 }
 
 /** "The dentist" is "the dentist" in the middle of a sentence. */

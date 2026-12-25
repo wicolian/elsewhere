@@ -13,6 +13,17 @@ vi.mock("./think", async () => {
   return { work: silence, wake: silence };
 });
 
+/** No model has been recorded yet, so here is one that was. It does what works for one agent, and too little for another. */
+vi.mock("./recordings", () => ({
+  RECORDINGS: [{
+    sample: "parent", shock: "fever", model: "pretend", on: "2027-01-01",
+    pulls: {
+      home: [["goOnline", "pitch"], ["later", "dentist"], ["later", "lunch"], ["drop", "swim"], ["atHome", "dinner"]].map(([name, thing]) => ({ name, args: { thing } })),
+      big: [{ name: "drop", args: { thing: "swim" } }],
+    },
+  }],
+}));
+
 let a: App;
 beforeEach(() => { vi.useFakeTimers({ now: MORNING }); a = app(); });
 afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); });
@@ -77,6 +88,14 @@ describe("eight plans", () => {
     const { agents } = await a.plans(await a.brokenDay());
     expect(agents.map(({ problems, fixedByRules }) => [problems, fixedByRules])).toEqual(Array(8).fill([[], true]));
   });
+});
+
+test("a model's run from earlier is played again as what it is, the rules help it out, and it is only for the day it was made on", async () => {
+  const day = await a.brokenDay();
+  const by = (seen: Awaited<ReturnType<App["plans"]>>) => Object.fromEntries(seen.agents.map(({ key, mode, fixedByRules, problems }) => [key, [mode, fixedByRules, problems.length]]));
+  expect(by(await a.plans(day))).toMatchObject({ home: ["replay", false, 0], big: ["rules", true, 0], keep: ["rules", false, 0] });
+  await a.t.mutation(api.levers.later, { day, visitor: ME, thing: "dentist" });
+  expect(by(await a.plans(day))).toMatchObject({ home: ["rules", false, 0], big: ["rules", false, 0] });
 });
 
 describe("the real day moves on while plans are open", () => {

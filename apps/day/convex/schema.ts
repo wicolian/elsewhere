@@ -25,6 +25,23 @@ export const outcome = v.object({
   /** Two plans with the same shape are the same day. */
   shape: v.string(),
 });
+const thing = v.object({
+  key: v.string(), title: v.string(), place, where: v.string(), start: v.number(), end: v.number(), doer: maybe, with: v.array(v.string()),
+  weight: words(1, 2, 3), firm: v.array(words(...FIRM)), light: v.boolean(), state: words("on", "off", "later"), stuck: maybe,
+});
+/** What a reader makes of somebody's words, a model or the rules. Nothing in it is believed before `reading.ts` has looked. */
+export const found = v.object({
+  people: v.array(v.object({ key: v.string(), name: v.string(), role, side: words("home", "work"), ink: v.number() })),
+  things: v.array(thing),
+  shock: v.union(v.null(), v.object({
+    says: v.string(), add: v.array(thing),
+    blocks: v.array(v.object({ key: v.string(), who: v.string(), from: v.number(), until: v.number(), where: maybe, why: v.string() })),
+    move: v.array(v.object({ thing: v.string(), start: v.number(), end: v.number() })),
+    stuck: v.array(v.object({ thing: v.string(), why: v.string() })),
+    travel: v.union(v.number(), v.null()),
+  })),
+  unsure: v.array(v.string()),
+});
 export const pulled = v.object({ name: v.string(), args: v.record(v.string(), v.any()) });
 
 export default defineSchema({
@@ -64,12 +81,19 @@ export default defineSchema({
     day, ask: v.id("asks"), index: v.number(), world: v.string(),
     /** Changes whenever somebody else takes over this agent's job. A late answer with an old lease counts for nothing. */
     lease: v.string(),
-    mode: words("ai", "rules"), state: words("working", "done", "failed"), fixedByRules: v.boolean(),
+    /** Who does the job: a model, the rules, or a model's run from earlier. */
+    mode: words("ai", "rules", "replay"), state: words("working", "done", "failed"), fixedByRules: v.boolean(),
     doing: v.string(), todo: v.union(v.array(pulled), v.null()),
     /** How often it planned, and how often it was asked for a different day. */
     plans: v.number(), again: v.number(),
     outcome: v.union(outcome, v.null()), rank: v.union(v.number(), v.null()),
   }).index("by_day", ["day"]).index("by_ask", ["ask", "index"]).index("by_world", ["world"]),
+  /** Words on their way to becoming a day. They are deleted the moment they have been read. */
+  readings: defineTable({
+    day, what: words("day", "trouble"), text: maybe,
+    /** What could not be made out, in sentences for the person who wrote it. */
+    unsure: v.array(v.string()),
+  }).index("by_day", ["day"]),
   replies: defineTable({ day, letter: v.id("letters"), token: v.string() })
     .index("by_day", ["day"]).index("by_token", ["token"]).index("by_letter", ["letter"]),
 });

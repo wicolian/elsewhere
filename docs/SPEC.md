@@ -260,8 +260,8 @@ every world. A sample day sets it so that it is 8:41 when you arrive.
 
 | Function | Kind | What |
 |---|---|---|
-| `days.start({ visitor, sample?, midnight? })` | mutation | a fresh day. Returns its id |
-| `days.view({ day, visitor?, share? })` | query (world-aware) | the `Day` plus `now`, `midnight`, `sample`, `owner`, `shared`, `troubles` and the letters. Only the owner gets a letter's `token` |
+| `days.start({ visitor, sample?, midnight? })` | mutation | a fresh day. Returns its id. `midnight` may be up to a day ahead: the minute is then below zero, and letters say which day they mean |
+| `days.view({ day, visitor?, share? })` | query (world-aware) | the `Day` plus `now`, `midnight`, `sample`, `owner`, `shared`, `troubles`, the letters, `reading` (somebody's words are being read) and `unsure` (what could not be made out). Only the owner gets a letter's `token`, and its `reach` (`{ phone, email }` or null) when they keep somebody of that name |
 | `days.here`, `days.forget`, `days.share({ ..., on? })` | mutation | presence (returns the server's time), delete now, make or take back a link (returns it, or null) |
 | `read.day({ day, visitor, text })` | mutation | the model turns words into people and things. Without a model the rule reader does. Both go through the same checks |
 | `shocks.sample({ day, visitor, shock })`, `shocks.tell({ day, visitor, text })` | mutation | something goes wrong |
@@ -269,11 +269,12 @@ every world. A sample day sets it so that it is 8:41 when you arrive.
 | `letters.write({ day, visitor, to, text })` | mutation (world-aware) | change the words before they go |
 | `ask.start({ day, visitor })` | mutation | opens 8 decision worlds and starts 8 agents. Returns the ask id. Replaces an open one |
 | `ask.current({ day, visitor?, share? })` | query | the id of the day's latest ask, or null |
-| `ask.view({ ask, visitor?, share? })` | query | its state (`working`, `ready`, `kept`, `stopped`) and per agent: name, says, world, state, mode, what it is doing in words, measure, changes, letters, rank, fixedByRules |
+| `ask.view({ ask, visitor?, share? })` | query | its state (`working`, `ready`, `kept`, `stopped`) and per agent: name, says, world, state, mode, what it is doing in words, measure, changes, letters, rank, fixedByRules. `mode` is `ai`, `rules` or `replay` (a model's run, recorded earlier) |
 | `ask.review({ world, visitor?, share? })` | query | held letters and live clashes |
 | `ask.keep({ world, visitor, settle? })`, `ask.stop` | mutation | merge one and discard seven, or throw all away |
 | `replies.view({ token })`, `replies.answer({ token, answer, note? })` | query, mutation | the page a person gets from a letter. No sign-in. It shows that person's part of the day and nothing else |
 | `voice.token({ visitor })` | action | `{ token, seconds }` for speaking your day. Without a key it says that speaking is off |
+| `voice.on()` | query | whether speaking is set up |
 | `account.me()` | query | who is signed in, or null |
 | `account.claim({ visitor })` | mutation | right after sign-in: this browser's own days now belong to the account. Sample days stay out of it |
 | `account.days()` | query | the account's days, newest first, each with one line of what happened |
@@ -285,7 +286,15 @@ visitor token or an account. The check lives in one function, and every mutation
 A signed-in person's day is kept until they delete it.
 
 Setting `AGENT_MODEL` switches the model on: through `AGENT_BASE_URL` and `AGENT_API_KEY` when there is a base url, else through
-the Convex AI Gateway. Without it the rule planner makes all eight.
+the Convex AI Gateway. Without it, or when the day's budget is spent, a sample trouble plays a model's run that was recorded
+earlier (`convex/recordings.ts`, empty until there is a real run to record). Those levers go through the same functions, and
+their `mode` says `replay`. Everything else is made by the rule planner.
+
+A day holds 24 things and 24 people at most, so that planning it stays quick.
+
+People you keep: a phone number and an email address go to the owner's own page only, never into a plan, to a guest or to a
+model. Whoever said no to a thing is not asked for the same thing again: the rules plan around it, and a model's lever is
+refused without saying why.
 
 How a plan is made: the agent reads the day and its problems, pulls levers in its world, and is told what the checker says.
 At most 4 rounds. If a problem is left, the rule planner finishes the job inside the same world and `fixedByRules` is true.

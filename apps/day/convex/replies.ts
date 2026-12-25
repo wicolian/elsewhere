@@ -8,7 +8,8 @@ import type { QueryCtx } from "./_generated/server";
 import { tellPlans } from "./desk";
 import { internalMutation, mutation, query } from "./elsewhere";
 import type { Ctx } from "./letters";
-import { atMost, NOTE_CHARS, PEOPLE_KEPT } from "./limits";
+import { atMost } from "./limits";
+import { NOTE_CHARS, PEOPLE_KEPT } from "./sizes";
 import { rowsOf } from "./rows";
 
 const OLD_LINK = "This link is old. Ask whoever sent it for a new one.";

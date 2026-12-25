@@ -1,5 +1,6 @@
 // "Give me eight days that still work." An ask opens a copy of the day for each agent and merges the one you keep.
-import { plan, problems, TEMPERS } from "day-rules";
+import { applyShock, plan, problems, SAMPLES, TEMPERS } from "day-rules";
+import type { Day } from "day-rules";
 import { v } from "convex/values";
 import { enter, key, newToken, refuse } from "./access";
 import { internal } from "./_generated/api";
@@ -8,11 +9,12 @@ import { env, internalMutation, mutation, query } from "./_generated/server";
 import type { QueryCtx } from "./_generated/server";
 import type { Pull } from "./crew";
 import { agentIn, finish, handToRules, openCopy, temperOf } from "./crew";
-import { agentsOf, closeAsk, isOpen, openAsk, stopAsk } from "./desk";
+import { agentsOf, closeAsk, isOpen, openAsk, stopAsk, toPlan } from "./desk";
 import { worlds } from "./elsewhere";
 import { AGENTS, ASK_LIFE_MS, atMost, limiter, RULES_MS, SPEND_PER_RUN, THINK_MS } from "./limits";
 import { tellClash } from "./clashes";
-import { load } from "./rows";
+import { RECORDINGS } from "./recordings";
+import { load, shapeOf } from "./rows";
 
 const OVER = "These plans are no longer open. Ask for eight new ones.";
 
@@ -29,15 +31,17 @@ export const start = mutation({
     const before = await openAsk(ctx, day._id);
     if (before) await stopAsk(ctx, before);
 
+    const seen = await toPlan(ctx, day, now);
     const model = !!env.AGENT_MODEL && (await limiter.limit(ctx, "modelSpend", { count: AGENTS * SPEND_PER_RUN })).ok;
     const ask = await ctx.db.insert("asks", { day: day._id, state: "working", kept: null, startedAt: Date.now(), readyAt: null });
+    const recorded = model ? undefined : recordingOf(day, now);
     for (const [index, temper] of TEMPERS.slice(0, AGENTS).entries()) {
-      const lease = newToken();
+      const lease = newToken(), run = recorded?.[temper.key];
       const agent = await ctx.db.insert("agents", {
-        day: day._id, ask, index, world: await openCopy(ctx, day._id, index), lease, mode: model ? "ai" : "rules", state: "working", fixedByRules: false,
+        day: day._id, ask, index, world: await openCopy(ctx, day._id, index), lease, mode: model ? "ai" : run ? "replay" : "rules", state: "working", fixedByRules: false,
         doing: "Reading your day",
         // The rules make all eight in one go, so it is done here once and not by every agent.
-        todo: model ? null : plan(now, temper.key).pulls as Pull[], plans: 0, again: 0, outcome: null, rank: null,
+        todo: model ? null : (run ?? plan(seen, temper.key).pulls as Pull[]), plans: 0, again: 0, outcome: null, rank: null,
       });
       // Not all in the same instant: it is easier to follow, and they do not stand in each other's way.
       if (!model) await ctx.scheduler.runAfter(index * 40, internal.crew.step, { agent, lease });
@@ -48,6 +52,16 @@ export const start = mutation({
     return ask;
   },
 });
+
+/** What a model did with this very day before: a sample with one thing gone wrong, and nothing touched since. */
+function recordingOf(row: Doc<"days">, now: Day) {
+  const [shock, ...more] = row.shocks;
+  const sample = SAMPLES.find(({ key }) => key === row.sample), trouble = sample?.shocks.find(({ key }) => key === shock);
+  if (!sample || !trouble || more.length) return undefined;
+  const fresh = applyShock(sample.day, trouble);
+  const isFresh = shapeOf(now) === shapeOf(fresh) && now.travel === fresh.travel && now.blocks.length === fresh.blocks.length;
+  return isFresh ? RECORDINGS.find((one) => one.sample === sample.key && one.shock === shock)?.pulls : undefined;
+}
 
 /** The plans of a day that are open right now, for a screen that has just been opened. */
 export const current = query({

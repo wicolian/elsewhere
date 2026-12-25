@@ -6,7 +6,7 @@ import type { Doc } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
 import type { QueryCtx } from "./_generated/server";
 import { temperOf } from "./crew";
-import { NOTE_CHARS, PEOPLE_KEPT, TITLE_CHARS } from "./limits";
+import { NOTE_CHARS, PEOPLE_KEPT, TITLE_CHARS } from "./sizes";
 import { rowsOf } from "./rows";
 import { role } from "./schema";
 

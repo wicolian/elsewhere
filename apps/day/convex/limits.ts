@@ -6,21 +6,20 @@ import { refuse } from "./access";
 import type { MutationCtx } from "./_generated/server";
 
 export const AGENTS = 8;
+/** A model that has not read your words by now is not waited for. The rules read them. */
+export const READ_MS = 12_000;
+/** The most one reading may cost. Set aside before, and what is left comes back after. */
+export const SPEND_PER_READING = 0.05 * 1_000_000;
 /** A day without an account is deleted this long after the last visit. */
 export const DAY_LIFE_MS = 48 * HOUR;
 /** Plans nobody keeps are thrown away after this. Open worlds make every real change cost more. */
 export const ASK_LIFE_MS = 2 * HOUR;
 /** An agent with a model that is not done by now is finished by the rules. */
 export const THINK_MS = 45_000;
-/** The pace of the rules, so that a person can follow what happens in the eight copies. */
 /** How long the rules may take over what a model left, before we go on without that agent. */
 export const RULES_MS = 15_000;
+/** The pace of the rules, so that a person can follow what happens in the eight copies. */
 export const STEP_MS = 300, LEVERS_PER_STEP = 3;
-
-export const THINGS = 24, PEOPLE = 24;
-/** People an account keeps between days. */
-export const PEOPLE_KEPT = 100;
-export const TITLE_CHARS = 80, NOTE_CHARS = 200, LETTER_CHARS = 600, TEXT_CHARS = 4_000;
 
 /** The longest anybody can speak in one go. */
 export const SPEECH_SECONDS = 180;
@@ -39,6 +38,8 @@ const LIMITS = {
   dayPerDay: { kind: "fixed window", rate: 1_500, period: DAY },
   askPerVisitor: { kind: "fixed window", rate: 15, period: HOUR },
   askPerDay: { kind: "fixed window", rate: 500, period: DAY },
+  readPerVisitor: { kind: "fixed window", rate: 20, period: HOUR },
+  readPerDay: { kind: "fixed window", rate: 1_000, period: DAY },
   changePerDay: { kind: "token bucket", rate: 60, period: MINUTE, capacity: 30 },
   voicePerVisitor: { kind: "fixed window", rate: 10, period: HOUR },
   voicePerDay: { kind: "fixed window", rate: 300, period: DAY },

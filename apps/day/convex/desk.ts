@@ -1,13 +1,38 @@
 // What asks, agents and the sweeper share: finding the open ask of a day, and closing it with all its plans.
+import type { Day } from "day-rules";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { worlds } from "./elsewhere";
+import { rowsOf } from "./rows";
+import { PEOPLE_KEPT } from "./sizes";
 
 export const agentsOf = (ctx: Pick<QueryCtx, "db">, ask: Id<"asks">) =>
   ctx.db.query("agents").withIndex("by_ask", (q) => q.eq("ask", ask)).collect();
 
 export const isOpen = (ask: Doc<"asks"> | null) => ask?.state === "working" || ask?.state === "ready";
+
+/** The people of a day that its account keeps, by the name they go by. A sample and a day without an account have none. */
+export async function contactsIn(ctx: Pick<QueryCtx, "db">, { _id, account }: Doc<"days">) {
+  if (account === null) return [];
+  const [people, contacts] = await Promise.all([
+    rowsOf(ctx, "people", _id), ctx.db.query("contacts").withIndex("by_account", (q) => q.eq("account", account)).take(PEOPLE_KEPT),
+  ]);
+  return people.flatMap(({ key, name, role }) => {
+    const contact = role === "you" ? undefined : contacts.find((one) => one.name.toLowerCase() === name.toLowerCase());
+    return contact ? [{ key, contact }] : [];
+  });
+}
+
+const isIn = ({ state, doer, with: others }: Day["things"][number], who: string) => state === "on" && (doer === who || others.includes(who));
+
+/** The day as the rules should see it when they plan: whoever said no to a thing before is not free for it now. */
+export async function toPlan(ctx: Pick<QueryCtx, "db">, row: Doc<"days">, day: Day): Promise<Day> {
+  const blocks = (await contactsIn(ctx, row)).flatMap(({ key, contact }) =>
+    day.things.filter((thing) => contact.saidNo.includes(thing.title) && !day.things.some((other) => isIn(other, key) && other.start < thing.end && thing.start < other.end))
+      .map(({ key: thing, start, end }) => ({ key: `before-${key}-${thing}`, who: key, from: start, until: end, where: null, why: "They said no to this before." })));
+  return blocks.length ? { ...day, blocks: [...day.blocks, ...blocks] } : day;
+}
 
 /** The plans a day is waiting for or choosing from right now. */
 export async function openAsk(ctx: Pick<QueryCtx, "db">, day: Id<"days">): Promise<Doc<"asks"> | null> {

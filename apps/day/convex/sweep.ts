@@ -10,7 +10,7 @@ import { DAY_LIFE_MS } from "./limits";
 
 const BATCH = 200;
 /** Everything that hangs on a day. A new table goes in here, and the test that counts rows fails until it does. */
-const TABLES = ["people", "things", "blocks", "letters", "visits", "agents", "asks", "replies"] as const;
+const TABLES = ["people", "things", "blocks", "letters", "visits", "agents", "asks", "replies", "readings"] as const;
 
 /** Clears away what belonged to a day that is gone, a batch at a time. */
 // elsewhere-ignore: what is deleted here must not live on in the memory of somebody's plan

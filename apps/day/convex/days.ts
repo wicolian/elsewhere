@@ -9,6 +9,7 @@ import { mutation } from "./_generated/server";
 import { query } from "./elsewhere";
 import { atMost } from "./limits";
 import { load, rowsOf, save } from "./rows";
+import { contactsIn } from "./desk";
 import { drop } from "./sweep";
 
 const HOUR = 3_600_000;
@@ -52,6 +53,9 @@ export const view = query({
     const { day: row, owner } = await enter(ctx, id, who, "see");
     const letters = (await rowsOf(ctx, "letters", row._id)).filter(({ state }) => state !== "unneeded");
     const sample = SAMPLES.find((one) => one.key === row.sample);
+    const words = owner && !ctx.world ? await ctx.db.query("readings").withIndex("by_day", (q) => q.eq("day", row._id)).first() : null;
+    const kept = owner && !ctx.world ? await contactsIn(ctx, row) : [];
+    const reach = new Map(kept.flatMap(({ key, contact: { phone, email } }) => (phone || email ? [[key, { phone, email }] as const] : [])));
     return {
       day: await load(ctx, row),
       midnight: row.midnight,
@@ -61,10 +65,15 @@ export const view = query({
       /** What can go wrong with this sample, and has not yet. */
       troubles: (sample?.shocks ?? []).filter((shock) => !row.shocks.includes(shock.key)).map((shock) => ({ key: shock.key, says: shock.says })),
       shared: owner && row.share !== null,
+      /** Words of yours are being read right now, and what could not be made out of the last ones. */
+      reading: words?.text != null,
+      unsure: words?.unsure ?? [],
       letters: await Promise.all(letters.map(async ({ _id, to, asks, about, text, state, note, at }) => ({
         id: _id, to, asks, about, text, state, note, at,
         /** The link this person answers with. Only the owner may pass it on. */
         token: owner && !ctx.world ? await tokenOf(_id) : null,
+        /** How to get it to them, when this is somebody the account keeps. */
+        reach: reach.get(to) ?? null,
       }))),
     };
 

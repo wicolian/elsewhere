@@ -3,10 +3,13 @@
 import { v } from "convex/values";
 import { checkVisitor, refuse } from "./access";
 import { internal } from "./_generated/api";
-import { action, env, internalMutation } from "./_generated/server";
+import { action, env, internalMutation, query } from "./_generated/server";
 import { atMost, SPEECH_SECONDS } from "./limits";
 
 const TOKENS = "https://token.assemblyai.com/v1/token";
+
+/** Whether there is a microphone to offer. */
+export const on = query({ args: {}, returns: v.boolean(), handler: async () => !!env.ASSEMBLYAI_API_KEY });
 
 export const token = action({
   args: { visitor: v.string() },

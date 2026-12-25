@@ -11,7 +11,7 @@ import { tellPlans } from "./desk";
 import { internalMutation, mutation } from "./elsewhere";
 import { retell } from "./letters";
 import type { Ctx } from "./letters";
-import { THINGS } from "./limits";
+import { THINGS } from "./sizes";
 import { asItWas, load, save, shapeOf } from "./rows";
 import { outcome, place, pulled } from "./schema";
 
@@ -27,7 +27,7 @@ function pullOn(day: Day, name: string, args: Record<string, unknown>) {
 async function apply(ctx: Ctx, row: Doc<"days">, before: Day, after: Day): Promise<Outcome> {
   await save(ctx, row, before, after);
   const first = ctx.world ? await asItWas(ctx, after) : before;
-  return { ...sumUp(first, after), letters: await retell(ctx, row._id, first, after) };
+  return { ...sumUp(first, after), letters: await retell(ctx, row, first, after) };
 }
 
 const sumUp = (before: Day, after: Day): Omit<Outcome, "letters"> => ({
@@ -47,9 +47,9 @@ const inShort = (all: Measure) =>
  * only says what the copy comes to now.
  */
 export const byCrew = internalMutation({
-  args: { day: v.id("days"), pulls: v.array(pulled), strict: v.boolean() },
+  args: { day: v.id("days"), pulls: v.array(pulled), strict: v.boolean(), not: v.array(v.object({ who: v.string(), titles: v.array(v.string()) })) },
   returns: v.object({ told: v.array(v.object({ says: v.string(), done: v.boolean() })), outcome: v.union(outcome, v.null()) }),
-  handler: async (ctx, { day, pulls, strict }) => {
+  handler: async (ctx, { day, pulls, strict, not }) => {
     if (!ctx.world) throw new Error("An agent only works in a copy");
     const { day: row } = await enter(ctx, day, CREW, "change");
     const before = await load(ctx, row);
@@ -57,6 +57,8 @@ export const byCrew = internalMutation({
     const told: { says: string; done: boolean }[] = [];
     for (const { name, args } of pulls) {
       try {
+        const title = after.things.find((one) => one.key === args.thing)?.title;
+        if (title && not.some(({ who, titles }) => who === args.to && titles.includes(title))) throw new LeverError("They can't take this one. Ask somebody else.");
         const done = pullOn(after, name, args);
         after = done.day;
         told.push({ says: done.says, done: true });

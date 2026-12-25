@@ -26,7 +26,13 @@ export function storageOf(raw: AnyCtx, { component }: Env, world: string): objec
     ...("store" in storage && {
       store: async (...file: Parameters<typeof storage.store>) => {
         const id = await storage.store(...file);
-        await raw.runMutation(component.files.stored, { world, file: id });
+        try {
+          await raw.runMutation(component.files.stored, { world, file: id });
+        } catch (error) {
+          // The world may have closed during the upload.
+          await storage.delete(id);
+          throw error;
+        }
         return id;
       },
     }),

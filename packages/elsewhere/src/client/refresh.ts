@@ -36,7 +36,7 @@ export async function refresh(ctx: AnyCtx, env: Env, id: string): Promise<{ clas
     ctx,
     env,
     id,
-    broken.map(({ table, id, was }) => ({ table, id, was })),
+    broken.filter(({ saved }) => !saved).map(({ table, id, was }) => ({ table, id, was })),
   );
   await ctx.runMutation(component.worlds.refresh, { id, filedBy: filedBy(schema) });
   return { clashes: [...compared.flatMap(({ clashes }) => clashes), ...readClashes(schema, broken, own)] };

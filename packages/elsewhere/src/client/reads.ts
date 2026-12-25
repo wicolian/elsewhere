@@ -139,16 +139,27 @@ function questions(schema: AnySchema, { table, ids, stretches, searches }: Looke
 }
 
 /** A row that is not what it was when a world left. If it `isRead`, that matters. */
-type Suspect = { table: string; id: string; was: Row | null; isRead: (now: Row | null) => boolean };
+type Suspect = {
+  saved?: boolean;
+  table: string;
+  id: string;
+  was: Row | null;
+  isRead: (now: Row | null) => boolean;
+};
 
 /** The rows a world may have looked at that were changed since where it came from, by somebody else. */
 export async function suspectsOf(ctx: AnyCtx, { component, schema }: Env, world: WorldInfo) {
   const suspects = new Map<string, Suspect>();
   if (!world.checkReads) return [];
   const reads = (await ctx.runQuery(component.reads.list, { world: world.id })).flat() as Read[];
-  // The first is what it had seen first.
-  for (const { table, id, was } of reads.filter(isOutdated))
-    if (!suspects.has(id)) suspects.set(id, { table, id, was, isRead: () => true });
+  // A decision after a refresh can depend on a second version of the same row.
+  const saved: Suspect[] = [];
+  const last = new Map<string, number>();
+  for (const [n, read] of reads.entries()) {
+    if (!isOutdated(read)) continue;
+    last.set(read.id, n);
+    saved.push({ ...read, saved: true, isRead: () => true });
+  }
 
   const log = new ReadLog();
   log.add(reads);
@@ -158,11 +169,21 @@ export async function suspectsOf(ctx: AnyCtx, { component, schema }: Env, world:
     for (const only of questions(schema, looked)) {
       const asked = { world: world.id, table, only, asFound: true };
       for (const { id, doc: was } of (await ctx.runQuery(component.rows.changes, asked)).flat())
-        if (!suspects.has(id))
-          suspects.set(id, { table, id, was, isRead: (now) => isLookedAt(was) || isLookedAt(now) });
+        if (!suspects.has(id)) {
+          const since = last.get(id);
+          const seen = since === undefined ? isLookedAt : afterRefresh(reads.slice(since + 1), table);
+          suspects.set(id, { table, id, was, isRead: (now) => seen(was) || seen(now) });
+        }
     }
   }
-  return [...suspects.values()];
+  return [...saved, ...suspects.values()];
+}
+
+function afterRefresh(reads: Read[], table: string) {
+  const log = new ReadLog();
+  log.add(reads.filter((read) => read.table === table));
+  const [looked] = log.all;
+  return looked ? looksAt(looked) : () => false;
 }
 
 /** What a world looked at that is different now. */
@@ -175,11 +196,13 @@ type Broken = Awaited<ReturnType<typeof brokenReads>>[number];
 /** As clashes, without those that are asked about anyway because the world changed the same thing. */
 export function readClashes(schema: AnySchema, broken: Broken[], own: OwnRow[]): Clash[] {
   const changed = new Map(own.map((row) => [row.id, row]));
+  const asked = new Set<string>();
   return broken
     .filter(({ id, was, now }) => {
       const mine = changed.get(id);
       return !mine || !isAsked(weigh(schema, mine, now, undecided).clashes, was, now);
     })
+    .filter(({ id }) => !asked.has(id) && asked.add(id))
     .map(({ table, id, was, now }) => {
       const mine = changed.get(id);
       const sides = { base: was as Value, reality: now as Value, world: (mine ? mine.doc : was) as Value };

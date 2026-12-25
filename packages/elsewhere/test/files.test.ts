@@ -62,3 +62,18 @@ test("a file goes along when a world merges into the world it was opened from", 
   await t.mutation(api.worlds.discard, { id: world });
   expect(await files()).toEqual([]);
 });
+
+test("discard during an upload leaves no file behind", async () => {
+  const world = await open();
+  const read = Blob.prototype.arrayBuffer;
+  const upload = vi.spyOn(Blob.prototype, "arrayBuffer").mockImplementationOnce(async function (this: Blob) {
+    await t.mutation(api.worlds.discard, { id: world });
+    return read.call(this);
+  });
+  try {
+    await expect(paint("late", world)).rejects.toThrow(/closed|cannot be used/i);
+    expect(await files()).toEqual([]);
+  } finally {
+    upload.mockRestore();
+  }
+});

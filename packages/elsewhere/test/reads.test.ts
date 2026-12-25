@@ -139,3 +139,30 @@ test.each([1, 2, 3, 4])(
     expect(seen.asked).toBeGreaterThan(10);
   },
 );
+
+test("a decision remembers a row the world moved into the range it read", async () => {
+  const { t, open, order, ben, load } = await shop();
+  const world = await open();
+  await load(ben, 0, world);
+  expect(await t.mutation(api.shop.assign, { order, zone: 1, world })).toBe(ben);
+  await t.mutation(api.shop.rename, { courier: ben, name: "Benjamin" });
+  expect(await t.mutation(api.worlds.merge, { id: world })).toMatchObject({
+    ok: false,
+    clashes: [{ why: "read-changed", id: ben }],
+  });
+});
+
+test("returning to the first value cannot hide a decision made after refresh", async () => {
+  const { t, open, order, ana, ben, load } = await shop();
+  const world = await open();
+  const assign = () => t.mutation(api.shop.assign, { order, zone: 1, world });
+  expect(await assign()).toBe(ana);
+  await load(ana, 8);
+  await t.mutation(api.worlds.refresh, { id: world });
+  expect(await assign()).toBe(ben);
+  await load(ana, 1);
+  expect(await t.mutation(api.worlds.merge, { id: world })).toMatchObject({
+    ok: false,
+    clashes: [{ why: "read-changed", id: ana, base: { load: 8 } }],
+  });
+});

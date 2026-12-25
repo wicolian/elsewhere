@@ -70,3 +70,14 @@ test("an id inside a text points at the merged row too", async () => {
   expect(real!._id).not.toBe(order);
   expect(menu!.text).toBe(`Like orders/${real!._id}, with rice`);
 });
+
+test("ids next to letters or other ids in a text follow the merged rows", async () => {
+  const t = start();
+  const world = await t.mutation(api.worlds.open, { name: "plan" });
+  const { order, courier } = await t.mutation(api.shop.hire, { name: "Ana", zone: 1, dish: "Tea", world });
+  await t.mutation(api.menus.add, { zone: 1, text: `pair${order}${courier}1`, world });
+  const result = await t.mutation(api.worlds.merge, { id: world });
+  if (!result.ok) throw new Error("Expected a clean merge");
+  const [menu] = await t.query(api.menus.ofZone, { zone: 1 });
+  expect(menu!.text).toBe(`pair${result.ids[order]}${result.ids[courier]}1`);
+});

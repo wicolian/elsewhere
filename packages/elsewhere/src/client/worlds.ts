@@ -89,7 +89,7 @@ export function createWorlds<DataModel extends GenericDataModel>(env: Env) {
       return (await diff(raw, env, id ?? here(world))) as Diff<DataModel>;
     },
 
-    /** What `merge` would say right now. In a query it stays live while reality moves on. */
+    /** Row and job clashes, live in a query. Only `merge` checks answers from other components. */
     async preview(ctx: CanReadRows<DataModel>, id?: WorldId): Promise<{ clashes: Clash[] }> {
       const { raw, world } = await sessionOf(ctx);
       return await preview(raw, env, id ?? here(world));

@@ -8,10 +8,36 @@ export const isObject = (value: unknown): value is Record<string, unknown> =>
 /** Anything in a text that could be an id. They are longer than any word, and there are no two alike. */
 const MAYBE_ID = /[0-9A-Za-z]{20,}/g;
 
+/** Keep the lengths so finding ids inside a word costs the same even with thousands of new rows. */
+export class IdMap extends Map<string, string> {
+  #lengths = new Set<number>();
+
+  override set(id: string, replacement: string) {
+    this.#lengths.add(id.length);
+    return super.set(id, replacement);
+  }
+
+  inText = (word: string) => {
+    let result = "";
+    let start = 0;
+    for (let i = 0; i < word.length; i++) {
+      for (const length of this.#lengths) {
+        if (i + length > word.length) continue;
+        const found = this.get(word.slice(i, i + length));
+        if (!found) continue;
+        result += word.slice(start, i) + found;
+        start = i + length;
+        i = start - 1;
+        break;
+      }
+    }
+    return result + word.slice(start);
+  };
+}
+
 /** A deep copy with every id in `ids` swapped for its new one: in values, in the keys of records and inside a text. */
-export function rewrite<T>(value: T, ids: ReadonlyMap<string, string>): T {
-  const text = (at: string) =>
-    ids.size === 0 ? at : (ids.get(at) ?? at.replace(MAYBE_ID, (part) => ids.get(part) ?? part));
+export function rewrite<T>(value: T, ids: IdMap): T {
+  const text = (at: string) => (ids.size === 0 ? at : (ids.get(at) ?? at.replace(MAYBE_ID, ids.inText)));
   const walk = (at: unknown): unknown =>
     typeof at === "string"
       ? text(at)
@@ -23,7 +49,7 @@ export function rewrite<T>(value: T, ids: ReadonlyMap<string, string>): T {
   return walk(value) as T;
 }
 
-const NO_IDS: ReadonlyMap<string, string> = new Map();
+const NO_IDS = new IdMap();
 export const copy = <T>(value: T): T => rewrite(value, NO_IDS);
 
 const isId = (value: unknown): value is string =>

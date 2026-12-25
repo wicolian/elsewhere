@@ -59,6 +59,8 @@ function goesAround(row: Row, inside: readonly Thing[], travel: Minute): Row[] {
   const { thing } = row;
   if (!inside.length || thing.light) return [row];
   const away = inside.filter((t) => !fitTogether({ ...thing, light: true }, t)).sort((a, b) => a.start - b.start);
+  // They said when it begins, and something else begins just then. That is a clash, and not for us to hide.
+  if (!row.guessed.start && row.guessed.end && away[0] && away[0].start <= thing.start) return [row];
   const parts: { start: Minute; end: Minute }[] = [];
   let start = thing.start;
   for (const t of away) {

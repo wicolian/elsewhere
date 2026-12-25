@@ -65,10 +65,11 @@ const HOUR = "one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve";
 /** Said while thinking about the next word. */
 const FILLERS = /\b(?:um+|uh+|erm+|er|hmm+|lol|haha+|you know|i mean|basically|literally|actually|obviously|oh yeah|oh yes)\b,?\s*|\blike,\s*|(?<=\b(?:then|so|and|at|is|for|by) )like\s+/gi;
 const FIXES: readonly Fix[] = [
+  [/\bw\/\s*/gi, () => "with "],
   [/(?<![\p{L}\p{N}])['’]?[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu, (m) => word(m[0], /(?:^|[.!?:\n•*-]\s*)$/.test(m.input.slice(0, m.index)))],
   // "Then Countdown lol, supper 6" keeps its comma.
   [FILLERS, (m) => (/,\s*$/.test(m[0]) && /[\p{L}\p{N}]\s*$/u.test(m.input.slice(0, m.index)) ? ", " : "")],
-  [/\bw\/\s*/gi, () => "with "], [/ & | \+ /g, () => " and "], [/@\s*/g, () => "at "],
+  [/ & | \+ /g, () => " and "], [/@\s*/g, () => "at "],
   // "3ish", "one ish", "half 4 ish", "3 or so"
   [new RegExp(`\\b((?:half |quarter (?:past|to) )?(?:\\d{1,2}(?:[:.]\\d\\d)?(?: ?[ap]\\.?m)?|noon|midday|${HOUR}))(?:[ -]?ish\\b| or so\\b)`, "gi"), (m) => `around ${m[1]}`],
   [/\b(\d{1,2}) o clock\b/gi, (m) => `${m[1]} o'clock`],

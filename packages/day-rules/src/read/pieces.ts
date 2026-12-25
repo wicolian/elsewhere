@@ -23,10 +23,10 @@ const BREAK = new RegExp([
   // "Sam's birthday so dinner at 8", but not "3 or so" and not "so much"
   "(?<=\\w)(?<!\\bor) so (?!that\\b|much\\b|many\\b|far\\b|long\\b|\\d)",
 ].join("|"), "g");
-const NEXT = "(?:and )?(?:then(?: after that)?|(?:straight |right |just )?after(?: that|wards)|followed by|next)";
+const NEXT = "(?:and )?(?:then(?: (?:straight |right |just )?after that)?|(?:straight |right |just )?after(?: that|wards)|followed by|next)";
 /** "Work until 12 then lunch then the gym" are three things. */
-const BEFORE_NEXT = new RegExp(`(?<!\\band)\\s(?=${NEXT}\\s+[a-z\\d])`, "g");
-const IS_NEXT = new RegExp(`^\\s*${NEXT}\\b`);
+const BEFORE_NEXT = new RegExp(`(?<!\\b(?:and|then|straight|right|just))\\s(?=${NEXT}\\s+[a-z\\d])`, "g");
+const IS_NEXT = new RegExp(`^\\s*${NEXT}\\b`, "i");
 const AND = /\b(?:and|plus|also)\b/g;
 const HEADER = /^\s*(?:(?:in the|this|tomorrow|today)\s+)?(?<part>morning|afternoon|evening|night)\s*$/;
 /** "3 calls today: 9.30 with Acme, 11 with Bolt." What follows are calls. */
@@ -84,8 +84,9 @@ function pieceOf(text: string, low: string, span: Span, time: Time | null, part:
   let words = inside(text, span);
   for (const gone of [...(time ? [time] : []), ...lengths, ...findAll(low, UNTIL_LATE, span)].sort((a, b) => b.from - a.from))
     words = `${words.slice(0, Math.max(0, gone.from - span.from))} ${words.slice(Math.max(0, gone.to - span.from))}`;
-  const said = inside(low, span);
-  return { ...span, words: words.replace(/\((?:it|takes?|lasts?|about|around|for|is|[^\p{L}()])*\)/giu, " "), time, minutes: lengths[0]?.minutes ?? null, part: partIn(said) ?? part, isNext: IS_NEXT.test(said) };
+  const said = inside(low, span), isEnd = time !== null && time.end === null && ENDED.test(words);
+  if (isEnd) [words, time] = [words.replace(ENDED, " "), { ...time!, role: "until" }];
+  return { ...span, words: words.replace(/\((?:it|takes?|lasts?|about|around|for|is|[^\p{L}()])*\)/giu, " ").replace(/^([^(]*)\)/, "$1").replace(IS_NEXT, ""), time, minutes: lengths[0]?.minutes ?? null, part: partIn(said) ?? part, isNext: IS_NEXT.test(said) };
 }
 
 const partIn = (said: string): PartOfDay | null =>
@@ -114,6 +115,12 @@ function cuts(low: string, span: Span, times: Time[]): Span[] {
   return [span.from, ...at].map((from, i) => trim(low, { from, to: at[i] ?? span.to }));
 }
 
+/** "Night shift ended at 7", "work finishes 4.30" */
+const ENDED = /(?<=\p{L}) (?:(?:that|which) )?(?:ended|ends|ending|finished|finishes|finishing|is over|was over)\s*$/iu;
+/** "Flight 14:55, land 18:20" */
+const ARRIVES = /^(?:and |i |we |it )*(?:lands?|landing|arrives?|arriving|gets? (?:in|there)|due in)(?: (?:in|at) [a-z]+)?$/;
+const RIDE = /\b(?:flight|plane|train|bus|coach|ferry)\b/i;
+
 /** "Dentist, 11", "lunch at 1, with Sam" and "at work for 1, finish at 9" are one thing each. */
 function add(low: string, pieces: Piece[], next: Piece): void {
   const last = pieces[pieces.length - 1], said = inside(low, next), rest = flat(next.words).trim();
@@ -122,6 +129,7 @@ function add(low: string, pieces: Piece[], next: Piece): void {
   else if (!last.time && next.time && isOnlyTimes(low, next, [next.time])) join({ time: next.time, part: next.part ?? last.part });
   else if (last.time && !next.time && isOnlyTimes(low, last, [last.time])) join({ words: next.words, minutes: next.minutes ?? last.minutes });
   else if (last.time && !last.time.end && next.time && ENDS.test(rest)) join({ time: { ...last.time, end: next.time.start } });
+  else if (last.time && !last.time.end && next.time && ARRIVES.test(rest) && RIDE.test(last.words)) join({ time: { ...last.time, end: next.time.start } });
   else if (!next.time && next.minutes && !/[a-z]/.test(rest)) join({ minutes: next.minutes });
   else if (!next.time && GOES_ON.test(said) && !looksLikeAThing(said) && !/[.!?\n]/.test(low.slice(last.to, next.from))) join({ words: `${last.words} ${next.words}` });
   else pieces.push(next);

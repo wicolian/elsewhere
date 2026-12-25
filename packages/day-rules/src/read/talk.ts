@@ -6,6 +6,8 @@ const MOOD = "(?:mad|crazy|insane|busy|hectic|packed|full(?: on)?|chaos|chaotic|
 const HOW = "(?:a bit|a bit of|a|an|so|very|really|pretty|quite|kind of|just|already|gonna be|going to be|totally|absolutely|too)";
 
 const TALK: readonly RegExp[] = [
+  // Words that only hold others together
+  "(?:(?:and|then|so|but|also|plus|straight|right|just|after|that|next|now|later|before)\\s?)+",
   // Hello, thanks, and thinking aloud
   "hi|hello|hey|hiya|good morning|morning|ok|okay|so|right|well|anyway|thanks?|thank you|cheers|sorry|yes|no|yeah|nope|please|help|please help|help me|can you help(?: me)?|any ideas|what now|what do i do|what should i do|(?:not sure|don't know|no idea) what to do",
   "ugh+|argh+|oh no|oh god|omg|typical|of course|great|brilliant|perfect|lovely|just my luck|what a (?:day|morning|week|mess|nightmare)|(?:i )?can't believe (?:it|this)|wish me luck|fingers crossed|as (?:usual|always)|for once|long story",
@@ -18,7 +20,7 @@ const TALK: readonly RegExp[] = [
   `(?:${HOW} )*${MOOD} (?:one|day|morning|week)(?: today| ahead| tomorrow)?`,
   "(?:here's|here is|this is|so|ok) (?:my|the) (?:day|plan|schedule|list|today)(?: for today| for tomorrow| today| tomorrow)?|(?:my|the) (?:day|plan|schedule|list|to do list|to-do list|diary)(?: for)?(?: today| tomorrow)?|(?:today|tomorrow) i(?:'ve got| have|'ve)?|(?:i've got|i have|got) (?:a lot|loads|so much|lots)(?: on| to do)?(?: today)?|todo|to do|day off|(?:it's )?my day off",
   // Why it is a special one. Dinner at 8 is the plan, "Sam's birthday" the reason for it.
-  "(?:it's |it is |today is |because it's )?(?:(?:my|our|the|his|her|[\\p{L}]+(?:'s|s)?) )?(?:\\p{L}+(?:'s) )?(?:\\d+(?:st|nd|rd|th) )?(?:birthday|b-day|anniversary|wedding day|big day|moving day|graduation day|name day|first day(?: back)?(?: at \\p{L}+)?|last day(?: at \\p{L}+)?)(?: today| tomorrow)?",
+  "(?:it's |it is |today is |because it's )?(?:(?:my|our|the|his|her|[\\p{L}]+(?:'s|s)?) )?(?:\\p{L}+(?:'s) )?(?:\\d+(?:st|nd|rd|th) )?(?:birthday|b-day|anniversary|wedding|wedding day|big day|moving day|graduation day|name day|first day(?: back)?(?: at \\p{L}+)?|last day(?: at \\p{L}+)?)(?: today| tomorrow)?",
   "(?:i'm |we're |i am |we are )?(?:moving house|moving|moving flat|getting married)(?: today| tomorrow)?|(?:it's )?(?:christmas|xmas|new year's eve|easter|eid|diwali|halloween|valentine's day)(?: day| eve)?(?: today)?",
 ].map((said) => new RegExp(`^(?:${said})?$`, "u"));
 

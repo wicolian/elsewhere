@@ -3,15 +3,18 @@ import { HOME } from "../types.ts";
 import type { Firm, Person, PlaceKind, Thing } from "../types.ts";
 import { isErrand, isLift, upper } from "../words.ts";
 
+/** A deadline for the wedding album is no wedding. But meeting Sarah for coffee is coffee. */
+export const kindSaid = (title: string) => (/^(?:meet|visit|catch)/i.test(title) ? null : kindOf(title.replace(/ (?:for|about) .*$/i, ""))) ?? kindOf(title);
+
 const PLACE_WORDS: readonly [RegExp, PlaceKind][] = [
   [/\b(?:at|from|to|be|arriving) home\b|\bhome$|\b(?:my|our|your) place\b|\bat (?:ours|mine)\b/, "home"],
   // Whoever comes to your door, and what you do when it is shut.
-  [/\b(?:engineer|guy|van|movers|cleaner|carer|respite|guests?|takeaway|telly|tv|film night|desk|puja)\b/, "home"],
+  [/\b(?:engineer|guy|(?:gas|boiler|delivery|internet|repair) man|van|movers|cleaner|carer|respite|guests?|'s visit$|takeaway|telly|tv|film night|desk|puja|sleep|rest|lie-?(?:down|in)|feed)\b/, "home"],
   [/\b(?:post office|dry cleaners?|garden centre|shops?|market|bank)\b/, "shop"],
   [/\b(?:school|nursery|daycare|day care|kindergarten|preschool|pre-school|creche|kita|uni|university|college|campus|library)\b/, "school"],
-  [/\bairport\b/, "airport"], [/\bstation\b/, "station"], [/\bgarage\b/, "garage"], [/\bhotel\b/, "hotel"], [/\bchurch\b/, "worship"], [/\bpool\b/, "pool"], [/\bgym\b/, "gym"],
+  [/\bairport\b/, "airport"], [/\bstation\b/, "station"], [/\bgarage\b/, "garage"], [/\b(?:hotel|check-?out)\b/, "hotel"], [/\bchurch\b/, "worship"], [/\bpool\b/, "pool"], [/\bgym\b/, "gym"],
   [/\bpark\b/, "park"], [/\bhospital|surgery|clinic\b/, "clinic"], [/\bcaf[eé]\b/, "cafe"], [/\brestaurant\b/, "food"],
-  [/\b(?:office|work|working|deep work|studio|warehouse|site)\b/, "work"],
+  [/\b(?:office|work|working|focus|studio|warehouse|site)\b/, "work"],
 ];
 const wordPlace = (said: string) => PLACE_WORDS.find(([word]) => word.test(said))?.[1] ?? null;
 const WHERE: Record<PlaceKind, string> = {
@@ -29,18 +32,25 @@ export function placeOf(title: string, child: Person | undefined, last: Thing | 
     const where = place === "home" || place === "online" ? WHERE[place]
       : named && !kindOf(named) ? named
       : place === "school" && child && !/^(?:The|Your) /.test(child.name) ? `${child.name}'s school`
+      : place === "worship" ? upper(/\b(?:temple|mosque|synagogue)\b/.exec(low)?.[0] ?? WHERE.worship)
       : place === "clinic" || place === "stage" ? upper(kindWord(low) ?? WHERE[place]) : WHERE[place];
     // "Take the dog to the kennel" happens at the kennel.
+    const visited = /^visit (?:your )?(\S+)$/i.exec(title)?.[1];
+    if (visited && place === "other") return { place, where: `${upper(visited)}'s` };
     const spot = isLift(title) ? / (?:to|at|from) (?:the )?(.+)$/i.exec(title)?.[1] : undefined;
     return { place, where: place === "other" && where === WHERE.other ? upper(spot ?? title) : where };
   };
-  if (FETCHING.test(low)) {
+  if (FETCHING.test(low) && !/^(?:drop|pick).?(?:off|up)$/.test(low)) {
     const spot = / (?:from|at|to) (.+)$/.exec(low)?.[1];
     if (spot) { const at = wordPlace(spot) ?? kindOf(spot)?.place; if (at) return settled(at); }
     if (/^(?:pick|collect|fetch|get) (?:it|the car|car)\b/.test(low) && last?.place === "garage") return { place: "garage", where: last.where };
     return settled(child ? "school" : "shop");
   }
-  const kind = kindOf(title);
+  if (/ home$/.test(low) && isLift(title)) return settled("home");
+  if (/^leaving$/.test(low)) return last ? { place: last.place, where: last.where } : settled("home");
+  // What children eat at home is not a table at a restaurant.
+  if (/\b(?:kids?|children)(?:'s?)? (?:dinner|tea|supper|lunch|breakfast)\b|\b(?:dinner|tea|supper|lunch|breakfast) for the (?:kids|children)\b/.test(low)) return settled("home");
+  const kind = kindSaid(title);
   if (/\b(?:at|from) home\b|\bat (?:ours|mine)\b/.test(low) && kind?.place !== "online") return settled("home");
   return settled(kind?.place ?? wordPlace(low) ?? "other");
 }

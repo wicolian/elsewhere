@@ -85,21 +85,34 @@ const COMMON = new Set([...KIND_WORDS, ...("big birthday family party band flat 
   "quiz karaoke wine beer food cooking cheese ice bowling boxing running cycling climbing hiking rugby golf hockey volleyball netball surf ski skating drama art pottery painting singing drum drums " +
   "language french spanish english german italian latin physics chemistry biology geography music law medical dental mental health business marketing budget strategy security data code sprint customer partner supplier " +
   "investor press media podcast radio video photo film charity volunteer community neighbourhood residents summer winter spring autumn christmas easter halloween engagement baby shower hen stag leaving farewell " +
-  "welcome housewarming graduation retirement memorial rehearsal evening morning afternoon night lunchtime online group private public local open double extra half full free fire emergency annual daily florist baker butcher tailor jeweller caterer photographer lawyer solicitor banker accountant notary printer").split(" ")]);
-const BARE_FIRST = /^(lunch|dinner|breakfast|brunch|supper|coffee|tea|drinks|church|work|revision|homework|groceries|errands|therapy|physio|yoga|pilates|ballet|football|soccer|tennis|cricket|basketball|karate|judo|choir|bedtime|date|(?!(?:meeting|briefing|viewing|wedding|evening|fitting|hearing|christening|opening|booking)$)\w+ing|\S+['’]s?)$/;
+  "welcome housewarming graduation retirement memorial rehearsal evening morning afternoon night lunchtime online group private public local open double extra half full free fire emergency annual daily florist baker butcher tailor jeweller caterer photographer lawyer solicitor banker accountant notary printer " +
+  "deep focus faculty site library museum gallery zoo aquarium beach theme shops bakery uni university college campus chem court jury embassy estate broadband removal chimney " +
+  "tapas soup takeaway barbecue bbq bowls bridge bingo matinee orchestra brass carol nativity soundcheck crew speech wrap table five six escape allotment buggy toddler brownies cubs scouts " +
+  "doctor smear x-ray flu ultrasound antenatal vaccine bloods tattoo manicure lashes brows personal oil tyre tire van taxi cab checkout keys results survey stock stocktake ward portfolio thesis viva crit critique " +
+  "desk sleep rest respite teacher parent parents mother father neighbour neighbor").split(" ")]);
+/** Words end like this, and names hardly ever do: coaching, presentation, counsellor, mammogram. */
+const ENDS_LIKE_A_WORD = /^[a-z]{3,}(?:ing|tion|sion|ness|ics|ist|ship|ology|gram|scopy|ellor|itian|graphy)$/;
+const isCommon = (word: string) => COMMON.has(word) || ENDS_LIKE_A_WORD.test(word);
+const BARE_FIRST = /^(lunch|dinner|breakfast|brunch|supper|coffee|tea|drinks|church|work|revision|homework|groceries|errands|therapy|physio|yoga|pilates|ballet|football|soccer|tennis|cricket|basketball|karate|judo|choir|bedtime|date|(?!(?:meeting|briefing|viewing|wedding|morning|evening|fitting|hearing|tasting|christening|opening|booking)$)\w+ing|\S+['’]s?)$/;
+/** "The swimming lesson", "the breakfast meeting" */
+const EVENT_LAST = /^(?!\S+['’]s? )\S+ (?:lesson|class|test|meeting|session|match|appointment|party|club|rush|service|shift)$/;
 const BARE_LAST = /(^|\s)(practice|training|school|pizza|curry|sushi|yoga|coffee|homework|shopping|prep)$/;
 
+/** "Doctor's" is about the doctor. */
+const ofWhom = (word: string) => word.replace(/s?['’]s?$/, "");
 /** Lower case at the start, unless the word looks like a name. */
 const soften = (title: string) => {
-  const first = title.split(/\s+/)[0]!;
-  return COMMON.has(first.toLowerCase()) ? first.toLowerCase() + title.slice(first.length) : title;
+  const first = title.split(/\s+/)[0]!, low = first.toLowerCase();
+  return isCommon(low) || isCommon(ofWhom(low)) ? low + title.slice(first.length) : title;
 };
 const withArticle = (title: string) => {
   const soft = soften(title).replace(/\b(pick) (up)$/i, "$1-$2").replace(/\b(drop) (off)$/i, "$1-$2");
   const first = soft.split(/\s+/)[0]!.toLowerCase();
   const head = soft.split(/ (?:with|at|for|to|of) /)[0]!.toLowerCase();
   const own = /^(the|a|an|my|our|your|his|her|their|next|some)$/.test(first);
-  return own || BARE_FIRST.test(first) || BARE_LAST.test(head) ? soft : `the ${soft}`;
+  // Ella's party, but the doctor's appointment. Lunch, but the lunch rush.
+  const isBare = BARE_FIRST.test(first) && !(ofWhom(first) !== first && isCommon(ofWhom(first))) && !EVENT_LAST.test(head);
+  return own || isBare || BARE_LAST.test(head) ? soft : `the ${soft}`;
 };
 
 const IRREGULAR: Record<string, string> = { do: "does", go: "goes" };
@@ -115,12 +128,13 @@ const onVerb = (title: string, change: (verb: string) => string) => {
 /** The thing as a noun: "the dentist", "lunch with Dad", "picking up Leo". */
 export const nameThing = (thing: Pick<Thing, "title">) => (isAction(thing.title) ? onVerb(thing.title, gerund) : withArticle(thing.title));
 
-const SINGULAR = /(ss|us|is|ics|tennis|maths|swimming lessons)$/;
+const SINGULAR = /(ss|us|is|ics|pilates|bowls|tennis|maths|swimming lessons)$/;
+const MANY: Record<string, string> = { is: "are", goes: "go", has: "have", it: "they" };
 /** "Lunch waits", but "the party photos wait". Give the verb as it is for one thing. */
 export function agree(thing: Pick<Thing, "title">, verb: string): string {
   const head = thing.title.split(/ (?:with|at|for|to|of|in) /)[0]!.toLowerCase();
   if (isAction(thing.title) || !/s$/.test(head) || /['’]s$/.test(head) || SINGULAR.test(head)) return verb;
-  return verb === "is" ? "are" : verb === "goes" ? "go" : verb.replace(/s$/, "");
+  return MANY[verb] ?? verb.replace(/s$/, "");
 }
 
 /** The thing as something you do: "pick up Leo", or null when you are only at it. */
@@ -129,7 +143,8 @@ export const doThing = (thing: Pick<Thing, "title">) => (isAction(thing.title) ?
 /** "Dad picks up Leo", "Maya does the big pitch", "Jo takes Leo to swimming". */
 export function doesThing(day: Day, thing: Thing): string {
   const who = whoIn(day, thing.doer), you = who === "you";
-  if (isAction(thing.title)) return `${who} ${onVerb(thing.title, you ? (verb) => verb : thirdPerson)}`;
+  // Your sister came along to pick up Leo. When she does it, she does not come along with herself.
+  if (isAction(thing.title)) return `${who} ${onVerb(without(thing.title, nameOf(day, thing.doer)), you ? (verb) => verb : thirdPerson)}`;
   const child = takenAlong(day, thing);
   if (child) return `${who} ${you ? "take" : "takes"} ${inside(child.name)} to ${nameThing({ title: childless(thing.title, child) })}`;
   const verb = actingVerb(day, thing);

@@ -36,7 +36,7 @@ export const DAYS: readonly Typed[] = [
   { who: "student", text: "I have class from 9 to 10:30, then another one at 11, group project meeting 2pm, gym 5, movie with Dev at 8. prof just cancelled the 11",
     stops: ["9:00-10:30 class", "11:00 class", "14:00 group project meeting", "17:00 gym", "20:00 movie with Dev"], wrong: ["class off"] },
   { who: "student with an exam", text: "exam at 1.30pm!!! revision till 12, lunch, then the exam, then pub. bus is on strike",
-    stops: ["13:30 exam", "-12:00 revision", "?~ pub"], wrong: ["rides slower"], asks: ["lunch"] },
+    stops: ["12:00 lunch", "13:30 exam", "-12:00 revision", "?~ pub"], wrong: ["rides slower"] },
   { who: "student who fell", text: "10 tutorial, 12 til 1 library, 3ish meet my supervisor, 7 five a side. sprained my ankle on the stairs",
     stops: ["10:00 tutorial", "12:00-13:00 library", "15:00 meet supervisor", "19:00 five a side"], wrong: ["you home"] },
   { who: "student, no trouble", text: "hi! tmrw: 8am swim practice, 10-12 chem lab, 1 lunch w/ friends, 2.30 dentist, study group 4-6, call home 8pm",
@@ -53,7 +53,7 @@ export const DAYS: readonly Typed[] = [
   { who: "architect", text: "working from the cafe 9 to 12, then lunch then a site visit at 2 in Croydon, back home by 5 for a parcel. its the second time this week my train is cancelled",
     stops: ["9:00-12:00 work cafe", "?~ lunch", "14:00 site visit in Croydon", "?17:00 parcel"], wrong: ["rides slower"] },
   { who: "engineer", text: "standup 9.15, design review 10-11, focus time til 1, lunch, 1-1 with Raj 2.30, school pickup 3.45, gym in the evening. Raj is off sick",
-    stops: ["9:15 standup", "10:00-11:00 design review", "-13:00 focus time", "14:30 1-1 with Raj", "15:45 school pickup", "?~ gym"], wrong: ["Raj"], asks: ["lunch"] },
+    stops: ["13:00 lunch", "9:15 standup", "10:00-11:00 design review", "-13:00 focus time", "14:30 1-1 with Raj", "15:45 school pickup", "?~ gym"], wrong: ["Raj"] },
   // Shifts
   { who: "nurse", text: "on shift 7am to 3pm at the hospital, then pick my son up 3.30, food shop, tea at 6, night shift starts at 10. Ward just asked me to stay till 5",
     stops: ["7:00-15:00 shift hospital", "15:30 pick up son", "18:00 tea", "22:00 night shift"], wrong: ["shift to -17:00"], asks: ["food shop"], now: "6:30" },
@@ -85,7 +85,7 @@ export const DAYS: readonly Typed[] = [
   { who: "train traveller", text: "train to Leeds 9.12, meeting there 11.30-1, lunch with the team, train back 4.15, home about 6.30. 9.12 is cancelled, next one is 10.12",
     stops: ["9:12 train to Leeds", "11:30-13:00 meeting", "16:15 train back", "?18:30 home"], wrong: ["train to Leeds to 10:12 | train to Leeds off"], asks: ["lunch"] },
   { who: "flying today", text: "Checkout by 11, uber to airport at 12, flight 14:55, land 18:20, dinner with Marco 8.30. flight delayed 2 hours",
-    stops: ["11:00 checkout", "12:00 airport", "14:55 flight", "?18:20 land", "20:30 dinner with Marco"], wrong: ["flight to 16:55"] },
+    stops: ["11:00 checkout", "12:00 airport", "14:55-18:20 flight", "20:30 dinner with Marco"], wrong: ["flight to 16:55"] },
   { who: "city trip", text: "6am taxi, 8:05 flight to Madrid, hotel check in 1pm, tapas with Luis at 2, museum 4-6, dinner 9. luis cant make it till 3",
     stops: ["6:00 taxi", "8:05 flight to Madrid", "13:00 hotel", "14:00 tapas with Luis", "16:00-18:00 museum", "21:00 dinner"], wrong: ["15:00"], now: "5:00" },
   { who: "fetching a daughter", text: "Pick up my daughter from uni at 11, lunch on the way about 1, drop her stuff home 3, drinks at Bill's from 6. M25 is closed",
@@ -132,7 +132,7 @@ export const DAYS: readonly Typed[] = [
   { who: "no commas at all", text: "Monday: 9 dentist 10:30 haircut 12 lunch 2 nails 4 pick up dry cleaning",
     stops: ["9:00 dentist", "10:30 haircut", "12:00 lunch", "14:00 nails", "16:00 pick up dry cleaning"] },
   { who: "bullets", text: "- standup 9.30\n- deep work 10 to 12\n- lunch\n- 1:1s 1pm-3pm\n- Ollie's parents evening 5.40\n- date night 8\nBabysitter cancelled!!",
-    stops: ["9:30 standup", "10:00-12:00 deep work", "13:00-15:00 1:1s", "17:40 Ollie's parents evening", "20:00 date night"], wrong: ["babysitter", "?new look after"], asks: ["lunch"] },
+    stops: ["12:00 lunch", "9:30 standup", "10:00-12:00 deep work", "13:00-15:00 1:1s", "17:40 Ollie's parents evening", "20:00 date night"], wrong: ["babysitter", "?new look after"] },
   { who: "manager", text: "8am breakfast meeting, 9.30-11 workshop, 11.15 call with Tokyo, lunch 12.15, 1.30 board meeting, 4 leave to get kids, 6 dinner. board meeting has been pulled forward to 11",
     stops: ["8:00 breakfast meeting", "9:30-11:00 workshop", "11:15 call with Tokyo", "12:15 lunch", "13:30 board meeting", "16:00 kids", "18:00 dinner"], wrong: ["board meeting to 11:00"], now: "7:00" },
   { who: "driving test", text: "Driving test at 11:24!! lesson before at 10, work 2 to 8, gf's birthday so dinner at 8.30. instructor is ill",
@@ -164,4 +164,59 @@ export const DAYS: readonly Typed[] = [
     stops: ["11:00 brunch with Kim", "14:00 matinee", "18:00 feed the cats", "20:00 poker"], wrong: ["kim | brunch off", "?theo"] },
   { who: "bad speller", text: "dentsit 10, luch with sam 12.30, meetign with boss 2, pcik up kids 3.30, diner at 7",
     stops: ["10:00 dentist", "12:30 lunch with Sam", "14:00 meeting with your boss", "15:30 pick up the kids", "19:00 dinner"] },
+];
+
+/** What a second reader found, each with a few more of the same kind. Written down before the reader saw them. */
+export const MORE: readonly Typed[] = [
+  // The car or the bike is gone, in all the ways people say so
+  { who: "flat tyre", text: "Gym at 7, standup 9:30, 1:1 with Maya at 11, lunch with Tom 12:30, demo to the client at 3, daughter's recital at 6. Got a flat tyre", now: "6:00",
+    stops: ["7:00 gym", "9:30 standup", "11:00 1:1 with Maya", "12:30 lunch with Tom", "15:00 demo to the client", "18:00 recital"], wrong: ["rides slower"] },
+  { who: "puncture", text: "dentist 10, coffee with Li at 11.30. got a puncture on the way", stops: ["10:00 dentist", "11:30 coffee with Li"], wrong: ["rides slower"] },
+  { who: "car in the shop", text: "Pick up Zara at 3, Costco at 5. Car is in the shop", stops: ["15:00 pick up Zara", "17:00 costco"], wrong: ["rides slower"] },
+  { who: "stolen bike", text: "lab 9-11, shift at 2, my bike got stolen", stops: ["9:00-11:00 lab", "14:00 shift"], wrong: ["rides slower"] },
+  { who: "phone battery", text: "call with Ines at 9, lunch 1. phone battery is dead", stops: ["9:00 call with Ines", "13:00 lunch"], asks: ["phone"] },
+  // Flights, and things without a time beside them
+  { who: "flight cancelled", text: "flight to Berlin at 2pm, call with investors 10am, pick up laptop from the repair shop, dinner with Anna at 8. flight got cancelled", now: "6:00",
+    stops: ["14:00 flight to Berlin", "10:00 call with investors", "20:00 dinner with Anna"], asks: ["laptop"], wrong: ["flight to Berlin off"] },
+  // Meals and a morning run have a usual hour
+  { who: "usual hours", text: "morning run, 9-12 deep work, lunch, 1pm interview, 3pm school pickup, 7pm date night. babysitter just cancelled", now: "6:00",
+    stops: ["7:00 morning run", "9:00-12:00 deep work", "12:00 lunch", "13:00 interview", "15:00 school pickup", "19:00 date night"], wrong: ["babysitter", "?new look after"] },
+  { who: "three meals", text: "breakfast, meeting 10-11, lunch, dentist at 3, dinner", now: "7:00",
+    stops: ["8:00 breakfast", "10:00-11:00 meeting", "12:30 lunch", "15:00 dentist", "19:00 dinner"] },
+  { who: "late lunch", text: "workshop 11 to 1.30\nlunch\ncall with Pia 3", stops: ["11:00-13:30 workshop", "13:30 lunch", "15:00 call with Pia"] },
+  { who: "dinner with somebody", text: "haircut at 4, dinner with Omar", stops: ["16:00 haircut"], asks: ["dinner"] },
+  // Bare verbs
+  { who: "teacher with a migraine", text: "teach 9 to 12, office hours 1-2, faculty meeting at 3, take mum to the hospital at 4:30. I woke up with a migraine", now: "6:00",
+    stops: ["9:00-12:00 teaching", "13:00-14:00 office hours", "15:00 faculty meeting", "16:30 take mum to the hospital"], wrong: ["you home"] },
+  { who: "writer", text: "write 9-12, swim 1, present at 3, cook 6", stops: ["9:00-12:00 writing", "13:00 swim", "15:00 present", "18:00 cook"] },
+  { who: "coach", text: "coach 4 to 6 then study until 9", stops: ["16:00-18:00 coaching", "-21:00 study"] },
+  // The heading of the day is not a stop
+  { who: "wedding heading", text: "Wedding today! hair at 9, photographer at 11, ceremony at 2, dinner at 6. the photographer is stuck in traffic and will be an hour late", now: "6:00",
+    stops: ["9:00 hair", "11:00 photographer", "14:00 ceremony", "18:00 dinner"], wrong: ["photographer to 12:00"] },
+  { who: "moving heading", text: "Moving day. van at 8, keys at noon, pizza with the helpers 6", now: "7:00", stops: ["8:00 van", "12:00 keys", "18:00 pizza"] },
+  { who: "big day heading", text: "Big day tomorrow: exam 10-12, lunch 1, results at 5", stops: ["10:00-12:00 exam", "13:00 lunch", "17:00 results"] },
+  { who: "birthday heading", text: "Kids' birthday! cake pickup 11, party 2-5, bath 7", stops: ["11:00 cake pickup", "14:00-17:00 party", "19:00 bath"] },
+  { who: "exam without a time", text: "gym at 7, exam today, dinner at 8", now: "6:00", stops: ["7:00 gym", "20:00 dinner"], asks: ["exam"] },
+  // Somebody else is late, said in two breaths
+  { who: "late mum", text: "lunch with mum at 1, cinema at 4. mum's train is delayed and she'll be 40 minutes late", stops: ["13:00 lunch with mum", "16:00 cinema"], wrong: ["lunch with mum to 13:40 | mum until 13:40"] },
+  { who: "late plumber", text: "plumber at 10, yoga at 12. The plumber got held up and won't be here till 2", stops: ["10:00 plumber", "12:00 yoga"], wrong: ["plumber to 14:00"] },
+  { who: "guest in traffic", text: "tennis with Rob at 10, lunch 1. Rob is stuck in traffic", stops: ["10:00 tennis with Rob", "13:00 lunch"], wrong: ["tennis with Rob to 10:30 | Rob until 10:30"] },
+  // Bad news that changes nothing we can see
+  { who: "laptop and a deadline", text: "submit hackathon project by 5pm, standup at 10, dentist at 2, call mom. laptop died", now: "6:00",
+    stops: ["-17:00 submit hackathon project", "10:00 standup", "14:00 dentist"], asks: ["call mom", "laptop"] },
+  { who: "cafe owner", text: "open the cafe at 7, supplier at 10, lunch rush 12-2, accountant at 4, close up at 8. barista called in sick", now: "6:00",
+    stops: ["7:00 open the cafe", "10:00 supplier", "12:00-14:00 lunch rush", "16:00 accountant", "20:00 close up"], asks: ["barista"] },
+  { who: "stranger who bails", text: "band practice at 6, dinner at 8. Marco can't come", stops: ["18:00 band practice", "20:00 dinner"], asks: ["Marco"] },
+  { who: "ill colleague", text: "standup 9.30, review with Kim at 11. Kim is ill and Deepa is off sick", stops: ["9:30 standup", "11:00 review with Kim"], wrong: ["kim"], asks: ["Deepa"] },
+  // Shorthand
+  { who: "slashes", text: "10am board meeting, 12 lunch w/ Raj, 2:30 vet for the dog, 5pm yoga. board meeting moved to 2", now: "6:00",
+    stops: ["10:00 board meeting", "12:00 lunch with Raj", "14:30 vet for the dog", "17:00 yoga"], wrong: ["board meeting to 14:00"] },
+  { who: "slash without a space", text: "coffee w/Ana 10, drinks w/ the team 6", stops: ["10:00 coffee with Ana", "18:00 drinks with the team"] },
+  // Shifts that start when the boss says so, and end in the morning
+  { who: "start at seven", text: "gym 10, lunch with Sue 1, bar shift 9 to 2. My boss says I start at 7pm", stops: ["10:00 gym", "13:00 lunch with Sue", "21:00-26:00 bar shift"], wrong: ["bar shift to 19:00"] },
+  { who: "start with nothing known", text: "dinner at 7. They told me to be in at 4", stops: ["19:00 dinner", "16:00 work"] },
+  { who: "night shift behind them", text: "Night shift until 7, dentist at 11, lunch with Sam at 1", stops: ["-7:00 night shift", "11:00 dentist", "13:00 lunch with Sam"] },
+  { who: "night shift ahead", text: "optician 3, dinner 6, night shift 10 to 6", stops: ["15:00 optician", "18:00 dinner", "22:00-30:00 night shift"] },
+  { who: "kids without a verb", text: "Kids from school 3.30, swimming 4.30", stops: ["15:30 kids from school", "16:30 swimming"] },
+  { who: "bare school run", text: "Drop off 8.30, client call 10, pick up 3", stops: ["8:30 drop off", "10:00 client call", "15:00 pick up"] },
 ];

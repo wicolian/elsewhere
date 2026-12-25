@@ -18,11 +18,14 @@ import { linkOf, serviceOf } from "./google/services";
 export type Ctx = MutationCtx<DataModel>;
 
 /** Make the letters say what is true now. For real they go at once, in a copy they wait. */
-export async function retell(ctx: Ctx, { _id: day, midnight }: Doc<"days">, before: Day, after: Day) {
+export async function retell(
+  ctx: Ctx,
+  { _id: day, midnight, wrongBy }: Doc<"days">,
+  before: Day,
+  after: Day,
+) {
   const all = await rowsOf(ctx, "letters", day);
-  const noes = all
-    .filter(({ state, ifNo }) => state === "no" && ifNo?.some(({ says }) => says === after.wrong))
-    .map(({ to }) => to);
+  const noes = all.filter(({ _id }) => _id === wrongBy).map(({ to }) => to);
   const wanted = draft(before, after, noes.length ? { why: FELL_THROUGH, noes } : {}).map((letter) =>
     after.minute < 0 ? { ...letter, text: dated(letter.text, midnight) } : letter,
   );

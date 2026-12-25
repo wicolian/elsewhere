@@ -143,6 +143,7 @@ async function take(
     }
     await ctx.db.patch("days", letter.day, {
       wrong: letter.ifNo?.find((one) => one.thing === thing.key)?.says ?? why,
+      wrongBy: letter._id,
     });
     await remember(ctx, letter.day, name, thing.title);
   }

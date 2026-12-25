@@ -14,13 +14,13 @@ Three things to try:
 
 ## Opening
 
-Reality counts the worlds that leave from it. That count is called an epoch. A world remembers the epoch it left in, for every step on the way up to reality. This is the whole of it:
+History has numbered stretches, called epochs. A world remembers the epoch it left in, for every step on the way up to reality. If something was kept since the last world left, a new epoch begins. If not, the two share one. This is the whole of it:
 
 ```ts engine=src/component/worlds.ts show=leave
 
 ```
 
-With ten rows or with ten thousand, that is two documents read and two written: the count, and the row of the world itself. What `filedBy` is for comes [further down](#neighbours-do-not-meet).
+With ten rows or with ten thousand, that is at most two documents read and two written: the epoch, and the row of the world itself. What `filedBy` is for comes [further down](#neighbours-do-not-meet).
 
 ## The past is kept only when somebody looks
 
@@ -28,7 +28,7 @@ Nothing was copied, so something has to remember what the rows were. Your writes
 
 With no world open, a write reads one row of ours and saves nothing. That is not free: one row took %ms Write one row, no world open% ms, and %ms Write one row, plain Convex% in plain Convex. With a world open it took %ms Write one row, one world open%. [What we measured](/docs/numbers) has the rest.
 
-A real write only reads the counter. It never changes it, so two of your mutations do not get in each other's way because of us.
+A real write only reads the epoch. It never changes it, so two of your mutations do not get in each other's way because of us.
 
 ## Neighbours do not meet
 
@@ -54,6 +54,8 @@ For each row, a world takes the first of these that there is:
 
 A query does not go through all your rows for that. It mixes two sorted streams. One is your own index, read lazily, as always. The other is the short list of rows that differ in this world, in the place you asked for, sorted by the same index. So `take(10)` on a table with 10,010 rows reads twelve documents, your ten and two of ours. Order, bounds, filters and pages work as you know them.
 
+What the past must not decide, you can ask reality directly. `ctx.real` has your rows as they are right now, to read only. Whether this person may still do this, and what is left of a budget, are questions for it.
+
 ## New rows have real ids
 
 A world inserts a new row for real, takes its id and deletes it again, in one transaction. Nobody can see it in between. So the id fits everywhere an id fits, and your schema has checked the row. A bad row fails in the world, and not at the merge.
@@ -70,6 +72,8 @@ What the row was when the world left, what it is now, and what the world made of
 | 10 am  | 11 am        | 2:30 pm        | is a clash               |
 | 10 am  | removed      | 2:30 pm        | is a clash               |
 | no row | no row       | 2:30 pm        | adds the row             |
+
+Numbers get more care than times. Ten chairs are left. A world sells one, and so does somebody in reality. Both write nine, and that looks as if they agree, but eight are left. So a number that a function read before it changed it is a clash whenever the other side changed it too, and besides `"world"` and `"reality"` you can answer `"both"`: that adds the two changes up.
 
 On a clash nothing is written, and you get a list with all three versions. You say who is right and merge again. These are the rules in full. They do not touch a database, so they are easy to test:
 
@@ -92,6 +96,12 @@ When the inner world merges, its changes land in the outer one, and so do the me
 ## Closing is an answer, not an error
 
 When a world closes, every query that shows it runs again at that moment. If they all threw, the page would go blank for something as ordinary as a merge. So the hooks ask in a way that lets the server say "closed", and [`<World>` shows what you want instead](/docs/engine/react#when-a-world-closes).
+
+## What if a function was never switched over?
+
+It knows nothing of worlds, so called from one it would work on the real rows, and nobody would notice. That is why our builders sign their answers. When a function you call from a world comes back without a signature, the whole mutation is undone and says which function it was, even if your code catches the error. As a scheduled job, such a function waits for the merge.
+
+## Cleaning up
 
 In the background a job deletes the rows of the closed world, and the history that nobody looks back to any more.
 

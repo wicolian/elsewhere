@@ -38,8 +38,9 @@ Every function you build takes one more argument, `world`. Leave it out, and the
 | `ctx.world`                                 | `null`                             | what [`worlds.get`](#get) returns                                       |
 | `ctx.effect(kind, { label, payload, run })` | schedules `run` with `payload` now | held, and scheduled once if the world merges                            |
 | `ctx.scheduler`                             | as always                          | held, and [`worlds.advance`](#advance) runs it on the world's clock     |
+| `ctx.real`                                  | your tables, to read only          | your tables as they are right now, to read only                         |
 
-Use `ctx.now()` where you would use `Date.now()`, and `ctx.effect` for everything you cannot take back.
+Use `ctx.now()` where you would use `Date.now()`, and `ctx.effect` for everything you cannot take back. Use `ctx.real` for what must not be old: who may do this, and what is left of a budget. Actions have no database, so they do not have it either.
 
 A helper that is given `ctx` gets its type from the package. There is a `QueryCtx`, a `MutationCtx` and an `ActionCtx`:
 
@@ -145,7 +146,10 @@ The world now sees what it was opened from as it is today, with its own changes 
 
 ```
 
-Every row and every held effect, or nothing at all. `settle` answers clashes by their `key`, with `"world"` or `"reality"`. A clash without an answer comes back in the result, and then nothing was written.
+Every row and every held effect, or nothing at all. `settle` answers clashes by their `key`, with `"world"` or `"reality"`. For a number there is also `"both"`, which adds up what either side did to it. A clash without an answer comes back in the result, and then nothing was written.
+
+- `settle` can be a function too. It gets each clash and returns the answer, or nothing.
+- `seen` takes the clashes that a person had on the screen. Their answer then counts only while the two values are still the ones they saw.
 
 ```ts engine=src/client/types.ts show=MergeResult
 
@@ -175,7 +179,7 @@ Moves the clock and runs nothing.
 
 ```
 
-Lets time pass. Jobs that are due by `to` run in order, each at its own moment on the world's clock. A mutation runs in the world. An action reaches outside, so it is held for the merge. A job that throws has failed, as in reality, and time goes on.
+Lets time pass. Jobs that are due by `to` run in order, each at its own moment on the world's clock. A mutation runs in the world. An action reaches outside, so it is held for the merge, and so is a mutation that cannot run in a world. A job that throws has failed, as in reality, and time goes on.
 
 It runs up to 50 jobs in one call, and returns `{ ran, done }`. While `done` is false there is more, so call it again from a new transaction.
 
@@ -217,4 +221,4 @@ Every error we throw is a `ConvexError`, so its code reaches the browser:
 npx convex-elsewhere check
 ```
 
-Lists every function that writes behind the back of your open worlds, with its line. It looks where your `convex.json` says the functions are, or in the folder you name. It exits with 0 when there are none, with 1 when it found some, and with 2 when it could not look.
+Lists the functions that write behind the back of your open worlds, with their lines. [It reads text](/docs/engine/limits#the-check-reads-text), so it does not see everything. It looks where your `convex.json` says the functions are, or in the folder you name. It exits with 0 when there are none, with 1 when it found some, and with 2 when it could not look.

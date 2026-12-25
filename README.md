@@ -19,7 +19,7 @@ The [judges' page](https://elsewhere.kelashik.in/docs/judges) has the same path 
 
 ## What is new here
 
-Agents are good at having ideas and bad at being careful with your real things. So each of the eight planners works in a **world**: a copy of the running database that opens with two small writes, however much is in it. The app's own queries and mutations run in it unchanged, the screen shows it live, and nothing in it can reach anybody. Keeping a plan is one transaction, and the messages it was holding go out with it.
+Agents are good at having ideas and bad at being careful with your real things. So each of the eight planners works in a **world**: a copy of the running database that opens with at most two small writes, however much is in it. The app's own queries and mutations run in it unchanged, the screen shows it live, and nothing in it can reach anybody. Keeping a plan is one transaction, and the messages it was holding go out with it.
 
 That part is a Convex component any app can use: [`packages/elsewhere`](packages/elsewhere). [Install it with one line](https://elsewhere.kelashik.in/docs/engine), change one import, and your functions can run in a world too. [`examples/convex-tour-chat`](examples/convex-tour-chat) is Convex's own demo with that import changed.
 

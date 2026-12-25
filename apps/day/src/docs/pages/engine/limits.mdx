@@ -12,6 +12,7 @@ These throw `NOT_IN_A_WORLD`.
 | Search vectors with `ctx.vectorSearch`           | Read the rows with an index, or search in reality and pass the ids |
 | Store or delete a file                           | Do it in reality, and keep only its id in a row                    |
 | Read `ctx.db.system`                             | Keep what you need in a table of your own                          |
+| Call a function you did not switch over          | Make it with your own builders. The call is undone                 |
 | Run a mutation or an action of another component | Hand the call to `ctx.effect`, so it happens if the world merges   |
 
 Reading a file works, and so do the queries of other components. They answer with what is there now, and not with how it was when the world opened.
@@ -19,6 +20,8 @@ Reading a file works, and so do the queries of other components. They answer wit
 ## What a world cannot hold back
 
 **A `fetch` in an action.** The call leaves before we could stop it. Put it in a function of its own, and call that with `ctx.effect`. Then it waits for the merge.
+
+**An action that calls a function you did not switch over.** A mutation is undone when that happens. An action has no undo, so what it did has happened, and the error tells you.
 
 **HTTP actions.** They are not wrapped. They can pass `world` on to functions that are:
 
@@ -32,9 +35,9 @@ Reading a file works, and so do the queries of other components. They answer wit
 
 - A world can be read while up to 8,192 rows of a table differ from the real ones. Rows that reality changed since the world opened count too, except in queries that [stay in one place](/docs/engine/how-it-works#neighbours-do-not-meet). Worlds are made for minutes and hours, not for months.
 - So give a busy table an index that begins with whose rows they are. Without one it makes old worlds slower, and every real write to it makes them read again.
-- A merge has to fit in one Convex mutation. On our server 1,000 new rows took 3 to 5 seconds, and 4,000 were too many.
+- A merge has to fit in one Convex mutation. On our server 1,000 rows took about a second and 4,000 took 5 to 7. 5,000 were too many. All those rows together, as they are and as they were, must also stay under 16 MiB.
+- While a world is open, one real mutation can change 4,000 rows. 5,000 were too many. From 200 on they are not filed by place, so every world that reads the table runs again.
 - `ids`, in the result of a merge, has an entry for each new row, and Convex returns at most 1,024 in one object. If you merge more, do not return it from your function.
-- A changed row is stored next to what it was before. So a row close to half of Convex's limit of 1 MB cannot be changed in a world.
 - A function that reads more than 16 rows of a table by their ids, without a query that found them, looks at everything that changed in the table instead.
 
 ## Starting over
@@ -42,17 +45,22 @@ Reading a file works, and so do the queries of other components. They answer wit
 When something a mutation has read changes before it is done, Convex runs it again. Worlds give it two more reasons to:
 
 - A function that queries a table in a world starts over when another one writes to that table in the same world meanwhile. Different worlds do not wait for each other.
-- Opening, refreshing and closing a world writes the counter that your real mutations read. One that is running at that very moment starts over.
+- Opening, refreshing or closing a world can write the epoch that your real mutations read. One that is running at that very moment then starts over. If you want several worlds, open them in one mutation.
+
+## Lists you page by hand
+
+In Convex a page remembers where it ended, so a list can grow without losing a row. A world cannot do that for you. Our `usePaginatedQuery` splits its pages instead, so nothing is lost there. A subscription you write yourself has to pass `endCursor`.
 
 ## Merging
 
 - A clash is about a top level field. Two changes inside one nested object clash.
 - Ids are rewritten where they are a whole value or the key of a record. An id inside a longer string stays as it was.
-- Rules that need more than one row are yours to check. Two sides can each add the same booking without touching the same row. Check right after the merge, in the same mutation, and throw if something is wrong. That undoes the merge, messages and all. [Our own app does this](/docs/engine/agents#check-before-you-keep).
+- Rules that need more than one row are yours to check. Two sides can each add the same booking without touching the same row. And what a world only read is not compared. If it took one admin away because there was a second, and reality took the second, nothing clashes. Check right after the merge, in the same mutation, and throw if something is wrong. That undoes the merge, messages and all. [Our own app does this](/docs/engine/agents#check-before-you-keep).
 - A new row gets its `_creationTime` when it is merged.
 
 ## Time
 
+- A job that cannot run in a world waits for the merge. That is every action, every function you did not switch over, and every job that needs something from the first list.
 - Each world schedules one job of its own, to throw it away when its `ttl` is up. A test that runs every timer (`finishAllScheduledFunctions(vi.runAllTimers)`) lets a day pass, and so throws away its open worlds.
 - A job made in a world is scheduled and cancelled for real, to get a proper id. You see a cancelled entry in the Convex dashboard.
 
@@ -60,11 +68,17 @@ When something a mutation has read changes before it is done, Convex runs it aga
 
 A world id is an argument like any other that a client can send. Your own checks run in the world too, on the world's rows. Keep them in your functions as you always do.
 
+Those rows are as old as the world. Somebody who lost their rights after it opened still has them in there, and money that was spent since is still there too. Where that matters, let the check ask `ctx.real`, which has your rows as they are right now:
+
+```ts sample=convex/reference.ts show=real
+
+```
+
 A pagination cursor in a world has the index values of the last row in it. Do not page over an index with a secret in it.
 
 ## The check reads text
 
-`npx convex-elsewhere check` follows imports of `_generated/server`, and does not know types. When a function hands its whole `ctx` to other code, it cannot see what happens there, so it lists that function as well. If one is meant to be like this, say why in a comment above it, and the check leaves it out: `// elsewhere-ignore: it only writes to its own table`. For a whole file, say it once: `// elsewhere-ignore-file: a mail is never inside a world`.
+`npx convex-elsewhere check` follows imports of `_generated/server`, and does not know types. When a function hands its whole `ctx` to other code, it cannot see what happens there, so it lists that function as well. It does not see functions that a library makes for you, like the ones of an auth library. If one is meant to be like this, say why in a comment above it, and the check leaves it out: `// elsewhere-ignore: it only writes to its own table`. For a whole file, say it once: `// elsewhere-ignore-file: a mail is never inside a world`.
 
 ## Not tried yet
 

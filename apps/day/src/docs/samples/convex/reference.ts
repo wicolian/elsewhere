@@ -1,8 +1,8 @@
 import { v } from "convex/values";
 import { ConvexError } from "convex/values";
-import type { ElsewhereCode, MutationCtx } from "convex-elsewhere";
+import type { ElsewhereCode, MutationCtx, QueryCtx } from "convex-elsewhere";
 import { api } from "./_generated/api";
-import type { DataModel } from "./_generated/dataModel";
+import type { DataModel, Id } from "./_generated/dataModel";
 import { mutation, query, worlds } from "./elsewhere";
 
 const HOUR = 60 * 60 * 1000;
@@ -52,6 +52,7 @@ export const calls = mutation({
     // #region merge
     const merged = await worlds.merge(ctx, id, {
       settle: { [`couriers/${clashes[0]?.id}/load`]: "world" },
+      seen: clashes,
     });
     if (merged.ok) console.log(`${merged.changed} rows changed, ${merged.sent} messages sent.`);
     else console.log(merged.clashes);
@@ -90,6 +91,20 @@ async function rest(ctx: MutationCtx<DataModel>, zone: string) {
 export const restAll = mutation({
   args: { zone: v.string() },
   handler: (ctx, { zone }) => rest(ctx, zone),
+});
+
+// #region real
+/** Even in a world, only somebody who is a courier right now gets an answer. */
+async function mustWorkHere(ctx: QueryCtx<DataModel>, courier: Id<"couriers">) {
+  if (!(await ctx.real.get(courier))) throw new ConvexError("You do not work here any more.");
+}
+// #endregion
+export const myLoad = query({
+  args: { courier: v.id("couriers") },
+  handler: async (ctx, { courier }) => {
+    await mustWorkHere(ctx, courier);
+    return (await ctx.db.get(courier))?.load;
+  },
 });
 
 // #region error

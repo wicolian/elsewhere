@@ -56,11 +56,13 @@ In every file with functions, take the builders from that file:
 
 Your handlers stay as they are. Each function now takes one more argument, `world`, which nobody has to pass. Without it, a function does what it always did.
 
-Do this for every function that writes. A write that goes around these builders is a write that open worlds do not know about, so it shows up in them. This lists the ones you forgot, with their lines, and exits with 1 so it can guard your build:
+Do this for every function that writes. A write that goes around these builders is a write that open worlds do not know about, so it shows up in them. This looks for them, prints their lines, and exits with 1 so it can guard your build:
 
 ```sh
 npx convex-elsewhere check
 ```
+
+If one slips through, it cannot do harm from inside a world: [the call is undone and says so](/docs/engine/how-it-works#what-if-a-function-was-never-switched-over).
 
 ## Open one, look, and merge
 

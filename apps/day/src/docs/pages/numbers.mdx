@@ -15,9 +15,9 @@ A pink bar has a world in it. A blue one is your app without any.
 
 Three things to take from this:
 
-- **Opening does not depend on how much you have.** With 10 rows in the table it reads and writes the same two documents as with 10,010.
+- **Opening does not depend on how much you have.** With 10 rows in the table it reads and writes exactly what it does with 10,010.
 - **A world pays for what differs, and not for what is there.** In a new one, `take(10)` reads two documents more than in reality and took %ms Read `take(10)` in a new world% ms instead of %ms Read `take(10)` in reality%. With 100 changed rows in the way it took %ms Read `take(10)` with 100 rows changed there%. A write looks at the one row it is about: ours was made in a world that had already changed 100 others.
-- **You pay on every real write.** In plain Convex one row took %ms Write one row, plain Convex% ms. With the component and no open world it took %ms Write one row, no world open%, and with one open world %ms Write one row, one world open%. An open world costs more because the old row is saved, once for each index with another first field. Our table has one such index. That is the price of nobody having to copy anything.
+- **You pay on every real write.** In plain Convex one row took %ms Write one row, plain Convex% ms. With the component and no open world it took %ms Write one row, no world open%, and with one open world %ms Write one row, one world open%. An open world costs more because the old row is saved, with a small note for each index that has another first field. Our table has one such index. That is the price of nobody having to copy anything.
 
 ## Two people at once
 

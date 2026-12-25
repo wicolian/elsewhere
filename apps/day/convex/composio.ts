@@ -66,8 +66,8 @@ async function google(link: Link, method: "GET" | "PATCH" | "POST", endpoint: st
     ...(more.body && { body: more.body }), parameters: [...extras(more.query, "query"), ...extras(more.headers, "header")],
   });
   if (!answer || answer.status >= 500 || answer.status === 408) return { is: "unknown" };
-  // The connection itself is gone or shut. Google was never asked.
-  if ([404, 410, 422].includes(answer.status)) return { is: "lost" };
+  // Google was never asked. Either the connection is gone, or we asked for something odd, and only the first is a goodbye.
+  if ([404, 410, 422].includes(answer.status)) return { is: ["shut", "waiting"].includes(await stateOf(link)) ? "lost" : "no" };
   const status = field(answer.data, "status");
   if (answer.status !== 200 || typeof status !== "number") return { is: "no" };
   if (status >= 500) return { is: "unknown" };

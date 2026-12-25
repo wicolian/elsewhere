@@ -55,3 +55,10 @@ export const like = mutation({
     });
   },
 });
+
+export const edit = mutation({
+  args: { messageId: v.id("messages"), body: v.string() },
+  handler: async (ctx, args) => {
+    await ctx.db.patch(args.messageId, { body: args.body });
+  },
+});

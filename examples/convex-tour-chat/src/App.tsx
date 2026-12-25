@@ -1,5 +1,6 @@
 import { useQuery, useMutation } from "convex/react";
 import { api } from "../convex/_generated/api";
+import type { Id } from "../convex/_generated/dataModel";
 import { useEffect, useState } from "react";
 import { faker } from "@faker-js/faker";
 
@@ -10,8 +11,10 @@ export default function App() {
   const messages = useQuery(api.messages.list);
   const sendMessage = useMutation(api.messages.send);
   const likeMessage = useMutation(api.messages.like);
+  const editMessage = useMutation(api.messages.edit);
 
   const [newMessageText, setNewMessageText] = useState("");
+  const [editing, setEditing] = useState<Id<"messages"> | null>(null);
 
   useEffect(() => {
     // Make sure scrollTo works on button click in Chrome
@@ -46,13 +49,29 @@ export default function App() {
                 {message.likes ? <span>{message.likes}</span> : null} 🤍
               </button>
             }
+            {message.author === NAME && (
+              <button
+                className="edit"
+                onClick={() => {
+                  setEditing(message._id);
+                  setNewMessageText(message.body);
+                }}
+              >
+                Edit
+              </button>
+            )}
           </p>
         </article>
       ))}
       <form
         onSubmit={async (e) => {
           e.preventDefault();
-          await sendMessage({ body: newMessageText, author: NAME });
+          if (editing) {
+            await editMessage({ messageId: editing, body: newMessageText });
+            setEditing(null);
+          } else {
+            await sendMessage({ body: newMessageText, author: NAME });
+          }
           setNewMessageText("");
         }}
       >

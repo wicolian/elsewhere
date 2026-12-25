@@ -21,7 +21,7 @@ export function Site() {
         <Mishap place={place}>
           <Switch>
             <Route path="/" component={Home} />
-            <Route path={/^\/(?:demo|day\/(?<id>\w+))\/?$/} component={DayRoute} />
+            <Route path={/^\/(?:demo|day\/(?<id>[a-z0-9]{31,37}))\/?$/} component={DayRoute} />
             <Route path="/new" component={server ? New : Lost} />
             <Route path="/r/:token" component={server ? Reply : Lost} />
             <Route path="/days" component={Days} />

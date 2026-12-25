@@ -91,7 +91,7 @@ export function Broken({ found, solve, undo }: BrokenProps) {
   );
 }
 
-const STANDS: Record<Letter["state"], string> = { held: "Not sent", sent: "Waiting", yes: "Yes", no: "No" };
+const STANDS: Record<Letter["state"], string> = { held: "Sending", sent: "Waiting", yes: "Yes", no: "No" };
 
 export function Answers({ app }: { app: DayApp }) {
   const { day, letters, sample } = app.state!;

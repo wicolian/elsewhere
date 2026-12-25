@@ -1,5 +1,5 @@
 import { SAMPLES, problems, type Problem } from "day-rules";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "wouter";
 import { InCopy } from "../live/day";
 import type { DayApp } from "../live/types";
@@ -27,6 +27,12 @@ export function DayPage({ app, first = null, other }: Props) {
   const { state, plans } = app;
   const day = state?.day;
   const found = useMemo(() => (day ? problems(day) : []), [day]);
+  // A plan you opened belongs to one round of eight. The next round starts at the list again.
+  const round = useRef(plans !== null);
+  useEffect(() => {
+    if (round.current && plans === null) setOpen(null);
+    round.current = plans !== null;
+  }, [plans]);
   if (!state || !day) return <Opening />;
 
   const chosen = plans?.find((plan) => plan.key === open && plan.doing === null && !plan.failed) ?? null;
@@ -77,7 +83,7 @@ function Today({ app, found, other }: { app: DayApp; found: Problem[]; other: Pr
   const { day, sample, letters, reading, unsure } = app.state!;
   const view = useMemo(() => viewOf(day, { found }), [day, found]);
   const trouble = new Set(found.flatMap((problem) => problem.things));
-  const waiting = letters.some((letter) => letter.asks && letter.state === "sent");
+  const waiting = letters.some(({ asks, state }) => asks && (state === "held" || state === "sent"));
   if (!day.things.length && !reading) return <Nothing app={app} />;
   return (
     <>

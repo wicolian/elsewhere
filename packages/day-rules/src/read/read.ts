@@ -6,18 +6,18 @@ import { nearIn } from "./near.ts";
 import { People } from "./people.ts";
 import { clauses, piecesIn } from "./pieces.ts";
 import type { Piece } from "./pieces.ts";
-import { CALLED_IN, IS_OVER, OFF_SCHOOL, OVERSLEPT, soundsWrong } from "./sounds.ts";
+import { CALLED_IN, IN_REPAIR, IS_OVER, LATE, NOT_READY, NOT_STARTED, OFF_SCHOOL, OVERSLEPT, soundsWrong } from "./sounds.ts";
 import { isTalk } from "./talk.ts";
 import { flat, inside } from "./text.ts";
 import type { Span } from "./text.ts";
-import { deskOf, firmOf, placeOf } from "./things.ts";
+import { deskOf, firmOf, kindSaid, placeOf } from "./things.ts";
 import { tidy } from "./tidy.ts";
 import { timesIn } from "./times.ts";
 import { titleOf } from "./title.ts";
 import type { Named } from "./title.ts";
 import { whenOf } from "./when.ts";
 import type { Draft } from "./when.ts";
-import { wrongWith } from "./wrong.ts";
+import { isJob, wrongWith } from "./wrong.ts";
 
 export type Reading = {
   /** The day it is about, with everything new in it. What went wrong is not in it yet: `applyShock(day, shock)`. */
@@ -54,13 +54,17 @@ export function read(text: string, { minute, day: about }: { minute: Minute; day
     else if (!isTalk(inside(low, piece)) && !isTalk(piece.words) && !IS_OVER.test(inside(low, piece))) ask(piece, "left out", `What should I do with "${quoted(piece)}"? I left it out.`);
   };
   for (const piece of piecesIn(source, all.filter((c) => !isWrong(c)))) take(piece);
+  // "Exam at 1.30, lunch, then the exam": they come back to what they told us already.
+  for (const again of drafts.filter((d) => !d.piece.time && drafts.some((o) => o.piece.time && o.thing.title.toLowerCase() === d.thing.title.toLowerCase()))) drafts.splice(drafts.indexOf(again), 1);
 
   // "My boss wants me in at 12" moves the shift they told us about. When they told us about none, it is one.
-  const hasJob = [...before.things, ...drafts.map((d) => d.thing)].some((t) => t.doer === "you" && t.place === "work");
+  const hasJob = [...before.things, ...drafts.map((d) => d.thing)].some((t) => t.doer === "you" && isJob(t));
   const wrong = all.filter(isWrong).filter((c) => {
     const [time] = timesIn(low, c);
     if (hasJob || !time || !CALLED_IN.test(inside(low, c))) return true;
-    take({ ...c, words: "work", time, minutes: null, part: null, isNext: false });
+    // It is still to come: "be in at 4", said in the morning, is this afternoon.
+    const { start } = time, isAhead = start.sure || start.minute > before.minute;
+    take({ ...c, words: "work", time: isAhead ? time : { ...time, start: { ...start, minute: start.minute + 12 * 60, sure: true } }, minutes: null, part: null, isNext: false });
     return false;
   });
   drafts.sort((a, b) => a.piece.from - b.piece.from);
@@ -75,13 +79,14 @@ export function read(text: string, { minute, day: about }: { minute: Minute; day
   }
   for (const { draft, thing, guessed } of rows) pieces.push({ ...typed(draft.piece), thing: thing.key, guessed });
 
-  const placed = rows.map((r) => fromHome(r.thing, rows.map((other) => other.thing)));
+  const planned = [...before.things, ...rows.map((r) => r.thing)];
+  const placed = rows.map((r) => fromHome(r.thing, planned));
   const { things, travel } = fitted(rows.map((r, i) => ({ thing: placed[i]!, guessed: { start: r.guessed.includes("start"), end: r.guessed.includes("end") } })), { ...before, people: people.all }, keyOf);
   let day: Day = { ...before, travel, people: people.all, things: standsOut(before.things, things) };
 
   let shock: Shock | null = null;
   if (wrong.length) {
-    const trouble = wrongWith(day, wrong.map((c) => aboutIt(source, c, all, drafts)), people);
+    const trouble = wrongWith({ ...day, people: people.all.filter((p) => isIn(p.key, before, day, null)) }, wrong.map((c) => aboutIt(source, c, all, drafts)), people);
     for (const [i, c] of wrong.entries()) {
       if (trouble.missed.includes(i)) ask(c, "left out", `What does "${quoted(c)}" change in your day?`);
       else pieces.push({ ...typed(c), thing: null, guessed: [] });
@@ -96,12 +101,15 @@ export function read(text: string, { minute, day: about }: { minute: Minute; day
 
 const inOrder = (a: Span, b: Span) => a.from - b.from;
 
+/** "The photographer is stuck in traffic and will be an hour late": still about the photographer. */
+const STILL_THEM = /^\s*(?:(?:he|she|they)(?:'\w+)?|will|won't|is|isn't|are|aren't|has|hasn't|have|can|can't|cannot|be|not|might|may|probably|only|now|running|going to|gonna|says?|said)\b/;
 /** "Dinner at 7 and my car won't start" is a thing and a trouble. "Leo has a fever and school wants him" is two troubles. */
 function splitWrong(low: string, span: Span): Span[] {
   if (!soundsWrong(inside(low, span))) return [span];
   for (const m of inside(low, span).matchAll(/\s(?:and|so)\s/g)) {
     const here = span.from + m.index;
     const left = { from: span.from, to: here }, right = { from: here + m[0].length, to: span.to };
+    if (soundsWrong(inside(low, left)) && STILL_THEM.test(inside(low, right))) continue;
     // Not in the middle of "Kim and Theo bailed".
     if (!/ /.test(inside(low, left).trim()) && !soundsWrong(inside(low, left))) continue;
     if (soundsWrong(inside(low, right))) return [...splitWrong(low, left), right];
@@ -118,18 +126,19 @@ function goesOn(low: string, all: Span[]): Span[] {
   const found: Span[] = [];
   for (const c of all) {
     const last = found.at(-1), said = inside(low, c), saidLast = last ? inside(low, last) : "";
-    const isMore = soundsWrong(saidLast) && (HE_COMES.test(said) || NEXT_ONE.test(said) || (HE_IS_OFF.test(said) && OFF_SCHOOL.test(said)) || (OVERSLEPT.test(saidLast) && OVERSLEPT.test(said)));
+    const isMore = soundsWrong(saidLast) && (HE_COMES.test(said) || NEXT_ONE.test(said) || (HE_IS_OFF.test(said) && OFF_SCHOOL.test(said)) || (OVERSLEPT.test(saidLast) && OVERSLEPT.test(said)) || (IN_REPAIR.test(saidLast) && NOT_READY.test(said)) || (LATE.test(saidLast) && NOT_STARTED.test(said)));
     if (last && isMore) found[found.length - 1] = { from: last.from, to: c.to };
     else found.push(c);
   }
   return found;
 }
 
+const IT = /^((?:and|but|so) )?(?:it|that)('s|'ll| is| has| was| got)?(?= (?:been |just |now |got |be |only )*(?:moved|pushed|pulled|brought|cancell?ed|postponed|rescheduled|called|off|delayed|late|closed|shut|at \d|now|running|over|starts?|not)\b)/i;
 /** "Dentist at 3. It got moved to 5": say what "it" is. */
 function aboutIt(source: string, clause: Span, all: readonly Span[], drafts: readonly Draft[]): string {
   const said = inside(source, clause), before = all[all.indexOf(clause) - 1];
   const it = before && drafts.findLast((d) => d.piece.from >= before.from && d.piece.to <= before.to);
-  return it ? said.replace(/^((?:and|but|so) )?(?:it|that)(?='s| )/i, (_, first: string | undefined) => `${first ?? ""}${nameThing(it.thing)}`) : said;
+  return it ? said.replace(IT, (_, first: string | undefined, is: string | undefined) => `${first ?? ""}${nameThing(it.thing)}${is === "'s" ? ` ${agree(it.thing, "is")}` : (is ?? "")}`) : said;
 }
 
 function draftOf(piece: Piece, people: People, last: Draft | undefined): Draft | null {
@@ -141,7 +150,7 @@ function draftOf(piece: Piece, people: People, last: Draft | undefined): Draft |
   const others = [...new Set([...met, ...people.in(named.title, side)])];
   let { title } = named;
 
-  const kind = kindOf(title);
+  const kind = kindSaid(title);
   const isTrip = isLift(title) || /^walk\b/i.test(title);
   if (isTrip && OBJECT.test(title)) {
     const child = people.all.findLast((p) => p.role === "child");
@@ -157,7 +166,7 @@ function draftOf(piece: Piece, people: People, last: Draft | undefined): Draft |
   if (along && everybody.length > 1 && everybody.some((p) => p.role === "adult" && p.name.toLowerCase() === along[1]!.toLowerCase())) title = title.slice(0, along.index);
 
   const child = everybody.find((p) => p.role === "child"), { place, where } = placeOf(title, child, last?.thing);
-  const known = kind !== null || piece.time !== null || piece.minutes !== null || place !== "other" || doThing({ title }) !== null || everybody.length > 0;
+  const known = kind !== null || near?.near.how === "about" || piece.time !== null || piece.minutes !== null || place !== "other" || doThing({ title }) !== null || everybody.length > 0;
   if (!known || (!piece.time && isTalk(title))) return null;
 
   const carer = named.doer.role === "you" ? CARES.exec(title) : null, doer = (carer && people.find(`the ${/respite/i.test(carer[1]!) ? "carer" : carer[1]}`)) || named.doer;

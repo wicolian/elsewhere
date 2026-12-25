@@ -23,6 +23,9 @@ const NO_NAME = new Set(("i you he she it we they me him her us them a an the my
   "airline insurance reception support hospital garage school museum exhibition gallery flat house apartment beach zoo sun sunset legal marketing sales finance hr ops design product engineering cheese chips sugar men women ladies free fun real sure once good better " +
   "berlin london paris york tokyo delhi mumbai dubai singapore madrid lisbon rome sydney google zoom teams slack").split(" "));
 
+/** The first word of a line has a capital, whatever it is. */
+export const isNoName = (word: string) => NO_NAME.has(flat(word)) || CHILD.test(flat(word)) || KIND_WORDS.has(flat(word));
+
 /** Without capitals these are the names that end like a plural. "Costumes" and "prescriptions" are no names. */
 const NAME_IN_S = /^(?:jess|chris|james|lucas|thomas|marcus|louis|luis|carlos|nicholas|nicolas|charles|agnes|alexis|andreas|angus|curtis|dennis|doris|elias|francis|frances|gus|hans|iris|jesus|jonas|josephus|jules|kris|lars|lewis|lois|mathias|matthias|miles|moses|niklas|niels|otis|paris|phyllis|rhys|ross|silas|tess|tobias|travis|wes|ines|anais|elis|avis|bess|russ|joss)$/;
 /** What can come after a name: "pick up noah at 3". In "pick up birthday cake" and "rental car" the first word is no name. */

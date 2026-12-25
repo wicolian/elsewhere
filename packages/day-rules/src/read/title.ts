@@ -2,7 +2,7 @@ import { kindOf } from "../kinds.ts";
 import { literal } from "../literal.ts";
 import type { Person } from "../types.ts";
 import { isAction, upper } from "../words.ts";
-import { FETCH } from "./people.ts";
+import { FETCH, isNoName } from "./people.ts";
 import type { People } from "./people.ts";
 import { flat } from "./text.ts";
 
@@ -22,7 +22,7 @@ const TRAILS = wordsOf(
 );
 const longestFirst = (all: string[]) => [...all].sort((a, b) => b.length - a.length).map(literal).join("|");
 const LEADING = new RegExp(`^(?:${longestFirst(LEADS)})(?![a-z'])[\\s,:.\\-]*`, "i");
-const TRAILING = new RegExp(`[\\s,:.\\-(]+(?:${longestFirst(TRAILS)})$`, "i");
+const TRAILING = new RegExp(`(?<!\\bcheck)[\\s,:.\\-(]+(?:${longestFirst(TRAILS)})$`, "i");
 
 /** What people say, and what they would write in a calendar. */
 const SAID_AS: readonly (readonly [RegExp, string])[] = [
@@ -31,7 +31,11 @@ const SAID_AS: readonly (readonly [RegExp, string])[] = [
   [/\b(?:pop|nip)(?:ping)? (?:over |out |down |in )?(?:to|into) /i, ""],
   [/^(?:to )?leave (?:to|and) /i, ""],
   [/^((?:my |our )?[\p{L}'-]+)(?:'s| is)? (?:calling|ringing|phoning)(?: me)?$/iu, "call with $1"],
-  [/^(?:be |get )?(?:back )?(?:at )?home (?:for|to) (?=\p{L})/iu, ""],
+  [/^(?:be |get )?(?:back )?(?:at )?home for (?:a |an |the |my )?(\p{L}.*)$/iu, "$1 at home"],
+  [/^(?:be |get )?(?:back )?(?:at )?home to (?=\p{L})/iu, ""],
+  [/^back (?:to|at|in) (?=(?:the )?(?:work|school|office|desk))/i, ""],
+  // "Get nails done"
+  [/^(?:get )?(?:my )?(hair|nails|lashes|brows) (?:done|cut|coloured|colored)$/i, "$1"],
   [/^(?:(?:be )?at )?(?:my |the )?desk$/i, "desk work"],
   [/^(?:be )?(?:back |at )?home$/i, "arriving home"],
   [/^(?:(?:be )?in |go to |go |off to )?bed$/i, "bedtime"],
@@ -45,11 +49,25 @@ const SAID_AS: readonly (readonly [RegExp, string])[] = [
   [/^(?:(?:i've |i |have |had |got )*(?:a |an )?)?with (?=\p{L})/iu, "meeting with "],
 ];
 
+/** Short for longer words, so they are written in capitals. */
+const WRITTEN: readonly (readonly [RegExp, string])[] = ["GP", "TV", "MOT", "MRI", "PTA", "PE", "U3A", "HR", "ATM"].map((word) => [new RegExp(`\\b${word}\\b`, "gi"), word] as const);
+
+/** "Suit from the dry cleaners", "Leo from school": somebody has to go and get it. */
+const TO_FETCH = /^(?=(?:the |my )?[\p{L}' ]+ from (?:the |my )?(?:\p{L}+ )?(?:school|nursery|daycare|club|station|airport|dry cleaners?|cleaners|estate agent|post office|shops?|pharmacy|chemist|bakery|garage|kennels?)$)(?!(?:pick|get|collect|fetch|bring|take|drop|train|bus|flight|drive|walk|lift|call|work)\b)/iu;
+
 const RELATION = /\b(?:my|our) (?=(?:mum|mom|mummy|mommy|dad|daddy|grandma|granny|gran|nan|nana|grandpa|grandad|granddad|amma|appa)\b)/gi;
 const BASE: Record<string, string> = { picks: "pick", picking: "pick", takes: "take", taking: "take", drops: "drop", dropping: "drop", collects: "collect", collecting: "collect", fetches: "fetch", fetching: "fetch", gets: "get", getting: "get", brings: "bring", bringing: "bring", walks: "walk", walking: "walk", "looks after": "look after", "looking after": "look after", babysits: "babysit", babysitting: "babysit" };
 /** What you are doing is a thing to do: "picking up my niece", "cooking dinner". A swimming lesson is not. */
 const DOING: Record<string, string> = { ...BASE, cooking: "cook", making: "make", visiting: "visit", meeting: "meet", interviewing: "interview", feeding: "feed", returning: "return", buying: "buy", finishing: "finish", writing: "write", helping: "help", tidying: "tidy", cleaning: "clean" };
 const IS_DOING = new RegExp(`^(${Object.keys(DOING).filter((w) => /ing\b/.test(w)).join("|")}) (?!with|at|in|on|for|and|lesson|class|practice|party)(?=\\S)`, "i");
+/** Nobody is at "the teach". As a noun it reads well in every sentence. A swim, a run and a walk do so already. */
+const AS_NOUN: Record<string, string> = {
+  teach: "teaching", coach: "coaching", present: "presentation", perform: "performance", rehearse: "rehearsal", write: "writing", read: "reading", edit: "editing", code: "coding", record: "recording", paint: "painting", draw: "drawing",
+  sew: "sewing", knit: "knitting", sing: "singing", climb: "climbing", cycle: "cycling", ski: "skiing", stretch: "stretching", exercise: "workout", meditate: "meditation", garden: "gardening", iron: "ironing", vote: "voting", volunteer: "volunteering", grade: "grading", tutor: "tutoring",
+};
+const BARE_VERB = new RegExp(`^(${Object.keys(AS_NOUN).join("|")})(?=$| (?:at|with|in|on)\\b)`, "i");
+/** "Train at 6" is on rails. "Train with Kim" is not. */
+const TRAIN_WITH = /^train (?=with|at the (?:gym|track|pool))/i;
 const SOMEBODY_DOES = new RegExp(`^(?<who>(?:my |our |the )?[a-zà-ÿ][a-zà-ÿ'-]*)(?:'s| is| will| can)? (?<verb>${Object.keys(BASE).join("|")}|pick|take|drop|collect|fetch|get|bring|walk|look after|babysit)(?<rest> .+)$`, "i");
 /** "Ella has a birthday party" is Ella's birthday party. */
 const HAS = /^(?<who>(?:my |our |the )?[\p{L}-]+)(?: has| have|'s| has got|'s got) (?:got )?(?:a |an |the |his |her |their )(?<what>\S.*)$/iu;
@@ -112,7 +130,7 @@ function named(said: string, people: People): Named | null {
   const has = HAS.exec(rest), whose = has && !kindOf(has.groups!.who!) ? people.find(has.groups!.who!) : null;
   if (whose && whose.role !== "you") rest = `${upper(whose.name)}'s ${has!.groups!.what}`;
   const does = SOMEBODY_DOES.exec(rest), who = does && people.find(does.groups!.who!);
-  if (guest && guest.role !== "you" && guest.role !== "desk") rest = `${coming!.groups!.what ?? "Visit"} with ${guest.name} at home`;
+  if (guest && guest.role !== "you" && guest.role !== "desk") rest = coming!.groups!.what ? `${coming!.groups!.what} with ${guest.name} at home` : `${guest.name}'s visit`;
   else if (does && who && who.role !== "child") {
     doer = who;
     const verb = does.groups!.verb!.toLowerCase();
@@ -122,15 +140,21 @@ function named(said: string, people: People): Named | null {
     rephrase();
     rest = ARRIVES.exec(rest)?.groups!.who ?? rest;
     const lift = TO_PLACE.exec(rest);
-    if (lift && !new RegExp(`^(?:${FETCH}|going|go)\\b`, "i").test(rest) && people.find(lift.groups!.who!, { child: true })?.role === "child") rest = `take ${rest}`;
+    if (lift && !new RegExp(`^(?:${FETCH}|going|go)\\b`, "i").test(rest) && people.find(lift.groups!.who!, { child: true })?.role === "child") rest = after("take", rest);
   }
   strip();
+  if (doer.role === "you" && !isAction(rest)) rest = TO_FETCH.test(rest) ? after("pick up", rest) : rest;
   rest = rest.replace(IS_DOING, (verb) => `${DOING[verb.trim().toLowerCase()]!} `);
+  if (!isAction(rest)) rest = rest.replace(BARE_VERB, (verb) => AS_NOUN[verb.toLowerCase()]!).replace(TRAIN_WITH, "training ");
   const own = OWN_THING.exec(rest);
   if (own && !kindOf(own.groups!.who!) && people.find(own.groups!.who!)) rest = rest.replace(own.groups!.who!, `${upper(own.groups!.who!)}'s`);
   rest = withNames(rest.replace(RELATION, "").replace(/\bmy\b/gi, "your").replace(/\bmyself\b/gi, "yourself"), people);
+  for (const [pattern, as] of WRITTEN) rest = rest.replace(pattern, as);
   return isTitle(rest) ? { title: upper(short(rest)), doer } : null;
 }
+
+/** "Kids from school" becomes "pick up kids from school", and "Sam" stays Sam. */
+const after = (verb: string, rest: string) => `${verb} ${isNoName(rest.split(/\s/)[0]!) ? rest.charAt(0).toLowerCase() + rest.slice(1) : rest}`;
 
 /** "lunch with sam" is lunch with Sam. */
 function withNames(title: string, people: People): string {

@@ -1,5 +1,6 @@
 import type { Kind } from "../kinds.ts";
 import { travelBetween } from "../problems.ts";
+import { HOME } from "../types.ts";
 import type { Minute, Person, Thing } from "../types.ts";
 import { agree, clock, doThing, nameThing } from "../words.ts";
 import { settle } from "./halves.ts";
@@ -7,6 +8,7 @@ import { isCalled } from "./near.ts";
 import type { Near } from "./near.ts";
 import type { Piece } from "./pieces.ts";
 import type { Guessed } from "./read.ts";
+import type { Time } from "./times.ts";
 
 /** One thing on its way to becoming a row of the day. */
 export type Draft = {
@@ -28,9 +30,11 @@ const HANDED_IN = /\b(?:deadline|due|hand in|submit)\b/i;
 /** Everybody knows about when these are, also when they are not in the day. */
 const MEALS: Record<string, readonly [before: Minute, after: Minute]> = { breakfast: [8 * 60, 9 * 60], lunch: [12 * 60, 14 * 60], dinner: [18 * 60, 20 * 60], supper: [18 * 60, 20 * 60], school: [8.5 * 60, 15.5 * 60] };
 
+/** Over as soon as it begins. */
+const A_MOMENT = /^(?:arriving home|leaving)$/i;
 /** How long it takes: what they said, or else what such a thing usually takes. */
 const usual = ({ piece, thing, kind, child }: Draft): Minute =>
-  piece.minutes ?? (child && /^(?:pick|collect|fetch|drop|get|bring|take)\b/i.test(thing.title) ? 15 : (kind?.minutes ?? 60));
+  piece.minutes ?? (child && /^(?:pick|collect|fetch|drop|get|bring|take)\b/i.test(thing.title) ? 15 : A_MOMENT.test(thing.title) ? 10 : (kind?.minutes ?? 60));
 const hasTime = ({ piece }: Draft) => piece.time !== null;
 
 /** A time for every draft. Null for what has none, not even a hint. */
@@ -38,7 +42,8 @@ export function whenOf(drafts: readonly Draft[], now: Minute, travel: Minute, be
   const timed = drafts.filter(hasTime);
   // Whoever writes 14:20 most likely also means the morning when they write 9:15.
   const is24 = timed.some(({ piece: { time } }) => [time!.start, time!.end].some((c) => c?.digital && c.sure && (c.minute >= 13 * 60 || c.minute < 60)));
-  const settled = settle(timed.map((d) => ({ time: d.piece.time!, kind: d.kind, part: d.piece.part, minutes: usual(d), is24 })), now);
+  for (const d of timed) d.piece = { ...d.piece, time: untilMorning(d, d === drafts.at(-1), now) };
+  const settled = settle(timed.map((d) => ({ time: d.piece.time!, kind: d.kind && NIGHT.test(d.thing.title) ? { ...d.kind, hours: AT_NIGHT } : d.kind, part: d.piece.part, minutes: usual(d), is24 })), now);
 
   const found: (When | null)[] = drafts.map(() => null);
   const inDay = (): Thing[] => [...before, ...drafts.flatMap((d, i) => (found[i] ? [{ ...d.thing, ...pick(found[i]) }] : []))];
@@ -53,7 +58,55 @@ export function whenOf(drafts: readonly Draft[], now: Minute, travel: Minute, be
     const last = i > 0 && found[i - 1] ? { ...drafts[i - 1]!.thing, ...pick(found[i - 1]!) } : null;
     found[i] ??= nearItsTime(draft, last, now, travel, inDay());
   }
+  // Lunch without a time is at lunch time, in the gap that the others leave. On its own it is no plan yet.
+  if (inDay().length) for (const [i, draft] of drafts.entries()) found[i] ??= atUsualHour(draft, { from: found.slice(0, i).findLast(Boolean)?.end ?? 0, to: found.slice(i + 1).find(Boolean)?.start ?? MIDNIGHT }, now, travel, inDay());
   return found;
+}
+
+/** When people do these, when they do not say so. */
+const USUAL_HOURS: readonly (readonly [RegExp, Minute])[] = [
+  [/^breakfast\b/i, 8 * 60], [/^brunch\b/i, 11 * 60], [/^(?:quick )?lunch\b/i, 12.5 * 60], [/^(?:early )?(?:dinner|supper)\b/i, 19 * 60], [/^(?:early )?morning /i, 7 * 60], [/^evening /i, 19 * 60],
+];
+const EATING = /\b(?:breakfast|brunch|lunch|dinner|supper)\b/i;
+const AROUND = 90, SHORTER = [45, 30], MOST_OF_A_DAY = 6 * 60;
+
+/** With somebody else, only they know the time they agreed on. */
+function atUsualHour(draft: Draft, between: { from: Minute; to: Minute }, now: Minute, travel: Minute, others: readonly Thing[]): When | null {
+  const { thing, kind, piece } = draft, { title } = thing, hour = USUAL_HOURS.find(([what]) => what.test(title))?.[1];
+  if (hour === undefined || thing.with.length || / with /i.test(title) || !kind || !(kind.routine || EATING.test(title))) return null;
+  const mine = others.filter((t) => t.doer === thing.doer && t.state === "on" && !t.light), isLong = (t: Thing) => t.end - t.start >= MOST_OF_A_DAY;
+  const busy = mine.filter((t) => !isLong(t));
+  /** The thing as it is when it begins then, or null when there is no room for it. */
+  const placed = (start: Minute, end: Minute): Thing | null => {
+    if (start < Math.max(now, kind.hours[0]) || start > kind.hours[1] || Math.abs(start - hour) > AROUND) return null;
+    const near = mine.find((t) => t.start < end && t.end > start - travel);
+    const there = EATING.test(title) && near ? eatenAt(thing, near) : thing, way = (t: Thing) => travelBetween({ travel }, t, there);
+    return busy.every((t) => t.end + way(t) <= start || t.start - way(t) >= end) ? there : null;
+  };
+  const cost = (start: Minute, end: Minute) => Math.abs(start - hour) + (start >= between.from && end <= between.to ? 0 : AROUND);
+  for (const minutes of [usual(draft), ...(piece.minutes ? [] : SHORTER.filter((m) => m < usual(draft)))]) {
+    const starts = [hour, ...busy.flatMap((t) => [t.end, t.end + travel, ...[0, travel].map((way) => Math.floor((t.start - way - minutes) / 15) * 15)])];
+    const [start] = starts.filter((at) => placed(at, at + minutes)).sort((a, b) => cost(a, a + minutes) - cost(b, b + minutes));
+    if (start === undefined) continue;
+    draft.thing = placed(start, start + minutes)!;
+    return { start, end: start + minutes, guessed: ["start", "end"], says: `You gave no time for ${nameThing(thing)}. I put it at ${clock(start)}.` };
+  }
+  return null;
+}
+/** Lunch right after a meeting is where the meeting was. Nobody said that they go out for it. */
+function eatenAt(meal: Thing, { place, where }: Thing): Thing {
+  if (place === "online") return { ...meal, place: "home", where: HOME };
+  return ["home", "work", "school"].includes(place) ? { ...meal, place, where } : meal;
+}
+
+const NIGHT = /\b(?:night|bar|club|evening) (?:shift|duty)\b|\bnights\b/i, AT_NIGHT: [Minute, Minute] = [17 * 60, MIDNIGHT], SMALL_HOURS = 5 * 60;
+/** "Night shift until 7" is seven in the morning: today's when the day goes on after it, and tomorrow's when it comes last. So is "bar until 2 am". */
+function untilMorning({ piece, thing }: Draft, isLast: boolean, now: Minute): Time {
+  const time = piece.time!, { minute, sure } = time.start;
+  if (time.role !== "until" || time.end) return time;
+  const ends = (at: Minute): Time => ({ ...time, start: { ...time.start, minute: at, sure: true } });
+  if (NIGHT.test(thing.title) && minute <= 12 * 60) return ends(now >= minute && isLast ? minute + MIDNIGHT : minute);
+  return sure && minute < SMALL_HOURS && minute <= now ? ends(minute + MIDNIGHT) : time;
 }
 const pick = ({ start, end }: When) => ({ start, end });
 
@@ -64,7 +117,8 @@ function atItsTime(draft: Draft, { start, end, other }: ReturnType<typeof settle
     to = start;
     // Work until 5 goes on since the thing before it. Cooking by 7 takes as long as cooking takes.
     const since = others.filter((t) => t.doer === draft.thing.doer && t.end < to).reduce((late, t) => Math.max(late, t.end), 0);
-    from = draft.piece.minutes || role !== "until" ? to - usual(draft) : Math.max(now, since || Math.min(NINE, to - 30));
+    const isOvernight = to > MIDNIGHT || to <= now;
+    from = draft.piece.minutes || role !== "until" || isOvernight ? Math.max(to - usual(draft), to > now ? now : 0) : Math.max(now, since || Math.min(NINE, to - 30));
     from = from < to ? from : to - SHORTEST;
     guessed.push("start");
   } else if (role === "after") {

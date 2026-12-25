@@ -1,12 +1,12 @@
 // Every day next to what became of it, to read as the person who typed it: node test/typed/print.ts [words of "who"]
 import { nameOf, problems } from "../../src/index.ts";
-import { DAYS } from "./days.ts";
+import { DAYS, MORE } from "./days.ts";
 import { broken, score, troubleOf } from "./score.ts";
 
 const time = (m: number) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`;
 const about = process.argv[2];
 const count = { right: 0, asked: 0, wrong: 0 };
-for (const typed of DAYS) {
+for (const typed of [...DAYS, ...MORE]) {
   const { verdict, misses, reading } = score(typed), { day, shock, unsure } = reading;
   count[verdict]++;
   if (about && !(about === "bad" ? verdict !== "right" : typed.who.includes(about))) continue;

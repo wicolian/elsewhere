@@ -34,7 +34,7 @@ export function settle(items: readonly Timed[], now: number): Settled[] {
     if ((time.end ? (endAfter(at, time.end) ?? at) : at + (time.role === "at" ? minutes : 0)) <= now) cost += 1.25;
     return cost;
   };
-  const after = (before: number, at: number) => (at < before ? 1.5 : 0);
+  const after = (before: number, at: number) => (at < before ? 2 : 0);
 
   // The cheapest row of times, found one thing at a time.
   let rows = [{ cost: 0, picks: [] as number[] }];
@@ -46,10 +46,13 @@ export function settle(items: readonly Timed[], now: number): Settled[] {
   }
   const { picks } = rows.reduce((a, b) => (b.cost < a.cost ? b : a), { cost: Infinity, picks: [] as number[] });
 
+  // "Before the late shift, gym at 9" is not at 9 in the evening.
+  const isTaken = (i: number, at: number) => items.some(({ time }, n) => { const end = n !== i && time.end && endAfter(picks[n]!, time.end); return end && picks[n]! <= at && at < end; });
+
   return items.map(({ time }, i) => {
     const at = picks[i]!;
     const cost = (m: number) => alone(i, m) + (i ? after(picks[i - 1]!, m) : 0) + (i + 1 < picks.length ? after(m, picks[i + 1]!) : 0);
-    const other = choices[i]!.find((m) => m !== at && cost(m) - cost(at) < 1) ?? null;
+    const other = choices[i]!.find((m) => m !== at && cost(m) - cost(at) < 1 && !isTaken(i, m)) ?? null;
     return { start: at, end: time.end && endAfter(at, time.end), other };
   });
 }

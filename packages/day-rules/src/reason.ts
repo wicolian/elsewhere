@@ -3,6 +3,8 @@ import { isDear, personOf, toMe } from "./words.ts";
 
 const ILL =
   /\b(?:fevers?|sick|ill|unwell|flu|cold|cough\w*|temperature|vomit\w*|thr[eo]w(?:ing)? up|stomach|tummy|bug|pox|covid|rash|infection|headache|migraine|dizzy|lice|poorly|pain|injur\w*|hurt|sprain\w*|depress\w*|anxi\w*|panic|period|pregnan\w*|hung ?over|exhausted)\b/i;
+/** A sprained ankle is no illness. */
+const HURT = /\b(?:injur\w*|hurt|sprain\w*|twist\w*)\b/i;
 const WORSE =
   /\b(?:hospital|ambulance|emergency|a ?& ?e|accident|surgery|operation|died|dead|death|passed away|funeral|cancer|stroke|heart attack|broke (?:his|her|their|my|your|an?) (?:arm|leg|wrist|foot|ankle|hip|hand|finger|nose|back))\b/i;
 const CHILD = /\b(?:child|children|kids?|son|daughter|baby|toddler)\b/i;
@@ -15,7 +17,7 @@ const YOU =
  */
 export function reason(day: Day, to: Person, wrong: string): string {
   if (isDear(day, to.key) || !(ILL.test(wrong) || WORSE.test(wrong))) return toMe(wrong);
-  if (YOU.test(wrong)) return "I am ill today.";
+  if (YOU.test(wrong)) return HURT.test(wrong) ? "I hurt myself." : "I am ill today.";
   const isNamed = (p: Person) =>
     new RegExp(`\\b${p.name.replace(/^(?:The|Your) /, "").replace(/[^\p{L}\p{N} ]/gu, ".")}\\b`, "iu").test(
       wrong,

@@ -32,6 +32,8 @@ const BRING = /\b(?:to (?:the )?(?:school|nursery|daycare|kindergarten)|drop|tak
 const FETCH = /\b(?:pick.?up|pick|collect|fetch|get|bring)\b/i;
 const SCHOOL = /\b(?:school|nursery|kindergarten|daycare|day care|creche|preschool|childminder)\b/i;
 const COMES = /\b(?:com(?:e|es|ing)|arriv(?:e|es|ing)|let (?:him|her|them|\w+ \w+) in)\b/i;
+const DRIVE = /\b(?:drive|take|bring|drop|give (?:him|her|them|\w+) a (?:lift|ride))\b/i;
+const FOR_WORK = /\b(?:van|truck|lorry|trailer)\b/i;
 /** They have told us that it can't, in so many words. */
 const CANT_MOVE =
   /\b(?:can(?:no|['’])?t|cannot|not|neither|nor) (?:be )?(?:mov|miss|chang|reschedul)|\bneither\b/i;
@@ -422,8 +424,11 @@ class Accountant {
     );
     const isNew = (one: Thing) => !this.#before.things.includes(one);
     if (news.what === "needed" && written.some(isNew)) return;
-    const said = this.#who(news.who ?? "you") ?? this.#people.you,
-      needy = this.#everybody(news.with);
+    const given = this.#who(news.who ?? "you") ?? this.#people.you,
+      listed = this.#everybody(news.with);
+    // "Mum has to be at the airport at ten" is about Mum. She is who needs somebody, and not who does it.
+    const isAboutThem = news.what === "needed" && !listed.length && given.role !== "you";
+    const [said, needy] = isAboutThem ? [this.#people.you, [given]] : [given, listed];
     const who = said.role === "child" || needy.includes(said) ? this.#people.you : said,
       // The one who needs somebody, and not whoever let you down.
       others = needy.filter((one) => one !== who);
@@ -468,6 +473,10 @@ class Accountant {
         ...{ key: `${doer}-cannot`, who: doer!, from: this.#now, until: DAY, where: null },
         why: sentence(news.why),
       });
+      return;
+    }
+    if (news.what === "needed" && others.length && news.where && news.from && DRIVE.test(news.said)) {
+      shock.add.push(this.#takeThem(others, news, from, day));
       return;
     }
     const title = isMinding
@@ -596,9 +605,12 @@ class Accountant {
     const who = this.#who(news.who ?? "you")?.key,
       until = minuteIn(news.until) ?? FAR;
     const named = things.filter(({ title }) => title.split(/\s+/).some((word) => isIn(news.said, word)));
+    // The baker's van is for the cake. The rest of the day may well be on foot.
     const all = named.length
       ? named
-      : day.things.filter((one) => one.doer === who && one.start < until && !isRide(one));
+      : things.length && FOR_WORK.test(news.said)
+        ? things
+        : day.things.filter((one) => one.doer === who && one.start < until && !isRide(one));
     return all.filter(
       ({ place, where, end, state }) =>
         state === "on" && place !== "online" && where !== HOME && end > this.#now,
@@ -609,6 +621,17 @@ class Accountant {
   #from = (news: ToldNews): Minute =>
     minuteIn(news.from) ??
     (/\b(?:tonight|evening)\b/i.test(news.said) ? Math.max(this.#now, EVENING) : this.#now);
+  /** They have to be there at ten, and it is you who takes them. */
+  #takeThem(others: readonly Person[], news: ToldNews, at: Minute, day: Day): Thing {
+    const goal = news.where!.trim().replace(/^(?:the|a|an) /i, ""),
+      isName = /^\p{Lu}/u.test(goal) && this.#text.includes(goal);
+    const title = `Take ${list(others.map(({ name }) => inside(name)))} to ${isName ? "" : "the "}${isName ? goal : goal.toLowerCase()}`;
+    return {
+      ...{ key: keyOf(title, day.things), title, place: news.place ?? "other", where: upper(goal) },
+      ...{ start: Math.max(at - SOME_TIME, 0), end: at, doer: "you", with: others.map(({ key }) => key) },
+      ...{ firm: ["time", "place", "today"], weight: 3, light: false, state: "on", stuck: null },
+    };
+  }
   /** "Between two and four" is all of that time. Otherwise it takes about an hour. */
   #letIn(others: readonly Person[], start: Minute, until: Minute | null, day: Day): Thing {
     const end = until === null ? start + HOUR : ends(start, until);
@@ -703,7 +726,13 @@ export const nothing = (says: string): Shock => ({
 const isIn = (said: string, word: string) =>
   word.length > 3 && new RegExp(`(?<![\\p{L}\\p{N}])${literal(word)}(?![\\p{L}\\p{N}])`, "iu").test(said);
 const sentence = (said: string) => {
-  const text = upper(said.trim().replace(/\s*[—–]\s*/g, ", "));
+  const text = upper(
+    said
+      .trim()
+      .replace(/\s*[—–]\s*/g, ", ")
+      // The reader writes 14:00, and nobody here says that.
+      .replace(/\b(?:1[3-9]|2[0-3]):[0-5]\d\b/g, (time) => clock(minuteIn(time)!)),
+  );
   return !text || /[.!?]$/.test(text) ? text : `${text}.`;
 };
 const isCalled = ({ name }: Person, low: string) => {

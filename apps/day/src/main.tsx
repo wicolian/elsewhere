@@ -9,6 +9,9 @@ import "./styles/new.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { Site } from "./site/Site";
+import { watch } from "./site/watch";
+
+watch();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

@@ -3,7 +3,20 @@
 // What leaves is made here from nothing, piece by piece: the kind of error, the line of our code, the sort of page.
 import { ConvexError } from "convex/values";
 
-const PAGES = ["", "demo", "day", "new", "calendar", "connect", "r", "days", "sign-in", "callback", "privacy", "docs"];
+const PAGES = [
+  "",
+  "demo",
+  "day",
+  "new",
+  "calendar",
+  "connect",
+  "r",
+  "days",
+  "sign-in",
+  "callback",
+  "privacy",
+  "docs",
+];
 /** Somebody whose page breaks in a loop is one piece of news, not a thousand. */
 const AT_MOST = 10;
 
@@ -27,13 +40,17 @@ export function asked() {
 export function ready() {
   const [startTime, end] = [since, new Date()];
   since = null;
-  if (startTime) tell(({ startInactiveSpan }) => startInactiveSpan({ name: "asked for eight to eight ready", op: "day.ask", startTime }).end(end));
+  if (startTime)
+    tell(({ startInactiveSpan }) =>
+      startInactiveSpan({ name: "asked for eight to eight ready", op: "day.ask", startTime }).end(end),
+    );
 }
 
 /** Something broke. For what a page catches itself, too. */
 export function broke(error: unknown) {
   // A refusal is an answer, and other people's scripts throw nothing we can read.
-  if (error instanceof Error && !(error instanceof ConvexError) && told++ < AT_MOST) tell(({ captureException }) => captureException(error));
+  if (error instanceof Error && !(error instanceof ConvexError) && told++ < AT_MOST)
+    tell(({ captureException }) => captureException(error));
 }
 
 function tell(what: (to: Awaited<NonNullable<typeof sentry>>) => void) {
@@ -42,8 +59,16 @@ function tell(what: (to: Awaited<NonNullable<typeof sentry>>) => void) {
 }
 
 async function load(dsn: string) {
-  if (document.readyState !== "complete") await new Promise((done) => window.addEventListener("load", done, { once: true }));
-  const { BrowserClient, captureException, defaultStackParser, getCurrentScope, makeFetchTransport, startInactiveSpan } = await import("@sentry/react");
+  if (document.readyState !== "complete")
+    await new Promise((done) => window.addEventListener("load", done, { once: true }));
+  const {
+    BrowserClient,
+    captureException,
+    defaultStackParser,
+    getCurrentScope,
+    makeFetchTransport,
+    startInactiveSpan,
+  } = await import("@sentry/react");
   const client = new BrowserClient({
     dsn,
     transport: makeFetchTransport,
@@ -53,7 +78,15 @@ async function load(dsn: string) {
     tracesSampleRate: 1,
     sendClientReports: false,
     // Left out, each of these means yes.
-    dataCollection: { userInfo: false, cookies: false, httpHeaders: false, httpBodies: [], urlQueryParams: false, stackFrameVariables: false, frameContextLines: 0 },
+    dataCollection: {
+      userInfo: false,
+      cookies: false,
+      httpHeaders: false,
+      httpBodies: [],
+      urlQueryParams: false,
+      stackFrameVariables: false,
+      frameContextLines: 0,
+    },
     beforeSend: ({ event_id, timestamp, platform, level, sdk, exception }) => ({
       ...{ type: undefined, event_id, timestamp, platform, level, sdk },
       tags: { page: page() },
@@ -77,7 +110,17 @@ function page() {
   return PAGES.includes(first) ? `/${first}` : "other";
 }
 
-function ourLine({ filename = "", function: name, lineno, colno }: { filename?: string; function?: string; lineno?: number; colno?: number }) {
+function ourLine({
+  filename = "",
+  function: name,
+  lineno,
+  colno,
+}: {
+  filename?: string;
+  function?: string;
+  lineno?: number;
+  colno?: number;
+}) {
   const file = /\/(?:assets|src)\/[\w./-]+\.(?:js|tsx?)/.exec(filename)?.[0];
   return file ? [{ filename: file, function: name, lineno, colno, in_app: true }] : [];
 }

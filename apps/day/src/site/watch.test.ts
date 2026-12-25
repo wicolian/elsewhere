@@ -9,9 +9,18 @@ beforeEach(() => {
   vi.stubGlobal("window", window);
   vi.stubGlobal("document", { readyState: "complete" });
   vi.stubGlobal("location", new URL("https://day.example/r/SECRET1?share=SECRET2"));
-  vi.stubGlobal("fetch", async (to: unknown, init: RequestInit) => (sent.push(`${String(to)} ${String(init.body)}`), new Response("{}")));
+  vi.stubGlobal(
+    "fetch",
+    async (to: unknown, init: RequestInit) => (
+      sent.push(`${String(to)} ${String(init.body)}`),
+      new Response("{}")
+    ),
+  );
 });
-afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
 
 const breaks = (error: Error) => window.dispatchEvent(Object.assign(new Event("error"), { error }));
 
@@ -21,7 +30,11 @@ test("what broke, on which sort of page and how long eight took is told, and not
   watch();
   asked();
   breaks(new ConvexError("Maria said no already."));
-  breaks(Object.assign(new TypeError("Maria, +49 151 0000000", { cause: new Error("maria@example.com") }), { day: "Dentist" }));
+  breaks(
+    Object.assign(new TypeError("Maria, +49 151 0000000", { cause: new Error("maria@example.com") }), {
+      day: "Dentist",
+    }),
+  );
   breaks(Object.assign(new Error("x"), { name: "Maria is ill" }));
   ready();
   ready();

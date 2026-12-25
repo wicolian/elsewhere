@@ -58,7 +58,7 @@ const TEMPERAMENTS: readonly Temper[] = [
   {
     key: "big", name: "Protect the big one",
     says: "What today is about gets all of you. The rest makes room.",
-    brief: "The things with weight 3 stay at their time, done by the same person, with nothing else going on around them. Give up smaller things to make room.",
+    brief: "The things with importance 3 stay at their time, done by the same person, with nothing else going on around them. Give up smaller things to make room.",
     keeps: (m) => m.gaveUpBig === 0,
     does: (m) => (m.keptBig ? HOUR : 0) - HOUR * m.gaveUpBig,
     weigh: weigher({ big: 60, juggled: 8, work: 0.5, home: 0.8 }, (m) => -Math.min(m.slack, 45) / 8),

@@ -1,0 +1,6 @@
+{
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": { "types": ["node"], "lib": ["ESNext", "DOM"], "allowJs": true },
+  "include": ["./**/*"],
+  "exclude": ["./_generated"]
+}

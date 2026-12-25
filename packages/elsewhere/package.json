@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "description": "Living copies of a running Convex app. Change anything in a copy, then merge what you decided back in one transaction.",
   "license": "MIT",
+  "homepage": "https://adept-wombat-789.convex.site/docs/engine",
   "type": "module",
   "sideEffects": false,
   "keywords": [
@@ -27,7 +28,8 @@
     "./react": "./src/react/index.tsx",
     "./convex.config": "./src/component/convex.config.ts",
     "./test": "./src/test.ts",
-    "./_generated/component": "./src/component/_generated/component.ts"
+    "./_generated/component.js": "./src/component/_generated/component.ts",
+    "./package.json": "./package.json"
   },
   "publishConfig": {
     "exports": {
@@ -44,13 +46,15 @@
         "default": "./dist/component/convex.config.js"
       },
       "./test": "./src/test.ts",
-      "./_generated/component": {
+      "./_generated/component.js": {
         "types": "./dist/component/_generated/component.d.ts"
-      }
+      },
+      "./package.json": "./package.json"
     }
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "prepack": "pnpm build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "prove": "node --env-file=.env.local example/prove.ts"

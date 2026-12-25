@@ -25,8 +25,8 @@
 - **AssemblyAI:** say your day out loud, streamed from the browser with a token that lasts a minute (`apps/day/convex/voice.ts`)
 - **Sentry:** errors in the browser and in the functions, without anybody's words in them (`apps/day/convex/report.ts`, `apps/day/src/site/watch.ts`)
 
-The eight agents on the live site think with a real model. WorkOS, Photon, Composio, AssemblyAI and Sentry have no keys there so far.
-The page only shows what is switched on.
+On the live site the eight agents think with a real model, and speaking your day works. Composio has its keys, but it needs
+sign-in, and WorkOS, Photon and Sentry have no keys there so far. The page only shows what is switched on.
 
 ## Log
 

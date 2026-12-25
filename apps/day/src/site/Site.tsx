@@ -18,9 +18,22 @@ const New = lazy(() => import("../pages/New").then((m) => ({ default: m.New })))
 const Privacy = lazy(() => import("../pages/Privacy").then((m) => ({ default: m.Privacy })));
 const Reply = lazy(() => import("../pages/Reply").then((m) => ({ default: m.Reply })));
 const Docs = lazy(() => import("../docs/Docs"));
+const DryRun = lazy(() => import("../pages/shop/DryRun"));
 
 export function Site() {
   const [place] = useLocation();
+  if (/^\/(engine\/)?dry-run\/?$/.test(place))
+    return (
+      <Server>
+        <Paper>
+          <Mishap place={place}>
+            <Suspense>
+              <DryRun />
+            </Suspense>
+          </Mishap>
+        </Paper>
+      </Server>
+    );
   return (
     <Server>
       <Paper>

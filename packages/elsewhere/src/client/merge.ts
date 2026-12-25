@@ -1,7 +1,7 @@
 import type { FunctionHandle, FunctionReturnType } from "convex/server";
 import type { GenericId } from "convex/values";
 import { ElsewhereError } from "../errors.js";
-import { newIds, rewrite } from "../ids.js";
+import { IdMap, newIds, rewrite } from "../ids.js";
 import { deleteFile, dropFiles } from "./files.js";
 import { readerOf } from "./now.js";
 import { brokenReads, handOnReads, readClashes, suspectsOf } from "./reads.js";
@@ -81,7 +81,7 @@ export async function merge(ctx: AnyCtx, env: Env, id: string, choose: Choose): 
     : null;
   const { litter } = await ctx.runMutation(component.worlds.close, { id, state: "merged" });
 
-  const ids = new Map<string, string>();
+  const ids = new IdMap();
   const rename = (from: string, to: string) => void (from !== to && ids.set(from, to));
   const added = await addRows(target, steps, ids, rename);
   const sent = moved ?? (await send(ctx, held, ids, rename));
@@ -93,7 +93,7 @@ export async function merge(ctx: AnyCtx, env: Env, id: string, choose: Choose): 
 }
 
 type Steps = Awaited<ReturnType<typeof weighAll>>["steps"];
-type Ids = ReadonlyMap<string, string>;
+type Ids = IdMap;
 type Rename = (from: string, to: string) => void;
 
 /** New rows first, oldest first, because everything else may point at them. Most only point at older ones. */

@@ -3,7 +3,7 @@ import { compareValues, ConvexError, v, type Value } from "convex/values";
 import { internal } from "./_generated/api.js";
 import type { Id } from "./_generated/dataModel.js";
 import { internalMutation, mutation, type MutationCtx, type QueryCtx } from "./_generated/server.js";
-import { newIds, rewrite } from "../ids.js";
+import { IdMap, newIds, rewrite } from "../ids.js";
 import { openWorld } from "./scope.js";
 
 // Mutations of other components, called in a world. Those know nothing of worlds and would act for real. So a call is made
@@ -70,7 +70,7 @@ export const makeAndUndo = internalMutation({
   args: { calls: v.array(v.object(fields)) },
   returns: v.null(),
   handler: async (ctx, { calls }) => {
-    const [toNew, toOld] = [new Map<string, string>(), new Map<string, string>()];
+    const [toNew, toOld] = [new IdMap(), new IdMap()];
     const answers: Value[] = [];
     for (const { run, payload, answer } of calls) {
       const now = (await ctx.runMutation(run as FunctionHandle<"mutation">, rewrite(payload, toNew))) ?? null;

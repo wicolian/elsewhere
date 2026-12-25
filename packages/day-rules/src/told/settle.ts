@@ -2,9 +2,10 @@ import type { Day } from "../types.ts";
 import { inside, nameThing, upper } from "../words.ts";
 import { account, isTheWay } from "./account.ts";
 import type { Account } from "./account.ts";
+import { bareName } from "./amiss.ts";
 import type { Amiss } from "./amiss.ts";
 import { minuteIn, written } from "./told.ts";
-import type { Told, ToldNews, ToldThing } from "./told.ts";
+import type { Told, ToldNews, ToldThing, ToldWish } from "./told.ts";
 import { Words } from "./words.ts";
 
 /** A day read as well as it can be, and in `unsure` everything that was not, in sentences for whoever typed it. */
@@ -95,7 +96,23 @@ export function settle(
       unsure.add("I could not make out what this changes. Say who can't do what, or what has a new time.");
   }
 
-  const all = account(day, text, { ...told, things, news }, isTrouble);
+  /** Nobody asks somebody who is not there, and to say so must not put them on the day. */
+  const strangers = new Set<string>();
+  const wishes = (told.wishes ?? []).flatMap((wish): ToldWish[] => {
+    const is = of(wish),
+      name = wish.what === "spare" && is.has("key") ? NAME.exec(wish.who ?? "")?.[0] : null;
+    if (name) {
+      strangers.add(bareName(name));
+      unsure.add(`Nobody called ${name} is on this day, so no plan asks ${name}.`);
+      return [];
+    }
+    // Somebody made it up. What they did say is among the words that nobody used.
+    if (is.has("quote")) return [];
+    if (is.has("key") || is.has("half") || is.has("time")) return (lost(wish.said), []);
+    return [is.has("night") ? { ...wish, from: later(wish.from), until: afterThat(wish) } : wish];
+  });
+  const people = told.people.filter(({ name }) => !strangers.has(bareName(name)));
+  const all = account(day, text, { ...told, people, things, news, wishes }, isTrouble);
   // Whatever went wrong and changes nothing is said all the same. Otherwise it looks as if nobody had heard it.
   const heard = news.find(({ what }) => what !== "nothing");
   if (heard && !all.shock && !all.questions.length)
@@ -124,5 +141,9 @@ const earlier = (time: string | null | undefined) => {
   const at = minuteIn(time);
   return at === null ? null : written(at - HALF_DAY);
 };
+const NAME = /^\p{Lu}[\p{L}'-]+$/u;
+/** "Keep 1 to 2 free" is an afternoon all of it. */
+const afterThat = ({ from, until }: ToldWish) =>
+  until && minuteIn(until)! <= minuteIn(from)! + HALF_DAY ? later(until) : until;
 const isSaid = (words: Words, title: string) =>
   title.split(/\s+/).some((word) => word.length > 3 && words.has(word));

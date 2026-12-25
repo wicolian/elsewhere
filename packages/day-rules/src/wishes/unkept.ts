@@ -30,8 +30,9 @@ export function unkept(before: Day, after: Day): Unkept[] {
 const whyNever = (hasRivals: boolean) =>
   hasRivals ? " Not all of your wishes go together." : " No plan can change that.";
 
-/** Whether there is anything to plan: the day does not work, or it is not what they asked for. */
-export const needsPlan = (day: Day): boolean => problems(day).length > 0 || unkept(day, day).length > 0;
+/** Whether there is anything to plan: the day does not work, or it is not what they asked for and could be. */
+export const needsPlan = (day: Day): boolean =>
+  problems(day).length > 0 || unkept(day, day).some(({ never }) => !never);
 
 type Why = { thing: Thing; says: string };
 function whyNot(before: Day, after: Day, wish: Wish): Why | null {

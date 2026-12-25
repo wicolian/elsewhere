@@ -25,6 +25,8 @@ export function apart<One extends Told>(changes: One[], plans: Told[][]): One[] 
 /** "Seven things no longer work." */
 export function broken(day: Day): string {
   const n = new Set(problems(day).flatMap(({ things }) => things)).size;
+  // They asked for something, and there may be a day in which that comes true.
+  if (!n) return "Your day works, but it is not what you asked for.";
   return `${count(n)} ${n === 1 ? "thing no longer works" : "things no longer work"}.`;
 }
 

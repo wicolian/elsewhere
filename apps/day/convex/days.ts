@@ -1,7 +1,7 @@
 // A day: make one, look at it, be there, give out a link, delete it.
 // Only `view` works inside a plan. The others use Convex's own builders: no plan has to remember how things were before a
 // day began, and what is deleted should not live on in the memory of one.
-import { choiceIn, loose, SAMPLES } from "day-rules";
+import { choiceIn, loose, needsPlan, SAMPLES, withoutWish } from "day-rules";
 import type { Day } from "day-rules";
 import { v } from "convex/values";
 import { accountOf, checkVisitor, enter, key, newToken, refuse } from "./access";
@@ -106,8 +106,12 @@ export const view = query({
       ),
     );
     const day = await load(ctx, row);
+    const { wishes: _, ...forGuests } = day;
     return {
-      day,
+      /** With `wishes`, what they ask of every plan. Not for guests: "Not Dad" may be read by Dad. */
+      day: owner ? day : forGuests,
+      /** Whether eight plans are any use: something does not work, or is not what they asked for. */
+      needsPlan: needsPlan(day),
       midnight: row.midnight,
       now: ctx.now(),
       owner,
@@ -230,6 +234,24 @@ export const giveUp = mutation({
       one.key === thing ? { ...loose(one), state: "off" as const } : one,
     );
     await save(ctx, row, before, { ...before, things });
+    return null;
+  },
+});
+
+/** Something they asked of every plan does not count any more. */
+// elsewhere-ignore: the plans of the day are closed first
+export const takeBack = mutation({
+  args: { day: v.id("days"), ...key, wish: v.string() },
+  returns: v.null(),
+  handler: async (ctx, { day: id, wish, ...who }) => {
+    const { day: row } = await enter(ctx, id, who, "change");
+    const before = await load(ctx, row),
+      after = withoutWish(before, wish);
+    // Two taps on one chip.
+    if (after === before) return null;
+    const ask = await openAsk(ctx, row._id);
+    if (ask) await stopAsk(ctx, ask);
+    await save(ctx, row, before, after);
     return null;
   },
 });

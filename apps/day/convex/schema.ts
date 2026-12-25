@@ -42,6 +42,8 @@ export const outcome = v.object({
   }),
   /** Two plans with the same shape are the same day. */
   shape: v.string(),
+  /** What they asked of every plan and this one does not do, in a sentence. `never`: no plan can. Not there when it does it all. */
+  unkept: v.optional(v.array(v.object({ wish: v.string(), says: v.string(), never: v.boolean() }))),
 });
 const thing = v.object({
   key: v.string(),
@@ -86,6 +88,26 @@ const shock = v.object({
   rides: v.optional(v.array(v.string())),
   gone: v.optional(v.array(v.string())),
 });
+/** What somebody asks of every plan: "not Dad", "home by 5". */
+const asks = {
+  spare: { kind: v.literal("spare"), who: v.string() },
+  keep: { kind: v.literal("keep"), thing: v.string(), what: v.array(words(...FIRM)) },
+  wait: { kind: v.literal("wait"), thing: v.string() },
+  home: { kind: v.literal("home"), from: v.number() },
+  free: { kind: v.literal("free"), from: v.number(), until: v.number() },
+  drive: { kind: v.literal("drive") },
+};
+const wishes = <const Own extends Record<string, ReturnType<typeof v.string>>>(own: Own) =>
+  v.union(
+    v.object({ ...own, ...asks.spare }),
+    v.object({ ...own, ...asks.keep }),
+    v.object({ ...own, ...asks.wait }),
+    v.object({ ...own, ...asks.home }),
+    v.object({ ...own, ...asks.free }),
+    v.object({ ...own, ...asks.drive }),
+  );
+const wanted = wishes({}),
+  wish = wishes({ key: v.string(), says: v.string() });
 /** One short question about something the reader could not know, with its answers ready to tap. No answer needs a model. */
 export const question = v.object({
   key: v.string(),
@@ -107,6 +129,7 @@ export const found = v.object({
   /** Shorter ways, when the hours they gave leave less time between two things than we allowed for. */
   travel: v.union(v.number(), v.null()),
   shock: v.union(v.null(), shock),
+  wishes: v.optional(v.array(wanted)),
   unsure: v.array(v.string()),
   questions: v.optional(v.array(question)),
 });
@@ -137,6 +160,8 @@ export default defineSchema({
     /** The last thing that went wrong, in a sentence, and which of a sample's troubles have happened. */
     wrong: maybe,
     shocks: v.array(v.string()),
+    /** What they ask of every plan. Each can be taken back by its key. */
+    wishes: v.optional(v.array(wish)),
     /** Whether the letters of a kept plan leave by themselves, through the owner's own mail. */
     byMail: v.optional(v.boolean()),
     /** The name its owner signs the messages with. */

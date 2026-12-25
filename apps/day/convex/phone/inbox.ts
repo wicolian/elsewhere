@@ -1,7 +1,7 @@
 // What comes in from a phone. Photon may bring a text twice, late, or in the wrong order, so each one is written down
 // first, once, with the time it was sent. A turn then reads whatever has not been read yet, and gives one answer.
 // elsewhere-ignore-file: a text is no part of a day, so no plan has to remember it
-import { problems } from "day-rules";
+import { needsPlan } from "day-rules";
 import { v } from "convex/values";
 import { asPhone, refuse } from "../access";
 import { components, internal } from "../_generated/api";
@@ -191,7 +191,7 @@ const MAKING = "I am still making them. They come in a moment.";
 /** The trouble may have been told on the page. Then this is how they ask for the days here. */
 async function nothingYet(ctx: MutationCtx, phone: Doc<"phones">): Promise<string | null> {
   const day = await load(ctx, (await ctx.db.get("days", phone.day))!);
-  return problems(day).length
+  return needsPlan(day)
     ? await promise(ctx, phone, null)
     : (await isUnderstood(ctx, phone.day))
       ? "Your day works, so there is nothing to choose. Text me what goes wrong."

@@ -1,5 +1,5 @@
 // What a model gets to read about a day: names and things, never a phone number, an address or a token.
-import { clock, problems } from "day-rules";
+import { clock, problems, unkept } from "day-rules";
 import type { Day, Temper, Ways } from "day-rules";
 
 /** Who one of the eight is, and how it works. */
@@ -56,12 +56,15 @@ export function tellDay(day: Day): string {
         })
       : ["- nothing"]),
     "",
+    ...(day.wishes
+      ? ["What they ask of every plan. Keep to it:", ...day.wishes.map(({ says }) => `- ${quote(says)}`), ""]
+      : []),
     tellProblems(day),
   ].join("\n");
 }
 
-export function tellProblems(day: Day, before?: Day): string {
-  const left = problems(day, before);
+export function tellProblems(day: Day): string {
+  const left = [...problems(day), ...unkept(day, day).filter(({ never }) => !never)];
   return left.length
     ? `Problems left:\n${left.map(({ says }) => `- ${says}`).join("\n")}`
     : "No problems left. The day works.";
@@ -93,6 +96,10 @@ export function tellWays(all: Ways[]): string {
 /** A plan that works, but does not do what its name says. */
 export const tellMissed = ({ name }: Temper, missed: string) =>
   `But your plan is called "${name}", and it does not do that yet: ${missed} Pull a few more levers so that it does and the day still works. When that cannot be done, just say done.`;
+
+/** A plan that works, and does something they asked every plan not to do. */
+export const tellUnkept = (says: string[]) =>
+  `But they asked something of every plan, and this one does not do it: ${says.join(" ")} Pull a few more levers so that it does and the day still works.`;
 
 /** For an agent whose plan came out the same as somebody else's. */
 export const tellOthers = (plans: string[][]) =>

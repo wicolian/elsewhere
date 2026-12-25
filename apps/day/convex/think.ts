@@ -7,12 +7,12 @@ import { createTool } from "@mastra/core/tools";
 import { getServiceToken } from "convex/server";
 import type { FunctionReturnType } from "convex/server";
 import { v } from "convex/values";
-import { LEVERS, promise, TEMPERS, tidied, ways } from "day-rules";
+import { LEVERS, promise, TEMPERS, tidied, unkept, ways } from "day-rules";
 import type { Day, Temper } from "day-rules";
 import { internal } from "./_generated/api";
 import { internalAction } from "./_generated/server";
 import type { ActionCtx } from "./_generated/server";
-import { instructions, tellDay, tellMissed, tellWays } from "./brief";
+import { instructions, tellDay, tellMissed, tellUnkept, tellWays } from "./brief";
 import type { Pull } from "./crew";
 import { DOLLAR, PRICE_PER_TOKEN, ROUNDS, SPEND_PER_RUN, THINK_MS, TOKENS_PER_REPLY } from "./limits";
 import { report, watched } from "./report";
@@ -119,7 +119,7 @@ async function plan(ctx: ActionCtx, before: Day, { agent, lease, temper: key, ot
     if (works) at.works = day;
     at.isDone = works && !missed;
     if (at.isDone) return says;
-    const more = [...(missed ? [tellMissed(temper, missed)] : []), tellWays(ways(before, day, temper))];
+    const more = [...(missed ? [missed] : []), tellWays(ways(before, day, temper))];
     return says.map((one, i) => (i === says.length - 1 ? [one, ...more].join("\n") : one));
   });
   const mind = new Agent({
@@ -160,10 +160,12 @@ const tools = (pull: (one: Pull) => Promise<string>) =>
     ]),
   );
 
-/** What the name of a plan says and the plan does not do, unless nobody could. */
+/** What they asked for, or what the name of a plan says, and the plan does not do, unless nobody could. */
 function missing(temper: Temper, before: Day, day: Day): string | null {
+  const wishes = unkept(before, day).filter(({ never }) => !never);
+  if (wishes.length) return tellUnkept(wishes.map(({ says }) => says));
   const missed = promise(temper.key, before, day);
-  return missed?.includes("whatever you do") ? null : missed;
+  return missed && !missed.includes("whatever you do") ? tellMissed(temper, missed) : null;
 }
 
 /** Calls of one turn arrive one by one, a moment apart. */

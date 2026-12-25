@@ -8,13 +8,14 @@ import type { Row } from "../read/fit.ts";
 import { People } from "../read/people.ts";
 import { keyOf, standsOut } from "../read/read.ts";
 import { deskOf, firmOf, kindSaid, placeOf, WHERE } from "../read/things.ts";
-import { HOME } from "../types.ts";
-import type { Block, Day, Firm, Minute, Person, Shock, Thing } from "../types.ts";
+import { FIRM, HOME } from "../types.ts";
+import type { Block, Day, Firm, Minute, Person, Shock, Thing, Wanted } from "../types.ts";
+import { MIDNIGHT } from "../wishes/join.ts";
 import { clock, inside, list, nameThing, upper } from "../words.ts";
 import { firmly, nobodyMoves } from "./nobody-moves.ts";
 import { NOT_OVER } from "./amiss.ts";
 import { ANSWERS, minuteIn, QUESTIONS, written } from "./told.ts";
-import type { Question, Told, ToldNews, ToldPerson, ToldThing } from "./told.ts";
+import type { Question, Told, ToldNews, ToldPerson, ToldThing, ToldWish } from "./told.ts";
 
 /** What an answer comes to, in the shape in which everything joins a day. */
 export type Account = {
@@ -23,9 +24,19 @@ export type Account = {
   busy: { who: string; blocks: Block[] }[];
   travel: Minute | null;
   shock: Shock | null;
+  /** What they ask of every plan. Not there when they ask for nothing. */
+  wishes?: Wanted[];
   questions: Question[];
 };
 
+/** What must not happen to a thing that stays. Something that is off has not stayed at one either. */
+const HELD: Record<NonNullable<ToldWish["hold"]>, readonly Firm[]> = {
+  all: FIRM,
+  today: ["today"],
+  time: ["time", "today"],
+  who: ["who", "today"],
+  place: ["place", "today"],
+};
 const NOT_BEFORE =
   /(?:\bnot|n['’]?t)\b[^.,]*\bbefore\b|(?:\bnot|n['’]?t)\b[^.,]*\b(?:here|there|arriv\w+|come|open|start)\b[^.,]*\b(?:till|until)\b/i;
 const CLOSES_AT = /\b(?:clos\w+|shut\w*|finish\w*|end\w*)\b[^.,]*\b(?:at|from)\b/i;
@@ -113,6 +124,7 @@ class Accountant {
         ? []
         : [{ key: `unclear-${i}`, kind: "unclear", about: one.about, thing: null, says: one.asks, answers }];
     });
+    const wishes = (told.wishes ?? []).flatMap((one) => this.#wish(one));
     const isNew = ({ key }: { key: string }) => !before.things.some((one) => one.key === key);
     return {
       people: this.#people.all.filter((one) => !before.people.includes(one) && !this.#gone.has(one.key)),
@@ -120,8 +132,30 @@ class Accountant {
       busy,
       travel: travel === before.travel ? null : travel,
       shock,
+      ...(wishes.length ? { wishes } : {}),
       questions: [...asked, ...this.#questions].slice(0, QUESTIONS),
     };
+  }
+
+  #wish({ what, who, thing: given, hold, from: since, until }: ToldWish): Wanted[] {
+    const thing = this.#keys.get(given ?? ""),
+      from = minuteIn(since);
+    switch (what) {
+      case "spare": {
+        const one = this.#who(who);
+        return one && one !== this.#people.you ? [{ kind: "spare", who: one.key }] : [];
+      }
+      case "keep":
+        return thing ? [{ kind: "keep", thing, what: [...HELD[hold ?? "all"]] }] : [];
+      case "wait":
+        return thing ? [{ kind: "wait", thing }] : [];
+      case "home":
+        return from === null ? [] : [{ kind: "home", from }];
+      case "free":
+        return from === null ? [] : [{ kind: "free", from, until: minuteIn(until) ?? MIDNIGHT }];
+      case "noDriving":
+        return [{ kind: "drive" }];
+    }
   }
 
   /** Whoever goes by this name. "you" is you. Null for nobody at all. */

@@ -37,6 +37,7 @@ export async function load(ctx: Reader, row: Doc<"days">): Promise<Day> {
     people: people.map(bare),
     things: things.map(bare),
     blocks: blocks.map(bare),
+    ...(row.wishes?.length ? { wishes: row.wishes } : {}),
   };
 }
 
@@ -44,6 +45,7 @@ export async function load(ctx: Reader, row: Doc<"days">): Promise<Day> {
 export async function save(ctx: Pick<MutationCtx, "db">, row: Doc<"days">, before: Day, after: Day) {
   if (before.travel !== after.travel || before.wrong !== after.wrong)
     await ctx.db.patch("days", row._id, { travel: after.travel, wrong: after.wrong });
+  if (before.wishes !== after.wishes) await ctx.db.patch("days", row._id, { wishes: after.wishes });
   const fresh = changedRows(before, after);
   for (const part of PARTS) {
     const changed = fresh[part];

@@ -5,7 +5,7 @@ import { Agent } from "@mastra/core/agent";
 import { noopLogger } from "@mastra/core/logger";
 import { createTool } from "@mastra/core/tools";
 import { v } from "convex/values";
-import { amiss, NEWS, PLACE_KINDS, settle, written } from "day-rules";
+import { amiss, HOLDS, NEWS, PLACE_KINDS, settle, WISHES, written } from "day-rules";
 import type { Amiss, Day, Told } from "day-rules";
 import { z } from "zod";
 import { internal } from "../_generated/api";
@@ -137,6 +137,20 @@ const heard = z.object({
     }),
   ),
   news: z.array(news),
+  wishes: z
+    .array(
+      z.object({
+        said,
+        what: z.enum(WISHES),
+        who: z.string().nullish().describe("spare: the name of who is to be left alone."),
+        thing: z.string().nullish().describe("keep and wait: the key of the thing."),
+        hold: z.enum(HOLDS).nullish().describe("keep: what about it has to stay."),
+        from: time,
+        until: time,
+      }),
+    )
+    .nullish()
+    .describe("What they ask of the plan. Usually empty."),
   questions: z.array(
     z.object({
       about: said,
@@ -162,7 +176,9 @@ function tell({ what, text, day }: Job): string {
     day.people.length > 1
       ? `People of the day: ${day.people.flatMap(({ name: one, role }) => (role === "you" ? [] : [`${JSON.stringify(one)} (${role})`])).join(", ")}`
       : "",
-    what === "day" ? "They tell you about their day:" : "Something went wrong. They tell you what:",
+    what === "day"
+      ? "They tell you about their day:"
+      : "Something went wrong, or they want it done another way. They tell you:",
     JSON.stringify(text),
   ]
     .filter(Boolean)
@@ -190,10 +206,19 @@ NEWS is what went wrong or changed. Most days have none. One event is one news, 
 - noRide: no car, no licence, a hurt foot, a flat tyre, a car still at the garage, a bus strike. things are the keys of everything away from home that they drive to, and nothing where people come to them.
 - off: the things in things can't happen as they are: the place is closed, the other side cancelled, something needed for it broke. With no power or no internet that is every call and everything they do on a computer at home until it is back.
 - slower: every way takes longer. minutes is how long one way takes now, 40 when they do not say.
-- nothing: words that change nothing about the day: a wish, how they feel, "day off".
+- nothing: words that change nothing about the day: how they feel, "day off".
 Extra work or a meeting that somebody puts on their day is not news. It is a new thing, with its time.
 When a cancelled train or flight is followed by the next one, that is one newTime for the ride. When it only says when the next one arrives, until is that time.
 why is for them to read. Keep their words and change only "I" and "my": "The van has a flat tyre.", "Your mum fell over and needs you."
+
+WISHES are what they ask of whoever plans the day. Nothing happened: it is what they want. One entry for each person, thing or hour.
+- spare: somebody is not to be asked for anything: "don't ask Dad", "not Maya again", "Kit has done enough", "leave Jo out of it". who is the name. Somebody who can't do it is news, not a wish: "Dad can't", "Maya is ill".
+- keep: a thing that is on the day has to stay: "lunch stays", "the dinner is sacred", "don't move the dentist". thing is its key. hold is all, or today when it may move and only has to happen ("I'm not cancelling lunch", "Leo has to get his swim in"), time when only the hour must stay, who when the same person has to do it ("I want to do it myself").
+- wait: a thing that may move, go to somebody else or not happen: "the pitch can wait", "the call isn't important", "I don't mind missing it". It is still on. A thing that they say is off is news.
+- home: they want to be at home from then on: "home by 5" is from "17:00".
+- free: they want nothing in that time: "nothing after 6" is from "18:00", "keep 1 to 2 free" has from and until, "keep my evening free" is from "18:00" when they say no hour.
+- noDriving: they would rather not drive, or can't face it. A broken car is news.
+What can't move, said while they tell you of a thing for the first time, is fixed, and not a wish. A wish that you can't tell what it is about is no wish: ask, or leave it as nothing.
 
 PEOPLE are everybody they name, and everybody in who and with, with from and until only when they say when somebody can help. Leave out a sitter or a carer who cancelled.
 

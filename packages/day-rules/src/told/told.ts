@@ -51,10 +51,26 @@ export type ToldQuestion = {
   asks: string;
   answers: { says: string; news?: ToldNews[] | null }[];
 };
+/** What they ask of every plan, whatever happened. */
+export const WISHES = ["spare", "keep", "wait", "home", "free", "noDriving"] as const;
+/** What about a thing has to stay. */
+export const HOLDS = ["all", "today", "time", "who", "place"] as const;
+export type ToldWish = {
+  what: (typeof WISHES)[number];
+  said: string;
+  /** Who is to be left alone. */
+  who?: string | null;
+  /** The key of what stays, or can wait. */
+  thing?: string | null;
+  hold?: (typeof HOLDS)[number] | null;
+  from?: string | null;
+  until?: string | null;
+};
 export type Told = {
   people: ToldPerson[];
   things: ToldThing[];
   news: ToldNews[];
+  wishes?: ToldWish[] | null;
   questions: ToldQuestion[];
 };
 

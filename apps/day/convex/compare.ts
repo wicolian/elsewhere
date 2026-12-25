@@ -68,15 +68,18 @@ async function startOver(ctx: MutationCtx, agent: Agent, how: Pick<Agent, "mode"
 type Done = Agent & { outcome: NonNullable<Agent["outcome"]> };
 const isDone = (agent: Agent): agent is Done => agent.state === "done" && agent.outcome !== null;
 
-/** A day that works comes before one that does not, then what keeps the big thing, then what is true to its name. */
+/** A day that works comes before one that does not, then what does as they asked, then what keeps the big thing, then what is true to its name. */
 export async function bestFirst(ctx: MutationCtx, agents: Agent[], real: Day | null): Promise<Agent[]> {
   const marked = await Promise.all(
     agents.filter(isDone).map(async (agent) => {
       const { world, day, index, outcome } = agent,
-        { problems, measure } = outcome;
+        { problems, measure, unkept = [] } = outcome;
       const made: Day | null = real && (await ctx.runQuery(internal.crew.dayIn, { world, day }));
       const isTrue = real && made && promise(temperOf(agent).key, real, made) === null;
-      return { agent, marks: [-problems.length, +measure.keptBig, +!!isTrue, worth(measure), -index] };
+      return {
+        agent,
+        marks: [-problems.length, -unkept.length, +measure.keptBig, +!!isTrue, worth(measure), -index],
+      };
     }),
   );
   marked.sort((a, b) => {

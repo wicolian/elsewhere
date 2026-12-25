@@ -7,6 +7,8 @@ import { noWay } from "./no-way.ts";
 
 const HOME = "Home", ONLINE = "Online";
 const SEVEN = 7 * 60, TEN_PM = 22 * 60;
+/** Nobody takes turns every five minutes. */
+export const SHORTEST_TURN = 15;
 const lengthOf = (t: Thing) => t.end - t.start;
 
 /**
@@ -30,7 +32,10 @@ export function referee(made: MadeUp, after: Day): string[] {
     const isMoved = first.start !== was.start || last.end !== was.end, real = truthOf(made, was);
     const when = whyNotAt(made, was, first.start, last.end);
     if (when) say(when);
-    for (const [i, part] of on.entries()) if (i && part.start !== on[i - 1]!.end) say("has a gap between its parts");
+    for (const [i, part] of on.entries()) {
+      if (i && part.start !== on[i - 1]!.end) say("has a gap between its parts");
+      if (on.length > 1 && lengthOf(part) < SHORTEST_TURN) say(`has a part of only ${lengthOf(part)} minutes`);
+    }
     const next = after.things.find((t) => t.title === real.before && t.state === "on");
     if (next && isMoved && last.end > next.start) say(`comes after ${next.title}`);
 
@@ -40,6 +45,7 @@ export function referee(made: MadeUp, after: Day): string[] {
       if (isAway && was.stuck && !part.stuck && !isLater(was, first.start, last.end)) say(`still can't happen there. ${was.stuck}`);
       if (!isAway && !otherPlaces(made, was).some((p) => p.where === part.where)) say(`makes no sense at ${part.where}`);
       if (isMoved && isAway && (part.start < Math.min(real.open[0], was.start) || part.end > Math.max(real.open[1], was.end))) say(`is closed from ${clock(part.start)} to ${clock(part.end)}`);
+      if (notThereYet(made, part)) say(`you can't be at ${part.where} by ${clock(part.start)}`);
       const doer = day.people.find((p) => p.key === part.doer), who = doer && whyNotBy(made, was, doer);
       if (who) say(who);
       const left = needed(made, was).find((key) => key !== part.doer && !part.with.includes(key));
@@ -99,6 +105,20 @@ export function whyNotAt(made: MadeUp, was: Thing, start: number, end: number): 
   if (start !== was.start && start < day.minute) return "moved into the past";
   if (start < Math.min(SEVEN, ...starts) || start > Math.max(TEN_PM, ...starts)) return `is in the night now, at ${clock(start)}`;
   return end - start < least ? `is only ${end - start} minutes long` : null;
+}
+
+/**
+ * Right now you are where your last thing was, or at home, and the way takes its time. When the day had you there by then, you may be at the door.
+ * What the day itself says about where you are is not for here: the slow checker reads that.
+ */
+export function notThereYet({ day }: MadeUp, part: Thing): boolean {
+  const isYours = (t: Thing) => t.place !== "online" && (t.doer === "you" || t.with.includes("you"));
+  if (day.minute < 0 || !isYours(part) || part.start >= day.minute + day.travel) return false;
+  const yours = day.things.filter(isYours), begun = yours.filter((t) => t.state === "on" && t.start <= day.minute).sort((a, b) => a.end - b.end), last = begun[begun.length - 1];
+  if (yours.some((t) => t.where === part.where && t.start <= part.start && t.end > day.minute) || day.blocks.some((b) => b.who === "you" && b.from <= day.minute && b.until >= day.minute)) return false;
+  if (!last) return part.where !== HOME;
+  const minutesAgo = day.minute - last.end;
+  return minutesAgo >= 0 && part.where !== last.where && (last.where === HOME || minutesAgo < day.travel);
 }
 
 /** Where else a thing can happen. */

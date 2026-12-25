@@ -1,7 +1,7 @@
 import type { Thing } from "../src/index.ts";
 import { slowProblems } from "../test/slow.ts";
 import type { MadeUp } from "./day.ts";
-import { firmOf, needed, otherPlaces, isLater, truthOf, whyNotAt, whyNotBy } from "./referee.ts";
+import { firmOf, needed, notThereYet, otherPlaces, isLater, SHORTEST_TURN, truthOf, whyNotAt, whyNotBy } from "./referee.ts";
 
 const STEP = 5, QUARTER = 15;
 type Span = { was: Thing; start: number; end: number };
@@ -20,15 +20,16 @@ export function noWay(made: MadeUp): Thing[] | null {
     if (!seen.has(id)) seen.set(id, !slowProblems({ ...day, things: moments }).size);
     return seen.get(id)!;
   };
-  /** Every way that a moment works by itself. */
-  const ways = (span: Span, start: number): Thing[] => {
-    const { was } = span, at = { start, end: start + STEP };
+  /** Every way that a moment works by itself. Too short for two turns: then one person does all of it. */
+  const ways = (span: Span, start: number, end = start + STEP): Thing[] => {
+    const { was } = span, at = { start, end };
     const doers = day.people.filter((p) => p.role !== "child" && !whyNotBy(made, was, p));
     const places = [{ place: was.place, where: was.where, stuck: isLater(was, span.start, span.end) ? null : was.stuck }, ...otherPlaces(made, was).map((p) => ({ ...p, stuck: null }))];
     const others = needed(made, was);
-    return doers.flatMap((p) => places.map((place) => ({ ...was, ...at, ...place, doer: p.key, with: others.filter((o) => o !== p.key) }))).filter((m) => works([m]));
+    return doers.flatMap((p) => places.map((place) => ({ ...was, ...at, ...place, doer: p.key, with: others.filter((o) => o !== p.key) }))).filter((m) => !notThereYet(made, m) && works([m]));
   };
   const momentsOf = (span: Span) => {
+    if (span.end - span.start < 2 * SHORTEST_TURN) return [ways(span, span.start, span.end)];
     const starts = [span.end - STEP];
     for (let m = span.start; m < span.end - STEP; m += QUARTER) starts.push(m);
     return starts.map((start) => ways(span, start));

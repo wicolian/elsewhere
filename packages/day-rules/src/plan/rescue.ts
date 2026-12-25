@@ -1,4 +1,5 @@
 import { canTake, isFixed } from "../fixed.ts";
+import { soonest } from "../here.ts";
 import { canBeAtHome, canGoOnline, canShorten, canSplit, comesFirst, isOffToday, otherSide, SHORTEST, SHORTEST_PART } from "../levers.ts";
 import { earliestIn, latestIn } from "../now.ts";
 import { isAhead, troubles } from "../problems.ts";
@@ -118,7 +119,7 @@ function* ways(day: Day, given: Thing, whole: Whole, inTurns = true): Generator<
       if (freedom !== 1) continue;
       for (const minutes of lengths(day, given)) {
         if (at.stuck === null && given.start + minutes > day.minute) yield [{ ...given, end: given.start + minutes }];
-        for (const start of starts(day, given, whole.ends)) yield [{ ...given, start, end: start + minutes, stuck: null }];
+        for (const start of starts(day, given, whole)) yield [{ ...given, start, end: start + minutes, stuck: null }];
       }
     }
   }
@@ -132,13 +133,13 @@ const helpers = (day: Day, thing: Thing): string[] => adults(day, thing).filter(
 const lengths = (day: Day, t: Thing) => (!canShorten(day, t) || t.end - t.start <= SHORTEST ? [t.end - t.start] : [t.end - t.start, SHORTEST]);
 
 /** If a thing fits anywhere, it also fits right at the start of a gap: now, or when something else ends. */
-function starts(day: Day, thing: Thing, others: Minute[]): Minute[] {
+function starts(day: Day, thing: Thing, whole: Whole): Minute[] {
   if (isOffToday(thing)) return [];
-  const earliest = Math.max(day.minute, Math.min(earliestIn(day), thing.start)), [opens, closes] = hoursOf(day, thing);
+  const earliest = Math.max(day.minute, Math.min(earliestIn(day), thing.start), ...[thing.doer, ...thing.with].map((who) => soonest(whole.day, thing, who))), [opens, closes] = hoursOf(day, thing);
   // Near the time it had, and when people do such a thing. The pharmacy at 7 in the morning is the last idea.
   const wish = canRebook(thing) ? nextOne(thing).usual : thing.start;
   const oddness = (m: Minute) => Math.abs(m - wish) + (m < opens || m > closes ? 24 * 60 : 0);
-  const ends = [thing.start, ...(canRebook(thing) ? [nextOne(thing).usual, nextOne(thing).least] : []), ...others, ...day.things.filter((t) => t.state === "on").map((t) => t.end), ...day.blocks.map((b) => b.until)].flatMap((m) => [m, m + day.travel]);
+  const ends = [thing.start, ...(canRebook(thing) ? [nextOne(thing).usual, nextOne(thing).least] : []), ...whole.ends, ...day.things.filter((t) => t.state === "on").map((t) => t.end), ...day.blocks.map((b) => b.until)].flatMap((m) => [m, m + day.travel]);
   return [...new Set([earliest, ...ends])].filter((m) => m >= earliest && m <= latestIn(day) && (thing.stuck === null || (canRebook(thing) ? m >= nextOne(thing).least : m !== thing.start)) && !otherSide(day, thing, m) && !comesFirst(day, thing, m))
     .sort((a, b) => oddness(a) - oddness(b));
 }

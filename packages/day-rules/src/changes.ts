@@ -1,3 +1,4 @@
+import { goesOnWithoutYou } from "./fixed.ts";
 import { cameFrom, originOf } from "./parts.ts";
 import { inThing } from "./problems.ts";
 import { isLaterOne, laterOne } from "./rebook.ts";
@@ -46,7 +47,7 @@ function differences(day: Day, was: Thing, now: Thing, isPart: boolean): Change[
   const does = (verb: string) => `${name} ${agree(now, verb)}`;
   const one = (kind: Change["kind"], says: string): Change => ({ kind, thing: now.key, says: upper(says) });
   if (now.state !== was.state) {
-    if (now.state === "off") return [one("dropped", `${does("is")} off today.`)];
+    if (now.state === "off") return [one("dropped", goesOnWithoutYou(now) ? `${whoIn(day, now.doer)} ${now.doer === "you" ? "miss" : "misses"} ${name}.` : `${does("is")} off today.`)];
     if (now.state === "later") return [one("later", `${does("waits")} for another day.`)];
     if (was.state !== "on") return [one("back", `${does("is")} back on, at ${clock(now.start)}.`), ...differences(day, { ...was, state: "on" }, now, isPart)];
   }

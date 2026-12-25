@@ -35,7 +35,7 @@ type Choice = { id: string; day: Day; problems: number; ends: string[]; cost: nu
 
 function eight(before: Day): Map<TemperKey, Plan> {
   // When nothing broke, "nothing changes" is the best plan, and all of them say so.
-  if (!troubles(before).length) return forAll(() => ({ pulls: [], day: before }));
+  if (!troubles(before, before).length) return forAll(() => ({ pulls: [], day: before }));
   // Whoever has their birthday, or is only in a call today, gets asked when nothing else works.
   let asking = considerate(before), ideas = search(asking);
   if (asking !== before && !ideas.some((idea) => !idea.measure.problems)) ideas = search((asking = before));

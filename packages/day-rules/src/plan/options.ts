@@ -1,10 +1,11 @@
+import { isHere, soonest } from "../here.ts";
 import { earliestIn, latestIn } from "../now.ts";
 import { newPartKey } from "../parts.ts";
-import { canTake, isFixed, isWork } from "../fixed.ts";
+import { canTake, goesOnWithoutYou, isFixed, isWork } from "../fixed.ts";
 import { kindOf } from "../kinds.ts";
 import { canBeAtHome, canGoOnline, canShorten, canSplit, comesFirst, isOffToday, otherSide } from "../levers.ts";
 import { canRebook, nextOne } from "../rebook.ts";
-import { fitsBlock, fitTogether, isAhead, travelBetween, inThing } from "../problems.ts";
+import { fitsBlock, fitTogether, inThing, isAhead, isBusiness, travelBetween } from "../problems.ts";
 import { HOME } from "../types.ts";
 import type { Day, Minute, Person, Thing } from "../types.ts";
 
@@ -38,7 +39,7 @@ function changes(day: Day, thing: Thing, was: Thing): Outcome[] {
   if (!isFixed(day, thing, "today")) {
     // Nobody finds a new day for a stand-up or a concert. But you can ask for another exam, because it is yours alone.
     // And a plumber comes back.
-    const pointless = isRoutine(thing) || comesFirst(day, thing) !== undefined;
+    const pointless = isRoutine(thing) || goesOnWithoutYou(thing) || comesFirst(day, thing) !== undefined;
     const missed = pointless || isFixed(day, thing, "time");
     if (!missed || (!pointless && (isFixed(day, thing, "who") || (thing.light && has(day, thing, "desk"))))) found.push([{ ...thing, state: "later" }]);
     if (missed) found.push([{ ...thing, state: "off" }]);
@@ -99,14 +100,14 @@ function helpers(day: Day, thing: Thing, was: Thing): string[] {
 
 /** When a person can't be in this thing, because of everything else today. */
 export function busy(day: Day, who: string, thing: Thing): Span[] {
-  const spans: Span[] = [];
+  const spans: Span[] = [{ from: -Infinity, to: soonest(day, thing, who) }];
   for (const other of day.things) {
     if (other.key === thing.key || other.state !== "on" || !isAhead(day, other) || !inThing(other, who) || fitTogether(thing, other)) continue;
     const travel = travelBetween(day, thing, other);
     spans.push({ from: other.start - travel, to: other.end + travel });
   }
   for (const block of day.blocks) {
-    if (block.who !== who || block.until <= day.minute || fitsBlock(thing, block)) continue;
+    if (block.who !== who || (block.until <= day.minute && !isHere(day, block)) || fitsBlock(thing, block)) continue;
     const travel = block.where === null || thing.place === "online" ? 0 : day.travel;
     spans.push({ from: block.from - travel, to: block.until + travel });
   }
@@ -115,7 +116,7 @@ export function busy(day: Day, who: string, thing: Thing): Span[] {
 export const free = (spans: Span[], thing: { start: Minute; end: Minute }) => spans.every((s) => s.to <= thing.start || s.from >= thing.end);
 
 const everybody = (day: Day, thing: Thing) =>
-  [thing.doer, ...thing.with].filter((key): key is string => key !== null && day.people.some((p) => p.key === key && p.role !== "desk"));
+  [thing.doer, ...thing.with].filter((key): key is string => key !== null && day.people.some((p) => p.key === key && !isBusiness(p)));
 const allBusy = (day: Day, thing: Thing) => everybody(day, thing).flatMap((who) => busy(day, who, thing));
 const freeFor = (day: Day, thing: Thing) => thing.stuck === null && free(allBusy(day, thing), thing);
 

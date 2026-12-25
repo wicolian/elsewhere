@@ -50,3 +50,9 @@ it("asks when you need a yes, and tells when you don't", () => {
   expect(letter("move", { thing: key("call"), start: 13 * 60 }, "priya")).toMatchObject({ asks: true, text: expect.stringContaining("from 11 am to 1 pm?") });
   expect(letters(start, start)).toEqual([]);
 });
+
+it("to the boss, breakfast with the boss is just breakfast", () => {
+  const { day, shock } = read("breakfast with the boss at 8, dentist 11. Trains are on strike.", { minute: 400 }), start = applyShock(day, shock!);
+  const [letter] = letters(start, pull(start, "later", { thing: start.things.find((t) => /boss/.test(t.title))!.key }).day);
+  expect(letter?.text).toBe("Hi. Trains are on strike. Can we do breakfast another day? Let me know.");
+});

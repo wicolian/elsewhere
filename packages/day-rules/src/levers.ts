@@ -1,7 +1,7 @@
 // The small zod: this file is in every backend function, and the whole of zod is six times as big as the rest of it.
 import * as z from "zod/mini";
 import { changes } from "./changes.ts";
-import { canTake, isFixed, isOnTheirSide } from "./fixed.ts";
+import { canTake, goesOnWithoutYou, isFixed, isOnTheirSide } from "./fixed.ts";
 import { isRide, isThere } from "./journey.ts";
 import { isDeskWork, kindOf } from "./kinds.ts";
 import { earliestIn, latestIn } from "./now.ts";
@@ -60,11 +60,16 @@ export function otherSide(day: Day, thing: Thing, start: number): Thing | undefi
 
 const PACKING = /\b(?:pack(?:ing)?|check.?in)\b/i, TRIP = /\b(?:flight|fly|plane|train|ferry|coach)\b/i;
 const REVISING = /\b(?:revis\w+|study\w*|practi[sc]e for)\b/i, EXAM = /\b(?:exam|finals|test)\b/i;
+const CHECK_IN = /\bcheck.?in\b/i, HOTEL = /\b(?:hotel|hostel|motel|guest ?house|airbnb|b&b|inn|lodge|resort|apartment)\b/i;
+const TO_BOARD = /\b(?:online|mobile|flight|plane|airport|airline|bags?|desk|counter|gate|terminal|train|station|ferry|coach)\b/i;
+/** You check in for the flight before it leaves, and at the hotel after it lands. A bare "check-in" is for the flight until you are there. */
+const isAtHotel = (thing: Thing, trip: Thing) =>
+  CHECK_IN.test(thing.title) && (HOTEL.test(thing.title) || (!TO_BOARD.test(thing.title) && thing.place === "hotel" && (/\bcheck.?in (?:at|to)\b/i.test(thing.title) || thing.start >= trip.end)));
 /** What this has to come before, when a new time puts it after: nobody packs when the plane is gone. */
 export function comesFirst(day: Day, thing: Thing, start = Infinity): Thing | undefined {
   const next = PACKING.test(thing.title) ? TRIP : REVISING.test(thing.title) ? EXAM : null;
   if (!next) return undefined;
-  const all = day.things.filter((t) => t.key !== thing.key && t.state === "on" && next.test(t.title));
+  const all = day.things.filter((t) => t.key !== thing.key && t.state === "on" && next.test(t.title) && !isAtHotel(thing, t));
   // With one trip in the day, packing is for that trip, also when the trip just moved to an earlier time.
   return all.find((t) => start >= t.start && (thing.start < t.start || (next === TRIP && all.length === 1)));
 }
@@ -203,6 +208,7 @@ const later = lever({
   args: z.strictObject({ thing: aThing }),
   act: (day, { thing: key }) => {
     const thing = letGo(day, key), next = comesFirst(day, thing);
+    if (goesOnWithoutYou(thing)) refuse(`${nameThing(thing)} ${agree(thing, "goes")} on without you, so there is no other day for it. Drop it if you have to miss it, or keep it and change something else.`);
     if (next) refuse(`${nameThing(next)} ${agree(next, "is")} today, so there is no point in ${nameThing(thing)} another day. Drop it, or pick a time before ${clock(next.start)}.`);
     return replace(day, thing, { ...thing, state: "later" });
   },

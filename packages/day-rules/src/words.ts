@@ -35,7 +35,7 @@ export const isDear = (day: Day, who: string | null): boolean => {
 };
 
 /** The planner asks the same about the same few titles all the time. */
-function byTitle(ask: (title: string) => boolean): (title: string) => boolean {
+export function byTitle(ask: (title: string) => boolean): (title: string) => boolean {
   const known = new Map<string, boolean>();
   return (title) => {
     let answer = known.get(title);
@@ -173,9 +173,9 @@ export function atThing(day: Day, thing: Thing, who: string): string {
   return `${thing.place === "online" ? "in" : travels ? "on" : "at"} ${name}`;
 }
 
-/** "Lunch with Dad" is just "Lunch" when you say it to Dad. */
+/** "Lunch with Dad" is just "Lunch" when you say it to Dad, and so is "Lunch with the boss" to your boss. */
 export const without = (title: string, name: string) =>
-  title.replace(new RegExp(`\\s+(with|for)\\s+${literal(name)}$`, "i"), "");
+  title.replace(new RegExp(`\\s+(with|for)\\s+(?:(?:the|my|our|your)\\s+)?${literal(name.replace(/^(?:the|my|our|your)\s+/i, ""))}$`, "i"), "");
 
 /** "You woke up sick" becomes "I woke up sick", for a letter that you sign. */
 export const toMe = (text: string) =>

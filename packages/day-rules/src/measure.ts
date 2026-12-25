@@ -87,7 +87,7 @@ const isShift = (day: Day, thing: Thing) => isJob(thing) && isFixed(day, thing, 
 const brokenIn = new WeakMap<Day, Set<string>>();
 function broken(day: Day): Set<string> {
   let keys = brokenIn.get(day);
-  if (!keys) brokenIn.set(day, (keys = new Set(troubles(day).flatMap((t) => t.things.map((x) => x.key)))));
+  if (!keys) brokenIn.set(day, (keys = new Set(troubles(day, day).flatMap((t) => t.things.map((x) => x.key)))));
   return keys;
 }
 

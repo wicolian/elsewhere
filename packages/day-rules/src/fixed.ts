@@ -4,7 +4,7 @@ import { literal } from "./literal.ts";
 import { forChild } from "./school-run.ts";
 import { HOME } from "./types.ts";
 import type { Day, Firm, Person, Thing } from "./types.ts";
-import { childIn, isErrand, isLift, personOf } from "./words.ts";
+import { byTitle, childIn, isAction, isErrand, isLift, personOf } from "./words.ts";
 
 /**
  * What nobody can change about a thing: what the day says, and what everybody knows from its name.
@@ -18,6 +18,7 @@ export function isFixed(day: Day, thing: Thing, what: Firm): boolean {
   // Trains, exams, the dentist and whoever plans the shifts all have a clock and a door of their own.
   if (kindOf(thing.title)?.firm.includes(what)) return true;
   if (what === "time" && TIMETABLE.test(thing.title)) return true;
+  if ((what === "time" || what === "place") && goesOnWithoutYou(thing)) return true;
   // And so has the school. A child is waiting there.
   const child = forChild(day, thing);
   return what === "time" ? child !== null || isArrival(thing) : child === "run" || (what === "today" && child === "minding");
@@ -25,6 +26,15 @@ export function isFixed(day: Day, thing: Thing, what: Firm): boolean {
 
 /** A yoga class starts when it starts, and the others are there. Yoga alone can wait. */
 const TIMETABLE = /\b(?:class(?:es)?|lessons?|course|tournament|game)\b/i;
+
+const EVENT = "(?:party|birthday|reception|wedding|funeral|christening|ceremony|graduation|concert|gig|recital|show|opera|school play|sports day|match)";
+const IS_EVENT = new RegExp(`\\b${EVENT}(?=$| (?:at|in|on|with|and|by|to|from|of)\\b)`, "i"), IS_NEAR_ONE = new RegExp(`\\b(?:about|for|before|after|of)\\b.*\\b${EVENT}\\b`, "i");
+/** Somebody else's event, with other guests. You are there or you miss it, but nobody moves a wedding for you. Snacks for the party are up to you. */
+const isEvent = byTitle((said) => {
+  const title = said.replace(/^(?:go(?:ing)? to|attend|watch|see) /i, "");
+  return IS_EVENT.test(title) && !IS_NEAR_ONE.test(title) && !isAction(title);
+});
+export const goesOnWithoutYou = ({ title }: Pick<Thing, "title">) => isEvent(title);
 
 /** Whoever gets off a train is there when the train is. */
 const isArrival = (thing: Thing) => (thing.place === "station" || thing.place === "airport") && isLift(thing.title) && thing.with.length > 0;

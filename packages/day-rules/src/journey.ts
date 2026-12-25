@@ -1,4 +1,5 @@
 import { originOf } from "./parts.ts";
+import { forChild } from "./school-run.ts";
 import { HOME } from "./types.ts";
 import type { Day, Thing } from "./types.ts";
 import { isLift } from "./words.ts";
@@ -25,7 +26,7 @@ export type Stray = { thing: Thing; who: string; ride: Thing; why: "gone" | "lat
 
 const RIDE = /\b(?:flight|fly|flying|plane|train|ferry|coach|eurostar)\b/i, BACK = /\b(?:back|home|return)\b/i;
 export const isRide = (t: Thing) => (t.place === "airport" || t.place === "station") && RIDE.test(t.title) && !isLift(t.title);
-const isIn = (t: Thing, who: string) => t.doer === who || t.with.includes(who);
+export const isIn = (t: Thing, who: string) => t.doer === who || t.with.includes(who);
 
 /** When this ride was meant to leave. A shock that moves one blocks the time between then and now, at the station. */
 function meantFor(day: Day, ride: Thing, who: string): number {
@@ -48,11 +49,14 @@ function journeyOf(day: Day, who: string): Journey | null {
   for (const [i, t] of theirs.entries()) if (isRide(t)) legs.length && isRide(theirs[i - 1]!) ? legs.at(-1)!.push(t) : legs.push([t]);
   if (!legs.length) return null;
   const startsAway = legs[0]!.some((t) => BACK.test(t.title));
-  const isAway = new Map<string, boolean>();
+  const isAway = new Map<string, boolean>(), children = new Set(day.people.filter((p) => p.role === "child" && !legs.flat().some((t) => isIn(t, p.key))).map((p) => p.key));
   for (const t of theirs) {
+    if (isRide(t)) continue;
     const away = startsAway !== (legs.filter(([first]) => planned(first!) <= t.start).length % 2 === 1);
-    // At home while you are in another town: the day does not say who is right, so neither do we.
-    if (!isRide(t) && !(away && t.where === HOME)) isAway.set(t.key, away);
+    // A child goes to school where you live, whatever train you are on.
+    if (!startsAway && forChild(day, t)) isAway.set(t.key, false);
+    // At home, or with a child who did not come along, while you are in another town: the day does not say who is right, so neither do we.
+    else if (!away || !(t.where === HOME || t.with.some((key) => children.has(key)))) isAway.set(t.key, away);
   }
   return { who, legs, startsAway, isAway };
 }
@@ -77,6 +81,8 @@ export function strays(before: Day, after: Day): Stray[] {
 
     for (const thing of after.things) {
       if (thing.state !== "on" || thing.place === "online" || thing.end <= after.minute || isRide(thing) || !isIn(thing, who)) continue;
+      // Still on the train: two things at once, and that is said already.
+      if (rides.some((r) => r.start < thing.end && r.end > thing.start)) continue;
       // What you do alone comes home with you. Dinner with Anna in Berlin does not.
       const side = isAway.get(originOf(thing.key)), needsAway = side && thing.where === HOME && !thing.with.length ? false : side;
       if (needsAway === undefined || needsAway === isAwayAfter(rides.filter((r) => r.start <= thing.start).length)) continue;

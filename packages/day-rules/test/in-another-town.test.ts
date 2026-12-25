@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyShock, plan, problems, pull, read, TEMPERS } from "../src/index.ts";
+import { applyShock, plan, problems, pull, read, SAMPLES, TEMPERS } from "../src/index.ts";
 import type { Day, Shock, Thing } from "../src/index.ts";
 
 const typed = (text: string) => read(text, { minute: 400 }).day;
@@ -51,11 +51,45 @@ describe("a trip has an order: out, what you do there, and back", () => {
     expect(problems(late).map((p) => p.says)).toContain("Your train is 3 hours late, so you can't be at the client meeting.");
     for (const after of plansFor(late)) if (inPerson(after.day, /Client/)) expect(find(after.day, /Client/).start, after.key).toBeGreaterThanOrEqual(885);
   });
+  it("a school is where you live, so whoever is home can pick up your child while you are on the train", () => {
+    const leeds = typed("coffee with Jo at 9, pick up Leo from school at 3pm, train to Leeds at 3:30pm"), pickUp = find(leeds, /Leo/);
+    for (const [now, start] of [["4 pm", 16 * 60], ["7 pm", 19 * 60]] as const) {
+      const moved = applyShock(leeds, shock(`School ends at ${now} today.`, { move: [{ thing: pickUp.key, start, end: start + pickUp.end - pickUp.start }] }));
+      expect(problems(moved).length, now).toBeGreaterThan(0);
+      for (const after of plansFor(moved)) {
+        expect(problems(after.day, moved), `${now} ${after.key}`).toEqual([]);
+        expect(find(after.day, /Leo/).doer !== "you" || !isOn(after.day, /Leeds/), `${now} ${after.key}`).toBe(true);
+      }
+    }
+  });
   it("only somebody who is there can do it for you", () => {
     const porto = typed("lunch with Ann at 11, flight to Porto at 1pm, dinner with Ben in Porto at 6pm, pick up the keys in Porto at 8pm");
     const keys = find(porto, /keys/).key, hand = (to: RegExp) => pull(porto, "hand", { thing: keys, to: porto.people.find((p) => to.test(p.name))!.key });
     expect(() => hand(/Ann/)).toThrow(/Ann is in another town/);
     expect(hand(/Ben/).says).toMatch(/^Ben picks up the keys/);
+  });
+});
+
+describe("a hotel check-in comes after the way there, a flight check-in before it", () => {
+  const hotels = ["hotel check-in", "check in at the Ibis", "check-in at the hostel", "check-in"], flights = ["online check-in", "check in for my flight", "airport check-in", "check-in"];
+  const checkIn = (day: Day) => find(day, /check/i).key, to = (day: Day, start: number) => pull(day, "move", { thing: checkIn(day), start }).says;
+  it("at the hotel you can check in at any time after you land, and not before", () => {
+    const { day, shocks } = SAMPLES.find((s) => s.key === "photographer")!, camera = applyShock(day, shocks.find((s) => s.key === "camera")!);
+    expect(to(camera, 11 * 60 + 20)).toBe("The hotel check-in moves from 11:30 am to 11:20 am.");
+    expect(() => to(camera, 7 * 60)).toThrow(/other side of the flight to Porto/);
+    for (const said of hotels) {
+      const rome = typed(`flight to Rome 8:30am-11am, ${said} at 1pm`);
+      expect(to(rome, 14 * 60), said).toMatch(/moves from 1 pm to 2 pm/);
+      expect(() => to(rome, 7 * 60 + 30), said).toThrow(/other side of the flight to Rome/);
+      const earlier = applyShock(rome, shock("The flight leaves an hour earlier.", { move: [{ thing: find(rome, /Rome/).key, start: 450, end: 600 }] }));
+      expect(problems(earlier), said).toEqual([]);
+    }
+  });
+  it("for the flight you check in before it leaves", () => {
+    for (const said of flights) {
+      const rome = typed(`${said} 7am, flight to Rome 10am-12pm`), free = { ...rome, things: rome.things.map((t) => ({ ...t, firm: t.firm.filter((f) => f !== "time") })) };
+      expect(() => to(free, 14 * 60), said).toThrow(/the flight to Rome|time of the check in for your flight is fixed/);
+    }
   });
 });
 

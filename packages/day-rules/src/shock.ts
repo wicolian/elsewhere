@@ -1,4 +1,5 @@
 import { isNamedIn } from "./fixed.ts";
+import { whereYouAre } from "./here.ts";
 import { isRide } from "./journey.ts";
 import { comesFirst } from "./levers.ts";
 import { nightEnds, nowIn } from "./now.ts";
@@ -36,7 +37,9 @@ export function applyShock(day: Day, shock: Shock): Day {
       ...shock.add.map(shift),
     ].map((t) => (moves.has(t.key) ? t : withoutThem(day, shock, atHomeInstead(day, shock, t)))),
   };
-  return { ...after, things: after.things.map((t) => tooLate(after, moves, t)) };
+  // Every way takes longer now, also the one that begins where you are. Before, we can't know that you are not on your way already.
+  const here = after.travel > day.travel ? whereYouAre({ ...after, travel: day.travel }) : null;
+  return { ...after, blocks: here ? [...after.blocks, here] : after.blocks, things: after.things.map((t) => tooLate(after, moves, t)) };
 }
 
 /** Your train leaves later, and what you wanted to do there in the meantime can't be. When it leaves earlier, the same is true at home. */

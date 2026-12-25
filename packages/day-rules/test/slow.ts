@@ -1,4 +1,4 @@
-import type { Day, Thing } from "../src/index.ts";
+import type { Block, Day, Thing } from "../src/index.ts";
 
 type Stay = { what: string; block: boolean; place: string; where: string };
 
@@ -22,17 +22,20 @@ export function slowProblems(day: Day): Set<string> {
     if (t.stuck) wrong.add(`stuck: ${t.key}`);
   }
 
+  // "You are at home right now" takes no time. Here it is the step that ends now.
+  const isNow = (b: Block) => b.from === day.minute && b.until === day.minute;
+  const blocks = day.blocks.filter((b) => b.until > day.minute || isNow(b)).map((b) => (isNow(b) ? { ...b, from: b.from - STEP } : b));
   const last = Math.max(0, ...day.things.map((t) => t.end), ...day.blocks.map((b) => b.until));
   for (const person of day.people) {
     const mine = coming.filter((t) => t.state === "on" && (t.doer === person.key || t.with.includes(person.key)));
     const steps: { things: Thing[]; stays: Stay[] }[] = [];
     for (let m = 0; m <= last; m += STEP) {
       const things = mine.filter((t) => t.start <= m && m < t.end);
-      const blocks = day.blocks.filter((b) => b.who === person.key && b.until > day.minute && b.from <= m && m < b.until);
-      for (const t of things) for (const b of blocks) if (b.where === null || (t.place !== "online" && low(b.where) !== low(t.where))) wrong.add(`blocked: ${t.key} ${b.key}`);
+      const stuckIn = blocks.filter((b) => b.who === person.key && b.from <= m && m < b.until);
+      for (const t of things) for (const b of stuckIn) if (b.where === null || (t.place !== "online" && low(b.where) !== low(t.where))) wrong.add(`blocked: ${t.key} ${b.key}`);
       const stays = [
         ...things.filter((t) => t.place !== "online").map((t) => ({ what: t.key, block: false, place: t.place as string, where: low(t.where) })),
-        ...blocks.filter((b) => b.where !== null).map((b) => ({ what: b.key, block: true, place: "any", where: low(b.where!) })),
+        ...stuckIn.filter((b) => b.where !== null).map((b) => ({ what: b.key, block: true, place: "any", where: low(b.where!) })),
       ];
       steps.push({ things, stays });
     }

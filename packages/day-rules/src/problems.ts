@@ -1,4 +1,5 @@
 import { canTake, isFixed } from "./fixed.ts";
+import { isHere, soonest, whereYouAre } from "./here.ts";
 import { strays } from "./journey.ts";
 import type { Stray } from "./journey.ts";
 import { cameFrom } from "./parts.ts";
@@ -44,6 +45,8 @@ export function troubles(day: Day, before?: Day): Trouble[] {
       if (thing.start < day.minute && old.get(thing.key)?.start !== thing.start) add("past", [thing], thing.doer, thing.start);
       const whose = givenAway(before, thing, old.get(thing.key) ?? cameFrom(before, thing));
       if (whose !== null && isAhead(day, thing)) add("nobody", [thing], thing.doer, thing.start, { whose });
+      const here = whereYouAre(before);
+      if (here && isAhead(day, thing) && inThing(thing, here.who) && thing.start < soonest(before, thing, here.who)) add("travel", [thing], here.who, thing.start, { block: here });
     }
     for (const { thing, who, ride, why } of strays(before, day)) if (thing.stuck === null) add("travel", [thing, ride], who, thing.start, { stray: why });
   }
@@ -62,7 +65,7 @@ export function troubles(day: Day, before?: Day): Trouble[] {
   }
 
   for (const block of day.blocks) {
-    if (block.until <= day.minute || !people.has(block.who)) continue;
+    if ((block.until <= day.minute && !isHere(day, block)) || !people.has(block.who)) continue;
     for (const thing of ahead) {
       if (!inThing(thing, block.who) || fitsBlock(thing, block)) continue;
       const time = { start: block.from, end: block.until };
@@ -87,14 +90,17 @@ export function troubles(day: Day, before?: Day): Trouble[] {
 /** Minutes between two things that do not overlap. */
 export const room = (a: { start: Minute; end: Minute }, b: { start: Minute; end: Minute }) => Math.max(a.start, b.start) - Math.min(a.end, b.end);
 
-/** One person who is in both. You before anybody else. A business can serve two people at once. */
+/** A clinic can serve two people at once, in two places. But there is only one bride. */
+export const isBusiness = ({ role, name }: Person) => role === "desk" && !/\b(?:bride|groom|couple|newlyweds)\b/i.test(name);
+
+/** One person who is in both. You before anybody else. */
 function inBoth(a: Thing, b: Thing, people: Map<string, Person>): string | null {
   let first: string | null = null;
   for (const who of [a.doer, ...a.with]) {
     if (who === null || !inThing(b, who)) continue;
-    const role = people.get(who)?.role;
-    if (role === "you") return who;
-    if (role !== undefined && role !== "desk") first ??= who;
+    const person = people.get(who);
+    if (person?.role === "you") return who;
+    if (person && !isBusiness(person)) first ??= who;
   }
   return first;
 }
@@ -116,7 +122,7 @@ function givenAway(before: Day, thing: Thing, was: Thing | undefined): string | 
 
 /** What still does not work in this day, one plain sentence each. An empty list means the day works. */
 export const problems = (day: Day, before?: Day): Problem[] =>
-  troubles(day, before).map((t) => ({ kind: t.kind, things: t.things.map((x) => x.key), who: t.who, at: t.at, says: upper(say(day, t)) }));
+  troubles(day, before ?? day).map((t) => ({ kind: t.kind, things: t.things.map((x) => x.key), who: t.who, at: t.at, says: upper(say(day, t)) }));
 
 function say(day: Day, { kind, things, who, block, whose, stray }: Trouble): string {
   const [a, b] = things as [Thing, Thing | undefined];

@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
-import { applyShock, changes, plan, problems, pull, read, TEMPERS } from "../src/index.ts";
-import type { Day } from "../src/index.ts";
+import { applyShock, changes, plan, problems, pull, read, SAMPLES, TEMPERS } from "../src/index.ts";
+import type { Block, Day } from "../src/index.ts";
 
 // Two days people really typed. The first plans had Sam picking up Sam, and Priya doing the call with Priya.
 const typed = (text: string, minute: number): Day => {
@@ -75,4 +75,18 @@ it("nobody packs when the plane is gone, or revises after the exam", () => {
 it("calls a thing by a name you can say", () => {
   const after = pull(NIGHT, "move", { thing: thing(NIGHT, "pack").key, start: 19 * 60 }).day;
   expect(changes(NIGHT, after).map((c) => c.says)).toEqual(["Packing for the trip moves from 11 pm to 7 pm."]);
+});
+
+it("does not ask whoever said no again, for another time", () => {
+  const people = SAMPLES[0]!.day.people.filter((p) => ["you", "jo", "dad"].includes(p.key));
+  const no: Block = { key: "no", who: "dad", from: 600, until: 630, where: null, why: "Dad said no." };
+  let day: Day = { minute: 480, travel: 20, wrong: null, people, things: [], blocks: [no] };
+  for (const title of ["Tidy the garage", "Meet the plumber"]) day = pull(day, "add", { title, place: "home", start: 600, minutes: 30 }).day;
+  for (const { key } of TEMPERS) expect(plan(day, key).day.things.map((t) => t.doer), key).not.toContain("dad");
+});
+
+it("lets you add what only you can do", () => {
+  const { day } = read("12 lunch with Sam", { minute: 480 });
+  const { day: after } = pull(day, "add", { title: "Dentist", place: "clinic", start: 600, minutes: 30 });
+  expect(after.things.find((t) => t.title === "Dentist")?.doer).toBe("you");
 });

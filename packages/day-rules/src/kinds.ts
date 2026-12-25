@@ -69,7 +69,7 @@ export const KINDS: readonly Kind[] = [
   kind("study, studying, revision, revise, study group, essay", "school", 90, 8, 20.5, YOURS),
   kind("coffee, tea, cafe", "cafe", 45, 8, 18, YOURS),
   kind("drinks, pub, bar, beers", "party", 120, 16, 22, { firm: ["who"] }),
-  kind("call the bank, call the doctor, call the school, call the clinic, call the insurance, call the landlord", "online", 15, 9, 16.5),
+  kind("call the bank, call the doctor, call the insurance, call the landlord", "online", 15, 9, 16.5, YOURS),
   kind("call with a customer, call with a client, customer call, client call, sales call, team call, conference call", "online", 30, 8, 18, { job: true }),
   kind("call, zoom, phone, facetime, webinar, video call, ring", "online", 30, 8, 21),
   kind("post office, bank, parcel, package, town hall", "shop", 30, 9, 17),

@@ -21,17 +21,20 @@ export const messages = (n: number, sends: boolean) =>
 
 const LOUD: Change["kind"][] = ["handed", "split", "online", "home", "moved", "later", "dropped"];
 
-/** The two changes that set a plan apart from the other seven. */
+const SHOWN = 2;
+
+/** The two changes that set a plan apart from the other seven, and how many there are besides. */
 export function gist(plan: Plan, plans: Plan[]): string {
   const same = (a: Change, b: Change) => a.kind === b.kind && a.thing === b.thing;
   const shared = (one: Change) =>
     plans.filter((other) => other.changes.some((change) => same(change, one))).length;
   const loud = (change: Change) => (LOUD.indexOf(change.kind) + LOUD.length + 1) % (LOUD.length + 1);
-  return [...plan.changes]
+  const says = [...plan.changes]
     .sort((a, b) => shared(a) - shared(b) || loud(a) - loud(b))
-    .slice(0, 2)
-    .map((change) => change.says)
-    .join(" ");
+    .slice(0, SHOWN)
+    .map((change) => change.says);
+  const rest = plan.changes.length - says.length;
+  return [...says, ...(rest > 0 ? [`And ${rest} more.`] : [])].join(" ");
 }
 
 const NUMBERS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"];

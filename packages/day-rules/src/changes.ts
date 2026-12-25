@@ -1,4 +1,4 @@
-import { cameFrom } from "./parts.ts";
+import { cameFrom, originOf } from "./parts.ts";
 import { inThing } from "./problems.ts";
 import { HOME } from "./types.ts";
 import type { Block, Day, Person, Thing } from "./types.ts";
@@ -53,7 +53,11 @@ function differences(day: Day, was: Thing, now: Thing, isPart: boolean): Change[
 
   const found: Change[] = [];
   if (isPart) found.push(one("split", `${doesThing(day, now)} ${from(now)}.`));
-  else if (now.doer !== was.doer) found.push(one("handed", `${doesThing(day, now)}${was.doer ? ` instead of ${nameOf(day, was.doer)}` : ""}.`));
+  else if (now.doer !== was.doer) {
+    // Dad can't look after Leo in the morning, and does in the afternoon. Without the hours that sounds like the same thing.
+    const hours = day.things.some((t) => t !== now && t.state === "on" && originOf(t.key) === originOf(now.key)) ? ` ${from(now)}` : "";
+    found.push(one("handed", `${doesThing(day, now)}${hours}${was.doer ? ` instead of ${nameOf(day, was.doer)}` : ""}.`));
+  }
   const endsAsBefore = now.start !== was.start && now.end === was.end && !isPart;
   if (now.start !== was.start) found.push(one("moved", `${does("moves")} from ${clock(was.start)} to ${clock(now.start)}${endsAsBefore ? ` and still ${agree(now, "ends")} at ${clock(now.end)}` : ""}.`));
   if (now.place === "online" && was.place !== "online") found.push(one("online", `${does("goes")} online.`));

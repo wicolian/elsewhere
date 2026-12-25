@@ -113,7 +113,7 @@ export type Plan = {
   shape: string | null;
   /** who made it: a model, a model that the rules had to help, or the rules alone */
   by: "ai" | "helped" | "rules";
-  /** what does not work in it yet */
+  /** what does not work in it, or not yet. A plan that is ready with something in here could not save the whole day */
   problems: string[];
   changes: Change[];
   letters: Letter[];

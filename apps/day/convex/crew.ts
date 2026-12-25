@@ -71,7 +71,8 @@ export const step = internalMutation({
       todo = problems(day).length ? (plan(await toPlan(ctx, (await ctx.db.get("days", agent.day))!, day), temperOf(agent).key).pulls as Pull[]) : [];
       plans++;
     }
-    if (!todo.length) return void (await finish(ctx, agent));
+    // Nothing they know helps here. What is still broken is worth telling all the same.
+    if (!todo.length) return void (await finish(ctx, { ...agent, ...(await pullFor(ctx, agent, [], true)) }));
     const { told, outcome, doing } = await pullFor(ctx, agent, todo.slice(0, LEVERS_PER_STEP), true);
     const refused = told.some(({ done }) => !done);
     const rest = todo.slice(LEVERS_PER_STEP);
@@ -234,7 +235,8 @@ export const ready = internalMutation({
     const done = agents.filter(({ state, outcome }) => state === "done" && outcome);
     const inCopies = await Promise.all(done.map(({ world }) => ctx.runQuery(internal.crew.dayIn, { world, day: ask.day }) as Promise<Day>));
     const keepsWord = new Map(done.map((agent, i) => [agent, promise(temperOf(agent).key, real, inCopies[i]!) === null]));
-    const order = done.sort((a, b) => +b.outcome!.measure.keptBig - +a.outcome!.measure.keptBig
+    const left = ({ outcome }: Doc<"agents">) => outcome!.problems.length;
+    const order = done.sort((a, b) => left(a) - left(b) || +b.outcome!.measure.keptBig - +a.outcome!.measure.keptBig
       || +keepsWord.get(b)! - +keepsWord.get(a)! || worth(b) - worth(a) || a.index - b.index);
     for (const [place, { _id }] of order.entries()) await ctx.db.patch("agents", _id, { rank: place + 1 });
     await ctx.db.patch("asks", ask._id, { state: "ready", readyAt: Date.now() });
@@ -244,8 +246,8 @@ export const ready = internalMutation({
 
 /** How good a day is to whoever lives it, whatever the temper of the agent that made it. */
 function worth({ outcome }: Doc<"agents">): number {
-  const { problems, kept, moved, dropped, later, asks, slack } = outcome!.measure;
-  return -100 * problems + 3 * kept - moved - 4 * dropped - 2 * later - 1.5 * asks.length + Math.min(slack, 30) / 15;
+  const { kept, moved, dropped, later, asks, slack } = outcome!.measure;
+  return 3 * kept - moved - 4 * dropped - 2 * later - 1.5 * asks.length + Math.min(slack, 30) / 15;
 }
 
 /**

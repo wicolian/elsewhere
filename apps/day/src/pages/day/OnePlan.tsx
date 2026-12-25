@@ -135,7 +135,9 @@ export function OnePlan({ app, real, plan, back }: Props) {
             </ul>
           </>
         )}
-        <p className="by">{MADE_BY[plan.by]}</p>
+        <p className="by">
+          {MADE_BY[plan.by]} {!found.length && "The checker found nothing wrong with it."}
+        </p>
         <div className="commit">
           {found.length > 0 && (
             <p className="warn" role="status">

@@ -16,7 +16,7 @@ import { phoneOf, stillTalking } from "./phones";
 import { page, photon, say } from "./photon";
 import { load, rowsOf } from "./rows";
 import { once } from "./same";
-import { broken, offer as offerText } from "./telling";
+import { broken, nothingWorks, offer as offerText } from "./telling";
 import type { Offered } from "./telling";
 
 type Linked = Doc<"phones"> & { space: string };
@@ -87,13 +87,14 @@ export const read = internalMutation({
   },
 });
 
+const ranked = async (ctx: Pick<QueryCtx, "db">, ask: Id<"asks">) =>
+  (await agentsOf(ctx, ask))
+    .filter(({ rank, state, outcome }) => rank !== null && state === "done" && outcome)
+    .sort((a, b) => a.rank! - b.rank!);
+
 /** The days that work, best first, each of them once. */
 export async function plansOf(ctx: Pick<QueryCtx, "db">, ask: Id<"asks">) {
-  const work = (await agentsOf(ctx, ask))
-    .filter(
-      ({ rank, state, outcome }) => rank !== null && state === "done" && outcome && !outcome.problems.length,
-    )
-    .sort((a, b) => a.rank! - b.rank!);
+  const work = (await ranked(ctx, ask)).filter(({ outcome }) => !outcome!.problems.length);
   return once(work, ({ outcome }) => outcome!.shape).map(({ plan }) => plan);
 }
 
@@ -115,9 +116,10 @@ export const offer = internalMutation({
     };
     await ctx.db.patch("phones", id, { waits: null, lead: null, offer: plans.length ? told : null });
     const day = await load(ctx, (await ctx.db.get("days", phone.day))!);
+    const [nearest] = plans.length ? [] : await ranked(ctx, ask._id);
     const text = plans.length
       ? offerText(day, phone.lead, plans.map(toOffer), lookAt(phone))
-      : `${phone.lead ?? broken(day)} I found no day that works. Have a look yourself: ${lookAt(phone)}`;
+      : nothingWorks(phone.lead, day, nearest?.outcome!.problems ?? [], lookAt(phone));
     await say(ctx, phone.space, text);
     return null;
   },

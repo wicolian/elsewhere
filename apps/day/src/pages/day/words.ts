@@ -1,9 +1,9 @@
 import { inside, list, nameOf, type Day, type ToTell } from "day-rules";
 import { once } from "../../../convex/same";
-import { apart } from "../../../convex/telling";
+import { apart, count } from "../../../convex/telling";
 import type { Letter, Plan } from "../../live/types";
 
-export { count } from "../../../convex/telling";
+export { count };
 
 /** "Asks Dad and Jo. You tell the client.", or who only gets told when nobody has to say yes. */
 export function people(day: Day, { letters }: Plan, yours: ToTell[]): string {
@@ -40,11 +40,13 @@ export function daysOf(plans: Plan[]): { plan: Plan; same: Plan[] }[] {
   return once(best, ({ shape }) => shape);
 }
 
-/** "“Free evening” and “People first” come to the same day." */
-export const agree = (same: Plan[]) =>
-  same.length === 0
-    ? null
-    : `${list(same.map(({ name }) => `“${name}”`))} ${same.length === 1 ? "comes" : "come"} to the same day.`;
+/** "“Free evening” and “People first” come to the same day." Three names in a row are more than anybody reads. */
+export const agree = (same: Plan[]) => {
+  if (!same.length) return null;
+  const who =
+    same.length > 2 ? `${count(same.length)} more planners` : list(same.map(({ name }) => `“${name}”`));
+  return `${who} ${same.length === 1 ? "comes" : "come"} to the same day.`;
+};
 
 const SHOWN = 2;
 
@@ -59,7 +61,7 @@ export function gist(plan: Plan, plans: Plan[]): string {
 }
 
 export const MADE_BY: Record<Plan["by"], string> = {
-  ai: "An AI made this one. The checker found nothing wrong with it.",
-  helped: "An AI started this one and plain rules finished it. The checker found nothing wrong with it.",
-  rules: "Plain rules made this one, without an AI. The checker found nothing wrong with it.",
+  ai: "An AI made this one.",
+  helped: "An AI started this one and plain rules finished it.",
+  rules: "Plain rules made this one, without an AI.",
 };

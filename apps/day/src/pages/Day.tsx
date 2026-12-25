@@ -39,6 +39,17 @@ export function DayPage({ app, other }: Props) {
     asked.current = true;
     app.solve();
   };
+  // Somebody else can help, so all eight go again as soon as the day knows about them.
+  const again = useRef(false);
+  const help = (who: string) => {
+    again.current = true;
+    app.tell(who);
+  };
+  useEffect(() => {
+    if (!again.current || plans || !state || state.reading) return;
+    again.current = false;
+    if (found.length && !state.unsure.length) solve();
+  });
   if (!state || !day) return <Opening />;
 
   // Somebody who may only look comes along with whoever has the day.
@@ -66,7 +77,7 @@ export function DayPage({ app, other }: Props) {
             <OnePlan app={app} real={day} plan={chosen} back={() => look(EIGHT)} />
           </InCopy>
         ) : plans && at ? (
-          <Eight app={app} real={day} plans={plans} open={look} back={() => look(null)} />
+          <Eight app={app} real={day} plans={plans} open={look} back={() => look(null)} help={help} />
         ) : (
           <Today app={app} found={found} other={other} solve={solve} />
         )}

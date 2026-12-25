@@ -165,3 +165,22 @@ test("unlinking deletes the number at once, and the borrowed line goes back even
   expect(lent.size).toBe(0);
   expect(await everything()).toBe("[[],[]]");
 });
+
+test("a day nobody in it can save is never offered as one that works, until somebody else can help", async () => {
+  const day = await a.t.mutation(api.days.start, { visitor: ME, midnight: MORNING - 8 * HOUR });
+  await a.t.mutation(api.read.day, { day, visitor: ME, text: "Standup at 9. Pick up Leo from school at 3." });
+  await a.pass(1_000);
+  await link(day);
+
+  const [nothing] = await text("I have a fever");
+  expect(nothing).toMatch(/no day that works.*you can't pick up Leo.*Who could help\?/s);
+  expect(nothing).not.toMatch(/still do/);
+  expect((await text("1"))[0]).not.toMatch(/Kept/);
+  expect((await a.view(day)).letters).toEqual([]);
+
+  expect((await text("Lunch with Sam at 1"))[0]).toMatch(/days still do/);
+  expect((await text("1"))[0]).toMatch(/^Kept\. Your day works again\./);
+  const { things, people } = (await a.view(day)).day;
+  const sam = people.find(({ name }) => name === "Sam")!.key;
+  expect(things.find(({ title }) => title.includes("Leo"))!.doer).toBe(sam);
+});

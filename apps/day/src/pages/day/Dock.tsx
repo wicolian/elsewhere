@@ -23,7 +23,7 @@ export function WhatHappened({ app }: { app: DayApp }) {
         </ul>
       )}
       <Tell
-        app={app}
+        tell={app.tell}
         act="Break it"
         hint={shocks.length ? "Or type your own: lunch is off, I'm 40 minutes late" : HINT}
       />
@@ -33,8 +33,10 @@ export function WhatHappened({ app }: { app: DayApp }) {
 
 const HINT = "Leo is ill. Lunch is off. My train is 40 minutes late.";
 
-/** Say in your own words what went wrong. */
-function Tell({ app, hint, act }: { app: DayApp; hint: string; act: string }) {
+type TellProps = { tell(text: string): void; hint: string; act: string; label?: string };
+
+/** Say in your own words what went wrong, or who could help. */
+export function Tell({ tell, hint, act, label = "What goes wrong, in your own words" }: TellProps) {
   const [text, setText] = useState("");
   return (
     <form
@@ -42,14 +44,14 @@ function Tell({ app, hint, act }: { app: DayApp; hint: string; act: string }) {
       onSubmit={(event) => {
         event.preventDefault();
         if (!text.trim()) return;
-        app.tell(text.trim());
+        tell(text.trim());
         setText("");
       }}
     >
       <input
         value={text}
         onChange={(event) => setText(event.target.value)}
-        aria-label="What goes wrong, in your own words"
+        aria-label={label}
         placeholder={hint}
         maxLength={280}
       />
@@ -94,7 +96,7 @@ export function Broken({ app, found, solve }: BrokenProps) {
           </button>
         )}
       </div>
-      {!sample && <Tell app={app} act="Add it" hint="Did something else go wrong? Say it here" />}
+      {!sample && <Tell tell={app.tell} act="Add it" hint="Did something else go wrong? Say it here" />}
     </section>
   );
 }
@@ -155,7 +157,7 @@ export function Answers({ app }: { app: DayApp }) {
         ))}
         {calendar && hasNews(calendar.due) && <YourCalendar calendar={calendar} />}
       </ul>
-      {mine && <Tell app={app} act="Break it" hint="Something else went wrong? Say it here" />}
+      {mine && <Tell tell={app.tell} act="Break it" hint="Something else went wrong? Say it here" />}
     </section>
   );
 }

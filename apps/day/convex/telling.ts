@@ -47,6 +47,15 @@ export function offer(day: Day, lead: string | null, plans: Offered[], link: str
   ].join("\n");
 }
 
+/** Not one of them found a way. What is left broken in the nearest one says who is missing. */
+export const nothingWorks = (lead: string | null, day: Day, left: string[], link: string) =>
+  [
+    `${lead || broken(day)} I found no day that works.`,
+    ...left.slice(0, 2),
+    "Who could help? Send me a name.",
+    `Or have a look yourself: ${link}`,
+  ].join("\n");
+
 export const others = (plans: Offered[]) =>
   plans.length > FIRST
     ? [

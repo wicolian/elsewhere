@@ -18,7 +18,6 @@
     "convex": "^1.52.0",
     "convex-elsewhere": "workspace:*",
     "day-rules": "workspace:*",
-    "day-rules": "workspace:*",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "three": "^0.188.0",

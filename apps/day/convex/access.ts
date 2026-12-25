@@ -31,10 +31,10 @@ export type Entered = { day: Doc<"days">; owner: boolean };
 /** The day, if this caller may see or change it. In a copy, the row is the copy's and the rights are those of now. */
 export async function enter(ctx: Ctx, id: Id<"days">, who: Key | typeof CREW, to: "see" | "change"): Promise<Entered> {
   const day = await ctx.db.get("days", id);
+  if (who === CREW) return { day: day ?? refuse(GONE), owner: true };
   const real = ctx.world ? await ctx.runQuery(internal.access.asItIs, { day: id, world: ctx.world.id }) : day;
   // A private day and a day that never was get the same answer.
   if (!day || !real) refuse(GONE);
-  if (who === CREW) return { day, owner: true };
   const owner = real.account === null ? !!who.visitor && who.visitor === real.visitor : (await accountOf(ctx)) === real.account;
   const guest = real.sample !== null || (real.share !== null && who.share === real.share);
   if (!owner && !guest) refuse(GONE);

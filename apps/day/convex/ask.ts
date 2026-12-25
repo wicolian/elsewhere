@@ -1,15 +1,16 @@
 // "Give me eight days that still work." An ask opens a copy of the day for each agent and merges the one you keep.
-import { problems, TEMPERS } from "day-rules";
+import { plan, problems, TEMPERS } from "day-rules";
 import { v } from "convex/values";
 import { enter, key, newToken, refuse } from "./access";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
-import { internalMutation, mutation, query } from "./_generated/server";
+import { env, internalMutation, mutation, query } from "./_generated/server";
 import type { QueryCtx } from "./_generated/server";
 import { agentIn, handToRules, openCopy, temperOf } from "./crew";
+import type { Pull } from "./crew";
 import { agentsOf, closeAsk, isOpen, openAsk, stopAsk } from "./desk";
 import { worlds } from "./elsewhere";
-import { AGENTS, ASK_LIFE_MS, atMost, THINK_MS } from "./limits";
+import { AGENTS, ASK_LIFE_MS, atMost, limiter, SPEND_PER_RUN, THINK_MS } from "./limits";
 import { tellClash } from "./clashes";
 import { load } from "./rows";
 
@@ -20,23 +21,28 @@ export const start = mutation({
   returns: v.id("asks"),
   handler: async (ctx, { day: id, ...who }) => {
     const { day } = await enter(ctx, id, who, "change");
-    if (!problems(await load(ctx, day)).length) refuse("Nothing is wrong with this day. Say what happened first.");
+    const now = await load(ctx, day);
+    if (!problems(now).length) refuse("Nothing is wrong with this day. Say what happened first.");
     await atMost(ctx, "askPerVisitor", day.account ?? day.visitor ?? day._id, "That is all the plans for this hour. Try again later.");
     await atMost(ctx, "askPerDay", undefined, "The agents have made all the plans they can today. Try again tomorrow.");
     const before = await openAsk(ctx, day._id);
     if (before) await stopAsk(ctx, before);
 
+    const model = !!env.AGENT_MODEL && (await limiter.limit(ctx, "modelSpend", { count: AGENTS * SPEND_PER_RUN })).ok;
     const ask = await ctx.db.insert("asks", { day: day._id, state: "working", kept: null, startedAt: Date.now(), readyAt: null });
-    for (const index of TEMPERS.slice(0, AGENTS).keys()) {
+    for (const [index, temper] of TEMPERS.slice(0, AGENTS).entries()) {
       const lease = newToken();
       const agent = await ctx.db.insert("agents", {
-        day: day._id, ask, index, world: await openCopy(ctx, day._id, index), lease, mode: "rules", state: "working", fixedByRules: false,
-        doing: "Reading your day", todo: null, plans: 0, again: 0, outcome: null, rank: null,
+        day: day._id, ask, index, world: await openCopy(ctx, day._id, index), lease, mode: model ? "ai" : "rules", state: "working", fixedByRules: false,
+        doing: "Reading your day",
+        // The rules make all eight in one go, so it is done here once and not by every agent.
+        todo: model ? null : plan(now, temper.key).pulls as Pull[], plans: 0, again: 0, outcome: null, rank: null,
       });
       // Not all in the same instant: it is easier to follow, and they do not stand in each other's way.
-      await ctx.scheduler.runAfter(index * 40, internal.crew.step, { agent, lease });
+      if (!model) await ctx.scheduler.runAfter(index * 40, internal.crew.step, { agent, lease });
     }
-    await ctx.scheduler.runAfter(THINK_MS, internal.ask.hurry, { ask });
+    if (model) await ctx.scheduler.runAfter(0, internal.think.work, { ask });
+    await ctx.scheduler.runAfter(THINK_MS + 5_000, internal.ask.hurry, { ask });
     await ctx.scheduler.runAfter(ASK_LIFE_MS, internal.ask.expire, { ask });
     return ask;
   },
@@ -71,7 +77,7 @@ async function planOf(ctx: QueryCtx, world: string, who: { visitor?: string; sha
   const agent = (await agentIn(ctx, world)) ?? refuse(OVER);
   const { day } = await enter(ctx, agent.day, who, to);
   const ask = await ctx.db.get("asks", agent.ask);
-  if (!isOpen(ask)) refuse(OVER);
+  if (!ask || !isOpen(ask)) refuse(OVER);
   return { agent, ask, day };
 }
 
@@ -134,6 +140,6 @@ export const expire = internalMutation({
   args: { ask: v.id("asks") },
   handler: async (ctx, args) => {
     const ask = await ctx.db.get("asks", args.ask);
-    if (isOpen(ask)) await stopAsk(ctx, ask);
+    if (ask && isOpen(ask)) await stopAsk(ctx, ask);
   },
 });

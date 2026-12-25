@@ -18,8 +18,9 @@ export const outcome = v.object({
   changes: v.array(v.object({ says: v.string(), thing: v.string(), kind: v.string() })),
   letters: v.array(v.object({ to: v.string(), asks: v.boolean(), text: v.string() })),
   measure: v.object({
-    problems: v.number(), kept: v.number(), moved: v.number(), dropped: v.number(), later: v.number(), handed: v.number(),
-    asks: v.array(v.string()), tells: v.array(v.string()), slack: v.number(), free: v.number(), endsAt: v.number(), keptBig: v.number(),
+    problems: v.number(), kept: v.number(), moved: v.number(), handed: v.number(), dropped: v.number(), later: v.number(),
+    asks: v.array(v.string()), tells: v.array(v.string()), slack: v.number(), free: v.number(), endsAt: v.number(),
+    keptBig: v.boolean(), juggled: v.number(), trips: v.number(), helped: v.number(), lost: v.object({ work: v.number(), home: v.number() }),
   }),
   /** Two plans with the same shape are the same day. */
   shape: v.string(),

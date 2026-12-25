@@ -6,7 +6,7 @@ import { worlds } from "./elsewhere";
 export const agentsOf = (ctx: Pick<QueryCtx, "db">, ask: Id<"asks">) =>
   ctx.db.query("agents").withIndex("by_ask", (q) => q.eq("ask", ask)).collect();
 
-export const isOpen = (ask: Doc<"asks"> | null): ask is Doc<"asks"> => ask?.state === "working" || ask?.state === "ready";
+export const isOpen = (ask: Doc<"asks"> | null) => ask?.state === "working" || ask?.state === "ready";
 
 /** The plans a day is waiting for or choosing from right now. */
 export async function openAsk(ctx: Pick<QueryCtx, "db">, day: Id<"days">): Promise<Doc<"asks"> | null> {

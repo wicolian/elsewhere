@@ -1,7 +1,7 @@
 // The levers of a day. These are the app's own functions: you pull them on the real day or in a plan, and an agent pulls
 // the very same ones in its copy. The rules and the sentences live in `day-rules`, next to what they do.
 import { changes, LeverError, measure, problems, pull } from "day-rules";
-import type { Day } from "day-rules";
+import type { Day, Measure } from "day-rules";
 import { v } from "convex/values";
 import type { Infer, PropertyValidators } from "convex/values";
 import { CREW, enter, key, refuse } from "./access";
@@ -10,30 +10,76 @@ import type { Doc } from "./_generated/dataModel";
 import { internalMutation, mutation } from "./elsewhere";
 import { retell } from "./letters";
 import type { Ctx } from "./letters";
+import { THINGS } from "./limits";
 import { asItWas, load, save, shapeOf } from "./rows";
-import { pulled } from "./schema";
-import type { outcome } from "./schema";
+import { outcome, place, pulled } from "./schema";
 
-/** Pull one lever, for real or in the copy we are in, and bring everything that follows from it up to date. */
-async function pullOn(ctx: Ctx, row: Doc<"days">, name: string, args: Record<string, unknown>): Promise<string> {
-  const before = await load(ctx, row);
-  const { day: after, says } = explained(() => pull(before, name, args));
+type Outcome = Infer<typeof outcome>;
+
+/** Make a change stick, for real or in the copy we are in, and bring everything that follows from it up to date. */
+async function apply(ctx: Ctx, row: Doc<"days">, before: Day, after: Day): Promise<Outcome> {
+  if (after.things.length > THINGS) refuse(`A day holds ${THINGS} things at most.`);
   await save(ctx, row, before, after);
-  const first = await asItWas(ctx, ctx.world ? after : before);
-  const letters = await retell(ctx, row._id, first, after);
-  if (ctx.world) await ctx.runMutation(internal.crew.noted, { world: ctx.world.id, doing: says, outcome: { ...sumUp(first, after), letters } });
-  return says;
+  const first = ctx.world ? await asItWas(ctx, after) : before;
+  return { ...sumUp(first, after), letters: await retell(ctx, row._id, first, after) };
 }
 
-export const sumUp = (before: Day, after: Day): Omit<Infer<typeof outcome>, "letters"> => ({
-  problems: problems(after).map(({ says }) => says),
+const sumUp = (before: Day, after: Day): Omit<Outcome, "letters"> => ({
+  problems: problems(after, before).map(({ says }) => says),
   changes: changes(before, after).map(({ says, thing, kind }) => ({ says, thing, kind })),
-  measure: measure(before, after),
+  measure: inShort(measure(before, after)),
   shape: shapeOf(after),
 });
 
+/** The numbers a screen shows. The rules weigh a few more. */
+const inShort = (all: Measure) =>
+  Object.fromEntries(Object.keys(outcome.fields.measure.fields).map((name) => [name, all[name as keyof Measure]])) as Outcome["measure"];
+
+/**
+ * For an agent, in its copy. `crew.ts` has checked its lease. Pulls one lever after another and stops at the first one
+ * the rules refuse, which leaves the ones before it as they are.
+ */
+export const byCrew = internalMutation({
+  args: { day: v.id("days"), pulls: v.array(pulled) },
+  returns: v.object({ says: v.array(v.string()), refused: v.union(v.string(), v.null()), outcome: v.union(outcome, v.null()) }),
+  handler: async (ctx, { day, pulls }) => {
+    if (!ctx.world) throw new Error("An agent only works in a copy");
+    const { day: row } = await enter(ctx, day, CREW, "change");
+    const before = await load(ctx, row);
+    let after = before, refused: string | null = null;
+    const says: string[] = [];
+    for (const { name, args } of pulls) {
+      try {
+        const done = pull(after, name, args);
+        after = done.day;
+        says.push(done.says);
+      } catch (error) {
+        if (!(error instanceof LeverError)) throw error;
+        refused = error.message;
+        break;
+      }
+    }
+    return { says, refused, outcome: after === before ? null : await apply(ctx, row, before, after) };
+  },
+});
+
+const lever = <Args extends PropertyValidators>(name: string, args: Args) =>
+  mutation({
+    args: { day: v.id("days"), ...key, ...args },
+    returns: v.string(),
+    handler: async (ctx, { day: id, visitor, share, ...given }) => {
+      const { day } = await enter(ctx, id as never, { visitor, share } as never, "change");
+      await ctx.runMutation(internal.crew.slowDown, { day: day._id, world: ctx.world?.id ?? null });
+      const before = await load(ctx, day);
+      const { day: after, says } = explained(() => pull(before, name, given));
+      const outcome = await apply(ctx, day, before, after);
+      if (ctx.world) await ctx.runMutation(internal.crew.noted, { world: ctx.world.id, doing: says, outcome });
+      return says;
+    },
+  });
+
 /** The rules explain a refusal in a sentence. Pass it on to whoever asked. */
-export function explained<T>(doing: () => T): T {
+function explained<T>(doing: () => T): T {
   try {
     return doing();
   } catch (error) {
@@ -42,24 +88,17 @@ export function explained<T>(doing: () => T): T {
   }
 }
 
-/** For an agent. `crew.ts` has checked its lease, and this checks that the copy is one of this very day. */
-export const byCrew = internalMutation({
-  args: { day: v.id("days"), pull: pulled },
-  returns: v.string(),
-  handler: async (ctx, args) => {
-    if (!ctx.world) throw new Error("An agent only works in a copy");
-    return await pullOn(ctx, (await enter(ctx, args.day, CREW, "change")).day, args.pull.name, args.pull.args);
-  },
+const thing = v.string(), minute = v.number();
+export const move = lever("move", { thing, start: minute });
+export const shorten = lever("shorten", { thing, minutes: v.number() });
+export const hand = lever("hand", { thing, to: v.string() });
+export const split = lever("split", { thing, at: minute, to: v.string() });
+export const drop = lever("drop", { thing });
+export const later = lever("later", { thing });
+export const goOnline = lever("goOnline", { thing });
+export const atHome = lever("atHome", { thing });
+export const add = lever("add", {
+  title: v.string(), place, where: v.optional(v.string()), start: minute, minutes: v.number(),
+  doer: v.optional(v.string()), with: v.optional(v.array(v.string())),
 });
-
-/** The day an agent finds in its copy. */
-const lever = <Args extends PropertyValidators>(name: string, args: Args) =>
-  mutation({
-    args: { day: v.id("days"), ...key, ...args },
-    returns: v.string(),
-    handler: async (ctx, { day: id, visitor, share, ...given }) => {
-      const { day } = await enter(ctx, id as never, { visitor, share } as never, "change");
-      await ctx.runMutation(internal.crew.slowDown, { day: day._id, world: ctx.world?.id ?? null });
-      return await pullOn(ctx, day, name, given);
-    },
-  });
+export const restore = lever("restore", { thing });

@@ -1,4 +1,5 @@
 // Between the rows in the database and a `Day`, which is what the rules in `day-rules` work with.
+import { changedRows } from "day-rules";
 import type { Day } from "day-rules";
 import type { WithoutSystemFields } from "convex/server";
 import type { Doc, Id } from "./_generated/dataModel";
@@ -29,9 +30,9 @@ export async function load(ctx: Reader, row: Doc<"days">): Promise<Day> {
 export async function save(ctx: Pick<MutationCtx, "db">, row: Doc<"days">, before: Day, after: Day) {
   if (before.travel !== after.travel || before.wrong !== after.wrong)
     await ctx.db.patch("days", row._id, { travel: after.travel, wrong: after.wrong });
+  const fresh = changedRows(before, after);
   for (const part of PARTS) {
-    const was = new Map<string, unknown>(before[part].map((one) => [one.key, one]));
-    const changed = after[part].filter((one) => was.get(one.key) !== one);
+    const changed = fresh[part];
     const kept = new Set(after[part].map(({ key }) => key));
     const gone = before[part].filter(({ key }) => !kept.has(key));
     if (!changed.length && !gone.length) continue;

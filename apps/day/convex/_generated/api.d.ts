@@ -1,0 +1,88 @@
+/* eslint-disable */
+/**
+ * Generated `api` utility.
+ *
+ * THIS CODE IS AUTOMATICALLY GENERATED.
+ *
+ * To regenerate, run `npx convex dev`.
+ * @module
+ */
+
+import type * as access from "../access.js";
+import type * as account from "../account.js";
+import type * as ask from "../ask.js";
+import type * as brief from "../brief.js";
+import type * as clashes from "../clashes.js";
+import type * as crew from "../crew.js";
+import type * as crons from "../crons.js";
+import type * as days from "../days.js";
+import type * as desk from "../desk.js";
+import type * as elsewhere from "../elsewhere.js";
+import type * as letters from "../letters.js";
+import type * as levers from "../levers.js";
+import type * as limits from "../limits.js";
+import type * as replies from "../replies.js";
+import type * as rows from "../rows.js";
+import type * as shocks from "../shocks.js";
+import type * as sweep from "../sweep.js";
+import type * as think from "../think.js";
+import type * as voice from "../voice.js";
+
+import type {
+  ApiFromModules,
+  FilterApi,
+  FunctionReference,
+} from "convex/server";
+
+declare const fullApi: ApiFromModules<{
+  access: typeof access;
+  account: typeof account;
+  ask: typeof ask;
+  brief: typeof brief;
+  clashes: typeof clashes;
+  crew: typeof crew;
+  crons: typeof crons;
+  days: typeof days;
+  desk: typeof desk;
+  elsewhere: typeof elsewhere;
+  letters: typeof letters;
+  levers: typeof levers;
+  limits: typeof limits;
+  replies: typeof replies;
+  rows: typeof rows;
+  shocks: typeof shocks;
+  sweep: typeof sweep;
+  think: typeof think;
+  voice: typeof voice;
+}>;
+
+/**
+ * A utility for referencing Convex functions in your app's public API.
+ *
+ * Usage:
+ * ```js
+ * const myFunctionReference = api.myModule.myFunction;
+ * ```
+ */
+export declare const api: FilterApi<
+  typeof fullApi,
+  FunctionReference<any, "public">
+>;
+
+/**
+ * A utility for referencing Convex functions in your app's internal API.
+ *
+ * Usage:
+ * ```js
+ * const myFunctionReference = internal.myModule.myFunction;
+ * ```
+ */
+export declare const internal: FilterApi<
+  typeof fullApi,
+  FunctionReference<any, "internal">
+>;
+
+export declare const components: {
+  elsewhere: import("convex-elsewhere/_generated/component.js").ComponentApi<"elsewhere">;
+  rateLimiter: import("@convex-dev/rate-limiter/_generated/component.js").ComponentApi<"rateLimiter">;
+};

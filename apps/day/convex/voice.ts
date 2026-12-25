@@ -1,0 +1,36 @@
+// Speaking your day. The browser talks to the speech service itself, with a token that is good for one minute. The key
+// stays here, and no sound passes through this app.
+import { v } from "convex/values";
+import { checkVisitor, refuse } from "./access";
+import { internal } from "./_generated/api";
+import { action, env, internalMutation } from "./_generated/server";
+import { atMost, SPEECH_SECONDS } from "./limits";
+
+const TOKENS = "https://token.assemblyai.com/v1/token";
+
+export const token = action({
+  args: { visitor: v.string() },
+  returns: v.object({ token: v.string(), seconds: v.number() }),
+  handler: async (ctx, { visitor }): Promise<{ token: string; seconds: number }> => {
+    checkVisitor(visitor);
+    const key = env.ASSEMBLYAI_API_KEY ?? refuse("Speaking is not set up here. Type your day instead.");
+    await ctx.runMutation(internal.voice.count, { visitor });
+    const answer = await fetch(TOKENS, {
+      method: "POST",
+      headers: { authorization: key, "content-type": "application/json" },
+      body: JSON.stringify({ product: "streaming", expires_in_seconds: 60, max_session_duration_seconds: SPEECH_SECONDS }),
+      signal: AbortSignal.timeout(8_000),
+    }).catch(() => null);
+    const given = answer?.ok ? ((await answer.json()) as { token?: unknown }) : null;
+    if (typeof given?.token !== "string") return refuse("The microphone service does not answer. Type your day instead.");
+    return { token: given.token, seconds: SPEECH_SECONDS };
+  },
+});
+
+export const count = internalMutation({
+  args: { visitor: v.string() },
+  handler: async (ctx, { visitor }) => {
+    await atMost(ctx, "voicePerVisitor", visitor, "That is a lot of speaking for one hour. Type your day instead.");
+    await atMost(ctx, "voicePerDay", undefined, "Too many people are speaking today. Type your day instead.");
+  },
+});

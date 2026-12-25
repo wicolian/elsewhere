@@ -1,8 +1,6 @@
 // The plan and the real day changed the same thing. Said the way a person would, with what each side says.
 import type { Clash } from "convex-elsewhere";
-
-/** 520 is "8:40". */
-export const clock = (minute: number) => `${Math.floor(minute / 60 + 11) % 12 + 1}:${String(minute % 60).padStart(2, "0")}`;
+import { clock } from "day-rules";
 
 const STATE = { on: "still on", off: "dropped", later: "left for another day" };
 const FIELDS: Record<string, { what: string; show: (value: never) => string }> = {

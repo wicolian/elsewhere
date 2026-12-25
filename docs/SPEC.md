@@ -261,7 +261,7 @@ Every mutation wants it, and no query ever returns it. A sample day is open to w
 answers only to its owner, or to a link they made on purpose. Own days are deleted 48 hours after the last visit.
 
 The app's tables: `days`, `people`, `things`, `blocks`, `letters`. Worlds copy these. The desk's tables (`asks`, `agents`,
-`replies`, limits, readings, `services`, `events`) are about worlds, so they never live inside one.
+`replies`, limits, readings, `services`, `events`, `phones`, `texts`) are about worlds, so they never live inside one.
 
 `days.midnight` is the time of local midnight in ms, so the minute is `(ctx.now() - midnight) / 60000` in reality and in
 every world. A sample day sets it so that it is 8:41 when you arrive.
@@ -292,6 +292,10 @@ every world. A sample day sets it so that it is 8:41 when you arrive.
 | `calendar.due({ day })` | query | `{ connected, writing, changes, waiting, byHand, written }`. The three lists hold `{ thing, says }`. Null when the account that is signed in does not keep this day |
 | `calendar.write({ day })`, `calendar.putBack({ day })` | action | write what `changes` says, or put everything we wrote back to what it was. `{ written, left }` |
 | `letters.byMail({ day, on })` | mutation | the messages of a plan you keep leave by themselves, to everybody whose address you keep. `days.view` says `byMail`, and each letter has `mail`: null, `sending`, `sent`, `unsure` or `failed` |
+| `texting.on()` | query | the apps a day can be texted from here: `whatsapp`, `imessage`, both or none |
+| `texting.pair({ day, visitor, channel, number })` | action | borrows a number for this phone to text. Refuses with a sentence: no country code, too many tries, all numbers taken |
+| `texting.link({ day, visitor })` | query | null, `{ state: "waiting", channel, line, words }` or `{ state: "linked", channel }`. Never the phone's own number |
+| `texting.unlink({ day, visitor })` | mutation | the phone's number is deleted, and the borrowed one goes back |
 | `account.me()` | query | who is signed in, or null |
 | `account.claim({ visitor })` | mutation | right after sign-in: this browser's own days now belong to the account. Sample days stay out of it |
 | `account.days()` | query | the account's days, newest first, each with one line of what happened |
@@ -311,6 +315,33 @@ The long text of an event is never asked for, and addresses are taken out of wha
 
 A mail goes out once at most. When we cannot know whether it did, `mail` is `unsure`. After `failed` or `unsure` the link is there to
 pass on by hand, as it is for everybody without an address. What you change yourself, outside of a plan, is never mailed.
+
+Text it: a day of your own can be linked to one phone, over WhatsApp or iMessage, carried by Photon. You say which phone, get a
+number to text and three words, and your own first text makes the link. A number alone never does. From then on that phone may
+do for this one day what its owner may do on the page (`asPhone` in `convex/access.ts`), through the same functions, and nothing
+for any other day.
+
+| You text | What happens |
+|---|---|
+| trouble, in your own words | `shocks.tell`, then `ask.start`. The three best days come back, numbered, with a link to look at all eight |
+| `1` to `8` | `ask.keep`. Then one text for each person who has to hear it, to forward as it is: their words and the link where they answer |
+| `more`, `day` | the other five days, or your day as it stands |
+| `stop` | unlinked, and the number is deleted |
+
+Who says yes or no on their link is told to the phone, and after a no the new days come along. There is no undo, and asking for it says so.
+A number picks from the last days that were offered. One that was sent before they came, or within four seconds after, picks
+nothing and is told why. The same text delivered twice is read once. Quick texts one after the other are read as one.
+
+The three words are for one phone, once, for 15 minutes. They are words because Photon holds back what looks like a one-time
+password. The link in a text can look and never change, and is worth nothing once the phone is unlinked. A phone is unlinked by
+`stop`, on the page, with its day, or after 24 hours without a text. Then the number, the chat (`texts`, and Photon's component with
+the patch in `patches/`) and the link are deleted, and the borrowed number goes back: the free plan has 25 for each app.
+The number is only in `phones` and in the component's tables, never in a log line, a job's arguments or a model's words.
+
+All of it is off until `PHOTON_PROJECT_ID`, `PHOTON_API_KEY`, `PHOTON_WEBHOOK_SECRET` and `APP_ORIGIN` are set. `PHOTON_CHANNELS=whatsapp`
+switches on one app only. Photon's webhook goes to `https://<deployment>.convex.site/api/photon/webhook`, for `message.received`.
+To try it without an account, run `node scripts/fake-photon.ts` next to a local Convex, set the variables it prints, and text from
+the phone at `http://127.0.0.1:3422`. `node scripts/text-it.ts` plays five whole conversations and checks every text.
 
 When something breaks, Sentry hears of it if `SENTRY_DSN` (the server) and `VITE_SENTRY_DSN` (the browser, when the site is built) are
 set. It gets the kind of error, the function or the sort of page, and the lines of our own code. Never the message of an error, an

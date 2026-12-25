@@ -66,3 +66,18 @@ export function meter() {
     stop() { running = false; return loop; },
   };
 }
+
+/** What is in a table, the way the dashboard reads it. A component has tables of its own. */
+export async function rowsIn(table: string, component?: string): Promise<object[]> {
+  const ask = async <T>(path: string, args: object, componentId?: string) => {
+    const answer = await fetch(`${URL}/api/query`, {
+      method: "POST", headers: { "content-type": "application/json", authorization: `Convex ${adminKey()}` },
+      body: JSON.stringify({ path, format: "json", args, ...(componentId && { componentId }) }),
+    });
+    const { status, value, errorMessage } = (await answer.json()) as { status: string; value: T; errorMessage?: string };
+    if (status !== "success") throw new Error(errorMessage);
+    return value;
+  };
+  const id = component && (await ask<{ id: string; name: string | null }[]>("_system/frontend/components:list", {})).find(({ name }) => name === component)!.id;
+  return (await ask<{ page: object[] }>("_system/cli/tableData", { table, order: "desc", paginationOpts: { numItems: 500, cursor: null } }, id)).page;
+}

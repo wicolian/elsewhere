@@ -7,7 +7,7 @@ import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import { asked, ready } from "../site/watch";
 import { useBring, useService, type Brought } from "./calendar";
-import type { DayApp, DayState, Letter, OwnCalendar, OwnMail, Plan } from "./types";
+import type { DayApp, DayState, Letter, OwnCalendar, OwnMail, OwnPhone, Plan } from "./types";
 import { visitor } from "./visitor";
 
 /** What went wrong, in a sentence for a person. The server's own refusals already are one. */
@@ -43,6 +43,7 @@ export function useLiveDay({ id, meanwhile, share, restart, rephrase, brought, t
   const own = id && seen?.owner && !seen.sample ? id : null;
   const calendar = useOwnCalendar(own, brought, tell);
   const mail = useOwnMail(own, seen?.byMail ?? false, tell);
+  const phone = useOwnPhone(own, tell);
 
   const state = useMemo<DayState | undefined>(
     () =>
@@ -85,7 +86,7 @@ export function useLiveDay({ id, meanwhile, share, restart, rephrase, brought, t
     state,
     owning: own
       ? {
-          ...{ rephrase, calendar, mail },
+          ...{ rephrase, calendar, mail, phone },
           async share(on) {
             let link: string | null = null;
             await orTell(async () => {
@@ -178,6 +179,22 @@ function useOwnMail(day: Id<"days"> | null, on: boolean, tell: Tell): OwnMail | 
   const set = useMutation(api.letters.byMail);
   if (!day || !possible) return null;
   return { connected, on, set: (on) => void set({ day, on }).catch((error) => tell(sentence(error))) };
+}
+
+/** The phone this day can be texted from. */
+function useOwnPhone(id: Id<"days"> | null, tell: Tell): OwnPhone | null {
+  const apps = useQuery(api.texting.on);
+  const day = id && { day: id, visitor: visitor() };
+  const link = useQuery(api.texting.link, day && apps?.length ? day : "skip");
+  const pair = useAction(api.texting.pair);
+  const unlink = useMutation(api.texting.unlink);
+  if (!day || !apps?.length || link === undefined) return null;
+  return {
+    apps,
+    link: link && (({ channel: app, ...rest }) => ({ app, ...rest }))(link),
+    pair: (app, number) => pair({ ...day, channel: app, number }).catch(sentence),
+    unlink: () => void unlink(day).catch((error) => tell(sentence(error))),
+  };
 }
 
 type Seen = typeof api.days.view._returnType;

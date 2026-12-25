@@ -5,7 +5,7 @@ import { SAMPLES } from "day-rules";
 import type { Day } from "day-rules";
 import { v } from "convex/values";
 import { accountOf, checkVisitor, enter, key, newToken, refuse } from "./access";
-import type { Doc } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import { mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import { query } from "./elsewhere";
@@ -104,12 +104,16 @@ export const here = mutation({
   returns: v.number(),
   handler: async (ctx, { day: id, ...who }) => {
     const { day, owner } = await enter(ctx, id, who, "see");
-    const now = Date.now();
-    const visit = owner && (await ctx.db.query("visits").withIndex("by_day", (q) => q.eq("day", day._id)).unique());
-    if (visit && visit.at < now - VISIT_MS) await ctx.db.patch("visits", visit._id, { at: now });
-    return now;
+    if (owner) await visited(ctx, day._id);
+    return Date.now();
   },
 });
+
+/** The owner is about, on the screen or in a text. That is what keeps a day without an account. */
+export async function visited(ctx: Pick<MutationCtx, "db">, day: Id<"days">) {
+  const visit = await ctx.db.query("visits").withIndex("by_day", (q) => q.eq("day", day)).unique();
+  if (visit && visit.at < Date.now() - VISIT_MS) await ctx.db.patch("visits", visit._id, { at: Date.now() });
+}
 
 // elsewhere-ignore: who may look gets decided in reality, for every plan too
 export const share = mutation({

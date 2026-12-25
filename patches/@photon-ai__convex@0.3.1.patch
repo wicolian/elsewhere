@@ -1,0 +1,117 @@
+diff --git a/dist/component/_generated/component.d.ts b/dist/component/_generated/component.d.ts
+index bd82b4d8faba7b7085ddfe8494cac94998a54bfd..a7a8f4a47c9fe279260ee0cf5019d6b1382e83e1 100644
+--- a/dist/component/_generated/component.d.ts
++++ b/dist/component/_generated/component.d.ts
+@@ -34,6 +34,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
+         }, {
+             deduped: boolean;
+         }, Name>;
++        forget: FunctionReference<"mutation", "internal", { spaceId: string }, boolean, Name>;
+         getSpace: FunctionReference<"query", "internal", {
+             spaceId: string;
+         }, null | {
+diff --git a/dist/component/inbound.js b/dist/component/inbound.js
+index a34925def8af3bf8c03caff8539c39f5e606eaca..a1ecfdb31eb7a1c51ade356f446b91ab426f2a34 100644
+--- a/dist/component/inbound.js
++++ b/dist/component/inbound.js
+@@ -158,4 +158,41 @@ export const listMessages = query({
+         }));
+     },
+ });
++/** How many rows of one table `forget` deletes in one go. */
++const FORGET_BATCH = 100;
++
++/**
++ * Delete everything kept about a space: the messages both ways, and the space
++ * itself. Returns whether nothing is left; call it again until it says so.
++ */
++export const forget = mutation({
++  args: { spaceId: v.string() },
++  returns: v.boolean(),
++  handler: async (ctx, { spaceId }) => {
++    const [inbound, outbox] = await Promise.all([
++      ctx.db
++        .query("inbound")
++        .withIndex("by_spaceId_and_queuedAt", (q) => q.eq("spaceId", spaceId))
++        .take(FORGET_BATCH),
++      ctx.db
++        .query("outbox")
++        .withIndex("by_spaceId_and_queuedAt", (q) => q.eq("spaceId", spaceId))
++        .take(FORGET_BATCH),
++    ]);
++    const turns = new Set([...inbound, ...outbox].flatMap(({ turnId }) => turnId ?? []));
++    for (const row of inbound) await ctx.db.delete("inbound", row._id);
++    for (const row of outbox) await ctx.db.delete("outbox", row._id);
++    for (const turn of turns)
++      if (await ctx.db.get("turns", turn)) await ctx.db.delete("turns", turn);
++    if (inbound.length === FORGET_BATCH || outbox.length === FORGET_BATCH) return false;
++    for (const table of ["carried", "inflight", "spaces"]) {
++      const rows = await ctx.db
++        .query(table)
++        .withIndex("by_spaceId", (q) => q.eq("spaceId", spaceId))
++        .collect();
++      for (const row of rows) await ctx.db.delete(row._id);
++    }
++    return true;
++  },
++});
+ //# sourceMappingURL=inbound.js.map
+\ No newline at end of file
+diff --git a/src/component/_generated/component.ts b/src/component/_generated/component.ts
+index ea0780dc691843028fe5623395877bd129a7e030..ad8e622c9206d6622cf021e2bfabb2d676861db4 100644
+--- a/src/component/_generated/component.ts
++++ b/src/component/_generated/component.ts
+@@ -42,6 +42,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
+         { deduped: boolean },
+         Name
+       >;
++      forget: FunctionReference<"mutation", "internal", { spaceId: string }, boolean, Name>;
+       getSpace: FunctionReference<
+         "query",
+         "internal",
+diff --git a/src/component/inbound.ts b/src/component/inbound.ts
+index 52c98d532e55dbe5d325b01d244d0efe654201c5..4e274ce6f13dc367560d96519cac5b924ee7e1bf 100644
+--- a/src/component/inbound.ts
++++ b/src/component/inbound.ts
+@@ -193,3 +193,41 @@ export const listMessages = query({
+     }));
+   },
+ });
++
++/** How many rows of one table `forget` deletes in one go. */
++const FORGET_BATCH = 100;
++
++/**
++ * Delete everything kept about a space: the messages both ways, and the space
++ * itself. Returns whether nothing is left; call it again until it says so.
++ */
++export const forget = mutation({
++  args: { spaceId: v.string() },
++  returns: v.boolean(),
++  handler: async (ctx, { spaceId }) => {
++    const [inbound, outbox] = await Promise.all([
++      ctx.db
++        .query("inbound")
++        .withIndex("by_spaceId_and_queuedAt", (q) => q.eq("spaceId", spaceId))
++        .take(FORGET_BATCH),
++      ctx.db
++        .query("outbox")
++        .withIndex("by_spaceId_and_queuedAt", (q) => q.eq("spaceId", spaceId))
++        .take(FORGET_BATCH),
++    ]);
++    const turns = new Set([...inbound, ...outbox].flatMap(({ turnId }) => turnId ?? []));
++    for (const row of inbound) await ctx.db.delete("inbound", row._id);
++    for (const row of outbox) await ctx.db.delete("outbox", row._id);
++    for (const turn of turns)
++      if (await ctx.db.get("turns", turn)) await ctx.db.delete("turns", turn);
++    if (inbound.length === FORGET_BATCH || outbox.length === FORGET_BATCH) return false;
++    for (const table of ["carried", "inflight", "spaces"] as const) {
++      const rows = await ctx.db
++        .query(table)
++        .withIndex("by_spaceId", (q) => q.eq("spaceId", spaceId))
++        .collect();
++      for (const row of rows) await ctx.db.delete(row._id);
++    }
++    return true;
++  },
++});

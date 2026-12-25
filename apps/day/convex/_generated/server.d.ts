@@ -39,6 +39,11 @@ type Env = {
   readonly COMPOSIO_BASE_URL: string | undefined;
   readonly COMPOSIO_CALENDAR_AUTH: string | undefined;
   readonly COMPOSIO_GMAIL_AUTH: string | undefined;
+  readonly PHOTON_API_KEY: string | undefined;
+  readonly PHOTON_BASE_URL: string | undefined;
+  readonly PHOTON_CHANNELS: string | undefined;
+  readonly PHOTON_PROJECT_ID: string | undefined;
+  readonly PHOTON_WEBHOOK_SECRET: string | undefined;
   readonly SENTRY_DSN: string | undefined;
   readonly WORKOS_CLIENT_ID: string | undefined;
 };

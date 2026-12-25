@@ -44,6 +44,14 @@ export function Privacy() {
           Only if you connect it. We send the messages of a day you made yours, to the addresses you keep. We
           don't read your mailbox.
         </p>
+        <h2>Your phone</h2>
+        <p>
+          Only if you link it. We keep its number, to know which texts are yours, and what was said in that
+          chat. The number never goes to a model. What you text is read the way we read what you type here.
+          Whoever has the link we text you can look at your day. Unlink the phone, text "stop", delete the
+          day, or text nothing for a day, and the number, the chat and that link are gone. Photon, the service
+          that carries the texts, sees the number and the texts too.
+        </p>
         <h2>This browser</h2>
         <p>
           We store one random token here, so your days open for you and for nobody else. There are no adverts

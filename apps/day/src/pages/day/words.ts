@@ -1,5 +1,8 @@
-import { list, nameOf, type Change, type Day } from "day-rules";
+import { list, nameOf, type Day } from "day-rules";
+import { apart } from "../../../convex/telling";
 import type { Plan } from "../../live/types";
+
+export { count } from "../../../convex/telling";
 
 /** "The dentist" in the middle of a sentence. */
 export const inside = (name: string) => name.replace(/^The /, "the ");
@@ -19,27 +22,17 @@ export const messages = (n: number, sends: boolean) =>
     ? "Nobody has to be told."
     : `${sends ? "Sends" : "Gets you"} ${n} ${n === 1 ? "message" : "messages"}${sends ? "" : " ready to send"}.`;
 
-const LOUD: Change["kind"][] = ["handed", "split", "online", "home", "moved", "later", "dropped"];
-
 const SHOWN = 2;
 
 /** The two changes that set a plan apart from the other seven, and how many there are besides. */
 export function gist(plan: Plan, plans: Plan[]): string {
-  const same = (a: Change, b: Change) => a.kind === b.kind && a.thing === b.thing;
-  const shared = (one: Change) =>
-    plans.filter((other) => other.changes.some((change) => same(change, one))).length;
-  const loud = (change: Change) => (LOUD.indexOf(change.kind) + LOUD.length + 1) % (LOUD.length + 1);
-  const says = [...plan.changes]
-    .sort((a, b) => shared(a) - shared(b) || loud(a) - loud(b))
+  const all = plans.map(({ changes }) => changes);
+  const says = apart(plan.changes, all)
     .slice(0, SHOWN)
     .map((change) => change.says);
   const rest = plan.changes.length - says.length;
   return [...says, ...(rest > 0 ? [`And ${rest} more.`] : [])].join(" ");
 }
-
-const NUMBERS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"];
-/** A number at the start of a sentence. */
-export const count = (n: number) => NUMBERS[n] ?? String(n);
 
 export const MADE_BY: Record<Plan["by"], string> = {
   ai: "An AI made this one. The checker found nothing wrong with it.",

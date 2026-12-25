@@ -127,6 +127,72 @@
 .owned a {
   color: var(--ink);
 }
+/* your day on your phone */
+.text-it {
+  margin-top: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: last baseline;
+  gap: 12px 20px;
+  padding-bottom: 8px;
+}
+.text-it label {
+  font-size: 14px;
+  color: var(--ink-2);
+}
+.text-it input {
+  display: block;
+  width: 12em;
+  font-size: 20px;
+  color: var(--ink);
+  background: none;
+  border: 0;
+  border-bottom: 2px solid var(--rule);
+  border-radius: 0;
+  padding: 6px 2px 7px;
+  outline: none;
+}
+.text-it input:focus {
+  border-color: var(--pink);
+}
+.text-it input::placeholder {
+  color: var(--ink-3);
+}
+.text-it a:not(.go),
+.text-it .quiet {
+  color: var(--ink);
+}
+.say .text-it p {
+  width: 100%;
+  max-width: 64em;
+  font-size: 15px;
+}
+.say .text-it [role="alert"] {
+  color: var(--pink);
+  font-weight: 700;
+}
+.say .text-it .linked {
+  width: auto;
+  font: 400 20px/1.25 var(--sign);
+  color: var(--ink);
+}
+.text-it.first {
+  flex-wrap: nowrap;
+  align-items: center;
+}
+.first > div {
+  display: grid;
+  gap: 8px;
+}
+.first .narrow {
+  display: none;
+}
+.code-square {
+  flex: none;
+  width: 156px;
+  background: var(--paper-lit);
+  fill: var(--ink);
+}
 .say .unsure,
 .nothing .unsure {
   color: var(--pink);
@@ -151,6 +217,14 @@
 }
 
 @media (max-width: 700px) {
+  .code-square,
+  .first .wide {
+    display: none;
+  }
+  .first .narrow {
+    display: inline-block;
+    justify-self: start;
+  }
   .day.new main {
     grid-template-rows: auto auto minmax(260px, 1fr);
   }

@@ -58,6 +58,7 @@ export const answer = mutation({
 /** An answer is a new fact. After a no, this person cannot do these things, and the day has to be put right again. */
 async function take(ctx: Ctx, letter: Doc<"letters">, answer: "yes" | "no", note: string | null) {
   await ctx.db.patch("letters", letter._id, { state: answer, note });
+  await ctx.scheduler.runAfter(0, internal.news.answered, { letter: letter._id });
   if (answer === "yes" || !letter.asks) return;
   const [people, things, blocks] = await Promise.all([
     rowsOf(ctx, "people", letter.day), rowsOf(ctx, "things", letter.day), rowsOf(ctx, "blocks", letter.day),

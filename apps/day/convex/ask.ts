@@ -3,10 +3,11 @@ import { applyShock, plan, problems, SAMPLES, TEMPERS } from "day-rules";
 import type { Day } from "day-rules";
 import { v } from "convex/values";
 import { enter, key, newToken, refuse } from "./access";
+import type { Who } from "./access";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { env, internalMutation, mutation, query } from "./_generated/server";
-import type { QueryCtx } from "./_generated/server";
+import type { MutationCtx, QueryCtx } from "./_generated/server";
 import type { Pull } from "./crew";
 import { agentIn, finish, handToRules, openCopy, temperOf } from "./crew";
 import { agentsOf, closeAsk, isOpen, openAsk, stopAsk, toPlan } from "./desk";
@@ -22,36 +23,38 @@ const OVER = "These plans are no longer open. Ask for eight new ones.";
 export const start = mutation({
   args: { day: v.id("days"), ...key },
   returns: v.id("asks"),
-  handler: async (ctx, { day: id, ...who }) => {
-    const { day } = await enter(ctx, id, who, "change");
-    const now = await load(ctx, day);
-    if (!problems(now).length) refuse("Nothing is wrong with this day. Say what happened first.");
-    await atMost(ctx, "askPerVisitor", day.account ?? day.visitor ?? day._id, "That is all the plans for this hour. Try again later.");
-    await atMost(ctx, "askPerDay", undefined, "The agents have made all the plans they can today. Try again tomorrow.");
-    const before = await openAsk(ctx, day._id);
-    if (before) await stopAsk(ctx, before);
-
-    const seen = await toPlan(ctx, day, now);
-    const model = !!env.AGENT_MODEL && (await limiter.limit(ctx, "modelSpend", { count: AGENTS * SPEND_PER_RUN })).ok;
-    const ask = await ctx.db.insert("asks", { day: day._id, state: "working", kept: null, startedAt: Date.now(), readyAt: null });
-    const recorded = model ? undefined : recordingOf(day, now);
-    for (const [index, temper] of TEMPERS.slice(0, AGENTS).entries()) {
-      const lease = newToken(), run = recorded?.[temper.key];
-      const agent = await ctx.db.insert("agents", {
-        day: day._id, ask, index, world: await openCopy(ctx, day._id, index), lease, mode: model ? "ai" : run ? "replay" : "rules", state: "working", fixedByRules: false,
-        doing: "Reading your day",
-        // The rules make all eight in one go, so it is done here once and not by every agent.
-        todo: model ? null : (run ?? plan(seen, temper.key).pulls as Pull[]), plans: 0, again: 0, outcome: null, rank: null,
-      });
-      // Not all in the same instant: it is easier to follow, and they do not stand in each other's way.
-      if (!model) await ctx.scheduler.runAfter(index * 40, internal.crew.step, { agent, lease });
-    }
-    if (model) await ctx.scheduler.runAfter(0, internal.think.work, { ask });
-    await ctx.scheduler.runAfter((model ? THINK_MS : 0) + RULES_MS, internal.ask.hurry, { ask, last: !model });
-    await ctx.scheduler.runAfter(ASK_LIFE_MS, internal.ask.expire, { ask });
-    return ask;
-  },
+  handler: (ctx, { day, ...who }) => startAsk(ctx, day, who),
 });
+
+export async function startAsk(ctx: MutationCtx, id: Id<"days">, who: Who): Promise<Id<"asks">> {
+  const { day } = await enter(ctx, id, who, "change");
+  const now = await load(ctx, day);
+  if (!problems(now).length) refuse("Nothing is wrong with this day. Say what happened first.");
+  await atMost(ctx, "askPerVisitor", day.account ?? day.visitor ?? day._id, "That is all the plans for this hour. Try again later.");
+  await atMost(ctx, "askPerDay", undefined, "The agents have made all the plans they can today. Try again tomorrow.");
+  const before = await openAsk(ctx, day._id);
+  if (before) await stopAsk(ctx, before);
+
+  const seen = await toPlan(ctx, day, now);
+  const model = !!env.AGENT_MODEL && (await limiter.limit(ctx, "modelSpend", { count: AGENTS * SPEND_PER_RUN })).ok;
+  const ask = await ctx.db.insert("asks", { day: day._id, state: "working", kept: null, startedAt: Date.now(), readyAt: null });
+  const recorded = model ? undefined : recordingOf(day, now);
+  for (const [index, temper] of TEMPERS.slice(0, AGENTS).entries()) {
+    const lease = newToken(), run = recorded?.[temper.key];
+    const agent = await ctx.db.insert("agents", {
+      day: day._id, ask, index, world: await openCopy(ctx, day._id, index), lease, mode: model ? "ai" : run ? "replay" : "rules", state: "working", fixedByRules: false,
+      doing: "Reading your day",
+      // The rules make all eight in one go, so it is done here once and not by every agent.
+      todo: model ? null : (run ?? plan(seen, temper.key).pulls as Pull[]), plans: 0, again: 0, outcome: null, rank: null,
+    });
+    // Not all in the same instant: it is easier to follow, and they do not stand in each other's way.
+    if (!model) await ctx.scheduler.runAfter(index * 40, internal.crew.step, { agent, lease });
+  }
+  if (model) await ctx.scheduler.runAfter(0, internal.think.work, { ask });
+  await ctx.scheduler.runAfter((model ? THINK_MS : 0) + RULES_MS, internal.ask.hurry, { ask, last: !model });
+  await ctx.scheduler.runAfter(ASK_LIFE_MS, internal.ask.expire, { ask });
+  return ask;
+}
 
 /** What a model did with this very day before: a sample with one thing gone wrong, and nothing touched since. */
 function recordingOf(row: Doc<"days">, now: Day) {
@@ -88,7 +91,7 @@ export const view = query({
 });
 
 /** The plan, its ask and its day, for somebody who may see it. Every plan of an ask that is over is gone. */
-async function planOf(ctx: QueryCtx, world: string, who: { visitor?: string; share?: string }, to: "see" | "change") {
+async function planOf(ctx: QueryCtx, world: string, who: Who, to: "see" | "change") {
   const agent = (await agentIn(ctx, world)) ?? refuse(OVER);
   const { day } = await enter(ctx, agent.day, who, to);
   const ask = await ctx.db.get("asks", agent.ask);
@@ -118,18 +121,20 @@ const tell = (ctx: QueryCtx, clashes: Parameters<typeof tellClash>[0][]) =>
 // elsewhere-ignore: the desk is about plans, so none of it is ever inside one
 export const keep = mutation({
   args: { world: v.string(), ...key, settle: v.optional(v.record(v.string(), v.union(v.literal("reality"), v.literal("world")))) },
-  handler: async (ctx, { world, settle = {}, ...who }) => {
-    const { agent, ask, day } = await planOf(ctx, world, who, "change");
-    if (agent.state !== "done") refuse("This plan is not finished yet.");
-    const merged = await worlds.merge(ctx, world, { settle });
-    if (!merged.ok) return { ok: false as const, clashes: await tell(ctx, merged.clashes) };
-    // The day may have moved on since the copy was made. Refusing here undoes the merge, letters and all.
-    const wrong = problems(await load(ctx, day)).map(({ says }) => says).filter((says) => !agent.outcome!.problems.includes(says));
-    if (wrong.length) refuse(`This plan does not work any more. ${wrong[0]}`);
-    await closeAsk(ctx, ask, world);
-    return { ok: true as const, changed: merged.added + merged.changed + merged.removed, sent: agent.outcome!.letters.length };
-  },
+  handler: (ctx, { world, settle = {}, ...who }) => keepPlan(ctx, world, who, settle),
 });
+
+export async function keepPlan(ctx: MutationCtx, world: string, who: Who, settle: Record<string, "reality" | "world">) {
+  const { agent, ask, day } = await planOf(ctx, world, who, "change");
+  if (agent.state !== "done") refuse("This plan is not finished yet.");
+  const merged = await worlds.merge(ctx, world, { settle });
+  if (!merged.ok) return { ok: false as const, clashes: await tell(ctx, merged.clashes) };
+  // The day may have moved on since the copy was made. Refusing here undoes the merge, letters and all.
+  const wrong = problems(await load(ctx, day)).map(({ says }) => says).filter((says) => !agent.outcome!.problems.includes(says));
+  if (wrong.length) refuse(`This plan does not work any more. ${wrong[0]}`);
+  await closeAsk(ctx, ask, world);
+  return { ok: true as const, changed: merged.added + merged.changed + merged.removed, sent: agent.outcome!.letters.length };
+}
 
 // elsewhere-ignore: the desk is about plans, so none of it is ever inside one
 export const stop = mutation({

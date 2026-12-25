@@ -17,10 +17,15 @@ import { link, linkOf, origins, serviceOf } from "./services";
 /** A mail that has not come to an end by now never will. */
 const PATIENCE_MS = 3 * 60_000;
 
+/** The people of a day whose messages leave by themselves when a plan is kept. */
+export async function mailed(ctx: Pick<MutationCtx, "db">, day: Doc<"days">): Promise<string[]> {
+  if (!day.byMail || day.account === null || !linkOf(await serviceOf(ctx, day.account), "mail")) return [];
+  return (await contactsIn(ctx, day)).flatMap(({ key, contact }) => (contact.email ? [key] : []));
+}
+
 /** Send it on its way, if there is an address to send it to. */
 export async function byOwnMail(ctx: Ctx, day: Doc<"days">, { _id: letter, to }: Doc<"letters">) {
-  const known = (await contactsIn(ctx, day)).find(({ key }) => key === to);
-  if (!known?.contact.email || !linkOf(await serviceOf(ctx, day.account!), "mail")) return;
+  if (!(await mailed(ctx, day)).includes(to)) return;
   await ctx.db.patch("letters", letter, { mail: "queued" });
   await ctx.scheduler.runAfter(0, internal.mail.send, { letter });
   await ctx.scheduler.runAfter(PATIENCE_MS, internal.mail.late, { letter });

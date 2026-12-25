@@ -77,7 +77,7 @@ export const send = internalMutation({
     await ctx.db.insert("replies", { day: day._id, letter: letter._id, token: newToken() });
     await ctx.db.patch("letters", letter._id, { state: "sent", at: ctx.now() });
     // Only the letters of a plan you kept. What you change by hand, you tell people yourself.
-    if (letter.state === "held" && day.byMail) await byOwnMail(ctx, day, letter);
+    if (letter.state === "held") await byOwnMail(ctx, day, letter);
     if (day.sample) await ctx.scheduler.runAfter(0, internal.replies.play, { letter: letter._id });
   },
 });

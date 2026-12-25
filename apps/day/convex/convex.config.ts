@@ -1,4 +1,5 @@
 import rateLimiter from "@convex-dev/rate-limiter/convex.config.js";
+import photon from "@photon-ai/convex/convex.config.js";
 import staticHosting from "@convex-dev/static-hosting/convex.config";
 import elsewhere from "convex-elsewhere/convex.config";
 import { defineApp } from "convex/server";
@@ -17,13 +18,21 @@ const app = defineApp({
     AGENT_API_KEY: v.optional(v.string()),
     // Speaking your day out loud.
     ASSEMBLYAI_API_KEY: v.optional(v.string()),
+    // Texting your day, over Photon. All three, and `APP_ORIGIN` for the links in a text, or it is off.
+    PHOTON_PROJECT_ID: v.optional(v.string()),
+    PHOTON_API_KEY: v.optional(v.string()),
+    PHOTON_WEBHOOK_SECRET: v.optional(v.string()),
+    // "whatsapp", "imessage" or both with a comma. Both without it.
+    PHOTON_CHANNELS: v.optional(v.string()),
+    // Somewhere else than Photon's own API: `scripts/fake-photon.ts` while developing.
+    PHOTON_BASE_URL: v.optional(v.string()),
     // Your own calendar in and out, and messages from your own mail, through Composio. Each part is off without its ids.
     COMPOSIO_API_KEY: v.optional(v.string()),
     COMPOSIO_CALENDAR_AUTH: v.optional(v.string()),
     COMPOSIO_GMAIL_AUTH: v.optional(v.string()),
     // Only for the stand-in in `scripts/fake-composio.ts`.
     COMPOSIO_BASE_URL: v.optional(v.string()),
-    // Where the site lives, for links in mails and for the way back from Google. More than one with commas, the first is the one in mails.
+    // Where the site lives, for links in mails and texts, and for the way back from Google. More than one with commas, the first is the one in mails.
     APP_ORIGIN: v.optional(v.string()),
     // Where to tell what broke: the kind of error and the place, never the words. Nobody is told without it.
     SENTRY_DSN: v.optional(v.string()),
@@ -31,6 +40,7 @@ const app = defineApp({
 });
 app.use(elsewhere);
 app.use(rateLimiter);
+app.use(photon);
 app.use(staticHosting, { httpPrefix: "/" });
 
 export default app;

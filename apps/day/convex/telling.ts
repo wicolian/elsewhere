@@ -1,0 +1,95 @@
+// What a phone gets to read. Every text is plain words, short enough to read at a red light, and says only what the rules
+// or the agents have really done. The page shares the first few, so that both call a day by the same words.
+import { clock, list, nameOf, problems } from "day-rules";
+import type { Change, Day } from "day-rules";
+import type { Channel } from "./photon";
+
+export const APP: Record<Channel, string> = { whatsapp: "WhatsApp", imessage: "iMessage" };
+
+const NUMBERS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"];
+/** A number at the start of a sentence. */
+export const count = (n: number) => NUMBERS[n] ?? String(n);
+
+const LOUD: Change["kind"][] = ["handed", "split", "online", "home", "moved", "later", "dropped"];
+type Told = { kind: string; thing: string; says: string };
+
+/** What a plan changes, beginning with what sets it apart from the others. */
+export function apart<One extends Told>(changes: One[], plans: Told[][]): One[] {
+  const shared = (one: Told) =>
+    plans.filter((other) => other.some(({ kind, thing }) => kind === one.kind && thing === one.thing)).length;
+  const loud = ({ kind }: Told) =>
+    (LOUD.indexOf(kind as Change["kind"]) + LOUD.length + 1) % (LOUD.length + 1);
+  return [...changes].sort((a, b) => shared(a) - shared(b) || loud(a) - loud(b));
+}
+
+/** "Seven things no longer work." */
+export function broken(day: Day): string {
+  const n = new Set(problems(day).flatMap(({ things }) => things)).size;
+  return `${count(n)} ${n === 1 ? "thing no longer works" : "things no longer work"}.`;
+}
+
+export type Offered = { name: string; changes: Told[] };
+/** How many days fit in one text. The others are one word away. */
+export const FIRST = 3;
+
+/** The days to choose from. `lead` is what there is to say first: what we took for granted, or who said no. */
+export function offer(day: Day, lead: string | null, plans: Offered[], link: string): string {
+  const n = plans.length,
+    first = Math.min(n, FIRST);
+  const days = `${count(n)} ${n === 1 ? "day still does" : "days still do"}`;
+  const mine = n > first ? `. My first ${count(first).toLowerCase()}` : "";
+  const more = n > first ? `, or more for the other ${count(n - first).toLowerCase()}` : "";
+  return [
+    `${lead ? `${lead} ` : ""}${broken(day)} ${days}${mine}:`,
+    ...lines(plans, 0, first),
+    `Send ${either(first)} to keep one${more}.`,
+    `See them: ${link}`,
+  ].join("\n");
+}
+
+export const others = (plans: Offered[]) =>
+  plans.length > FIRST
+    ? [
+        `The other ${count(plans.length - FIRST).toLowerCase()}:`,
+        ...lines(plans, FIRST, plans.length),
+        "Send a number to keep one.",
+      ].join("\n")
+    : "Those are all the days that work.";
+
+function lines(plans: Offered[], from: number, until: number) {
+  const all = plans.map(({ changes }) => changes);
+  return plans.slice(from, until).map(({ name, changes }, i) => {
+    const [first, ...rest] = apart(changes, all);
+    const says = first
+      ? `: ${first.says.replace(/\.$/, "")}${rest.length ? `, and ${rest.length} more` : ""}`
+      : "";
+    return `${from + i + 1}. ${name}${says}.`;
+  });
+}
+
+const either = (n: number) =>
+  n === 1 ? "1" : `${Array.from({ length: n - 1 }, (_, i) => i + 1).join(", ")} or ${n}`;
+
+/** After a day is kept. The messages to pass on follow this, one text each. */
+export function kept({ mail, pass }: { mail: string[]; pass: string[] }): string {
+  const next = pass.length === 1 ? "message" : `${count(pass.length).toLowerCase()} messages`;
+  return [
+    "Kept. Your day works again.",
+    ...(mail.length ? [`Your own mail tells ${list(mail)}.`] : []),
+    ...(pass.length ? [`Forward the next ${next} to ${list(pass)}.`] : []),
+    ...(mail.length + pass.length ? [] : ["Nobody has to know."]),
+  ].join(" ");
+}
+
+/** What is still to come today, a line each. */
+export function dayLines(day: Day, link: string): string {
+  const ahead = day.things
+    .filter(({ state, end }) => state === "on" && end > day.minute)
+    .sort((a, b) => a.start - b.start);
+  const who = (doer: string | null) => (nameOf(day, doer) === "you" ? "" : `, ${nameOf(day, doer)}`);
+  const rows = ahead.slice(0, LINES).map(({ start, title, doer }) => `${clock(start)} ${title}${who(doer)}`);
+  const rest = ahead.length - rows.length;
+  const head = problems(day).length ? broken(day) : ahead.length ? "Your day works." : "Nothing more today.";
+  return [head, ...rows, ...(rest > 0 ? [`And ${rest} more.`] : []), link].join("\n");
+}
+const LINES = 8;

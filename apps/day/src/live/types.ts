@@ -1,4 +1,5 @@
 import type { Change, Day } from "day-rules";
+import type { Channel } from "../../convex/photon";
 import type { Brought, Due } from "./calendar";
 
 export type Letter = {
@@ -45,6 +46,8 @@ export type Owning = {
   calendar: OwnCalendar | null;
   /** null when messages can't go out by mail here */
   mail: OwnMail | null;
+  /** null when a day can't be texted here */
+  phone: OwnPhone | null;
 };
 
 export type OwnCalendar = {
@@ -63,6 +66,18 @@ export type OwnMail = {
   /** the messages of the plan you keep leave by themselves */
   on: boolean;
   set(on: boolean): void;
+};
+
+export type OwnPhone = {
+  apps: Channel[];
+  /** the phone of this day, or the number it still has to send those words to */
+  link:
+    | { state: "linked"; app: Channel }
+    | { state: "waiting"; app: Channel; line: string; words: string }
+    | null;
+  /** Says why not, when it can't be done. */
+  pair(app: Channel, number: string): Promise<string | null>;
+  unlink(): void;
 };
 
 export type Plan = {

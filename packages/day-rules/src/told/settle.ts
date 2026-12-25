@@ -37,6 +37,8 @@ export function settle(
     // Not letter by letter, but these are their words. Otherwise somebody made it up.
     if (is.has("quote") && !isSaid(words, thing.title)) return [];
     if (is.has("time")) return [{ ...thing, start: null, end: null, by: null }];
+    if (is.has("late"))
+      return [{ ...thing, start: earlier(thing.start), end: earlier(thing.end), by: earlier(thing.by) }];
     return [is.has("night") ? { ...thing, start: later(thing.start), end: later(thing.end) } : thing];
   });
   const keys = new Set([...day.things, ...things].map(({ key }) => key));
@@ -111,6 +113,10 @@ export const notUnderstood = (said: string) => `I did not understand "${said.rep
 const later = (time: string | null | undefined) => {
   const at = minuteIn(time);
   return at === null ? null : written(at + HALF_DAY);
+};
+const earlier = (time: string | null | undefined) => {
+  const at = minuteIn(time);
+  return at === null ? null : written(at - HALF_DAY);
 };
 const isSaid = (words: Words, title: string) =>
   title.split(/\s+/).some((word) => word.length > 3 && words.has(word));

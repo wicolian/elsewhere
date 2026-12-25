@@ -83,6 +83,21 @@ describe("nothing gets on the day that nobody said, and nothing they said is los
     expect(questions[0]!.answers.length).toBeGreaterThan(1);
     expect(unsure).toEqual([]);
   });
+  it("does not open the shop at nine in the evening because the reader took the whole day for a night", () => {
+    const { things } = hear(
+      EMPTY,
+      "bake from 5 to 9, open the shop 9 to 2, deliver the cake at 3",
+      {
+        things: [
+          thing("bake from 5 to 9", "Bake", { place: "home", start: "17:00", end: "21:00" }),
+          thing("open the shop 9 to 2", "Open the shop", { place: "work", start: "21:00", end: "26:00" }),
+          thing("deliver the cake at 3", "Deliver the cake", { start: "27:00" }),
+        ],
+      },
+      false,
+    );
+    expect(things.map(({ start }) => start)).toEqual([at(5), at(9), at(15)]);
+  });
   it("says which words it did not understand when the reader left them out", () => {
     const { unsure } = hear(
       EMPTY,

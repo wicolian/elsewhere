@@ -9,7 +9,7 @@ import { Words } from "./words.ts";
 
 /** What is wrong with an answer, in a sentence for whoever gave it, and what is about to be left out because of it. */
 export type Amiss = {
-  /** quote: nobody said it. time: nobody said that hour. night: twelve hours off. key: the wrong key. half: something is missing. who: probably somebody else. hour: an hour that is in none of the times. same: a new time that is the old one. ride: a thing that may need the ride too. other: the words name another thing. about: nothing in the words says that it is this thing. fresh: a new time for something new. order: twelve hours off, going by what they said before and after. unused: words left out. still: a trouble that changes nothing. */
+  /** quote: nobody said it. time: nobody said that hour. night: twelve hours off. key: the wrong key. half: something is missing. who: probably somebody else. hour: an hour that is in none of the times. same: a new time that is the old one. ride: a thing that may need the ride too. other: the words name another thing. about: nothing in the words says that it is this thing. fresh: a new time for something new. order: twelve hours off, going by what they said before and after. late: a whole day that is twelve hours off. unused: words left out. still: a trouble that changes nothing. */
   wrong:
     | "quote"
     | "time"
@@ -18,6 +18,7 @@ export type Amiss = {
     | "half"
     | "fresh"
     | "order"
+    | "late"
     | "who"
     | "same"
     | "ride"
@@ -103,6 +104,13 @@ export function amiss(day: Day, text: string, told: Told, isTrouble: boolean): A
       );
   }
 
+  if (!isTrouble && isHalfADayLate(text, told.things))
+    for (const thing of told.things)
+      add(
+        "late",
+        thing,
+        `Nobody said that this day goes on through the night. Does "${thing.title}" start twelve hours earlier?`,
+      );
   for (const { thing, better } of outOfOrder(words, told.things))
     add(
       "order",
@@ -325,6 +333,11 @@ const HELPS =
 
 const OF_DAY =
   /\b\d*(?:am|a\.m|pm|p\.m|noon|midday|midnight|morning|afternoon|evening|tonight|night)\b|\b(?:1[3-9]|2[0-3])[:.h]?\d{2}\b|\b0\d/i;
+/** "Bake 5 to 9, shop 9 to 2" from five in the evening on: then the shop is open at night, and nobody spoke of a night. */
+function isHalfADayLate(text: string, things: readonly ToldThing[]) {
+  const starts = things.flatMap((one) => minuteIn(one.start) ?? minuteIn(one.by) ?? []);
+  return !OF_DAY.test(text) && starts.some((at) => at > DAY) && starts.every((at) => at >= HALF_DAY + NIGHT);
+}
 /** People tell a day from morning to evening. One time that is twelve hours off stands out. */
 function outOfOrder(words: Words, things: readonly ToldThing[]) {
   const rows = things

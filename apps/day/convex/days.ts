@@ -5,8 +5,9 @@ import { choiceIn, loose, SAMPLES } from "day-rules";
 import type { Day } from "day-rules";
 import { v } from "convex/values";
 import { accountOf, checkVisitor, enter, key, newToken, refuse } from "./access";
+import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
-import { mutation } from "./_generated/server";
+import { env, mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import { query } from "./elsewhere";
 import { atMostForAll } from "./limits";
@@ -79,6 +80,7 @@ export const start = mutation({
       sample?.day ?? EMPTY,
     );
     if (!account) await ctx.db.insert("visits", { day, at: now });
+    if (env.READER_MODEL) await ctx.scheduler.runAfter(0, internal.words.careful.warm, {});
     return day;
   },
 });

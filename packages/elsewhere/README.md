@@ -38,8 +38,16 @@ import { createElsewhere } from "convex-elsewhere";
 import { components } from "./_generated/api";
 import schema from "./schema";
 
-export const { query, mutation, action, internalQuery, internalMutation, internalAction, worlds } =
-  createElsewhere(components.elsewhere, schema);
+export const {
+  query,
+  mutation,
+  action,
+  httpAction,
+  internalQuery,
+  internalMutation,
+  internalAction,
+  worlds,
+} = createElsewhere(components.elsewhere, schema);
 ```
 
 ## The one change
@@ -117,7 +125,7 @@ Use `ctx.now()` where you would use `Date.now()`, and `ctx.effect` for anything 
 
 ## Working with worlds
 
-- **`open(ctx, { name, kind, from, meta, clock, ttl })`** opens one. `from` opens it from another world. A `kind: "dream"` can never merge: open one from your plan, let hours pass in it, look, and throw it away. A world nobody closes is discarded after `ttl` milliseconds: a day, unless you say otherwise. `Infinity` keeps it.
+- **`open(ctx, { name, kind, from, meta, clock, ttl, checkReads })`** opens one. `from` opens it from another world. A `kind: "dream"` can never merge: open one from your plan, let hours pass in it, look, and throw it away. A world nobody closes is discarded after `ttl` milliseconds: a day, unless you say otherwise. `Infinity` keeps it.
 - **`advance(ctx, id, { to })`** lets time pass. Due jobs run in order, each at its own moment. Call again while `done` is false.
 - **`diff(ctx, id)`** says what it added, changed and removed, and what it is holding, oldest first. Check `change.table` and TypeScript knows the fields of `change.doc`.
 - **`preview(ctx, id)`** says what `merge` would say. In a query it stays live while reality moves on. Like `diff`, it means the world it runs in when you leave the id out.
@@ -128,7 +136,7 @@ Use `ctx.now()` where you would use `Date.now()`, and `ctx.effect` for anything 
 
 Worlds opened from a refreshed world do not move. They go on seeing what they saw, and can be refreshed themselves: a dream is only worth something if the ground holds still while you compare.
 
-A clash is a field that both sides changed to different values, or a row one side changed and the other removed. Different fields of one row do not clash. Answer each clash by its key and merge again:
+A clash is a field that both sides changed to different values, or a row one side changed and the other removed. Different fields of one row do not clash, and neither do different parts of one object. Answer each clash by its key and merge again:
 
 ```ts
 await worlds.merge(ctx, id, { settle: { [clash.key]: "world" } }); // or "reality", or "both" for a number
@@ -136,15 +144,20 @@ await worlds.merge(ctx, id, { settle: { [clash.key]: "world" } }); // or "realit
 
 Numbers get more care. Ten are left, a world sells one and so does somebody in reality. Both write nine, and that looks the same, but eight are left. So a number that a function read before it changed it is a clash whenever the other side changed it too. `"both"` adds the two changes up. If your numbers are not counted, like the time of a meeting, `settle` can also be a function: `({ reality, world }) => (reality === world ? "world" : undefined)`.
 
+With `checkReads: true` a world remembers what its functions look at. If any of that is different at the merge, it is a clash too, with `why: "read-changed"`. A world takes one admin away because there is a second, and meanwhile reality takes the second: nobody changed the same row, and you still get asked. Without it, check such rules right after the merge, in the same mutation, and throw. That undoes the merge.
+
 Two more things a person should know before they decide. `seen` takes the clashes that were on their screen, and an answer then only counts while those two values are still the ones that clash. And `why: "already-ran"` says that the world cancelled a real job which has run in the meantime. Nothing can bring that back, so it wants an answer as well.
 
 Rows made in a world get new ids when they merge. References to them are rewritten in every merged row and held effect, and `ids` in the result maps old to new.
+
+A file stored in a world goes away with it, and one deleted there is deleted when it merges. A mutation of another component answers as if it had run, and runs when the world merges.
 
 Effects have a `label` for whoever decides. Scheduled jobs get theirs in one place, by the name of the function:
 
 ```ts
 createElsewhere(components.elsewhere, schema, {
   labels: { "ai:chat": (args) => `Ask the AI: ${args.messageBody}` },
+  allow: { fetch: ({ url }) => url.host === "api.openai.com" }, // the one call an action in a world may make
 });
 ```
 
@@ -152,7 +165,7 @@ createElsewhere(components.elsewhere, schema, {
 
 **Opening writes a number.** History has numbered stretches, called epochs. A world remembers the epoch it left in, for each scope on the way up to reality. If something was kept since the last world left, a new epoch begins. If not, the two share one, so eight worlds that open together write that number once at most. Refreshing gives a world a new list. Nobody else's list changes, so nobody else notices.
 
-**Real writes keep the past, only when someone needs it.** While a world is open, the first write to a row in each epoch saves what the row was. With no world open, a write reads one row of ours and saves nothing. [Measured](#what-it-costs), one row took 16.9 ms in plain Convex, 22.9 ms with the component and no world open, and 28.6 ms with one open. Real mutations only ever read the epoch, so they do not conflict with each other over it.
+**Real writes keep the past, only when someone needs it.** While a world is open, the first write to a row in each epoch saves what the row was. With no world open, a write reads one row of ours and saves nothing. [Measured](#what-it-costs), one row took 16.4 ms in plain Convex, 23.2 ms with the component and no world open, and 30.0 ms with one open. Real mutations only ever read the epoch, so they do not conflict with each other over it.
 
 **Neighbours do not meet.** What a row was is filed by the first field of each index of its table, both where the row was and where it is now. A world that asks for `eq("day", today)` then looks only at what changed in that day, and `ctx.db.get(id)` only at that row. Whatever others do elsewhere in the table, its functions do not run again and do not conflict. There is nothing to declare: indexes that begin with whose rows they hold are enough. Any other query looks at everything that changed in the table since the fork.
 
@@ -170,17 +183,17 @@ Measured by [`example/prove.ts`](example/prove.ts) on a local Convex with 10,010
 
 |                                             |    ms | documents read | documents written |
 | ------------------------------------------- | ----: | -------------: | ----------------: |
-| Nothing: a query that finds no rows         |   8.4 |                |                   |
-| Read `take(10)` in reality                  |  10.2 |             10 |                 0 |
-| Write one row, plain Convex                 |  16.9 |              1 |                 1 |
-| Write one row, no world open                |  22.9 |              2 |                 1 |
-| Write one row, one world open               |  28.6 |              4 |                 3 |
-| Open a world on 10,010 rows                 |  23.0 |              1 |                 1 |
-| Read `take(10)` in a new world              |  23.3 |             12 |                 0 |
-| Write one row in a world                    |  35.6 |              6 |                 3 |
-| Read `take(10)` with 100 rows changed there |  34.9 |            162 |                 0 |
-| Refresh a world with 20 changed rows        |  52.4 |             45 |                 1 |
-| Merge a world with 20 changed rows          | 150.4 |             90 |                62 |
+| Nothing: a query that finds no rows         |   5.2 |                |                   |
+| Read `take(10)` in reality                  |  12.0 |             10 |                 0 |
+| Write one row, plain Convex                 |  16.4 |              1 |                 1 |
+| Write one row, no world open                |  23.2 |              2 |                 1 |
+| Write one row, one world open               |  30.0 |              4 |                 3 |
+| Open a world on 10,010 rows                 |  25.2 |              1 |                 1 |
+| Read `take(10)` in a new world              |  25.8 |             12 |                 0 |
+| Write one row in a world                    |  35.1 |              6 |                 3 |
+| Read `take(10)` with 100 rows changed there |  38.6 |            162 |                 0 |
+| Refresh a world with 20 changed rows        |  67.5 |             45 |                 1 |
+| Merge a world with 20 changed rows          | 156.2 |             68 |                22 |
 
 Opening a world on 10 rows reads and writes the same one document, and one more of each when a new epoch begins. "Write one row in a world" was counted in a world that had already changed 100 rows. While a world is open, a real write saves the old row once, and a small note for each index with another first field, here one.
 
@@ -192,47 +205,33 @@ The same script makes random writes and reads in reality and in worlds inside wo
 
 ## Reading the code
 
-About 3,000 lines, in two halves. A component cannot see the app's tables, so [`src/component`](src/component) keeps what changed, and [`src/client`](src/client) runs in your app and mixes that with your rows.
+About 4,400 lines, in two halves. A component cannot see the app's tables, so [`src/component`](src/component) keeps what changed, and [`src/client`](src/client) runs in your app and mixes that with your rows.
 
-1. [`component/schema.ts`](src/component/schema.ts): the seven tables. Most of the idea is here.
+1. [`component/schema.ts`](src/component/schema.ts): the nine tables. Most of the idea is here.
 2. [`component/rows.ts`](src/component/rows.ts): how a world finds out what is different for it.
 3. [`client/world.ts`](src/client/world.ts) and [`client/reality.ts`](src/client/reality.ts): the two kinds of timeline behind `ctx.db`.
 4. [`client/query.ts`](src/client/query.ts): `ctx.db.query` over two sorted streams.
 5. [`client/merge.ts`](src/client/merge.ts), with the comparison itself in [`three-way.ts`](src/client/three-way.ts).
-6. [`example/check.ts`](example/check.ts): the random check against plain copies, which the tests and `prove` share.
+6. [`client/reads.ts`](src/client/reads.ts): what a world looked at, for `checkReads`.
+7. [`client/outside.ts`](src/client/outside.ts): the door that nothing leaves by accident.
+8. [`example/check.ts`](example/check.ts): the random check against plain copies, which the tests and `prove` share.
 
 ## Limits
 
-**Not in a world.** These throw `NOT_IN_A_WORLD` and say what to do instead: text search, vector search, storing and deleting files, `ctx.db.system`, and mutations or actions of other components. Queries of other components work, and see them as they are now.
+In a world your functions read, write, search, keep files, schedule, answer over HTTP and call other components, as they do in reality. What is left comes from Convex itself, and [the limits page](https://elsewhere.kelashik.in/docs/engine/limits) has all of it with the way around:
 
-**Not held.** `fetch` in an action is out of our reach. Put it in a function of its own and call that with `ctx.effect`. HTTP actions are not wrapped, but they can pass `world` to functions that are.
+- **An action has no undo.** So a `fetch` in a world stops with an error until you let it through with `allow`, and an action of another component always does. Hand such a call to `ctx.effect`, and it happens if the world merges.
+- **A merge is one mutation**, so it has to fit in one. On our server 6,000 changed rows did and 9,500 did not. All they are and were must stay under 16 MiB.
+- **Search does not say how it ranks.** So the place of a world's own rows among the results is our estimate, and `allow: { search: true }` says that this is fine. Vector search is exact.
+- **Other components show their present.** So do scheduled jobs of others.
 
-**Size.**
+Three things to know when you use it:
 
-- A world can be read while up to 8,192 rows per table differ from the real ones. Rows that reality changed since the fork count too, except in queries that stay in one place as described above. So without such an index, a busy table makes old worlds slower, and every real write to it makes them read again. Worlds are meant for minutes and hours, not months.
-- A merge has to fit in one Convex mutation. 1,000 rows took about a second on that server and 4,000 took 5 to 7. 5,000 were too many. All they are and were must also stay under 16 MiB. `ids` has one entry per new row and Convex returns at most 1,024 in an object, so leave it out of what your function returns if you merge more.
-- While a world is open, one real mutation can change 4,000 rows. 5,000 were too many. From 200 on they are not filed by place, so every world that reads the table runs again.
-- A function that queries a table in a world starts over when another one writes to that table in the same world meanwhile. Different worlds do not wait for each other.
-- What became of a closed world can be asked for a week. A job once a day deletes the rows of older ones.
-- Opening, refreshing or closing a world can write the epoch that real mutations read. One that is running at that very moment then starts over. If you want several worlds, open them in one mutation.
-- A function that reads more than 16 rows of a table by id, without a query that found them, looks at the whole table's changes instead.
+- Your own checks run inside the world, on rows as old as the world. Somebody who lost their rights since still has them in there, unless the check asks `ctx.real`.
+- A world is meant for minutes and hours. Give a busy table an index that begins with whose rows they are, or every real write to it makes old worlds read again.
+- `npx convex-elsewhere check` reads text and not types. `plainMutations` from `convex-elsewhere/test` looks at the functions themselves, so it also finds those that a library made.
 
-**The check reads text, not types.** It follows imports of `_generated/server` and the names they get in that file. When a function hands its whole `ctx` to other code, it cannot see what happens there, so it lists that too. It does not see functions that a library makes for you, like the ones of an auth library. If one is meant to be like this, say why above it: `// elsewhere-ignore: only its own table`. Where that is true of a whole file, say it once, on a line of its own: `// elsewhere-ignore-file: a mail is never inside a world`.
-
-**Merging.**
-
-- A clash is per top level field. Two changes inside one nested object clash.
-- Only whole values and record keys that are ids are rewritten, not an id inside a longer string.
-- Rules that span rows are yours to check. Two sides can each add the same thing without touching the same row, and what a world only read is not compared: if it took one admin away because there was a second, and reality took the second, nothing clashes. Check right after the merge, in the same mutation, and throw. That undoes the merge.
-- A merged new row gets its `_creationTime` at the merge.
-
-**Lists you page by hand.** In Convex a page remembers where it ended. A world cannot do that for you, so `usePaginatedQuery` splits its pages instead, and a subscription you write yourself has to pass `endCursor`.
-
-**Time.** A job that cannot run in a world, because it is an action, uses something from the list above or was not switched over, waits for the merge. Jobs your app scheduled before the world opened from reality do not run in it. A job made in a world is scheduled and cancelled for real to get a proper id, so it leaves a cancelled entry in the dashboard. Each world schedules one job of its own, for its `ttl`. A test that runs every timer there is (`finishAllScheduledFunctions(vi.runAllTimers)`) therefore also lets a day pass, and discards its open worlds.
-
-**Who may look.** A world id works like any other argument a client can send. Your own checks still run inside the world, on the world's rows. So somebody who lost their rights after it opened still has them in there, unless the check asks `ctx.real`. Pagination cursors in a world contain the index values of the last row, so do not page over an index with a secret in it.
-
-**Where this was tried.** [The day planner](https://elsewhere.kelashik.in) runs on it in Convex's cloud, with eight worlds for every question. The measurements and the random check ran on one machine with a local Convex.
+[The day planner](https://elsewhere.kelashik.in) runs on it in Convex's cloud, with eight worlds for every question. The measurements and the random check ran on one machine with a local Convex.
 
 ## License
 

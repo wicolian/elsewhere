@@ -14,9 +14,20 @@ import { Paper } from "../ui/Paper";
 import { Mishap } from "./Mishap";
 
 const Docs = lazy(() => import("../docs/Docs"));
+const DryRun = lazy(() => import("../pages/shop/DryRun"));
 
 export function Site() {
   const [place] = useLocation();
+  if (/^\/(engine\/)?dry-run\/?$/.test(place))
+    return (
+      <Server>
+        <Mishap place={place}>
+          <Suspense>
+            <DryRun />
+          </Suspense>
+        </Mishap>
+      </Server>
+    );
   return (
     <Server>
       <Paper>

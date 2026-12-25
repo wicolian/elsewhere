@@ -1,0 +1,72 @@
+import { useState } from "react";
+import { useMutation, useQuery } from "convex/react";
+import { api } from "../../../convex/_generated/api";
+import { READY } from "../../../convex/shop/job";
+import { visitor } from "../../live/visitor";
+import { sorry } from "./sorry";
+
+export function Ask({ onStart }: { onStart: () => void }) {
+  const start = useMutation(api.shop.runs.start);
+  const model = useQuery(api.shop.runs.model);
+  const [says, setSays] = useState(READY[0]!);
+  const [state, setState] = useState<{ busy: boolean; trouble: string | null }>({
+    busy: false,
+    trouble: null,
+  });
+
+  const go = async () => {
+    setState({ busy: true, trouble: null });
+    try {
+      await start({ visitor: visitor(), says });
+      onStart();
+    } catch (error) {
+      setState({ busy: false, trouble: sorry(error) });
+    }
+  };
+
+  return (
+    <section className="ask">
+      <h1>See what an agent would do, before it does.</h1>
+      <p>Three of them try, each in a live copy of this shop.</p>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          void go();
+        }}
+      >
+        <label htmlFor="says">Tell an agent what to do</label>
+        <div className="field">
+          <textarea
+            id="says"
+            rows={2}
+            maxLength={200}
+            value={says}
+            onChange={(event) => setSays(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+              event.preventDefault();
+              if (!state.busy) void go();
+            }}
+          />
+          <button className="go" disabled={state.busy || says.trim().length < 3}>
+            Try it
+          </button>
+        </div>
+        {state.trouble && <p role="alert">{state.trouble}</p>}
+      </form>
+      <div className="ready">
+        {READY.filter((one) => one !== says).map((one) => (
+          <button key={one} type="button" onClick={() => setSays(one)}>
+            {one}
+          </button>
+        ))}
+      </div>
+      {model && !model.live && model.earlier && (
+        <p className="note">
+          No model is connected here. You see what {model.earlier.model} did on {model.earlier.on}, played
+          again in real copies.
+        </p>
+      )}
+    </section>
+  );
+}

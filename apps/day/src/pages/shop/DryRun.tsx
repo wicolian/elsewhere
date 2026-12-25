@@ -1,0 +1,223 @@
+// A dry run: three agents do a job in three copies of a running shop, and one of the copies may become real.
+import "@fontsource-variable/dm-sans/index.css";
+import "./shop.css";
+import { Component, useEffect, useState, type ReactNode } from "react";
+import { useMutation, useQuery } from "convex/react";
+import { World } from "convex-elsewhere/react";
+import { Link } from "wouter";
+import { api } from "../../../convex/_generated/api";
+import { count, dollars } from "../../../convex/shop/words";
+import { server } from "../../live/account";
+import { visitor } from "../../live/visitor";
+import { useTitle } from "../../site/title";
+import { Ask } from "./Ask";
+import { Copies } from "./Copies";
+import { owes } from "./deeds";
+import { Inside, type Kept } from "./Inside";
+import { KeptNote } from "./KeptNote";
+import { List } from "./List";
+import { sorry } from "./sorry";
+import { Under } from "./Under";
+
+const LOOKING_MS = 20_000;
+
+export default function DryRun() {
+  useTitle("See what an agent would do");
+  return (
+    <div className="dry">
+      <header className="mast">
+        <Link href="/" aria-label="Elsewhere, home">
+          <Star /> Elsewhere
+        </Link>
+        <nav aria-label="Site">
+          <a href="#code">The code</a>
+          <Link href="/docs">Docs</Link>
+        </nav>
+      </header>
+      <main>
+        {server ? (
+          <Closed>
+            <Door />
+          </Closed>
+        ) : (
+          <p className="alone">This copy of the site has no server, and the shop needs one.</p>
+        )}
+        <Under />
+      </main>
+    </div>
+  );
+}
+
+/** Opens a shop for this browser, and says that somebody is looking for as long as somebody is. */
+function Door() {
+  const open = useMutation(api.shop.visits.open),
+    here = useMutation(api.shop.visits.here);
+  const [state, setState] = useState<"closed" | "open" | { trouble: string }>("closed");
+  useEffect(() => {
+    const me = { visitor: visitor() };
+    open(me).then(
+      () => setState("open"),
+      (error: unknown) => setState({ trouble: sorry(error) }),
+    );
+    const beat = setInterval(() => {
+      if (document.visibilityState === "visible") void here(me).catch(() => {});
+    }, LOOKING_MS);
+    return () => clearInterval(beat);
+  }, [open, here]);
+  if (typeof state === "object") return <p className="alone">{state.trouble}</p>;
+  return state === "open" ? <Floor /> : <div className="floor" aria-busy="true" />;
+}
+
+function Floor() {
+  const me = { visitor: visitor() };
+  const rows = useQuery(api.shop.counter.view, me),
+    run = useQuery(api.shop.runs.now, me);
+  const throwAway = useMutation(api.shop.runs.throwAway),
+    anew = useMutation(api.shop.visits.open);
+  const [open, setOpen] = useState<number | null>(null);
+  const [inside, setInside] = useState<string | null>(null);
+  const [kept, setKept] = useState<Kept | null>(null);
+  const now = useClock();
+  if (!rows || run === undefined) return <div className="floor" aria-busy="true" />;
+
+  // The newest customer stands on top, so a stranger who walks in is seen. The others keep their line.
+  const order = rows.toSorted(
+    (a, b) => Number(isNewHere(b)) - Number(isNewHere(a)) || (isNewHere(a) ? b.no - a.no : a.no - b.no),
+  );
+  const nos = order.map(({ no }) => no);
+  const agent = run?.agents.find(({ world }) => world === inside);
+  const enter = (world: string, no?: number) => {
+    setInside(world);
+    if (no !== undefined) setOpen(no);
+  };
+  const leave = () => {
+    setInside(null);
+    setOpen(null);
+  };
+  const last = rows
+    .flatMap((one) => one.orders.map((order) => ({ ...order, name: one.name })))
+    .toSorted((a, b) => b.no - a.no)[0]!;
+  const customers = rows.filter(({ removed }) => !removed);
+  const owed = customers.reduce((all, one) => all + owes(one), 0);
+
+  return (
+    <div className={`floor ${run ? (agent ? "within" : "running") : "idle"}`}>
+      <section className="shop" aria-label="The shop">
+        <header className="band">
+          <h2>The Third Drawer</h2>
+          <p>
+            {count(customers.length, "customer")}, {dollars(owed)} owed
+          </p>
+          <p className="tick" aria-live="off">
+            <i key={last.no} />
+            <span>
+              Order {last.no}: {last.what}, {last.name}
+            </span>
+          </p>
+        </header>
+        <List {...{ order: nos, now, open, onOpen: setOpen }} {...(kept && !run && { came: kept.came })} />
+        <p className="small-print">
+          Nobody in here is real. The shop is yours alone and closes after an hour.{" "}
+          <button
+            type="button"
+            onClick={() => {
+              setKept(null);
+              leave();
+              void anew({ ...me, anew: true });
+            }}
+          >
+            Start over
+          </button>
+        </p>
+      </section>
+      {run ? (
+        <div className="side">
+          <p className="asked">
+            <span>
+              {run.says}
+              {run.earlier && (
+                <small>
+                  Recorded with {run.earlier.model} on {run.earlier.on}
+                </small>
+              )}
+            </span>
+            <button
+              type="button"
+              className="small"
+              onClick={() => {
+                leave();
+                void throwAway(me);
+              }}
+            >
+              Throw all three away
+            </button>
+          </p>
+          {agent ? (
+            <World id={agent.world}>
+              <Inside
+                {...{ agent, order: nos, now, open, onOpen: setOpen, onBack: leave }}
+                onKept={(kept) => {
+                  setKept(kept);
+                  leave();
+                }}
+              />
+            </World>
+          ) : (
+            <Copies agents={run.agents} order={nos} open={open} onOpen={setOpen} onEnter={enter} />
+          )}
+        </div>
+      ) : kept ? (
+        <KeptNote kept={kept} rows={rows} onNext={() => setKept(null)} />
+      ) : (
+        <Ask onStart={() => setOpen(null)} />
+      )}
+    </div>
+  );
+}
+
+/** Came in while the shop was open, and not with the shop itself. */
+const isNewHere = ({ since, orders }: { since: number; orders: { at: number }[] }) =>
+  orders.some(({ at }) => at === since);
+
+function useClock() {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const tick = setInterval(() => setNow(Date.now()), 10_000);
+    return () => clearInterval(tick);
+  }, []);
+  return now;
+}
+
+/** After an hour the shop is swept away, also from under somebody who is still looking. */
+class Closed extends Component<{ children: ReactNode }, { error: unknown }> {
+  override state = { error: null as unknown };
+  static getDerivedStateFromError = (error: unknown) => ({ error });
+  override render() {
+    if (this.state.error === null) return this.props.children;
+    return (
+      <div className="alone">
+        <p>{sorry(this.state.error)}</p>
+        <button type="button" className="go" onClick={() => this.setState({ error: null })}>
+          Open a new shop
+        </button>
+      </div>
+    );
+  }
+}
+
+const Star = () => (
+  <svg viewBox="0 0 40 40" width="28" height="28" aria-hidden="true">
+    {Array.from({ length: 8 }, (_, i) => (
+      <rect
+        key={i}
+        x="17"
+        y=".8"
+        width="6"
+        height="13.7"
+        rx="3"
+        transform={`rotate(${i * 45} 20 20)`}
+        fill="currentColor"
+      />
+    ))}
+  </svg>
+);

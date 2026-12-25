@@ -136,6 +136,9 @@ importers:
       '@convex-dev/workos':
         specifier: ^0.0.3
         version: 0.0.3(convex@1.52.0(react@19.3.1))(react@19.3.1)
+      '@fontsource-variable/dm-sans':
+        specifier: ^5.3.1
+        version: 5.3.1
       '@fontsource/dela-gothic-one':
         specifier: ^5.3.1
         version: 5.3.1
@@ -800,6 +803,9 @@ packages:
   '@faker-js/faker@10.6.0':
     resolution: {integrity: sha512-3RQHgEtvL1Frl/d1cSreo7qhJ3Gk1OdNUai/CtZ8G+wYeRQnJih3s9xJ9/kgYekPQRdwgh0HXRPqMlzWGwivIQ==}
     engines: {node: ^20.19.0 || ^22.13.0 || ^23.5.0 || >=24.0.0, npm: '>=10'}
+
+  '@fontsource-variable/dm-sans@5.3.1':
+    resolution: {integrity: sha512-0BcrkzE8zG/6tShi1iXIZ2HXRflTtgtKICxRGOOls/+oxrOhDRbDGdmHvRIe4DY6XcDVP6fukIQJGBSmNEygeg==}
 
   '@fontsource/dela-gothic-one@5.3.1':
     resolution: {integrity: sha512-jJ64Gbz6Ta946h746y+zgSHZob1IShyQXSMaggWLtWVtFO2A7sffWSgDrPOID/+fhjO/erLjcxNM+4OW1sfeMQ==}
@@ -3010,6 +3016,8 @@ snapshots:
     optional: true
 
   '@faker-js/faker@10.6.0': {}
+
+  '@fontsource-variable/dm-sans@5.3.1': {}
 
   '@fontsource/dela-gothic-one@5.3.1': {}
 

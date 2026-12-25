@@ -27,7 +27,7 @@ const FETCHING = /^(?:pick|collect|fetch|drop|get|bring)\b/i;
 export function placeOf(title: string, child: Person | undefined, last: Thing | undefined): { place: PlaceKind; where: string } {
   const low = title.toLowerCase();
   const named = /\b(?:at|in) (?:the )?((?:[A-ZÀ-Þ][\p{L}'&]*)(?: [A-ZÀ-Þ][\p{L}'&]*)*)/u.exec(title)?.[1]
-    ?? upper(/\bat the ([a-z]+)$/.exec(title)?.[1] ?? "");
+    ?? upper(/\bat the ([a-z]+(?: [a-z]+)?)$/.exec(title)?.[1] ?? "");
   const settled = (place: PlaceKind) => {
     const where = place === "home" || place === "online" ? WHERE[place]
       : named && !kindOf(named) ? named

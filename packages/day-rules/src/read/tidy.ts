@@ -17,6 +17,7 @@ const SHORT_FOR: Record<string, string> = {
   ive: "I've", im: "I'm", hes: "he's", shes: "she's", its: "it's", theyre: "they're", theyve: "they've", weve: "we've", youre: "you're", theres: "there's", thats: "that's", lets: "let's", oclock: "o'clock",
   // Texting
   w: "with", n: "and", b4: "before", abt: "about", pls: "please", plz: "please", thx: "thanks", tmrw: "tomorrow", tmr: "tomorrow", tmw: "tomorrow", tomoz: "tomorrow", "2moro": "tomorrow", tonite: "tonight", "2nite": "tonight", untill: "until", "'til": "until", til: "until",
+  wrk: "work",
   wfh: "work from home", appt: "appointment", appts: "appointments", mtg: "meeting", mtgs: "meetings", bday: "birthday", "b-day": "birthday", hw: "homework", prez: "presentation", sesh: "session", obv: "obviously",
   dr: "doctor", drs: "doctor", docs: "doctor", doc: "doctor", brekkie: "breakfast", brekky: "breakfast", footy: "football", arvo: "afternoon", dindins: "dinner", telly: "TV",
   hubby: "husband", hubs: "husband", missus: "wife", bf: "boyfriend", gf: "girlfriend", bestie: "best friend",
@@ -50,7 +51,8 @@ function corrected(low: string): string | undefined {
 
 /** One word as they meant it. A capital in the middle of a sentence is a name, and nobody corrects a name. */
 function word(typed: string, isFirst: boolean): string {
-  const low = flat(typed), long = Object.hasOwn(SHORT_FOR, low) ? SHORT_FOR[low]! : undefined;
+  const low = flat(typed), [stem, own = ""] = low.split(/(?='s$)/) as [string, string?];
+  const long = Object.hasOwn(SHORT_FOR, low) ? SHORT_FOR[low]! : Object.hasOwn(SHORT_FOR, stem) && stem.length > 2 ? `${SHORT_FOR[stem]!}${own}` : undefined;
   // SHOUTING is not a name either.
   if (/^\p{Lu}{4,}$/u.test(typed) && KIND_WORDS.has(low)) return isFirst ? upper(low) : low;
   const isName = /^\p{Lu}/u.test(typed) && !isFirst;
@@ -63,7 +65,7 @@ type Fix = readonly [pattern: RegExp, put: (m: RegExpExecArray) => string];
 const HOUR = "one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve";
 
 /** Said while thinking about the next word. */
-const FILLERS = /\b(?:um+|uh+|erm+|er|hmm+|lol|haha+|you know|i mean|basically|literally|actually|obviously|oh yeah|oh yes)\b,?\s*|\blike,\s*|(?<=\b(?:then|so|and|at|is|for|by) )like\s+/gi;
+const FILLERS = /(?<![\d.!?\n,] ?)\bactually\b,?\s*|\bactually(?=\s*(?:[,.!?\n]|$))|\b(?:um+|uh+|erm+|er|hmm+|lol|haha+|you know|i mean|basically|literally|obviously|oh yeah|oh yes)\b,?\s*|\blike,\s*|(?<=\b(?:then|so|and|at|is|for|by) )like\s+/gi;
 const FIXES: readonly Fix[] = [
   [/\bw\/\s*/gi, () => "with "],
   [/(?<![\p{L}\p{N}])['’]?[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu, (m) => word(m[0], /(?:^|[.!?:\n•*-]\s*)$/.test(m.input.slice(0, m.index)))],
@@ -72,6 +74,14 @@ const FIXES: readonly Fix[] = [
   [/ & | \+ /g, () => " and "], [/@\s*/g, () => "at "],
   // "3ish", "one ish", "half 4 ish", "3 or so"
   [new RegExp(`\\b((?:half |quarter (?:past|to) )?(?:\\d{1,2}(?:[:.]\\d\\d)?(?: ?[ap]\\.?m)?|noon|midday|${HOUR}))(?:[ -]?ish\\b| or so\\b)`, "gi"), (m) => `around ${m[1]}`],
+  [/\b(?:around|about) around\b/gi, () => "around"],
+  // "Reception 3 to late"
+  [/(?<=\d ?(?:[ap]m)? ?)(?:to|til|till|-|–) ?(?:late|close)\b/gi, () => " until late"],
+  // "1:1 Kofi"
+  [/\b(1[:-]1|one to one) (?!(?:with|w|on|at|from|in|for|and|then|call|meeting|chat|prep|notes|catch)\b)(?=\p{L})/giu, (m) => `${m[1]} with `],
+  [/\bwalk[ -]through\b(?! (?:the|a|my|our)\b)/gi, () => "walkthrough"],
+  // "Cover his late", "on a night"
+  [/\b((?:cover|covering|do|doing|work|working|swap|swapped|on) (?:a|the|his|her|their|my|\p{L}+'s) )(late|early|night)(?=\s*(?:[,.!?;\n]|$)| (?:so|and|for|today|tonight|now|instead)\b)/giu, (m) => `${m[1]}${m[2]} shift`],
   [/\b(\d{1,2}) o clock\b/gi, (m) => `${m[1]} o'clock`],
   // "3p", "0900 hrs", "17h"
   [/\b(\d{1,2}(?:[:.]\d\d)?)([ap])(?=[\s,.;]|$)/gi, (m) => `${m[1]}${m[2]}m`],
@@ -81,11 +91,17 @@ const FIXES: readonly Fix[] = [
   [/(?<=\b(?:at|by|for|from|until|till|around|about) )(\d{1,2}) ([0-5][05])\b(?! ?(?:min|people|guests))/gi, (m) => `${m[1]}:${m[2]}`],
 ];
 
-export function tidy(source: string): Tidy {
+/** "Meeting at 10 is going to be two hours" is how long they plan it for. Said about a day we know, it is news. */
+const PLANNED_FOR: Fix = [
+  /(?<=\d ?(?:[ap]m)?),? (?:(?:and )?(?:it|that) |is |it's )?(?:going to|gonna|will|should) (?:be|take|last)(?: about| around)?(?= (?:\d+(?:\.\d)?|an?|half an|one|two|three|four|five)(?: and a half)?[ -]?(?:hours?|hrs?|minutes?|mins?)\b(?! (?:late|later|early|earlier|behind)))/gi,
+  () => " for",
+];
+
+export function tidy(source: string, isFirst = false): Tidy {
   // One entry a letter: where in the source it came from.
   let text = source, from = Array.from({ length: source.length + 1 }, (_, i) => i);
   if (/\p{Lu}{3}/u.test(text) && !/\p{Ll}/u.test(text)) text = flat(text);
-  for (const [pattern, put] of FIXES) {
+  for (const [pattern, put] of isFirst ? [...FIXES, PLANNED_FOR] : FIXES) {
     let done = "", places: number[] = [], last = 0;
     for (const m of text.matchAll(pattern)) {
       const now = put(m), end = m.index + m[0].length;

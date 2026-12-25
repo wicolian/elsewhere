@@ -1,10 +1,13 @@
 import { kindOf } from "../kinds.ts";
 import type { Minute } from "../types.ts";
+import type { PartOfDay } from "./halves.ts";
 
 /** A time that hangs on something else: "after lunch", "before the school run", "first thing", "tonight". */
 export type Near =
   | { how: "after" | "before"; /** The words for the other thing. Null: the one said just before. */ what: string | null }
   | { how: "first" }
+  /** "In the morning" */
+  | { how: "in"; part: PartOfDay }
   /** People who say "tonight" mean about then. */
   | { how: "about"; start: Minute; end: Minute | null };
 
@@ -18,6 +21,7 @@ const ABOUT: readonly (readonly [RegExp, Near])[] = [
   [/\b(?:at lunch ?time|over lunch)\b/i, { how: "about", start: at(12.5), end: null }],
   [/\b(?:tonight|this evening|in the evening)\b/i, { how: "about", start: at(19), end: null }],
 ];
+const IN_PART = /\b(?:(?:some ?time |later |at some point )?(?:in|during) the|this|(?:mid|late)[ -]?) ?(?<part>morning|afternoon)\b/i;
 /** Not "get Sam from after school club". */
 const BESIDE = /(?<!\b(?:from|at|to|the|look|looks|looking) )\b(?:straight |right |just )?(?<how>after|before)(?:wards)?(?: (?:the |my |our )?(?<what>[\p{L}' -]+))?$/iu;
 
@@ -25,6 +29,8 @@ const BESIDE = /(?<!\b(?:from|at|to|the|look|looks|looking) )\b(?:straight |righ
 export function nearIn(words: string): { near: Near; rest: string } | null {
   const said = words.replace(/\s+/g, " ").replace(/[\s,.;:!?]+$/, "");
   for (const [pattern, near] of ABOUT) if (pattern.test(said)) return { near, rest: said.replace(pattern, " ") };
+  const part = IN_PART.exec(said);
+  if (part) return { near: { how: "in", part: part.groups!.part!.toLowerCase() as PartOfDay }, rest: said.replace(IN_PART, " ") };
   const beside = BESIDE.exec(said);
   if (!beside) return null;
   const what = beside.groups!.what ?? null, isThat = what === null || /^(?:that|this|it|then)$/i.test(what);

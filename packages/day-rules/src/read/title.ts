@@ -10,14 +10,15 @@ const wordsOf = (...lists: string[]) => lists.flatMap((list) => list.split(", ")
 
 /** Talk that only leads up to a thing: "so today I've got to", "then I need to". Peeled off one after another. */
 const LEADS = wordsOf(
-  "so, and, but, then, also, plus, just, maybe, next, later, finally, afterwards, after that, straight after that, right after that, in between, before that, before this, before then, somewhere in there, in there somewhere, somewhere, at some point, some time, again, quickly, hopefully, sometime, really, still, ok, okay, well, right, please",
+  "so, and, but, then, also, plus, actually, just, maybe, next, later, finally, afterwards, after that, straight after that, right after that, in between, before that, before this, before then, somewhere in there, in there somewhere, somewhere, at some point, some time, again, quickly, hopefully, sometime, really, still, ok, okay, well, right, please",
   "today, tomorrow, tonight, this morning, this afternoon, this evening, in the morning, in the afternoon, in the evening, during the morning, during the afternoon, during the evening, in the, first up, first i, first of all, nothing until, nothing till, nothing before",
+  "i said i'd, i said i would, i said i'll, i told him i'd, i told her i'd, i told them i'd, i promised to, i agreed to, i offered to",
   "i'm, i am, i was, i've, i'll, i'd, i, we're, we are, we've, we'll, we, he, she, they, there's, there is, there are, it's, it is, that's, let's",
   "got, gotta, have, had, has, need, needs, want, wants, going, gonna, wanna, will, should, must, to, be, been, get to, get ready for, go, do, doing, is, are, was, were, supposed to, meant to, due to, due, have to, planning to, planning, hoping to, trying to, try to, remember to, don't forget to, don't forget, booked in for, booked in at, booked in, booked, off to, heading to, head to, start, starting",
   "me, a, an, the, at, in, on, of, some, my, our, see, see the, another, coming, with, for",
 );
 const TRAILS = wordsOf(
-  "today, tomorrow, tonight, this morning, this afternoon, this evening, in the morning, in the afternoon, in the evening, near, near there, there, coming, again, please, too, as well, or so, sharp, sometime, some time, first thing, ideally, hopefully, me, late",
+  "today, tomorrow, tonight, this morning, this afternoon, this evening, in the morning, in the afternoon, in the evening, near, near there, there, coming, again, please, too, as well, or so, sharp, actually, sometime, some time, first thing, ideally, hopefully, me, late",
   "at, on, in, from, for, by, around, about, between, and, then, with, is, are, was, start, starts, i, so, because, before that, after that, before, after, afterwards, until, till, the, a, to, my, our",
 );
 const longestFirst = (all: string[]) => [...all].sort((a, b) => b.length - a.length).map(literal).join("|");
@@ -33,13 +34,17 @@ const SAID_AS: readonly (readonly [RegExp, string])[] = [
   [/^((?:my |our )?[\p{L}'-]+)(?:'s| is)? (?:calling|ringing|phoning)(?: me)?$/iu, "call with $1"],
   [/^(?:be |get )?(?:back )?(?:at )?home for (?:a |an |the |my )?(\p{L}.*)$/iu, "$1 at home"],
   [/^(?:be |get )?(?:back )?(?:at )?home to (?=\p{L})/iu, ""],
-  [/^back (?:to|at|in) (?=(?:the )?(?:work|school|office|desk))/i, ""],
+  [/^back (?:to|at|in|on) (?=(?:the |my )?(?:work|shift|duty|school|office|desk))/i, ""],
   // "Get nails done"
   [/^(?:get )?(?:my )?(hair|nails|lashes|brows) (?:done|cut|coloured|colored)$/i, "$1"],
   [/^(?:(?:be )?at )?(?:my |the )?desk$/i, "desk work"],
   [/^(?:be )?(?:back |at )?home$/i, "arriving home"],
   [/^(?:(?:be )?in |go to |go |off to )?bed$/i, "bedtime"],
   [/^(?:put )?(?:the |my )?(kids?|children|baby|twins|little one|\p{Lu}[\p{L}]+)(?:'s)? (?:(?:in|to) )?bed$/iu, "bedtime for the $1"],
+  // "Boss has just dropped a meeting on me"
+  [/^.*\b(?:dropped|put|added|scheduled|sprung|slotted) (?:in )?(?:a|an|another) (.+?)(?: (?:on|for|in) (?:me|us|my (?:calendar|diary)))?$/i, "$1"],
+  // "Emma needs collecting"
+  [/^(.+?) needs? (?:to be )?(?:picking up|picked up|collecting|collected|fetching|fetched)$/i, "pick up $1"],
   // Getting a haircut is a haircut. Getting Sam is not Sam.
   [/^get (?=(?:a |an |my |some )?(?:hair|nails|jab|massage|check))/i, ""],
   [/^with (?:a |an |my )(?=\p{L}+$)/iu, ""],
@@ -49,6 +54,11 @@ const SAID_AS: readonly (readonly [RegExp, string])[] = [
   [/^(?:(?:i've |i |have |had |got )*(?:a |an )?)?with (?=\p{L})/iu, "meeting with "],
 ];
 
+/** "Son's football" is your son's, and "take kids to school" is about the ones they have. */
+const RELATED = "(?:(?:grand|step)?(?:son|daughter)|husband|wife|partner|boyfriend|girlfriend|sister|brother|niece|nephew|flatmate|roommate|boss|manager|neighbou?r)";
+const YOURS = new RegExp(`(^|\\b(?:with|for|to|from|visit|call|meet) )(${RELATED})(?='s \\p{L}|$)`, "giu");
+const THE_ONES = /^((?:pick up|take|drop|drop off|bring|collect|get|walk|feed) )(?=(?:kids?|children|baby|twins|boys|girls|dog|cat|car)\b(?!'))/i;
+const withOwner = (title: string) => title.replace(YOURS, (_, before: string, who: string) => `${before}your ${who.toLowerCase()}`).replace(THE_ONES, "$1the ");
 /** Short for longer words, so they are written in capitals. */
 const WRITTEN: readonly (readonly [RegExp, string])[] = ["GP", "TV", "MOT", "MRI", "PTA", "PE", "U3A", "HR", "ATM"].map((word) => [new RegExp(`\\b${word}\\b`, "gi"), word] as const);
 
@@ -59,7 +69,7 @@ const RELATION = /\b(?:my|our) (?=(?:mum|mom|mummy|mommy|dad|daddy|grandma|grann
 const BASE: Record<string, string> = { picks: "pick", picking: "pick", takes: "take", taking: "take", drops: "drop", dropping: "drop", collects: "collect", collecting: "collect", fetches: "fetch", fetching: "fetch", gets: "get", getting: "get", brings: "bring", bringing: "bring", walks: "walk", walking: "walk", "looks after": "look after", "looking after": "look after", babysits: "babysit", babysitting: "babysit" };
 /** What you are doing is a thing to do: "picking up my niece", "cooking dinner". A swimming lesson is not. */
 const DOING: Record<string, string> = { ...BASE, cooking: "cook", making: "make", visiting: "visit", meeting: "meet", interviewing: "interview", feeding: "feed", returning: "return", buying: "buy", finishing: "finish", writing: "write", helping: "help", tidying: "tidy", cleaning: "clean" };
-const IS_DOING = new RegExp(`^(${Object.keys(DOING).filter((w) => /ing\b/.test(w)).join("|")}) (?!with|at|in|on|for|and|lesson|class|practice|party)(?=\\S)`, "i");
+const IS_DOING = new RegExp(`^(${Object.keys(DOING).filter((w) => /ing\b/.test(w)).join("|")}) (?!with|at|in|on|for|and|lesson|class|practice|party|prep|notes|room|agenda)(?=\\S)`, "i");
 /** Nobody is at "the teach". As a noun it reads well in every sentence. A swim, a run and a walk do so already. */
 const AS_NOUN: Record<string, string> = {
   teach: "teaching", coach: "coaching", present: "presentation", perform: "performance", rehearse: "rehearsal", write: "writing", read: "reading", edit: "editing", code: "coding", record: "recording", paint: "painting", draw: "drawing",
@@ -74,7 +84,7 @@ const HAS = /^(?<who>(?:my |our |the )?[\p{L}-]+)(?: has| have|'s| has got|'s go
 /** "Mum is coming for dinner" is dinner with Mum, at home. */
 const COMING = /^(?<who>(?:my |our )?[\p{L}'-]+)(?: is|'s| are|'re| can)? (?:coming|comes|come|visiting|joining|here)(?: over| round)?(?: for (?<what>.+))?$/iu;
 /** "The plumber comes at 2", "photographer arrives 10.30", "Engineer can only come 1-3": a visit goes by the name of who comes. */
-const ARRIVES = /^(?<who>(?:(?!\b(?:i|we|you|they|he|she|it)\b)[\p{L}'-]+ ){0,3}?[\p{L}'-]+?)(?:'s| is| are| can| should| will)?(?: only| probably)? (?:be here|here|coming|comes|come|arrives?|arriving|turns up|due|visits)(?: over| round| here)?$/iu;
+const ARRIVES = /^(?!(?:home|site|school|hospital) visits)(?<who>(?:(?!\b(?:i|we|you|they|he|she|it)\b)[\p{L}'-]+ ){0,3}?[\p{L}'-]+?)(?:'s| is| are| can| should| will)?(?: only| probably)? (?:be here|here|coming|comes|come|arrives?|arriving|turns up|due|visits)(?: over| round| here)?$/iu;
 const TO_PLACE = /^(?<who>.+?) to (?:the )?(?<place>school|nursery|daycare|kindergarten|preschool|swimming|football|ballet|dance|training|practice)\b/i;
 /** "Noah judo" is Noah's judo. */
 const OWN_THING = /^(?<who>\p{L}+) (?<what>ballet|swimming|football|soccer|gymnastics|judo|karate|dance|piano|violin|guitar|homework|nap|bath|bedtime|dentist|doctor|haircut|party|birthday|training|practice)\b/iu;
@@ -86,10 +96,10 @@ const ASIDE = /\s*[,(]?\s*\b(?:which|that|who|whom|because|since|if|when|while|a
 
 /** Words of a sentence. Nobody writes these in a calendar: "Woke up", "Boss wants me", "It's at the repair shop". */
 const TELLING = new Set(wordsOf(
-  "i, i'm, i've, i'll, i'd, he, she, it, it's, they, we, us, me, you, he's, she's, they're, we're, there, there's, this, that, that's, these, those, which, who, what, why, how, when, where",
+  "i, i'm, i've, i'll, i'd, he, she, it, it's, they, we, us, me, you, he's, she's, they're, we're, they've, we've, he'll, she'll, they'll, we'll, swapped, kept, sent, there, there's, this, that, that's, these, those, which, who, what, why, how, when, where",
   "is, are, was, were, am, be, been, being, has, have, had, having, will, would, could, should, can, may, might, must, did, does, isn't, aren't, wasn't, can't, won't, don't, didn't, doesn't, hasn't, haven't, couldn't, wouldn't",
   "said, says, say, told, tells, asked, asks, wants, want, needs, need, called, rang, rung, texted, promised, thinks, think, hope, hopes, know, knows, guess, feel, feels, feeling, seems, looks, sounds, means, went, goes, going, came, comes, gone, got, gets, took, taken, gave, made, makes, left, stayed, started, finished, ended, happened, decided, forgot, forgotten, lost, broke, broken, died, missed, woke, overslept, stuck, changed, moved, cancelled, canceled, closed, booked, trying",
-  "not, never, no, already, yet, still, only, instead, anyway, somehow, probably, maybe, really, very, too, else, ages, otherwise, because, so, but, if, until, till, than",
+  "every, each, not, never, no, already, yet, still, only, instead, anyway, somehow, probably, maybe, really, very, too, else, ages, otherwise, because, so, but, if, until, till, than",
 ));
 /** "Pick it up at 5", "Do the pitch": these are fine where they stand. */
 const OBJECT = /^(\p{L}+) (?:it|them|him|her|this|that)\b/iu;
@@ -130,7 +140,7 @@ function named(said: string, people: People): Named | null {
   const coming = COMING.exec(rest.replace(TRAILING, ""));
   const guest = coming && !kindOf(coming.groups!.who!) ? people.find(coming.groups!.who!) : null;
   const has = HAS.exec(rest), whose = has && !kindOf(has.groups!.who!) ? people.find(has.groups!.who!) : null;
-  if (whose && whose.role !== "you") rest = `${upper(whose.name)}'s ${has!.groups!.what}`;
+  if (whose && whose.role !== "you") rest = `${ownerOf(whose.name)} ${has!.groups!.what}`;
   const does = SOMEBODY_DOES.exec(rest), who = does && people.find(does.groups!.who!);
   if (guest && guest.role !== "you" && guest.role !== "desk") rest = coming!.groups!.what ? `${coming!.groups!.what} with ${guest.name} at home` : `${guest.name}'s visit`;
   else if (does && who && who.role !== "child") {
@@ -145,15 +155,21 @@ function named(said: string, people: People): Named | null {
     if (lift && !new RegExp(`^(?:${FETCH}|going|go)\\b`, "i").test(rest) && people.find(lift.groups!.who!, { child: true })?.role === "child") rest = after("take", rest);
   }
   strip();
+  // "Dinner's at 8", but not "dinner at Mum's"
+  if (/^\S+'s$/.test(rest) && kindOf(rest.slice(0, -2))) rest = rest.slice(0, -2);
   if (doer.role === "you" && !isAction(rest)) rest = TO_FETCH.test(rest) ? after("pick up", rest) : rest;
   rest = rest.replace(IS_DOING, (verb) => `${DOING[verb.trim().toLowerCase()]!} `);
   if (!isAction(rest)) rest = rest.replace(BARE_VERB, (verb) => AS_NOUN[verb.toLowerCase()]!).replace(TRAIN_WITH, "training ");
   const own = OWN_THING.exec(rest);
-  if (own && !kindOf(own.groups!.who!) && people.find(own.groups!.who!)) rest = rest.replace(own.groups!.who!, `${upper(own.groups!.who!)}'s`);
+  if (own && !kindOf(own.groups!.who!) && people.find(own.groups!.who!)) rest = rest.replace(own.groups!.who!, ownerOf(own.groups!.who!));
   rest = withNames(rest.replace(RELATION, "").replace(/\bmy\b/gi, "your").replace(/\bmyself\b/gi, "yourself"), people);
+  rest = withOwner(rest);
   for (const [pattern, as] of WRITTEN) rest = rest.replace(pattern, as);
   return isTitle(rest) ? { title: upper(short(rest)), doer } : null;
 }
+
+/** "Noah's judo", "the kids' swimming" */
+const ownerOf = (who: string) => `${upper(who)}${/^(?:the )?(?:kids|twins|boys|girls|grandkids|parents)$/i.test(who) ? "'" : "'s"}`;
 
 /** "Kids from school" becomes "pick up kids from school", and "Sam" stays Sam. */
 const after = (verb: string, rest: string) => `${verb} ${isNoName(rest.split(/\s/)[0]!) ? rest.charAt(0).toLowerCase() + rest.slice(1) : rest}`;

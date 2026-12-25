@@ -46,12 +46,12 @@ function byTitle(ask: (title: string) => boolean): (title: string) => boolean {
 
 const VERBS = new Set(("pick drop look watch call buy take walk meet finish get collect fetch bring send write visit return clean cook make " +
   "teach open close repair feed wait pack fix water ring see do go help prepare post pay mind babysit book order wash plan read study bake tidy hand " +
-  "print sign give grab run renew file submit practise revise drive move set hang mow build change shop work").split(" "));
+  "print sign give grab run renew file submit practise revise drive move set hang mow build change shop work paint hoover vacuum wrap invoice iron").split(" "));
 const VERB_NEXT = /^(with|from|for|about|and|at|on|in|of|through)$/;
 /** "Pack for the trip" is something you do. "Call with Mum" and "walk with Jo" are things you are at. */
 const NEEDS_NOTHING = /^(wait|look|pack|cook|bake|clean|tidy|shop|study|revise|prepare|practise|work|meet)$/;
 /** A book club books nothing, and a post office posts nothing. */
-const NOT_DOING = /^(work (?!with|from|for|on|at|in)|study (group|session|hall|leave)|book (club|group|fair|launch|signing)|post office|run club|return (flight|train|trip)|watch party|call cent|set design)/i;
+const NOT_DOING = /^(work (?!with|from|for|on|at|in)|study (group|session|hall|leave)|book (club|group|fair|launch|signing)|post office|run club|return (flight|train|trip)|watch party|call cent|set design|paint (job|shop|party|class|night)|invoice (review|run|meeting|check)|iron man)/i;
 
 const BASE: Record<string, string> = { taking: "take", bringing: "bring", dropping: "drop", picking: "pick", collecting: "collect", fetching: "fetch", getting: "get", looking: "look", babysitting: "babysit", minding: "mind", driving: "drive", walking: "walk" };
 /** "Taking baby to nursery" is the same as "take baby to nursery". But a driving lesson drives nobody. */
@@ -103,6 +103,8 @@ const ofWhom = (word: string) => word.replace(/s?['’]s?$/, "");
 /** Lower case at the start, unless the word looks like a name. */
 const soften = (title: string) => {
   const first = title.split(/\s+/)[0]!, low = first.toLowerCase();
+  // The GP and the MOT are written like that everywhere.
+  if (/^[A-Z]{2,3}$/.test(first)) return title;
   return isCommon(low) || isCommon(ofWhom(low)) ? low + title.slice(first.length) : title;
 };
 const withArticle = (title: string) => {

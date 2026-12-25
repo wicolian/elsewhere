@@ -65,7 +65,8 @@ export const { query, mutation, action, internalQuery, internalMutation, interna
 ```
 
 Then an app changes one import per file: `./_generated/server` becomes `./elsewhere`. Its functions now accept a hidden
-optional `world` argument and work in any world. With no `world` they behave exactly as before.
+optional `world` argument and work in any world. With no `world` they behave exactly as before. A function that declares
+an argument of its own called `world` is about worlds: it runs in reality and gets the id like any other value.
 
 ### Inside a wrapped function
 
@@ -77,9 +78,11 @@ optional `world` argument and work in any world. With no `world` they behave exa
   once. World: held. `label` is a sentence a person can read, because the merge screen shows it.
 - `ctx.scheduler.runAfter / runAt / cancel`: Reality: unchanged. World: kept in the world and run on the world's clock by
   `worlds.advance` (wrapped mutations), or held as an effect (actions).
-- `ctx.runQuery / runMutation / runAction` pass the world along when the target is a wrapped function.
-- `ctx.storage` reads, vector search and text search inside a world throw `ElsewhereError` with code `NOT_IN_A_WORLD` and
-  a sentence saying what to do instead.
+- `ctx.runQuery / runMutation / runAction` pass the world along to every function of the app. In a world, a mutation or
+  action of another component throws, because it would act for real. Its queries work and see it as it is now.
+- `ctx.storage`, vector search, text search and `ctx.db.system` inside a world throw `ElsewhereError` with code
+  `NOT_IN_A_WORLD` and a sentence saying what to do instead. The other codes are `WORLD_NOT_FOUND`, `WORLD_CLOSED`,
+  `DREAMS_DO_NOT_MERGE` and `UNKNOWN_TABLE`. `error.data.code` reaches the browser.
 
 ### `worlds` (used inside the app's own functions, so the app decides who may call it)
 
@@ -103,19 +106,24 @@ type World   = { id; name; kind; parent: WorldId | null; state: "open" | "merged
 ```
 
 Merge is one transaction: every row and every held effect, or nothing. Merging a dream throws `DREAMS_DO_NOT_MERGE`.
-A decision merges only into what it was opened from.
+A decision merges only into what it was opened from. `clashes` holds only what `settle` does not answer yet. `ids` maps the
+id each new row and each job had in the world to the one it has now. `worlds.open` called inside a world opens from it.
 
 ### How it works
 
-- Component tables: `worlds { name, kind, parent, forkSeq, clock, state, meta }`, one sequence counter, `history { scope,
-  table, docId, seq, before }`, `overlay { world, table, docId, doc, base }`, `effects`, `jobs`. The component cannot see
-  the app's tables; the client half runs in the app and does the mixing.
+- Component tables: `reality { epoch, open }`, `worlds { name, kind, state, parent, forkSeq, openedAt, clock, meta, epoch,
+  open }`, `history { scope, table, docId, seq, before }`, `overlay { world, table, docId, doc, base }`, and one table for
+  everything held, `held { world, kind, label, payload, run, at, ticket, due, inherited }`. The component cannot see the
+  app's tables; the client half runs in the app and does the mixing.
+- Every scope counts the worlds opened from it. That count is its epoch, and `forkSeq` is the parent's epoch at the fork.
+  History keeps a row once per epoch. So real mutations only read the counter and never conflict with each other over it.
 - `scope` is `"reality"` or a world id, so a world can be opened from a world. A child sees its parent as of the fork,
   and reality as of the parent's fork.
 - Copy on write: a real write saves the old row to `history` only while some world is open. When no world is open, a real
   mutation pays one small read. When the last world closes, history is cleared in batches.
 - A world read merges two sorted streams: the real index (lazy) and the world's changed rows (sorted in memory). `take(10)`
   on a table of 100,000 rows must not read 100,000 rows.
+- A job waiting in a world is also waiting in the worlds opened from it, so a dream runs what its decision scheduled.
 - New rows in a world get real-format ids (insert then delete in the same transaction), so `v.id()` passes. Merge inserts
   them for real and rewrites every reference.
 - One world load per table per function call, then cached.

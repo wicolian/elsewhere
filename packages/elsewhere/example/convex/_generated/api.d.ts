@@ -11,6 +11,7 @@
 import type * as bench from "../bench.js";
 import type * as elsewhere from "../elsewhere.js";
 import type * as lab from "../lab.js";
+import type * as plans from "../plans.js";
 import type * as shop from "../shop.js";
 import type * as worlds from "../worlds.js";
 
@@ -24,6 +25,7 @@ declare const fullApi: ApiFromModules<{
   bench: typeof bench;
   elsewhere: typeof elsewhere;
   lab: typeof lab;
+  plans: typeof plans;
   shop: typeof shop;
   worlds: typeof worlds;
 }>;

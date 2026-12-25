@@ -26,7 +26,7 @@ export function samples() {
   };
 }
 
-async function fill(code: Node) {
+export async function fill(code: Node) {
   const named = source(code.meta);
   if (!named) {
     if (/^tsx?$/.test(code.lang ?? "")) throw new Error(`This sample is not from a file:\n${code.value}`);

@@ -4,6 +4,7 @@ import react from "@vitejs/plugin-react";
 import rehypeSlug from "rehype-slug";
 import remarkGfm from "remark-gfm";
 import { defineConfig } from "vite";
+import { plainText } from "./src/docs/build/plain.ts";
 import { nameOfSample, samples } from "./src/docs/build/samples.ts";
 import { sections } from "./src/docs/build/sections.ts";
 import { twoInks } from "./src/docs/inks.ts";
@@ -27,6 +28,7 @@ export default defineConfig({
       }),
     },
     react({ include: /\.(mdx|tsx?)$/ }),
+    plainText(),
   ],
   server: {
     host: "127.0.0.1",

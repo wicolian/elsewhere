@@ -14,7 +14,8 @@ export const parts: MDXComponents = {
 };
 
 function Anchor({ href = "", ...rest }: ComponentProps<"a">) {
-  return href.startsWith("/") ? <Link href={href} {...rest} /> : <a href={href} {...rest} />;
+  const isPage = href.startsWith("/") && !href.endsWith(".txt");
+  return isPage ? <Link href={href} {...rest} /> : <a href={href} {...rest} />;
 }
 
 /** A heading links to itself, so its address can be copied. */

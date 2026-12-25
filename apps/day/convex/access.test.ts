@@ -4,6 +4,7 @@ import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { GONE } from "./access";
 import schema from "./schema";
+import { drawerOf, limiter } from "./limits";
 import { app, HOUR, ME, MORNING, refusal, STRANGER } from "./test.setup";
 import type { App } from "./test.setup";
 
@@ -210,3 +211,24 @@ const rows = () =>
       counts[table] = (await ctx.db.query(table as "days").collect()).length;
     return counts;
   });
+
+describe("what everybody shares", () => {
+  const from = (ip: string) => a.t.withRequestMetadata({ ip });
+  const start = (as: Pick<App["t"], "mutation">, visitor: string) =>
+    as.mutation(api.days.start, { visitor, sample: "parent" });
+
+  test("one address cannot use up the new days of all the others, whoever it says it is", async () => {
+    const theirs = drawerOf("203.0.113.9");
+    await a.t.run((ctx) => limiter.limit(ctx, "dayPerAddress", { key: theirs, count: 299 }));
+    await start(from("203.0.113.9"), ME);
+    expect(await refusal(start(from("203.0.113.9"), STRANGER))).toMatch(/^That is a lot from one place\./);
+    await start(from("198.51.100.4"), STRANGER);
+  });
+
+  test("a new address on the same line is the same address", () => {
+    const [one, ...same] = ["2001:db8:0:7::1", "2001:db8:0:7:a:b:c:d", "2001:db8:0:7:ffff::2"].map(drawerOf);
+    expect(same).toEqual([one, one]);
+    expect(drawerOf("2001:db8:0:8::1")).not.toBe(one);
+    expect(drawerOf("2001:db8::1")).toBe(drawerOf("2001:db8::2"));
+  });
+});

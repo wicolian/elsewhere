@@ -4,7 +4,7 @@ import { v } from "convex/values";
 import { enter, key, newToken, refuse } from "./access";
 import { internal } from "./_generated/api";
 import { action, internalMutation, mutation, query } from "./_generated/server";
-import { atMost, CODE_LIFE_MS } from "./limits";
+import { atMostForAll, CODE_LIFE_MS } from "./limits";
 import { end, endPhones, phonesOf } from "./phones";
 import { borrow, channels, handBack } from "./photon";
 import type { Line } from "./photon";
@@ -69,13 +69,10 @@ export const begin = internalMutation({
     const { day } = await enter(ctx, id, who, "change");
     if (!channels().includes(channel)) refuse("Texting is not switched on here.");
     if (day.sample) refuse("A sample day cannot be texted. Make a day of your own first.");
-    await atMost(
-      ctx,
-      "pairPerVisitor",
-      day.account ?? day.visitor ?? day._id,
-      "That is a lot of phones for one hour.",
-    );
-    await atMost(ctx, "pairPerDay", undefined, "Every number we have was given out today.");
+    await atMostForAll(ctx, "pair", day.account ?? day.visitor ?? day._id, {
+      visitor: "That is a lot of phones for one hour.",
+      all: "Every number we have was given out today.",
+    });
     // The phone that is linked now stays until the new one has shown its code.
     for (const phone of await phonesOf(ctx, day._id))
       if (phone.state === "asking" || phone.state === "waiting") await end(ctx, phone, null);

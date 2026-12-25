@@ -4,6 +4,7 @@ import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { GONE } from "./access";
 import { GLANCE_MS } from "./limits";
+import { meaningOf } from "./texts";
 import { app, HOUR, ME, MORNING, refusal } from "./test.setup";
 import type { App } from "./test.setup";
 
@@ -183,4 +184,10 @@ test("a day nobody in it can save is never offered as one that works, until some
   const { things, people } = (await a.view(day)).day;
   const sam = people.find(({ name }) => name === "Sam")!.key;
   expect(things.find(({ title }) => title.includes("Leo"))!.doer).toBe(sam);
+});
+
+test("only a number is a number: no one is nobody, and not the first plan", () => {
+  expect(meaningOf("No one")).toEqual({ is: "trouble", text: "No one" });
+  expect(meaningOf("No. 3 please")).toEqual({ is: "number", number: 3 });
+  expect(meaningOf("Keep plan two")).toEqual({ is: "number", number: 2 });
 });

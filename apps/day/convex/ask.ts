@@ -9,10 +9,10 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { env, internalMutation, mutation, query } from "./_generated/server";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import type { Pull } from "./crew";
-import { agentIn, finish, handToRules, openCopy, temperOf } from "./crew";
-import { agentsOf, closeAsk, isOpen, openAsk, stopAsk, toPlan } from "./desk";
+import { agentIn, finish, handToRules } from "./crew";
+import { agentsOf, closeAsk, isOpen, openAsk, openCopy, stopAsk, temperOf, toPlan } from "./desk";
 import { worlds } from "./elsewhere";
-import { AGENTS, ASK_LIFE_MS, atMost, limiter, RULES_MS, SPEND_PER_RUN, THINK_MS } from "./limits";
+import { AGENTS, ASK_LIFE_MS, atMostForAll, limiter, RULES_MS, SPEND_PER_RUN, THINK_MS } from "./limits";
 import { tellClash } from "./clashes";
 import { RECORDINGS } from "./recordings";
 import { load } from "./rows";
@@ -31,13 +31,10 @@ export async function startAsk(ctx: MutationCtx, id: Id<"days">, who: Who): Prom
   const { day } = await enter(ctx, id, who, "change");
   const now = await load(ctx, day);
   if (!problems(now).length) refuse("Nothing is wrong with this day. Say what happened first.");
-  await atMost(
-    ctx,
-    "askPerVisitor",
-    day.account ?? day.visitor ?? day._id,
-    "That is all the plans for this hour.",
-  );
-  await atMost(ctx, "askPerDay", undefined, "That is all the plans we can make today.");
+  await atMostForAll(ctx, "ask", day.account ?? day.visitor ?? day._id, {
+    visitor: "That is all the plans for this hour.",
+    all: "That is all the plans we can make today.",
+  });
   const before = await openAsk(ctx, day._id);
   if (before) await stopAsk(ctx, before);
 
@@ -76,7 +73,12 @@ export async function startAsk(ctx: MutationCtx, id: Id<"days">, who: Who): Prom
     if (!model) await ctx.scheduler.runAfter(index * 40, internal.crew.step, { agent, lease });
   }
   if (model) await ctx.scheduler.runAfter(0, internal.think.work, { ask });
-  await ctx.scheduler.runAfter((model ? THINK_MS : 0) + RULES_MS, internal.ask.hurry, { ask, last: !model });
+  await ctx.scheduler.runAfter((model ? THINK_MS : 0) + RULES_MS, internal.ask.hurry, {
+    ask,
+    since: null,
+    last: !model,
+  });
+  await ctx.scheduler.runAfter(0, internal.sweep.oldAsks, { day: day._id });
   await ctx.scheduler.runAfter(ASK_LIFE_MS, internal.ask.expire, { ask });
   return ask;
 }
@@ -201,15 +203,22 @@ export async function keepPlan(
   };
 }
 
-/** Whoever is still thinking has had its time. The rules finish the job. */
+/**
+ * Whoever is still thinking has had its time. The rules finish the job. Looks again until the ask is ready, so a step that
+ * was lost on the way never leaves somebody waiting. `since` is when this ask was ready before, if it was: a timer from
+ * before the day changed must not cut off the work that came after.
+ */
 // elsewhere-ignore: the desk is about plans, so none of it is ever inside one
 export const hurry = internalMutation({
-  args: { ask: v.id("asks"), last: v.boolean() },
-  handler: async (ctx, { ask, last }) => {
-    if ((await ctx.db.get("asks", ask))?.state !== "working") return;
-    const slow: Doc<"agents">[] = (await agentsOf(ctx, ask)).filter(({ state }) => state === "working");
+  args: { ask: v.id("asks"), since: v.union(v.number(), v.null()), last: v.boolean() },
+  handler: async (ctx, { ask: id, since, last }) => {
+    const ask = await ctx.db.get("asks", id);
+    if (ask?.state !== "working" || ask.readyAt !== since) return;
+    const slow: Doc<"agents">[] = (await agentsOf(ctx, id)).filter(({ state }) => state === "working");
     for (const agent of slow) await (last ? finish : handToRules)(ctx, agent);
-    if (!last) await ctx.scheduler.runAfter(RULES_MS, internal.ask.hurry, { ask, last: true });
+    // They are all done, and comparing them was too much for one step.
+    if (!slow.length) await ctx.scheduler.runAfter(0, internal.crew.ready, { ask: id, isPlain: true });
+    await ctx.scheduler.runAfter(RULES_MS, internal.ask.hurry, { ask: id, since, last: true });
   },
 });
 

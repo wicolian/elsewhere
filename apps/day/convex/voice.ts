@@ -4,7 +4,7 @@ import { v } from "convex/values";
 import { checkVisitor, refuse } from "./access";
 import { internal } from "./_generated/api";
 import { action, env, internalMutation, query } from "./_generated/server";
-import { atMost, SPEECH_SECONDS } from "./limits";
+import { atMostForAll, SPEECH_SECONDS } from "./limits";
 import { report, watched } from "./report";
 
 const TOKENS = "https://token.assemblyai.com/v1/token";
@@ -41,19 +41,10 @@ export const token = action({
 export const count = internalMutation({
   args: { visitor: v.string() },
   handler: async (ctx, { visitor }) => {
-    await atMost(
-      ctx,
-      "voicePerVisitor",
-      visitor,
-      "That is a lot of speaking for one hour.",
-      "Type your day instead.",
-    );
-    await atMost(
-      ctx,
-      "voicePerDay",
-      undefined,
-      "Too many people are speaking today.",
-      "Type your day instead.",
-    );
+    await atMostForAll(ctx, "voice", visitor, {
+      visitor: "That is a lot of speaking for one hour.",
+      all: "Too many people are speaking today.",
+      instead: "Type your day instead.",
+    });
   },
 });

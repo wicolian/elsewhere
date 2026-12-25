@@ -41,9 +41,16 @@ export type Arrival = Partial<Built> & { brought?: Brought };
 
 type Wanted = { broke: string | null; see: string | null; sample: Sample };
 
-function InBrowser({ broke, see, sample }: Wanted) {
-  return <DayPage app={useLocalDay({ sample, broke, solved: see !== null })} />;
+type AloneProps = Wanted & { other?(sample: string): void };
+
+function InBrowser({ broke, see, sample, other }: AloneProps) {
+  return <DayPage app={useLocalDay({ sample, broke, solved: see !== null })} {...(other ? { other } : {})} />;
 }
+
+/** A sample that takes longer than this to come is not waited for. */
+const PATIENCE_MS = 8_000;
+const ALONE =
+  "Our server has no day for you right now, so your browser plays this one alone. It is gone when you leave.";
 
 function OnServer({ id, share, ...first }: Wanted & { id: string | undefined; share: string | null }) {
   const [, go] = useLocation();
@@ -54,22 +61,36 @@ function OnServer({ id, share, ...first }: Wanted & { id: string | undefined; sh
   const solve = useMutation(api.ask.start);
   const arrival = useRef<Wanted | null>(first);
 
+  /** The server has no day for us, so the browser plays this sample on its own. */
+  const [alone, setAlone] = useState<Wanted | null>(null);
   const making = useRef(false);
   useEffect(() => {
-    if (id || making.current) return;
+    if (id || alone || making.current) return;
     making.current = true;
     const { broke = null, see = null } = arrival.current ?? {};
     arrival.current = null;
     const who = { visitor: visitor() };
+    let isLate = false;
+    const giveUp = () => {
+      isLate = true;
+      making.current = false;
+      setAlone({ broke, see, sample });
+      setProblem(ALONE);
+    };
+    const patience = setTimeout(giveUp, PATIENCE_MS);
     (async () => {
       const day = await start({ ...who, sample: sample.key });
+      if (isLate) return;
+      clearTimeout(patience);
       if (broke) await shock({ day, shock: broke, ...who });
       if (broke && see) await solve({ day, ...who });
+      making.current = false;
       go(`/day/${day}${broke && see ? `?see=${see}` : ""}`, { replace: true });
-    })()
-      .catch((error: unknown) => setProblem(sentence(error)))
-      .finally(() => (making.current = false));
-  }, [id, sample, start, shock, solve, go]);
+    })().catch(() => {
+      clearTimeout(patience);
+      if (!isLate) giveUp();
+    });
+  }, [id, alone, sample, start, shock, solve, go]);
 
   // The words and the town are there at once. The day behind them follows a moment later.
   const built = useHistoryState<Arrival | null>();
@@ -92,11 +113,12 @@ function OnServer({ id, share, ...first }: Wanted & { id: string | undefined; sh
   });
   const other = (key: string) => {
     setSample(SAMPLES.find((one) => one.key === key)!);
+    setAlone(null);
     go("/demo");
   };
   return (
     <>
-      <DayPage app={app} other={other} />
+      {alone ? <InBrowser {...alone} other={other} /> : <DayPage app={app} other={other} />}
       <Notice says={problem} close={() => setProblem(null)} />
     </>
   );

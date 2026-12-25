@@ -9,7 +9,7 @@ export type Meaning =
 
 const NUMBERS = ["one", "two", "three", "four", "five", "six", "seven", "eight"];
 const PICK = new RegExp(
-  `^(?:keep |number |plan |day |no )*(\\d{1,3}|${NUMBERS.join("|")})(?: please| thanks)*$`,
+  `^(?:keep |number |plan |day |no (?=\\d))*(\\d{1,3}|${NUMBERS.join("|")})(?: please| thanks)*$`,
 );
 const SAYS: [RegExp, Exclude<Meaning["is"], "code" | "number" | "trouble">][] = [
   [/^(stop|unlink|unsubscribe|quit|stop texting me)$/, "stop"],

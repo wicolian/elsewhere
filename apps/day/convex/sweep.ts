@@ -5,7 +5,7 @@ import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { internalMutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
-import { openAsk, stopAsk } from "./desk";
+import { agentsOf, isOpen, openAsk, stopAsk } from "./desk";
 import { DAY_LIFE_MS } from "./limits";
 import { endPhones } from "./phones";
 import { cutOff } from "./services";
@@ -51,6 +51,24 @@ export async function drop(ctx: MutationCtx, day: Id<"days">) {
   if (await ctx.db.get("days", day)) await ctx.db.delete("days", day);
   await ctx.scheduler.runAfter(0, internal.sweep.wipe, { day });
 }
+
+/** Only the plans asked for last are still looked at. A day in an account has no end, so the ones before go here. */
+// elsewhere-ignore: the desk is about plans, so none of it is ever inside one
+export const oldAsks = internalMutation({
+  args: { day: v.id("days") },
+  handler: async (ctx, { day }) => {
+    const [, ...old] = await ctx.db
+      .query("asks")
+      .withIndex("by_day", (q) => q.eq("day", day))
+      .order("desc")
+      .collect();
+    for (const ask of old) {
+      if (isOpen(ask)) continue;
+      for (const { _id } of await agentsOf(ctx, ask._id)) await ctx.db.delete("agents", _id);
+      await ctx.db.delete("asks", ask._id);
+    }
+  },
+});
 
 /** An account is closed. Whatever it makes after that moment is a new start, and stays. */
 // elsewhere-ignore: what is deleted here must not live on in the memory of somebody's plan

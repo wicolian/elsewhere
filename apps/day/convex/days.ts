@@ -9,7 +9,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import { query } from "./elsewhere";
-import { atMost } from "./limits";
+import { atMostForAll } from "./limits";
 import { load, rowsOf, save } from "./rows";
 import { NAME_CHARS } from "./sizes";
 import { contactsIn } from "./desk";
@@ -61,8 +61,10 @@ export const start = mutation({
       args.sample === undefined
         ? null
         : (SAMPLES.find((one) => one.key === args.sample) ?? refuse("There is no such sample day."));
-    await atMost(ctx, "dayPerVisitor", args.visitor, "That is a lot of new days.");
-    await atMost(ctx, "dayPerDay", undefined, "That is all the new days we can start today.");
+    await atMostForAll(ctx, "day", args.visitor, {
+      visitor: "That is a lot of new days.",
+      all: "That is all the new days we can start today.",
+    });
     const now = Date.now();
     // A sample is always at the same minute of the morning when you arrive.
     const midnight = sample

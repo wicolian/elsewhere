@@ -259,7 +259,7 @@ export const due = query({
     const { changes, waiting, byHand, rows } = await compare(ctx, row);
     return {
       connected: linkOf(service, "calendar") !== null,
-      writing: isWriting(service),
+      writing: service !== null && service.writing !== null,
       changes: changes.map(({ thing, says }) => ({ thing, says })),
       waiting,
       byHand,
@@ -269,7 +269,6 @@ export const due = query({
 });
 
 type Pending = Says & { row: Doc<"events">; want: Slot };
-const isWriting = (service: Doc<"services"> | null) => (service?.writing?.until ?? 0) > Date.now();
 const isTouched = ({ was, now }: Doc<"events">) => !isSame(was, now);
 
 /** The day next to the calendar, as far as we know it. */
@@ -483,7 +482,7 @@ export const lock = internalMutation({
     const { day } = await enter(ctx, id, {}, "change");
     const { account, service, link } = await connected(ctx);
     if (day.account !== account) refuse("There is no calendar behind this day.");
-    if (isWriting(service)) return null;
+    if (service.writing && service.writing.until > Date.now()) return null;
     await countCall(ctx, account);
     const { changes, toCheck, rows } = await compare(ctx, day);
     const asJob = (row: Doc<"events">, want: Slot, title: string, isOurs: boolean): Job => ({
@@ -505,8 +504,11 @@ export const lock = internalMutation({
           ...toCheck.map(({ row, want }) => asJob(row, want, titleOf(row), false)),
         ];
     const lease = newToken();
-    if (jobs.length)
+    if (jobs.length) {
       await ctx.db.patch("services", service._id, { writing: { lease, until: Date.now() + WRITE_MS } });
+      // Whoever writes gives it back. This is for when they never come to that.
+      await ctx.scheduler.runAfter(WRITE_MS, internal.calendar.unlock, { service: service._id, lease });
+    }
     return { service: service._id, lease, link, jobs };
   },
 });

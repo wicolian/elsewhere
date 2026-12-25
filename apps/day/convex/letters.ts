@@ -87,13 +87,7 @@ export const send = internalMutation({
     if (letter?.state === "unneeded") return void (await ctx.db.delete("letters", letter._id));
     const day = letter && (await ctx.db.get("days", letter.day));
     if (!day || (letter.state !== "held" && letter.state !== "sending")) return;
-    // An open question about the same thing is not a question any more.
-    for (const older of await ctx.db
-      .query("letters")
-      .withIndex("by_day", (q) => q.eq("day", day._id).eq("to", letter.to))
-      .collect())
-      if (older.state === "sent" && older.about.some((thing) => letter.about.includes(thing)))
-        await ctx.db.patch("letters", older._id, { state: "replaced" });
+    await replace(ctx, letter);
     await ctx.db.insert("replies", { day: day._id, letter: letter._id, token: newToken() });
     await ctx.db.patch("letters", letter._id, { state: "sent", at: ctx.now() });
     // Only the letters of a plan you kept. What you change by hand, you tell people yourself.
@@ -101,6 +95,30 @@ export const send = internalMutation({
     if (day.sample) await ctx.scheduler.runAfter(0, internal.replies.play, { letter: letter._id });
   },
 });
+
+/** So many links that were replaced still say so when somebody opens them. Older ones are old links. */
+const REPLACED_KEPT = 3;
+
+/** An open question about the same thing is not a question any more. */
+async function replace(ctx: Ctx, letter: Doc<"letters">) {
+  const before = await ctx.db
+    .query("letters")
+    .withIndex("by_day", (q) => q.eq("day", letter.day).eq("to", letter.to))
+    .collect();
+  const over = before.filter(
+    ({ state, about }) => state === "sent" && about.some((thing) => letter.about.includes(thing)),
+  );
+  for (const { _id } of over) await ctx.db.patch("letters", _id, { state: "replaced" });
+  const old = before.filter((one) => one.state === "replaced" || over.includes(one)).slice(0, -REPLACED_KEPT);
+  for (const { _id } of old) {
+    const reply = await ctx.db
+      .query("replies")
+      .withIndex("by_letter", (q) => q.eq("letter", _id))
+      .unique();
+    if (reply) await ctx.db.delete("replies", reply._id);
+    await ctx.db.delete("letters", _id);
+  }
+}
 
 /** Whether the messages of a plan you keep leave by themselves, through your own mail, to everybody whose address you keep. */
 // elsewhere-ignore: who sends the messages gets decided in reality, for every plan too

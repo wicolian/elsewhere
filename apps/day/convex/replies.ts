@@ -85,6 +85,8 @@ export const answer = mutation({
     if (note && note.length > NOTE_CHARS) refuse(`Keep the note under ${NOTE_CHARS} letters.`);
     if (letter.state === args.answer) return null;
     if (letter.state === "replaced") refuse("This has changed since. There is a newer message for you.");
+    if (args.answer === "no" && !letter.asks)
+      refuse("You don't have to do anything. This is only so you know.");
     // Something may come up after a yes. After a no, the other person has long looked for another way.
     const isOff = letter.state === "yes" && letter.asks && args.answer === "no";
     if (letter.state !== "sent" && !isOff) refuse("You have answered this already.");

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { problems } from "day-rules";
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
+import { tellPlans } from "./desk";
 import { app, ME, MORNING, refusal } from "./test.setup";
 import type { App } from "./test.setup";
 
@@ -179,6 +180,60 @@ describe("the real day moves on while plans are open", () => {
     }
     expect(agents.some(({ problems }) => !problems.length)).toBe(true);
   });
+});
+
+describe("nobody is left waiting", () => {
+  const seen = (ask: Id<"asks">) => a.t.query(api.ask.view, { ask, visitor: ME });
+
+  test("a timer from before the day changed does not cut off the plans made after it", async () => {
+    const day = await a.brokenDay();
+    const ask = await a.t.mutation(api.ask.start, { day, visitor: ME });
+    await a.pass(14_900, 100);
+    expect((await seen(ask)).state).toBe("ready");
+    // Nobody can help any more. All plans are mended in a few steps, and the old timer is about to go off.
+    await a.t.run(async (ctx) => {
+      for (const who of ["jo", "dad"])
+        await ctx.db.insert("blocks", { day, key: who, who, from: 0, until: 1440, where: null, why: "Ill" });
+    });
+    await a.t.run((ctx) => tellPlans(ctx, day));
+    await a.pass(50, 50);
+    expect((await seen(ask)).state).toBe("working");
+    await a.pass(10_000, 100);
+    const { state, agents } = await seen(ask);
+    expect(state).toBe("ready");
+    expect(agents.map(({ problems }) => problems)).toEqual(Array(8).fill([]));
+  });
+
+  test("when the last step was lost, the plans come all the same", async () => {
+    const { agents } = await a.plans(await a.brokenDay());
+    const ask = await a.t.run(async (ctx) => {
+      const { _id, readyAt } = (await ctx.db.query("asks").first())!;
+      await ctx.db.patch("asks", _id, { state: "working" });
+      return { ask: _id, since: readyAt };
+    });
+    await a.t.mutation(internal.ask.hurry, { ...ask, last: true });
+    await a.pass(500);
+    const after = await seen(ask.ask);
+    expect(after.state).toBe("ready");
+    expect(after.agents.map(({ rank }) => rank).sort()).toEqual(agents.map(({ rank }) => rank).sort());
+  });
+});
+
+test("what a day leaves behind does not grow with every ask and every change", async () => {
+  const day = await clashing();
+  for (let i = 0; i < 3; i++) await a.plans(day);
+  for (let i = 0; i < 8; i++) {
+    const start = 700 + 20 * i;
+    await a.t.mutation(api.levers.move, { day, visitor: ME, thing: "meet-the-plumber", start });
+    await a.pass(1_000);
+  }
+  const count = await a.t.run(async (ctx) => ({
+    asks: (await ctx.db.query("asks").collect()).length,
+    agents: (await ctx.db.query("agents").collect()).length,
+    letters: (await ctx.db.query("letters").collect()).length,
+    replies: (await ctx.db.query("replies").collect()).length,
+  }));
+  expect(count).toEqual({ asks: 1, agents: 8, letters: 4, replies: 4 });
 });
 
 describe("letters and answers", () => {

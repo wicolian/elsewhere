@@ -1,6 +1,6 @@
 // The eight at work. Each has a copy of the day and a lease on its job. This file is about the job. What a lever does to
 // the copy is in `levers.ts`, and `ask.ts` is what a person sees of it all.
-import { plan, problems, promise, TEMPERS } from "day-rules";
+import { plan, problems } from "day-rules";
 import type { Day } from "day-rules";
 import { v } from "convex/values";
 import type { Infer } from "convex/values";
@@ -9,13 +9,13 @@ import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, internalQuery as rawQuery } from "./_generated/server";
 import { tellDay, tellOthers } from "./brief";
+import { bestFirst, partTwins } from "./compare";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
-import { agentsOf, contactsIn, isOpen, saidNoToday, toPlan } from "./desk";
+import { agentsOf, contactsIn, isOpen, saidNoToday, temperOf, toPlan } from "./desk";
 import { internalQuery, worlds } from "./elsewhere";
 import { ASK_LIFE_MS, atMost, LEVERS_PER_STEP, limiter, RULES_MS, SPEND_PER_RUN, STEP_MS } from "./limits";
 import { wake } from "./phones";
 import { load } from "./rows";
-import { shapeOf } from "./same";
 import { outcome, pulled } from "./schema";
 
 const lease = { agent: v.id("agents"), lease: v.string() };
@@ -23,8 +23,6 @@ type Lease = { agent: Id<"agents">; lease: string };
 export type Pull = Infer<typeof pulled>;
 /** How often the rules may start again when a plan of theirs is refused halfway. */
 const PLANS = 3;
-
-export const temperOf = (agent: Pick<Doc<"agents">, "index">) => TEMPERS[agent.index]!;
 
 /** The agent, while somebody still waits for it and nobody else has taken over its job. */
 export async function atWork(ctx: Pick<QueryCtx, "db">, given: Lease): Promise<Doc<"agents"> | null> {
@@ -38,9 +36,6 @@ export const dayIn = internalQuery({
   args: { day: v.id("days") },
   handler: async (ctx, { day }): Promise<Day> => load(ctx, (await ctx.db.get("days", day))!),
 });
-
-export const openCopy = (ctx: MutationCtx, day: Id<"days">, index: number) =>
-  worlds.open(ctx, { name: TEMPERS[index]!.name, meta: { day }, ttl: 2 * ASK_LIFE_MS });
 
 /** What not to hand to somebody. Null is everything. */
 type No = { who: string; titles: string[] | null };
@@ -252,109 +247,35 @@ export const catchUp = internalMutation({
     });
     if (ask.state === "working") return;
     await ctx.db.patch("asks", ask._id, { state: "working" });
-    await ctx.scheduler.runAfter(RULES_MS, internal.ask.hurry, { ask: ask._id, last: true });
+    await ctx.scheduler.runAfter(RULES_MS, internal.ask.hurry, {
+      ask: ask._id,
+      since: ask.readyAt,
+      last: true,
+    });
   },
 });
 
 /**
  * Nobody is at work any more, so compare. A step of its own, because it reads all eight agents: inside `finish` every
- * lever of a neighbour would make it start again.
+ * lever of a neighbour would make it start again. When it is plain, the rules are left out of it: they need a while, and a
+ * step that takes too long is stopped and not tried again.
  */
 // elsewhere-ignore: the desk is about plans, so none of it is ever inside one
 export const ready = internalMutation({
-  args: { ask: v.id("asks") },
-  handler: async (ctx, args) => {
-    const ask = await ctx.db.get("asks", args.ask);
+  args: { ask: v.id("asks"), isPlain: v.optional(v.boolean()) },
+  handler: async (ctx, { ask: id, isPlain = false }) => {
+    const ask = await ctx.db.get("asks", id);
     if (ask?.state !== "working") return;
-    const agents = await agentsOf(ctx, ask._id);
+    const agents = await agentsOf(ctx, id);
     if (agents.some(({ state }) => state === "working")) return;
 
-    const taken = new Set<string>();
-    const twins = agents.filter(
-      ({ outcome }) => outcome && (taken.has(outcome.shape) || !taken.add(outcome.shape)),
-    );
+    const row = (await ctx.db.get("days", ask.day))!;
     // One `Day` for all of them: the rules make their eight plans once for each day they are handed.
-    const row = (await ctx.db.get("days", ask.day))!,
-      real = await toPlan(ctx, row, await load(ctx, row));
-    let different = false,
-      thinking = false;
-    for (const twin of twins) {
-      if (
-        twin.again === 0 &&
-        twin.mode === "ai" &&
-        (await limiter.limit(ctx, "modelSpend", { count: SPEND_PER_RUN })).ok
-      ) {
-        await startOver(ctx, twin, { mode: "ai", todo: null });
-        different = thinking = true;
-      } else if (twin.again < 2) different = (await differ(ctx, twin, real, taken)) || different;
-    }
-    if (thinking) await ctx.scheduler.runAfter(0, internal.think.work, args);
-    if (different) return;
-
-    const done = agents.filter(({ state, outcome }) => state === "done" && outcome);
-    const inCopies = await Promise.all(
-      done.map(({ world }) => ctx.runQuery(internal.crew.dayIn, { world, day: ask.day }) as Promise<Day>),
-    );
-    const keepsWord = new Map(
-      done.map((agent, i) => [agent, promise(temperOf(agent).key, real, inCopies[i]!) === null]),
-    );
-    const left = ({ outcome }: Doc<"agents">) => outcome!.problems.length;
-    const order = done.sort(
-      (a, b) =>
-        left(a) - left(b) ||
-        +b.outcome!.measure.keptBig - +a.outcome!.measure.keptBig ||
-        +keepsWord.get(b)! - +keepsWord.get(a)! ||
-        worth(b) - worth(a) ||
-        a.index - b.index,
-    );
-    for (const [place, { _id }] of order.entries()) await ctx.db.patch("agents", _id, { rank: place + 1 });
-    await ctx.db.patch("asks", ask._id, { state: "ready", readyAt: Date.now() });
-    await wake(ctx, ask.day, ask._id);
+    const real = isPlain ? null : await toPlan(ctx, row, await load(ctx, row));
+    if (real && (await partTwins(ctx, ask, agents, real))) return;
+    const best = await bestFirst(ctx, agents, real);
+    for (const [place, { _id }] of best.entries()) await ctx.db.patch("agents", _id, { rank: place + 1 });
+    await ctx.db.patch("asks", id, { state: "ready", readyAt: Date.now() });
+    await wake(ctx, ask.day, id);
   },
 });
-
-/** How good a day is to whoever lives it, whatever the temper of the agent that made it. */
-function worth({ outcome }: Doc<"agents">): number {
-  const { kept, moved, dropped, later, asks, slack } = outcome!.measure;
-  return 3 * kept - moved - 4 * dropped - 2 * later - 1.5 * asks.length + Math.min(slack, 30) / 15;
-}
-
-/**
- * Somebody has this very day already. When the rules know another one that suits this temper, it becomes that one. When
- * they don't, the two agree: a day with few ways out gets fewer than eight plans, and not one that is only different.
- */
-async function differ(
-  ctx: MutationCtx,
-  twin: Doc<"agents">,
-  real: Day,
-  taken: Set<string>,
-): Promise<boolean> {
-  const { pulls, day } = plan(real, temperOf(twin).key);
-  const shape = shapeOf(day);
-  if (taken.has(shape) || !pulls.length) return false;
-  taken.add(shape);
-  const lease = await startOver(ctx, twin, { mode: "rules", todo: pulls as Pull[] });
-  await ctx.scheduler.runAfter(0, internal.crew.step, { agent: twin._id, lease });
-  return true;
-}
-
-/** A new copy and a new lease for an agent whose plan was no use. */
-async function startOver(
-  ctx: MutationCtx,
-  agent: Doc<"agents">,
-  how: Pick<Doc<"agents">, "mode" | "todo">,
-): Promise<string> {
-  await worlds.discard(ctx, agent.world);
-  const lease = newToken();
-  await ctx.db.patch("agents", agent._id, {
-    ...how,
-    lease,
-    world: await openCopy(ctx, agent.day, agent.index),
-    state: "working",
-    again: agent.again + 1,
-    outcome: null,
-    fixedByRules: agent.fixedByRules || (agent.mode !== "rules" && how.mode === "rules"),
-    doing: "Another plan is the same, so making a different one",
-  });
-  return lease;
-}

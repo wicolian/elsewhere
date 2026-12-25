@@ -46,18 +46,29 @@ export const PRICE_PER_TOKEN = { input: 3, output: 15 };
 export const SPEND_PER_RUN = 0.15 * DOLLAR;
 export const SPEND_PER_DAY = 20 * DOLLAR;
 
+/** What all visitors share in a day. */
+const FOR_ALL = { day: 1_500, ask: 1_500, read: 2_000, voice: 300, pair: 150 };
+/** One address gets a fifth of it at most, so nobody can close the place for everybody else. An office is one address too. */
+const forAll = (rate: number) => ({ kind: "fixed window" as const, rate, period: DAY });
+const forOne = (rate: number) => forAll(rate / 5);
+
 const LIMITS = {
   dayPerVisitor: { kind: "fixed window", rate: 60, period: HOUR },
-  dayPerDay: { kind: "fixed window", rate: 1_500, period: DAY },
+  dayPerAddress: forOne(FOR_ALL.day),
+  dayPerDay: forAll(FOR_ALL.day),
   askPerVisitor: { kind: "fixed window", rate: 60, period: HOUR },
-  askPerDay: { kind: "fixed window", rate: 1_500, period: DAY },
+  askPerAddress: forOne(FOR_ALL.ask),
+  askPerDay: forAll(FOR_ALL.ask),
   readPerVisitor: { kind: "fixed window", rate: 60, period: HOUR },
-  readPerDay: { kind: "fixed window", rate: 2_000, period: DAY },
+  readPerAddress: forOne(FOR_ALL.read),
+  readPerDay: forAll(FOR_ALL.read),
   changePerDay: { kind: "token bucket", rate: 60, period: MINUTE, capacity: 30 },
   voicePerVisitor: { kind: "fixed window", rate: 10, period: HOUR },
-  voicePerDay: { kind: "fixed window", rate: 300, period: DAY },
+  voicePerAddress: forOne(FOR_ALL.voice),
+  voicePerDay: forAll(FOR_ALL.voice),
   pairPerVisitor: { kind: "fixed window", rate: 6, period: HOUR },
-  pairPerDay: { kind: "fixed window", rate: 150, period: DAY },
+  pairPerAddress: forOne(FOR_ALL.pair),
+  pairPerDay: forAll(FOR_ALL.pair),
   textPerPhone: { kind: "fixed window", rate: 40, period: HOUR },
   strangerPerPhone: { kind: "fixed window", rate: 5, period: HOUR },
   hushPerPhone: { kind: "fixed window", rate: 1, period: HOUR },
@@ -80,6 +91,36 @@ export async function atMost(
 ) {
   const { ok, retryAfter } = await limiter.limit(ctx, name, key === undefined ? {} : { key });
   if (!ok) refuse(`${why} ${instead ?? `Try again ${after(retryAfter)}.`}`);
+}
+
+/**
+ * One more of something everybody shares. A visitor is whoever the browser says it is, so that count is only for honest
+ * ones in a hurry. The address comes from Convex.
+ */
+export async function atMostForAll(
+  ctx: MutationCtx,
+  what: keyof typeof FOR_ALL,
+  visitor: string,
+  why: { visitor: string; all: string; instead?: string },
+) {
+  await atMost(ctx, `${what}PerVisitor`, visitor, why.visitor, why.instead);
+  const { ip } = await ctx.meta.getRequestMetadata();
+  if (ip) await atMost(ctx, `${what}PerAddress`, drawerOf(ip), "That is a lot from one place.", why.instead);
+  await atMost(ctx, `${what}PerDay`, undefined, why.all, why.instead);
+}
+
+const DRAWERS = 4_096;
+/**
+ * We never write an address down, only which of the drawers it falls into. A million addresses share each of them. Whoever
+ * has one IPv6 address has all that begin with the same four groups, so the rest of it does not count.
+ */
+export function drawerOf(ip: string): string {
+  const [front = "", back] = ip.split("::").map((part) => part.split(":").filter(Boolean).join(":"));
+  const isShort = back !== undefined && front.split(":").length < 4;
+  const line = ip.includes(".") ? ip : isShort ? `${front}:0` : front.split(":").slice(0, 4).join(":");
+  let drawer = 0;
+  for (const letter of line) drawer = (drawer * 31 + letter.charCodeAt(0)) % DRAWERS;
+  return String(drawer);
 }
 
 function after(ms: number): string {

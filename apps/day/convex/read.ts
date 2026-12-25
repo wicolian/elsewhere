@@ -10,7 +10,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { env, internalMutation, internalQuery, mutation, query } from "./_generated/server";
 import { tellDay } from "./brief";
 import { openAsk, stopAsk } from "./desk";
-import { atMost, limiter, READ_MS, SPEND_PER_READING } from "./limits";
+import { atMostForAll, limiter, READ_MS, SPEND_PER_READING } from "./limits";
 import { wake } from "./phones";
 import { byRules, hear, takeIn, together } from "./reading";
 import type { Found } from "./reading";
@@ -41,13 +41,10 @@ export async function listen(
   const text = given.trim();
   if (!text) refuse("Say something first.");
   if (text.length > TEXT_CHARS) refuse(`Keep it under ${TEXT_CHARS} letters.`);
-  await atMost(
-    ctx,
-    "readPerVisitor",
-    day.account ?? day.visitor ?? day._id,
-    "That is a lot to read for one hour.",
-  );
-  await atMost(ctx, "readPerDay", undefined, "We have read all we can today.");
+  await atMostForAll(ctx, "read", day.account ?? day.visitor ?? day._id, {
+    visitor: "That is a lot to read for one hour.",
+    all: "We have read all we can today.",
+  });
   // Plans for the day as it was a minute ago are of no use to anybody.
   const ask = await openAsk(ctx, day._id);
   if (ask) await stopAsk(ctx, ask);

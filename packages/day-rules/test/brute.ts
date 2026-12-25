@@ -20,7 +20,10 @@ function outcomes(day: Day, thing: Thing, step: number): Thing[][] {
           try {
             const after = ACTS[name].act(from, args as never);
             const id = JSON.stringify(rows(after));
-            if (!found.has(id)) { found.set(id, after); next.push(after); }
+            if (!found.has(id)) {
+              found.set(id, after);
+              next.push(after);
+            }
           } catch (error) {
             if (!(error instanceof LeverError)) throw error;
           }
@@ -36,7 +39,9 @@ function* everyPull(day: Day, row: Thing, step: number): Generator<[LeverName, R
   const thing = row.key;
   // "Later" is left out: for the rest of the day it is the same as "drop".
   for (const name of ["drop", "restore", "goOnline", "atHome"] as const) yield [name, { thing }];
-  const adults = day.people.filter((p) => (p.role === "adult" && !p.saidNo) || p.role === "you").map((p) => p.key);
+  const adults = day.people
+    .filter((p) => (p.role === "adult" && !p.saidNo) || p.role === "you")
+    .map((p) => p.key);
   for (const to of adults) yield ["hand", { thing, to }];
   for (let at = Math.max(day.minute, 7 * 60); at < 900; at += step) {
     yield ["move", { thing, start: at }];
@@ -48,7 +53,9 @@ function* everyPull(day: Day, row: Thing, step: number): Generator<[LeverName, R
 
 /** A day without problems, or null. Tries every mix of outcomes, and stops a mix as soon as what it has already clashes. */
 export function anyDayThatWorks(day: Day, step: number): Day | null {
-  const choices = day.things.map((t) => outcomes(day, t, step).filter((rows) => !troubles({ ...day, things: rows }).length));
+  const choices = day.things.map((t) =>
+    outcomes(day, t, step).filter((rows) => !troubles({ ...day, things: rows }).length),
+  );
   choices.sort((a, b) => a.length - b.length);
   const from = (i: number, things: Thing[]): Day | null => {
     if (i === choices.length) return { ...day, things };

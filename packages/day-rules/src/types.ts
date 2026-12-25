@@ -2,8 +2,26 @@
 export type Minute = number;
 
 export const PLACE_KINDS = [
-  "home", "work", "school", "clinic", "food", "cafe", "shop", "gym", "pool", "park", "party",
-  "airport", "station", "online", "salon", "garage", "stage", "hotel", "worship", "other",
+  "home",
+  "work",
+  "school",
+  "clinic",
+  "food",
+  "cafe",
+  "shop",
+  "gym",
+  "pool",
+  "park",
+  "party",
+  "airport",
+  "station",
+  "online",
+  "salon",
+  "garage",
+  "stage",
+  "hotel",
+  "worship",
+  "other",
 ] as const;
 export type PlaceKind = (typeof PLACE_KINDS)[number];
 
@@ -52,7 +70,14 @@ export type Thing = {
 };
 
 /** where null: can do nothing. where set: has to be at that place, and can still do things there or online. */
-export type Block = { key: string; who: string; from: Minute; until: Minute; where: string | null; why: string };
+export type Block = {
+  key: string;
+  who: string;
+  from: Minute;
+  until: Minute;
+  where: string | null;
+  why: string;
+};
 
 export type Day = {
   minute: Minute;

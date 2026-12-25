@@ -17,7 +17,9 @@ export const ASKS: ReadonlySet<News["kind"]> = new Set(["take", "move", "later",
 /** Who has to hear what when `before` becomes `after`. You and children never get news. */
 export function news(before: Day, after: Day): News[] {
   const found: News[] = [];
-  const hears = new Set(after.people.filter((p) => p.role === "adult" || p.role === "desk").map((p) => p.key));
+  const hears = new Set(
+    after.people.filter((p) => p.role === "adult" || p.role === "desk").map((p) => p.key),
+  );
   const old = new Map(before.things.map((t) => [t.key, t]));
 
   for (const now of after.things) {
@@ -30,7 +32,8 @@ export function news(before: Day, after: Day): News[] {
     };
 
     if (now.state !== "on") {
-      if (was?.state === "on") for (const who of [was.doer, ...was.with]) tell(who, now.state === "off" ? "off" : "later");
+      if (was?.state === "on")
+        for (const who of [was.doer, ...was.with]) tell(who, now.state === "off" ? "off" : "later");
       continue;
     }
     if (was === null) {
@@ -50,7 +53,11 @@ export function news(before: Day, after: Day): News[] {
       if (elsewhere) tell(who, "move");
       if (newDoer) tell(who, "handed");
       if (elsewhere || newDoer) continue;
-      if (now.end < was.end && !after.things.some((t) => t !== now && !old.has(t.key) && cameFrom(before, t) === was)) tell(who, "short");
+      if (
+        now.end < was.end &&
+        !after.things.some((t) => t !== now && !old.has(t.key) && cameFrom(before, t) === was)
+      )
+        tell(who, "short");
     }
     // Whoever is not needed any more hears it. When that is you, whoever does it hears that you are not coming.
     for (const who of was.with) {

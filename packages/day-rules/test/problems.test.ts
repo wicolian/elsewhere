@@ -19,22 +19,62 @@ it("agrees with a step by step walk through 6000 made up days", () => {
 }, 60_000);
 
 const thing = (given: Partial<Thing> & Pick<Thing, "title">): Thing => ({
-  key: given.title, place: "work", where: "Office", start: 660, end: 720, doer: "you", with: [], weight: 1, firm: [], light: false, state: "on", stuck: null, ...given,
+  key: given.title,
+  place: "work",
+  where: "Office",
+  start: 660,
+  end: 720,
+  doer: "you",
+  with: [],
+  weight: 1,
+  firm: [],
+  light: false,
+  state: "on",
+  stuck: null,
+  ...given,
 });
-const day = (things: Thing[], more: Partial<Day> = {}): Day => ({ minute: 521, travel: 20, wrong: null, people: PEOPLE, things, blocks: [], ...more });
+const day = (things: Thing[], more: Partial<Day> = {}): Day => ({
+  minute: 521,
+  travel: 20,
+  wrong: null,
+  people: PEOPLE,
+  things,
+  blocks: [],
+  ...more,
+});
 const dentist = thing({ title: "Dentist", place: "clinic", where: "Dentist", start: 660, end: 700 });
 const says = (...args: Parameters<typeof problems>) => problems(...args).map((p) => p.says);
 
 it("says what is wrong in one plain sentence", () => {
   const call = thing({ title: "11:00 call", place: "online", where: "Online" });
-  expect(says(day([dentist, call]))).toEqual(["You can't be at the dentist and in the 11:00 call at the same time."]);
-  expect(says(day([dentist, thing({ title: "Pick up Leo", start: 690, end: 710 })]))).toEqual(["You can't be at the dentist and pick up Leo at the same time."]);
-  expect(says(day([dentist, thing({ title: "Big pitch", start: 710, end: 760 })]))).toEqual(["You have only 10 minutes to get from the dentist to the big pitch, and it takes 20."]);
-  expect(says(day([thing({ title: "Pick up Leo", doer: null, start: 900, end: 915 })]))).toEqual(["Nobody is there to pick up Leo at 3 pm."]);
-  expect(says(day([thing({ title: "Swimming", doer: "leo" })]))).toEqual(["Leo is a child and can't be in charge of swimming."]);
-  expect(says(day([thing({ title: "Pick up Leo", state: "off", firm: ["today"] })]))).toEqual(["Somebody still has to pick up Leo today."]);
-  expect(says(day([thing({ title: "Flight to Porto", stuck: "The flight is cancelled." })]))).toEqual(["The flight is cancelled, so the flight to Porto can't happen as planned."]);
-  expect(says(day([dentist], { blocks: [{ key: "ill", who: "you", from: 0, until: 1440, where: "Home", why: "You are sick." }] }))).toEqual(["You are sick, so you can't be at the dentist."]);
+  expect(says(day([dentist, call]))).toEqual([
+    "You can't be at the dentist and in the 11:00 call at the same time.",
+  ]);
+  expect(says(day([dentist, thing({ title: "Pick up Leo", start: 690, end: 710 })]))).toEqual([
+    "You can't be at the dentist and pick up Leo at the same time.",
+  ]);
+  expect(says(day([dentist, thing({ title: "Big pitch", start: 710, end: 760 })]))).toEqual([
+    "You have only 10 minutes to get from the dentist to the big pitch, and it takes 20.",
+  ]);
+  expect(says(day([thing({ title: "Pick up Leo", doer: null, start: 900, end: 915 })]))).toEqual([
+    "Nobody is there to pick up Leo at 3 pm.",
+  ]);
+  expect(says(day([thing({ title: "Swimming", doer: "leo" })]))).toEqual([
+    "Leo is a child and can't be in charge of swimming.",
+  ]);
+  expect(says(day([thing({ title: "Pick up Leo", state: "off", firm: ["today"] })]))).toEqual([
+    "Somebody still has to pick up Leo today.",
+  ]);
+  expect(says(day([thing({ title: "Flight to Porto", stuck: "The flight is cancelled." })]))).toEqual([
+    "The flight is cancelled, so the flight to Porto can't happen as planned.",
+  ]);
+  expect(
+    says(
+      day([dentist], {
+        blocks: [{ key: "ill", who: "you", from: 0, until: 1440, where: "Home", why: "You are sick." }],
+      }),
+    ),
+  ).toEqual(["You are sick, so you can't be at the dentist."]);
 });
 
 it("catches a thing that was moved into the past, also when it would be over by now", () => {

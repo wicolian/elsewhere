@@ -18,14 +18,16 @@ export const noStop = (sentence: string) => sentence.trim().replace(/[.!]+$/, ""
 export const list = (words: readonly string[]) =>
   words.length < 2 ? (words[0] ?? "") : `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}`;
 
-export const personOf = (day: Day, key: string | null): Person | undefined => day.people.find((p) => p.key === key);
+export const personOf = (day: Day, key: string | null): Person | undefined =>
+  day.people.find((p) => p.key === key);
 export const nameOf = (day: Day, key: string | null): string => {
   const person = personOf(day, key);
   return !person ? "nobody" : person.role === "you" ? "you" : person.name;
 };
 
 /** "The baby" is the baby in the middle of a sentence, and "Your boss" your boss. */
-export const inside = (name: string) => name.replace(/^(?:The|Your|My|Our)(?= )/, (first) => first.toLowerCase());
+export const inside = (name: string) =>
+  name.replace(/^(?:The|Your|My|Our)(?= )/, (first) => first.toLowerCase());
 export const whoIn = (day: Day, key: string | null): string => inside(nameOf(day, key));
 
 /** Family and friends. Not you, and not the restaurant. */
@@ -35,7 +37,7 @@ export const isDear = (day: Day, who: string | null): boolean => {
 };
 
 /** The planner asks the same about the same few titles all the time. */
-function byTitle(ask: (title: string) => boolean): (title: string) => boolean {
+export function byTitle(ask: (title: string) => boolean): (title: string) => boolean {
   const known = new Map<string, boolean>();
   return (title) => {
     let answer = known.get(title);
@@ -44,19 +46,40 @@ function byTitle(ask: (title: string) => boolean): (title: string) => boolean {
   };
 }
 
-const VERBS = new Set(("pick drop look watch call buy take walk meet finish get collect fetch bring send write visit return clean cook make " +
-  "teach open close repair feed wait pack fix water ring see do go help prepare post pay mind babysit book order wash plan read study bake tidy hand " +
-  "print sign give grab run renew file submit practise revise drive move set hang mow build change shop work paint hoover vacuum wrap invoice iron").split(" "));
+const VERBS = new Set(
+  (
+    "pick drop look watch call buy take walk meet finish get collect fetch bring send write visit return clean cook make " +
+    "teach open close repair feed wait pack fix water ring see do go help prepare post pay mind babysit book order wash plan read study bake tidy hand " +
+    "print sign give grab run renew file submit practise revise drive move set hang mow build change shop work paint hoover vacuum wrap invoice iron"
+  ).split(" "),
+);
 const VERB_NEXT = /^(with|from|for|about|and|at|on|in|of|through)$/;
 /** "Pack for the trip" is something you do. "Call with Mum" and "walk with Jo" are things you are at. */
 const NEEDS_NOTHING = /^(wait|look|pack|cook|bake|clean|tidy|shop|study|revise|prepare|practise|work|meet)$/;
 /** A book club books nothing, and a post office posts nothing. */
-const NOT_DOING = /^(work (?!with|from|for|on|at|in)|study (group|session|hall|leave)|book (club|group|fair|launch|signing)|post office|run club|return (flight|train|trip)|watch party|call cent|set design|paint (job|shop|party|class|night)|invoice (review|run|meeting|check)|iron man)/i;
+const NOT_DOING =
+  /^(work (?!with|from|for|on|at|in)|study (group|session|hall|leave)|book (club|group|fair|launch|signing)|post office|run club|return (flight|train|trip)|watch party|call cent|set design|paint (job|shop|party|class|night)|invoice (review|run|meeting|check)|iron man)/i;
 
-const BASE: Record<string, string> = { taking: "take", bringing: "bring", dropping: "drop", picking: "pick", collecting: "collect", fetching: "fetch", getting: "get", looking: "look", babysitting: "babysit", minding: "mind", driving: "drive", walking: "walk" };
+const BASE: Record<string, string> = {
+  taking: "take",
+  bringing: "bring",
+  dropping: "drop",
+  picking: "pick",
+  collecting: "collect",
+  fetching: "fetch",
+  getting: "get",
+  looking: "look",
+  babysitting: "babysit",
+  minding: "mind",
+  driving: "drive",
+  walking: "walk",
+};
 /** "Taking baby to nursery" is the same as "take baby to nursery". But a driving lesson drives nobody. */
 export const asVerb = (title: string) =>
-  title.replace(/^(?:(taking|bringing|dropping|picking|collecting|fetching|getting|looking(?= after)|babysitting|minding)|(driving|walking)(?= .*\b(?:to|from|home)\b))(?= )/i, (verb) => BASE[verb.toLowerCase()]!);
+  title.replace(
+    /^(?:(taking|bringing|dropping|picking|collecting|fetching|getting|looking(?= after)|babysitting|minding)|(driving|walking)(?= .*\b(?:to|from|home)\b))(?= )/i,
+    (verb) => BASE[verb.toLowerCase()]!,
+  );
 
 /** "Pick up Leo" is something you do. "Call with Mum" and "Dentist" are things you are at. */
 export const isAction = byTitle((given) => {
@@ -67,68 +90,98 @@ export const isAction = byTitle((given) => {
   return VERBS.has(first) && (!VERB_NEXT.test(second) || NEEDS_NOTHING.test(first));
 });
 /** Bringing somebody or something from one place to another. */
-export const isLift = (title: string) => /^(?:pick|collect|fetch|drop|take|get|bring|drive)\b/i.test(asVerb(title));
+export const isLift = (title: string) =>
+  /^(?:pick|collect|fetch|drop|take|get|bring|drive)\b/i.test(asVerb(title));
 /** Something it does not matter who does it, as long as somebody does. */
-export const isErrand = byTitle((title) =>
-  isAction(title) && /^(?:pick|collect|fetch|drop|take|get|bring|drive|walk|look|watch|mind|babysit|help|feed|water|wash|clean|tidy|cook|bake|mow|buy|shop|order|return|post|send|print|hand|give|fix|hang|build|wait)\b/i.test(asVerb(title)));
+export const isErrand = byTitle(
+  (title) =>
+    isAction(title) &&
+    /^(?:pick|collect|fetch|drop|take|get|bring|drive|walk|look|watch|mind|babysit|help|feed|water|wash|clean|tidy|cook|bake|mow|buy|shop|order|return|post|send|print|hand|give|fix|hang|build|wait)\b/i.test(
+      asVerb(title),
+    ),
+);
 /** "Leo's dentist" is just "Dentist" once you know that it is Leo who goes. */
 export const childless = (title: string, child: Person) => {
-  const short = without(title, child.name).replace(new RegExp(`^${literal(child.name)}['’]s? (?=\\S)`, "i"), "");
+  const short = without(title, child.name).replace(
+    new RegExp(`^${literal(child.name)}['’]s? (?=\\S)`, "i"),
+    "",
+  );
   return short === title ? title : upper(short);
 };
 
-const COMMON = new Set([...KIND_WORDS, ...("big birthday family party band flat hotel photos statistics team weekly monthly quarterly work revision " +
-  "quote handover yearly annual urgent staff sound lab medicine fridge machine inspection delivery tour shift bread parts heating " +
-  "maths history science first last second final new old quick long short early late spare the a an my our board project product " +
-  "sales design surprise piano guitar violin eye job dress cake hair car dog cat pet baby house home garden kids kid children blood ear foot back " +
-  "skin passport bike boiler window kitchen bathroom furniture phone laptop computer internet tax visa mortgage insurance council street market flower flowers book books poker chess " +
-  "quiz karaoke wine beer food cooking cheese ice bowling boxing running cycling climbing hiking rugby golf hockey volleyball netball surf ski skating drama art pottery painting singing drum drums " +
-  "language french spanish english german italian latin physics chemistry biology geography music law medical dental mental health business marketing budget strategy security data code sprint customer partner supplier " +
-  "investor press media podcast radio video photo film charity volunteer community neighbourhood residents summer winter spring autumn christmas easter halloween engagement baby shower hen stag leaving farewell " +
-  "welcome housewarming graduation retirement memorial rehearsal evening morning afternoon night lunchtime online group private public local open double extra half full free fire emergency annual daily florist baker butcher tailor jeweller caterer photographer lawyer solicitor banker accountant notary printer " +
-  "deep focus faculty site library museum gallery zoo aquarium beach theme shops bakery uni university college campus chem court jury embassy estate broadband removal chimney " +
-  "tapas soup takeaway barbecue bbq bowls bridge bingo matinee orchestra brass carol nativity soundcheck crew speech wrap table five six escape allotment buggy toddler brownies cubs scouts " +
-  "doctor smear x-ray flu ultrasound antenatal vaccine bloods tattoo manicure lashes brows personal oil tyre tire van taxi cab checkout keys results survey stock stocktake ward portfolio thesis viva crit critique " +
-  "desk sleep rest respite teacher parent parents mother father neighbour neighbor").split(" ")]);
+const COMMON = new Set([
+  ...KIND_WORDS,
+  ...(
+    "big birthday family party band flat hotel photos statistics team weekly monthly quarterly work revision " +
+    "quote handover yearly annual urgent staff sound lab medicine fridge machine inspection delivery tour shift bread parts heating " +
+    "maths history science first last second final new old quick long short early late spare the a an my our board project product " +
+    "sales design surprise piano guitar violin eye job dress cake hair car dog cat pet baby house home garden kids kid children blood ear foot back " +
+    "skin passport bike boiler window kitchen bathroom furniture phone laptop computer internet tax visa mortgage insurance council street market flower flowers book books poker chess " +
+    "quiz karaoke wine beer food cooking cheese ice bowling boxing running cycling climbing hiking rugby golf hockey volleyball netball surf ski skating drama art pottery painting singing drum drums " +
+    "language french spanish english german italian latin physics chemistry biology geography music law medical dental mental health business marketing budget strategy security data code sprint customer partner supplier " +
+    "investor press media podcast radio video photo film charity volunteer community neighbourhood residents summer winter spring autumn christmas easter halloween engagement baby shower hen stag leaving farewell " +
+    "welcome housewarming graduation retirement memorial rehearsal evening morning afternoon night lunchtime online group private public local open double extra half full free fire emergency annual daily florist baker butcher tailor jeweller caterer photographer lawyer solicitor banker accountant notary printer " +
+    "deep focus faculty site library museum gallery zoo aquarium beach theme shops bakery uni university college campus chem court jury embassy estate broadband removal chimney " +
+    "tapas soup takeaway barbecue bbq bowls bridge bingo matinee orchestra brass carol nativity soundcheck crew speech wrap table five six escape allotment buggy toddler brownies cubs scouts " +
+    "doctor smear x-ray flu ultrasound antenatal vaccine bloods tattoo manicure lashes brows personal oil tyre tire van taxi cab checkout keys results survey stock stocktake ward portfolio thesis viva crit critique " +
+    "desk sleep rest respite teacher parent parents mother father neighbour neighbor"
+  ).split(" "),
+]);
 /** Words end like this, and names hardly ever do: coaching, presentation, counsellor, mammogram. */
 const ENDS_LIKE_A_WORD = /^[a-z]{3,}(?:ing|tion|sion|ness|ics|ist|ship|ology|gram|scopy|ellor|itian|graphy)$/;
 const isCommon = (word: string) => COMMON.has(word) || ENDS_LIKE_A_WORD.test(word);
-const BARE_FIRST = /^(lunch|dinner|breakfast|brunch|supper|coffee|tea|drinks|church|work|revision|homework|groceries|errands|therapy|physio|yoga|pilates|ballet|football|soccer|tennis|cricket|basketball|karate|judo|choir|bedtime|date|(?!(?:meeting|briefing|viewing|wedding|morning|evening|fitting|hearing|tasting|christening|opening|booking)$)\w+ing|\S+['’]s?)$/;
+const BARE_FIRST =
+  /^(lunch|dinner|breakfast|brunch|supper|coffee|tea|drinks|church|work|revision|homework|groceries|errands|therapy|physio|yoga|pilates|ballet|football|soccer|tennis|cricket|basketball|karate|judo|choir|bedtime|date|(?!(?:meeting|briefing|viewing|wedding|morning|evening|fitting|hearing|tasting|christening|opening|booking)$)\w+ing|\S+['’]s?)$/;
 /** "The swimming lesson", "the breakfast meeting" */
-const EVENT_LAST = /^(?!\S+['’]s? )\S+ (?:lesson|class|test|meeting|session|match|appointment|party|club|rush|service|shift)$/;
+const EVENT_LAST =
+  /^(?!\S+['’]s? )\S+ (?:lesson|class|test|meeting|session|match|appointment|party|club|rush|service|shift)$/;
 const BARE_LAST = /(^|\s)(practice|training|school|pizza|curry|sushi|yoga|coffee|homework|shopping|prep)$/;
 
 /** "Doctor's" is about the doctor. */
 const ofWhom = (word: string) => word.replace(/s?['’]s?$/, "");
 /** Lower case at the start, unless the word looks like a name. */
 const soften = (title: string) => {
-  const first = title.split(/\s+/)[0]!, low = first.toLowerCase();
+  const first = title.split(/\s+/)[0]!,
+    low = first.toLowerCase();
   // The GP and the MOT are written like that everywhere.
   if (/^[A-Z]{2,3}$/.test(first)) return title;
   return isCommon(low) || isCommon(ofWhom(low)) ? low + title.slice(first.length) : title;
 };
 const withArticle = (title: string) => {
-  const soft = soften(title).replace(/\b(pick) (up)$/i, "$1-$2").replace(/\b(drop) (off)$/i, "$1-$2");
+  const soft = soften(title)
+    .replace(/\b(pick) (up)$/i, "$1-$2")
+    .replace(/\b(drop) (off)$/i, "$1-$2");
   const first = soft.split(/\s+/)[0]!.toLowerCase();
   const head = soft.split(/ (?:with|at|for|to|of) /)[0]!.toLowerCase();
   const own = /^(the|a|an|my|our|your|his|her|their|next|some)$/.test(first);
   // Ella's party, but the doctor's appointment. Lunch, but the lunch rush.
-  const isBare = BARE_FIRST.test(first) && !(ofWhom(first) !== first && isCommon(ofWhom(first))) && !EVENT_LAST.test(head);
+  const isBare =
+    BARE_FIRST.test(first) && !(ofWhom(first) !== first && isCommon(ofWhom(first))) && !EVENT_LAST.test(head);
   return own || isBare || BARE_LAST.test(head) ? soft : `the ${soft}`;
 };
 
 const IRREGULAR: Record<string, string> = { do: "does", go: "goes" };
 const thirdPerson = (verb: string) =>
-  IRREGULAR[verb] ?? (/(s|x|z|ch|sh)$/.test(verb) ? `${verb}es` : /[^aeiou]y$/.test(verb) ? `${verb.slice(0, -1)}ies` : `${verb}s`);
+  IRREGULAR[verb] ??
+  (/(s|x|z|ch|sh)$/.test(verb)
+    ? `${verb}es`
+    : /[^aeiou]y$/.test(verb)
+      ? `${verb.slice(0, -1)}ies`
+      : `${verb}s`);
 const gerund = (verb: string) =>
-  /[^e]e$/.test(verb) ? `${verb.slice(0, -1)}ing` : /^(?:[^aeiou]*[aeiou][bdgmnprt]|babysit)$/.test(verb) ? `${verb}${verb.slice(-1)}ing` : `${verb}ing`;
+  /[^e]e$/.test(verb)
+    ? `${verb.slice(0, -1)}ing`
+    : /^(?:[^aeiou]*[aeiou][bdgmnprt]|babysit)$/.test(verb)
+      ? `${verb}${verb.slice(-1)}ing`
+      : `${verb}ing`;
 const onVerb = (title: string, change: (verb: string) => string) => {
   const [first = "", ...rest] = asVerb(title).split(/\s+/);
   return [change(first.toLowerCase()), ...rest].join(" ");
 };
 
 /** The thing as a noun: "the dentist", "lunch with Dad", "picking up Leo". */
-export const nameThing = (thing: Pick<Thing, "title">) => (isAction(thing.title) ? onVerb(thing.title, gerund) : withArticle(thing.title));
+export const nameThing = (thing: Pick<Thing, "title">) =>
+  isAction(thing.title) ? onVerb(thing.title, gerund) : withArticle(thing.title);
 
 const SINGULAR = /(ss|us|is|ics|pilates|bowls|tennis|maths|swimming lessons)$/;
 const MANY: Record<string, string> = { is: "are", goes: "go", has: "have" };
@@ -140,54 +193,87 @@ export function agree(thing: Pick<Thing, "title">, verb: string): string {
 }
 
 /** The thing as something you do: "pick up Leo", or null when you are only at it. */
-export const doThing = (thing: Pick<Thing, "title">) => (isAction(thing.title) ? onVerb(thing.title, (verb) => verb) : null);
+export const doThing = (thing: Pick<Thing, "title">) =>
+  isAction(thing.title) ? onVerb(thing.title, (verb) => verb) : null;
 
 /** "Dad picks up Leo", "Maya does the big pitch", "Jo takes Leo to swimming". */
 export function doesThing(day: Day, thing: Thing): string {
-  const who = whoIn(day, thing.doer), you = who === "you";
+  const who = whoIn(day, thing.doer),
+    you = who === "you";
   // Your sister came along to pick up Leo. When she does it, she does not come along with herself.
-  if (isAction(thing.title)) return `${who} ${onVerb(without(thing.title, nameOf(day, thing.doer)), you ? (verb) => verb : thirdPerson)}`;
+  if (isAction(thing.title))
+    return `${who} ${onVerb(without(thing.title, nameOf(day, thing.doer)), you ? (verb) => verb : thirdPerson)}`;
   const child = takenAlong(day, thing);
-  if (child) return `${who} ${you ? "take" : "takes"} ${inside(child.name)} to ${nameThing({ title: childless(thing.title, child) })}`;
+  if (child)
+    return `${who} ${you ? "take" : "takes"} ${inside(child.name)} to ${nameThing({ title: childless(thing.title, child) })}`;
   const verb = actingVerb(day, thing);
   return `${who} ${you ? (verb === "be" ? "are" : verb) : { be: "is", do: "does", "go to": "goes to" }[verb]} ${verb === "be" ? "home for " : ""}${nameThing(thing)}`;
 }
 /** A colleague does your pitch. Your mum goes to the parents evening, and is home for the plumber. */
 export function actingVerb(day: Day, thing: Thing): "do" | "be" | "go to" {
   if (thing.place === "home") return thing.light ? "be" : "do";
-  return thing.place === "online" || thing.place === "work" || personOf(day, thing.doer)?.side === "work" || /\b(?:run|shop|shopping|groceries|errands)$/i.test(thing.title) ? "do" : "go to";
+  return thing.place === "online" ||
+    thing.place === "work" ||
+    personOf(day, thing.doer)?.side === "work" ||
+    /\b(?:run|shop|shopping|groceries|errands)$/i.test(thing.title)
+    ? "do"
+    : "go to";
 }
 /** The child you bring somewhere. Nobody takes Leo to his own bedtime story. */
-export const takenAlong = (day: Day, thing: Thing) => (thing.where === HOME ? undefined : childIn(day, thing));
-export const childIn = (day: Day, thing: Thing) => thing.with.map((key) => personOf(day, key)).find((p) => p?.role === "child");
+export const takenAlong = (day: Day, thing: Thing) =>
+  thing.where === HOME ? undefined : childIn(day, thing);
+export const childIn = (day: Day, thing: Thing) =>
+  thing.with.map((key) => personOf(day, key)).find((p) => p?.role === "child");
 
-const spot = (where: string) => (where === HOME ? "at home" : `at ${/^[A-Z][a-z]+$/.test(where) && COMMON.has(where.toLowerCase()) ? `the ${where.toLowerCase()}` : where}`);
+const spot = (where: string) =>
+  where === HOME
+    ? "at home"
+    : `at ${/^[A-Z][a-z]+$/.test(where) && COMMON.has(where.toLowerCase()) ? `the ${where.toLowerCase()}` : where}`;
 
 /** Where a person is during a thing: "at the dentist", "in the stand-up". Somebody who is only taken along is at its place. */
 export function atThing(day: Day, thing: Thing, who: string): string {
   const person = personOf(day, who);
   if (thing.doer !== who && isAction(thing.title)) return spot(thing.where);
-  const name = person && person.role !== "you" ? nameThing({ title: without(thing.title, person.name) }) : nameThing(thing);
+  const name =
+    person && person.role !== "you"
+      ? nameThing({ title: without(thing.title, person.name) })
+      : nameThing(thing);
   if (isAction(thing.title)) return name;
   const travels = thing.place === "airport" || thing.place === "station";
   return `${thing.place === "online" ? "in" : travels ? "on" : "at"} ${name}`;
 }
 
-/** "Lunch with Dad" is just "Lunch" when you say it to Dad. */
+/** "Lunch with Dad" is just "Lunch" when you say it to Dad, and so is "Lunch with the boss" to your boss. */
 export const without = (title: string, name: string) =>
-  title.replace(new RegExp(`\\s+(with|for)\\s+${literal(name)}$`, "i"), "");
+  title.replace(
+    new RegExp(
+      `\\s+(with|for)\\s+(?:(?:the|my|our|your)\\s+)?${literal(name.replace(/^(?:the|my|our|your)\s+/i, ""))}$`,
+      "i",
+    ),
+    "",
+  );
 
 /** "You woke up sick" becomes "I woke up sick", for a letter that you sign. */
 export const toMe = (text: string) =>
   text
-    .replace(/\b([Yy])ou are\b/g, "I am").replace(/\b[Yy]ou['’]re\b/g, "I'm")
-    .replace(/\bYour\b/g, "My").replace(/\byour\b/g, "my").replace(/\b[Yy]ourself\b/g, "myself")
-    .replace(/(^|[.!?,]\s+|\b(?:and|so|that|because|when|if|but)\s+)[Yy]ou\b/g, "$1I").replace(/\b[Yy]ou\b/g, "me");
+    .replace(/\b([Yy])ou are\b/g, "I am")
+    .replace(/\b[Yy]ou['’]re\b/g, "I'm")
+    .replace(/\bYour\b/g, "My")
+    .replace(/\byour\b/g, "my")
+    .replace(/\b[Yy]ourself\b/g, "myself")
+    .replace(/(^|[.!?,]\s+|\b(?:and|so|that|because|when|if|but)\s+)[Yy]ou\b/g, "$1I")
+    .replace(/\b[Yy]ou\b/g, "me");
 
 /** "I woke up sick" becomes "You woke up sick", for a screen that talks to you. */
 export const toYou = (text: string) =>
   text
-    .replace(/\b[Ii] am\b/g, "you are").replace(/\b[Ii]['’]?m\b/g, "you're").replace(/\b[Ii] was\b/g, "you were")
-    .replace(/\b[Ii](?=\b)(?!['’]?[a-z])/g, "you").replace(/\bi(?=['’])/gi, "you")
-    .replace(/\bmyself\b/gi, "yourself").replace(/\bmy\b/gi, "your").replace(/\bmine\b/gi, "yours").replace(/\bme\b/gi, "you")
+    .replace(/\b[Ii] am\b/g, "you are")
+    .replace(/\b[Ii]['’]?m\b/g, "you're")
+    .replace(/\b[Ii] was\b/g, "you were")
+    .replace(/\b[Ii](?=\b)(?!['’]?[a-z])/g, "you")
+    .replace(/\bi(?=['’])/gi, "you")
+    .replace(/\bmyself\b/gi, "yourself")
+    .replace(/\bmy\b/gi, "your")
+    .replace(/\bmine\b/gi, "yours")
+    .replace(/\bme\b/gi, "you")
     .replace(/(^|[.!?]\s+)([a-z])/g, (_, before: string, letter: string) => before + letter.toUpperCase());

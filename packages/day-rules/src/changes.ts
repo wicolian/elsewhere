@@ -1,3 +1,4 @@
+import { goesOnWithoutYou } from "./fixed.ts";
 import { cameFrom, originOf } from "./parts.ts";
 import { inThing } from "./problems.ts";
 import { isLaterOne, laterOne } from "./rebook.ts";
@@ -8,7 +9,18 @@ import { agree, clock, doesThing, doThing, list, nameThing, personOf, upper, who
 export type Change = {
   says: string;
   thing: string;
-  kind: "moved" | "shortened" | "handed" | "split" | "dropped" | "later" | "online" | "home" | "added" | "back" | "changed";
+  kind:
+    | "moved"
+    | "shortened"
+    | "handed"
+    | "split"
+    | "dropped"
+    | "later"
+    | "online"
+    | "home"
+    | "added"
+    | "back"
+    | "changed";
 };
 
 /** The rows a caller has to write. The levers hand back the same object for a row they did not change. */
@@ -17,7 +29,11 @@ export function changedRows(before: Day, after: Day): { people: Person[]; things
     const known = new Set(old);
     return now.filter((row) => !known.has(row));
   };
-  return { people: fresh(before.people, after.people), things: fresh(before.things, after.things), blocks: fresh(before.blocks, after.blocks) };
+  return {
+    people: fresh(before.people, after.people),
+    things: fresh(before.things, after.things),
+    blocks: fresh(before.blocks, after.blocks),
+  };
 }
 
 /** What is different, one sentence a change, in the order of the day. */
@@ -38,7 +54,15 @@ const from = (thing: Thing) => `from ${clock(thing.start)} to ${clock(thing.end)
 
 function fresh(day: Day, now: Thing, isPart: boolean): Change {
   if (isPart) return { kind: "split", thing: now.key, says: upper(`${doesThing(day, now)} ${from(now)}.`) };
-  return { kind: "added", thing: now.key, says: upper(doThing(now) ? `${doesThing(day, now)} at ${clock(now.start)}.` : `${nameThing(now)} ${agree(now, "is")} new, at ${clock(now.start)}.`) };
+  return {
+    kind: "added",
+    thing: now.key,
+    says: upper(
+      doThing(now)
+        ? `${doesThing(day, now)} at ${clock(now.start)}.`
+        : `${nameThing(now)} ${agree(now, "is")} new, at ${clock(now.start)}.`,
+    ),
+  };
 }
 
 function differences(day: Day, was: Thing, now: Thing, isPart: boolean): Change[] {
@@ -46,9 +70,21 @@ function differences(day: Day, was: Thing, now: Thing, isPart: boolean): Change[
   const does = (verb: string) => `${name} ${agree(now, verb)}`;
   const one = (kind: Change["kind"], says: string): Change => ({ kind, thing: now.key, says: upper(says) });
   if (now.state !== was.state) {
-    if (now.state === "off") return [one("dropped", `${does("is")} off today.`)];
+    if (now.state === "off")
+      return [
+        one(
+          "dropped",
+          goesOnWithoutYou(now)
+            ? `${whoIn(day, now.doer)} ${now.doer === "you" ? "miss" : "misses"} ${name}.`
+            : `${does("is")} off today.`,
+        ),
+      ];
     if (now.state === "later") return [one("later", `${does("waits")} for another day.`)];
-    if (was.state !== "on") return [one("back", `${does("is")} back on, at ${clock(now.start)}.`), ...differences(day, { ...was, state: "on" }, now, isPart)];
+    if (was.state !== "on")
+      return [
+        one("back", `${does("is")} back on, at ${clock(now.start)}.`),
+        ...differences(day, { ...was, state: "on" }, now, isPart),
+      ];
   }
   if (now.state !== "on") return [];
 
@@ -56,19 +92,48 @@ function differences(day: Day, was: Thing, now: Thing, isPart: boolean): Change[
   if (isPart) found.push(one("split", `${doesThing(day, now)} ${from(now)}.`));
   else if (now.doer !== was.doer) {
     // Dad can't look after Leo in the morning, and does in the afternoon. Without the hours that sounds like the same thing.
-    const hours = day.things.some((t) => t !== now && t.state === "on" && originOf(t.key) === originOf(now.key)) ? ` ${from(now)}` : "";
-    found.push(one("handed", `${doesThing(day, now)}${hours}${was.doer ? ` instead of ${whoIn(day, was.doer)}` : ""}.`));
+    const hours = day.things.some(
+      (t) => t !== now && t.state === "on" && originOf(t.key) === originOf(now.key),
+    )
+      ? ` ${from(now)}`
+      : "";
+    found.push(
+      one(
+        "handed",
+        `${doesThing(day, now)}${hours}${was.doer ? ` instead of ${whoIn(day, was.doer)}` : ""}.`,
+      ),
+    );
   }
-  if (isLaterOne(was, now)) return [...found, one("moved", `${whoIn(day, now.doer)} ${now.doer === "you" ? "take" : "takes"} ${laterOne(now)}, at about ${clock(now.start)}.`)];
+  if (isLaterOne(was, now))
+    return [
+      ...found,
+      one(
+        "moved",
+        `${whoIn(day, now.doer)} ${now.doer === "you" ? "take" : "takes"} ${laterOne(now)}, at about ${clock(now.start)}.`,
+      ),
+    ];
   const endsAsBefore = now.start !== was.start && now.end === was.end && !isPart;
-  if (now.start !== was.start) found.push(one("moved", `${does("moves")} from ${clock(was.start)} to ${clock(now.start)}${endsAsBefore ? ` and still ${agree(now, "ends")} at ${clock(now.end)}` : ""}.`));
+  if (now.start !== was.start)
+    found.push(
+      one(
+        "moved",
+        `${does("moves")} from ${clock(was.start)} to ${clock(now.start)}${endsAsBefore ? ` and still ${agree(now, "ends")} at ${clock(now.end)}` : ""}.`,
+      ),
+    );
   if (now.place === "online" && was.place !== "online") found.push(one("online", `${does("goes")} online.`));
   else if (now.where === HOME && was.where !== HOME) found.push(one("home", `${does("happens")} at home.`));
   else if (now.where !== was.where) found.push(one("changed", `${does("is")} at ${now.where} now.`));
   if (!isPart && !endsAsBefore && now.end - now.start !== was.end - was.start)
-    found.push(one("shortened", `${now.end - now.start < was.end - was.start ? `${does("ends")} early` : `${does("runs")} longer`}, at ${clock(now.end)}.`));
+    found.push(
+      one(
+        "shortened",
+        `${now.end - now.start < was.end - was.start ? `${does("ends")} early` : `${does("runs")} longer`}, at ${clock(now.end)}.`,
+      ),
+    );
   const without = was.with.filter((p) => !inThing(now, p) && personOf(day, p)?.role !== "desk");
-  if (without.length) found.push(one("changed", `${does("happens")} without ${list(without.map((p) => whoIn(day, p)))}.`));
-  if (now.title !== was.title) found.push(one("changed", `${nameThing(was)} ${agree(was, "is")} called ${now.title} now.`));
+  if (without.length)
+    found.push(one("changed", `${does("happens")} without ${list(without.map((p) => whoIn(day, p)))}.`));
+  if (now.title !== was.title)
+    found.push(one("changed", `${nameThing(was)} ${agree(was, "is")} called ${now.title} now.`));
   return found;
 }

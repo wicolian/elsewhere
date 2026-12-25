@@ -3,7 +3,9 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "exports": { ".": "./src/index.ts" },
+  "exports": {
+    ".": "./src/index.ts"
+  },
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
@@ -13,5 +15,7 @@
     "questions": "node scripts/questions.ts",
     "judge": "node scripts/judge.ts"
   },
-  "dependencies": { "zod": "^4.6.7" }
+  "dependencies": {
+    "zod": "^4.6.7"
+  }
 }

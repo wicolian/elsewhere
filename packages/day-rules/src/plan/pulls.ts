@@ -53,7 +53,9 @@ function change(plan: Plan, before: Day, after: Day, was: Thing): Plan {
   const minutes = (rest[rest.length - 1] ?? first!).end - first!.start;
   if (minutes !== was.end - was.start) run("shorten", { thing: was.key, minutes });
   // Who hands a thing on is not in it any more. That is how somebody who only came along stays out of it.
-  const spare = was.with.filter((p) => p !== first!.doer && !first!.with.includes(p) && canHelp(personOf(before, p)));
+  const spare = was.with.filter(
+    (p) => p !== first!.doer && !first!.with.includes(p) && canHelp(personOf(before, p)),
+  );
   for (const p of spare) run("hand", { thing: was.key, to: p });
   if (first!.doer !== (spare.at(-1) ?? was.doer)) run("hand", { thing: was.key, to: first!.doer! });
   let last = was.key;
@@ -68,7 +70,9 @@ function change(plan: Plan, before: Day, after: Day, was: Thing): Plan {
 /** The parts of one thing in order. Two neighbours with the same doer are one part. */
 function joined(before: Day, after: Day, was: Thing, now: Thing): Thing[] {
   const own = new Set(before.things.map((t) => t.key));
-  const parts = [now, ...after.things.filter((t) => !own.has(t.key) && cameFrom(before, t) === was)].sort((a, b) => a.start - b.start);
+  const parts = [now, ...after.things.filter((t) => !own.has(t.key) && cameFrom(before, t) === was)].sort(
+    (a, b) => a.start - b.start,
+  );
   const found: Thing[] = [];
   for (const part of parts) {
     const last = found[found.length - 1];

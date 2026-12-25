@@ -30,7 +30,11 @@ const PROMISES: [keeps: (m: Measure) => boolean, things: (day: Day) => Thing[], 
   [(m) => m.keptBig, bigOnes, ["today", "who", "time", "place"]],
 ];
 
-export const idOf = (day: Day) => day.things.map((t) => `${originOf(t.key)},${t.state},${t.start},${t.end},${t.doer},${t.where},${t.with.length}`).sort().join("|");
+export const idOf = (day: Day) =>
+  day.things
+    .map((t) => `${originOf(t.key)},${t.state},${t.start},${t.end},${t.doer},${t.where},${t.with.length}`)
+    .sort()
+    .join("|");
 const hunch = (temper: Temper, m: Measure) => temper.weigh(m) - m.problems * (BROKEN - STILL_BROKEN);
 
 /** Every finished day the search came across. What is lost may stay broken in it. */
@@ -43,7 +47,8 @@ export function search(before: Day, lost: Lost = NOTHING): Idea[] {
       const id = idOf(day);
       if (seen.has(id)) return null;
       seen.add(id);
-      const real = from === before ? day : unpin(before, from, day), found = troubles(real, before);
+      const real = from === before ? day : unpin(before, from, day),
+        found = troubles(real, before);
       const idea = { id, day: real, troubles: open(found, lost), measure: measure(before, real, found) };
       if (!idea.troubles.length && !done.has(id)) done.set(id, idea);
       return { ...idea, day };
@@ -56,7 +61,10 @@ export function search(before: Day, lost: Lost = NOTHING): Idea[] {
     let level = [look(from)!];
     for (let depth = 0; depth < DEEPEST && level.length; depth++) {
       const next: Idea[] = [];
-      for (const { day, troubles: [first] } of level) {
+      for (const {
+        day,
+        troubles: [first],
+      } of level) {
         for (const { key } of first?.things ?? []) {
           const thing = day.things.find((t) => t.key === key)!;
           if (lost.has(originOf(key))) continue;
@@ -66,7 +74,9 @@ export function search(before: Day, lost: Lost = NOTHING): Idea[] {
           }
         }
       }
-      level = [...new Set(TEMPERS.flatMap((t) => best(next, (i) => hunch(t, i.measure), KEEP)))].filter((i) => i.troubles.length);
+      level = [...new Set(TEMPERS.flatMap((t) => best(next, (i) => hunch(t, i.measure), KEEP)))].filter(
+        (i) => i.troubles.length,
+      );
     }
     return look;
   };
@@ -80,8 +90,9 @@ export function search(before: Day, lost: Lost = NOTHING): Idea[] {
   }
 
   // The name of a plan is a promise. When no day so far keeps it, hold on to what it is about and look again.
-  if (!lost.size) for (const [keeps, things, firm] of PROMISES)
-    if (![...done.values()].some((i) => keeps(i.measure))) fix(pin(before, things(before), firm));
+  if (!lost.size)
+    for (const [keeps, things, firm] of PROMISES)
+      if (![...done.values()].some((i) => keeps(i.measure))) fix(pin(before, things(before), firm));
 
   // A good day can still get better: look at every thing once more, also the ones that were never broken.
   for (const temper of TEMPERS) {

@@ -1,9 +1,12 @@
 // Not every sentence is about a thing to do. People say hello, complain, and tell you what kind of day it is.
 // Nobody has to be asked "what time is it?" about those.
 
-const DAY = "(?:today|tomorrow|tonight|monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tues?|wed|thu(?:rs?)?|fri|sat|sun|it|this|that|the day|my day|the plan|my plan|morning|this morning)";
-const MOOD = "(?:mad|crazy|insane|busy|hectic|packed|full(?: on)?|chaos|chaotic|manic|mental|tight|long|big|quiet|easy|normal|nuts|bonkers|a mess|a lot|a nightmare|tough|hard|rough|bad|awful|terrible|annoying|stressful|weird|good|great|fine|ok|okay|special|different)";
-const HOW = "(?:a bit|a bit of|a|an|so|very|really|pretty|quite|kind of|just|already|gonna be|going to be|totally|absolutely|too)";
+const DAY =
+  "(?:today|tomorrow|tonight|monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tues?|wed|thu(?:rs?)?|fri|sat|sun|it|this|that|the day|my day|the plan|my plan|morning|this morning)";
+const MOOD =
+  "(?:mad|crazy|insane|busy|hectic|packed|full(?: on)?|chaos|chaotic|manic|mental|tight|long|big|quiet|easy|normal|nuts|bonkers|a mess|a lot|a nightmare|tough|hard|rough|bad|awful|terrible|annoying|stressful|weird|good|great|fine|ok|okay|special|different)";
+const HOW =
+  "(?:a bit|a bit of|a|an|so|very|really|pretty|quite|kind of|just|already|gonna be|going to be|totally|absolutely|too)";
 
 const TALK: readonly RegExp[] = [
   // Words that only hold others together
@@ -26,6 +29,10 @@ const TALK: readonly RegExp[] = [
 
 /** Words that need no answer and no question. */
 export const isTalk = (said: string): boolean => {
-  const words = said.toLowerCase().replace(/[^\p{L}\p{N}' -]+/gu, " ").replace(/\s+/g, " ").trim();
+  const words = said
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}' -]+/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
   return TALK.some((talk) => talk.test(words));
 };

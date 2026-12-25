@@ -26,6 +26,13 @@ export function withoutBrackets(source: string): { text: string; asides: Span[] 
 }
 
 const isOnlyTime = (low: string): boolean => {
-  const span = { from: 0, to: low.length }, lengths = [...lengthsIn(low)];
-  return lengths.length > 0 ? !/[a-z]/.test(lengths.reduce((left, l) => left.replace(inside(low, l), ""), low).replace(/\b(?:it|takes?|lasts?|about|around|for|is)\b/g, "")) : isOnlyTimes(low, span, timesIn(low));
+  const span = { from: 0, to: low.length },
+    lengths = [...lengthsIn(low)];
+  return lengths.length > 0
+    ? !/[a-z]/.test(
+        lengths
+          .reduce((left, l) => left.replace(inside(low, l), ""), low)
+          .replace(/\b(?:it|takes?|lasts?|about|around|for|is)\b/g, ""),
+      )
+    : isOnlyTimes(low, span, timesIn(low));
 };

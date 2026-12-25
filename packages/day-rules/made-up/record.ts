@@ -11,7 +11,7 @@ import { referee } from "./referee.ts";
  * The first seed of the days we publish numbers for. Nobody looked at the days from here on while the rules were written.
  * After somebody looks at a day that failed and changes a rule, this has to move on to days that are new again.
  */
-export const FIRST = 20_000;
+export const FIRST = 30_000;
 
 /** What happened to one made-up day. Everything in the tables is counted from these. */
 export type DayRecord = {
@@ -31,19 +31,30 @@ export type DayRecord = {
   did: Record<TemperKey, Pick<Measure, "kept" | "moved" | "handed" | "later" | "dropped"> & { asks: number }>;
 };
 
-const eachTemper = <T>(of: (temper: TemperKey) => T) => Object.fromEntries(TEMPERS.map(({ key }) => [key, of(key)])) as Record<TemperKey, T>;
+const eachTemper = <T>(of: (temper: TemperKey) => T) =>
+  Object.fromEntries(TEMPERS.map(({ key }) => [key, of(key)])) as Record<TemperKey, T>;
 
 export function recordOf(seed: number): DayRecord {
-  const made = madeUp(seed), { day } = made;
+  const made = madeUp(seed),
+    { day } = made;
   const started = performance.now();
   // Asking for one plan makes all eight.
   plan(day, "ask");
   const milliseconds = Math.round(performance.now() - started);
-  const left = eachTemper((temper) => referee(made, plan(day, temper).day)), proof = noWay(made)?.map((t) => t.title) ?? null;
-  if (proof && Object.values(left).some((wrong) => !wrong.length)) throw new Error(`Day ${seed} has a plan that works and a proof that there is none`);
+  const left = eachTemper((temper) => referee(made, plan(day, temper).day)),
+    proof = noWay(made)?.map((t) => t.title) ?? null;
+  if (proof && Object.values(left).some((wrong) => !wrong.length))
+    throw new Error(`Day ${seed} has a plan that works and a proof that there is none`);
   return {
-    seed, who: made.who, trouble: made.trouble, wrong: made.shock.says, things: day.things.length, before: [...slowProblems(day)], milliseconds,
-    left, noWay: proof,
+    seed,
+    who: made.who,
+    trouble: made.trouble,
+    wrong: made.shock.says,
+    things: day.things.length,
+    before: [...slowProblems(day)],
+    milliseconds,
+    left,
+    noWay: proof,
     did: eachTemper((temper) => {
       const { kept, moved, handed, later, dropped, asks, tells } = measure(day, plan(day, temper).day);
       return { kept, moved, handed, later, dropped, asks: asks.length + tells.length };

@@ -25,8 +25,8 @@ export async function remember(
   for (const { id, ...row } of rows) {
     const kept = await ctx.db
       .query("history")
-      .withIndex("by_doc", (q) => q.eq("scope", scope).eq("docId", id).eq("seq", epoch))
+      .withIndex("by_doc", (q) => q.eq("scope", scope).eq("docId", id).eq("epoch", epoch))
       .unique();
-    if (!kept) await ctx.db.insert("history", { scope, docId: id, seq: epoch, ...row });
+    if (!kept) await ctx.db.insert("history", { scope, docId: id, epoch, ...row });
   }
 }

@@ -76,6 +76,8 @@ export const refused = mutation({
   },
 });
 
+export const fileUrl = query({ args: { file: v.id("_storage") }, handler: (ctx, { file }) => ctx.storage.getUrl(file) });
+
 /** Two patches to one row at the same time, then a function called on the way, which must see both. */
 export const together = mutation({
   args: { courier: v.id("couriers") },

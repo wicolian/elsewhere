@@ -4,8 +4,9 @@ import { mutation, query } from "./_generated/server";
 import { worlds } from "./elsewhere";
 
 // What things cost, counted by Convex itself. These are plain Convex functions on purpose: they fill tables and look on
-// from outside. Real app code should always write through the builders in `./elsewhere`, or open worlds miss the change.
+// from outside. Real app code should always write through the builders in `./elsewhere`, or open worlds see the change.
 
+// elsewhere-ignore: it measures from outside
 export const fill = mutation({
   args: { zone: v.number(), rows: v.number() },
   handler: async (ctx, { zone, rows }) => {
@@ -14,6 +15,7 @@ export const fill = mutation({
 });
 
 /** Remove up to 2,000 couriers and say if there may be more. */
+// elsewhere-ignore: it measures from outside
 export const clear = mutation({
   args: {},
   handler: async (ctx) => {
@@ -24,6 +26,7 @@ export const clear = mutation({
 });
 
 /** The same write as `shop.setLoad`, without Elsewhere. */
+// elsewhere-ignore: it measures from outside
 export const plainSetLoad = mutation({
   args: { courier: v.id("couriers"), load: v.number() },
   handler: async (ctx, { courier, load }) => {
@@ -42,6 +45,7 @@ export const look = query({
 const load = { courier: v.id("couriers"), load: v.number() };
 
 /** Do one thing in a transaction of its own, and return how many documents it read and wrote. */
+// elsewhere-ignore: it measures from outside
 export const cost = mutation({
   args: {
     of: v.union(
@@ -49,11 +53,13 @@ export const cost = mutation({
       v.object({ do: v.literal("read"), zone: v.number(), count: v.number(), world }),
       v.object({ do: v.literal("plain write"), ...load }),
       v.object({ do: v.literal("write"), ...load, world }),
+      v.object({ do: v.literal("refresh"), id: v.string() }),
       v.object({ do: v.literal("merge"), id: v.string() }),
     ),
   },
   handler: async (ctx, { of }): Promise<{ read: number; written: number; queries: number }> => {
     if (of.do === "open") await worlds.open(ctx, { name: "Counted" });
+    if (of.do === "refresh") await worlds.refresh(ctx, of.id);
     if (of.do === "merge") await worlds.merge(ctx, of.id);
     if (of.do === "read") await ctx.runQuery(api.shop.quietest, { zone: of.zone, count: of.count, world: of.world });
     if (of.do === "write") await ctx.runMutation(api.shop.setLoad, { courier: of.courier, load: of.load, world: of.world });

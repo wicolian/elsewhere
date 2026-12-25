@@ -1,59 +1,27 @@
-import {
-  createFunctionHandle,
-  getFunctionName,
-  type FunctionReference,
-  type GenericActionCtx,
-  type GenericDataModel,
-  type GenericMutationCtx,
-} from "convex/server";
-import { ElsewhereError, notHere, refuse } from "../errors.js";
-import { dbOf, Reality, World, type Env, type RawCtx, type Timeline } from "./timeline.js";
+import { createFunctionHandle, getFunctionName, type FunctionReference } from "convex/server";
+import type { Value } from "convex/values";
+import { notHere, refuse } from "../errors.js";
+import { dbOf } from "./db.js";
+import { Reality } from "./reality.js";
+import { SESSION, settle, type AnyCtx, type Session } from "./session.js";
+import type { Env, Timeline } from "./timeline.js";
 import type { WorldInfo } from "./types.js";
+import { World } from "./world.js";
 
 type AnyFunction = FunctionReference<any, any>;
 type Args = Record<string, unknown>;
 type Kind = "query" | "mutation" | "action";
-/** Loosely, whichever ctx Convex gave us. Each kind of function only gets the parts its own ctx has. */
-export type AnyCtx = GenericMutationCtx<GenericDataModel> & GenericActionCtx<GenericDataModel>;
-
-/** On every ctx we hand out, so `worlds.*` can find its way back to Convex's own. Survives `{ ...ctx }`. */
-const SESSION = Symbol("elsewhere");
-type Session = { raw: AnyCtx; timeline: Timeline | null; world: WorldInfo | null };
 
 const DAY = 24 * 60 * 60 * 1000;
-
-/** Put everything written so far where others can see it, and stop trusting what we remember. */
-async function settle(timeline: Timeline | null) {
-  await timeline?.flush();
-  timeline?.forget();
-}
-
-/** For `worlds.*`: Convex's own ctx, after settling, and the world the caller is in. */
-export async function step(ctx: object): Promise<Pick<Session, "raw" | "world">> {
-  const session = (ctx as { [SESSION]?: Session })[SESSION];
-  if (!session) return { raw: ctx as AnyCtx, world: null };
-  await settle(session.timeline);
-  return session;
-}
-
-export async function findWorld(ctx: Pick<RawCtx, "runQuery">, { component }: Env, id: string): Promise<WorldInfo> {
-  const world = await ctx.runQuery(component.worlds.get, { id });
-  if (!world) throw new ElsewhereError("WORLD_NOT_FOUND", `There is no world ${id}.`);
-  if (world.state !== "open") {
-    throw new ElsewhereError("WORLD_CLOSED", `The world "${world.name}" is ${world.state}, so it cannot be used.`);
-  }
-  return world;
-}
 
 /** Run a handler in reality or in a world. */
 export async function runIn<T>(
   kind: Kind,
   raw: AnyCtx,
   env: Env,
-  worldId: string | undefined,
+  world: WorldInfo | null,
   handler: (ctx: object) => Promise<T>,
 ): Promise<T> {
-  const world = worldId === undefined ? null : await findWorld(raw, env, worldId);
   const timeline =
     kind === "action" ? null
     : world ? new World(raw, env, world.id)
@@ -79,20 +47,20 @@ function inReality(raw: AnyCtx, timeline: Timeline | null) {
       await raw.scheduler.runAfter(0, run, payload);
     },
     ...(timeline && {
-      runQuery: settled(timeline, raw.runQuery),
-      runMutation: settled(timeline, raw.runMutation),
+      runQuery: settled(timeline, raw.runQuery as Run),
+      runMutation: settled(timeline, raw.runMutation as Run),
     }),
   };
 }
 
 type Effect = { label: string; payload: Args; run: AnyFunction };
 
-function inWorld(raw: AnyCtx, { component }: Env, world: WorldInfo, timeline: Timeline | null) {
-  const hold = async (what: { kind: string; label: string; ticket?: string; due?: boolean; at?: number }, run: AnyFunction, payload: Args = {}) => {
+function inWorld(raw: AnyCtx, { component, labels }: Env, world: WorldInfo, timeline: Timeline | null) {
+  const hold = async (what: { kind: string; label: string; ticket?: string; state?: "due"; at?: number }, run: AnyFunction, payload: Args = {}) => {
     await raw.runMutation(component.held.hold, {
       world: world.id,
       ticket: null,
-      due: false,
+      state: "held",
       at: world.clock,
       inherited: false,
       ...what,
@@ -106,7 +74,10 @@ function inWorld(raw: AnyCtx, { component }: Env, world: WorldInfo, timeline: Ti
     const ticket = await raw.scheduler.runAfter(DAY, run, payload ?? {});
     await raw.scheduler.cancel(ticket);
     // Another component knows nothing of worlds, so a job there must wait for the merge.
-    await hold({ kind: "job", label: `Run ${nameOf(run)}`, ticket, due: !isComponent(run), at: Number(time) }, run, payload);
+    const state = isComponent(run) ? {} : ({ state: "due" } as const);
+    const name = nameOf(run);
+    const label = labels[name]?.((payload ?? {}) as Record<string, Value>) ?? `Run ${name}`;
+    await hold({ kind: "job", label, ticket, at: Number(time), ...state }, run, payload);
     return ticket;
   };
 
@@ -121,7 +92,7 @@ function inWorld(raw: AnyCtx, { component }: Env, world: WorldInfo, timeline: Ti
   };
 
   return {
-    world: { id: world.id, name: world.name, kind: world.kind, clock: world.clock },
+    world,
     now: () => world.clock,
     effect: (kind: string, { label, payload, run }: Effect) => hold({ kind, label }, run, payload),
     runQuery: alongside("runQuery"),
@@ -134,7 +105,11 @@ function inWorld(raw: AnyCtx, { component }: Env, world: WorldInfo, timeline: Ti
         await raw.runMutation(component.held.cancel, { world: world.id, ticket });
       },
     },
-    storage: refuse("Files are shared by every world", "Store and read files in reality, and keep only their ids in rows."),
+    storage: refuse(
+      "Files are shared by every world",
+      "Store and delete files in reality, and keep only their ids in rows.",
+      readsOf(raw.storage as object as Args),
+    ),
     vectorSearch: () => {
       throw notHere("Vector search only knows the real rows", "Read the rows with an index instead.");
     },
@@ -142,6 +117,9 @@ function inWorld(raw: AnyCtx, { component }: Env, world: WorldInfo, timeline: Ti
 }
 
 type Run = (target: AnyFunction, ...rest: any[]) => Promise<unknown>;
+
+/** Looking at a file changes nothing. Which of these there are depends on the kind of function. */
+const readsOf = ({ getUrl, getMetadata, get }: Args) => ({ getUrl, getMetadata, get });
 
 /** What we call can see what we wrote, and we can see what it wrote. */
 const settled =

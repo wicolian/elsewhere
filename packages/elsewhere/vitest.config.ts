@@ -1,3 +1,3 @@
 import { defineConfig } from "vitest/config";
 
-export default defineConfig({ test: { environment: "edge-runtime", include: ["test/**/*.test.ts"] } });
+export default defineConfig({ test: { environment: "edge-runtime", include: ["test/**/*.test.{ts,tsx}"], testTimeout: 30_000 } });

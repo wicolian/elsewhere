@@ -16,32 +16,45 @@ export const held = {
   at: v.number(),
   /** The job id the app was given. Effects have none. */
   ticket: v.union(v.string(), v.null()),
-  /** A job runs when the world's clock reaches `at`. Anything else waits for the merge. */
-  due: v.boolean(),
-  /** Already pending in the parent when this world opened. */
+  /**
+   * `due`: a job that runs when the world's clock reaches `at`. `held`: waits for the merge.
+   * `done`: it ran or was cancelled here. Kept, because the merge must do the same to the parent's copy of the job.
+   */
+  state: v.union(v.literal("due"), v.literal("held"), v.literal("done")),
+  /** A copy of a job that was already pending in the parent. */
   inherited: v.boolean(),
 };
 
-/** Every scope counts the worlds opened from it. `epoch` goes up at each opening, `open` is how many are still open. */
-const forks = { epoch: v.number(), open: v.number() };
+/** Every scope counts the worlds that leave from it. `epoch` goes up each time one does, `open` is how many are still open. */
+const counts = { epoch: v.number(), open: v.number() };
+
+/**
+ * Where a world leaves the scope it was opened from, where that one left the next, and so on up to reality. A world
+ * sees each of those scopes as it was when that epoch began. Each world keeps its own list, so refreshing one never
+ * moves the ground under the worlds opened from it.
+ */
+export const forks = v.array(v.object({ scope, epoch: v.number() }));
 
 export default defineSchema({
-  /** One row: the forks of reality. Real mutations only read it, so they never conflict with each other over it. */
-  reality: defineTable(forks),
+  /** One row: the counts of reality. Real mutations only read it, so they never conflict with each other over it. */
+  reality: defineTable(counts),
 
   worlds: defineTable({
     name: v.string(),
     kind,
     state,
     parent: v.union(v.id("worlds"), v.null()),
-    /** The parent's epoch when this world opened. The world sees the parent as it was at the start of that epoch. */
-    forkSeq: v.number(),
+    forks,
     openedAt: v.number(),
+    /** When it left, or last caught up. After that it is left alone for `ttl` milliseconds and then discarded. */
+    asOf: v.number(),
+    ttl: v.number(),
     clock: v.number(),
     meta: v.any(),
-    ...forks,
+    ...counts,
   })
-    .index("by_parent", ["parent", "state", "forkSeq"])
+    .index("by_parent", ["parent"])
+    .index("by_parent_state", ["parent", "state"])
     .index("by_state", ["state"]),
 
   /**
@@ -52,12 +65,12 @@ export default defineSchema({
     scope,
     table: v.string(),
     docId: v.string(),
-    seq: v.number(),
+    epoch: v.number(),
     before: v.optional(v.any()),
   })
-    .index("by_doc", ["scope", "docId", "seq"])
-    .index("by_table", ["scope", "table", "seq"])
-    .index("by_seq", ["scope", "seq"]),
+    .index("by_doc", ["scope", "docId", "epoch"])
+    .index("by_table", ["scope", "table", "epoch"])
+    .index("by_epoch", ["scope", "epoch"]),
 
   /** What a world changed. `doc: null` means removed here, `base: null` means added here. */
   overlay: defineTable({ world: v.id("worlds"), table: v.string(), docId: v.string(), doc: v.any(), base: v.any() })
@@ -67,6 +80,6 @@ export default defineSchema({
   /** Effects and scheduled jobs made inside a world, waiting for the merge. */
   held: defineTable({ world: v.id("worlds"), ...held })
     .index("by_world", ["world"])
-    .index("by_due", ["world", "due", "at"])
+    .index("by_state", ["world", "state", "at"])
     .index("by_ticket", ["world", "ticket"]),
 });

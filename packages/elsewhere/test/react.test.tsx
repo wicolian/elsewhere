@@ -1,0 +1,83 @@
+// @vitest-environment happy-dom
+import { ConvexProvider } from "convex/react";
+import { act, type ReactNode } from "react";
+import { createRoot } from "react-dom/client";
+import { beforeEach, expect, test } from "vitest";
+import { api } from "../example/convex/_generated/api.js";
+import { usePaginatedQuery, useQuery, World } from "../src/react/index.js";
+import { liveClient } from "./live-client.js";
+import { start } from "./setup.js";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+/** Every line any screen ever drew, so not even one frame can hide. */
+let drawn: string[] = [];
+beforeEach(() => void (drawn = []));
+const line = (text: string) => (drawn.push(text), <p>{text}</p>);
+
+// Ordinary screens. They read the answer without asking if there is something wrong with it.
+const Zone = () => line(`zone ${useQuery(api.shop.zone, { zone: 1 })?.map(({ name }) => name).join() ?? "loading"}`);
+const Counted = () => line(`counted ${useQuery(api.shop.count, { zone: 1 })?.couriers ?? "loading"}`);
+const Roster = () =>
+  line(`roster ${usePaginatedQuery(api.shop.roster, {}, { initialNumItems: 5 }).results.map(({ name }) => name.toUpperCase()).join()}`);
+
+async function show(t: ReturnType<typeof start>, screen: ReactNode) {
+  const { client, failures, update } = liveClient(t);
+  const page = document.createElement("div");
+  const rest = () => act(() => new Promise((done) => setTimeout(done, 20)));
+  await act(() => createRoot(page).render(<ConvexProvider client={client}>{screen}</ConvexProvider>));
+  await rest();
+  const updated = async () => {
+    await act(update);
+    await rest();
+  };
+  return { page, failures, update: updated };
+}
+
+const screens = (id: string) => (
+  <>
+    <Zone />
+    <World id={id} closed={<p>it is over</p>}>
+      <Zone />
+      <Counted />
+      <Roster />
+    </World>
+  </>
+);
+
+test.each(["merge", "discard"] as const)("a screen that shows a world survives its %s", async (how) => {
+  const t = start();
+  await t.mutation(api.shop.hire, { name: "Ana", zone: 1, dish: "Tea" });
+  const world = await t.mutation(api.worlds.open, { name: "plan" });
+  await t.mutation(api.shop.hire, { name: "Ben", zone: 1, dish: "Tea", world });
+  const { page, failures, update } = await show(t, screens(world));
+  const before = ["zone Ana,Ben", "counted 2", "roster BEN,ANA"];
+  expect(page.textContent).toBe(["zone Ana", ...before].join(""));
+
+  await t.mutation(api.worlds[how], { id: world });
+  drawn = [];
+  await update();
+  const reality = how === "merge" ? "zone Ana,Ben" : "zone Ana";
+  expect(page.textContent).toBe(`${reality}it is over`);
+  // On the way there, nobody saw a hole or a strange value.
+  for (const text of drawn) expect([reality, ...before]).toContain(text);
+  expect(failures).toEqual([]);
+});
+
+test("an old link to a world that is closed or was never there shows `closed` at once", async () => {
+  const t = start();
+  const world = await t.mutation(api.worlds.open, { name: "plan" });
+  await t.mutation(api.worlds.discard, { id: world });
+  for (const id of [world, "nonsense"]) {
+    const { page, failures } = await show(t, screens(id));
+    expect(page.textContent).toBe("zone it is over");
+    expect(failures).toEqual([]);
+  }
+});
+
+test("asking for a closed world by its plain id is still an error", async () => {
+  const t = start();
+  const world = await t.mutation(api.worlds.open, { name: "plan" });
+  await t.mutation(api.worlds.discard, { id: world });
+  await expect(t.query(api.shop.zone, { zone: 1, world })).rejects.toMatchObject({ data: { code: "WORLD_CLOSED" } });
+});

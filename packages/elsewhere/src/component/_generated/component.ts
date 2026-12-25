@@ -36,12 +36,12 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "internal",
         {
           at: number;
-          due: boolean;
           inherited: boolean;
           kind: string;
           label: string;
           payload: any;
           run: string | null;
+          state: "due" | "held" | "done";
           ticket: string | null;
           world: string;
         },
@@ -54,13 +54,14 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         { world: string },
         Array<{
           at: number;
-          due: boolean;
           id: string;
           inherited: boolean;
           kind: string;
           label: string;
+          madeAt: number;
           payload: any;
           run: string | null;
+          state: "due" | "held" | "done";
           ticket: string | null;
         }>,
         Name
@@ -78,15 +79,23 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         { to: number; world: string },
         {
           at: number;
-          due: boolean;
           id: string;
           inherited: boolean;
           kind: string;
           label: string;
+          madeAt: number;
           payload: any;
           run: string | null;
+          state: "due" | "held" | "done";
           ticket: string | null;
         } | null,
+        Name
+      >;
+      putBack: FunctionReference<
+        "mutation",
+        "internal",
+        { id: string },
+        null,
         Name
       >;
     };
@@ -102,7 +111,23 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "query",
         "internal",
         { world: string },
-        Array<{ base: any; doc: any; id: string; table: string }>,
+        Array<{
+          base: any;
+          doc: any;
+          id: string;
+          madeAt: number;
+          table: string;
+        }>,
+        Name
+      >;
+      rebase: FunctionReference<
+        "mutation",
+        "internal",
+        {
+          rows: Array<{ base: any; doc: any; id: string; table: string }>;
+          world: string;
+        },
+        null,
         Name
       >;
       rememberReal: FunctionReference<
@@ -137,7 +162,9 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "internal",
         { id: string },
         {
+          asOf: number;
           clock: number;
+          expiresAt: number;
           id: string;
           kind: "decision" | "dream";
           meta: any;
@@ -157,7 +184,9 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           state?: "open" | "merged" | "discarded";
         },
         Array<{
+          asOf: number;
           clock: number;
+          expiresAt: number;
           id: string;
           kind: "decision" | "dream";
           meta: any;
@@ -177,8 +206,16 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           kind: "decision" | "dream";
           meta: any;
           name: string;
+          ttl: number;
         },
         string,
+        Name
+      >;
+      refresh: FunctionReference<
+        "mutation",
+        "internal",
+        { id: string },
+        null,
         Name
       >;
       setClock: FunctionReference<

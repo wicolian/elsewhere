@@ -18,10 +18,12 @@ export class ElsewhereError extends ConvexError<{ code: ElsewhereCode; message: 
 export const notHere = (why: string, instead: string) =>
   new ElsewhereError("NOT_IN_A_WORLD", `${why}, so this cannot run inside a world. ${instead}`);
 
-/** An object that can be passed around, but says why not as soon as anything on it is called. */
-export const refuse = (why: string, instead: string) =>
-  new Proxy({}, {
-    get: () => () => {
-      throw notHere(why, instead);
-    },
+/** An object that can be passed around, but says why not as soon as anything on it is called, except what `allowed` has. */
+export const refuse = (why: string, instead: string, allowed: Record<string, unknown> = {}): object =>
+  new Proxy(allowed, {
+    get: (_, name) =>
+      Reflect.get(allowed, name) ??
+      (() => {
+        throw notHere(why, instead);
+      }),
   });

@@ -150,7 +150,7 @@ export class WorldQuery implements AsyncIterable<Row> {
     const isNext = (row: Row) => !after || this.#compare(this.#position(row), after) > 0;
 
     const ours = [...changed.values()]
-      .filter((row) => row !== null)
+      .filter((row): row is Row => row !== null)
       .filter((row) => this.#inBounds((field) => fieldAt(row, field)) && isNext(row))
       .map((row) => ({ row, position: this.#position(row) }))
       .sort((a, b) => this.#compare(a.position, b.position));

@@ -9,23 +9,27 @@ import {
   type GenericSchema,
   type SchemaDefinition,
 } from "convex/server";
-import { v, type PropertyValidators, type Validator } from "convex/values";
 import type { ComponentApi } from "../component/_generated/component.js";
-import { runIn, type AnyCtx } from "./ctx.js";
-import type { ActionCtx, Builder, MutationCtx, QueryCtx } from "./types.js";
+import { closedAnswer, orClosed } from "../closed.js";
+import type { ActionCtx, Builder, MutationCtx, QueryCtx } from "./builders.js";
+import { runIn } from "./ctx.js";
+import { mustBeOpen, type AnyCtx } from "./session.js";
+import type { Env, Labels } from "./timeline.js";
+import type { WorldInfo } from "./types.js";
+import { declaresWorld, withWorld, type ArgsValidator, type WorldArgument } from "./world-argument.js";
 import { createWorlds } from "./worlds.js";
 
 export { ElsewhereError, type ElsewhereCode } from "../errors.js";
+export type { ActionCtx, MutationCtx, QueryCtx } from "./builders.js";
+export type { Labels } from "./timeline.js";
 export type {
-  ActionCtx,
   Change,
   Clash,
   ClashKey,
   Diff,
   HeldEffect,
   MergeResult,
-  MutationCtx,
-  QueryCtx,
+  Settle,
   WorldId,
   WorldInfo as World,
 } from "./types.js";
@@ -33,29 +37,38 @@ export type {
 /**
  * Convex's own function builders, for an app that can be copied. Use them in place of `./_generated/server`. Without a
  * `world` argument their functions behave exactly as before.
+ *
+ * `labels` names scheduled jobs for people, by function: `{ "ai:chat": (args) => "Ask the AI to answer" }`.
  */
 export function createElsewhere<Schema extends SchemaDefinition<GenericSchema, boolean>>(
   component: ComponentApi,
   schema: Schema,
+  { labels = {} }: { labels?: Labels } = {},
 ) {
   type DataModel = DataModelFromSchemaDefinition<Schema>;
   type Query<V extends "public" | "internal"> = Builder<"query", QueryCtx<DataModel>, V>;
   type Mutation<V extends "public" | "internal"> = Builder<"mutation", MutationCtx<DataModel>, V>;
   type Action<V extends "public" | "internal"> = Builder<"action", ActionCtx<DataModel>, V>;
 
-  const env = { component, schema };
+  const env: Env = { component, schema, labels };
 
   const wrap = (kind: "query" | "mutation" | "action", build: (definition: any) => unknown) => (given: Definition | Handler) => {
-    const definition = typeof given === "function" ? { handler: given } : given;
-    // A function with its own `world` argument is about worlds. It runs in reality and gets the id like any other value.
-    const itsOwn = declaresWorld(definition.args);
+    const definition: Definition = typeof given === "function" ? { handler: given } : given;
+    const { args, returns, handler, ...rest } = definition;
+    if (declaresWorld(args)) {
+      return build({ ...definition, handler: (ctx: AnyCtx, args = {}) => runIn(kind, ctx, env, null, async (ctx) => handler(ctx, args)) });
+    }
     return build({
-      ...definition,
-      ...(definition.args && !itsOwn && { args: withWorld(definition.args) }),
-      handler: (ctx: AnyCtx, given: Record<string, unknown> = {}) => {
-        const { world, ...args } = given;
-        if (itsOwn || world === undefined) return runIn(kind, ctx, env, undefined, async (ctx) => definition.handler(ctx, given));
-        return runIn(kind, ctx, env, world as string, async (ctx) => definition.handler(ctx, args));
+      ...rest,
+      ...(args && { args: withWorld(args, kind) }),
+      ...(returns && { returns: kind === "query" ? orClosed(returns) : returns }),
+      handler: async (ctx: AnyCtx, { world: asked, ...args }: { world?: WorldArgument } = {}) => {
+        const run = (world: WorldInfo | null) => runIn(kind, ctx, env, world, async (ctx) => handler(ctx, args));
+        if (asked === undefined) return run(null);
+        const id = typeof asked === "string" ? asked : asked.onScreen;
+        const world = await ctx.runQuery(component.worlds.get, { id });
+        if (typeof asked === "object" && world?.state !== "open") return closedAnswer(args);
+        return run(mustBeOpen(world, id));
       },
     });
   };
@@ -67,28 +80,9 @@ export function createElsewhere<Schema extends SchemaDefinition<GenericSchema, b
     internalQuery: wrap("query", internalQueryGeneric) as unknown as Query<"internal">,
     internalMutation: wrap("mutation", internalMutationGeneric) as unknown as Mutation<"internal">,
     internalAction: wrap("action", internalActionGeneric) as unknown as Action<"internal">,
-    worlds: createWorlds(env),
+    worlds: createWorlds<DataModel>(env),
   };
 }
 
 type Handler = (ctx: object, args: Record<string, unknown>) => unknown;
-type ArgsValidator = PropertyValidators | Validator<any, "required", any>;
-type Definition = { args?: ArgsValidator; returns?: unknown; handler: Handler };
-
-const isValidator = (args: ArgsValidator): args is Validator<any, "required", any> =>
-  (args as { isConvexValidator?: unknown }).isConvexValidator === true;
-
-function declaresWorld(args: ArgsValidator | undefined): boolean {
-  if (!args) return false;
-  if (!isValidator(args)) return "world" in args;
-  if (args.kind === "union") return args.members.some((one: Validator<any, "required", any>) => declaresWorld(one));
-  return args.kind === "object" && "world" in args.fields;
-}
-
-function withWorld(args: ArgsValidator): ArgsValidator {
-  const world = v.optional(v.string());
-  if (!isValidator(args)) return { ...args, world };
-  if (args.kind === "object") return v.object({ ...args.fields, world });
-  if (args.kind === "union") return v.union(...args.members.map((one: Validator<any, "required", any>) => withWorld(one) as Validator<any, "required", any>));
-  return args; // v.any() already lets it through
-}
+type Definition = { args?: ArgsValidator; returns?: ArgsValidator; handler: Handler };

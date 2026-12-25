@@ -6,7 +6,13 @@ import { mutation, query, worlds } from "./elsewhere";
 const kind = v.optional(v.union(v.literal("decision"), v.literal("dream")));
 
 export const open = mutation({
-  args: { name: v.string(), kind, from: v.optional(v.string()), clock: v.optional(v.number()) },
+  args: {
+    name: v.string(),
+    kind,
+    from: v.optional(v.string()),
+    clock: v.optional(v.number()),
+    ttl: v.optional(v.number()),
+  },
   handler: (ctx, args) => worlds.open(ctx, args),
 });
 export const get = query({ args: { id: v.string() }, handler: (ctx, { id }) => worlds.get(ctx, id) });
@@ -25,6 +31,7 @@ export const merge = mutation({
   args: { id: v.string(), settle: v.optional(v.record(v.string(), v.union(v.literal("reality"), v.literal("world")))) },
   handler: (ctx, { id, settle }) => worlds.merge(ctx, id, { settle }),
 });
+export const refresh = mutation({ args: { id: v.string() }, handler: (ctx, { id }) => worlds.refresh(ctx, id) });
 export const discard = mutation({ args: { id: v.string() }, handler: (ctx, { id }) => worlds.discard(ctx, id) });
 export const setClock = mutation({
   args: { id: v.string(), to: v.number() },

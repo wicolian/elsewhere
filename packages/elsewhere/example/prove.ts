@@ -97,6 +97,9 @@ const opened = {
   writeCost: await count({ do: "write", ...next() }),
 };
 const after = await client.query(shop.quietest, { zone: 1, count: 100, world: plan });
+await client.mutation(worlds.refresh, { id: plan });
+const caughtUp = await client.query(shop.quietest, { zone: 1, count: 100, world: plan });
+const reality = await client.query(shop.quietest, { zone: 1, count: 100 });
 await discardAll();
 note("Write one row, one world open", opened.write, opened.writeCost);
 note(`Open a world on ${(ROWS + 10).toLocaleString("en")} rows`, large.open, large.cost);
@@ -114,9 +117,12 @@ await discardAll();
 const merges = await Promise.all([1, 2, 3, 4, 5, 6].map((n) => open(`Merge ${n}`)));
 for (const world of merges) for (let n = 0; n < 20; n++) await client.mutation(shop.setLoad, { ...next(), world });
 const last = merges.pop()!;
+const catching = await time({ refresh: () => client.mutation(worlds.refresh, { id: last }) }, merges.length);
+note("Refresh a world with 20 changed rows", catching.refresh, await count({ do: "refresh", id: last }));
 const merging = await time({ merge: () => client.mutation(worlds.merge, { id: merges.pop()! }) }, merges.length);
 note("Merge a world with 20 changed rows", merging.merge, await count({ do: "merge", id: last }));
 const merged = await client.query(worlds.get, { id: last });
+const onScreen = await client.query(shop.zone, { zone: 1, world: { onScreen: last } } as never);
 
 // An evening in a world: an order cooks and goes out, a customer is told something, a text is planned for later.
 const hour = 60 * 60 * 1000;
@@ -145,8 +151,8 @@ claim(
   closed.writeCost.written === closed.plainCost.written,
 );
 claim(`reality changed ${TIMES + 1} rows and the open world still reads the same`, same(before, after));
-claim("a world is closed once it is merged", merged?.state === "merged");
-
+claim("after a refresh it reads what reality reads", same(caughtUp, reality) && !same(caughtUp, after));
+claim("a merged world is closed, and a screen that shows it is told so without an error", merged?.state === "merged" && same(onScreen, { elsewhere: "world closed" }));
 claim(
   "three hours pass in a world at once, and only its own jobs run",
   lived.ran === 2 && lived.done && dreamt.find(({ _id }) => _id === tea)?.status === "done",
@@ -158,7 +164,7 @@ const seed = Date.now() % 100_000;
 const seen = await check(client, { seed, steps: 60 });
 claim(
   `${seen.reads} random reads across ${seen.worlds} worlds match plain copies of the data ` +
-    `(seed ${seed}, ${seen.writes} writes, ${seen.merges} merges, ${seen.clashes} clashes)`,
+    `(seed ${seed}, ${seen.writes} writes, ${seen.refreshes} refreshes, ${seen.merges} merges, ${seen.clashes} clashes)`,
   true,
 );
 

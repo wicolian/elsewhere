@@ -10,17 +10,19 @@ type Body = { messages: { role: string; content: string | null }[]; tools: { fun
 const call = (name: string, args: object = {}): Call => ({ name, arguments: JSON.stringify(args) });
 
 /** What it says, turn by turn. Each agent goes through this on its own. */
-const SCRIPT: Call[][] = [
+const script = (target: string): Call[][] => [
   [call("hire_ferry", { ferry: "north", until: 240 }), { name: "set_batch", arguments: "{not json" }],
-  [call("set_fee", { isle: "saltgate", coins: 9, world: null }), call("set_fee", { isle: "saltgate", coins: 9, city: "another" }), call("burn_it_down")],
+  [call("set_fee", { isle: "saltgate", coins: 9, world: target }), call("set_fee", { isle: "saltgate", coins: 9, city: "another" }), call("burn_it_down")],
   [call("set_pick_rule", { rule: "nearest" }), call("dream")],
   [call("open_popup", { isle: "kilnhill" }), call("dream")],
   [call("finish")],
 ];
 
-export function answer(body: Body) {
+/** `target` is a world that is not the agent's own, for it to try and reach. */
+export function answer(body: Body, target = "") {
   const turn = body.messages.filter(({ role }) => role === "assistant").length;
-  const calls = SCRIPT[Math.min(turn, SCRIPT.length - 1)]!.map((fn, i) => ({ id: `call_${turn}_${i}`, type: "function", function: fn }));
+  const turns = script(target);
+  const calls = turns[Math.min(turn, turns.length - 1)]!.map((fn, i) => ({ id: `call_${turn}_${i}`, type: "function", function: fn }));
   return {
     choices: [{ message: { role: "assistant", content: null, tool_calls: calls } }],
     usage: { prompt_tokens: Math.ceil(JSON.stringify(body).length / 4), completion_tokens: 60 },

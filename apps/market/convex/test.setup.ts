@@ -37,7 +37,9 @@ export function market() {
     },
     /** Ask, and wait for the plans. */
     async ask(city: Id<"cities">, question: string) {
-      const ask = await t.mutation(api.ask.start, { city, visitor: ME, question });
+      return market.plans(await t.mutation(api.ask.start, { city, visitor: ME, question }));
+    },
+    async plans(ask: Id<"asks">) {
       for (let i = 0; i < 400; i++) {
         const seen = await t.query(api.ask.view, { ask });
         if (seen.state !== "thinking") return seen;

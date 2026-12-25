@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { answer } from "../scripts/fake-model";
-
+import { api } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { AGENTS, limiter, SPEND_PER_DAY, STEPS_PER_RUN } from "./limits";
 import { market, ME } from "./test.setup";
@@ -29,19 +29,22 @@ afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.unstubAllEnvs();
 
 describe("agents with a model", () => {
   test("pull real levers in their own world, and cannot name another one", async () => {
-    model((body) => Response.json(answer(body)));
-    const ask = await m.ask(city, QUESTION);
+    const id = await m.t.mutation(api.ask.start, { city, visitor: ME, question: QUESTION });
+    const target = (await m.t.query(api.ask.view, { ask: id })).agents.at(-1)!.world;
+    model((body) => Response.json(answer(body, target)));
+    const ask = await m.plans(id);
     expect(ask.mode).toBe("ai");
     expect(ask.agents.map(({ state }) => state)).toEqual(Array(AGENTS).fill("done"));
     const { world, plan } = ask.agents[0]!;
-    // The script asks for a fee of 9 with `world: null` and with another `city`. Neither may happen anywhere.
+    // The script asks for a fee of 9 in another agent's world, and in another city. Neither may happen anywhere.
     expect(plan.join()).toMatch(/Kiln Ferry/);
-    for (const where of [undefined, world]) expect((await m.view(city, where)).rules.fee.saltgate).not.toBe(9);
+    for (const where of [undefined, ...ask.agents.map((agent) => agent.world)]) expect((await m.view(city, where)).rules.fee.saltgate).not.toBe(9);
     expect((await m.view(city)).links.find(({ key }) => key === "north")!.open).toBe(false);
     expect((await m.view(city, world)).links.find(({ key }) => key === "north")!.open).toBe(true);
     // Told what went wrong, so a real model can correct itself. And what the visitor ruled out is not on offer.
     const told = asked.at(-1)!.messages.filter(({ role }) => role === "tool").map(({ content }) => content);
     expect(told).toContain("Those are not valid arguments for set_batch.");
+    expect(told.filter((said) => said === "Those are not valid arguments for set_fee.")).toHaveLength(2);
     expect(told).toContain("There is no tool called burn_it_down.");
     expect(asked[0]!.tools.map((tool) => tool.function.name)).not.toContain("text_customers");
     expect(JSON.stringify(asked)).not.toContain(ME);

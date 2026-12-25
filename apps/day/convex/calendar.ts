@@ -1,5 +1,6 @@
 // Your own calendar: its events come in as a day, and what you decided goes back out when you say so. We never delete an
 // event, never cancel one, and never touch one that other people see.
+// elsewhere-ignore-file: your calendar is outside of every plan
 import { v } from "convex/values";
 import type { Infer } from "convex/values";
 import type { Day } from "day-rules";
@@ -79,7 +80,6 @@ export const arrived = action({
     watched("calendar.arrived", () => back(ctx, proof)),
 });
 
-// elsewhere-ignore: what somebody has connected is no part of a day
 export const disconnect = mutation({
   args: { what },
   returns: v.null(),
@@ -125,7 +125,6 @@ export const bring = action({
 });
 
 /** Whether this may be asked for at all, and from when until when. */
-// elsewhere-ignore: the desk is about plans, so none of it is ever inside one
 export const ready = internalMutation({
   args: { ...whichDay, zone: v.string() },
   handler: async (ctx, { day: id, midnight, zone }) => {
@@ -148,7 +147,6 @@ export const ready = internalMutation({
   },
 });
 
-// elsewhere-ignore: the plans of this day are closed first
 export const take = internalMutation({
   args: { day: v.optional(v.id("days")), midnight: v.number(), zone: v.string(), events: v.array(v.any()) },
   handler: async (ctx, { day: id, midnight, zone, events }): Promise<Brought> => {
@@ -452,7 +450,6 @@ async function settle(ctx: ActionCtx, { link }: { link: Link }, job: Job): Promi
 }
 
 /** Take the calendar for yourself, and make the list. Null when somebody has it. */
-// elsewhere-ignore: the desk is about plans, so none of it is ever inside one
 export const lock = internalMutation({
   args: { day: v.id("days"), isBack: v.boolean() },
   returns: v.union(
@@ -513,7 +510,6 @@ export const lock = internalMutation({
   },
 });
 
-// elsewhere-ignore: the desk is about plans, so none of it is ever inside one
 export const unlock = internalMutation({
   args: { service: v.id("services"), lease: v.string() },
   handler: async (ctx, { service, lease }) => {
@@ -523,7 +519,6 @@ export const unlock = internalMutation({
 });
 
 /** False when the day has been deleted in the meantime. Then the calendar stays as it is. */
-// elsewhere-ignore: the desk is about plans, so none of it is ever inside one
 export const intend = internalMutation({
   args: { row: v.id("events"), now: slot, etag: v.string(), want: slot },
   returns: v.boolean(),
@@ -533,7 +528,6 @@ export const intend = internalMutation({
     return true;
   },
 });
-// elsewhere-ignore: the desk is about plans, so none of it is ever inside one
 export const wrote = internalMutation({
   args: { row: v.id("events"), now: slot, etag: v.string() },
   handler: async (ctx, { row, ...known }) => {
@@ -541,7 +535,6 @@ export const wrote = internalMutation({
       await ctx.db.patch("events", row, { ...known, want: null, note: null });
   },
 });
-// elsewhere-ignore: the desk is about plans, so none of it is ever inside one
 export const leave = internalMutation({
   args: { row: v.id("events"), note: v.string() },
   handler: async (ctx, { row, note }) => {
@@ -549,7 +542,6 @@ export const leave = internalMutation({
   },
 });
 /** Somebody was invited since. It is not ours to change any more. */
-// elsewhere-ignore: the desk is about plans, so none of it is ever inside one
 export const joined = internalMutation({
   args: { row: v.id("events"), whose: v.union(v.literal("shared"), v.literal("theirs")) },
   handler: async (ctx, { row, whose }) => {
@@ -557,7 +549,6 @@ export const joined = internalMutation({
   },
 });
 /** The owner did it by hand. That is how it was before us, then, and there is nothing of ours to put back. */
-// elsewhere-ignore: the desk is about plans, so none of it is ever inside one
 export const byOwner = internalMutation({
   args: { row: v.id("events"), now: slot, etag: v.string() },
   handler: async (ctx, { row, now, etag }) => {

@@ -1,5 +1,6 @@
 // A letter that leaves by itself, through the owner's own Gmail. Each goes out once at most. When we cannot know whether one
 // has gone, we say so, and nobody sends it a second time.
+// elsewhere-ignore-file: a mail is outside of every plan
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
@@ -53,7 +54,6 @@ export const send = internalAction({
 });
 
 /** Whoever gets this letter from here is the only one who ever sends it. */
-// elsewhere-ignore: a mail is outside of every plan
 export const claim = internalMutation({
   args: { letter: v.id("letters") },
   returns: v.union(
@@ -95,7 +95,6 @@ async function written(ctx: MutationCtx, day: Doc<"days">, letter: Doc<"letters"
   };
 }
 
-// elsewhere-ignore: a mail is outside of every plan
 export const done = internalMutation({
   args: { letter: v.id("letters"), mail: mailState },
   handler: async (ctx, { letter, mail }) => {
@@ -104,7 +103,6 @@ export const done = internalMutation({
 });
 
 /** Nobody came back to say how it went. One that was never touched did not go. One that was may have arrived. */
-// elsewhere-ignore: a mail is outside of every plan
 export const late = internalMutation({
   args: { letter: v.id("letters") },
   handler: async (ctx, { letter: id }) => {

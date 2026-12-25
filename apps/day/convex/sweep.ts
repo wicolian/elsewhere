@@ -1,5 +1,5 @@
-// Uses Convex's own builders on purpose: what is deleted here should not live on in the memory of somebody else's plan.
 // Nothing here is kept for longer than somebody wants it. A day without an account goes 48 hours after the last visit.
+// elsewhere-ignore-file: what is deleted here must not live on in the memory of somebody's plan
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
@@ -26,7 +26,6 @@ const TABLES = [
 ] as const;
 
 /** Clears away what belonged to a day that is gone, a batch at a time. */
-// elsewhere-ignore: what is deleted here must not live on in the memory of somebody's plan
 export const wipe = internalMutation({
   args: { day: v.id("days") },
   handler: async (ctx, { day }) => {
@@ -53,7 +52,6 @@ export async function drop(ctx: MutationCtx, day: Id<"days">) {
 }
 
 /** Only the plans asked for last are still looked at. A day in an account has no end, so the ones before go here. */
-// elsewhere-ignore: the desk is about plans, so none of it is ever inside one
 export const oldAsks = internalMutation({
   args: { day: v.id("days") },
   handler: async (ctx, { day }) => {
@@ -71,7 +69,6 @@ export const oldAsks = internalMutation({
 });
 
 /** An account is closed. Whatever it makes after that moment is a new start, and stays. */
-// elsewhere-ignore: what is deleted here must not live on in the memory of somebody's plan
 export const close = internalMutation({
   args: { account: v.string(), before: v.number() },
   handler: async (ctx, args) => {
@@ -98,7 +95,6 @@ export const close = internalMutation({
 });
 
 /** Runs every hour. */
-// elsewhere-ignore: what is deleted here must not live on in the memory of somebody's plan
 export const run = internalMutation({
   args: {},
   handler: async (ctx) => {

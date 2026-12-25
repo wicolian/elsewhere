@@ -1,5 +1,6 @@
 // Turning words into a day. The rules read them first, and the browser has shown what they made of it. Only when they were
 // not sure of something a model reads them too. The words are deleted as soon as that is done.
+// elsewhere-ignore-file: the plans of a day are closed first, and people's words must not live on in one
 import type { Day } from "day-rules";
 import type { MutationCtx } from "./_generated/server";
 import { v } from "convex/values";
@@ -23,7 +24,6 @@ type What = Doc<"readings">["what"];
 /** Whether a model helps out where the rules understand nothing. Without one there is no point in sending such words. */
 export const helped = query({ args: {}, returns: v.boolean(), handler: async () => !!env.AGENT_MODEL });
 
-// elsewhere-ignore: the plans of this day are closed first, and people's words must not live on in one
 export const day = mutation({
   args: { day: v.id("days"), ...key, text: v.string() },
   returns: v.null(),
@@ -87,7 +87,6 @@ export const brief = internalQuery({
 });
 
 /** The model has read it, or has not in time. Whichever comes first counts. */
-// elsewhere-ignore: the plans of this day are closed already, and people's words must not live on in one
 export const done = internalMutation({
   args: { reading: v.id("readings"), more: v.union(found, v.null()) },
   handler: (ctx, { reading, more }) => finish(ctx, reading, more),

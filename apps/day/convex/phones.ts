@@ -1,5 +1,6 @@
 // The phones that text for a day: which one it is, waking it when there is news, and letting it go. Letting go means that
 // the number is deleted at once, and that the line goes back as soon as the last message is out.
+// elsewhere-ignore-file: a phone is no part of a day, so no plan has to remember it
 import { v } from "convex/values";
 import { components, internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
@@ -99,7 +100,6 @@ export const letGo = internalAction({
   },
 });
 
-// elsewhere-ignore: a phone is no part of a day, so no plan has to remember it
 export const gone = internalMutation({
   args,
   returns: v.null(),
@@ -127,7 +127,6 @@ export const textsIn = (ctx: Reader, space: string) =>
     .collect();
 
 /** Nobody has texted the code in time. Somebody else can have the line. */
-// elsewhere-ignore: a phone is no part of a day, so no plan has to remember it
 export const tooLate = internalMutation({
   args,
   returns: v.null(),
@@ -141,7 +140,6 @@ export const tooLate = internalMutation({
 const QUIET = "It has been quiet here for a day, so this phone is unlinked and your number is deleted.";
 
 /** Runs every hour. A line that nobody uses is one that somebody else could have. */
-// elsewhere-ignore: a phone is no part of a day, so no plan has to remember it
 export const tidy = internalMutation({
   args: {},
   returns: v.null(),

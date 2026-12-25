@@ -1,4 +1,5 @@
 // Something goes wrong. That ends the open plans first, so nothing here has to work inside one.
+// elsewhere-ignore-file: the plans of a day are closed first
 import { applyShock, SAMPLES } from "day-rules";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
@@ -9,7 +10,6 @@ import { listen } from "./read";
 import { load, save } from "./rows";
 
 /** One of the things that can go wrong with a sample day, ready to use. */
-// elsewhere-ignore: the plans of this day are closed first
 export const sample = mutation({
   args: { day: v.id("days"), ...key, shock: v.string() },
   returns: v.string(),
@@ -31,7 +31,6 @@ export const sample = mutation({
 });
 
 /** Something went wrong, in your own words. */
-// elsewhere-ignore: the plans of this day are closed first, and people's words must not live on in one
 export const tell = mutation({
   args: { day: v.id("days"), ...key, text: v.string() },
   returns: v.null(),

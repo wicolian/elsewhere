@@ -1,4 +1,5 @@
 // What an account has connected through Composio: its calendar, and its mail. Connecting, coming back from Google, letting go.
+// elsewhere-ignore-file: what somebody has connected is no part of a day
 import { v } from "convex/values";
 import { accountOf, newToken, refuse } from "./access";
 import { internal } from "./_generated/api";
@@ -69,7 +70,6 @@ export async function connect(ctx: ActionCtx, which: What, back: string): Promis
   return made.url;
 }
 
-// elsewhere-ignore: what somebody has connected is no part of a day
 export const begin = internalMutation({
   args: { what },
   returns: v.string(),
@@ -85,7 +85,6 @@ export const begin = internalMutation({
   },
 });
 
-// elsewhere-ignore: what somebody has connected is no part of a day
 export const started = internalMutation({
   args: { what, id: v.string(), proof: v.string() },
   handler: async (ctx, { what: which, id, proof }) => {
@@ -108,7 +107,6 @@ export const started = internalMutation({
   },
 });
 
-// elsewhere-ignore: what somebody has connected is no part of a day
 export const tooLate = internalMutation({
   args: { service: v.id("services"), what, id: v.string() },
   handler: async (ctx, { service: row, what: which, id }) => {
@@ -158,7 +156,6 @@ export async function arrived(ctx: ActionCtx, proof: string): Promise<What> {
   return refuse("Google has not finished yet. Try again in a minute.");
 }
 
-// elsewhere-ignore: what somebody has connected is no part of a day
 export const settled = internalMutation({
   args: { proof: v.string(), isOpen: v.boolean() },
   returns: v.boolean(),
@@ -207,7 +204,6 @@ export const cut = internalAction({
 });
 
 /** Google does not let us in any more: the permission was taken back over there. */
-// elsewhere-ignore: what somebody has connected is no part of a day
 export const lost = internalMutation({
   args: { service: v.id("services"), what, id: v.string() },
   handler: async (ctx, { service: row, what: which, id }) => {

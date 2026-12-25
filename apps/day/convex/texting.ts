@@ -1,5 +1,6 @@
 // "Text it from your phone": what the page of a day needs to link one. Nobody can be texted out of the blue. The person
 // says which phone is theirs, gets a number to text and three words, and it is their own first text that makes the link.
+// elsewhere-ignore-file: a phone is no part of a day, so no plan has to remember it
 import { v } from "convex/values";
 import { enter, key, newToken, refuse } from "./access";
 import { internal } from "./_generated/api";
@@ -61,7 +62,6 @@ export const pair = action({
 });
 
 /** Write down which phone it will be, before anybody outside is asked for anything. */
-// elsewhere-ignore: a phone is no part of a day, so no plan has to remember it
 export const begin = internalMutation({
   args: { day: v.id("days"), ...key, channel, number: v.string() },
   returns: v.object({ phone: v.id("phones"), line: v.union(v.string(), v.null()) }),
@@ -104,7 +104,6 @@ export const begin = internalMutation({
 });
 
 /** The line has come, or there is none. Returns whether anybody still wants it. */
-// elsewhere-ignore: a phone is no part of a day, so no plan has to remember it
 export const given = internalMutation({
   args: {
     phone: v.id("phones"),
@@ -120,7 +119,6 @@ export const given = internalMutation({
   },
 });
 
-// elsewhere-ignore: a phone is no part of a day, so no plan has to remember it
 export const unlink = mutation({
   args: { day: v.id("days"), ...key },
   returns: v.null(),

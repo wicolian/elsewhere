@@ -185,7 +185,7 @@ export const playAnswer = internalMutation({
     const all = await rowsOf(ctx, "letters", letter.day);
     const person = (await rowsOf(ctx, "people", letter.day)).find(({ key }) => key === letter.to);
     const refused = all.some(({ state }) => state === "no");
-    const busy = !refused && person?.role === "adult" && all.filter(({ asks }) => asks).length > 1;
+    const busy = !refused && person?.role === "adult";
     await take(ctx, letter, busy ? "no" : "yes", busy ? "Sorry, I am stuck here until later." : null);
   },
 });

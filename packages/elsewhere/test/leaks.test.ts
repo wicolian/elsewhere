@@ -70,6 +70,10 @@ describe("a function is no leak when it", () => {
       "says it is on purpose",
       `${plain}// elsewhere-ignore: a log nobody reads in a world\nexport const a = mutation(async (ctx) => ctx.db.insert("t", {}));`,
     ],
+    [
+      "is in a file that says all of it is on purpose",
+      `// Mails.\n// elsewhere-ignore-file: a mail is never inside a world\n${plain}export const a = mutation(async (ctx) => ctx.db.insert("t", {}));\nexport const b = mutation(async (ctx) => ctx.db.delete(id));`,
+    ],
     ["is a type", `import type { mutation } from "./_generated/server";\ntype A = typeof mutation;`],
   ])("%s", (_, source) => {
     expect(leaksIn(source)).toEqual([]);

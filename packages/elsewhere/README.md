@@ -210,7 +210,7 @@ About 2,600 lines, in two halves. A component cannot see the app's tables, so [`
 - Opening, refreshing and closing a world writes the counter that real mutations read. One that is running at that very moment starts over.
 - A function that reads more than 16 rows of a table by id, without a query that found them, looks at the whole table's changes instead.
 
-**The check reads text, not types.** It follows imports of `_generated/server` and the names they get in that file. When a function hands its whole `ctx` to other code, it cannot see what happens there, so it lists that too. If one is meant to be like this, say why above it: `// elsewhere-ignore: only its own table`.
+**The check reads text, not types.** It follows imports of `_generated/server` and the names they get in that file. When a function hands its whole `ctx` to other code, it cannot see what happens there, so it lists that too. If one is meant to be like this, say why above it: `// elsewhere-ignore: only its own table`. Where that is true of a whole file, say it once, on a line of its own: `// elsewhere-ignore-file: a mail is never inside a world`.
 
 **Merging.**
 

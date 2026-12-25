@@ -64,7 +64,7 @@ A pagination cursor in a world has the index values of the last row in it. Do no
 
 ## The check reads text
 
-`npx convex-elsewhere check` follows imports of `_generated/server`, and does not know types. When a function hands its whole `ctx` to other code, it cannot see what happens there, so it lists that function as well. If one is meant to be like this, say why in a comment above it, and the check leaves it out: `// elsewhere-ignore: it only writes to its own table`.
+`npx convex-elsewhere check` follows imports of `_generated/server`, and does not know types. When a function hands its whole `ctx` to other code, it cannot see what happens there, so it lists that function as well. If one is meant to be like this, say why in a comment above it, and the check leaves it out: `// elsewhere-ignore: it only writes to its own table`. For a whole file, say it once: `// elsewhere-ignore-file: a mail is never inside a world`.
 
 ## Not tried yet
 

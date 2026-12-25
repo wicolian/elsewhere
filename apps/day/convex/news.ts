@@ -1,6 +1,7 @@
 // What a phone hears without having asked: what became of its words, the days it can choose from, what somebody answered,
 // and the messages to pass on. All of it follows from what happens to the day, wherever it happens. Somebody can text the
 // trouble, keep a plan on the page, and still hear in the chat that Jo said yes.
+// elsewhere-ignore-file: a phone is no part of a day, so no plan has to remember it
 import { inside, problems } from "day-rules";
 import { ConvexError, v } from "convex/values";
 import { asPhone } from "./access";
@@ -55,7 +56,6 @@ export async function promise(ctx: MutationCtx, phone: Doc<"phones">, lead: stri
 const NOTE = 100;
 
 /** The words have been read, and the day is as they say. */
-// elsewhere-ignore: a phone is no part of a day, so no plan has to remember it
 export const read = internalMutation({
   args,
   returns: v.null(),
@@ -98,7 +98,6 @@ export async function plansOf(ctx: Pick<QueryCtx, "db">, ask: Id<"asks">) {
 }
 
 /** The eight are ready. */
-// elsewhere-ignore: a phone is no part of a day, so no plan has to remember it
 export const offer = internalMutation({
   args,
   returns: v.null(),
@@ -130,7 +129,6 @@ export const toOffer = ({ index, outcome }: Doc<"agents">): Offered => ({
 });
 
 /** Somebody has answered on their link. */
-// elsewhere-ignore: a phone is no part of a day, so no plan has to remember it
 export const answered = internalMutation({
   args: { letter: v.id("letters") },
   returns: v.null(),
@@ -166,7 +164,6 @@ const LOOK_MS = 400,
  * The messages to pass on, one text each and one after the other, because they were announced in this order. Each is
  * exactly what the other person should get. Nothing of ours is added, because it is forwarded as it is.
  */
-// elsewhere-ignore: a phone is no part of a day, so no plan has to remember it
 export const forward = internalMutation({
   args: { ...args, letters: v.array(v.id("letters")), looks: v.number() },
   returns: v.null(),

@@ -1,5 +1,6 @@
 // The eight at work. Each has a copy of the day and a lease on its job. This file is about the job. What a lever does to
 // the copy is in `levers.ts`, and `ask.ts` is what a person sees of it all.
+// elsewhere-ignore-file: this is about plans, so none of it is ever inside one
 import { plan, problems } from "day-rules";
 import type { Day } from "day-rules";
 import { v } from "convex/values";
@@ -73,7 +74,6 @@ export async function pullFor(
 }
 
 /** Follow the rules, a few levers at a time, so that the change can be followed on the screen. */
-// elsewhere-ignore: the desk is about plans, so none of it is ever inside one
 export const step = internalMutation({
   args: lease,
   handler: async (ctx, args) => {
@@ -126,7 +126,6 @@ export const briefs = rawQuery({
 });
 
 /** A model wants to pull levers. It only says which and how. Where that happens is on the agent's row. */
-// elsewhere-ignore: the desk is about plans, so none of it is ever inside one
 export const tryLevers = internalMutation({
   args: { ...lease, pulls: v.array(pulled) },
   returns: v.object({ says: v.array(v.string()), works: v.boolean() }),
@@ -146,7 +145,6 @@ export const tryLevers = internalMutation({
 });
 
 /** The model has said what it had to say. If the day does not work yet, the rules finish it in the same copy. */
-// elsewhere-ignore: the desk is about plans, so none of it is ever inside one
 export const thought = internalMutation({
   args: { ...lease, spent: v.number() },
   handler: async (ctx, { spent, ...given }) => {
@@ -159,7 +157,6 @@ export const thought = internalMutation({
   },
 });
 /** What an agent did not spend goes back into the day's budget. */
-// elsewhere-ignore: the desk is about plans, so none of it is ever inside one
 export const giveBack = internalMutation({
   args: { unused: v.number() },
   handler: async (ctx, { unused }) => {
@@ -168,7 +165,6 @@ export const giveBack = internalMutation({
 });
 
 /** What a lever you pulled yourself in a copy came to. Part of the same transaction, so the desk always tells what is in the copy. */
-// elsewhere-ignore: the desk is about plans, so none of it is ever inside one
 export const noted = internalMutation({
   args: { world: v.string(), doing: v.string(), outcome },
   handler: async (ctx, { world, ...news }) => {
@@ -176,7 +172,6 @@ export const noted = internalMutation({
     if (agent) await ctx.db.patch("agents", agent._id, news);
   },
 });
-// elsewhere-ignore: the desk is about plans, so none of it is ever inside one
 export const reword = internalMutation({
   args: { world: v.string(), to: v.string(), text: v.string() },
   handler: async (ctx, { world, to, text }) => {
@@ -193,7 +188,6 @@ export const agentIn = (ctx: Pick<QueryCtx, "db">, world: string) =>
     .unique();
 
 /** Your own levers have a limit too, for real and in a plan. A copy cannot count, so it asks here. */
-// elsewhere-ignore: the desk is about plans, so none of it is ever inside one
 export const slowDown = internalMutation({
   args: { day: v.id("days"), world: v.union(v.string(), v.null()) },
   handler: (ctx, { day }) => atMost(ctx, "changePerDay", day, "That is a lot of changes at once."),
@@ -227,7 +221,6 @@ export async function handToRules(ctx: MutationCtx, agent: Doc<"agents">) {
 }
 
 /** The real day has moved on, because somebody answered or you changed it. Bring one plan up to date, and mend what broke. */
-// elsewhere-ignore: the desk is about plans, so none of it is ever inside one
 export const catchUp = internalMutation({
   args: { agent: v.id("agents") },
   handler: async (ctx, args) => {
@@ -260,7 +253,6 @@ export const catchUp = internalMutation({
  * lever of a neighbour would make it start again. When it is plain, the rules are left out of it: they need a while, and a
  * step that takes too long is stopped and not tried again.
  */
-// elsewhere-ignore: the desk is about plans, so none of it is ever inside one
 export const ready = internalMutation({
   args: { ask: v.id("asks"), isPlain: v.optional(v.boolean()) },
   handler: async (ctx, { ask: id, isPlain = false }) => {

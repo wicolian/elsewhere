@@ -16,7 +16,9 @@ const WRITES = /\bdb\s*\.\s*(?:insert|patch|replace|delete)\s*\(/;
 const HANDS_OVER = /(?:[(,=:]|\.\.\.)\s*(?:ctx\s*\.\s*db|ctx|db)\s*(?=[,;)}\n])/;
 /** Our own helpers may have it. They keep the history themselves. */
 const OURS = /\bworlds\s*\.\s*\w+\(\s*ctx\b/g;
-const IGNORE = /\/\/\s*elsewhere-ignore\b/;
+/** Above one function, or once for a file in which nothing is ever inside a world. */
+const IGNORE = /\/\/\s*elsewhere-ignore(?![-\w])/;
+const IGNORE_FILE = /^\/\/\s*elsewhere-ignore-file\b/m;
 
 /** @param {string} folder @returns {{ files: number, leaks: Leak[] }} */
 export function findLeaks(folder) {
@@ -37,6 +39,7 @@ function* sourceFiles(folder) {
 
 /** @param {string} source @returns {{ line: number, why: string }[]} */
 export function leaksIn(source) {
+  if (IGNORE_FILE.test(source)) return [];
   const code = blank(source);
   const lines = source.split("\n");
   const leaks = [];

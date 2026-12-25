@@ -1,4 +1,5 @@
 // "Give me eight days that still work." An ask opens a copy of the day for each agent and merges the one you keep.
+// elsewhere-ignore-file: this is about plans, so none of it is ever inside one
 import { applyShock, plan, problems, SAMPLES, TEMPERS, toTell } from "day-rules";
 import type { Day } from "day-rules";
 import { v } from "convex/values";
@@ -20,7 +21,6 @@ import { shapeOf } from "./same";
 
 const OVER = "These plans are no longer open. Ask for eight new ones.";
 
-// elsewhere-ignore: the desk is about plans, so none of it is ever inside one
 export const start = mutation({
   args: { day: v.id("days"), ...key },
   returns: v.id("asks"),
@@ -159,7 +159,6 @@ export const review = query({
 const tell = (ctx: QueryCtx, clashes: Parameters<typeof tellClash>[0][]) =>
   Promise.all(clashes.map(async (clash) => tellClash(clash, await ctx.db.get(clash.id as Id<"things">))));
 
-// elsewhere-ignore: the desk is about plans, so none of it is ever inside one
 export const keep = mutation({
   args: {
     world: v.string(),
@@ -208,7 +207,6 @@ export async function keepPlan(
  * was lost on the way never leaves somebody waiting. `since` is when this ask was ready before, if it was: a timer from
  * before the day changed must not cut off the work that came after.
  */
-// elsewhere-ignore: the desk is about plans, so none of it is ever inside one
 export const hurry = internalMutation({
   args: { ask: v.id("asks"), since: v.union(v.number(), v.null()), last: v.boolean() },
   handler: async (ctx, { ask: id, since, last }) => {
@@ -222,7 +220,6 @@ export const hurry = internalMutation({
   },
 });
 
-// elsewhere-ignore: the desk is about plans, so none of it is ever inside one
 export const expire = internalMutation({
   args: { ask: v.id("asks") },
   handler: async (ctx, args) => {

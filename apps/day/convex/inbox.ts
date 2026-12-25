@@ -1,5 +1,6 @@
 // What comes in from a phone. Photon may bring a text twice, late, or in the wrong order, so each one is written down
 // first, once, with the time it was sent. A turn then reads whatever has not been read yet, and gives one answer.
+// elsewhere-ignore-file: a text is no part of a day, so no plan has to remember it
 import { problems } from "day-rules";
 import { v } from "convex/values";
 import { asPhone, refuse } from "./access";
@@ -23,7 +24,6 @@ import { meaningOf } from "./texts";
 type Incoming = { content?: { type?: string; text?: string }; timestamps?: { receivedAt?: string } };
 
 /** In front of the component's own inbox. That one keeps what it gets, so it gets the id and not the message. */
-// elsewhere-ignore: a text is no part of a day, so no plan has to remember it
 export const arrive = internalMutation({
   args: {
     spaceId: v.string(),
@@ -65,7 +65,6 @@ export const arrive = internalMutation({
 const LOST = "Something went wrong on our side. Send that once more.";
 
 /** Read what is new and answer it in one text. When another text comes before the answer is out, the answer is not lost. */
-// elsewhere-ignore: a text is no part of a day, so no plan has to remember it
 export const turn = internalMutation({
   args: { spaceId: v.string(), turnId: v.string(), messages: v.array(v.any()), carried: v.array(v.any()) },
   returns: v.null(),
@@ -113,7 +112,6 @@ function together(texts: Doc<"texts">[]): { words: string; at: number }[] {
 }
 
 /** Do what one text says. The answer is null when there is nothing to say yet, or nothing worth saying. */
-// elsewhere-ignore: the desk is about plans, so none of it is ever inside one
 export const act = internalMutation({
   args: { space: v.string(), words: v.string(), at: v.number() },
   returns: v.union(v.string(), v.null()),
@@ -229,7 +227,6 @@ async function choose(
 }
 
 /** Keep a plan and pass its messages on, or leave everything as it was. */
-// elsewhere-ignore: the desk is about plans, so none of it is ever inside one
 export const keep = internalMutation({
   args: { phone: v.id("phones"), world: v.string() },
   returns: v.string(),

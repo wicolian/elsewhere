@@ -1,5 +1,6 @@
 // Speaking your day. The browser talks to the speech service itself, with a token that is good for one minute. The key
 // stays here, and no sound passes through this app.
+// elsewhere-ignore-file: speaking comes before there is any plan
 import { v } from "convex/values";
 import { checkVisitor, refuse } from "./access";
 import { internal } from "./_generated/api";
@@ -37,7 +38,6 @@ export const token = action({
     }),
 });
 
-// elsewhere-ignore: the desk is about plans, so none of it is ever inside one
 export const count = internalMutation({
   args: { visitor: v.string() },
   handler: async (ctx, { visitor }) => {

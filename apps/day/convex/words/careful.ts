@@ -43,7 +43,14 @@ export const words = internalAction({
 });
 
 /** The first call after a quiet hour waits ten seconds for all of this to be loaded. So that happens while you still type. */
-export const warm = internalAction({ args: {}, returns: v.null(), handler: async () => null });
+export const warm = internalAction({
+  args: {},
+  returns: v.null(),
+  handler: async () => {
+    await theModel(process.env.READER_MODEL);
+    return null;
+  },
+});
 
 export type Job = { what: "day" | "trouble"; text: string; day: Day };
 /** What the model wrote last, and what is wrong with it. When its time runs out in the second turn, the first one counts. */

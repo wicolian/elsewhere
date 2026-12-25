@@ -319,7 +319,7 @@ const isSpokenOf = ({ title, where, with: others }: Thing | ToldThing, said: str
   sharesAWord([title, where ?? "", ...(others ?? [])].join(" "), said);
 /** "Can you start at five" is about your shift, and "it starts at five now" about what they said before. */
 const ABOUT_WORK =
-    /\b(?:work|shift|start|stay|boss|manager|control|cover|finish|overrun\w*|out|done|get away|job|office|late)\b/i,
+    /\b(?:work|shift|start|stay|boss|manager|control|cover|finish|overrun\w*|out|done|get away|job|late)\b/i,
   POINTS_BACK = /\b(?:it|its|it['’]s|that|they|he|she|this)\b/i;
 const isYou = (name: string | null | undefined) => !name || /^(?:you|me|i|myself)$/i.test(name.trim());
 const bareName = (name: string) =>

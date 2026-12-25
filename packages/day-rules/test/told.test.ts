@@ -107,6 +107,22 @@ describe("nothing gets on the day that nobody said, and nothing they said is los
     );
     expect(unsure.join(" ")).toMatch(/Priya at 4/);
   });
+  it("does not make an evening of a morning that is over", () => {
+    const text = "gym 7, work 9 to 5. overslept till 7:30";
+    const { shock } = hear(
+      EMPTY,
+      text,
+      {
+        things: [
+          thing("gym 7", "Gym", { place: "gym", start: "7:00" }),
+          thing("work 9 to 5", "Work", { place: "work", start: "9:00", end: "17:00" }),
+        ],
+        news: [news("cannot", "overslept till 7:30", { until: "7:30" })],
+      },
+      false,
+    );
+    expect(shock?.blocks).toMatchObject([{ who: "you", from: at(7), until: at(7, 30) }]);
+  });
   it("says so when a trouble changes nothing", () => {
     const { shock, unsure } = hear(dayOf("dentist at 11, gym at 5"), "the boiler is acting up", {
       news: [news("nothing", "the boiler is acting up")],

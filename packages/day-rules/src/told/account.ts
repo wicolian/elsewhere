@@ -30,6 +30,7 @@ const NOT_BEFORE =
 const NOT_OVER =
   /(?:\bnot|n['’]?t)\b[^.,]*\b(?:out|done|finish\w*|over|away|free|leave)\b[^.,]*\b(?:before|till?|until)\b/i;
 const CLOSES_AT = /\b(?:clos\w+|shut\w*|finish\w*|end\w*)\b[^.,]*\b(?:at|from)\b/i;
+const WAS = /\b(?:over)?slept\b|\b(?:was|were|had|woke|got up)\b/i;
 const DEADLINE = /\b(?:deadline|due|hand(?:ed)? in|submit\w*)\b/i;
 const BRING = /\b(?:to (?:the )?(?:school|nursery|daycare|kindergarten)|drop|take|school run)\b/i;
 const FETCH = /\b(?:pick.?up|pick|collect|fetch|get|bring)\b/i;
@@ -363,7 +364,11 @@ class Accountant {
           if (!this.#before.people.includes(who)) this.#gone.add(who.key);
           return;
         }
-        const begins = from ?? this.#now;
+        // "I overslept till half past eight", and it is half past eight. That is over, and does not go on until the evening.
+        const isOver = from === null && until !== null && until <= this.#now && WAS.test(news.said),
+          first = Math.min(until ?? 0, ...day.things.filter((t) => t.doer === who.key).map((t) => t.start));
+        if (isOver && first === until) return;
+        const begins = isOver ? first : (from ?? this.#now);
         const longer =
           who.role === "you" && until !== null && news.place === "work"
             ? day.things.find((t) => t.doer === "you" && t.place === "work" && t.end === begins)

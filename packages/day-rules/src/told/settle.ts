@@ -96,6 +96,12 @@ export function settle(
   }
 
   const all = account(day, text, { ...told, things, news }, isTrouble);
+  // Whatever went wrong and changes nothing is said all the same. Otherwise it looks as if nobody had heard it.
+  const heard = news.find(({ what }) => what !== "nothing");
+  if (heard && !all.shock && !all.questions.length)
+    unsure.add(
+      `I read "${heard.said.replace(/[.!?]+$/, "")}", but it changes nothing from now on. Check that the day is right.`,
+    );
   // A thing without a time, and no hour left to offer for it.
   for (const { title, start, by, end } of things) {
     if (minuteIn(start) ?? minuteIn(by) ?? minuteIn(end) ?? null) continue;

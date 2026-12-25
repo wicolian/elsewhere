@@ -1,12 +1,13 @@
 // "Give me eight days that still work." An ask opens a copy of the day for each agent and merges the one you keep.
-import { problems, TEMPERS } from "day-rules";
+import { plan, problems, TEMPERS } from "day-rules";
 import { v } from "convex/values";
 import { enter, key, newToken, refuse } from "./access";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { env, internalMutation, mutation, query } from "./_generated/server";
 import type { QueryCtx } from "./_generated/server";
-import { agentIn, finish, handToRules, openCopy, planned, temperOf } from "./crew";
+import type { Pull } from "./crew";
+import { agentIn, finish, handToRules, openCopy, temperOf } from "./crew";
 import { agentsOf, closeAsk, isOpen, openAsk, stopAsk } from "./desk";
 import { worlds } from "./elsewhere";
 import { AGENTS, ASK_LIFE_MS, atMost, limiter, RULES_MS, SPEND_PER_RUN, THINK_MS } from "./limits";
@@ -36,7 +37,7 @@ export const start = mutation({
         day: day._id, ask, index, world: await openCopy(ctx, day._id, index), lease, mode: model ? "ai" : "rules", state: "working", fixedByRules: false,
         doing: "Reading your day",
         // The rules make all eight in one go, so it is done here once and not by every agent.
-        todo: model ? null : planned(now, temper.key).pulls, plans: 0, again: 0, outcome: null, rank: null,
+        todo: model ? null : plan(now, temper.key).pulls as Pull[], plans: 0, again: 0, outcome: null, rank: null,
       });
       // Not all in the same instant: it is easier to follow, and they do not stand in each other's way.
       if (!model) await ctx.scheduler.runAfter(index * 40, internal.crew.step, { agent, lease });

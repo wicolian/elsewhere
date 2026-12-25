@@ -1,7 +1,7 @@
 // The eight at work. Each has a copy of the day and a lease on its job. This file is about the job. What a lever does to
 // the copy is in `levers.ts`, and `ask.ts` is what a person sees of it all.
-import { LeverError, plan, problems, TEMPERS } from "day-rules";
-import type { Day, TemperKey } from "day-rules";
+import { plan, problems, TEMPERS } from "day-rules";
+import type { Day } from "day-rules";
 import { v } from "convex/values";
 import type { Infer } from "convex/values";
 import { newToken } from "./access";
@@ -47,16 +47,6 @@ export async function pullFor(ctx: MutationCtx, agent: Doc<"agents">, pulls: Pul
   return { told, outcome: outcome ?? agent.outcome, doing: told.findLast(({ done }) => done)?.says ?? agent.doing };
 }
 
-/** What the rules would do. When they are at a loss, that is an agent without an idea and not one that hangs. */
-export function planned(day: Day, temper: TemperKey): { pulls: Pull[]; day: Day } {
-  try {
-    return plan(day, temper) as { pulls: Pull[]; day: Day };
-  } catch (error) {
-    if (error instanceof LeverError) return { pulls: [], day };
-    throw error;
-  }
-}
-
 /** Follow the rules, a few levers at a time, so that the change can be followed on the screen. */
 // elsewhere-ignore: the desk is about plans, so none of it is ever inside one
 export const step = internalMutation({
@@ -67,7 +57,7 @@ export const step = internalMutation({
     let { todo, plans } = agent;
     if (!todo) {
       const day: Day = await ctx.runQuery(internal.crew.dayIn, { world: agent.world, day: agent.day });
-      todo = problems(day).length ? planned(day, temperOf(agent).key).pulls : [];
+      todo = problems(day).length ? (plan(day, temperOf(agent).key).pulls as Pull[]) : [];
       plans++;
     }
     if (!todo.length) return void (await finish(ctx, agent));
@@ -245,11 +235,11 @@ function worth({ outcome }: Doc<"agents">): number {
 async function differ(ctx: MutationCtx, twin: Doc<"agents">, real: Day, taken: Set<string>): Promise<boolean> {
   const own = temperOf(twin);
   for (const temper of [own, ...TEMPERS.filter((one) => one !== own)]) {
-    const { pulls, day } = planned(real, temper.key);
+    const { pulls, day } = plan(real, temper.key);
     const shape = shapeOf(day);
     if (taken.has(shape) || !pulls.length) continue;
     taken.add(shape);
-    const lease = await startOver(ctx, twin, { mode: "rules", todo: pulls });
+    const lease = await startOver(ctx, twin, { mode: "rules", todo: pulls as Pull[] });
     await ctx.scheduler.runAfter(0, internal.crew.step, { agent: twin._id, lease });
     return true;
   }

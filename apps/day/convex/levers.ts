@@ -17,9 +17,14 @@ import { outcome, place, pulled } from "./schema";
 
 type Outcome = Infer<typeof outcome>;
 
+/** A lever of the rules. The only thing they cannot know is how much of a day they have the time to plan. */
+function pullOn(day: Day, name: string, args: Record<string, unknown>) {
+  if (name === "add" && day.things.length >= THINGS) throw new LeverError(`A day holds ${THINGS} things at most.`);
+  return pull(day, name, args);
+}
+
 /** Make a change stick, for real or in the copy we are in, and bring everything that follows from it up to date. */
 async function apply(ctx: Ctx, row: Doc<"days">, before: Day, after: Day): Promise<Outcome> {
-  if (after.things.length > THINGS) refuse(`A day holds ${THINGS} things at most.`);
   await save(ctx, row, before, after);
   const first = ctx.world ? await asItWas(ctx, after) : before;
   return { ...sumUp(first, after), letters: await retell(ctx, row._id, first, after) };
@@ -52,7 +57,7 @@ export const byCrew = internalMutation({
     const told: { says: string; done: boolean }[] = [];
     for (const { name, args } of pulls) {
       try {
-        const done = pull(after, name, args);
+        const done = pullOn(after, name, args);
         after = done.day;
         told.push({ says: done.says, done: true });
       } catch (error) {
@@ -73,7 +78,7 @@ const lever = <Args extends PropertyValidators>(name: string, args: Args) =>
       const { day } = await enter(ctx, id as never, { visitor, share } as never, "change");
       await ctx.runMutation(internal.crew.slowDown, { day: day._id, world: ctx.world?.id ?? null });
       const before = await load(ctx, day);
-      const { day: after, says } = explained(() => pull(before, name, given));
+      const { day: after, says } = explained(() => pullOn(before, name, given));
       const outcome = await apply(ctx, day, before, after);
       if (ctx.world) await ctx.runMutation(internal.crew.noted, { world: ctx.world.id, doing: says, outcome });
       else await tellPlans(ctx, day._id);

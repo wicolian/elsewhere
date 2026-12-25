@@ -17,7 +17,7 @@ export const THINK_MS = 45_000;
 export const RULES_MS = 15_000;
 export const STEP_MS = 300, LEVERS_PER_STEP = 3;
 
-export const THINGS = 60, PEOPLE = 24;
+export const THINGS = 24, PEOPLE = 24;
 /** People an account keeps between days. */
 export const PEOPLE_KEPT = 100;
 export const TITLE_CHARS = 80, NOTE_CHARS = 200, LETTER_CHARS = 600, TEXT_CHARS = 4_000;

@@ -29,11 +29,15 @@ export const canRebook = (thing: Thing) => thing.stuck !== null && (thing.place 
 /** Closed today is closed all day. But a restaurant that said no to 7 may say yes to 8, and there are more flights. */
 export const isOffToday = (thing: Thing) =>
   thing.stuck !== null && !canRebook(thing) && /\b(?:cancell?ed|called off|closed|shut|flooded|burn(?:ed|t) down|sold out|out of order)\b(?!.*\buntil\b)/i.test(thing.stuck);
+/** There is nobody to call when you revise. A study group is another matter. */
+const NOBODY_THERE = /^(?:revis(?:e|ing|ion)|study(?:ing)?|homework|essay)\b(?! (?:group|session|with))/i;
 /** The place and the name both count: a "dentist" at a place we know nothing about still needs your teeth there. */
 export const canGoOnline = (day: Day, thing: Thing) =>
-  !isFixed(day, thing, "place") && !thing.light && !isErrand(thing.title) && CAN_GO_ONLINE.has(thing.place) && CAN_GO_ONLINE.has(kindOf(thing.title)?.place ?? thing.place);
+  !isFixed(day, thing, "place") && !thing.light && !isErrand(thing.title) && !NOBODY_THERE.test(thing.title) && CAN_GO_ONLINE.has(thing.place) && CAN_GO_ONLINE.has(kindOf(thing.title)?.place ?? thing.place);
+/** Nobody has the whole team over for lunch because the plumber is late. */
+const WITH_A_CROWD = /\b(?:team|staff|office|company|client|customer|rehearsal|wedding|charity|class|leaving|networking)\b/i;
 export const canBeAtHome = (day: Day, thing: Thing) =>
-  !isFixed(day, thing, "place") && CAN_BE_AT_HOME.has(thing.place) && !(kindOf(thing.title)?.job ?? false) && !awayAt(day, thing);
+  !isFixed(day, thing, "place") && CAN_BE_AT_HOME.has(thing.place) && !WITH_A_CROWD.test(thing.title) && !(kindOf(thing.title)?.job ?? false) && !awayAt(day, thing);
 /** Nobody fetches half a child. */
 export const canSplit = (day: Day, thing: Thing) => forChild(day, thing) !== "run";
 export const canShorten = (day: Day, thing: Thing) => !isFixed(day, thing, "time") && !TAKES_WHAT_IT_TAKES.has(thing.place);

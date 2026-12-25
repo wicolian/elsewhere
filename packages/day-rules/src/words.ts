@@ -85,7 +85,7 @@ const COMMON = new Set([...KIND_WORDS, ...("big birthday family party band flat 
   "quiz karaoke wine beer food cooking cheese ice bowling boxing running cycling climbing hiking rugby golf hockey volleyball netball surf ski skating drama art pottery painting singing drum drums " +
   "language french spanish english german italian latin physics chemistry biology geography music law medical dental mental health business marketing budget strategy security data code sprint customer partner supplier " +
   "investor press media podcast radio video photo film charity volunteer community neighbourhood residents summer winter spring autumn christmas easter halloween engagement baby shower hen stag leaving farewell " +
-  "welcome housewarming graduation retirement memorial rehearsal evening morning afternoon night lunchtime online group private public local open double extra half full free fire emergency annual daily").split(" ")]);
+  "welcome housewarming graduation retirement memorial rehearsal evening morning afternoon night lunchtime online group private public local open double extra half full free fire emergency annual daily florist baker butcher tailor jeweller caterer photographer lawyer solicitor banker accountant notary printer").split(" ")]);
 const BARE_FIRST = /^(lunch|dinner|breakfast|brunch|supper|coffee|tea|drinks|church|work|revision|homework|groceries|errands|therapy|physio|yoga|pilates|ballet|football|soccer|tennis|cricket|basketball|karate|judo|choir|bedtime|date|(?!(?:meeting|briefing|viewing|wedding|evening|fitting|hearing|christening|opening|booking)$)\w+ing|\S+['’]s?)$/;
 const BARE_LAST = /(^|\s)(practice|training|school|pizza|curry|sushi|yoga|coffee|homework|shopping|prep)$/;
 

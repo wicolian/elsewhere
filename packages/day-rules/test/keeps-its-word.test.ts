@@ -47,6 +47,15 @@ describe("who has to hear it, also when there is nobody to write to", () => {
   const day = broken("8:30 taking Mia to nursery, 10 client demo, 11 meeting with my boss, 1 write the report, dad is around. The car won't start.");
   const told = (name: string, title: RegExp, args: object) => toTell(day, pull(day, name, { thing: find(day, title).key, ...args }).day).map((t) => t.says);
   it("names the client", () => expect(told("move", /demo/, { start: 14 * 60 })).toEqual(["Tell the client that the demo moves from 10 am to 2 pm."]));
+  it("says all of it, when somebody else does it and at another time", () => {
+    const office = broken("9 standup with Tom from work, 10 client demo, 1 lunch with Dad. The car won't start."), demo = find(office, /demo/).key;
+    const after = pull(pull(office, "hand", { thing: demo, to: "tom" }).day, "move", { thing: demo, start: 14 * 60 }).day;
+    expect(toTell(office, after).map((t) => t.says)).toEqual(["Tell the client that Tom does the client demo instead of you, and that it moves from 10 am to 2 pm."]);
+  });
+  it("knows that somebody notices when you leave work", () => {
+    const early = broken("9 to 3 work, pick up Mia from nursery at 4. Nursery closes at noon today.");
+    expect(toTell(early, pull(early, "shorten", { thing: find(early, /work/i).key, minutes: 150 }).day).map((t) => t.says)).toEqual(["Tell whoever you work with that you leave work at 11:30 am."]);
+  });
   it("says nothing twice: your boss gets a letter", () => expect(told("later", /boss/, {})).toEqual([]));
   it("knows that a report waits for nobody", () => expect(told("later", /report/, {})).toEqual([]));
 });
@@ -81,6 +90,14 @@ describe("the words other people receive", () => {
   it("the plumber comes to you", () => {
     expect(letter("move", /plumber/i, { start: 15 * 60 }, /plumber/i)).toBe("Hello. Could you come at 3 pm instead of 10 am today? Thank you.");
     expect(letter("later", /plumber/i, {}, /plumber/i)).toContain("I can't be home at 10 am today.");
+  });
+  it("a letter says who comes and when, if both are new", () => {
+    const both = (title: RegExp, to: RegExp, start: number) => {
+      const thing = find(day, title).key, after = pull(pull(day, "hand", { thing, to: "dad" }).day, "move", { thing, start }).day;
+      return letters(day, after).find((l) => to.test(l.to))!.text;
+    };
+    expect(both(/plumber/i, /plumber/, 15 * 60)).toBe("Hello. Could you come at 3 pm instead of 10 am today? Dad will be home for you instead of me. Thank you.");
+    expect(both(/baby/, /doctor/, 15 * 60)).toBe("Hello. Could Dad come at 3 pm instead of me at noon today? Thank you.");
   });
   it("a name in the middle of a sentence is not shouted", () => {
     const { says } = pull(day, "hand", { thing: find(day, /baby/).key, to: "dad" });

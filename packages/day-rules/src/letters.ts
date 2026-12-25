@@ -24,16 +24,19 @@ export function letters(before: Day, after: Day, { why = after.wrong, noes = [] 
   }));
 }
 
+/** You know it because they told you. */
+const CANT = /\bcan(?:['’]?t|not)\b|\bnot coming\b|\bcancel/i, THANKS = "Thank you for telling me.";
+
 function write(day: Day, to: Person, items: News[], saidNo: boolean): string {
   const said = sentences(day, to, items).map((s, i) => (i === 0 || !/^(Could|Can) /.test(s) ? s : `And ${s.charAt(0).toLowerCase()}${s.slice(1)}`));
   if (to.role === "desk") return ["Hello.", ...said, "Thank you."].join(" ");
   // Nobody has to tell Priya that her call was moved.
-  const isTheirs = items.some((n) => kindOf(n.now.title) !== null && kindOf(n.now.title) === kindOf(day.wrong ?? ""));
-  const why = day.wrong && !isTheirs && !day.wrong.includes(to.name) ? reason(day, to, day.wrong) : "My day just changed.";
+  const isTheirs = items.some((n) => n.kind !== "take" && kindOf(n.now.title) !== null && kindOf(n.now.title) === kindOf(day.wrong ?? ""));
+  const why = !day.wrong || isTheirs ? "My day just changed." : !day.wrong.includes(to.name) ? reason(day, to, day.wrong) : CANT.test(day.wrong) ? THANKS : "My day just changed.";
   const bye = items.some((n) => n.kind === "take") ? "It would save my day." : items.some((n) => ASKS.has(n.kind)) ? "Let me know." : "Sorry for the short notice.";
   // Nobody writes "Hi Your boss".
   const hello = inside(to.name) === to.name ? `Hi ${to.name}.` : "Hi.";
-  return [hello, saidNo ? "Thank you for telling me." : why, ...said, bye].join(" ");
+  return [hello, saidNo ? THANKS : why, ...said, bye].join(" ");
 }
 
 /** What you ask for comes first. Two parts of one thing are one question. */
@@ -42,9 +45,11 @@ function sentences(day: Day, to: Person, items: News[]): string[] {
   const titles = new Set(takes.map((n) => n.now.title));
   return [
     ...[...titles].map((title) => take(day, takes.filter((n) => n.now.title === title).map((n) => n.now))),
-    ...new Set(items.filter((n) => n.kind !== "take").map((n) => sentence(day, to, n))),
+    ...new Set(items.filter((n) => n.kind !== "take" && !(n.kind === "handed" && isSaid(to, n, items))).map((n) => sentence(day, to, n))),
   ];
 }
+/** "Could Dad come at 3 pm instead of me at 10 am?" says who comes as well. */
+const isSaid = (to: Person, { now }: News, items: News[]) => to.role === "desk" && !isVisit(to, now) && items.some((n) => n.kind === "move" && n.now === now && now.where === n.was!.where);
 
 const when = (thing: Thing) => (thing.end - thing.start >= 90 ? `from ${clock(thing.start)} to ${clock(thing.end)}` : `at ${clock(thing.start)}`);
 
@@ -78,8 +83,8 @@ const isVisit = (to: Person, thing: Thing) => to.role === "desk" && thing.place 
 
 /** The thing as this person knows it: your lunch with Dad is just lunch to Dad, and dinner for Jo is Jo's own. */
 function theirs(to: Person, thing: Thing): string {
-  if (to.role === "desk" && thing.title.toLowerCase() === to.name.toLowerCase().replace(/^the /, "")) return "my appointment";
   if (isVisit(to, thing)) return "your visit";
+  if (to.role === "desk" && thing.title.toLowerCase() === to.name.toLowerCase().replace(/^the /, "")) return "my appointment";
   const short = without(thing.title, to.name);
   if (short !== thing.title) return / for /i.test(thing.title.slice(short.length)) ? `your ${nameThing({ title: short }).replace(/^the /, "")}` : nameThing({ title: short });
   return nameThing(thing).replace(`${to.name}'s`, "your");
@@ -96,11 +101,11 @@ function sentence(day: Day, to: Person, { kind, was, now }: News): string {
   switch (kind) {
     case "later":
       if (desk && (was ?? now).place === "food") return `We can't come at ${then} today. Could we have a table another day?`;
-      return desk ? `I can't make ${it} at ${then} today. What other day do you have?` : `Can we do ${it} another day?`;
+      return desk ? `I can't ${doThing(now) ? "come" : `make ${it}`} at ${then} today. What other day do you have?` : `Can we do ${it} another day?`;
     case "back": return `${it.charAt(0).toUpperCase()}${it.slice(1)} is back on, at ${clock(now.start)}. Can you still make it?`;
     case "off":
       if (!desk) return doThing(now) ? `I can't ${toThem(to, now)} today.` : `I can't make ${it} today.`;
-      return `${(was ?? now).place === "food" ? `We can't come at ${then} today, please cancel our table.` : `I have to cancel ${it} at ${then} today.`} Sorry for the short notice.`;
+      return `${(was ?? now).place === "food" ? `We can't come at ${then} today, please cancel our table.` : `I have to cancel ${doThing(now) && !isVisit(to, now) ? "our appointment" : it} at ${then} today.`} Sorry for the short notice.`;
     case "handed": {
       const who = whoIn(day, now.doer);
       return `${who === "you" ? "I" : upper(who)} will ${doThing(now) ? toThem(to, now) : `do ${it}`} instead of ${was!.doer === "you" ? "me" : whoIn(day, was!.doer)}.`;
@@ -113,6 +118,7 @@ function sentence(day: Day, to: Person, { kind, was, now }: News): string {
         const place = now.where === HOME ? "at home" : now.place === "online" ? "online" : `at ${now.where}`;
         return `Can we ${now.where === HOME ? "have" : "do"} ${it} ${place} instead${newTime ? `, at ${clock(now.start)} and not at ${then}` : ""}?`;
       }
+      if (desk && now.doer !== was!.doer) return `Could ${now.doer === "you" ? "I" : whoIn(day, now.doer)} come at ${clock(now.start)} instead of ${was!.doer === "you" ? "me" : whoIn(day, was!.doer)} at ${then} today?`;
       return desk ? `Could I come at ${clock(now.start)} instead of ${then} today?` : `Can we move ${it} from ${then} to ${clock(now.start)}?`;
     }
   }

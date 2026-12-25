@@ -56,6 +56,15 @@ export function app() {
 }
 export type App = ReturnType<typeof app>;
 
+export const MODEL_URL = "http://model.test/v1";
+/** Switch the model on. Convex hands every Node action a new environment, and only functions of the other kind keep the first. */
+export function switchOnModel() {
+  const first = process.env;
+  vi.stubEnv("AGENT_MODEL", "pretend");
+  process.env = { ...first, AGENT_BASE_URL: MODEL_URL };
+  return () => { process.env = first; vi.unstubAllEnvs(); };
+}
+
 /** What a refusal says to whoever was refused. */
 export async function refusal(doing: Promise<unknown>): Promise<string> {
   try {

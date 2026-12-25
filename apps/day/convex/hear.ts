@@ -22,6 +22,7 @@ export const words = internalAction({
     let more: Found | null = null, spent = SPEND_PER_READING;
     try {
       const model = await theModel();
+      if (!model) throw new Error("There is no model to ask");
       const note = createTool({
         id: "note", description: "Write down what they said. Call this once, with all of it.", inputSchema: heard,
         execute: async (given) => { more = asFound(given as z.infer<typeof heard>); return "Noted."; },

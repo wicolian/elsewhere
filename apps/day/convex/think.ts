@@ -9,12 +9,10 @@ import type { FunctionReturnType } from "convex/server";
 import { v } from "convex/values";
 import { LEVERS } from "day-rules";
 import { internal } from "./_generated/api";
-import { env, internalAction } from "./_generated/server";
+import { internalAction } from "./_generated/server";
 import type { ActionCtx } from "./_generated/server";
 import type { Pull } from "./crew";
 import { PRICE_PER_TOKEN, ROUNDS, SPEND_PER_RUN, THINK_MS, TOKENS_PER_REPLY } from "./limits";
-
-process.env.MASTRA_TELEMETRY_DISABLED = "1";
 
 const GATEWAY = "https://ai-gateway.convex.dev/v1";
 type Job = FunctionReturnType<typeof internal.crew.briefs>[number];
@@ -23,7 +21,7 @@ export const work = internalAction({
   args: { ask: v.id("asks") },
   handler: async (ctx, args) => {
     const jobs = await ctx.runQuery(internal.crew.briefs, args);
-    const model = await theModel().catch(() => null);
+    const model = await theModel();
     await Promise.all(jobs.map((job) => think(ctx, job, model)));
   },
 });
@@ -32,10 +30,20 @@ export const work = internalAction({
 export const wake = internalAction({ args: {}, handler: async () => {} });
 
 type Model = { providerId: string; modelId: string; url: string; apiKey: string };
-export async function theModel(): Promise<Model> {
-  const modelId = env.AGENT_MODEL!;
-  if (env.AGENT_BASE_URL) return { providerId: "own", modelId, url: env.AGENT_BASE_URL, apiKey: env.AGENT_API_KEY ?? "none" };
-  return { providerId: "gateway", modelId, url: GATEWAY, apiKey: await getServiceToken("ai-gateway") };
+/** The model that is set up here, or null when it cannot be reached. */
+export async function theModel(): Promise<Model | null> {
+  // Every call of a Node action has an environment of its own. `env` from `_generated/server` is the one the file was loaded in.
+  const { AGENT_MODEL: modelId, AGENT_BASE_URL: url, AGENT_API_KEY: apiKey = "none" } = process.env;
+  process.env.MASTRA_TELEMETRY_DISABLED = "1";
+  if (!modelId) return null;
+  if (url) return { providerId: "own", modelId, url, apiKey };
+  try {
+    return { providerId: "gateway", modelId, url: GATEWAY, apiKey: await getServiceToken("ai-gateway") };
+  } catch (error) {
+    // This is about the setup and knows nothing of anybody's day, so it can be told in full.
+    console.warn(`The AI gateway is not there: ${error instanceof Error ? error.message : "unknown error"}`);
+    return null;
+  }
 }
 
 /** Nobody keeps what people write about their day. */

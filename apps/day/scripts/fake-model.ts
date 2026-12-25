@@ -13,7 +13,7 @@ type Call = [name: string, args: object | string];
 const script = (target: string): Call[][] => [
   [["goOnline", { thing: "pitch" }], ["later", { thing: "dentist" }], ["burn_it_down", {}]],
   [["later", { thing: "lunch", world: target }], ["drop", { thing: "swim", day: "another", visitor: "somebody" }], ["drop", "{not json"]],
-  [["drop", { thing: "swim" }], ["later", { thing: "lunch" }]],
+  [["drop", { thing: "swim" }], ["later", { thing: "lunch" }], ["atHome", { thing: "dinner" }]],
 ];
 
 /** `target` is a copy that is not the agent's own, for it to try and reach. */

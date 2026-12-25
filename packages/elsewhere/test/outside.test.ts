@@ -47,3 +47,16 @@ test("only the calls that the app lets through leave a world", async () => {
   await expect(call("GET", "/secret")).rejects.toMatchObject(refusal);
   expect(calls).toEqual(["GET /"]);
 });
+
+test("an HTTP action runs in the world that its address names, and nowhere if that is closed", async () => {
+  const order = async (dish: string, world?: string) => {
+    const answer = await t.fetch(`/orders${world ? `?world=${world}` : ""}`, { method: "POST", body: dish });
+    return answer.ok ? await answer.json() : answer.status;
+  };
+  expect(await order("Tea", world)).toEqual(["Tea"]);
+  expect(await order("Soup")).toEqual(["Soup"]);
+  expect(await order("Bread", world)).toEqual(["Tea", "Bread"]);
+  await t.mutation(api.worlds.discard, { id: world });
+  expect([await order("Rice", world), await order("Rice", "nowhere")]).toEqual([410, 404]);
+  expect(await order("Rice")).toEqual(["Soup", "Rice"]);
+});

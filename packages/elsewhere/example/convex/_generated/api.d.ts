@@ -11,6 +11,7 @@
 import type * as allowed from "../allowed.js";
 import type * as bench from "../bench.js";
 import type * as elsewhere from "../elsewhere.js";
+import type * as http from "../http.js";
 import type * as lab from "../lab.js";
 import type * as menus from "../menus.js";
 import type * as outside from "../outside.js";
@@ -29,6 +30,7 @@ declare const fullApi: ApiFromModules<{
   allowed: typeof allowed;
   bench: typeof bench;
   elsewhere: typeof elsewhere;
+  http: typeof http;
   lab: typeof lab;
   menus: typeof menus;
   outside: typeof outside;

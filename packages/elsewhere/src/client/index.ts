@@ -1,5 +1,6 @@
 import {
   actionGeneric,
+  httpActionGeneric,
   internalActionGeneric,
   internalMutationGeneric,
   internalQueryGeneric,
@@ -15,7 +16,7 @@ import { orSigned, sign } from "../signed.js";
 import type { ActionCtx, Builder, MutationCtx, QueryCtx } from "./builders.js";
 import { runIn } from "./ctx.js";
 import { guard } from "./outside.js";
-import { mustBeOpen, type AnyCtx } from "./session.js";
+import { mustBeOpen, whyNotOpen, type AnyCtx } from "./session.js";
 import type { Allow, Env, Labels } from "./timeline.js";
 import type { WorldInfo } from "./types.js";
 import { declaresWorld, withWorld, type ArgsValidator, type WorldArgument } from "./world-argument.js";
@@ -90,6 +91,18 @@ export function createElsewhere<Schema extends SchemaDefinition<GenericSchema, b
       });
     };
 
+  /** Runs in the world that the address names, as in `/orders?world=...`. */
+  const httpAction = (handler: (ctx: ActionCtx<DataModel>, request: Request) => Promise<Response>) =>
+    httpActionGeneric(async (ctx, request) => {
+      const run = (world: WorldInfo | null) =>
+        runIn("action", ctx as AnyCtx, env, world, (ctx) => handler(ctx as ActionCtx<DataModel>, request));
+      const id = new URL(request.url).searchParams.get("world");
+      if (id === null) return run(null);
+      const world = await ctx.runQuery(component.worlds.get, { id });
+      const error = whyNotOpen(world, id);
+      return error ? new Response(error.data.message, { status: world ? 410 : 404 }) : run(world);
+    });
+
   return {
     query: wrap("query", queryGeneric) as unknown as Query<"public">,
     mutation: wrap("mutation", mutationGeneric) as unknown as Mutation<"public">,
@@ -97,6 +110,7 @@ export function createElsewhere<Schema extends SchemaDefinition<GenericSchema, b
     internalQuery: wrap("query", internalQueryGeneric) as unknown as Query<"internal">,
     internalMutation: wrap("mutation", internalMutationGeneric) as unknown as Mutation<"internal">,
     internalAction: wrap("action", internalActionGeneric) as unknown as Action<"internal">,
+    httpAction,
     worlds: createWorlds<DataModel>(env),
   };
 }

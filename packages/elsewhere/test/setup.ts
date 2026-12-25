@@ -25,6 +25,7 @@ export function start() {
     query: t.query,
     mutation: t.mutation,
     action: t.action,
+    fetch: t.fetch,
     run: t.run,
     /** Let everything happen that is scheduled in the next hours. A world nobody comes back to is gone after a day. */
     settle: () => letPass(6, 60 * MINUTE),

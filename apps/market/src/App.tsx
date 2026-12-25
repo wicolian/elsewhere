@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { How } from "./how/How";
 import { cityScene, minuteNow } from "./market/scene";
 import type { CityView, Market } from "./market/types";
 import { emptyScene, type Scene } from "./press/model";
@@ -72,8 +73,10 @@ export function App({ market }: { market: Market }) {
         <header className="notch" style={{ left: L.reality.x, top: L.reality.y }}>
           <h1>Elsewhere</h1>
           <p>{city ? <>Halfmoon Market, <Clock city={city} /></> : "Lighting the lamps"}</p>
+          <a href="#how" className="quiet" onClick={(e) => { e.preventDefault(); document.getElementById("how")?.scrollIntoView({ behavior: "smooth" }); }}>How it works</a>
         </header>
         <section ref={footRef} className={`dock ${track ? "tracked" : ""}`} style={{ left: L.margin, top: L.reality.y + L.reality.h, width: L.reality.w }}><Dock market={market} /></section>
+        <How top={L.height} />
       </>}
 
       {view === "asking" && ask && <>

@@ -35,6 +35,7 @@ export class Press {
   private gl: THREE.WebGLRenderer; private city: City; private plates: THREE.ShaderMaterial; private ink: THREE.ShaderMaterial;
   private camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 400); private page = new THREE.Scene(); private flat = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private targets = new Map<string, THREE.WebGLRenderTarget>(); private raf = 0; private last = 0; private before = 0;
+  private pace = 16; private eased = 0; private sharp = 1;
 
   constructor(private canvas: HTMLCanvasElement, private opts: { dpr?: number; fps?: number } = {}) {
     this.gl = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: "high-performance", preserveDrawingBuffer: true });
@@ -50,7 +51,20 @@ export class Press {
     const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.ink); quad.frustumCulled = false; this.page.add(quad);
   }
 
-  start() { const loop = (t: number) => { this.raf = requestAnimationFrame(loop); if (t - this.last >= 1000 / (this.opts.fps ?? 60) - 2) { this.last = t; this.draw(t); } }; this.raf = requestAnimationFrame(loop); }
+  start() {
+    const loop = (now: number) => {
+      this.raf = requestAnimationFrame(loop);
+      if (now - this.last < 1000 / (this.opts.fps ?? 60) - 2) return;
+      this.keepUp(now, now - this.last); this.last = now; this.draw(now);
+    };
+    this.raf = requestAnimationFrame(loop);
+  }
+  /** A screen that cannot keep up gets fewer pixels and stays smooth. Never less than one per css pixel. */
+  private keepUp(now: number, gap: number) {
+    if (gap < 200) this.pace += (gap - this.pace) * 0.05;
+    if (this.pace > 26 && now - this.eased > 1500 && this.dpr() > 1) { this.sharp -= 0.25; this.eased = now; }
+  }
+  private dpr() { return Math.max(1, Math.min(this.opts.dpr ?? window.devicePixelRatio, 2) * this.sharp); }
   stop() { cancelAnimationFrame(this.raf); for (const t of this.targets.values()) t.dispose(); this.gl.dispose(); }
 
   /** Fit the whole city in the frame, then zoom. */
@@ -75,7 +89,7 @@ export class Press {
   }
 
   draw(now: number) {
-    const { gl, canvas } = this, dpr = Math.min(this.opts.dpr ?? window.devicePixelRatio, 2), W = Math.round(canvas.clientWidth * dpr), H = Math.round(canvas.clientHeight * dpr);
+    const { gl, canvas } = this, dpr = this.dpr(), W = Math.round(canvas.clientWidth * dpr), H = Math.round(canvas.clientHeight * dpr);
     if (!W || !H) return; if (canvas.width !== W || canvas.height !== H) gl.setSize(W, H, false);
     const time = now / 1000, home = canvas.getBoundingClientRect(), k = 1 - Math.exp(-Math.min(0.1, time - this.before) * 4.2); this.before = time;
     gl.setRenderTarget(null); gl.setScissorTest(false); gl.setViewport(0, 0, W, H); gl.setClearColor(PAPER, 1); gl.clear();

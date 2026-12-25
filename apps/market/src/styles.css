@@ -23,6 +23,7 @@ main { position: relative; min-height: 100svh; overflow: hidden; }
 .notch::before { content: ""; position: absolute; inset: -8px 0 0 -8px; background: var(--paper); z-index: -1; }
 .notch h1 { font: 400 26px/1.15 var(--sign); letter-spacing: -0.01em; }
 .notch p { color: var(--ink-2); font-size: 15px; }
+.notch a { font-size: 15px; pointer-events: auto; }
 time { font-variant-numeric: tabular-nums; }
 
 .dock { position: absolute; display: flex; align-items: center; gap: 48px; min-height: 150px; padding: 14px 4px 18px; animation: arrive 700ms 500ms both; }
@@ -101,6 +102,44 @@ button.cap:hover:not(:disabled)::after { opacity: 1; }
 .curve { margin-top: 14px; } .curve svg { display: block; width: 100%; height: auto; overflow: visible; touch-action: pan-y; } .curve text { font: 400 12px var(--text); fill: var(--ink-3); }
 .curve .grid { stroke: var(--rule); } .curve .cross { stroke: var(--ink-3); } .curve .dot { stroke: var(--paper); stroke-width: 2; }
 .curve figcaption { display: flex; flex-wrap: wrap; gap: 2px 18px; font-size: 14px; color: var(--ink-2); font-variant-numeric: tabular-nums; } .curve i { display: inline-block; width: 16px; height: 3px; margin-right: 7px; vertical-align: middle; border-radius: 2px; } .curve i.quiet { height: 2px; } .curve .when { margin-left: auto; }
+
+/* how it works */
+.how { position: relative; max-width: 1240px; margin-inline: auto; padding: 72px 32px 120px; display: grid; gap: 88px; }
+.how h2 { font: 400 clamp(26px, 3.4vw, 50px)/1.14 var(--sign); letter-spacing: -0.02em; text-wrap: balance; max-width: 22ch; }
+.how header h2 { max-width: 26ch; }
+.how h3 { font: 400 20px/1.25 var(--sign); }
+.how p { color: var(--ink-2); max-width: 660px; font-size: 17px; line-height: 1.55; text-wrap: pretty; }
+.how h2 + p { margin-top: 18px; font-size: 19px; }
+.steps { display: grid; gap: 40px; }
+.steps > div { display: grid; grid-template: auto 1fr / minmax(0, 4fr) minmax(0, 8fr); column-gap: 40px; row-gap: 8px; align-items: start; }
+.steps pre { grid-column: 2; grid-row: 1 / 3; margin: 0; background: var(--ink); color: var(--paper-lit); border-radius: 3px; padding: 18px 20px; overflow-x: auto; font: 400 15px/1.7 ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+.steps pre .out { opacity: 0.62; text-decoration: line-through; text-decoration-color: #ff4f9a; text-decoration-thickness: 2px; }
+.steps pre .in { color: #ffd400; }
+.steps p { font-size: 16px; }
+.ideas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px; }
+.ideas p { margin-top: 10px; font-size: 16px; }
+
+.ledger { margin-top: 32px; }
+.sheets { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+.page { background: var(--ink); color: var(--paper-lit); border-radius: 3px; padding: 16px 20px 12px; }
+.page.copy { background: #f0358c; color: #fff; }
+.how .page header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
+.how .page header p { color: inherit; font-size: 15px; opacity: 0.85; }
+.page li { display: grid; grid-template-columns: 1fr 5.5em 8.4em; align-items: center; min-height: 44px; border-top: 1px solid rgba(255, 255, 255, 0.24); font-variant-numeric: tabular-nums; }
+.page li > :last-child { text-align: right; } .page .isle { opacity: 0.8; }
+.page .step { display: flex; justify-content: flex-end; align-items: center; gap: 2px; } .page .step b { min-width: 4.1em; text-align: center; }
+.page .step button { width: 34px; height: 34px; border-radius: 3px; font-size: 20px; line-height: 1; } .page .step button:hover { background: rgba(255, 255, 255, 0.24); } .page :focus-visible { outline-color: #fff; }
+.page .own { background: #ffd400; color: var(--ink); margin-inline: -20px; padding-inline: 20px; border-color: transparent; } .page .own .isle { opacity: 1; } .page .own .step button:hover { background: rgba(29, 42, 120, 0.14); }
+.page .fresh { animation: fresh 900ms both; }
+.stuck { margin-top: 18px; } .how .stuck { max-width: none; color: var(--ink); }
+.moves { display: flex; align-items: center; gap: 14px 18px; flex-wrap: wrap; margin-top: 22px; } .how .moves p { font-size: 16px; }
+.go:disabled { opacity: 0.4; } .go:disabled:hover { background: var(--ink); }
+.go.plain { background: none; color: var(--ink); box-shadow: inset 0 0 0 2px var(--ink); } .go.plain:hover { background: var(--ink); color: var(--paper-lit); }
+@keyframes fresh { from { background: #ffd400; color: var(--ink); } }
+@media (max-width: 860px) {
+  .how { padding: 48px 16px 80px; gap: 64px; } .steps > div { grid-template: none; } .ideas, .sheets { grid-template-columns: minmax(0, 1fr); } .steps pre { grid-column: 1; grid-row: auto; font-size: 13px; padding: 14px; }
+  .page { padding-inline: 14px; } .page .own { margin-inline: -14px; padding-inline: 14px; } .page li { grid-template-columns: 1fr 5em 7.8em; font-size: 15px; }
+}
 
 @keyframes arrive { from { opacity: 0; } }
 @keyframes pop { from { opacity: 0; scale: 0.7; } }

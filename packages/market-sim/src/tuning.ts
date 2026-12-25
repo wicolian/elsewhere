@@ -8,23 +8,27 @@ export const LAST_ORDERS: Minute = 285;
 /** Coins a minute, except where a comment says otherwise. */
 export const COSTS = {
   rider: 0.25,
-  hiredRider: 0.75,
-  ferry: { north: 3, south: 2 },
-  popup: 1.5,
+  hiredRider: 0.5,
+  ferry: { north: 2, south: 1.5 },
+  popup: 1,
   /** Part of the dish price that is the stall's, owed even when the order is refunded. */
-  stallShare: 0.75,
+  stallShare: 0.5,
   /** Coins given back for each late delivery. */
-  lateCredit: 5,
+  lateCredit: 12,
+  /** Voucher for each person who finds their isle paused. */
+  pausedCredit: 5,
 };
 export const PACE = {
-  tilesPerMinute: 2.5,
+  tilesPerMinute: 2.8,
   inStorm: 0.85,
   /** Slower by this much for every parcel after the first. */
   perExtraParcel: 0.05,
   /** Riders start walking to a stall this long before the dish is ready. */
   setOffEarly: 5,
-  batchStallGap: 10,
-  batchHomeGap: 10,
+  batchStallGap: 14,
+  batchHomeGap: 14,
+  /** How much more a pop-up tempts its own isle than one ordinary stall does. */
+  popupPull: 30,
   stuckAtLeast: 3,
   stuckUpTo: 5,
 };
@@ -33,7 +37,7 @@ export const HURT = {
   angryAfter: 6,
   givesUpAfter: 18,
   /** Share of people who are angry when they find their isle paused. */
-  angryWhenPaused: 0.2,
+  angryWhenPaused: 0.4,
   /** Bad news puts people off: share of new orders lost per minute of patience asked for. */
   newsPerMinute: 0.01,
 };
@@ -43,7 +47,8 @@ export function demandAt(t: Minute, storm: boolean): number {
   const points: [Minute, number][] = [[0, 0.35], [60, 0.55], [110, 0.95], [150, 1], [200, 0.9], [285, 0.35]];
   const k = Math.max(1, points.findIndex(([m]) => m >= t));
   const [m0, v0] = points[k - 1]!, [m1, v1] = points[k]!;
-  return 0.0062 * (v0 + ((v1 - v0) * Math.min(1, (t - m0) / (m1 - m0)))) * (storm ? 1.15 : 1);
+  return 0.0049 * (v0 + ((v1 - v0) * Math.min(1, (t - m0) / (m1 - m0)))) * (storm ? 1.15 : 1);
 }
-export const feeAppeal = (fee: number): number => Math.min(1.5, Math.exp(-0.13 * (fee - 4)));
-export const promiseAppeal = (promise: number): number => Math.min(1.25, Math.exp(-0.035 * (promise - 26)));
+export const feeAppeal = (fee: number): number => Math.min(1.5, Math.exp(-0.17 * (fee - 4)));
+export const promiseAppeal = (promise: number): number => Math.min(1.25, Math.exp(-0.07 * (promise - 26)));
+export const LIMITS = { extraRiders: 12, shortestHire: 30, longestPromise: 36 };

@@ -127,8 +127,11 @@ export function run(input: CityState, opts: RunOptions): { state: CityState; tra
     const stops = [start];
     let at = start.at;
     for (let k = 1; k < cells.length; k++) {
-      at += stepsBetween(cells[k - 1]!, cells[k]!) / speed;
-      if (k === cells.length - 1 || cells[k + 1]! - cells[k]! !== cells[k]! - cells[k - 1]!) stops.push({ cell: cells[k]!, at });
+      const steps = stepsBetween(cells[k - 1]!, cells[k]!);
+      at += steps / speed;
+      // A stop at every corner, and wherever the going gets harder or easier.
+      const straightOn = k < cells.length - 1 && cells[k + 1]! - cells[k]! === cells[k]! - cells[k - 1]! && stepsBetween(cells[k]!, cells[k + 1]!) === steps;
+      if (!straightOn) stops.push({ cell: cells[k]!, at });
     }
     r.leg = { stops, why };
     record(r, i, true);
@@ -195,11 +198,12 @@ export function run(input: CityState, opts: RunOptions): { state: CityState; tra
         const roll = (k: number) => chance(opts.seed, tick, n, slot, k);
         if (roll(0) >= appeal) continue;
         if (rules.pausedUntil[isle] > t) {
+          city.cash -= COSTS.pausedCredit;
           if (roll(1) < HURT.angryWhenPaused) city.tally.angry++;
           continue;
         }
         const home = homes[Math.floor(roll(2) * homes.length)]!;
-        const weights = stalls.map((s) => popularity(s.key) * (s.popup ? (isleOfStall.get(s.key) === isle ? 14 : 0) : isleOfStall.get(s.key) === isle ? 2 : 1));
+        const weights = stalls.map((s) => popularity(s.key) * (s.popup ? (isleOfStall.get(s.key) === isle ? PACE.popupPull : 0) : isleOfStall.get(s.key) === isle ? 2 : 1));
         let left = roll(3) * weights.reduce((a, b) => a + b, 0);
         const stall = stalls[Math.max(0, weights.findIndex((w) => (left -= w) < 0))]!;
         const o = makeOrder({ rules, orders: waiting }, { key: `o${tick}.${n}${slot}`, stall, home, minute: t });
@@ -244,7 +248,7 @@ export function run(input: CityState, opts: RunOptions): { state: CityState; tra
     });
     const open = waiting.filter((o) => !o.rider && o.readyAt <= t + PACE.setOffEarly);
     if (rules.pick === "hot") open.sort((a, b) => b.readyAt - a.readyAt);
-    const works = (base: IsleId, o: Order) => base === "slipway" || HOME_BY_ID.get(o.home)!.isle === base || isleOfStall.get(o.stall) === base;
+    const works = (base: IsleId, o: Order) => base === "slipway" || isleOfStall.get(o.stall) === base;
 
     while (free.length && open.length) {
       let best: { f: number; o: number } | null = null, bestCost = Infinity;

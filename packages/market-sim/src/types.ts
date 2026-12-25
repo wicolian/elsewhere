@@ -7,7 +7,7 @@ export const EVENING_ENDS: Minute = 300;
 
 /** Corner points with times. A stop that repeats a cell is a wait. */
 export type Leg = { stops: { cell: number; at: Minute }[]; why: "pickup" | "deliver" | "move" };
-/** A rider based on Slipway roams. Any other base means they work that isle only. */
+/** A rider based on Slipway roams. Any other base means they wait there and only take orders cooked there. */
 export type Rider = { key: string; name: string; cell: number; base: IsleId; hired: boolean; shiftEnds: Minute; leg: Leg | null; carrying: string[] };
 export type OrderState = "cooking" | "ready" | "onway" | "done" | "lost";
 export type Order = {

@@ -5,3 +5,7 @@ export * from "./tuning.ts";
 export { breakBridge, onTimePct, run, stats, TICK } from "./run.ts";
 export type { RunOptions } from "./run.ts";
 export { path } from "./paths.ts";
+export { clock, LEVER_TOOLS, LeverError, LEVERS, pullLever } from "./levers.ts";
+export type { Lever, LeverArgs, LeverEffect, LeverResult } from "./levers.ts";
+export { changedRows } from "./changes.ts";
+export type { RowChanges } from "./changes.ts";

@@ -1,30 +1,29 @@
 import { cell, FERRIES, HEIGHT, isWalkable, tileAt, TILES, WIDTH, xy } from "./map.ts";
-import type { FerryId, LinkId } from "./map.ts";
+import type { LinkId } from "./map.ts";
 import type { Link } from "./types.ts";
 
 export type OpenLinks = readonly Link[] | readonly LinkId[] | ReadonlySet<LinkId>;
 
-/** How many lane tiles a crossing is worth, boarding included. */
-export const FERRY_STEPS: Record<FerryId, number> = { north: 15, south: 13 };
+/** What one step costs in lane tiles. A ferry is one long step, boarding included. The outer walks are narrow and exposed. */
+const STEPS: Partial<Record<LinkId, number>> = { north: 15, south: 8, d: 3, g: 3 };
 const LINKS = ["a", "b", "c", "d", "e", "f", "g", "north", "south"] as const satisfies readonly LinkId[];
 const CELLS = WIDTH * HEIGHT;
 
-// Lane tiles are nodes. A ferry is a chain of extra nodes past CELLS, so a plain breadth first search prices it right.
+// Lane tiles are nodes. A slow step is a chain of extra nodes past CELLS, so a plain breadth first search prices it right.
 const edges: { to: number; via?: LinkId }[][] = Array.from({ length: CELLS }, () => []);
-for (const t of TILES.filter(isWalkable))
-  for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]] as const) {
-    const next = tileAt(t.x + dx, t.y + dy);
-    if (next && isWalkable(next)) edges[cell(t.x, t.y)]!.push({ to: cell(next.x, next.y), via: next.bridge ?? t.bridge });
-  }
-for (const via of ["north", "south"] as const) {
-  let last = cell(...FERRIES[via].from);
-  for (let i = 1; i <= FERRY_STEPS[via]; i++) {
-    const next = i === FERRY_STEPS[via] ? cell(...FERRIES[via].to) : edges.push([]) - 1;
+function join(a: number, b: number, via?: LinkId) {
+  let last = a;
+  for (let left = (via && STEPS[via]) ?? 1; left > 0; left--) {
+    const next = left === 1 ? b : edges.push([]) - 1;
     edges[last]!.push({ to: next, via });
     edges[next]!.push({ to: last, via });
     last = next;
   }
 }
+for (const t of TILES.filter(isWalkable))
+  for (const next of [tileAt(t.x + 1, t.y), tileAt(t.x, t.y + 1)])
+    if (next && isWalkable(next)) join(cell(t.x, t.y), cell(next.x, next.y), next.bridge ?? t.bridge);
+for (const via of ["north", "south"] as const) join(cell(...FERRIES[via].from), cell(...FERRIES[via].to), via);
 
 function buildGraph(open: ReadonlySet<LinkId>) {
   const next = edges.map((es) => es.filter((e) => !e.via || open.has(e.via)).map((e) => e.to));
@@ -90,7 +89,4 @@ export function linkBetween(a: number, b: number): LinkId | undefined {
   if (Math.abs(ax - bx) + Math.abs(ay - by) > 1) return Math.abs(ax - bx) === 7 ? "north" : "south";
   return tileAt(ax, ay)?.bridge ?? tileAt(bx, by)?.bridge;
 }
-export const stepsBetween = (a: number, b: number): number => {
-  const via = linkBetween(a, b);
-  return via === "north" || via === "south" ? FERRY_STEPS[via] : 1;
-};
+export const stepsBetween = (a: number, b: number): number => STEPS[linkBetween(a, b)!] ?? 1;

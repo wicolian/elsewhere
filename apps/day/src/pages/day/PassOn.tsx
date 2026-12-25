@@ -12,17 +12,20 @@ type Props = { name: string; letter: Letter; /** it is on its way to them */ sen
 export function PassOn({ name, letter, sent }: Props) {
   const [copied, setCopied] = useState(false);
   const [again, setAgain] = useState(false);
-  const words = letter.asks ? `${letter.text}\n\n${letter.link}` : letter.text;
+  const words = letter.asks && letter.link ? `${letter.text}\n\n${letter.link}` : letter.text;
   const { phone, email } = letter.reach ?? {};
   const elsewhere = async () => {
     if (navigator.share) {
       // They may close the sheet without sending anything.
-      await navigator.share({ text: words }).then(sent, () => undefined);
+      await navigator.share({ text: words }).catch(() => undefined);
       return;
     }
-    await navigator.clipboard.writeText(words);
-    setCopied(true);
-    sent();
+    try {
+      await navigator.clipboard.writeText(words);
+      setCopied(true);
+    } catch {
+      prompt("Copy this message", words);
+    }
   };
   if (letter.passed && !again && !copied)
     return (
@@ -36,10 +39,10 @@ export function PassOn({ name, letter, sent }: Props) {
     <span className="ways-on">
       {phone && (
         <>
-          <a className="go small" href={WRITES.imessage(phone, words)} onClick={sent}>
+          <a className="go small" href={WRITES.imessage(phone, words)}>
             Text {inside(name)}
           </a>
-          <a href={WRITES.whatsapp(phone, words)} target="_blank" rel="noreferrer" onClick={sent}>
+          <a href={WRITES.whatsapp(phone, words)} target="_blank" rel="noreferrer">
             WhatsApp
           </a>
         </>
@@ -48,7 +51,6 @@ export function PassOn({ name, letter, sent }: Props) {
         <a
           className={phone ? "" : "go small"}
           href={`mailto:${email}?subject=${encodeURIComponent("A change of plan")}&body=${encodeURIComponent(words)}`}
-          onClick={sent}
         >
           Email
         </a>
@@ -64,6 +66,11 @@ export function PassOn({ name, letter, sent }: Props) {
             ? "Another way"
             : `Send to ${inside(name)}`}
       </button>
+      {!letter.passed && (
+        <button className="quiet" onClick={sent}>
+          I sent it
+        </button>
+      )}
     </span>
   );
 }

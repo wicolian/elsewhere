@@ -96,8 +96,11 @@ export function useLiveDay({ id, meanwhile, share, restart, rephrase, brought, t
         await convex.mutation(lever, { day: id, ...who, ...(world ? { world } : {}), ...args } as never);
       });
     },
-    write: (plan, to, text) =>
-      act((day) => convex.mutation(api.letters.write, { ...day, to, text, world: worldOf(plan) } as never)),
+    async write(plan, to, text) {
+      const world = worldOf(plan);
+      if (!world || !id) return "This plan is no longer open.";
+      return attempt(() => convex.mutation(api.letters.write, { day: id, ...who, to, text, world } as never));
+    },
     told: ({ who: person, thing }, done) =>
       act((day) => convex.mutation(api.days.told, { ...day, who: person, thing, done })),
     answerFor({ id: letter }, answer, note) {

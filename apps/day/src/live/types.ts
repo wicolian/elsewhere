@@ -144,7 +144,7 @@ export type DayApp = {
   keep(plan: string, settled?: Settled): Promise<boolean>;
   /** pull one lever, in reality or in a plan's copy. Says why not when it cannot be done */
   pull(plan: string | null, name: string, args: Record<string, unknown>): Promise<string | null>;
-  write(plan: string, to: string, text: string): void;
+  write(plan: string, to: string, text: string): Promise<string | null>;
   /** you have told them, or not yet after all */
   told(one: Yours, done: boolean): void;
   /** on a sample day, say yes or no in the place of whoever was asked */

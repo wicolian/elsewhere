@@ -1,713 +1,271 @@
-/* one day fills the screen: words, town, and the one thing to do next */
+@import "./land.css";
+@import "./choices.css";
+@import "./messages.css";
+
 .day {
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+  --muted: var(--ink-3);
+  --side: var(--edge);
+  text-align: center;
+  min-height: 100svh;
+  isolation: isolate;
+  overflow: clip;
+}
+.day .top {
+  background: var(--paper);
+  position: sticky;
+  top: 0;
 }
 .day main {
-  display: grid;
-  grid-template-rows: auto minmax(340px, 1fr) auto;
-  padding: 0 var(--edge) 0;
+  position: relative;
+  padding-inline: var(--side);
+  padding-bottom: 20px;
 }
-.day.whole,
-.day.broken,
-.day.kept {
-  height: 100svh;
-  min-height: 640px;
+.day main h1 {
+  outline: none;
+  margin: 0 auto;
+  max-width: 1010px;
 }
-.say {
-  padding: 6px 0 0;
-  z-index: 1;
-}
-.say h1 {
-  font-size: clamp(27px, 3.3vw, 50px);
-}
-.say p {
-  margin-top: 6px;
-  color: var(--ink-2);
-  font-size: 18px;
+.day main p {
+  color: var(--ink-3);
+  margin: 10px auto 0;
   text-wrap: pretty;
 }
-.others button {
-  color: var(--ink);
-  margin-left: 14px;
-}
-.opening {
-  padding-top: 20vh;
-  font: 400 24px/1.2 var(--sign);
-  animation: arrive 300ms 900ms both;
-}
-.broken .say h1 {
-  color: var(--pink);
-}
-.say .wrote {
-  color: var(--ink);
-}
-.town {
-  min-height: 0;
-  margin-inline: calc(var(--edge) * -0.6);
-}
-
-.dock {
-  padding: 14px 0 22px;
-  display: grid;
-  gap: 10px 32px;
-  animation: arrive 500ms 200ms both;
-}
-.dock.ask {
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-}
-.dock.ask h2 {
-  font-size: 24px;
-}
-.shocks {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
-}
-.shocks button {
-  width: 100%;
-  height: 100%;
-  padding: 13px 16px 14px;
-  background: var(--ink);
-  color: var(--paper-lit);
-  border-radius: 4px;
-  font-weight: 700;
-  line-height: 1.3;
-  text-wrap: balance;
-  transition:
-    background 140ms,
-    transform 140ms ease-out;
-}
-.shocks button:hover {
-  background: var(--pink);
-}
-.shocks button:active {
-  transform: translateY(2px) scale(0.985);
-}
-.dock.ask form {
-  grid-column: 2;
-}
-.dock.broken form {
-  grid-column: 1 / -1;
-}
-.tell {
-  display: flex;
-  gap: 16px;
-}
-.tell input {
-  flex: 1;
-  min-width: 0;
-  background: none;
-  border: 0;
-  border-bottom: 2px solid var(--rule);
-  border-radius: 0;
-  padding: 6px 2px 7px;
-  outline: none;
-}
-.tell input:focus {
-  border-color: var(--pink);
-}
-.tell input::placeholder {
-  color: var(--ink-3);
-}
-.tell button:disabled {
-  opacity: 0.4;
-}
-
-.dock.broken {
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-}
-.problems {
-  columns: 2;
-  column-gap: 32px;
-}
-.problems li {
-  break-inside: avoid;
-  padding: 5px 0 5px 20px;
+.day .day-heading {
   position: relative;
-  line-height: 1.35;
+  padding: 16px 0 12px;
 }
-.problems li::before {
-  content: "";
+.day .day-heading h1 {
+  font-size: clamp(32px, 3.26vw, 54px);
+}
+.day .day-heading .return {
   position: absolute;
   left: 0;
-  top: 11px;
-  width: 11px;
-  height: 11px;
-  background: var(--pink);
-  clip-path: polygon(0 0, 62% 14%, 40% 44%, 100% 30%, 78% 100%, 46% 62%, 12% 90%);
+  top: 16px;
 }
-.problems .more {
-  color: var(--ink-2);
-}
-.problems .more::before {
-  display: none;
-}
-.problems .narrow {
-  display: none;
-}
-.acts {
-  display: grid;
-  gap: 10px;
-  justify-items: center;
-}
-
-.answers > ul {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 14px 28px;
-}
-.answers > ul > li {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 2px 12px;
-  border-top: 3px solid var(--rule);
-  padding-top: 9px;
-  align-content: start;
-}
-.answers .yes {
-  border-color: #087a41;
-}
-.answers .no {
-  border-color: var(--pink);
-}
-.answers p {
-  grid-column: 1 / -1;
-  color: var(--ink-2);
-  font-size: 15px;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-/* your calendar is one of those who have to hear about it */
-.answers .calendar:not(.yes) {
-  border-color: var(--ink);
-}
-.answers .calendar:only-child {
-  max-width: 34em;
-}
-.calendar ul {
-  grid-column: 1 / -1;
-  color: var(--ink-2);
-  font-size: 15px;
-}
-.ways-on .go {
-  margin-top: 6px;
-}
-.calendar .ways-on {
-  align-items: center;
-  margin-top: 6px;
-}
-.go.small {
-  padding: 10px 16px 11px;
-  font-size: 16px;
-}
-.stand {
-  font-weight: 700;
-}
-.ways-on {
-  grid-column: 1 / -1;
+.day .day-tools,
+.day .more-days,
+.day .owned,
+.day .ways-on,
+.day .acts,
+.day .keep,
+.day .text-it {
   display: flex;
-  flex-wrap: wrap;
+  gap: 12px 24px;
   align-items: center;
-  gap: 2px 16px;
+  justify-content: center;
+  flex-wrap: wrap;
 }
-.dock.ask.own input {
-  font-size: 20px;
-}
-.yes .stand {
-  color: #08703c;
-}
-.no .stand {
-  color: var(--pink);
-}
-.told .stand {
+.day .day-tools {
+  padding: 0 var(--side) 24px;
   color: var(--ink-3);
-  font-weight: 400;
-}
-
-/* eight copies */
-.day.eight main {
-  display: block;
-  padding-bottom: 48px;
-}
-.eight .say {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: end;
-  padding-bottom: 18px;
-}
-.eight .say h1 {
-  grid-column: 1 / -1;
-}
-ol.eight {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 24px 18px;
-}
-/* Planners that agree leave fewer days than eight, and those look better in threes. */
-ol.eight:is([data-of="1"], [data-of="2"], [data-of="3"], [data-of="5"], [data-of="6"]) {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-.copy button {
-  width: 100%;
-  height: 100%;
-  display: grid;
-  align-content: start;
-  border-radius: 4px;
-}
-.copy .small {
-  aspect-ratio: 1.6;
-  margin-bottom: 8px;
-}
-.copy button::before {
-  content: "";
-  grid-area: 1 / 1;
-  aspect-ratio: 1.6;
-  align-self: start;
-  border-radius: 5px;
-  box-shadow: 0 0 0 4px var(--copy);
-  opacity: 0;
-  transition: opacity 140ms;
-}
-.copy .small {
-  grid-area: 1 / 1;
-}
-.copy button:hover:not(:disabled)::before {
-  opacity: 1;
-}
-.copy span {
-  padding: 0 2px;
-}
-.copy .who {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px 10px;
-}
-.copy .who b {
-  font: 400 18px/1.25 var(--sign);
-  color: var(--copy);
-}
-.copy em {
-  font-style: normal;
-  font-weight: 700;
-  font-size: 13px;
-  background: var(--yellow);
-  padding: 1px 7px 2px;
-  border-radius: 3px;
-}
-.copy .what {
-  font-size: 15px;
-  line-height: 1.35;
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-.copy .but {
-  font-size: 15px;
-  line-height: 1.35;
-  font-weight: 700;
-}
-.copy .ask {
-  color: var(--ink-2);
   font-size: 14px;
-  margin-top: 3px;
 }
-
-/* one plan */
-.day.plan main {
-  display: block;
+.day .day-tools > :is(.owned, .more-days, .text-it) {
+  flex-basis: 100%;
 }
-.one {
-  display: grid;
-  grid-template: "look title" auto "look sheet" minmax(0, 1fr) / minmax(0, 1fr) 400px;
-  column-gap: 28px;
-  height: calc(100svh - 60px);
-  min-height: 560px;
-}
-.one .title {
-  grid-area: title;
-}
-.title h1 {
-  font-size: 34px;
-  margin-top: 12px;
-  color: var(--copy);
-}
-.title p {
-  color: var(--ink-2);
-  margin-top: 4px;
-}
-/* where a plan falls short of its own name */
-.title .but {
-  color: var(--ink);
-  font-weight: 700;
-}
-.one .look {
-  grid-area: look;
-}
-.look {
-  position: relative;
-  display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
-}
-.walk {
-  padding: 10px 0 18px;
-}
-.walk span {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 12px;
-  align-items: baseline;
-}
-.walk b {
-  font: 400 22px/1.2 var(--sign);
-  min-width: 5.2em;
-  font-variant-numeric: tabular-nums;
-}
-.walk b::first-letter {
-  text-transform: uppercase;
-}
-.walk i {
-  font-style: normal;
-  color: var(--ink-2);
-}
-.walk input {
-  width: 100%;
-  margin: 8px 0 0;
-  accent-color: var(--copy, var(--ink));
-  height: 28px;
-}
-.sheet {
-  grid-area: sheet;
-  overflow: auto;
-  overscroll-behavior: contain;
+.day .opening,
+.day .empty-day {
+  min-height: 64svh;
   display: flex;
   flex-direction: column;
-  padding: 0 4px 0;
-  animation: arrive 400ms 250ms both;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
 }
-.sheet > * {
-  flex: none;
+.day .arrival {
+  width: 100%;
+  height: min(36vh, 27vw);
 }
-.sheet h2 {
-  font-size: 17px;
-  margin: 24px 0 8px;
+.day .opening h1 {
+  font-size: clamp(26px, 3.5vw, 54px);
 }
-.changes li {
-  padding: 8px 0 9px 20px;
-  position: relative;
-  border-top: 1px solid var(--rule);
+.day h2 {
+  font-size: clamp(23px, 1.96vw, 34px);
+  letter-spacing: -0.04em;
 }
-.changes li::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 15px;
-  width: 10px;
-  height: 10px;
-  background: var(--copy);
+.day .dock {
+  margin: 24px auto 0;
 }
-.sends {
+.day .shocks {
   display: flex;
-  gap: 10px;
-  align-items: baseline;
-  margin-bottom: 14px;
-  color: var(--ink-2);
-  font-size: 15px;
+  justify-content: center;
+  align-items: stretch;
+  gap: 12px;
+  margin: 19px auto 12px;
 }
-p.sends {
-  display: block;
+.day .shocks button,
+.day .change :is(.rest, fieldset) button,
+.day .when button,
+.day .settle button {
+  min-height: 48px;
+  height: 100%;
+  font-weight: 550;
+  background: var(--paper-lit);
+  padding: 10px 16px;
+  border-radius: 13px;
+  box-shadow: var(--lift);
 }
-.sends b {
-  color: var(--ink);
+.day .shocks button:hover,
+.day .change :is(.rest, fieldset, .when) button:hover {
+  box-shadow: var(--float);
 }
-.sends input {
-  flex: none;
-  width: 18px;
-  height: 18px;
-  margin: 0;
-  translate: 0 4px;
-  accent-color: var(--copy);
-}
-.from {
+.day .tell {
   display: flex;
-  gap: 10px;
-  align-items: baseline;
-  margin-bottom: 14px;
-  color: var(--ink-2);
-  font-size: 15px;
+  align-items: center;
+  gap: 8px;
+  max-width: 455px;
+  margin: 12px auto 0;
 }
-.from input {
+.day .tell input {
   flex: 1;
   min-width: 0;
-  background: none;
-  border: 0;
-  border-bottom: 2px solid var(--rule);
-  border-radius: 0;
-  padding: 4px 2px 5px;
-  color: var(--ink);
-  font-size: 17px;
-  outline: none;
+  background: transparent;
 }
-.from input:focus {
-  border-color: var(--copy);
-}
-.letters {
-  display: grid;
-  gap: 14px;
-}
-.letters span {
-  color: var(--ink-2);
+.day .tell button {
+  min-height: 48px;
   font-size: 15px;
+  padding: 8px 16px;
 }
-.letters b {
-  color: var(--ink);
+.day .warning,
+.day [role="alert"]:not(.notice) {
+  color: var(--danger);
 }
-.letters textarea {
-  width: 100%;
-  margin-top: 4px;
-  padding: 10px 12px 11px;
-  background: var(--paper-lit);
-  border: 0;
-  border-radius: 4px 14px 14px 14px;
-  resize: vertical;
-  line-height: 1.4;
-  field-sizing: content;
-}
-.by {
-  margin-top: 22px;
-  color: var(--ink-2);
-  font-size: 14px;
-}
-.settle {
-  margin-bottom: 12px;
-  display: grid;
-  gap: 6px;
-}
-.settle legend {
-  font-weight: 700;
-  margin-bottom: 6px;
-}
-.settle button {
-  padding: 8px 12px 9px;
-  border-radius: 4px;
-  background: var(--paper-lit);
-  box-shadow: inset 0 0 0 1.5px var(--ink);
-}
-.settle button[aria-pressed="true"] {
-  background: var(--ink);
-  color: var(--paper-lit);
-}
-.commit .warn {
-  margin: 0 0 12px;
+.day .change,
+.day .details,
+.day .settle {
   text-align: left;
-  font-size: 15px;
-  padding: 11px 14px 13px;
-  background: var(--pink);
-  color: #fff;
-  border-radius: 4px;
 }
-.commit {
-  margin-top: auto;
-  padding: 26px 0 18px;
-  position: sticky;
-  bottom: 0;
-  background: linear-gradient(transparent, var(--paper) 22px);
-}
-.commit .go {
-  width: 100%;
-  background: var(--copy);
-}
-.commit p {
-  margin-top: 8px;
-  text-align: center;
-  color: var(--ink-2);
-  font-size: 14px;
-}
-
-/* change one thing by hand */
-.change {
-  position: absolute;
-  left: 16px;
-  bottom: 108px;
-  width: 340px;
-  max-width: calc(100% - 32px);
-  background: var(--paper-lit);
-  border-radius: 6px;
-  box-shadow: 0 0 0 2px var(--ink);
-  padding: 14px 16px 16px;
-  display: grid;
-  gap: 14px;
-  z-index: 3;
-  outline: none;
-  animation: rise 220ms cubic-bezier(0.2, 0.9, 0.3, 1) both;
-}
-.change header {
+.day .change header,
+.day .when,
+.day .rest,
+.day .change fieldset {
   display: flex;
   justify-content: space-between;
-  align-items: start;
-  gap: 12px;
-}
-.change h2 {
-  font-size: 19px;
-}
-.change .close {
-  padding: 6px;
-  margin: -4px -6px;
-}
-.change .when {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 8px;
-}
-.change .when b {
-  grid-row: 1;
-  grid-column: 1 / -1;
-}
-.change .when {
-  grid-template-columns: 1fr 1fr;
-}
-.change legend {
-  color: var(--ink-2);
-  font-size: 14px;
-  margin-bottom: 6px;
-}
-.change fieldset,
-.change .rest {
-  display: flex;
+  align-items: center;
+  gap: 10px;
   flex-wrap: wrap;
-  gap: 8px;
 }
-.change .when button,
-.change fieldset button,
-.change .rest button {
-  padding: 7px 12px 8px;
-  border-radius: 4px;
-  box-shadow: inset 0 0 0 1.5px var(--ink);
-  text-align: center;
-  line-height: 1.3;
+.day .change header h2 {
+  font-size: 24px;
+  flex: 1;
 }
-.change button:hover:not(:disabled):not(.close) {
-  background: var(--yellow);
+.day .close {
+  width: 44px;
 }
-.change button[aria-pressed="true"] {
+.day .change fieldset,
+.day .rest,
+.day .when,
+.day .details button {
+  margin-top: 18px;
+}
+.day .change fieldset,
+.day .rest {
+  justify-content: flex-start;
+}
+.day .when b {
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.day .change :is(.when, .rest, fieldset) button {
+  font-size: 14px;
+  padding: 9px 12px;
+}
+.day .change legend,
+.day .settle legend {
+  font-weight: 620;
+  margin-bottom: 12px;
+}
+.day .change button[aria-pressed="true"],
+.day .settle button[aria-pressed="true"] {
   background: var(--ink);
   color: var(--paper-lit);
 }
-.change button:disabled:not([aria-pressed="true"]) {
-  opacity: 0.35;
+.day .text-it {
+  max-width: 670px;
 }
-.change [role="alert"]:empty {
+.day .text-it input {
+  margin-left: 12px;
+}
+.day .text-it.first {
+  display: grid;
+  grid-template-columns: 128px 1fr;
+  text-align: left;
+}
+.day .narrow {
   display: none;
 }
-.change [role="alert"] {
-  color: var(--pink);
-  font-weight: 700;
+.day .text-it .ways-on {
+  justify-content: start;
 }
-
-@media (max-width: 1100px) {
-  ol.eight[data-of] {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+.day .code-square {
+  width: 100%;
+  fill: var(--ink);
+  background: white;
+  display: block;
+}
+@media (max-width: 759px) {
+  .day .top {
+    position: relative;
   }
-  .shocks {
+  .day.plan .top,
+  .day.eight .top {
+    position: sticky;
+    padding-bottom: 57px;
+  }
+  .day .day-heading {
+    padding: 10px 0 8px;
+  }
+  .day .day-heading h1 {
+    font-size: 28px;
+  }
+  .day .day-heading p {
+    font-size: 14px;
+    margin-top: 6px;
+  }
+  .day .day-tools,
+  .day .ways-on,
+  .day .owned {
+    gap: 0 16px;
+  }
+  .day .shocks {
+    display: grid;
     grid-template-columns: 1fr 1fr;
+    gap: 10px;
   }
-}
-@media (max-width: 860px) {
-  .problems .wide {
+  .day .shocks button {
+    font-size: 14px;
+    width: 100%;
+    min-height: 56px;
+  }
+  .day .tell button {
+    font-size: 14px;
+    padding: 8px 12px;
+  }
+  .day .acts {
+    flex-direction: column;
+    gap: 4px;
+  }
+  .day .acts .go,
+  .day .keep .go {
+    width: 100%;
+  }
+  .day .day-heading .return {
+    position: static;
+    min-height: 44px;
+    margin: -12px 0 0;
+  }
+  .day .when b {
+    order: -1;
+    flex-basis: 100%;
+  }
+  .day .wide {
     display: none;
   }
-  .problems .narrow {
+  .day .narrow {
+    display: inline;
+  }
+  .day .text-it.first {
     display: block;
-  }
-  .dock.ask,
-  .dock.broken {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .dock.ask form {
-    grid-column: 1;
-  }
-  .problems {
-    columns: 1;
-  }
-  .problems li {
-    padding-block: 3px;
-    font-size: 15px;
-  }
-  .acts {
-    justify-items: stretch;
     text-align: center;
-  }
-  .one {
-    display: block;
-    height: auto;
-  }
-  .title h1 {
-    font-size: 27px;
-    margin-top: 4px;
-  }
-  .one .title {
-    padding-bottom: 10px;
-  }
-  .look {
-    display: block;
-  }
-  .one .town {
-    height: 54svh;
-  }
-  .sheet {
-    overflow: visible;
-    padding-top: 10px;
-  }
-  .change {
-    position: fixed;
-    left: 12px;
-    right: 12px;
-    bottom: 12px;
-    width: auto;
-    max-width: none;
-  }
-}
-@media (max-width: 700px) {
-  .say p {
-    font-size: 16px;
-  }
-  .dock {
-    padding: 10px 0 16px;
-  }
-  .dock.ask h2 {
-    font-size: 19px;
-  }
-  .shocks {
-    gap: 8px;
-  }
-  .shocks button {
-    padding: 10px 12px 11px;
-    font-size: 15px;
-  }
-  .eight .say {
-    grid-template-columns: 1fr;
-    gap: 6px;
-  }
-  ol.eight {
-    gap: 20px 12px;
-  }
-  .copy .who b {
-    font-size: 15px;
-  }
-  .copy .what {
-    font-size: 13.5px;
-    -webkit-line-clamp: 4;
-  }
-  .copy .but {
-    font-size: 13.5px;
-  }
-  .copy .ask {
-    font-size: 13px;
   }
 }

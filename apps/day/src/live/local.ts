@@ -144,7 +144,10 @@ export function useLocalDay({ sample = SAMPLES[0]!, broke = null, solved = false
         return error instanceof Error ? error.message : "That does not work.";
       }
     },
-    write: (key, to, text) => change(key, (copy) => ({ ...copy, words: { ...copy.words, [to]: text } })),
+    async write(key, to, text) {
+      change(key, (copy) => ({ ...copy, words: { ...copy.words, [to]: text } }));
+      return null;
+    },
     told: (one, done) =>
       setRoom((now) => ({
         ...now,

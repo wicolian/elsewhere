@@ -8,6 +8,7 @@ const said = (day: string, text: string, wrong: string[], more: Partial<Typed> =
 /**
  * Forty things people say when a day goes wrong, for days it knows already. Written and committed with their answers before the reader
  * saw one of them. The answers are what the sentence does to the day; `asks` where only they can know.
+ * The first time: 19 right, 1 as good as our answer, 15 answered with a question, 5 taken wrong.
  */
 export const SAID_LATER: readonly Typed[] = [
   said(PARENT, "dentist rang, they can only do 4.30 now", ["dentist to 16:30"]),

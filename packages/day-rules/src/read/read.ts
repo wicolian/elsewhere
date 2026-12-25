@@ -6,7 +6,7 @@ import { withoutBrackets } from "./brackets.ts";
 import { fitted, fromHome } from "./fit.ts";
 import { Helpers } from "./helpers.ts";
 import { nearIn } from "./near.ts";
-import { isSameTime, toldAgain } from "./new-times.ts";
+import { isSameTime, namedIn, toldAgain } from "./new-times.ts";
 import { People } from "./people.ts";
 import { clauses, cuts, piecesIn } from "./pieces.ts";
 import type { Piece } from "./pieces.ts";
@@ -42,7 +42,7 @@ const TRAVEL = 20;
 
 /** Plain words into a day, by rules only: "9 standup, 11 dentist, pick up Leo at 3". Never throws, and never hides a guess. */
 export function read(text: string, { minute, day: about }: { minute: Minute; day?: Day }): Reading {
-  const { text: whole, typed } = tidy(text.slice(0, MOST)), { text: source, asides } = withoutBrackets(whole), low = flat(source);
+  const { text: whole, typed } = tidy(text.slice(0, MOST), !about?.things.length), { text: source, asides } = withoutBrackets(whole), low = flat(source);
   const quoted = (span: Span) => inside(text, typed(span)).replace(/\s+/g, " ");
   const people = new People(about, source);
   const before: Day = about ?? { minute, travel: TRAVEL, wrong: null, people: [], things: [], blocks: [] };
@@ -63,7 +63,9 @@ export function read(text: string, { minute, day: about }: { minute: Minute; day
     if (again && !isSameTime(piece.time!, again.minute)) news.set({ from: piece.from, to: piece.to }, again.of);
     if (again) return;
     const draft = draftOf(piece, people, drafts.at(-1));
+    const meant = !draft && piece.time ? namedIn(inside(low, piece), before.things.map((t) => ({ title: t.title, of: t as Draft | Thing }))) : null;
     if (draft) drafts.push(draft);
+    else if (meant) news.set({ from: piece.from, to: piece.to }, meant);
     else if (!isTalk(inside(low, piece)) && !isTalk(piece.words) && !IS_OVER.test(inside(low, piece))) ask(piece, "left out", `What should I do with "${quoted(piece)}"? I left it out.`);
   };
   for (const piece of piecesIn(source, all.filter((c) => !isWrong(c)))) take(piece);
@@ -75,6 +77,13 @@ export function read(text: string, { minute, day: about }: { minute: Minute; day
   const isNeeded = (who: string) => [...before.things, ...drafts.map((d) => d.thing)].some((t) => t.doer === who || t.with.includes(who));
   for (const c of gone) if (c.who.some((who) => isNeeded(who) || (before.people.some((p) => p.key === who) && isWrong(c)))) { helpers.forget(c.who); all.push(c); }
   all.sort(inOrder);
+
+  for (const c of all.filter((c) => isWrong(c) && !news.has(c))) {
+    const late = LATE_WITH_ITS_HOUR.exec(inside(low, c)), [piece] = late ? piecesIn(source, [{ from: c.from, to: c.from + late.groups!.what!.length }]) : [];
+    if (!piece?.time || [...before.things.map((t) => t.start), ...drafts.map((d) => d.piece.time?.start.minute)].some((at) => at !== undefined && (at - piece.time!.start.minute) % (12 * 60) === 0)) continue;
+    const draft = draftOf(piece, people, undefined);
+    if (draft) { drafts.push(draft); news.set(c, draft); }
+  }
 
   // "My boss wants me in at 12" moves the shift they told us about. When they told us about none, it is one.
   const hasJob = [...before.things, ...drafts.map((d) => d.thing)].some((t) => t.doer === "you" && isJob(t));
@@ -122,6 +131,9 @@ export function read(text: string, { minute, day: about }: { minute: Minute; day
 }
 
 const inOrder = (a: Span, b: Span) => a.from - b.from;
+
+/** "Dentist at 3 is running an hour late", when nobody spoke of a dentist before: that is where it was, and then the news about it. */
+const LATE_WITH_ITS_HOUR = /^(?<what>[^,]*?\d[^,]*?)(?:'s| is| are)\b[^,]*\b(?:late|behind|delayed)\b/;
 
 type Gone = Span & { who: readonly string[] };
 /** "Sam can drive and my neighbour Jo is home": the second half is about somebody else. */
@@ -179,8 +191,12 @@ const HE_IS_OFF = /^(?:(?:and|so|but) )?(?:he|she|they)(?:'s|'re| is| are) /;
 const WORKING_TILL = /^(?:(?:and|so) )?(?:i'm|i am|i'll be|i|i have to|i've got to) (?:now )?(?:be )?(?:working|work|in|on|here|there)\b.*\b(?:until|till|til)\b.*\d/;
 /** "The boiler man just rang, he's stuck": what he rang about. */
 const TOLD_US = /\b(?:rang|called|texted|emailed|messaged|phoned|wrote|let (?:me|us) know)(?: (?:me|us|back|to say))?$/, FROM_THEM = /^(?:(?:he|she|they|it)(?:'\w+)?|won't|can't|isn't|is|will|running|stuck|not|now)\b/;
-/** "He's stuck, won't be here until 4" */
-const GOES_ON_WRONG = /^(?:(?:and|so|but) )?(?:won't|can't|isn't|will only|not) .*\d/;
+/** "He's stuck, won't be here until 4", "they've cut my shift, only 10 to 2 now", "signal failure, 45 minute delays" */
+const GOES_ON_WRONG = /^(?:(?:and|so|but) )?(?:(?:won't|can't|isn't|will only|not|(?:it's |i'm )?only) .*\d|\d+ (?:minutes?|mins?|hours?) delays?$)/;
+/** "Power's out at work, so they've sent us home" */
+const AND_SO = /^(?:(?:and|so) )?(?:they've |they |he |she |boss |i'm |i've )?.*\b(?:sent (?:me|us|everyone|everybody) home|instead)\b/;
+/** "Physio has a cancellation, can I come at 8.10" */
+const HAS_A_SLOT = /\b(?:has|have|got|had) (?:a |an |one |another )?(?:earlier |later |free )?(?:cancellation|slot|gap|space|opening|appointment)$/, CAN_I = /^(?:can|could) (?:i|we|you) .*\d/;
 /** "Omar can't do 1, can we do 2?" */
 const HOW_ABOUT = /^(?:(?:and|so|but) )?(?:(?:can|could|shall) we (?:do|make it|say|try)|(?:how|what) about)\b.*\d/;
 const NEXT_ONE = /^(?:(?:and|so|but) )?(?:the )?next (?:one|train|bus|flight|slot)\b.*\d/;
@@ -191,9 +207,9 @@ function goesOn(low: string, all: Span[]): Span[] {
   for (const c of all) {
     const last = found.at(-1), said = inside(low, c), saidLast = last ? inside(low, last) : "";
     const isTold = TOLD_US.test(saidLast) && FROM_THEM.test(said) && soundsWrong(said);
-    const isSame = GOES_ON_WRONG.test(said) || HE_COMES.test(said) || NEXT_ONE.test(said) || HOW_ABOUT.test(said) || (STAY_ON.test(saidLast) && WORKING_TILL.test(said)) || (HE_IS_OFF.test(said) && OFF_SCHOOL.test(said)) ||
+    const isSame = GOES_ON_WRONG.test(said) || (soundsWrong(said) && AND_SO.test(said)) || HE_COMES.test(said) || NEXT_ONE.test(said) || HOW_ABOUT.test(said) || (STAY_ON.test(saidLast) && WORKING_TILL.test(said)) || (HE_IS_OFF.test(said) && OFF_SCHOOL.test(said)) ||
       (OVERSLEPT.test(saidLast) && OVERSLEPT.test(said)) || (IN_REPAIR.test(saidLast) && NOT_READY.test(said)) || (LATE.test(saidLast) && NOT_STARTED.test(said));
-    const isMore = isTold || (soundsWrong(saidLast) && isSame);
+    const isMore = isTold || (HAS_A_SLOT.test(saidLast) && CAN_I.test(said)) || (soundsWrong(saidLast) && isSame);
     if (last && isMore) found[found.length - 1] = { from: last.from, to: c.to };
     else found.push(c);
   }

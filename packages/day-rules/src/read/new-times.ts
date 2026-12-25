@@ -42,6 +42,13 @@ export function toldAgain<T>(low: string, piece: Piece, known: readonly { title:
   return same.sort((a, b) => far(a.minute) - far(b.minute))[0] ?? null;
 }
 
+/** "Nina says 4 is better", "the client wants to push to half 11": no sentence we know, but it names what they told us before, and an hour. */
+export function namedIn<T>(said: string, known: readonly { title: string; of: T }[]): T | null {
+  const heard = new Set(wordsOf(said)), points = (title: string) => wordsOf(title).filter((word) => word.length > 2 && heard.has(word)).length;
+  const [best] = [...known].sort((a, b) => points(b.title) - points(a.title));
+  return best && points(best.title) > 0 ? best.of : null;
+}
+
 const HALF_A_DAY = 12 * 60;
 /** "The exam starts at 10", when that is what they said before. */
 export const isSameTime = ({ start, end }: Time, minute: number): boolean => end === null && start.minute % HALF_A_DAY === minute % HALF_A_DAY;

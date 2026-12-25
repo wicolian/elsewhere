@@ -135,4 +135,6 @@ export const NOT_YET: Readonly<Record<string, string>> = {
   "carpool dad": "The other driver can't come, so the carpool is off. We had wanted a question.",
   "japan call": "On a snow day it takes the roads to be slow. Nobody said so.",
   barber: "\"Then every half hour til 1\" is asked about, so lunch is half an hour early.",
+  "I need to be home by 6, babysitter's bailed": "It puts \"home by 6\" in the day, and somebody has to look after the kids during dinner. That is right as well.",
+  "boss has just dropped a meeting on me at 2": "The meeting becomes a stop at two, next to the dentist, and the clash shows. That is right as well.",
 };

@@ -44,7 +44,7 @@ const A_FEW = /^\s(?:\w+\s)?(?:meetings|calls|things|classes|lessons|lectures|er
 /** "Buy 6 eggs" */
 const COUNTS = /\b(?:buy|get|order|bake|make|book|send|pack|bring|sell|write|read|mark|run|print|sign|for|the|my|a|of|about|around|room|number) $/;
 /** What a time is said before: "at the clinic at 3 with Leo". */
-const CLOSES = /^\s*(?:$|[,;.!?()\n/]|(?:and|then|but|so|with|w\/|in|at|on|near|before|after|over|until|till|today|tonight|tomorrow|this|because|which|that|instead|now)\b)/;
+const CLOSES = /^\s*(?:$|[,;.!?()\n/]|(?:and|then|but|so|with|w\/|in|at|on|near|before|after|over|until|till|today|tonight|tomorrow|this|because|which|that|instead|now|works|suits|(?:is|would be|might be) (?:better|easier|fine|ok|okay|good)|for (?:about |around )?(?:\d+(?:\.\d)?|an?|half an|one|two|three|four|five)(?: and a half)?[ -]?(?:hours?|hrs?|minutes?|mins?))\b)/;
 const JOINED = /^\s*(?:-|to|until|till|til|through)\s*$/;
 const THEN_A_TIME = new RegExp(`^\\s*(?:-|to|until|till|til|through)\\s*(?:\\d|(?:${HOUR_WORD}|noon|midnight)\\b)`);
 

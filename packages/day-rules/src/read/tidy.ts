@@ -51,7 +51,8 @@ function corrected(low: string): string | undefined {
 
 /** One word as they meant it. A capital in the middle of a sentence is a name, and nobody corrects a name. */
 function word(typed: string, isFirst: boolean): string {
-  const low = flat(typed), long = Object.hasOwn(SHORT_FOR, low) ? SHORT_FOR[low]! : undefined;
+  const low = flat(typed), [stem, own = ""] = low.split(/(?='s$)/) as [string, string?];
+  const long = Object.hasOwn(SHORT_FOR, low) ? SHORT_FOR[low]! : Object.hasOwn(SHORT_FOR, stem) && stem.length > 2 ? `${SHORT_FOR[stem]!}${own}` : undefined;
   // SHOUTING is not a name either.
   if (/^\p{Lu}{4,}$/u.test(typed) && KIND_WORDS.has(low)) return isFirst ? upper(low) : low;
   const isName = /^\p{Lu}/u.test(typed) && !isFirst;
@@ -90,11 +91,17 @@ const FIXES: readonly Fix[] = [
   [/(?<=\b(?:at|by|for|from|until|till|around|about) )(\d{1,2}) ([0-5][05])\b(?! ?(?:min|people|guests))/gi, (m) => `${m[1]}:${m[2]}`],
 ];
 
-export function tidy(source: string): Tidy {
+/** "Meeting at 10 is going to be two hours" is how long they plan it for. Said about a day we know, it is news. */
+const PLANNED_FOR: Fix = [
+  /(?<=\d ?(?:[ap]m)?),? (?:(?:and )?(?:it|that) |is |it's )?(?:going to|gonna|will|should) (?:be|take|last)(?: about| around)?(?= (?:\d+(?:\.\d)?|an?|half an|one|two|three|four|five)(?: and a half)?[ -]?(?:hours?|hrs?|minutes?|mins?)\b(?! (?:late|later|early|earlier|behind)))/gi,
+  () => " for",
+];
+
+export function tidy(source: string, isFirst = false): Tidy {
   // One entry a letter: where in the source it came from.
   let text = source, from = Array.from({ length: source.length + 1 }, (_, i) => i);
   if (/\p{Lu}{3}/u.test(text) && !/\p{Ll}/u.test(text)) text = flat(text);
-  for (const [pattern, put] of FIXES) {
+  for (const [pattern, put] of isFirst ? [...FIXES, PLANNED_FOR] : FIXES) {
     let done = "", places: number[] = [], last = 0;
     for (const m of text.matchAll(pattern)) {
       const now = put(m), end = m.index + m[0].length;

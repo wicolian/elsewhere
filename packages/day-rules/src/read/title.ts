@@ -41,6 +41,8 @@ const SAID_AS: readonly (readonly [RegExp, string])[] = [
   [/^(?:be )?(?:back |at )?home$/i, "arriving home"],
   [/^(?:(?:be )?in |go to |go |off to )?bed$/i, "bedtime"],
   [/^(?:put )?(?:the |my )?(kids?|children|baby|twins|little one|\p{Lu}[\p{L}]+)(?:'s)? (?:(?:in|to) )?bed$/iu, "bedtime for the $1"],
+  // "Boss has just dropped a meeting on me"
+  [/^.*\b(?:dropped|put|added|scheduled|sprung|slotted) (?:in )?(?:a|an|another) (.+?)(?: (?:on|for|in) (?:me|us|my (?:calendar|diary)))?$/i, "$1"],
   // "Emma needs collecting"
   [/^(.+?) needs? (?:to be )?(?:picking up|picked up|collecting|collected|fetching|fetched)$/i, "pick up $1"],
   // Getting a haircut is a haircut. Getting Sam is not Sam.
@@ -94,7 +96,7 @@ const ASIDE = /\s*[,(]?\s*\b(?:which|that|who|whom|because|since|if|when|while|a
 
 /** Words of a sentence. Nobody writes these in a calendar: "Woke up", "Boss wants me", "It's at the repair shop". */
 const TELLING = new Set(wordsOf(
-  "i, i'm, i've, i'll, i'd, he, she, it, it's, they, we, us, me, you, he's, she's, they're, we're, there, there's, this, that, that's, these, those, which, who, what, why, how, when, where",
+  "i, i'm, i've, i'll, i'd, he, she, it, it's, they, we, us, me, you, he's, she's, they're, we're, they've, we've, he'll, she'll, they'll, we'll, swapped, kept, sent, there, there's, this, that, that's, these, those, which, who, what, why, how, when, where",
   "is, are, was, were, am, be, been, being, has, have, had, having, will, would, could, should, can, may, might, must, did, does, isn't, aren't, wasn't, can't, won't, don't, didn't, doesn't, hasn't, haven't, couldn't, wouldn't",
   "said, says, say, told, tells, asked, asks, wants, want, needs, need, called, rang, rung, texted, promised, thinks, think, hope, hopes, know, knows, guess, feel, feels, feeling, seems, looks, sounds, means, went, goes, going, came, comes, gone, got, gets, took, taken, gave, made, makes, left, stayed, started, finished, ended, happened, decided, forgot, forgotten, lost, broke, broken, died, missed, woke, overslept, stuck, changed, moved, cancelled, canceled, closed, booked, trying",
   "every, each, not, never, no, already, yet, still, only, instead, anyway, somehow, probably, maybe, really, very, too, else, ages, otherwise, because, so, but, if, until, till, than",

@@ -320,5 +320,11 @@ export const NEWS: readonly Typed[] = [
   { who: "homework after school", text: "morning: dentist 9.30, coffee with Ana. afternoon: nap, pick up Leo 3.15, homework with Leo",
     stops: ["9:30 dentist", "~ coffee with Ana", "<15:15 nap", "15:15 pick up Leo", "16:30 homework with Leo"] },
   { who: "no room in the morning", text: "morning: workshop 8-12, laundry. lunch 1", stops: ["8:00-12:00 workshop", "13:00 lunch"], asks: ["laundry"] },
+  // How long they plan it for is no news, on a day they are only just telling us
+  { who: "going to be two hours", text: "meeting at 10 is going to be two hours, lunch 1, gym 6 will be about an hour", stops: ["10:00-12:00 meeting", "13:00 lunch", "18:00-19:00 gym"] },
+  // Somebody who is late has an hour of their own, or is asked about. It does not keep you from lunch.
+  { who: "dentist at 3 is late", text: "dentist at 3 is running an hour late, gym 6", stops: ["15:00 dentist", "18:00 gym"], wrong: ["dentist to 16:00-16:40"] },
+  { who: "a dentist nobody spoke of", text: "lunch with Bea at 1, dentist is running an hour late", stops: ["13:00 lunch with Bea"], asks: ["dentist"] },
+  { who: "the bus is late and so are you", text: "work 9, drinks 6. the bus is 20 minutes late", stops: ["9:00 work", "18:00 drinks"], wrong: ["you until 9:20"], clashes: true },
   { who: "the morning is over", text: "morning: laundry. call 4", now: "14:00", stops: ["16:00 call"], asks: ["laundry"] },
 ];

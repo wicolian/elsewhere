@@ -8,7 +8,7 @@ import { agree, clock, nameThing, toYou, upper } from "../words.ts";
 import { settle } from "./halves.ts";
 import type { People } from "./people.ts";
 import {
-  ANOTHER_DAY, CALLED_IN, CANT, FETCH_NOW, HELD, HURT, ILL, IN_REPAIR, IS_OVER, isStranded, LATE, MISSED, MOVED, NO_SERVICE, NOT_FREE, NOT_READY, NOT_STARTED, NOT_THERE, OFF_SCHOOL, ON_THE_WAY, OVER, OVERSLEPT, RIDE, RIDE_TROUBLE, SCHOOL, SOONER_LATER, STAY_ON, THERE_AT, WAITING_FOR, STOPPED, WEATHER,
+  ANOTHER_DAY, CALLED_IN, CANT, FETCH_NOW, HELD, HURT, ILL, IN_REPAIR, IS_OVER, isStranded, LATE, MISSED, MOVED, NO_SERVICE, NOT_FREE, NOT_READY, NOT_STARTED, NOT_THERE, OFF_SCHOOL, ON_THE_WAY, OVER, OVERSLEPT, RIDE, RIDE_TROUBLE, SCHOOL, SOONER_LATER, STAY_ON, THERE_AT, WAITING_FOR, SENT_HOME, LASTS, NEVER_CAME, STOPPED, WEATHER,
 } from "./sounds.ts";
 import { lengthsIn, timesIn } from "./times.ts";
 import type { Clock, Time } from "./times.ts";
@@ -78,6 +78,12 @@ const SERVICES: readonly { said: RegExp; title: RegExp; place: Thing["place"] | 
 /** Work that somebody can call you in for, or keep you at. */
 export const isJob = (t: Pick<Thing, "title" | "place" | "start" | "end">) => /\b(?:work|shift|office)\b/i.test(t.title) || (t.place === "work" && t.end - t.start >= 4 * 60);
 const VISITOR = /\b(?:engineer|plumber|electrician|man|guy|delivery|repair|handyman|builder|van)\b/i;
+/** You bring them in the morning, and that is not what changes when school is out early. */
+const BRINGS = /\b(?:drop|take|bring)\b/i;
+/** "I'm on 2 to 10 instead" */
+const ON_DUTY = /\bi(?:'m| am| start| work|'m working| have to start) (?:now )?(?:on|in|at|\d)/;
+/** What is late, and you with it. */
+const BRINGS_YOU = /^(?:i|we|flight|plane|ferry|boat|taxi|cab|uber|lift|coach|alarm)$/;
 const TWO_HOURS = 2 * 60;
 const MIDNIGHT = 24 * 60, NOON = 12 * 60, EVENING = 18 * 60;
 /** What a ride takes at least when nobody has said how long it takes on a good day. */
@@ -110,12 +116,16 @@ class Reader {
   /** The first way to understand it wins, the most telling one first. */
   read(): boolean {
     const low = this.#low, hasTime = this.#times.length > 0;
+    if (this.#about && LATE.test(low)) return this.#shift() || this.#notStarted();
     if (this.#about && hasTime) return this.#hasNewTime(this.#about);
     if (IS_OVER.test(low) && !LATE.test(low)) return true;
     if (OVERSLEPT.test(low)) return this.#overslept();
     if (NOT_STARTED.test(low) && this.#notStarted()) return true;
     if (CALLED_IN.test(low) && hasTime && this.#calledIn()) return true;
     if (STAY_ON.test(low) && this.#stayOn()) return true;
+    if (SENT_HOME.test(low) && this.#jobs()[0]) return this.#stuck(this.#jobs().at(-1)!);
+    if (LASTS.test(low) && this.#lasts()) return true;
+    if (NEVER_CAME.test(low)) return this.#neverCame();
     if (THERE_AT.test(low)) return this.#there();
     if (WAITING_FOR.test(low) && this.#waitsFor()) return true;
     if (/\bdriver\b/.test(low) && RIDE_TROUBLE.test(low)) return this.#slower();
@@ -153,7 +163,7 @@ class Reader {
   }
 
   /** Nothing before you are up can happen. */
-  #overslept(): true {
+  #overslept(): boolean {
     const [time] = this.#times;
     if (!time) return this.#late();
     const { minute, sure } = time.start;
@@ -165,7 +175,7 @@ class Reader {
 
   /** Still in the waiting room. */
   #notStarted(): boolean {
-    const thing = this.#thing(null), minutes = this.#length() ?? 30;
+    const thing = this.#about ?? this.#thing(null), minutes = this.#length() ?? 30;
     if (!thing) return false;
     if (!this.#length()) this.#guess(`You did not say how late ${nameThing(thing)} ${agree(thing, "is")}. I took half an hour.`);
     const start = Math.max(thing.start, this.#now) + minutes;
@@ -177,6 +187,19 @@ class Reader {
   #there(): true {
     this.#allOff();
     return this.#block(this.#people.you, this.#now, this.#settled(this.#times.at(-1)!, this.#now, undefined, 5), null);
+  }
+
+  /** "The call is going to be two hours" */
+  #lasts(): boolean {
+    const thing = this.#thing(null), minutes = this.#length();
+    if (!thing || !minutes) return false;
+    this.#shock.move.push({ thing: thing.key, start: thing.start, end: thing.start + minutes });
+    return true;
+  }
+  /** The train they had in their day is off. A bus nobody spoke of only makes you late. */
+  #neverCame(): boolean {
+    const thing = this.#thing(null, { onlyByName: true });
+    return thing ? this.#stuck(thing) : this.#late();
   }
 
   /** Nobody leaves before the plumber has been, and he comes when he comes. */
@@ -283,10 +306,17 @@ class Reader {
 
   #held(): boolean {
     const who = this.#somebody(), until = this.#times.at(-1);
-    const end = until ? this.#settled(until, this.#now + 60, undefined, 60) : this.#now + (this.#length() ?? 60);
+    const end = until ? this.#untilTheyCome(who, until) : this.#now + (this.#length() ?? 60);
     if (!until && !this.#length()) this.#guess("You did not say for how long. I took one hour.");
     const where = /\b(?:work|office)\b/.test(this.#low) ? (who.role === "you" ? "Office" : `${who.name}'s work`) : /\bairport\b/.test(this.#low) ? "Airport" : /\bhome\b/.test(this.#low) ? HOME : null;
     return this.#block(who, this.#now, end, where);
+  }
+
+  /** "Ade can't make it until 10", with drinks at nine, is ten in the evening. */
+  #untilTheyCome(who: Person, until: Time): Minute {
+    const at = this.#settled(until, this.#now + 60, undefined, 60);
+    const next = this.#day.things.find((t) => t.state === "on" && isAhead(this.#day, t) && who.role !== "you" && inThing(t, who.key));
+    return next && !until.start.sure && at <= next.start && at + NOON > next.start && at + NOON <= MIDNIGHT && this.#says(who) ? at + NOON : at;
   }
 
   #over(): boolean {
@@ -298,7 +328,7 @@ class Reader {
 
   /** "An hour earlier", "delayed by 40 minutes". Without a thing it is you who runs late. */
   #shift(): boolean {
-    const minutes = this.#length(), isYou = /^\s*(?:(?:and|but|so|now|because) )*(?:i|i'm|i've|we|running)\b/.test(this.#low), thing = this.#thing(undefined, { people: !isYou });
+    const minutes = this.#length(), isYou = /^\s*(?:(?:and|but|so|now|because) )*(?:i|i'm|i've|we|running)\b/.test(this.#low), thing = this.#about ?? this.#thing(undefined, { people: !isYou });
     if (!minutes || !thing) return false;
     const by = /earl|soon|forward/.test(SOONER_LATER.exec(this.#low)!.groups!.way!) ? -minutes : minutes;
     this.#shock.move.push({ thing: thing.key, start: thing.start + by, end: thing.end + by });
@@ -317,7 +347,7 @@ class Reader {
   #move(): boolean {
     const to = this.#times.at(-1)!;
     const isSchool = SCHOOL.test(this.#low) && /\b(?:finish|clos|let|end)/.test(this.#low);
-    const thing = this.#about ?? (isSchool ? this.#day.things.find((t) => t.place === "school" && t.with.some((p) => this.#people.all.some((x) => x.key === p && x.role === "child"))) : this.#thing(this.#called ?? (this.#times.length > 1 ? this.#times[0]!.start.minute : null), { people: true }));
+    const thing = this.#about ?? (isSchool ? this.#day.things.find((t) => t.place === "school" && !BRINGS.test(t.title) && t.with.some((p) => this.#people.all.some((x) => x.key === p && x.role === "child"))) : this.#thing(this.#called ?? (this.#times.length > 1 ? this.#times[0]!.start.minute : null), { people: true })) ?? (ON_DUTY.test(this.#low) ? this.#jobs()[0] : undefined);
     if (!thing) return false;
     const start = this.#nearest(to, thing);
     const long = thing.end - thing.start, isWindow = thing.where === HOME && thing.with.length < 2 && long > TWO_HOURS && VISITOR.test(thing.title);
@@ -394,14 +424,16 @@ class Reader {
 
   /** "No trains today", "the airport is closed": every one of them is off, and the ways in town take longer. */
   #noService(): boolean {
-    return /\b(?:flights?|planes?|air|airports?|ferry|ferries|boats?)\b/.test(this.#low) ? this.#allOff() : this.#slower();
+    return this.#times.length > 0 || /\b(?:flights?|planes?|air|airports?|ferry|ferries|boats?)\b/.test(this.#low) ? this.#allOff() : this.#slower();
   }
   #allOff(): boolean {
     const off = SERVICES.filter(({ said }) => said.test(this.#low)), isBy = (t: Thing) => SERVICES.find(({ title }) => title.test(t.title));
     // "Trip to Leeds" from the station is by train, when nothing else is said.
     const all = this.#day.things.filter((t) => t.state === "on" && isAhead(this.#day, t) && off.some((service) => (isBy(t) ? isBy(t) === service : service.place === t.place)));
-    for (const t of all) this.#stuck(t);
-    return all.length > 0;
+    // "No trains after 4" leaves the one in the morning alone.
+    const [time] = this.#times, from = time && this.#settled(time, this.#now), isOff = (t: Thing) => from === undefined || (time!.role === "until" || time!.role === "by" ? t.start < from : t.start >= from);
+    for (const t of all.filter(isOff)) this.#stuck(t);
+    return all.some(isOff);
   }
 
   /** Rob is late, not you. What you do with him alone starts when he is there. The others start without him. */
@@ -418,8 +450,10 @@ class Reader {
     return true;
   }
 
-  #late(): true {
+  #late(): boolean {
     const minutes = this.#length() ?? 30, who = this.#somebody();
+    // A dentist they never told us about is late: that alone does not keep them from lunch.
+    if (who.role === "you" && this.#subject && !IS_YOURS.test(this.#subject) && !RIDE.test(this.#subject) && !BRINGS_YOU.test(this.#subject)) return false;
     if (!this.#length()) this.#guess("You did not say how late. I took half an hour.");
     // Late for the next thing, also when that is still hours away.
     const next = Math.min(...this.#day.things.filter((t) => t.state === "on" && inThing(t, who.key) && t.start >= this.#now).map((t) => t.start));
@@ -479,7 +513,7 @@ class Reader {
     if (!taught.length) return null;
     return this.#thing(null, { onlyByName: true }) ?? taught.flatMap((what) => ahead.filter((t) => what.test(t.title)))[0] ?? null;
   }
-  #pickup = (child: Person) => this.#day.things.find((t) => t.state === "on" && isAhead(this.#day, t) && t.place === "school" && t.with.includes(child.key) && !/\b(?:drop|take|bring)\b/i.test(t.title));
+  #pickup = (child: Person) => this.#day.things.find((t) => t.state === "on" && isAhead(this.#day, t) && t.place === "school" && t.with.includes(child.key) && !BRINGS.test(t.title));
 
   /** Which thing of the day they mean: by its time ("the 11:30"), by its name, or by its place ("the pool is closed"). */
   #thing(at: Minute | null = this.#called ?? this.#times[0]?.start.minute ?? null, { onlyByName = false, people = false } = {}): Thing | null {

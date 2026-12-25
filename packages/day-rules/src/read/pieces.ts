@@ -23,7 +23,7 @@ export type Piece = Span & {
 
 /** After any of these somebody goes on about something else. */
 const BREAK = new RegExp([
-  "\\n+", ";", "(?<!\\b[ap]\\.m)[.!?]+(?=\\s|$)", ",(?!\\d{3}\\b)", ":(?=\\s|$)", "\\s(?:[|+>]|/{1,2}|\\|\\|)\\s", "\\s*(?:-+>|=+>|→|»)\\s*", "\\s-\\s(?=\\D)", "[•·]", "\\bbut\\b", "\\bbecause\\b",
+  "\\n+", ";", "(?<!\\b[ap]\\.m)[.!?]+(?=\\s|$)", ",(?!\\d{3}\\b)", ":(?=\\s|$)", "\\s(?:[|+>]|/{1,2}|\\|\\|)\\s", "\\s*(?:-+>|=+>|→|»)\\s*", "\\s-\\s(?=\\D)", "[•·]", "\\bbut\\b", "\\bbecause\\b(?! of\\b)",
   // "Sam's birthday so dinner at 8", but not "3 or so" and not "so much"
   "(?<=\\w)(?<!\\bor) so (?!that\\b|much\\b|many\\b|far\\b|long\\b|\\d)",
 ].join("|"), "g");

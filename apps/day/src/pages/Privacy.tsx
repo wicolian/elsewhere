@@ -62,7 +62,8 @@ export function Privacy() {
         <h2>Your address on the internet</h2>
         <p>
           We don't write it down. So that one person cannot use up the site for all the others, we count new
-          days, asks and readings in 4,096 drawers, and your address only decides which drawer is yours.
+          days, asks and readings in 4,096 drawers, and your address only decides which drawer is yours. The
+          pages come to you through Amazon's CloudFront. It passes them on, and we have it keep no log.
         </p>
         <h2>Deleting</h2>
         <p>

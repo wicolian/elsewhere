@@ -3,7 +3,7 @@
 - **Project:** Elsewhere
 - **Event:** Build Break
 - **What it does:** When one thing breaks your day, eight planners each mend the whole day in a live copy of the database, and only the copy you keep becomes real. Until then nobody hears a word.
-- **Live app:** https://adept-wombat-789.convex.site
+- **Live app:** https://elsewhere.kelashik.in
 - **Repo:** none
 - **Frontend:** Convex static hosting
 - **Convex deployment:** https://adept-wombat-789.convex.cloud

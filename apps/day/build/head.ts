@@ -1,4 +1,5 @@
 import type { HtmlTagDescriptor, Plugin } from "vite";
+import { SITE } from "../src/docs/site.ts";
 import { HEADLINE, PITCH, START } from "../src/pages/home/pitch.ts";
 
 /**
@@ -38,9 +39,8 @@ export function head(): Plugin {
         const early = AHEAD.flatMap(({ is, attrs }) =>
           files.filter((file) => is.test(file)).map((file) => link({ ...attrs, href: `/${file}` })),
         );
-        // A card needs a full address. Convex serves the site next to the database it talks to.
-        const site = process.env.VITE_CONVEX_URL?.replace(/\.convex\.cloud$/, ".convex.site");
-        const card = site ? [meta("og:image", `${site}/card.jpg`), meta("og:url", site)] : [];
+        // A card needs a full address.
+        const card = [meta("og:image", `${SITE}/card.jpg`), meta("og:url", SITE)];
         return { html: html.replace("<!-- first words -->", FIRST_WORDS), tags: [...early, ...card] };
       },
     },

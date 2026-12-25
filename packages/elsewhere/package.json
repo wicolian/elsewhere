@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "description": "Living copies of a running Convex app. Change anything in a copy, then merge what you decided back in one transaction.",
   "license": "MIT",
-  "homepage": "https://adept-wombat-789.convex.site/docs/engine",
+  "homepage": "https://elsewhere.kelashik.in/docs/engine",
   "type": "module",
   "sideEffects": false,
   "keywords": [

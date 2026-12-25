@@ -13,10 +13,10 @@ It was made for letting agents loose on real data: give each one a world, compar
 ## Install
 
 ```sh
-npm install convex-elsewhere@https://adept-wombat-789.convex.site/get/elsewhere-0.1.0.tgz
+npm install convex-elsewhere@https://elsewhere.kelashik.in/get/elsewhere-0.1.0.tgz
 ```
 
-The address is the packed component, served by [our own site](https://adept-wombat-789.convex.site/docs/engine), where a whole first app is written down too. It works with pnpm, yarn and bun after `add`. npm follows, and then the name alone will do. You need a Convex app with a schema, `convex` 1.50 or later, and TypeScript 5.0 or later.
+The address is the packed component, served by [our own site](https://elsewhere.kelashik.in/docs/engine), where a whole first app is written down too. It works with pnpm, yarn and bun after `add`. npm follows, and then the name alone will do. You need a Convex app with a schema, `convex` 1.50 or later, and TypeScript 5.0 or later.
 
 Tell Convex about it:
 
@@ -223,7 +223,7 @@ About 2,600 lines, in two halves. A component cannot see the app's tables, so [`
 
 **Who may look.** A world id works like any other argument a client can send. Your own checks still run inside the world, on the world's rows. Pagination cursors in a world contain the index values of the last row, so do not page over an index with a secret in it.
 
-**Where this was tried.** [The day planner](https://adept-wombat-789.convex.site) runs on it in Convex's cloud, with eight worlds for every question. The measurements and the random check ran on one machine with a local Convex.
+**Where this was tried.** [The day planner](https://elsewhere.kelashik.in) runs on it in Convex's cloud, with eight worlds for every question. The measurements and the random check ran on one machine with a local Convex.
 
 ## License
 

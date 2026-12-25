@@ -5,9 +5,9 @@
   "authKit": {
     "dev": {
       "configure": {
-        "redirectUris": ["http://localhost:5273/callback"],
+        "redirectUris": ["http://localhost:5273/callback", "https://elsewhere.kelashik.in/callback"],
         "appHomepageUrl": "http://localhost:5273",
-        "corsOrigins": ["http://localhost:5273"]
+        "corsOrigins": ["http://localhost:5273", "https://elsewhere.kelashik.in"]
       },
       "localEnvVars": {
         "VITE_WORKOS_CLIENT_ID": "${authEnv.WORKOS_CLIENT_ID}",
@@ -16,9 +16,9 @@
     },
     "prod": {
       "configure": {
-        "redirectUris": ["https://${buildEnv.VERCEL_PROJECT_PRODUCTION_URL}/callback"],
-        "appHomepageUrl": "https://${buildEnv.VERCEL_PROJECT_PRODUCTION_URL}",
-        "corsOrigins": ["https://${buildEnv.VERCEL_PROJECT_PRODUCTION_URL}"]
+        "redirectUris": ["https://elsewhere.kelashik.in/callback"],
+        "appHomepageUrl": "https://elsewhere.kelashik.in",
+        "corsOrigins": ["https://elsewhere.kelashik.in"]
       }
     }
   }

@@ -1,7 +1,7 @@
 {
   "title": "Small days, where a computer can try every plan",
   "says": [
-    "On 368 other days with up to three things, a slow program tried every plan there is, with times on the half hour. It looks for days that can be saved and that the planner gave up on."
+    "On 353 other days with up to three things, a slow program tried every plan there is, with times on the half hour. It looks for days that can be saved and that the planner gave up on."
   ],
   "columns": [
     "Small days",
@@ -10,11 +10,11 @@
   "rows": [
     [
       "All eight plans work",
-      299
+      243
     ],
     [
       "No plan exists",
-      69
+      110
     ],
     [
       "A plan exists and the planner missed it",

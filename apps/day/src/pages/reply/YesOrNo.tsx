@@ -3,6 +3,7 @@ import { useState } from "react";
 import { api } from "../../../convex/_generated/api";
 import { sentence } from "../../live/problem";
 import { Notice } from "../../ui/Notice";
+import { reached } from "../../site/count";
 
 type Thing = { key: string; title: string };
 type Props = {
@@ -26,7 +27,10 @@ export function YesOrNo({ token, things, changing, done, back }: Props) {
   const say = (what: "yes" | "no") => {
     setBusy(true);
     answer({ token, answer: what, note, ...(cant ? { cant } : {}) })
-      .then(done)
+      .then(() => {
+        reached("answered a message", { answer: what, on: "a page of their own" });
+        done();
+      })
       .catch((error: unknown) => setProblem(sentence(error)))
       .finally(() => setBusy(false));
   };

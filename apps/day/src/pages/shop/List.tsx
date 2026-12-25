@@ -1,4 +1,5 @@
 // The list of the shop. It is one component: in a <World> it shows a copy, and outside of one it shows the shop itself.
+import { at } from "./at";
 import { useRef } from "react";
 import { useQuery, useWorld } from "convex-elsewhere/react";
 import { api } from "../../../convex/_generated/api";
@@ -25,23 +26,23 @@ export function List({ order, now, open, onOpen, marks, about, came = [] }: Rows
   const isCopy = useWorld() !== null;
   const rows = useQuery(api.shop.counter.view, { visitor: visitor() });
   const isFirst = useRef(true);
-  if (!rows) return <div className="list" aria-busy="true" />;
+  if (!rows) return <div className={at("list")} aria-busy="true" />;
   const wasFirst = isFirst.current;
   isFirst.current = false;
   return (
-    <div className={isCopy ? "list copy" : "list"}>
-      <div className="row titles" aria-hidden="true">
+    <div className={at(isCopy ? "list copy" : "list")}>
+      <div className={at("row titles")} aria-hidden="true">
         <span>Customer</span>
         <span>Last order</span>
-        <span className="sum">Owes</span>
-        <span className="sum">Monthly</span>
+        <span className={at("sum")}>Owes</span>
+        <span className={at("sum")}>Monthly</span>
       </div>
       <ol>
         {order.map((no) => {
           const one = rows.find((row) => row.no === no);
           if (!one)
             return (
-              <li key={no} className="later">
+              <li key={no} className={at("later")}>
                 Came in later
               </li>
             );
@@ -83,14 +84,14 @@ function Row({ one, now, isNew, isOpen, isAbout, hasCome, marks, onOpen }: One) 
   ];
   const names = ["one", one.removed && "removed", isOpen && "open", isAbout && "about"];
   return (
-    <li className={names.filter(Boolean).join(" ")} id={undefined} data-no={one.no}>
-      {beat > 0 && <i key={beat} className="beat" />}
-      <button type="button" className="row" aria-expanded={isOpen} onClick={onOpen}>
-        <span className="who">
-          <span className="name">
+    <li className={at(names.filter(Boolean).join(" "))} id={undefined} data-no={one.no}>
+      {beat > 0 && <i key={beat} className={at("beat")} />}
+      <button type="button" className={at("row")} aria-expanded={isOpen} onClick={onOpen}>
+        <span className={at("who")}>
+          <span className={at("name")}>
             <b>{one.name}</b>
             {said.map(({ kind, says }) => (
-              <em key={says} className={kind}>
+              <em key={says} className={at(kind)}>
                 {says}
               </em>
             ))}
@@ -99,7 +100,7 @@ function Row({ one, now, isNew, isOpen, isAbout, hasCome, marks, onOpen }: One) 
             {one.removed && one.into === null ? "Not on the list any more" : (one.note ?? one.town)}
           </small>
         </span>
-        <span className="last">
+        <span className={at("last")}>
           {last ? (
             <>
               <span>{last.what}</span>
@@ -115,8 +116,8 @@ function Row({ one, now, isNew, isOpen, isAbout, hasCome, marks, onOpen }: One) 
             <small>Nothing yet</small>
           )}
         </span>
-        <span className="sum">{owed ? dollars(owed) : ""}</span>
-        <span className="sum">{one.subscription ? dollars(one.subscription.monthly) : ""}</span>
+        <span className={at("sum")}>{owed ? dollars(owed) : ""}</span>
+        <span className={at("sum")}>{one.subscription ? dollars(one.subscription.monthly) : ""}</span>
       </button>
       {isOpen && <Person one={one} now={now} />}
     </li>

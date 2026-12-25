@@ -12,6 +12,7 @@ import { sentence } from "../live/problem";
 import { useLocalDay } from "../live/local";
 import type { DayState } from "../live/types";
 import { visitor } from "../live/visitor";
+import { reached } from "../site/count";
 import { useTitle } from "../site/title";
 import { Notice } from "../ui/Notice";
 import { DayPage } from "./Day";
@@ -81,6 +82,7 @@ function OnServer({ id, share, ...first }: Wanted & { id: string | undefined; sh
     const patience = setTimeout(giveUp, PATIENCE_MS);
     (async () => {
       const day = await start({ ...who, sample: sample.key });
+      reached("opened a sample day", { sample: sample.key });
       if (isLate) return;
       clearTimeout(patience);
       if (broke) await shock({ day, shock: broke, ...who });

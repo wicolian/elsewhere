@@ -9,6 +9,7 @@ import { useSpeech } from "../live/speech/useSpeech";
 import { useService } from "../live/calendar";
 import { blank, understand } from "../live/understand";
 import { visitor } from "../live/visitor";
+import { reached } from "../site/count";
 import { useTitle } from "../site/title";
 import { viewOf } from "../town/view";
 import { Header } from "../ui/Header";
@@ -66,6 +67,7 @@ export function New() {
     const who = { visitor: visitor() };
     try {
       const id = await start({ ...who, midnight });
+      reached("typed a day");
       await tell({ day: id, text, ...who });
       if (given?.instead) await forget({ day: given.instead as typeof id, ...who }).catch(() => null); // it is gone already
       // Going back should show the words again, and not make another day of them.

@@ -2,31 +2,33 @@ import type { ReactNode } from "react";
 import { Link } from "wouter";
 import { useAccount } from "../live/account";
 
-/** The mark is a road that leaves the sheet. */
-export const Mark = () => (
-  <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true">
-    <rect width="32" height="32" rx="3" fill="var(--ink)" />
-    <path
-      d="M4 8h15a5 5 0 0 1 0 10h-6a4 4 0 0 0 0 8h19"
-      fill="none"
-      stroke="var(--paper-lit)"
-      strokeWidth="5"
-    />
-    <path d="M13 18a4 4 0 0 0 0 8h19" fill="none" stroke="var(--pink-lit)" strokeWidth="5" />
-  </svg>
-);
+export function Mark() {
+  return (
+    <svg viewBox="0 0 40 40" width="34" height="34" fill="currentColor" aria-hidden="true">
+      {Array.from({ length: 8 }, (_, i) => (
+        <rect key={i} x="17" y=".8" width="6" height="13.7" rx="3" transform={`rotate(${45 * i} 20 20)`} />
+      ))}
+    </svg>
+  );
+}
 
-export function Header({ children }: { children?: ReactNode }) {
+export function Header({ children, home = false }: { children?: ReactNode; home?: boolean }) {
   const { state } = useAccount();
   return (
     <header className="top">
-      <Link href="/" className="brand" aria-label="Elsewhere, home">
-        <Mark /> Elsewhere
+      <Link className="brand" href="/" aria-label="Elsewhere, home">
+        <Mark />
+        Elsewhere
       </Link>
+      {home && <span className="made">Made with Convex</span>}
       <nav aria-label="Site">
         {children}
-        <Link href="/docs">Docs</Link>
-        {state === "in" ? <Link href="/days">Your days</Link> : <Link href="/sign-in">Sign in</Link>}
+        <Link href="/docs">How it works</Link>
+        {state === "in" ? (
+          <Link href="/days">Your days</Link>
+        ) : state === "out" ? (
+          <Link href="/sign-in">Sign in</Link>
+        ) : null}
       </nav>
     </header>
   );

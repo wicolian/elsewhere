@@ -1,3 +1,4 @@
+import { at } from "./at";
 import { useEffect, useRef } from "react";
 import type { Listed } from "../../../convex/shop/counter";
 import { count, dollars, list } from "../../../convex/shop/words";
@@ -11,7 +12,7 @@ export function KeptNote({ kept, rows, onNext }: { kept: Kept; rows: Listed[]; o
     .flatMap((one) => one.orders.map((order) => ({ ...order, name: one.name })))
     .filter(({ no }) => kept.came.includes(no));
   return (
-    <section className="ask kept">
+    <section className={at("ask kept")}>
       <h1 ref={top} tabIndex={-1}>
         Now it is real.
       </h1>
@@ -20,7 +21,7 @@ export function KeptNote({ kept, rows, onNext }: { kept: Kept; rows: Listed[]; o
         {kept.sent > 0 && `${count(kept.sent, "mail or refund", "mails and refunds")} left, once each.`}
       </p>
       {came.length > 0 && (
-        <div className="came">
+        <div className={at("came")}>
           <h2>
             {count(came.length, "order")} came in meanwhile. {came.length === 1 ? "It is" : "They are"} still
             here.
@@ -40,7 +41,7 @@ export function KeptNote({ kept, rows, onNext }: { kept: Kept; rows: Listed[]; o
           )}
         </div>
       )}
-      <button type="button" className="go" onClick={onNext}>
+      <button type="button" className={at("go")} onClick={onNext}>
         Try something else
       </button>
     </section>

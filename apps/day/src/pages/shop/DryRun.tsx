@@ -1,15 +1,15 @@
 // A dry run: three agents do a job in three copies of a running shop, and one of the copies may become real.
-import "@fontsource-variable/dm-sans/index.css";
-import "./shop.css";
+import { at } from "./at";
 import { Component, useEffect, useState, type ReactNode } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { World } from "convex-elsewhere/react";
-import { Link } from "wouter";
 import { api } from "../../../convex/_generated/api";
 import { count, dollars } from "../../../convex/shop/words";
 import { server } from "../../live/account";
 import { visitor } from "../../live/visitor";
 import { useTitle } from "../../site/title";
+import { Footer } from "../../ui/Footer";
+import { Header } from "../../ui/Header";
 import { Ask } from "./Ask";
 import { Copies } from "./Copies";
 import { owes } from "./deeds";
@@ -24,26 +24,21 @@ const LOOKING_MS = 20_000;
 export default function DryRun() {
   useTitle("See what an agent would do");
   return (
-    <div className="dry">
-      <header className="mast">
-        <Link href="/" aria-label="Elsewhere, home">
-          <Star /> Elsewhere
-        </Link>
-        <nav aria-label="Site">
-          <a href="#code">The code</a>
-          <Link href="/docs">Docs</Link>
-        </nav>
-      </header>
+    <div className={at("dry")}>
+      <Header>
+        <a href="#code">The code</a>
+      </Header>
       <main>
         {server ? (
           <Closed>
             <Door />
           </Closed>
         ) : (
-          <p className="alone">This copy of the site has no server, and the shop needs one.</p>
+          <p className={at("alone")}>This copy of the site has no server, and the shop needs one.</p>
         )}
         <Under />
       </main>
+      <Footer />
     </div>
   );
 }
@@ -64,8 +59,8 @@ function Door() {
     }, LOOKING_MS);
     return () => clearInterval(beat);
   }, [open, here]);
-  if (typeof state === "object") return <p className="alone">{state.trouble}</p>;
-  return state === "open" ? <Floor /> : <div className="floor" aria-busy="true" />;
+  if (typeof state === "object") return <p className={at("alone")}>{state.trouble}</p>;
+  return state === "open" ? <Floor /> : <div className={at("floor")} aria-busy="true" />;
 }
 
 function Floor() {
@@ -78,7 +73,7 @@ function Floor() {
   const [inside, setInside] = useState<string | null>(null);
   const [kept, setKept] = useState<Kept | null>(null);
   const now = useClock();
-  if (!rows || run === undefined) return <div className="floor" aria-busy="true" />;
+  if (!rows || run === undefined) return <div className={at("floor")} aria-busy="true" />;
 
   // The newest customer stands on top, so a stranger who walks in is seen. The others keep their line.
   const order = rows.toSorted(
@@ -101,14 +96,14 @@ function Floor() {
   const owed = customers.reduce((all, one) => all + owes(one), 0);
 
   return (
-    <div className={`floor ${run ? (agent ? "within" : "running") : "idle"}`}>
-      <section className="shop" aria-label="The shop">
-        <header className="band">
+    <div className={at(`floor ${run ? (agent ? "within" : "running") : "idle"}`)}>
+      <section className={at("shop")} aria-label="The shop">
+        <header className={at("band")}>
           <h2>The Third Drawer</h2>
           <p>
             {count(customers.length, "customer")}, {dollars(owed)} owed
           </p>
-          <p className="tick" aria-live="off">
+          <p className={at("tick")} aria-live="off">
             <i key={last.no} />
             <span>
               Order {last.no}: {last.what}, {last.name}
@@ -116,7 +111,7 @@ function Floor() {
           </p>
         </header>
         <List {...{ order: nos, now, open, onOpen: setOpen }} {...(kept && !run && { came: kept.came })} />
-        <p className="small-print">
+        <p className={at("small-print")}>
           Nobody in here is real. The shop is yours alone and closes after an hour.{" "}
           <button
             type="button"
@@ -131,8 +126,8 @@ function Floor() {
         </p>
       </section>
       {run ? (
-        <div className="side">
-          <p className="asked">
+        <div className={at("side")}>
+          <p className={at("asked")}>
             <span>
               {run.says}
               {run.earlier && (
@@ -143,7 +138,7 @@ function Floor() {
             </span>
             <button
               type="button"
-              className="small"
+              className={at("secondary small")}
               onClick={() => {
                 leave();
                 void throwAway(me);
@@ -195,29 +190,12 @@ class Closed extends Component<{ children: ReactNode }, { error: unknown }> {
   override render() {
     if (this.state.error === null) return this.props.children;
     return (
-      <div className="alone">
+      <div className={at("alone")}>
         <p>{sorry(this.state.error)}</p>
-        <button type="button" className="go" onClick={() => this.setState({ error: null })}>
+        <button type="button" className={at("go")} onClick={() => this.setState({ error: null })}>
           Open a new shop
         </button>
       </div>
     );
   }
 }
-
-const Star = () => (
-  <svg viewBox="0 0 40 40" width="28" height="28" aria-hidden="true">
-    {Array.from({ length: 8 }, (_, i) => (
-      <rect
-        key={i}
-        x="17"
-        y=".8"
-        width="6"
-        height="13.7"
-        rx="3"
-        transform={`rotate(${i * 45} 20 20)`}
-        fill="currentColor"
-      />
-    ))}
-  </svg>
-);

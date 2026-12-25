@@ -1,3 +1,4 @@
+import { at } from "./at";
 import { useState } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
@@ -25,7 +26,7 @@ export function Ask({ onStart }: { onStart: () => void }) {
   };
 
   return (
-    <section className="ask">
+    <section className={at("ask")}>
       <h1>See what an agent would do, before it does.</h1>
       <p>Three of them try, each in a live copy of this shop.</p>
       <form
@@ -35,7 +36,7 @@ export function Ask({ onStart }: { onStart: () => void }) {
         }}
       >
         <label htmlFor="says">Tell an agent what to do</label>
-        <div className="field">
+        <div className={at("field")}>
           <textarea
             id="says"
             rows={2}
@@ -48,13 +49,13 @@ export function Ask({ onStart }: { onStart: () => void }) {
               if (!state.busy) void go();
             }}
           />
-          <button className="go" disabled={state.busy || says.trim().length < 3}>
+          <button className={at("go")} disabled={state.busy || says.trim().length < 3}>
             Try it
           </button>
         </div>
         {state.trouble && <p role="alert">{state.trouble}</p>}
       </form>
-      <div className="ready">
+      <div className={at("ready")}>
         {READY.filter((one) => one !== says).map((one) => (
           <button key={one} type="button" onClick={() => setSays(one)}>
             {one}
@@ -62,7 +63,7 @@ export function Ask({ onStart }: { onStart: () => void }) {
         ))}
       </div>
       {model && !model.live && model.earlier && (
-        <p className="note">
+        <p className={at("note")}>
           No model is connected here. You see what {model.earlier.model} did on {model.earlier.on}, played
           again in real copies.
         </p>

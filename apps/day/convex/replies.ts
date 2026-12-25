@@ -164,29 +164,58 @@ async function remember(ctx: Ctx, id: Id<"days">, name: string, title: string) {
     await ctx.db.patch("contacts", known._id, { saidNo: [title, ...known.saidNo].slice(0, 20) });
 }
 
+/** So long the app waits for you to answer for somebody: the first time, once somebody has said no, and with their page open. */
+const FIRST = 45_000,
+  AGAIN = 20_000,
+  OPEN = 3 * 60_000;
+
 /**
- * On a sample day the app plays the people, and the page says so. They answer within seconds. Once a day the first
- * grown-up who is asked for something says no, because that is what a day is like.
+ * On a sample day the app plays the people, and the page says so. They answer within seconds. Only one of them waits for
+ * you: you get their phone, and may answer in their place. When you don't, they say no, because that is what a day is like.
  */
 export const play = internalMutation({
   args: { letter: v.id("letters") },
   handler: async (ctx, args) => {
     const letter = await ctx.db.get("letters", args.letter);
     if (!letter?.asks) return;
-    const all = await rowsOf(ctx, "letters", letter.day);
+    const [all, people] = await Promise.all([
+      rowsOf(ctx, "letters", letter.day),
+      rowsOf(ctx, "people", letter.day),
+    ]);
     const waiting = all.filter((one) => one.asks && one.state === "sent");
+    const isGrownUp = people.some(({ key, role }) => key === letter.to && role === "adult");
+    if (isGrownUp && !waiting.some(({ waits }) => waits))
+      return void (await waitFor(ctx, letter, all.some(({ state }) => state === "no") ? AGAIN : FIRST));
     await ctx.scheduler.runAfter(1_500 + 1_200 * waiting.length, internal.replies.playAnswer, args);
   },
 });
+
+async function waitFor(ctx: Ctx, { _id: letter }: Doc<"letters">, ms: number) {
+  await ctx.db.patch("letters", letter, { waits: Date.now() + ms });
+  await ctx.scheduler.runAfter(ms, internal.replies.playAnswer, { letter });
+}
+
 export const playAnswer = internalMutation({
   args: { letter: v.id("letters") },
   handler: async (ctx, args) => {
     const letter = await ctx.db.get("letters", args.letter);
-    if (letter?.state !== "sent") return;
+    // Somebody is still thinking about it, and there is a later turn for that.
+    if (letter?.state !== "sent" || (letter.waits ?? 0) > Date.now()) return;
     const all = await rowsOf(ctx, "letters", letter.day);
-    const person = (await rowsOf(ctx, "people", letter.day)).find(({ key }) => key === letter.to);
-    const refused = all.some(({ state }) => state === "no");
-    const busy = !refused && person?.role === "adult";
+    const busy = letter.waits !== undefined && !all.some(({ state }) => state === "no");
     await take(ctx, letter, busy ? "no" : "yes", busy ? "Sorry, I am stuck here until later." : null);
+  },
+});
+
+/** Somebody has a made-up person's page open, so the app does not answer over their head. */
+export const open = mutation({
+  args: { token: v.string() },
+  returns: v.null(),
+  handler: async (ctx, { token }) => {
+    onlyForReal(ctx);
+    const { letter, day } = await letterOf(ctx, token);
+    const isTheirs = day.sample !== null && letter.asks && letter.state === "sent";
+    if (isTheirs && (letter.waits ?? 0) < Date.now() + OPEN / 2) await waitFor(ctx, letter, OPEN);
+    return null;
   },
 });

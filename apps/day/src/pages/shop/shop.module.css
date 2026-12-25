@@ -1,129 +1,31 @@
 /* White plaster is a copy. Colour is what somebody changed. */
 .dry {
-  --paper: #f7f7f4;
-  --plaster: #fff;
-  --ink: #20211f;
-  --pencil: #5b5d59;
-  --furrow: #d4d5cf;
+  --row: 48px;
+  --strip: 60px;
+  --band: 208px;
+  --opened: 232px;
   --hair: #e6e7e1;
-  --clash: #b03214;
   --fired: #ff4b1f;
   --fired-pale: #ffe3d9;
   --glaze: #cfe8e4;
-  --lift: 0 2px 3px -1px #0001, 0 1px 0 #191c2105, 0 0 0 1px #191c2114;
-  --float:
-    0 0 0 1px #0000000f, 0 1px 1px -0.5px #0000000f, 0 3px 3px -1.5px #0000000f, 0 6px 6px -3px #0000000f,
-    0 12px 12px -6px #0000000f, 0 24px 24px -12px #0000000f;
-  --ease: cubic-bezier(0.2, 0, 0, 1);
-  --row: 48px;
-  --strip: 52px;
-  --band: 212px;
-  --side: max(20px, 5.2vw);
-  min-height: 100svh;
-  background: var(--paper);
-  color: var(--ink);
-  font:
-    450 15px/1.35 "DM Sans Variable",
-    sans-serif;
-  letter-spacing: -0.015em;
+  font-size: 15px;
   font-variant-numeric: tabular-nums;
-}
-.dry :is(h1, h2) {
-  font:
-    600 18px/1.2 "DM Sans Variable",
-    sans-serif;
-  letter-spacing: -0.025em;
-}
-.dry :is(h1, h2):focus {
-  outline: none;
 }
 .dry small {
   font-size: 13px;
-  color: var(--pencil);
-}
-.dry :focus-visible {
-  outline: 2px solid var(--ink);
-  outline-offset: 2px;
-  border-radius: 8px;
+  color: var(--ink-3);
 }
 .dry p[role="alert"] {
-  color: var(--clash);
+  color: var(--danger);
   font-size: 14px;
 }
-
-.dry .mast {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  height: 72px;
-  padding: 0 var(--side);
-}
-.dry .mast a {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  text-decoration: none;
-}
-.dry .mast > a {
-  font-size: 23px;
-  font-weight: 655;
-  letter-spacing: -0.056em;
-}
-.dry .mast nav {
-  display: flex;
-  gap: 24px;
-  font-weight: 520;
-}
-.dry .mast nav a:hover {
-  text-decoration: underline;
-}
-
-/* one button, in two sizes */
-.dry .go,
+/* the second button of the site, where there is little room */
 .dry .small {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 12px;
+  font-size: 14px;
   white-space: nowrap;
-  text-decoration: none;
-  transition:
-    transform 160ms var(--ease),
-    background 160ms;
-}
-.dry .go {
-  height: 48px;
-  padding: 0 22px;
-  border-radius: 14px;
-  background: var(--ink);
-  color: #fff;
-  font:
-    570 16px/1 "DM Sans Variable",
-    sans-serif;
-  letter-spacing: -0.02em;
-  box-shadow:
-    var(--lift),
-    inset 0 1px 2px #ffffff52;
-}
-.dry .small {
-  height: 34px;
-  padding: 0 13px;
-  border-radius: 10px;
-  background: var(--plaster);
-  font-size: 14px;
-  font-weight: 540;
-  box-shadow: var(--lift);
-}
-.dry .go:hover:not(:disabled) {
-  background: #3a3c38;
-}
-.dry .small:hover:not(:disabled) {
-  background: #f1f1ec;
-}
-.dry :is(.go, .small):active:not(:disabled) {
-  transform: scale(0.97);
-}
-.dry :is(.go, .small):disabled {
-  opacity: 0.4;
 }
 
 /* the shop on the left, whatever happens to it on the right */
@@ -132,7 +34,7 @@
   grid-template-columns: minmax(0, 560px) minmax(0, 1fr);
   gap: 28px;
   min-height: 1200px;
-  padding: 0 var(--side);
+  padding: 0 var(--edge);
 }
 .dry .shop .band {
   height: calc(var(--strip) + var(--band));
@@ -147,7 +49,7 @@
   margin-bottom: 4px;
 }
 .dry .band p {
-  color: var(--pencil);
+  color: var(--ink-3);
 }
 .dry .shop .tick {
   display: flex;
@@ -189,7 +91,7 @@
 .dry .titles {
   height: 32px;
   font-size: 13px;
-  color: var(--pencil);
+  color: var(--ink-3);
 }
 .dry .sum {
   text-align: right;
@@ -249,7 +151,7 @@
 .dry .removed :is(b, .last, .sum) {
   text-decoration: line-through;
   text-decoration-color: #20211f80;
-  color: var(--pencil);
+  color: var(--ink-3);
 }
 .dry .list li.about::before {
   opacity: 1;
@@ -261,7 +163,7 @@
   align-items: center;
   height: var(--row);
   font-size: 13px;
-  color: var(--pencil);
+  color: var(--ink-3);
 }
 /* a row that has just changed */
 .dry .list li > .beat {
@@ -282,7 +184,7 @@
 }
 
 .dry .person {
-  height: 232px;
+  height: var(--opened);
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto auto;
   gap: 10px;
@@ -297,7 +199,7 @@
   align-content: start;
 }
 .dry .facts p {
-  color: var(--pencil);
+  color: var(--ink-3);
   overflow-wrap: anywhere;
 }
 .dry .facts ul li {
@@ -328,8 +230,8 @@
   padding: 0 12px;
   border: 0;
   border-radius: 10px;
-  background: var(--plaster);
-  box-shadow: inset 0 0 0 1px var(--furrow);
+  background: var(--paper-lit);
+  box-shadow: inset 0 0 0 1px var(--rule);
 }
 .dry .acts {
   display: flex;
@@ -340,7 +242,7 @@
 .dry .small-print {
   padding: 20px 0 0;
   font-size: 14px;
-  color: var(--pencil);
+  color: var(--ink-3);
 }
 .dry .small-print button {
   text-decoration: underline;
@@ -366,7 +268,7 @@
 .dry .ask > p {
   margin-top: 20px;
   font-size: 19px;
-  color: var(--pencil);
+  color: var(--ink-3);
 }
 .dry .ask form {
   margin-top: 40px;
@@ -382,7 +284,7 @@
   gap: 8px;
   padding: 8px;
   border-radius: 22px;
-  background: var(--plaster);
+  background: var(--paper-lit);
   box-shadow: var(--float);
 }
 .dry .field:focus-within {
@@ -410,7 +312,7 @@
 .dry .ready button {
   padding: 9px 14px;
   border-radius: 14px;
-  background: var(--plaster);
+  background: var(--paper-lit);
   box-shadow: var(--lift);
   transition: transform 160ms var(--ease);
 }
@@ -436,10 +338,10 @@
 .dry .came p {
   margin-top: 12px;
 }
-.dry .kept > .go {
+.dry .kept > :global(.go) {
   margin-top: 28px;
 }
-.dry .came + .go {
+.dry .came + :global(.go) {
   margin-top: 0;
 }
 
@@ -468,7 +370,7 @@
 .dry .plaster {
   min-width: 0;
   border-radius: 22px;
-  background: var(--plaster);
+  background: var(--paper-lit);
   box-shadow: var(--float);
   animation: dry-arrive 460ms var(--ease) backwards;
 }
@@ -508,10 +410,10 @@
   gap: 5px;
   font-size: 14px;
   line-height: 1.28;
-  color: var(--pencil);
+  color: var(--ink-3);
 }
 .dry .finds .bad {
-  color: var(--clash);
+  color: var(--danger);
 }
 .dry .copies li {
   height: var(--row);
@@ -519,7 +421,7 @@
   border-top: 1px solid #f0f0ec;
 }
 .dry .copies li.open {
-  height: calc(var(--row) + 232px);
+  height: calc(var(--row) + var(--opened));
 }
 .dry .copies .none {
   height: 100%;
@@ -558,12 +460,12 @@
   }
 }
 .dry .told {
-  height: 224px;
+  height: calc(var(--opened) - 8px);
   overflow: auto;
   padding: 10px 12px;
   font-size: 14px;
   white-space: pre-line;
-  color: var(--pencil);
+  color: var(--ink-3);
 }
 
 /* inside one */
@@ -610,15 +512,15 @@
   text-align: center;
   font-size: 19px;
 }
-.dry .alone .go {
+.dry .alone :global(.go) {
   margin-top: 20px;
 }
 
 /* the code */
 .dry .under {
   margin-top: 96px;
-  padding: 88px var(--side) 120px;
-  background: var(--plaster);
+  padding: 88px var(--edge) 120px;
+  background: var(--paper-lit);
 }
 .dry .under > * {
   max-width: 820px;
@@ -642,7 +544,7 @@
 .dry .under figcaption {
   padding: 14px 20px 0;
   font-size: 13px;
-  color: var(--pencil);
+  color: var(--ink-3);
 }
 .dry .under pre {
   padding: 10px 20px 18px;
@@ -692,11 +594,5 @@
   .dry .row .last,
   .dry .titles span:nth-child(2) {
     display: none;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .dry * {
-    animation-duration: 1ms !important;
-    transition-duration: 1ms !important;
   }
 }

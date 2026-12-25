@@ -1,4 +1,5 @@
 // Three copies next to the shop, one for each agent. A customer is on the same line in all of them.
+import { at } from "./at";
 import { useQuery, World } from "convex-elsewhere/react";
 import type { FunctionReturnType } from "convex/server";
 import { api } from "../../../convex/_generated/api";
@@ -16,7 +17,7 @@ type Props = {
 };
 
 export const Copies = ({ agents, ...rest }: Props) => (
-  <div className="copies">
+  <div className={at("copies")}>
     {agents.map((agent) => (
       <World key={agent.world} id={agent.world}>
         <Copy agent={agent} {...rest} />
@@ -31,17 +32,17 @@ function Copy({ agent, order, open, onOpen, onEnter }: Omit<Props, "agents"> & {
   const nameOf = (no: number) => rows?.find((row) => row.no === no)?.name ?? "";
   const isNarrow = () => matchMedia("(max-width: 900px)").matches;
   return (
-    <section className={`plaster ${agent.state}`} aria-label={`The copy of ${agent.name}`}>
-      <header className="band">
+    <section className={at(`plaster ${agent.state}`)} aria-label={`The copy of ${agent.name}`}>
+      <header className={at("band")}>
         <h2>{agent.name}</h2>
         {agent.state === "working" ? (
-          <p className="does" aria-live="polite">
+          <p className={at("does")} aria-live="polite">
             {agent.calls.at(-1)?.says ?? "Reading the list"}
           </p>
         ) : (
           <Found finds={look?.finds ?? []} most={3} />
         )}
-        <button type="button" className="small" onClick={() => onEnter(agent.world)}>
+        <button type="button" className={at("secondary small")} onClick={() => onEnter(agent.world)}>
           Look inside
         </button>
       </header>
@@ -51,23 +52,23 @@ function Copy({ agent, order, open, onOpen, onEnter }: Omit<Props, "agents"> & {
           const marks = there && look ? marksOf(there, look.deeds, nameOf) : [];
           const [first, ...others] = marks;
           return (
-            <li key={no} className={open === no ? "open" : undefined}>
-              {rows && !there && <span className="none">Came in later</span>}
+            <li key={no} className={at(open === no ? "open" : undefined)}>
+              {rows && !there && <span className={at("none")}>Came in later</span>}
               {first && (
                 <button
                   type="button"
-                  className={`cell ${first.kind}`}
+                  className={at(`cell ${first.kind}`)}
                   aria-label={`${nameOf(no)}: ${marks.map(({ says }) => says).join(", ")}`}
                   onClick={() => (isNarrow() ? onEnter(agent.world, no) : onOpen(open === no ? null : no))}
                 >
-                  <span className="long">
+                  <span className={at("long")}>
                     {[first.says, ...others.map(({ says }) => says.toLowerCase())].join(", ")}
                   </span>
-                  <span className="short">{first.short}</span>
+                  <span className={at("short")}>{first.short}</span>
                 </button>
               )}
               {open === no && (
-                <div className="told">
+                <div className={at("told")}>
                   {marks.length ? marks.flatMap(({ more }) => more ?? []).join("\n\n") : "Left alone."}
                 </div>
               )}
@@ -89,12 +90,12 @@ export function Found({
   most: number;
   onPoint?: (who: number[]) => void;
 }) {
-  if (!finds.length) return <p className="does">Changed nothing.</p>;
+  if (!finds.length) return <p className={at("does")}>Changed nothing.</p>;
   const shown = finds.slice(0, most);
   return (
-    <ul className="finds">
+    <ul className={at("finds")}>
       {shown.map(({ says, who, bad }) => (
-        <li key={says} className={bad ? "bad" : undefined}>
+        <li key={says} className={at(bad ? "bad" : undefined)}>
           {onPoint ? (
             <button type="button" onClick={() => onPoint(who)} onPointerEnter={() => onPoint(who)}>
               {says}
@@ -104,7 +105,7 @@ export function Found({
           )}
         </li>
       ))}
-      {finds.length > most && <li className="more">And {finds.length - most} more</li>}
+      {finds.length > most && <li className={at("more")}>And {finds.length - most} more</li>}
     </ul>
   );
 }

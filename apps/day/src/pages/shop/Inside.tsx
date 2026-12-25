@@ -1,4 +1,5 @@
 // Inside a copy. It is the same list with the same buttons, and the way to make it real.
+import { at } from "./at";
 import { useEffect, useRef, useState } from "react";
 import { useMutation as useRealMutation } from "convex/react";
 import { useQuery } from "convex-elsewhere/react";
@@ -53,25 +54,25 @@ export function Inside({ agent, order, now, open, onOpen, onBack, onKept }: Prop
   const isWorking = agent.state === "working";
 
   return (
-    <section className="plaster inside" aria-label={`Inside the copy of ${agent.name}`}>
-      <header className="band">
+    <section className={at("plaster inside")} aria-label={`Inside the copy of ${agent.name}`}>
+      <header className={at("band")}>
         <div>
           <h2 ref={top} tabIndex={-1}>
             Inside the copy of {agent.name}
           </h2>
           {isWorking ? (
-            <p className="does">{agent.calls.at(-1)?.says ?? "Reading the list"}</p>
+            <p className={at("does")}>{agent.calls.at(-1)?.says ?? "Reading the list"}</p>
           ) : (
             <Found finds={look?.finds ?? []} most={9} onPoint={point} />
           )}
         </div>
-        <div className="ways">
+        <div className={at("ways")}>
           {clash ? (
             <>
               <p>The {list(clash.about)} changed here and in the shop. Which one counts?</p>
               <button
                 type="button"
-                className="go"
+                className={at("go")}
                 disabled={state.busy}
                 onClick={() => void makeReal("world")}
               >
@@ -79,7 +80,7 @@ export function Inside({ agent, order, now, open, onOpen, onBack, onKept }: Prop
               </button>
               <button
                 type="button"
-                className="small"
+                className={at("secondary small")}
                 disabled={state.busy}
                 onClick={() => void makeReal("reality")}
               >
@@ -90,13 +91,13 @@ export function Inside({ agent, order, now, open, onOpen, onBack, onKept }: Prop
             <>
               <button
                 type="button"
-                className="go"
+                className={at("go")}
                 disabled={isWorking || state.busy}
                 onClick={() => void makeReal()}
               >
                 Make it real
               </button>
-              <button type="button" className="small" onClick={onBack}>
+              <button type="button" className={at("secondary small")} onClick={onBack}>
                 Back to all three
               </button>
             </>

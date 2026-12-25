@@ -3,5 +3,5 @@ import type { Letter } from "./types";
 /** A message in a plan. Nobody has it yet, so there is nothing to say about how it got on. */
 export const HELD = {
   ...{ id: null, state: "held", partly: false, passed: false },
-  ...{ mail: null, note: null, link: null, reach: null },
+  ...{ mail: null, note: null, link: null, reach: null, waits: null },
 } satisfies Partial<Letter>;

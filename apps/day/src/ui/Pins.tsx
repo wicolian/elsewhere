@@ -1,6 +1,6 @@
 import { clock, type Day } from "day-rules";
 import { useEffect, useRef, type ReactNode } from "react";
-import { usePress } from "./Paper";
+import { usePress } from "../town/Legacy";
 
 type Pin = { key: string; className?: string; words: ReactNode; onPick?: () => void; says?: string };
 type Box = { x: number; y: number; w: number; h: number };

@@ -1,4 +1,5 @@
 // One customer, opened. What you press here is what the agents press: the same mutations, in the copy or for real.
+import { at } from "./at";
 import { useState } from "react";
 import { useMutation, useWorld } from "convex-elsewhere/react";
 import { api } from "../../../convex/_generated/api";
@@ -30,8 +31,8 @@ export function Person({ one, now }: { one: Listed; now: number }) {
   const isHeld = (rows: { state: string }[]) => rows.some(({ state }) => state === "held");
 
   return (
-    <div className="person">
-      <div className="facts">
+    <div className={at("person")}>
+      <div className={at("facts")}>
         <p>
           {one.email ?? "No email"}
           <br />
@@ -49,7 +50,7 @@ export function Person({ one, now }: { one: Listed; now: number }) {
           ))}
         </ul>
         {mails.map(({ id, text, state }) => (
-          <blockquote key={id} className={state}>
+          <blockquote key={id} className={at(state)}>
             {text}
           </blockquote>
         ))}
@@ -67,43 +68,51 @@ export function Person({ one, now }: { one: Listed; now: number }) {
           placeholder="Add a note"
           onChange={(event) => setNote(event.target.value)}
         />
-        {note !== (one.note ?? "") && <button className="small">Save note</button>}
+        {note !== (one.note ?? "") && <button className={at("secondary small")}>Save note</button>}
       </form>
-      <div className="acts">
+      <div className={at("acts")}>
         {one.removed ? (
           one.into === null && (
-            <button type="button" className="small" onClick={does(() => putBack(me))}>
+            <button type="button" className={at("secondary small")} onClick={does(() => putBack(me))}>
               Put back
             </button>
           )
         ) : (
           <button
             type="button"
-            className="small"
+            className={at("secondary small")}
             onClick={does(() => remove({ visitor: me.visitor, customers: [one.no] }))}
           >
             Remove
           </button>
         )}
         {isCopy && isHeld(mails) && (
-          <button type="button" className="small" onClick={does(() => takeBack({ ...me, what: "mails" }))}>
+          <button
+            type="button"
+            className={at("secondary small")}
+            onClick={does(() => takeBack({ ...me, what: "mails" }))}
+          >
             Do not send
           </button>
         )}
         {isCopy && isHeld(one.refunds) && (
-          <button type="button" className="small" onClick={does(() => takeBack({ ...me, what: "refunds" }))}>
+          <button
+            type="button"
+            className={at("secondary small")}
+            onClick={does(() => takeBack({ ...me, what: "refunds" }))}
+          >
             Do not refund
           </button>
         )}
         {one.subscription && (
-          <button type="button" className="small" onClick={does(() => end(me))}>
+          <button type="button" className={at("secondary small")} onClick={does(() => end(me))}>
             End subscription
           </button>
         )}
         {invoice && (
           <button
             type="button"
-            className="small"
+            className={at("secondary small")}
             onClick={does(() => forgive({ visitor: me.visitor, invoice: invoice.no }))}
           >
             Forgive {dollars(invoice.amount)}

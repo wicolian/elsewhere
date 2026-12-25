@@ -156,6 +156,8 @@ export default defineSchema({
     /** The owner has sent it on, with whatever they talk to that person. */
     passed: v.optional(v.boolean()),
     mail: v.optional(mailState),
+    /** On a sample day you may answer for this person until then. After that the app does. */
+    waits: v.optional(v.number()),
   }).index("by_day", ["day", "to"]),
 
   // ---- the desk ----

@@ -55,6 +55,7 @@ export const truthOf = ({ truth }: MadeUp, was: Thing): Truth =>
 export function whyNotBy(made: MadeUp, was: Thing, person: Person): string | null {
   const real = truthOf(made, was), { name, role, side } = person;
   if (person.key === was.doer || role === "you") return null;
+  if (person.saidNo) return `was handed to ${name}, who said no today`;
   if (real.own || was.firm.includes("who")) return `can't be done by ${name}`;
   if (role !== "adult") return `is not what ${name} is for`;
   if (real.by !== "anybody" && real.by !== side) return real.by === "work" ? `is a job, and ${name} is not a colleague` : `is not what ${name} from work does for you`;

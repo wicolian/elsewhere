@@ -1,0 +1,67 @@
+import { cameFrom } from "./parts.ts";
+import { inThing } from "./problems.ts";
+import { HOME } from "./types.ts";
+import type { Block, Day, Person, Thing } from "./types.ts";
+import { agree, clock, doesThing, doThing, list, nameOf, nameThing, personOf, upper } from "./words.ts";
+
+export type Change = {
+  says: string;
+  thing: string;
+  kind: "moved" | "shortened" | "handed" | "split" | "dropped" | "later" | "online" | "home" | "added" | "back" | "changed";
+};
+
+/** The rows a caller has to write. The levers hand back the same object for a row they did not change. */
+export function changedRows(before: Day, after: Day): { people: Person[]; things: Thing[]; blocks: Block[] } {
+  const fresh = <T>(old: readonly T[], now: readonly T[]) => {
+    const known = new Set(old);
+    return now.filter((row) => !known.has(row));
+  };
+  return { people: fresh(before.people, after.people), things: fresh(before.things, after.things), blocks: fresh(before.blocks, after.blocks) };
+}
+
+/** What is different, one sentence a change, in the order of the day. */
+export function changes(before: Day, after: Day): Change[] {
+  const old = new Map(before.things.map((t) => [t.key, t]));
+  const cut = new Set(after.things.filter((t) => !old.has(t.key)).map((t) => cameFrom(before, t)?.key));
+  return [...after.things]
+    .sort((a, b) => a.start - b.start)
+    .flatMap((now) => {
+      const was = old.get(now.key);
+      if (was === now) return [];
+      if (!was) return [fresh(after, now, cameFrom(before, now) !== undefined)];
+      return differences(after, was, now, cut.has(now.key));
+    });
+}
+
+const from = (thing: Thing) => `from ${clock(thing.start)} to ${clock(thing.end)}`;
+
+function fresh(day: Day, now: Thing, isPart: boolean): Change {
+  if (isPart) return { kind: "split", thing: now.key, says: upper(`${doesThing(day, now)} ${from(now)}.`) };
+  return { kind: "added", thing: now.key, says: upper(doThing(now) ? `${doesThing(day, now)} at ${clock(now.start)}.` : `${nameThing(now)} ${agree(now, "is")} new, at ${clock(now.start)}.`) };
+}
+
+function differences(day: Day, was: Thing, now: Thing, isPart: boolean): Change[] {
+  const name = nameThing(now);
+  const does = (verb: string) => `${name} ${agree(now, verb)}`;
+  const one = (kind: Change["kind"], says: string): Change => ({ kind, thing: now.key, says: upper(says) });
+  if (now.state !== was.state) {
+    if (now.state === "off") return [one("dropped", `${does("is")} off today.`)];
+    if (now.state === "later") return [one("later", `${does("waits")} for another day.`)];
+    if (was.state !== "on") return [one("back", `${does("is")} back on, at ${clock(now.start)}.`), ...differences(day, { ...was, state: "on" }, now, isPart)];
+  }
+  if (now.state !== "on") return [];
+
+  const found: Change[] = [];
+  if (isPart) found.push(one("split", `${doesThing(day, now)} ${from(now)}.`));
+  else if (now.doer !== was.doer) found.push(one("handed", `${doesThing(day, now)}${was.doer ? ` instead of ${nameOf(day, was.doer)}` : ""}.`));
+  if (now.start !== was.start) found.push(one("moved", `${does("moves")} from ${clock(was.start)} to ${clock(now.start)}.`));
+  if (now.place === "online" && was.place !== "online") found.push(one("online", `${does("goes")} online.`));
+  else if (now.where === HOME && was.where !== HOME) found.push(one("home", `${does("happens")} at home.`));
+  else if (now.where !== was.where) found.push(one("changed", `${does("is")} at ${now.where} now.`));
+  if (!isPart && now.end - now.start !== was.end - was.start)
+    found.push(one("shortened", `${now.end - now.start < was.end - was.start ? `${does("ends")} early` : `${does("runs")} longer`}, at ${clock(now.end)}.`));
+  const without = was.with.filter((p) => !inThing(now, p) && personOf(day, p)?.role !== "desk");
+  if (without.length) found.push(one("changed", `${does("happens")} without ${list(without.map((p) => nameOf(day, p)))}.`));
+  if (now.title !== was.title) found.push(one("changed", `${nameThing(was)} ${agree(was, "is")} called ${now.title} now.`));
+  return found;
+}

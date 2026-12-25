@@ -1,0 +1,238 @@
+import { z } from "zod";
+import { changes } from "./changes.ts";
+import { kindOf } from "./kinds.ts";
+import { newPartKey, originOf } from "./parts.ts";
+import { fitsBlock, inThing, isAhead } from "./problems.ts";
+import { HOME, PLACE_KINDS } from "./types.ts";
+import type { Day, Person, PlaceKind, Thing } from "./types.ts";
+import { agree, atThing, clock, doThing, nameOf, nameThing, personOf, upper } from "./words.ts";
+
+/** A sentence for whoever pulled the lever. Nothing changed. */
+export class LeverError extends Error { override name = "LeverError"; }
+const refuse = (sentence: string): never => { throw new LeverError(upper(sentence)); };
+
+/** No part of a split is shorter than this. */
+export const SHORTEST_PART = 15;
+export const SHORTEST = 10;
+const LATEST = 36 * 60;
+const NEVER_ONLINE: ReadonlySet<PlaceKind> = new Set(["home", "airport", "station", "pool", "park", "party", "salon", "garage", "hotel", "shop", "food"]);
+const CAN_BE_AT_HOME: ReadonlySet<PlaceKind> = new Set(["food", "cafe", "party"]);
+
+export const canHelp = (person: Person | undefined) => person?.role === "you" || person?.role === "adult";
+export const canRebook = (thing: Thing) => thing.stuck !== null && (thing.place === "airport" || thing.place === "station");
+/** The place and the name both count: a "dentist" at a place we know nothing about still needs your teeth there. */
+export const canGoOnline = (thing: Thing) =>
+  !thing.firm.includes("place") && !thing.light && !NEVER_ONLINE.has(thing.place) && !NEVER_ONLINE.has(kindOf(thing.title)?.place ?? thing.place);
+export const canBeAtHome = (day: Day, thing: Thing) => !thing.firm.includes("place") && CAN_BE_AT_HOME.has(thing.place) && !awayAt(day, thing);
+
+/** Flights and trains of whoever does this thing. After one they are in another city, after two they are back. */
+const trips = (day: Day, thing: Thing) =>
+  day.things.filter((t) => t.state === "on" && t !== thing && (t.place === "airport" || t.place === "station") && inThing(t, thing.doer ?? "you"));
+/** The trip that has already taken them away from home when this thing starts. */
+const awayAt = (day: Day, thing: Thing): Thing | undefined => {
+  const before = trips(day, thing).filter((t) => t.start <= thing.start);
+  return before.length % 2 ? before[before.length - 1] : undefined;
+};
+/** The trip between the time of a thing and a new time, when that puts it in the wrong city. A thing that is impossible where it stands has no side. */
+export function otherSide(day: Day, thing: Thing, start: number): Thing | undefined {
+  if (thing.place === "online" || day.blocks.some((b) => b.who === thing.doer && !fitsBlock(thing, b) && b.from < thing.end && b.until > thing.start)) return undefined;
+  const crossed = trips(day, thing).filter((t) => t.start > Math.min(thing.start, start) && t.start <= Math.max(thing.start, start));
+  return crossed.length % 2 ? crossed[0] : undefined;
+}
+
+const aThing = z.string().describe("The key of the thing.");
+const aMinute = (what: string) => z.number().int().min(0).max(LATEST).describe(`${what} In minutes after midnight: 9:00 is 540, 15:30 is 930.`);
+const aPerson = (what: string) => z.string().describe(`The key of the person who ${what}.`);
+
+export type Lever<A extends z.ZodObject = z.ZodObject> = {
+  name: string;
+  title: string;
+  /** One sentence for a model. */
+  says: string;
+  args: A;
+  /** The day after it, or a LeverError. `pull` checks the arguments first. */
+  act(day: Day, args: z.infer<A>): Day;
+};
+const lever = <A extends z.ZodObject>(given: Lever<A>): Lever<A> => given;
+
+const find = (day: Day, key: string): Thing =>
+  day.things.find((t) => t.key === key) ?? refuse(`There is no thing called "${key}". Use one of these: ${day.things.map((t) => t.key).join(", ")}.`);
+
+/** The thing, if there is still something to change about it. */
+function open(day: Day, key: string): Thing {
+  const thing = find(day, key);
+  if (!isAhead(day, thing)) refuse(`${nameThing(thing)} ${agree(thing, "is")} already over.`);
+  if (thing.state !== "on") refuse(`${nameThing(thing)} ${agree(thing, "is")} not on today. Put it back first.`);
+  return thing;
+}
+const replace = (day: Day, old: Thing, ...now: Thing[]): Day => ({ ...day, things: day.things.flatMap((t) => (t === old ? now : [t])) });
+
+function helper(day: Day, thing: Thing, to: string): string {
+  const person = personOf(day, to) ?? refuse(`There is nobody called "${to}". Use one of these: ${day.people.map((p) => p.key).join(", ")}.`);
+  if (person.role === "child") refuse(`${person.name} is a child and can't be in charge of ${nameThing(thing)}. Ask an adult.`);
+  if (person.role === "desk") refuse(`${person.name} is a business and can't take over ${nameThing(thing)}. Ask somebody you know.`);
+  if (thing.firm.includes("who")) refuse(`Nobody can ${doThing(thing) ?? `be ${atThing(day, thing, thing.doer ?? "you")}`} for ${nameOf(day, thing.doer)}. Move it, or leave it for another day.`);
+  if (thing.doer === to) refuse(`${nameOf(day, to)} already ${to === "you" ? "have" : "has"} ${nameThing(thing)}.`);
+  return to;
+}
+/** Somebody is waiting for it, so it cannot simply go away. */
+function letGo(day: Day, key: string): Thing {
+  const thing = open(day, key);
+  if (thing.firm.includes("today")) refuse(`${doThing(thing) ? `Somebody has to ${doThing(thing)}` : `${nameThing(thing)} has to happen`} today. Hand it to somebody instead.`);
+  return thing;
+}
+
+const move = lever({
+  name: "move", title: "Move",
+  says: "Give a thing a new start time today. It stays as long as it was. Everybody in it gets asked.",
+  args: z.strictObject({ thing: aThing, start: aMinute("The new start.") }),
+  act(day, { thing: key, start }) {
+    const thing = open(day, key);
+    // Nobody can move a flight. But when it is cancelled you can take a later one.
+    const rebook = canRebook(thing);
+    if (thing.firm.includes("time") && !rebook) refuse(`The time of ${nameThing(thing)} is fixed. Hand it over, or leave it for another day.`);
+    if (rebook && start <= thing.start) refuse(`${nameThing(thing)} can only be swapped for a later one.`);
+    if (start === thing.start) refuse(`${nameThing(thing)} ${agree(thing, "is")} already at ${clock(start)}.`);
+    if (start < day.minute) refuse(`${nameThing(thing)} can't move to ${clock(start)}, because it is already ${clock(day.minute)}. Pick a later time.`);
+    const trip = otherSide(day, thing, start);
+    if (trip) refuse(`${clock(start)} is on the other side of ${nameThing(trip)}, and ${nameThing(thing)} ${agree(thing, "is")} not there. Pick a time ${start < thing.start ? "after" : "before"} it.`);
+    return replace(day, thing, { ...thing, start, end: start + thing.end - thing.start, stuck: null });
+  },
+});
+
+const shorten = lever({
+  name: "shorten", title: "Shorten",
+  says: "Make a thing shorter. It starts when it did and ends sooner.",
+  args: z.strictObject({ thing: aThing, minutes: z.number().int().min(SHORTEST).max(LATEST).describe("How long it takes now, in minutes.") }),
+  act(day, { thing: key, minutes }) {
+    const thing = open(day, key);
+    if (thing.firm.includes("time")) refuse(`The time of ${nameThing(thing)} is fixed. You can't leave early.`);
+    if (minutes >= thing.end - thing.start) refuse(`${nameThing(thing)} takes ${thing.end - thing.start} minutes. Pick something shorter.`);
+    if (thing.start + minutes <= day.minute) refuse(`It is already ${clock(day.minute)}. ${upper(nameThing(thing))} can't have ended before now.`);
+    return replace(day, thing, { ...thing, end: thing.start + minutes });
+  },
+});
+
+const hand = lever({
+  name: "hand", title: "Hand over",
+  says: "Give a thing to another adult, who does it instead. They get asked.",
+  args: z.strictObject({ thing: aThing, to: aPerson("does it now") }),
+  act(day, { thing: key, to }) {
+    const thing = open(day, key);
+    const doer = helper(day, thing, to);
+    return replace(day, thing, { ...thing, doer, with: thing.with.filter((p) => p !== doer) });
+  },
+});
+
+const split = lever({
+  name: "split", title: "Split",
+  says: "Cut a long thing in two at a time you choose. Whoever has it keeps the first part, another adult takes the second.",
+  args: z.strictObject({ thing: aThing, at: aMinute("When the other person takes over."), to: aPerson("takes the second part") }),
+  act(day, { thing: key, at, to }) {
+    const thing = open(day, key);
+    const doer = helper(day, thing, to);
+    if (at < day.minute) refuse(`It is already ${clock(day.minute)}. Pick a later time to split ${nameThing(thing)}.`);
+    if (at < thing.start + SHORTEST_PART || at > thing.end - SHORTEST_PART)
+      refuse(`Split ${nameThing(thing)} between ${clock(thing.start + SHORTEST_PART)} and ${clock(thing.end - SHORTEST_PART)}, so both parts are worth it.`);
+    return replace(day, thing, { ...thing, end: at }, { ...thing, key: newPartKey(day, thing.key), start: at, doer, with: thing.with.filter((p) => p !== doer) });
+  },
+});
+
+const drop = lever({
+  name: "drop", title: "Drop",
+  says: "Take a thing off today for good. The people in it get told.",
+  args: z.strictObject({ thing: aThing }),
+  act: (day, { thing: key }) => {
+    const thing = letGo(day, key);
+    return replace(day, thing, { ...thing, state: "off" });
+  },
+});
+
+const later = lever({
+  name: "later", title: "Another day",
+  says: "Leave a thing for another day. The people in it get asked for a new day. You don't pick one, because you can't know if they are free.",
+  args: z.strictObject({ thing: aThing }),
+  act: (day, { thing: key }) => {
+    const thing = letGo(day, key);
+    return replace(day, thing, { ...thing, state: "later" });
+  },
+});
+
+const goOnline = lever({
+  name: "goOnline", title: "Do it online",
+  says: "Do a meeting, a class or a talk as a video call, from anywhere, also while something keeps you at home.",
+  args: z.strictObject({ thing: aThing }),
+  act(day, { thing: key }) {
+    const thing = open(day, key);
+    if (thing.place === "online") refuse(`${nameThing(thing)} ${agree(thing, "is")} online already.`);
+    if (!canGoOnline(thing)) refuse(`${nameThing(thing)} can't happen on a screen. Somebody has to be there.`);
+    return replace(day, thing, { ...thing, place: "online", where: "Online", stuck: null });
+  },
+});
+
+const atHome = lever({
+  name: "atHome", title: "Have it at home",
+  says: "Have a meal, a coffee or a party at your home instead of going out.",
+  args: z.strictObject({ thing: aThing }),
+  act(day, { thing: key }) {
+    const thing = open(day, key);
+    if (thing.where === HOME) refuse(`${nameThing(thing)} ${agree(thing, "is")} at home already.`);
+    const trip = awayAt(day, thing);
+    if (trip) refuse(`${nameOf(day, thing.doer)} can't be home at ${clock(thing.start)}, because of ${nameThing(trip)}. Move it, or leave it for another day.`);
+    if (!canBeAtHome(day, thing)) refuse(`${nameThing(thing)} can't happen at home. Only a meal, a coffee or a party can.`);
+    // The restaurant is not coming along.
+    const guests = thing.with.filter((p) => personOf(day, p)?.role !== "desk");
+    return replace(day, thing, { ...thing, place: "home", where: HOME, with: guests, stuck: null });
+  },
+});
+
+const add = lever({
+  name: "add", title: "Add",
+  says: "Put a new thing in the day, like a taxi to book or a call to make.",
+  args: z.strictObject({
+    title: z.string().trim().min(1).max(60).describe("A few plain words, like Call the school."),
+    place: z.enum(PLACE_KINDS).describe("What kind of place it is."),
+    where: z.string().trim().max(60).optional().describe("The name of the place, like Leo's school. Leave it out for home and online."),
+    start: aMinute("When it starts."),
+    minutes: z.number().int().min(SHORTEST).max(24 * 60).describe("How long it takes."),
+    doer: aPerson("does it").optional(),
+    with: z.array(z.string()).max(8).optional().describe("The keys of the other people in it."),
+  }),
+  act(day, { title, place, where, start, minutes, doer = "you", with: others = [] }) {
+    if (start < day.minute) refuse(`It is already ${clock(day.minute)}. Pick a later time.`);
+    for (const who of others) if (!personOf(day, who)) refuse(`There is nobody called "${who}". Use one of these: ${day.people.map((p) => p.key).join(", ")}.`);
+    const base = title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "thing";
+    let key = base;
+    for (let n = 2; day.things.some((t) => originOf(t.key) === key); n++) key = `${base}-${n}`;
+    const thing: Thing = {
+      key, title: upper(title), place, where: place === "home" ? HOME : place === "online" ? "Online" : where || upper(place),
+      start, end: start + minutes, doer: null, with: others.filter((p) => p !== doer), weight: 1, firm: [], light: false, state: "on", stuck: null,
+    };
+    return { ...day, things: [...day.things, { ...thing, doer: helper(day, thing, doer) }] };
+  },
+});
+
+const restore = lever({
+  name: "restore", title: "Put it back",
+  says: "Put a dropped or postponed thing back on today, at the time it had.",
+  args: z.strictObject({ thing: aThing }),
+  act(day, { thing: key }) {
+    const thing = find(day, key);
+    if (thing.state === "on") refuse(`${nameThing(thing)} ${agree(thing, "is")} on today already.`);
+    if (thing.start < day.minute) refuse(`${nameThing(thing)} was at ${clock(thing.start)}, and it is already ${clock(day.minute)}.`);
+    return replace(day, thing, { ...thing, state: "on" });
+  },
+});
+
+export const ACTS = { move, shorten, hand, split, drop, later, goOnline, atHome, add, restore };
+export type LeverName = keyof typeof ACTS;
+export const LEVERS = Object.values(ACTS) as unknown as readonly Lever[];
+
+/** Change the day in one way. Says what changed, or throws a LeverError that says why not and what to try. */
+export function pull(day: Day, name: string, args: unknown): { day: Day; says: string } {
+  const found = LEVERS.find((l) => l.name === name) ?? refuse(`There is no lever called "${name}". Use one of these: ${LEVERS.map((l) => l.name).join(", ")}.`);
+  const given = found.args.safeParse(args);
+  if (!given.success) return refuse(given.error.issues.map((i) => `${i.path.join(".") || found.name}: ${i.message}.`).join(" "));
+  const after = found.act(day, given.data);
+  return { day: after, says: changes(day, after).map((c) => c.says).join(" ") };
+}

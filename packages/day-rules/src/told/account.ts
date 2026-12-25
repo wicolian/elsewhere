@@ -9,7 +9,7 @@ import { People } from "../read/people.ts";
 import { keyOf, standsOut } from "../read/read.ts";
 import { deskOf, firmOf, kindSaid, placeOf, WHERE } from "../read/things.ts";
 import { HOME } from "../types.ts";
-import type { Block, Day, Minute, Person, Shock, Thing } from "../types.ts";
+import type { Block, Day, Firm, Minute, Person, Shock, Thing } from "../types.ts";
 import { clock, inside, list, nameThing, upper } from "../words.ts";
 import { firmly, nobodyMoves } from "./nobody-moves.ts";
 import { ANSWERS, minuteIn, QUESTIONS } from "./told.ts";
@@ -33,6 +33,13 @@ const FETCH = /\b(?:pick.?up|pick|collect|fetch|get|bring)\b/i;
 const SCHOOL = /\b(?:school|nursery|kindergarten|daycare|day care|creche|preschool|childminder)\b/i;
 const COMES = /\b(?:com(?:e|es|ing)|arriv(?:e|es|ing)|let (?:him|her|them|\w+ \w+) in)\b/i;
 const DRIVE = /\b(?:drive|take|bring|drop|give (?:him|her|them|\w+) a (?:lift|ride))\b/i;
+/** "I'm the only one who can drive her" is no lost car. It says that nobody can do it for you. */
+const CAN_DRIVE = /\bcan (?:drive|take|bring|give)\b/i,
+  NOT = /\b(?:not|no(?![ -]one)|never|without)\b|n['’]?t\b/i,
+  ONLY_ME =
+    /\b(?:only (?:one|person) (?:who|that)|(?:nobody|no one|no-one) else|has to be me|only (?:i|me)\b)/i;
+const CAR = /\b(?:car|van|bike|motorbike)\b/i;
+const BE_THERE = /\b(?:has|have|needs?|must|got)(?: to)? be (?:at|in|on|there)\b/i;
 const FOR_WORK = /\b(?:van|truck|lorry|trailer)\b/i;
 /** They have told us that it can't, in so many words. */
 const CANT_MOVE =
@@ -192,6 +199,8 @@ class Accountant {
       child = others_.find(({ role }) => role === "child");
     const { place, where } = this.#place(told, title, child);
     const isFirm = told.fixed === true || nobodyMoves(title);
+    const usual = firmOf(title, place, others_),
+      firm = isFirm ? firmly(usual, others_) : usual;
     const minutes = kind?.minutes ?? SOME_TIME;
     const key = keyOf(title, others);
     this.#keys.set(told.key, key);
@@ -205,15 +214,17 @@ class Accountant {
       doer: doer?.key ?? null,
       with: others_.map((one) => one.key),
       weight: isFirm ? 3 : (kind?.weight ?? (child ? 2 : 1)),
-      firm: isFirm ? firmly(firmOf(title, place, others_), others_) : firmOf(title, place, others_),
+      firm: [...new Set([...firm, ...(this.#isTrouble && others_.length ? this.#onlyMe() : [])])],
       light: kind?.light ?? false,
       state: "on",
       stuck: null,
       ...(place === "airport" && kind?.place === "airport" ? { early: BOARDING } : {}),
       ...(isFirm && CANT_MOVE.test(this.#text) ? { sure: true } : {}),
     };
-    const start = minuteIn(told.start),
-      by = minuteIn(told.by) ?? (start === null ? minuteIn(told.end) : null);
+    // "Mum has to be at the airport at ten" is when you arrive, and not when you leave.
+    const isArrival = !told.end && others_.length > 0 && DRIVE.test(title) && BE_THERE.test(told.said),
+      start = isArrival ? null : minuteIn(told.start),
+      by = minuteIn(told.by) ?? (start === null ? minuteIn(isArrival ? told.start : told.end) : null);
     if (start !== null) {
       const end = minuteIn(told.end);
       return {
@@ -400,9 +411,17 @@ class Accountant {
         // The power is back at four, and the dentist is at half past.
         const hit = things.filter((t) => t.start < (until ?? FAR) && t.end > (from ?? 0));
         shock.stuck.push(...hit.map(({ key }) => ({ thing: key, why })));
+        // The car stays at the garage, and later you were going to drive it to your mum's.
+        if (!hit.some(({ title }) => FETCH.test(title) && CAR.test(title))) return;
+        const drives = day.things.filter(
+          (t) => t.state === "on" && t.doer === "you" && /^drive\b/i.test(t.title) && !hit.includes(t),
+        );
+        shock.stuck.push(...drives.map(({ key }) => ({ thing: key, why })));
+        shock.rides = [...(shock.rides ?? []), ...drives.map(({ key }) => key)];
         return;
       }
       case "noRide": {
+        if (CAN_DRIVE.test(news.said) && !NOT.test(news.said)) return;
         // Whoever comes to you, and whatever is on a screen, needs no car.
         const away = this.#wayLost(news, things, day);
         shock.stuck.push(...away.map(({ key }) => ({ thing: key, why })));
@@ -436,17 +455,22 @@ class Accountant {
     const isWithThem = (one: Thing) =>
       one.doer === "you" && others.length > 0 && others.every(({ key }) => one.with.includes(key));
     if (news.what === "needed" && day.things.some((one) => isNew(one) && isWithThem(one))) return;
-    if (news.what === "minding") this.#comesNoMore(news, day, shock);
+    // From when somebody would have been there.
+    const missed = news.what === "minding" ? this.#comesNoMore(news, day, shock) : 0;
     const child = others.find(({ role }) => role === "child");
     if (child && this.#noSchool(news, child, day, shock)) return;
     const isMinding = news.what === "minding",
       isWork = !isMinding && (news.place === "work" || said.key === "work" || others.some(isTheJob));
     const names = list(others.map(({ name }) => inside(name))) || "them";
-    // Until somebody fetches them they are at school.
+    // Until somebody fetches them they are at school, or with whoever has them.
     const fetched = day.things.find(
-      (one) => one.place === "school" && one.with.includes(child?.key ?? "") && FETCH.test(one.title),
+      (one) =>
+        one.where !== HOME &&
+        one.with.includes(child?.key ?? "") &&
+        FETCH.test(one.title) &&
+        !BRING.test(one.title),
     );
-    const missing = isMinding ? whileYouAreOut(day, Math.max(from, fetched?.end ?? 0)) : null;
+    const missing = isMinding ? whileYouAreOut(day, Math.max(from, missed, fetched?.end ?? 0)) : null;
     const start = news.from ? from : (missing?.start ?? from),
       until = minuteIn(news.until);
     const end = until === null ? (missing?.end ?? start + A_WHILE) : ends(start, until);
@@ -508,7 +532,7 @@ class Accountant {
       doer: who.role === "adult" || who.role === "you" ? who.key : "you",
       with: isWork ? [] : others.map(({ key }) => key),
       weight: 3,
-      firm: ["time", "place", "today"],
+      firm: this.#firm(),
       light: isMinding,
       state: "on",
       stuck: null,
@@ -522,20 +546,32 @@ class Accountant {
       this.#askHowLong(thing, day);
   }
 
-  /** "The babysitter comes at 7" is not on the day any more when the babysitter has cancelled. */
-  #comesNoMore(news: ToldNews, day: Day, shock: Shock) {
+  /** Whoever needs you needs you then and there. */
+  #firm = (): Firm[] => ["time", "place", "today", ...this.#onlyMe()];
+  /** "It has to be me" is about who. */
+  #onlyMe = (): Firm[] => (ONLY_ME.test(this.#text) ? ["who"] : []);
+
+  /**
+   * "The babysitter comes at 7" is not on the day any more when the babysitter has cancelled, and nobody asks them to help.
+   * Says from when they would have been there.
+   */
+  #comesNoMore(news: ToldNews, day: Day, shock: Shock): Minute {
+    const missing = this.#people.all.filter(
+      ({ name, role }) =>
+        role !== "you" && role !== "child" && isIn(news.said, name.replace(/^(?:the|your|my) /i, "")),
+    );
     const gone = day.things.filter(
       ({ title, doer, with: others }) =>
-        COMES.test(title) &&
-        this.#people.all.some(
-          ({ key, name, role }) =>
-            role !== "you" &&
-            role !== "child" &&
-            (doer === key || others.includes(key)) &&
-            isIn(news.said, name.replace(/^(?:the|your|my) /i, "")),
-        ),
+        COMES.test(title) && missing.some(({ key }) => doer === key || others.includes(key)),
     );
-    if (gone.length) shock.gone = [...(shock.gone ?? []), ...gone.map(({ key }) => key)];
+    if (!gone.length) return 0;
+    shock.gone = [...(shock.gone ?? []), ...gone.map(({ key }) => key)];
+    for (const { key } of missing)
+      shock.blocks.push({
+        ...{ key: `${key}-cannot`, who: key, from: this.#now, until: DAY, where: null },
+        why: sentence(news.why),
+      });
+    return Math.min(...gone.map(({ start }) => start));
   }
 
   /**
@@ -629,7 +665,7 @@ class Accountant {
     return {
       ...{ key: keyOf(title, day.things), title, place: news.place ?? "other", where: upper(goal) },
       ...{ start: Math.max(at - SOME_TIME, 0), end: at, doer: "you", with: others.map(({ key }) => key) },
-      ...{ firm: ["time", "place", "today"], weight: 3, light: false, state: "on", stuck: null },
+      ...{ firm: this.#firm(), weight: 3, light: false, state: "on", stuck: null },
     };
   }
   /** "Between two and four" is all of that time. Otherwise it takes about an hour. */

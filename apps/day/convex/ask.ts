@@ -1,6 +1,6 @@
 // "Give me eight days that still work." An ask opens a copy of the day for each agent and merges the one you keep.
 // elsewhere-ignore-file: this is about plans, so none of it is ever inside one
-import { applyShock, plan, problems, SAMPLES, TEMPERS, toTell } from "day-rules";
+import { applyShock, choiceIn, plan, problems, SAMPLES, TEMPERS, toTell } from "day-rules";
 import type { Day } from "day-rules";
 import { v } from "convex/values";
 import { enter, key, newToken, refuse } from "./access";
@@ -31,6 +31,9 @@ export async function startAsk(ctx: MutationCtx, id: Id<"days">, who: Who): Prom
   const { day } = await enter(ctx, id, who, "change");
   const now = await load(ctx, day);
   if (!problems(now).length) refuse("Nothing is wrong with this day. Say what happened first.");
+  // Nobody can plan you into two places at once. First you choose, and then the rest can be planned.
+  const choice = choiceIn(now);
+  if (choice && choice.things.length > 1) refuse(choice.says);
   await atMostForAll(ctx, "ask", day.account ?? day.visitor ?? day._id, {
     visitor: "That is all the plans for this hour.",
     all: "That is all the plans we can make today.",

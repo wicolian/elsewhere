@@ -48,6 +48,17 @@ export function settle(
     }
     // The new thing is on the day with that time. There is nothing to move.
     if (is.has("fresh")) return [];
+    if (is.has("other")) {
+      lost(one.said);
+      return [];
+    }
+    if (is.has("about")) {
+      const about = [...day.things, ...things].find(({ key }) => key === one.things?.[0]);
+      if (about)
+        unsure.add(
+          `I took "${one.said.replace(/[.!?]+$/, "")}" to be about ${nameThing(about)}. Check that this is right.`,
+        );
+    }
     if (is.has("same")) {
       if (
         !things.some(({ said }) =>

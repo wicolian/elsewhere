@@ -9,7 +9,7 @@ import { Words } from "./words.ts";
 
 /** What is wrong with an answer, in a sentence for whoever gave it, and what is about to be left out because of it. */
 export type Amiss = {
-  /** quote: nobody said it. time: nobody said that hour. night: twelve hours off. key: the wrong key. half: something is missing. who: probably somebody else. hour: an hour that is in none of the times. same: a new time that is the old one. ride: a thing that may need the ride too. fresh: a new time for something new. order: twelve hours off, going by what they said before and after. unused: words left out. still: a trouble that changes nothing. */
+  /** quote: nobody said it. time: nobody said that hour. night: twelve hours off. key: the wrong key. half: something is missing. who: probably somebody else. hour: an hour that is in none of the times. same: a new time that is the old one. ride: a thing that may need the ride too. other: the words name another thing. about: nothing in the words says that it is this thing. fresh: a new time for something new. order: twelve hours off, going by what they said before and after. unused: words left out. still: a trouble that changes nothing. */
   wrong:
     | "quote"
     | "time"
@@ -21,6 +21,8 @@ export type Amiss = {
     | "who"
     | "same"
     | "ride"
+    | "other"
+    | "about"
     | "hour"
     | "unused"
     | "still";
@@ -132,6 +134,21 @@ export function amiss(day: Day, text: string, told: Told, isTrouble: boolean): A
           news,
           `Is "${news.said}" about "${moved.title}"? It starts then already. If they name something else, that is a new thing with its own title and times, and not news.`,
         );
+      else if (moved && !isSpokenOf(moved, news.said)) {
+        const other = [...known.values()].find((one) => one !== moved && isSpokenOf(one, news.said));
+        if (other)
+          add(
+            "other",
+            news,
+            `"${news.said}" is about "${other.title}", and not about "${moved.title}". Give the key of that one, or say with cannot who can't until when.`,
+          );
+        else if (!ABOUT_WORK.test(news.said) && !POINTS_BACK.test(news.said))
+          add(
+            "about",
+            news,
+            `Is "${news.said}" about "${moved.title}", which they do not name? If it is something of its own, put it in things with its own title and time, and leave this out of news.`,
+          );
+      }
       if (from === null && until === null)
         add("half", news, `newTime needs the new time in from, until or both.`);
     }
@@ -279,6 +296,13 @@ const startOf = (one: Thing | ToldThing) =>
   "doer" in one ? one.start : (minuteIn(one.start) ?? minuteIn(one.by));
 const sharesAWord = (title: string, said: string) =>
   (title.toLowerCase().match(/[\p{L}]{4,}/gu) ?? []).some((word) => said.toLowerCase().includes(word));
+/** Whether they name it, or where it is, or who is there. */
+const isSpokenOf = ({ title, where, with: others }: Thing | ToldThing, said: string) =>
+  sharesAWord([title, where ?? "", ...(others ?? [])].join(" "), said);
+/** "Can you start at five" is about your shift, and "it starts at five now" about what they said before. */
+const ABOUT_WORK =
+    /\b(?:work|shift|start|stay|boss|manager|control|cover|finish|overrun\w*|out|done|get away|job|office|late)\b/i,
+  POINTS_BACK = /\b(?:it|its|it['’]s|that|they|he|she|this)\b/i;
 const isYou = (name: string | null | undefined) => !name || /^(?:you|me|i|myself)$/i.test(name.trim());
 const bareName = (name: string) =>
   name

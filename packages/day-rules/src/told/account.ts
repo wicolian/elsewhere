@@ -27,6 +27,8 @@ export type Account = {
 
 const NOT_BEFORE =
   /(?:\bnot|n['’]?t)\b[^.,]*\bbefore\b|(?:\bnot|n['’]?t)\b[^.,]*\b(?:here|there|arriv\w+|come|open|start)\b[^.,]*\b(?:till|until)\b/i;
+const NOT_OVER =
+  /(?:\bnot|n['’]?t)\b[^.,]*\b(?:out|done|finish\w*|over|away|free|leave)\b[^.,]*\b(?:before|till?|until)\b/i;
 const DEADLINE = /\b(?:deadline|due|hand(?:ed)? in|submit\w*)\b/i;
 const BRING = /\b(?:to (?:the )?(?:school|nursery|daycare|kindergarten)|drop|take|school run)\b/i;
 const FETCH = /\b(?:pick.?up|pick|collect|fetch|get|bring)\b/i;
@@ -39,6 +41,7 @@ const CAN_DRIVE = /\bcan (?:drive|take|bring|give)\b/i,
   ONLY_ME =
     /\b(?:only (?:one|person) (?:who|that)|(?:nobody|no one|no-one) else|has to be me|only (?:i|me)\b)/i;
 const CAR = /\b(?:car|van|bike|motorbike)\b/i;
+const SITTER = /^(?:the |our |my )?(?:baby.?sitter|sitter|nanny|au pair|child.?minder|carer)$/i;
 const BE_THERE = /\b(?:has|have|needs?|must|got)(?: to)? be (?:at|in|on|there)\b/i;
 const FOR_WORK = /\b(?:van|truck|lorry|trailer)\b/i;
 /** They have told us that it can't, in so many words. */
@@ -384,6 +387,12 @@ class Accountant {
         if (this.#schoolEndsEarly(news, things, day, shock)) return;
         if (from !== null && this.#comesOver(news, things, from, day, shock)) return;
         for (const { key, start, end } of things) {
+          // "I won't be out before three" is when it ends.
+          const over = NOT_OVER.test(news.said) ? (until ?? from) : null;
+          if (over !== null && over !== start) {
+            shock.move.push({ thing: key, start, end: ends(start, over) });
+            continue;
+          }
           // "She won't be here before two" is from two.
           const isNotBefore = from === null && NOT_BEFORE.test(news.said),
             begins = from ?? (isNotBefore ? until! : start);
@@ -560,12 +569,15 @@ class Accountant {
       ({ name, role }) =>
         role !== "you" && role !== "child" && isIn(news.said, name.replace(/^(?:the|your|my) /i, "")),
     );
-    const gone = day.things.filter(({ title, doer, with: others }) =>
-      missing.some(
-        (one) =>
-          (doer === one.key || others.includes(one.key)) &&
-          (COMES.test(title) || isCalled(one, title.toLowerCase())),
-      ),
+    const gone = day.things.filter(
+      ({ title, doer, with: others }) =>
+        missing.some(
+          (one) =>
+            (doer === one.key || others.includes(one.key)) &&
+            (COMES.test(title) || isCalled(one, title.toLowerCase())),
+        ) ||
+        // "Babysitter at 6", and nobody wrote down that this is somebody.
+        (SITTER.test(title) && isIn(news.said, title)),
     );
     if (!gone.length) return 0;
     shock.gone = [...(shock.gone ?? []), ...gone.map(({ key }) => key)];

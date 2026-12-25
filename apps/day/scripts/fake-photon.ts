@@ -1,7 +1,7 @@
 // A stand-in for Photon, on this machine only: it lends numbers, takes messages, and signs its webhooks the way the real
 // one does. The page it serves is the phone at the other end, so the whole conversation can be had without an account.
 //   node scripts/fake-photon.ts [port]    then open http://127.0.0.1:3422
-import { createHmac, randomUUID } from "node:crypto";
+import { createHash, createHmac, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { IncomingMessage } from "node:http";
@@ -26,7 +26,8 @@ export function startPhoton({ port = 3422, hook = "http://127.0.0.1:3421/api/pho
   const typing = new Map<string, number>();
   /** Everything the app has asked for, to look at afterwards. */
   const calls: string[] = [];
-  const spaceOf = (platform: string, handle: string) => `spc_${platform}_${handle.replace(/\D/g, "")}`;
+  /** One conversation for each phone, by a name that does not give the number away. */
+  const spaceOf = (platform: string, handle: string) => `spc_${createHash("sha256").update(`${platform} ${handle}`).digest("hex").slice(0, 24)}`;
   const talk = (space: string) => talks.get(space) ?? talks.set(space, []).get(space)!;
   const out = (loan: Loan) => !loan.released;
 
@@ -47,7 +48,7 @@ export function startPhoton({ port = 3422, hook = "http://127.0.0.1:3421/api/pho
           platform: from.platform,
           status: "received",
           content: content ?? { type: "text", format: "plain", text: words },
-          sentBy: { id: `usr_${from.handle}`, handle: from.handle, kind: "user" },
+          sentBy: { id: `usr_${space}`, handle: from.handle, kind: "user" },
           receivedBy: { id: `usr_${line}`, handle: line, kind: "agent" },
           space: { id: space, kind: "direct" },
           timestamps: { receivedAt: new Date(at).toISOString() },

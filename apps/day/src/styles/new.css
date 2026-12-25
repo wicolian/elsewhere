@@ -112,6 +112,11 @@
 }
 
 /* a day of your own */
+.say .left {
+  margin-top: 8px;
+  font-size: 16px;
+  color: var(--ink-2);
+}
 .say .owned {
   display: flex;
   flex-wrap: wrap;
@@ -152,9 +157,12 @@
   .new form {
     margin-top: 10px;
   }
+  .new .acts {
+    gap: 10px;
+  }
   .new .acts .go {
-    padding: 15px 20px 16px;
-    font-size: 17px;
+    padding: 14px 15px 15px;
+    font-size: 16px;
   }
   .tries {
     width: 100%;

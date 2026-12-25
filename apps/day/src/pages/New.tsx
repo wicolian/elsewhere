@@ -1,11 +1,12 @@
 import { useMutation, useQuery } from "convex/react";
 import { problems, type Day } from "day-rules";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useLocation } from "wouter";
+import { Link, useLocation } from "wouter";
 import { useHistoryState } from "wouter/use-browser-location";
 import { api } from "../../convex/_generated/api";
 import { sentence } from "../live/day";
 import { useSpeech } from "../live/speech/useSpeech";
+import { useService } from "../live/calendar";
 import { blank, understand } from "../live/understand";
 import { visitor } from "../live/visitor";
 import { useTitle } from "../site/title";
@@ -74,6 +75,7 @@ export function New() {
 
   const { type, stop } = useTyping(setText);
   const voice = useQuery(api.voice.on);
+  const { possible: calendar } = useService("calendar");
   const before = useRef("");
   const speech = useSpeech((said) => setText([before.current, said].filter(Boolean).join(" ")), setProblem);
   const write = (next: string) => {
@@ -135,6 +137,11 @@ export function New() {
               >
                 {speech.on ? "Stop listening" : "Say it instead"}
               </button>
+            )}
+            {calendar && (
+              <Link href={`/calendar?for=${later ? "tomorrow" : "today"}`} className="go no">
+                Bring in my calendar
+              </Link>
             )}
             <p className="tries">
               Or watch one:

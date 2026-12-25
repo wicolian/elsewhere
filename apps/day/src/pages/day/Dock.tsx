@@ -1,6 +1,7 @@
 import { nameOf, type Problem } from "day-rules";
 import { useState } from "react";
 import type { DayApp, Letter } from "../../live/types";
+import { hasNews, YourCalendar } from "./Calendar";
 import { PassOn } from "./PassOn";
 
 /** The strip under the town: the one thing to do next. */
@@ -92,24 +93,45 @@ export function Broken({ found, solve, undo }: BrokenProps) {
 }
 
 const STANDS: Record<Letter["state"], string> = { held: "Sending", sent: "Waiting", yes: "Yes", no: "No" };
+/** A mail that got stuck comes back to you. */
+const STUCK = {
+  unsure: "We don't know if this arrived. Pass it on yourself to be safe.",
+  failed: "Your mail did not take this one. Pass it on yourself.",
+};
+const isStuck = (mail: Letter["mail"]) => mail === "unsure" || mail === "failed";
 
+function stands({ asks, state, mail }: Letter, sample: boolean): string {
+  if (state === "sent" && mail === "sending") return "Sending";
+  if (state === "sent" && isStuck(mail)) return "Yours to send";
+  if (asks) return STANDS[state];
+  return sample || mail === "sent" ? "Told" : "To tell";
+}
+
+/** Everybody who has to hear about the new day, and your calendar with them. */
 export function Answers({ app }: { app: DayApp }) {
-  const { day, letters, sample } = app.state!;
+  const { day, letters, sample, mine } = app.state!;
+  const calendar = app.owning?.calendar;
   return (
     <section className="dock answers" aria-label="Messages">
       <ul>
         {letters.map((letter) => (
           <li key={letter.to} className={letter.asks ? letter.state : "told"}>
             <b>{nameOf(day, letter.to)}</b>
-            <span className="stand">{letter.asks ? STANDS[letter.state] : sample ? "Told" : "To tell"}</span>
-            <p>{letter.note ?? letter.text}</p>
-            {!sample && app.state!.mine && letter.state === "sent" && (
+            <span className="stand">{stands(letter, sample !== null)}</span>
+            <p>
+              {letter.note ??
+                (letter.state === "sent" && isStuck(letter.mail)
+                  ? STUCK[letter.mail as "unsure"]
+                  : letter.text)}
+            </p>
+            {!sample && mine && letter.state === "sent" && (!letter.mail || isStuck(letter.mail)) && (
               <PassOn name={nameOf(day, letter.to)} letter={letter} />
             )}
           </li>
         ))}
+        {calendar && hasNews(calendar.due) && <YourCalendar calendar={calendar} />}
       </ul>
-      {app.state!.mine && <Tell app={app} hint="Something else went wrong? Say it here" />}
+      {mine && <Tell app={app} hint="Something else went wrong? Say it here" />}
     </section>
   );
 }

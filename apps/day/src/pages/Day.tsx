@@ -7,6 +7,7 @@ import { viewOf } from "../town/view";
 import { Header } from "../ui/Header";
 import { Pins, thingPins } from "../ui/Pins";
 import { TownPrint } from "../ui/TownPrint";
+import { CameAlong, hasNews } from "./day/Calendar";
 import { Answers, Broken, WhatHappened } from "./day/Dock";
 import { Eight } from "./day/Eight";
 import { OnePlan } from "./day/OnePlan";
@@ -42,7 +43,7 @@ export function DayPage({ app, first = null, other }: Props) {
       ? "eight"
       : found.length
         ? "broken"
-        : state.letters.length
+        : state.letters.length || tellsCalendar(app)
           ? "kept"
           : "whole";
   return (
@@ -67,6 +68,9 @@ export function DayPage({ app, first = null, other }: Props) {
   );
 }
 
+/** A plan that asks nobody can still be news to your calendar. */
+const tellsCalendar = ({ owning }: DayApp) => !!owning?.calendar && hasNews(owning.calendar.due);
+
 /** Before the day is there. Mostly nobody sees this, so it only speaks up when it takes long. */
 const Opening = () => (
   <div className="day whole">
@@ -84,6 +88,8 @@ function Today({ app, found, other }: { app: DayApp; found: Problem[]; other: Pr
   const view = useMemo(() => viewOf(day, { found }), [day, found]);
   const trouble = new Set(found.flatMap((problem) => problem.things));
   const waiting = letters.some(({ asks, state }) => asks && (state === "held" || state === "sent"));
+  const calendar = app.owning?.calendar;
+  const isMailed = letters.some(({ mail }) => mail) && !letters.some(({ mail }) => mail === null);
   if (!day.things.length && !reading) return <Nothing app={app} />;
   return (
     <>
@@ -104,8 +110,19 @@ function Today({ app, found, other }: { app: DayApp; found: Problem[]; other: Pr
               {waiting
                 ? sample
                   ? "The messages are out. This day is made up, so the app answers for everybody."
-                  : "Send each message on. The answers land here."
+                  : isMailed
+                    ? "Your mail is on its way. The answers land here."
+                    : "Send each message on. The answers land here."
                 : "Everybody you asked said yes."}
+            </p>
+          </>
+        ) : tellsCalendar(app) ? (
+          <>
+            <h1>Your day holds again.</h1>
+            <p>
+              {calendar!.due.changes.length
+                ? "Nobody else has to hear about it. Your calendar does."
+                : "Nobody else has to hear about it."}
             </p>
           </>
         ) : (
@@ -123,6 +140,7 @@ function Today({ app, found, other }: { app: DayApp; found: Problem[]; other: Pr
               {one}
             </p>
           ))}
+        {!letters.length && calendar?.brought && <CameAlong brought={calendar.brought} />}
         {app.owning && <Owned owning={app.owning} state={app.state!} />}
       </div>
       <TownPrint id="real" view={view} fade={0.16} className="town" label={spoken(found, day.things.length)}>
@@ -136,7 +154,7 @@ function Today({ app, found, other }: { app: DayApp; found: Problem[]; other: Pr
         <Guest />
       ) : found.length ? (
         <Broken found={found} solve={app.solve} undo={sample && !letters.length ? app.restart : null} />
-      ) : letters.length ? (
+      ) : letters.length || tellsCalendar(app) ? (
         <Answers app={app} />
       ) : (
         <WhatHappened app={app} />
@@ -155,10 +173,12 @@ const Guest = () => (
   </section>
 );
 
-/** Words came in, and no day came out of them. */
+/** Words or a calendar came in, and no day came out of them. */
 const Nothing = ({ app }: { app: DayApp }) => (
   <div className="nothing">
-    <h1>There was no day in that.</h1>
+    <h1>
+      {app.owning?.calendar?.brought ? "Your calendar is empty that day." : "There was no day in that."}
+    </h1>
     <p>Say what is on and when, like "standup at 9, lunch with Sam at 1, pick up Leo at 3".</p>
     {app.state!.unsure.map((one) => (
       <p key={one} className="unsure">

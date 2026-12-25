@@ -163,6 +163,9 @@
 .people li:last-child {
   display: block;
 }
+.services li:last-child {
+  display: grid;
+}
 .people .no {
   grid-column: 2;
   color: var(--ink-2);

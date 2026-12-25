@@ -1,11 +1,12 @@
-import { useMutation, useConvex, useQuery } from "convex/react";
+import { useAction, useConvex, useMutation, useQuery } from "convex/react";
 import { ConvexError } from "convex/values";
 import { useQuery as useQueryHere, World } from "convex-elsewhere/react";
 import type { Day } from "day-rules";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
-import type { DayApp, DayState, Letter, Plan } from "./types";
+import { useBring, useService, type Brought } from "./calendar";
+import type { DayApp, DayState, Letter, OwnCalendar, OwnMail, Plan } from "./types";
 import { visitor } from "./visitor";
 
 /** What went wrong, in a sentence for a person. The server's own refusals already are one. */
@@ -23,12 +24,14 @@ type Options = {
   restart(): void;
   /** back to the words this day was made of */
   rephrase: (() => void) | null;
+  /** what came along, when this day has just come out of a calendar */
+  brought: Brought | null;
   /** something the person asked for was refused */
   tell(problem: string): void;
 };
 
 /** The same app as `useLocalDay`, on Convex: shared, live, with agents at work in eight copies. */
-export function useLiveDay({ id, meanwhile, share, restart, rephrase, tell }: Options): DayApp {
+export function useLiveDay({ id, meanwhile, share, restart, rephrase, brought, tell }: Options): DayApp {
   const convex = useConvex();
   const who = useMemo(() => ({ visitor: visitor(), ...(share ? { share } : {}) }), [share]);
   const mine = id ? { day: id, ...who } : "skip";
@@ -36,6 +39,9 @@ export function useLiveDay({ id, meanwhile, share, restart, rephrase, tell }: Op
   const ask = useQuery(api.ask.current, mine);
   const work = useQuery(api.ask.view, ask ? { ask, ...who } : "skip");
   const start = useMutation(api.ask.start);
+  const own = id && seen?.owner && !seen.sample ? id : null;
+  const calendar = useOwnCalendar(own, brought, tell);
+  const mail = useOwnMail(own, seen?.byMail ?? false, tell);
 
   const state = useMemo<DayState | undefined>(
     () =>
@@ -72,23 +78,22 @@ export function useLiveDay({ id, meanwhile, share, restart, rephrase, tell }: Op
 
   return {
     state,
-    owning:
-      id && seen?.owner && !seen.sample
-        ? {
-            rephrase,
-            async share(on) {
-              let link: string | null = null;
-              await orTell(async () => {
-                link = await convex.mutation(api.days.share, { day: id, on, ...who });
-              });
-              return link && `${location.origin}/day/${id}?share=${link}`;
-            },
-            async forget() {
-              await orTell(() => convex.mutation(api.days.forget, { day: id, ...who }));
-              restart();
-            },
-          }
-        : null,
+    owning: own
+      ? {
+          ...{ rephrase, calendar, mail },
+          async share(on) {
+            let link: string | null = null;
+            await orTell(async () => {
+              link = await convex.mutation(api.days.share, { day: own, on, ...who });
+            });
+            return link && `${location.origin}/day/${own}?share=${link}`;
+          },
+          async forget() {
+            await orTell(() => convex.mutation(api.days.forget, { day: own, ...who }));
+            restart();
+          },
+        }
+      : null,
     plans,
     usePlanDay: useDayHere,
     useClashes(plan) {
@@ -131,14 +136,49 @@ export function useLiveDay({ id, meanwhile, share, restart, rephrase, tell }: Op
   }
 }
 
+type Tell = Options["tell"];
+
+/** The calendar this day came from. It hears of nothing until its owner says so. */
+function useOwnCalendar(day: Id<"days"> | null, first: Brought | null, tell: Tell): OwnCalendar | null {
+  const { connected } = useService("calendar");
+  const due = useQuery(api.calendar.due, day && connected ? { day } : "skip");
+  const write = useAction(api.calendar.write);
+  const putBack = useAction(api.calendar.putBack);
+  const bring = useBring();
+  const [brought, setBrought] = useState(first);
+  if (!day || !due) return null;
+  const orElse = async <T,>(act: () => Promise<T>, otherwise: T) => {
+    try {
+      return await act();
+    } catch (error) {
+      tell(sentence(error));
+      return otherwise;
+    }
+  };
+  return {
+    ...{ due, brought },
+    write: () => orElse(async () => (await write({ day })).left, []),
+    putBack: () => orElse(async () => (await putBack({ day })).left, []),
+    again: () => orElse(async () => setBrought(await bring({ day })), undefined),
+  };
+}
+
+/** Your own mailbox, for the messages of the plan you keep. */
+function useOwnMail(day: Id<"days"> | null, on: boolean, tell: Tell): OwnMail | null {
+  const { possible, connected = false } = useService("mail");
+  const set = useMutation(api.letters.byMail);
+  if (!day || !possible) return null;
+  return { connected, on, set: (on) => void set({ day, on }).catch((error) => tell(sentence(error))) };
+}
+
 type Seen = typeof api.days.view._returnType;
 type Agent = (typeof api.ask.view._returnType)["agents"][number];
 
-function shown({ to, asks, text, state, note, token, reach }: Seen["letters"][number]): Letter[] {
+function shown({ to, asks, text, state, note, token, reach, mail }: Seen["letters"][number]): Letter[] {
   if (state === "replaced" || state === "unneeded") return [];
   return [
     {
-      ...{ to, asks, text, note, reach, link: token && `${location.origin}/r/${token}` },
+      ...{ to, asks, text, note, reach, mail, link: token && `${location.origin}/r/${token}` },
       state: state === "sending" ? "sent" : state,
     },
   ];
@@ -166,6 +206,7 @@ const planFrom = ({
     note: null,
     link: null,
     reach: null,
+    mail: null,
   })),
 });
 

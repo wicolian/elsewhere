@@ -29,6 +29,11 @@ export function Owned({ owning, state }: Props) {
           Change what I said
         </button>
       )}
+      {owning.calendar && (
+        <button type="button" className="quiet" onClick={() => void owning.calendar!.again()}>
+          Look in my calendar again
+        </button>
+      )}
       <Sharing owning={owning} shared={state.shared} />
       <button type="button" className="quiet" onClick={() => setSure(true)}>
         Delete it

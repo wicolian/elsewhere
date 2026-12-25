@@ -12,6 +12,7 @@ import { TownPrint } from "../ui/TownPrint";
 import { dateOf } from "../ui/when";
 import { Leaving } from "./account/Leaving";
 import { People } from "./account/People";
+import { Services } from "./account/Services";
 
 const EVENING = viewOf(SAMPLES[0]!.day);
 
@@ -107,6 +108,7 @@ export function Days() {
             <h1>{name ? `${name}'s days` : "Your days"}</h1>
             <DayList />
             <People />
+            <Services />
             <Leaving />
           </>
         ) : (

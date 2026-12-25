@@ -29,7 +29,9 @@ export const PACE = {
   batchHomeGap: 14,
   /** How much more a pop-up tempts its own isle than one ordinary stall does. */
   popupPull: 30,
-  stuckAtLeast: 3,
+  /** How long after a bridge breaks riders still walk up to it, and how long they stand there. */
+  newsTravels: 10,
+  stuckAtLeast: 4,
   stuckUpTo: 5,
 };
 export const HURT = {
@@ -42,12 +44,21 @@ export const HURT = {
   newsPerMinute: 0.01,
 };
 
-/** Orders per home per minute: a calm start, dinner at 8 pm, a slow end. People order more when it pours. */
-export function demandAt(t: Minute, storm: boolean): number {
-  const points: [Minute, number][] = [[0, 0.35], [60, 0.55], [110, 0.95], [150, 1], [200, 0.9], [285, 0.35]];
-  const k = Math.max(1, points.findIndex(([m]) => m >= t));
-  const [m0, v0] = points[k - 1]!, [m1, v1] = points[k]!;
-  return 0.0049 * (v0 + ((v1 - v0) * Math.min(1, (t - m0) / (m1 - m0)))) * (storm ? 1.15 : 1);
+export const DEMAND = {
+  /** Orders per home per minute at the height of the storm. */
+  peak: 0.0054,
+  /** People order more when it pours. */
+  inStorm: 1.15,
+  /** A calm start, dinner at 8 pm, a slow end. */
+  curve: [[0, 0.35], [60, 0.55], [110, 0.95], [150, 1], [200, 0.9], [285, 0.35]] as [Minute, number][],
+};
+/** Orders per home per minute if it were pouring. */
+export function demandAt(t: Minute): number {
+  const { curve, peak } = DEMAND;
+  const k = curve.findIndex(([m]) => m >= t);
+  if (k < 1) return peak * curve.at(k)![1];
+  const [m0, v0] = curve[k - 1]!, [m1, v1] = curve[k]!;
+  return peak * (v0 + ((v1 - v0) * (t - m0)) / (m1 - m0));
 }
 export const feeAppeal = (fee: number): number => Math.min(1.5, Math.exp(-0.17 * (fee - 4)));
 export const promiseAppeal = (promise: number): number => Math.min(1.25, Math.exp(-0.07 * (promise - 26)));

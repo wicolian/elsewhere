@@ -153,12 +153,18 @@ run(state: CityState, opts: { until: number; seed: number; storyline: Storyline;
   { state: CityState; trace: Trace | null; stats: Stats }
 type Trace = { legs: [riderIdx, cell, minute, cell, minute, ...][]; marks: [minute, kind, cell][]; curve: Stats[] /* every 5 min */ };
 type Stats = { minute; done; onTime; late; lost; waiting; cash; angry; load /* percent of paid rider time spent working */ };
+changedRows(before, after)   // the rows to write: run() and levers return the same object for a row they did not change
+LEVERS, LEVER_TOOLS (JSON Schema tools), pullLever(state, name, args): { state, says, effects }   // throws LeverError with a sentence
 onTimePct(stats): number   // the one way to turn Stats into a percent
 breakBridge(state): CityState   // for storms.breakBridge
 ```
 
 Path finding uses cached distance fields per destination and per set of open links. A 180 minute dream from a busy
 evening must finish in under 250 ms in Node and well inside Convex's 1 second limit.
+
+A lever never writes the city row, so keeping a plan cannot clash with the clock or the cash. Hires are charged by the minute
+inside `run()`, and an order a lever cancels is stored as `lost` with `doneAt: null` until the next `run()` books the refund.
+So load every order that is cooking, ready, on the way, or lost with no `doneAt`. Finished ones are not needed.
 
 Levers. Each is an ordinary app mutation, and each is what the agents get as a tool. They have real costs so no lever is
 free, and different mixes win on different goals: hire a ferry, call in extra riders, move riders to an isle, batching,

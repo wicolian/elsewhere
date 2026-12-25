@@ -3,11 +3,13 @@ import type { IsleId, LinkId } from "./map.ts";
 import { HOME_BY_ID, ISLE_IDS, makeOrder, PLOT_BY_ID } from "./market.ts";
 import { linkBetween, roads, stepsBetween } from "./paths.ts";
 import { chance, textNumber } from "./random.ts";
-import { COSTS, demandAt, feeAppeal, HURT, LAST_ORDERS, PACE, promiseAppeal, STORM_LASTS, STORYLINE } from "./tuning.ts";
+import { COSTS, DEMAND, demandAt, feeAppeal, HURT, LAST_ORDERS, PACE, promiseAppeal, STORM_LASTS, STORYLINE } from "./tuning.ts";
 import type { CityState, Leg, Link, Order, Rider, Stats, Storyline, Trace } from "./types.ts";
 
 /** The city moves on a fixed grid, so one long run and many short ones give the same evening. */
 export const TICK = 0.5;
+/** Ticks in five minutes. */
+const BLOCK = 10;
 
 export type RunOptions = {
   until: number;
@@ -69,9 +71,10 @@ export function run(input: CityState, opts: RunOptions): { state: CityState; tra
   const popups = stalls.filter((s) => s.popup).length;
   const state: CityState = { city, rules, riders, orders, stalls: input.stalls, links };
 
-  let waiting = orders.filter(live);
+  // Oldest first, whatever order the rows were loaded in.
+  let waiting = orders.filter(live).sort((a, b) => a.placedAt - b.placedAt || (a.key < b.key ? -1 : 1));
   const byKey = new Map(waiting.map((o) => [o.key, o]));
-  /** Orders each rider has agreed to fetch and has not picked up yet. */
+  /** Orders each rider has agreed to fetch and has not picked up yet, always in the order they were placed: a resumed run rebuilds it that way. */
   const toFetch = new Map<Rider, Order[]>(riders.map((r) => [r, waiting.filter((o) => o.rider === r.key && o.state !== "onway")]));
   let map = roads(links);
 
@@ -119,7 +122,7 @@ export function run(input: CityState, opts: RunOptions): { state: CityState; tra
       r.leg = upTo(r.leg, start);
       record(r, i, false);
     }
-    const cells = map.route(start.cell, to);
+    const cells = mapKnownTo(start.cell, t).route(start.cell, to);
     r.cell = start.cell;
     r.leg = null;
     if (cells.length < 2) return;
@@ -135,37 +138,41 @@ export function run(input: CityState, opts: RunOptions): { state: CityState; tra
     }
     r.leg = { stops, why };
     record(r, i, true);
+    turnBack(r, i, t);
   };
 
-  /** Stops every rider short of a link that has just closed. At a broken bridge they stand and stare for a while. */
-  const turnBack = (t: number) => {
-    const shut = new Set<LinkId>(links.filter((l) => !l.open).map((l) => l.key));
-    riders.forEach((r, i) => {
-      if (!r.leg || r.leg.stops.at(-1)!.at <= t) return;
-      const cells = ahead(r.leg, t);
-      const here = cells[0]!;
-      const deck = tileAt(...xy(here.cell))?.bridge;
-      if (deck && shut.has(deck)) {
-        // Caught on the bridge: run for the nearer end.
-        const { from: [x0, y0], to: [x1, y1] } = BRIDGES[deck];
-        const banks = x0 === x1 ? [cell(x0, y0 - 1), cell(x1, y1 + 1)] : [cell(x0 - 1, y0), cell(x1 + 1, y1)];
-        if (banks.includes(r.leg.stops.at(-1)!.cell)) return;
-        const tiles = (to: number) => { const [ax, ay] = xy(here.cell), [bx, by] = xy(to); return Math.abs(ax - bx) + Math.abs(ay - by); };
-        const bank = tiles(banks[0]!) <= tiles(banks[1]!) ? banks[0]! : banks[1]!;
-        const leg = upTo(r.leg, here);
-        r.leg = { ...leg, stops: [...leg.stops, { cell: bank, at: here.at + tiles(bank) / pace(1) }] };
-        return record(r, i, false);
-      }
-      for (let k = 1; k < cells.length; k++) {
-        const via = linkBetween(cells[k - 1]!.cell, cells[k]!.cell);
-        if (!via || !shut.has(via) || cells[k - 1]!.cell === cells[k]!.cell) continue;
-        const foot = cells[k - 1]!;
-        r.leg = upTo(r.leg, foot);
-        if (via in BRIDGES) r.leg.stops.push({ cell: foot.cell, at: foot.at + PACE.stuckAtLeast + PACE.stuckUpTo * chance(i, Math.floor(foot.at)) });
-        return record(r, i, false);
-      }
-    });
+  /** Word of a broken bridge takes a while to get round. Until then riders set off for it, unless they stand in front of it. */
+  const mapKnownTo = (at: number, t: number) => {
+    const { storm } = city;
+    if (!storm || t >= storm.from + PACE.newsTravels || t >= storm.until || banksOf(storm.broke).includes(at)) return map;
+    return roads(links.map((l) => (l.key === storm.broke ? { ...l, open: true } : l)));
   };
+
+  /** Stops a rider short of a closed link. At a broken bridge they stand and stare for a while. */
+  const turnBack = (r: Rider, i: number, t: number) => {
+    const shut = (via: LinkId | undefined) => via !== undefined && !links.find((l) => l.key === via)!.open;
+    if (!r.leg || r.leg.stops.at(-1)!.at <= t) return;
+    const cells = ahead(r.leg, t);
+    const here = cells[0]!;
+    const deck = tileAt(...xy(here.cell))?.bridge;
+    if (deck && shut(deck)) {
+      // Caught on the bridge: run for the nearer end.
+      const banks = banksOf(deck);
+      if (banks.includes(r.leg.stops.at(-1)!.cell)) return;
+      const bank = tilesApart(here.cell, banks[0]!) <= tilesApart(here.cell, banks[1]!) ? banks[0]! : banks[1]!;
+      const leg = upTo(r.leg, here);
+      r.leg = { ...leg, stops: [...leg.stops, { cell: bank, at: here.at + tilesApart(here.cell, bank) / pace(1) }] };
+      return record(r, i, false);
+    }
+    const k = cells.findIndex((c, n) => n > 0 && c.cell !== cells[n - 1]!.cell && shut(linkBetween(cells[n - 1]!.cell, c.cell)));
+    if (k < 0) return;
+    const foot = cells[k - 1]!;
+    r.leg = upTo(r.leg, foot);
+    if (linkBetween(foot.cell, cells[k]!.cell)! in BRIDGES)
+      r.leg.stops.push({ cell: foot.cell, at: foot.at + PACE.stuckAtLeast + PACE.stuckUpTo * chance(i, Math.floor(foot.at)) });
+    record(r, i, false);
+  };
+  const turnAllBack = (t: number) => riders.forEach((r, i) => turnBack(r, i, t));
 
   // ---- orders ----
   const close = (o: Order, t: number, how: "done" | "lost") => {
@@ -190,13 +197,15 @@ export function run(input: CityState, opts: RunOptions): { state: CityState; tra
     const storm = city.storm !== null && t < city.storm.until;
     ISLE_IDS.forEach((isle, n) => {
       const homes = HOMES_ON[isle];
-      // Each slot is a person who might order. What the market offers decides whether they do.
-      const rate = homes.length * demandAt(t, storm) * TICK;
-      const slots = Math.ceil(rate);
-      const appeal = (rate / slots) * feeAppeal(rules.fee[isle]) * promiseAppeal(rules.promise[isle]) * (1 - HURT.newsPerMinute * rules.patience[isle]);
-      for (let slot = 0; slot < slots; slot++) {
-        const roll = (k: number) => chance(opts.seed, tick, n, slot, k);
-        if (roll(0) >= appeal) continue;
+      // Hunger is steady: each five minutes bring about as many people as expected, at moments nobody can guess.
+      const block = Math.floor(tick / BLOCK), expected = homes.length * demandAt((block + 0.5) * BLOCK * TICK) * BLOCK * TICK;
+      const people = Math.floor(expected + chance(opts.seed, block, n, 99));
+      // What the market offers decides whether each of them orders. A very good offer brings a friend.
+      const appeal = (storm ? 1 : 1 / DEMAND.inStorm) * feeAppeal(rules.fee[isle]) * promiseAppeal(rules.promise[isle]) * (1 - HURT.newsPerMinute * rules.patience[isle]);
+      for (let slot = 0; slot < people * 2; slot++) {
+        const roll = (k: number) => chance(opts.seed, block, n, slot, k);
+        if (Math.floor(roll(4) * BLOCK) !== tick - block * BLOCK) continue;
+        if (roll(0) >= (slot < people ? appeal : appeal - 1)) continue;
         if (rules.pausedUntil[isle] > t) {
           city.cash -= COSTS.pausedCredit;
           if (roll(1) < HURT.angryWhenPaused) city.tally.angry++;
@@ -241,6 +250,17 @@ export function run(input: CityState, opts: RunOptions): { state: CityState; tra
     }
   };
 
+  const take = (r: Rider, bag: Order[]) => {
+    for (const o of bag) o.rider = r.key;
+    toFetch.set(r, waiting.filter((o) => bag.includes(o)));
+  };
+  /** Extra lane tiles to bring `o` along with `first`. Infinity when they do not belong in one bag. */
+  const detour = (first: Order, o: Order) => {
+    if (HOME_BY_ID.get(o.home)!.isle !== HOME_BY_ID.get(first.home)!.isle) return Infinity;
+    const stallGap = map.distance(stallDoor(o), stallDoor(first)), homeGap = map.distance(homeDoor(o), homeDoor(first));
+    return stallGap <= PACE.batchStallGap && homeGap <= PACE.batchHomeGap ? stallGap + homeGap : Infinity;
+  };
+
   const dispatch = (t: number) => {
     const free = riders.flatMap((r, i) => {
       if (r.shiftEnds <= t || r.carrying.length || toFetch.get(r)!.length || (r.leg && r.leg.why !== "move")) return [];
@@ -249,6 +269,19 @@ export function run(input: CityState, opts: RunOptions): { state: CityState; tra
     const open = waiting.filter((o) => !o.rider && o.readyAt <= t + PACE.setOffEarly);
     if (rules.pick === "hot") open.sort((a, b) => b.readyAt - a.readyAt);
     const works = (base: IsleId, o: Order) => base === "slipway" || isleOfStall.get(o.stall) === base;
+
+    // A rider still collecting takes a neighbour's dinner along, if there is room.
+    if (rules.batch > 1) for (const o of [...open]) {
+      let taker: Rider | null = null, least = Infinity;
+      for (const [r, fetch] of toFetch) {
+        if (!fetch.length || fetch.length + r.carrying.length >= rules.batch || !works(r.base, o)) continue;
+        const more = detour(fetch[0]!, o);
+        if (more < least) { taker = r; least = more; }
+      }
+      if (!taker) continue;
+      take(taker, [...toFetch.get(taker)!, o]);
+      open.splice(open.indexOf(o), 1);
+    }
 
     while (free.length && open.length) {
       let best: { f: number; o: number } | null = null, bestCost = Infinity;
@@ -270,20 +303,19 @@ export function run(input: CityState, opts: RunOptions): { state: CityState; tra
       const { r, i } = free.splice(best.f, 1)[0]!;
       const first = open.splice(best.o, 1)[0]!;
       const bag = [first];
+      // Fill the bag with what lies on the way, even if it is still cooking.
       while (bag.length < rules.batch) {
-        // Only what lies on the way: a neighbour's dinner from a stall close by.
-        let extra = -1, extraCost = Infinity;
-        open.forEach((o, k) => {
-          if (HOME_BY_ID.get(o.home)!.isle !== HOME_BY_ID.get(first.home)!.isle) return;
-          const stallGap = map.distance(stallDoor(o), stallDoor(first)), homeGap = map.distance(homeDoor(o), homeDoor(first));
-          if (stallGap <= PACE.batchStallGap && homeGap <= PACE.batchHomeGap && stallGap + homeGap < extraCost) { extra = k; extraCost = stallGap + homeGap; }
-        });
-        if (extra < 0) break;
-        bag.push(open.splice(extra, 1)[0]!);
+        let extra: Order | null = null, least = Infinity;
+        for (const o of waiting) if (!o.rider && !bag.includes(o) && works(r.base, o)) {
+          const more = detour(first, o);
+          if (more < least) { extra = o; least = more; }
+        }
+        if (!extra) break;
+        bag.push(extra);
+        if (open.includes(extra)) open.splice(open.indexOf(extra), 1);
       }
-      for (const o of bag) o.rider = r.key;
-      toFetch.set(r, bag);
-      const door = stallDoor(nearest({ ...r, cell: r.leg ? ahead(r.leg, t)[0]!.cell : r.cell }, bag, stallDoor));
+      take(r, bag);
+      const door = stallDoor(nearest({ ...r, cell: r.leg ? ahead(r.leg, t)[0]!.cell : r.cell }, toFetch.get(r)!, stallDoor));
       setOff(i, door, "pickup", t);
     }
 
@@ -309,7 +341,7 @@ export function run(input: CityState, opts: RunOptions): { state: CityState; tra
     for (const l of links) if (l.open && l.hiredUntil !== null) mark(from, "ferry", FERRY_CELL[l.key as "north" | "south"]);
     trace.curve.push(stats(state));
   }
-  turnBack(from);
+  turnAllBack(from);
   for (let tick = Math.floor(from / TICK) + 1; tick * TICK <= until; tick++) {
     const t = tick * TICK;
     city.minute = t;
@@ -326,7 +358,7 @@ export function run(input: CityState, opts: RunOptions): { state: CityState; tra
     }
     if (changed) {
       map = roads(links);
-      turnBack(t);
+      turnAllBack(t);
       if (city.storm?.from === t) mark(t, "storm", cell(...BRIDGES.b.from));
     }
 
@@ -367,6 +399,13 @@ export function run(input: CityState, opts: RunOptions): { state: CityState; tra
 }
 
 const HOMES_ON = Object.fromEntries(ISLE_IDS.map((id) => [id, HOMES.filter((h) => h.isle === id).map((h) => h.id)])) as Record<IsleId, string[]>;
+const tilesApart = (a: number, b: number) => { const [ax, ay] = xy(a), [bx, by] = xy(b); return Math.abs(ax - bx) + Math.abs(ay - by); };
+/** The lane tiles at both ends of a bridge. */
+function banksOf(link: LinkId): number[] {
+  if (!(link in BRIDGES)) return [];
+  const { from: [x0, y0], to: [x1, y1] } = BRIDGES[link as keyof typeof BRIDGES];
+  return x0 === x1 ? [cell(x0, y0 - 1), cell(x1, y1 + 1)] : [cell(x0 - 1, y0), cell(x1 + 1, y1)];
+}
 const FERRY_CELL = { north: cell(31, 16), south: cell(28, 28) };
 const popular = new Map<string, number>();
 function popularity(stall: string): number {

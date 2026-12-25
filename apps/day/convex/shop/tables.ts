@@ -90,6 +90,8 @@ export const shopTables = {
     /** Its own last words about the job. */
     said: maybeText,
     spent: v.number(),
+    /** The model could not be reached for this one, so what one did earlier is played. */
+    isPlayed: v.optional(v.boolean()),
   })
     .index("by_shop", ["shop"])
     .index("by_run", ["run", "index"])

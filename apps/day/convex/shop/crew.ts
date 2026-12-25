@@ -41,10 +41,19 @@ export const done = internalMutation({
     // Scheduled, so that it is tried again when all three do this at the same moment.
     await ctx.scheduler.runAfter(0, internal.shop.crew.giveBack, { unused: SPEND_PER_JOB - spent });
     const agent = await atWork(ctx, world);
-    if (agent) await finish(ctx, agent, { said, spent });
+    if (agent && !(await playInstead(ctx, agent, said))) await finish(ctx, agent, { said, spent });
     return null;
   },
 });
+/** A model that never answered does not leave an empty column behind when an earlier run can be shown. Says whether it can. */
+async function playInstead(ctx: MutationCtx, agent: Doc<"shopAgents">, said: string | null) {
+  const run = await ctx.db.get("shopRuns", agent.run);
+  if (said || agent.calls.length || run?.state !== "open" || !EARLIER.some(({ says }) => says === run.says))
+    return false;
+  await ctx.db.patch("shopAgents", agent._id, { isPlayed: true });
+  await ctx.scheduler.runAfter(0, internal.shop.crew.play, { world: agent.world });
+  return true;
+}
 /** One that did nothing and said nothing has failed. One that was cut off has still done what it did. */
 const finish = (ctx: MutationCtx, agent: Doc<"shopAgents">, more: { said: string | null; spent?: number }) =>
   ctx.db.patch("shopAgents", agent._id, {
@@ -63,7 +72,8 @@ export const late = internalMutation({
   args: { run: v.id("shopRuns") },
   handler: async (ctx, { run }) => {
     for (const agent of await agentsOf(ctx, { _id: run }))
-      if (agent.state === "working") await finish(ctx, agent, { said: null });
+      if (agent.state === "working" && !agent.isPlayed && !(await playInstead(ctx, agent, null)))
+        await finish(ctx, agent, { said: null });
   },
 });
 

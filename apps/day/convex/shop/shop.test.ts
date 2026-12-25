@@ -93,6 +93,22 @@ describe("a dry run", () => {
     expect(await refusal(a.t.mutation(api.shop.runs.keep, them))).toMatch(/not there any more/);
   });
 
+  test("an agent whose model never answered plays an earlier run, and the page is told which one", async () => {
+    await a.t.mutation(api.shop.visits.open, { visitor: ME });
+    await a.t.mutation(api.shop.runs.start, { visitor: ME, says: "Clean up my customer list" });
+    const now = async () => (await a.t.query(api.shop.runs.now, me))!;
+    const [first, ...rest] = (await now()).agents;
+    for (const { world } of rest)
+      await a.t.mutation(internal.shop.crew.done, { world, said: "Done.", spent: 0 });
+    expect((await now()).earlier).toBeNull();
+    await a.t.mutation(internal.shop.crew.done, { world: first!.world, said: null, spent: 0 });
+    await a.pass(45_000);
+    const { agents, earlier } = await now();
+    expect(earlier?.by).toEqual([first!.name]);
+    expect(agents[0]).toMatchObject({ state: "done" });
+    expect(agents[0]!.calls.length).toBeGreaterThan(0);
+  });
+
   test("a shop nobody looks at for an hour goes, with everything in it", async () => {
     await copies();
     vi.setSystemTime(MORNING + SHOP_LIFE_MS + 60_000);

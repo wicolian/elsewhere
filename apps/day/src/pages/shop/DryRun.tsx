@@ -143,6 +143,7 @@ function Floor() {
               {run.says}
               {run.earlier && (
                 <small>
+                  {run.earlier.by.length < run.agents.length && run.earlier.by.join(" and ") + ": "}
                   Recorded with {run.earlier.model} on {dayOf(run.earlier.on)}
                 </small>
               )}

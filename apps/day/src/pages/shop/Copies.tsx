@@ -106,7 +106,8 @@ export function Found({
   most: number;
   onPoint?: (who: number[]) => void;
 }) {
-  if (agent.state === "failed") return <p className={at("does")}>Stopped before it did anything.</p>;
+  if (agent.state === "failed")
+    return <p className={at("does")}>The AI did not answer. Try again in a minute.</p>;
   if (!finds.length) return <p className={at("does")}>Changed nothing. {agent.said && quoted(agent.said)}</p>;
   const shown = finds.slice(0, most);
   return (

@@ -83,12 +83,16 @@ export const now = query({
     const shop = await shopOf(ctx, visitor);
     const run = shop && (await openRun(ctx, shop._id));
     if (!run) return null;
-    const earlier = run.mode === "earlier" ? EARLIER.find(({ says }) => says === run.says) : undefined;
+    const agents = await agentsOf(ctx, run);
+    const played = agents.filter(({ isPlayed }) => run.mode === "earlier" || isPlayed);
+    const earlier = played.length ? EARLIER.find(({ says }) => says === run.says) : undefined;
     return {
       says: run.says,
-      /** Whose run is played here, and when that was. */
-      earlier: earlier ? { model: earlier.model, on: earlier.on } : null,
-      agents: (await agentsOf(ctx, run)).map(({ index, world, state, calls, said, spent }) => ({
+      /** Whose run is played here, when that was, and by which of the three. */
+      earlier: earlier
+        ? { model: earlier.model, on: earlier.on, by: played.map(({ index }) => MANNERS[index]!.name) }
+        : null,
+      agents: agents.map(({ index, world, state, calls, said, spent }) => ({
         ...{ name: MANNERS[index]!.name, world, state, said, spent },
         calls: calls.map(({ tool, args, says }) => ({ tool, args, says })),
       })),

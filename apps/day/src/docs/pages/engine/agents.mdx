@@ -54,7 +54,7 @@ In reality `run` is scheduled at once. In a world it is held, and the row that h
 
 `ctx.scheduler` is held in the same way. So the agent cannot send early, not even by scheduling something for later. And because a held effect has a `label`, you can show people what is waiting before they agree to it. In our app that is the list called "Who hears about it".
 
-One thing gets past this: a `fetch` that an action makes by itself. Give your agent tools that are mutations, or that use `ctx.effect`, and keep raw network calls out of its hands.
+An action that calls `fetch` by itself is stopped with an error. An agent that runs in a world has to reach its model, so [let that one host through](/docs/engine/api#allow), and nothing else.
 
 ## Check before you keep
 

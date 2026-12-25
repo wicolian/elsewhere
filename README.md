@@ -48,7 +48,7 @@ pnpm dev:convex    # a local Convex, leave it running
 pnpm dev           # in another terminal: http://127.0.0.1:5273
 ```
 
-Without any keys everything works except signing in, speaking, and your own calendar and mail, and the eight plans come from the rules. The site says so. [`convex.config.ts`](apps/day/convex/convex.config.ts) lists each key and what it switches on.
+Without any keys everything works except signing in, speaking, texting, and your own calendar and mail, and the eight plans come from the rules. The site says so. [`convex.config.ts`](apps/day/convex/convex.config.ts) lists each key and what it switches on.
 
 ```sh
 pnpm test          # from the root: engine, day rules and app

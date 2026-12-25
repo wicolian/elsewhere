@@ -42,6 +42,8 @@ const IS_GONE = sentences(`(?<who>.+?)(?:${IS}${MAYBE} (?:${GONE})| (?:isn't|are
 const IS_WORKING = sentences(`(?<who>.+?) (?:work|working|at work|(?:has|have) to work)${REST}`), IS_HOME = sentences(`(?<who>.+?) (?:free|available|home|at home|off work)${REST}`);
 /** "Tom can help, but Jo can't" */
 const NOT_THEM = sentences(`(?<who>.+?) (?:can't|cannot|can not|couldn't|won't|isn't|aren't)${REST}`);
+/** "Omar can't do 1", "Omar can only do 2": about a time you had agreed on, and not about help. */
+const AGREED = /\b(?:can't|cannot|can not|couldn't|can only|could only) (?:do|make)$/i;
 /** From then on they are there. */
 const COMES_HOME = sentences(`(?<who>.+?)(?: (?:gets|comes|is|will be|finishes|gets off)|'s)(?: (?:back|home|in|done|work|from work|off work))+${REST}`, `(?<who>.+?) finishes${REST}`);
 /** "Who could help?" "Tom or my sister, maybe." */
@@ -59,7 +61,7 @@ const DOES_IT_FOR = /\b(?:look after|babysit|watch|take|walk)\b/i;
 
 /** Hours that go by a name. */
 const PARTS: readonly (readonly [RegExp, Partial<Hours>])[] = [
-  [/ (?:in the|during the|this|all) morning\b/i, { until: NOON }], [/ (?:in the|during the|this|all) afternoon\b/i, { from: NOON, until: EVENING }], [/ (?:in the|during the|this|all) evening\b| tonight\b/i, { from: EVENING }],
+  [/ (?:(?:in the|during the|this|all) morning|(?:the )?mornings)\b/i, { until: NOON }], [/ (?:(?:in the|during the|this|all) afternoon|(?:the )?afternoons)\b/i, { from: NOON, until: EVENING }], [/ (?:(?:in the|during the|this|all) evening|(?:the )?evenings)\b| tonight\b/i, { from: EVENING }],
   [/ (?:at lunch(?: ?time)?|over lunch)\b/i, { from: NOON, until: NOON + 120 }], [/ after lunch\b/i, { from: NOON + 120 }], [/ before lunch\b/i, { until: NOON }], [/ after school\b/i, { from: 15.5 * 60 }], [/ after work\b/i, { from: EVENING }],
 ];
 const ALL_DAY = / (?:all day|the whole day|all the time|the whole time|any ?time|most of the day|until (?:late|monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow|next week))\b/gi;
@@ -93,6 +95,7 @@ export class Helpers {
     const text = said.replace(/[’‘]/g, "'").replace(/[^\p{L}\p{N}' :.,/&-]+/gu, " ").replace(/\s+/g, " ").trim(), bare = (this.#last.length ? text.replace(SAME_ONE, "they ") : text).replace(LEAD, "");
     if (NOBODY.some((all) => all.test(bare)) && (this.#isAnswer || /\b(?:help|free|around|available|on my own|by myself)\b/i.test(bare))) return "help";
     const { rest, free, isAt, isRange } = this.#when(bare);
+    if (isAt && AGREED.test(rest)) return null;
     const goesOn = this.#last.length > 0 && GOES_ON.test(text);
 
     // "But not before noon"

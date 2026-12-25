@@ -10,7 +10,7 @@ import { isSameTime, toldAgain } from "./new-times.ts";
 import { People } from "./people.ts";
 import { clauses, piecesIn } from "./pieces.ts";
 import type { Piece } from "./pieces.ts";
-import { CALLED_IN, IN_REPAIR, IS_OVER, LATE, NOT_READY, NOT_STARTED, OFF_SCHOOL, OVERSLEPT, soundsWrong } from "./sounds.ts";
+import { CALLED_IN, IN_REPAIR, IS_OVER, LATE, NOT_READY, NOT_STARTED, OFF_SCHOOL, OVERSLEPT, soundsWrong, STAY_ON } from "./sounds.ts";
 import { isTalk } from "./talk.ts";
 import { flat, inside } from "./text.ts";
 import type { Span } from "./text.ts";
@@ -83,7 +83,7 @@ export function read(text: string, { minute, day: about }: { minute: Minute; day
     if (hasJob || !time || !CALLED_IN.test(inside(low, c))) return true;
     // It is still to come: "be in at 4", said in the morning, is this afternoon.
     const { start } = time, isAhead = start.sure || start.minute > before.minute;
-    take({ ...c, words: "work", time: isAhead ? time : { ...time, start: { ...start, minute: start.minute + 12 * 60, sure: true } }, minutes: null, part: null, under: null, isNext: false });
+    take({ ...c, words: "work", time: isAhead ? time : { ...time, start: { ...start, minute: start.minute + 12 * 60, sure: true } }, minutes: null, part: null, under: null, isNext: false, opens: false });
     return false;
   });
   drafts.sort((a, b) => a.piece.from - b.piece.from);
@@ -124,6 +124,10 @@ export function read(text: string, { minute, day: about }: { minute: Minute; day
 const inOrder = (a: Span, b: Span) => a.from - b.from;
 
 type Gone = Span & { who: readonly string[] };
+/** "Sam can drive and my neighbour Jo is home": the second half is about somebody else. */
+const AND_SOMEBODY = /\s(?:and|but|while) (?=(?:my |our |the )?(?!(?:i|he|she|it|they|we|that|so|then)\b)[\p{L}-]+(?: \p{Lu}[\p{L}-]+)?(?:'s| is| are| can| could| will| might| has| works?)\b)/giu;
+const SAYS_ENOUGH = /(?:\w's|\b(?:is|are|can|can't|could|will|might|has|works?|isn't|won't))\b/i;
+
 /** Takes out who can help. "I have a fever and Tom can help" is one of those, and one that is not. */
 function withoutHelp(source: string, span: Span, helpers: Helpers, gone: Gone[]): Span[] {
   const isHelp = (part: Span) => {
@@ -131,6 +135,13 @@ function withoutHelp(source: string, span: Span, helpers: Helpers, gone: Gone[])
     if (heard === "gone") gone.push({ ...part, who: helpers.last });
     return heard !== null;
   };
+  for (const m of inside(source, span).matchAll(AND_SOMEBODY)) {
+    const left = { from: span.from, to: span.from + m.index }, right = { from: left.to + 1, to: span.to };
+    if (!SAYS_ENOUGH.test(inside(source, left))) continue;
+    const kept = [left, right].flatMap((part) => withoutHelp(source, part, helpers, gone));
+    // Nothing in it is about help, so it stays in one piece.
+    return kept[0]?.to === left.to && kept[1]?.from === right.from ? [span] : kept;
+  }
   if (isHelp(span)) return [];
   for (const m of inside(source, span).matchAll(/\s(?=(?:and|or|so|though|while|as)\s)/gi)) {
     const at = span.from + m.index, left = { from: span.from, to: at }, right = { from: at + 1, to: span.to };
@@ -161,6 +172,10 @@ function splitWrong(low: string, span: Span): Span[] {
 
 const HE_COMES = /^(?:(?:and|so|but) )?(?:he|she|it|they)(?:'s|'ll|'re| will| is| are| can)? (?:only |now )?(?:be |here |there |back |come|comes|coming|arriv|start|begin|land|leav|ready|at|open)\S*.*\d/;
 const HE_IS_OFF = /^(?:(?:and|so|but) )?(?:he|she|they)(?:'s|'re| is| are) /;
+/** "Kev asked me to cover his late shift, so I'm working till 10" */
+const WORKING_TILL = /^(?:(?:and|so) )?(?:i'm|i am|i'll be|i|i have to|i've got to) (?:now )?(?:be )?(?:working|work|in|on|here|there)\b.*\b(?:until|till|til)\b.*\d/;
+/** "Omar can't do 1, can we do 2?" */
+const HOW_ABOUT = /^(?:(?:and|so|but) )?(?:(?:can|could|shall) we (?:do|make it|say|try)|(?:how|what) about)\b.*\d/;
 const NEXT_ONE = /^(?:(?:and|so|but) )?(?:the )?next (?:one|train|bus|flight|slot)\b.*\d/;
 
 /** "The plumber is late, he comes at 2" and "overslept, woke up at 10.40" are one trouble in two breaths. */
@@ -168,7 +183,7 @@ function goesOn(low: string, all: Span[]): Span[] {
   const found: Span[] = [];
   for (const c of all) {
     const last = found.at(-1), said = inside(low, c), saidLast = last ? inside(low, last) : "";
-    const isMore = soundsWrong(saidLast) && (HE_COMES.test(said) || NEXT_ONE.test(said) || (HE_IS_OFF.test(said) && OFF_SCHOOL.test(said)) || (OVERSLEPT.test(saidLast) && OVERSLEPT.test(said)) || (IN_REPAIR.test(saidLast) && NOT_READY.test(said)) || (LATE.test(saidLast) && NOT_STARTED.test(said)));
+    const isMore = soundsWrong(saidLast) && (HE_COMES.test(said) || NEXT_ONE.test(said) || HOW_ABOUT.test(said) || (STAY_ON.test(saidLast) && WORKING_TILL.test(said)) || (HE_IS_OFF.test(said) && OFF_SCHOOL.test(said)) || (OVERSLEPT.test(saidLast) && OVERSLEPT.test(said)) || (IN_REPAIR.test(saidLast) && NOT_READY.test(said)) || (LATE.test(saidLast) && NOT_STARTED.test(said)));
     if (last && isMore) found[found.length - 1] = { from: last.from, to: c.to };
     else found.push(c);
   }

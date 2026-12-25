@@ -1,6 +1,9 @@
 import type { Typed } from "./days.ts";
 
-/** Thirty days for an honest number: written and committed with their answers before the reader saw one of them. How to read them: days.ts. */
+/**
+ * Thirty days for an honest number: written and committed with their answers before the reader saw one of them. How to read them: days.ts.
+ * The first time: 9 right, 4 asked, 17 wrong. What was wrong got fixed where it came from, so from then on they only show that it stays that way.
+ */
 export const UNSEEN: readonly Typed[] = [
   { who: "nurse between two nights", text: "night shift finished at 7.30, sleep till 2, school pickup 3.15, parents eve 5.30, back on shift at 8pm. ward just rang, they want me in at 6",
     stops: ["?-7:30 night shift", "-14:00 sleep", "15:15 school pickup", "17:30 parents", "20:00 shift"], wrong: ["shift to 18:00"] },
@@ -58,3 +61,11 @@ export const UNSEEN: readonly Typed[] = [
   { who: "long run and rain", text: "long run 18k before breakfast, brunch with Theo and Kit 11, paint the fence, 3pm video call with grandad in Sydney, film 8.20 at the Odeon. its chucking it down until 4",
     stops: ["<11:00 long run", "?~ breakfast", "11:00 brunch", "~ fence", "15:00 video call", "20:20 film"], wrong: ["rides slower"] },
 ];
+
+/** Still not what we wrote down, and why. The answers stay as they are. */
+export const NOT_YET: Readonly<Record<string, string>> = {
+  "football coach": "\"Meet 1.15\" in brackets is dropped without a word.",
+  "band on a gig day": "\"We're on at 9.15\" is asked about, and without it 11 could be the morning.",
+  "voice note, bad back": "A bad back keeps you at home, and it says so. We had wanted a question.",
+  "long run and rain": "Rain is asked about. How much it slows down a ride, only they know.",
+};

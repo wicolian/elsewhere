@@ -44,7 +44,7 @@ export function whenOf(drafts: readonly Draft[], now: Minute, travel: Minute, be
   // Whoever writes 14:20 most likely also means the morning when they write 9:15.
   const is24 = timed.some(({ piece: { time } }) => [time!.start, time!.end].some((c) => c?.digital && c.sure && (c.minute >= 13 * 60 || c.minute < 60)));
   for (const d of timed) d.piece = { ...d.piece, time: untilMorning(d, d === drafts.at(-1), now) };
-  const settled = settle(timed.map((d) => ({ time: d.piece.time!, kind: d.kind && NIGHT.test(d.thing.title) ? { ...d.kind, hours: AT_NIGHT } : d.kind, part: d.piece.part, minutes: usual(d), is24 })), now);
+  const settled = settle(timed.map((d) => ({ time: d.piece.time!, kind: d.kind && (NIGHT.test(d.thing.title) || IN_BED.test(d.thing.title)) ? { ...d.kind, hours: AT_NIGHT } : d.kind, part: d.piece.part, minutes: usual(d), is24, opens: d.piece.opens })), now);
 
   const found: (When | null)[] = drafts.map(() => null);
   const inDay = (): Thing[] => [...before, ...drafts.flatMap((d, i) => (found[i] ? [{ ...d.thing, ...pick(found[i]) }] : []))];
@@ -139,7 +139,8 @@ function eatenAt(meal: Thing, { place, where }: Thing): Thing {
   return ["home", "work", "school"].includes(place) ? { ...meal, place, where } : meal;
 }
 
-const NIGHT = /\b(?:night|bar|club|evening) (?:shift|duty)\b|\bnights\b/i, AT_NIGHT: [Minute, Minute] = [17 * 60, MIDNIGHT], SMALL_HOURS = 5 * 60;
+/** What people do at night, whatever else goes by such a word. */
+const NIGHT = /\b(?:night|bar|club|evening) (?:shift|duty)\b|\bnights\b/i, IN_BED = /^bedtime\b/i, AT_NIGHT: [Minute, Minute] = [17 * 60, MIDNIGHT], SMALL_HOURS = 5 * 60;
 /** "Night shift until 7" is seven in the morning: today's when the day goes on after it, and tomorrow's when it comes last. So is "bar until 2 am". */
 function untilMorning({ piece, thing }: Draft, isLast: boolean, now: Minute): Time {
   const time = piece.time!, { minute, sure } = time.start;

@@ -42,7 +42,7 @@ const NOT_A_TIME = new RegExp(`^(?:\\s?(?:${[
 ].join("|")})\\b(?!')|\\s?%|-(?:year|hour|minute|day|month)|:\\d|[.]\\d)`);
 const A_FEW = /^\s(?:\w+\s)?(?:meetings|calls|things|classes|lessons|lectures|errands|appointments|interviews|parties|shifts|reviews|deliveries|jobs|clients|stops|loads)\b/;
 /** What a time is said before: "at the clinic at 3 with Leo". */
-const CLOSES = /^\s*(?:$|[,;.!?()\n/]|(?:and|then|but|so|with|w\/|in|at|on|near|before|after|over|until|till|today|tonight|tomorrow|this|because|which|that)\b)/;
+const CLOSES = /^\s*(?:$|[,;.!?()\n/]|(?:and|then|but|so|with|w\/|in|at|on|near|before|after|over|until|till|today|tonight|tomorrow|this|because|which|that|instead|now)\b)/;
 const JOINED = /^\s*(?:-|to|until|till|til|through)\s*$/;
 const THEN_A_TIME = new RegExp(`^\\s*(?:-|to|until|till|til|through)\\s*(?:\\d|(?:${HOUR_WORD}|noon|midnight)\\b)`);
 

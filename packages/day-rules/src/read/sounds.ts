@@ -21,7 +21,8 @@ export const FETCH_NOW = new RegExp(`${SCHOOL_WORD}.*\\b(?:wants?|needs?|asked|c
 export const OFF_SCHOOL = /\b(?:off|home from) (?:school|nursery|daycare|sick)\b/;
 
 export const OVERSLEPT = any("overslept|slept (?:in|through)|(?:woke|got) up (?:so |really |too |way )?late|(?:only |just )+(?:woke|woken|got) up|woke up (?:at|around) \\d+");
-export const LATE = /\b(?:late|behind|delayed|overslept)\b/;
+/** But a late shift is only a shift. */
+export const LATE = /\b(?:late(?! shift)|behind|delayed|overslept)\b/;
 export const MISSED = /\bmissed (?:the|my|our) (?<what>\w+)/;
 
 const SOMEBODY_ASKED = "(?:asked|asks|asking|wants?|needs?|told|tells|says?|said|making|has|got)";
@@ -39,7 +40,7 @@ export const STAY_ON = any(
   "(?:have|has|got|need) to stay (?:on|late|later|longer|until|till|an?|another)",
 );
 
-export const MOVED = any("moved|pushed|pulled|brought|bumped|shifted|changed|switched|rescheduled|postponed|is now|now at|starts?|instead|want|wants|finish\\w*|ends?|lets? out|clos(?:es|ing)|next one|rebooked");
+export const MOVED = any("moved|pushed|pulled|brought|bumped|shifted|changed|switched|rescheduled|postponed|is now|now at|starts?|instead|want|wants|finish\\w*|ends?|lets? out|clos(?:es|ing)|next one|rebooked|(?:can|could|shall) we (?:do|make it|say|try)|how about|what about");
 export const SOONER_LATER = /\b(?<way>earlier|early|sooner|forward|later|back|late|delayed|behind)\b/;
 export const OVER = /\b(?:runs?|running|goes|going|went|ran) over\b|\boverr?un\w*\b|\blonger\b/;
 export const STOPPED = any("cancell?ed|cancels|called off|closed|shut|fell through|falls through|flooded|not happening|burned down|out of order|sold out|no longer");
@@ -89,10 +90,14 @@ export const ON_THE_WAY = any("stuck in (?:traffic|a (?:traffic )?jam)|(?:stuck|
 
 /** "The plumber says he comes at 2", "the gas man just texted he's coming at 2." */
 export const SAYS_WHEN = /\b(?:says?|said|texted|rang|called|messaged|emailed|phoned) (?:to say )?(?:that )?(?:he|she|it|they)(?:'s|'ll|'re| will| is| are| can| won't)? (?:only |now )?(?:be |here |there |come|comes|coming|arriv\w*|start\w*)\b.*\d/;
+/** "The next one gets me in for 10", "I'll be there by half 11" */
+export const THERE_AT = /\b(?:gets?|getting|brings?|has) me (?:in|there|home|back|to \w+)\b.*\d|\bi(?:'ll| will) (?:only |now )*(?:be|get) (?:in|there) (?:at|by|for|around|until|till)\b.*\d/;
+/** "Can't leave until the plumber has been" */
+export const WAITING_FOR = /\b(?:until|till) (?:the |my |our )?[\p{L}' ]+? (?:has|have|is|are) (?:been|come|here|gone|done|finished|left|arrived)\b/u;
 /** "The appointment hasn't started yet" */
 export const NOT_STARTED = /\b(?:hasn't|haven't|not|has not) (?:even )?(?:started|begun)\b/;
 /** Something broke, and only they know what that does to their day. */
-const BROKE = any("broke|broken|broken down|died|smashed|burst|leaking|leaked|stolen|power cut|no (?:power|water|internet|wifi|electricity|sleep)|won't stop|locked out|pouring|lost (?:my|the|our)|on fire|overnight");
+const BROKE = any("broke|broken|broken down|died|smashed|burst|leaking|leaked|stolen|power cut|no (?:power|water|internet|wifi|electricity|sleep)|won't stop|locked out|pouring|(?:chucking|tipping|bucketing|hammering) (?:it )?down|raining|lost (?:my|the|our)|on fire|overnight");
 const NEW_HOURS = /\b(?:hours?|minutes?|mins?) (?:earlier|early|later|late|sooner)\b|\bdelayed (?:by )?\d|\bis now (?:at )?\d/;
 const HAS_TIME = /\d|\b(?:noon|midday|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b/;
 

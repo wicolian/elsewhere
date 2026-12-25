@@ -17,11 +17,13 @@ export type Piece = Span & {
   under: PartOfDay | null;
   /** "Then lunch": it comes right after the one before. */
   isNext: boolean;
+  /** It begins a sentence. */
+  opens: boolean;
 };
 
 /** After any of these somebody goes on about something else. */
 const BREAK = new RegExp([
-  "\\n+", ";", "(?<!\\b[ap]\\.m)[.!?]+(?=\\s|$)", ",(?!\\d{3}\\b)", ":(?=\\s|$)", "\\s[/|+]\\s", "\\s-\\s(?=\\D)", "[•·]", "\\bbut\\b", "\\bbecause\\b",
+  "\\n+", ";", "(?<!\\b[ap]\\.m)[.!?]+(?=\\s|$)", ",(?!\\d{3}\\b)", ":(?=\\s|$)", "\\s[/|+>]\\s", "\\s*(?:-+>|=+>|→|»)\\s*", "\\s-\\s(?=\\D)", "[•·]", "\\bbut\\b", "\\bbecause\\b",
   // "Sam's birthday so dinner at 8", but not "3 or so" and not "so much"
   "(?<=\\w)(?<!\\bor) so (?!that\\b|much\\b|many\\b|far\\b|long\\b|\\d)",
 ].join("|"), "g");
@@ -88,7 +90,8 @@ function pieceOf(text: string, low: string, span: Span, time: Time | null, part:
     words = `${words.slice(0, Math.max(0, gone.from - span.from))} ${words.slice(Math.max(0, gone.to - span.from))}`;
   const said = inside(low, span), isEnd = time !== null && time.end === null && ENDED.test(words);
   if (isEnd) [words, time] = [words.replace(ENDED, " "), { ...time!, role: "until" }];
-  return { ...span, words: words.replace(/\((?:it|takes?|lasts?|about|around|for|is|[^\p{L}()])*\)/giu, " ").replace(/^([^(]*)\)/, "$1").replace(IS_NEXT, ""), time, minutes: lengths[0]?.minutes ?? null, part: partIn(said) ?? part, under: part, isNext: IS_NEXT.test(said) };
+  if (time !== null && time.end === null && SHUTS.test(words)) [words, time] = [words.replace(SHUTS, " "), { ...time, role: "by" }];
+  return { ...span, words: words.replace(/\((?:it|takes?|lasts?|about|around|for|is|[^\p{L}()])*\)/giu, " ").replace(/^([^(]*)\)/, "$1").replace(IS_NEXT, ""), time, minutes: lengths[0]?.minutes ?? null, part: partIn(said) ?? part, under: part, isNext: IS_NEXT.test(said), opens: /[.!?]\s*$/.test(low.slice(0, span.from)) };
 }
 
 const partIn = (said: string): PartOfDay | null =>
@@ -118,6 +121,8 @@ function cuts(low: string, span: Span, times: Time[]): Span[] {
 }
 
 /** "Night shift ended at 7", "work finishes 4.30" */
+/** "The chemist shuts at 5": whoever has the chemist on their list has to be there by then. */
+const SHUTS = /(?<=\p{L}) (?:only |is )?(?:shuts?|closes?|closing|open until|open till)\s*$/iu;
 const ENDED = /(?<=\p{L}) (?:(?:that|which) )?(?:ended|ends|ending|finished|finishes|finishing|is over|was over)\s*$/iu;
 /** "Flight 14:55, land 18:20" */
 const ARRIVES = /^(?:and |i |we |it )*(?:lands?|landing|arrives?|arriving|gets? (?:in|there)|due in)(?: (?:in|at) [a-z]+)?$/;
@@ -130,6 +135,10 @@ function add(low: string, pieces: Piece[], next: Piece): void {
   if (!last) pieces.push(next);
   else if (!last.time && next.time && isOnlyTimes(low, next, [next.time])) join({ time: next.time, part: next.part ?? last.part });
   else if (last.time && !next.time && isOnlyTimes(low, last, [last.time])) join({ words: next.words, minutes: next.minutes ?? last.minutes });
+  // "Party for Ruby, 2 to 4.30 at the village hall"
+  else if (!last.time && next.time && next.time.from === next.from && GOES_ON.test(rest) && !looksLikeAThing(rest) && !/[.!?\n]/.test(low.slice(last.to, next.from))) join({ words: `${last.words} ${next.words.trim()}`, time: next.time, part: next.part ?? last.part, minutes: next.minutes ?? last.minutes });
+  // "3 hour induction at 2, finish 5.30": it is the day that ends then.
+  else if (last.time && last.minutes && next.time && ENDS.test(rest)) pieces.push(next);
   else if (last.time && !last.time.end && next.time && ENDS.test(rest)) join({ time: { ...last.time, end: next.time.start } });
   else if (last.time && !last.time.end && next.time && ARRIVES.test(rest) && RIDE.test(last.words)) join({ time: { ...last.time, end: next.time.start } });
   else if (!next.time && next.minutes && !/[a-z]/.test(rest)) join({ minutes: next.minutes });

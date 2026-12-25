@@ -7,9 +7,9 @@ const PARTS: Record<PartOfDay, [number, number]> = { morning: [4 * 60, NOON], af
 /** The hours of it in which people plan things. */
 export const PLANNED_IN: Record<PartOfDay, readonly [from: number, to: number]> = { morning: [7 * 60, NOON], afternoon: [NOON, 18 * 60], evening: [18 * 60, 22 * 60] };
 /** When people do things we know nothing about. */
-const ANY_HOURS: [number, number] = [7.5 * 60, 21.5 * 60];
+const ANY_HOURS: readonly [from: number, to: number] = [7.5 * 60, 21.5 * 60];
 
-export type Timed = { time: Time; kind: Kind | null; part: PartOfDay | null; minutes: number; /** They write 14:20 for the afternoon, so 9:15 is in the morning. */ is24?: boolean };
+export type Timed = { time: Time; kind: Kind | null; part: PartOfDay | null; minutes: number; /** They write 14:20 for the afternoon, so 9:15 is in the morning. */ is24?: boolean; /** It begins a sentence. */ opens?: boolean };
 export type Settled = { start: number; end: number | null; /** The other time it could just as well be. */ other: number | null };
 
 /** "3" is 3 am or 3 pm. */
@@ -26,7 +26,8 @@ export function settle(items: readonly Timed[], now: number): Settled[] {
   const alone = (i: number, at: number) => {
     const { time, kind, part, minutes, is24 } = items[i]!;
     const start = time.role === "until" || time.role === "by" ? at - minutes : at;
-    const [from, to] = kind?.hours ?? ANY_HOURS;
+    // Whoever is up at half past four does things at five.
+    const [from, to] = kind?.hours ?? [Math.min(ANY_HOURS[0], now), ANY_HOURS[1]];
     let cost = Math.max(0, from - start, start - to) / 60;
     // Whoever says "morning" in the afternoon is not talking about today's.
     if (part && PARTS[part][1] > now && (at < PARTS[part][0] || at > PARTS[part][1])) cost += 10;
@@ -37,13 +38,14 @@ export function settle(items: readonly Timed[], now: number): Settled[] {
     if ((time.end ? (endAfter(at, time.end) ?? at) : at + (time.role === "at" ? minutes : 0)) <= now) cost += 1.25;
     return cost;
   };
-  const after = (before: number, at: number) => (at < before ? 2 : 0);
+  // "Before 11" says how long there is time for it. It can stand anywhere in the list. A new sentence may go back in time.
+  const after = (before: number, i: number, at: number) => (at >= before ? 0 : items[i]!.time.role === "by" ? 0.5 : items[i]!.opens ? 1 : 2);
 
   // The cheapest row of times, found one thing at a time.
   let rows = [{ cost: 0, picks: [] as number[] }];
   for (const [i, options] of choices.entries()) {
     rows = options.map((at) => {
-      const ways = rows.map((row) => ({ cost: row.cost + alone(i, at) + (i ? after(row.picks[i - 1]!, at) : 0), picks: [...row.picks, at] }));
+      const ways = rows.map((row) => ({ cost: row.cost + alone(i, at) + (i ? after(row.picks[i - 1]!, i, at) : 0), picks: [...row.picks, at] }));
       return ways.reduce((a, b) => (b.cost < a.cost ? b : a));
     });
   }
@@ -54,7 +56,7 @@ export function settle(items: readonly Timed[], now: number): Settled[] {
 
   return items.map(({ time }, i) => {
     const at = picks[i]!;
-    const cost = (m: number) => alone(i, m) + (i ? after(picks[i - 1]!, m) : 0) + (i + 1 < picks.length ? after(m, picks[i + 1]!) : 0);
+    const cost = (m: number) => alone(i, m) + (i ? after(picks[i - 1]!, i, m) : 0) + (i + 1 < picks.length ? after(m, i + 1, picks[i + 1]!) : 0);
     const other = choices[i]!.find((m) => m !== at && cost(m) - cost(at) < 1 && !isTaken(i, m)) ?? null;
     return { start: at, end: time.end && endAfter(at, time.end), other };
   });

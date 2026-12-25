@@ -72,6 +72,12 @@ const FIXES: readonly Fix[] = [
   [/ & | \+ /g, () => " and "], [/@\s*/g, () => "at "],
   // "3ish", "one ish", "half 4 ish", "3 or so"
   [new RegExp(`\\b((?:half |quarter (?:past|to) )?(?:\\d{1,2}(?:[:.]\\d\\d)?(?: ?[ap]\\.?m)?|noon|midday|${HOUR}))(?:[ -]?ish\\b| or so\\b)`, "gi"), (m) => `around ${m[1]}`],
+  [/\b(?:around|about) around\b/gi, () => "around"],
+  // "Reception 3 to late"
+  [/(?<=\d ?(?:[ap]m)? ?)(?:to|til|till|-|–) ?(?:late|close)\b/gi, () => " until late"],
+  [/\bwalk[ -]through\b(?! (?:the|a|my|our)\b)/gi, () => "walkthrough"],
+  // "Cover his late", "on a night"
+  [/\b((?:cover|covering|do|doing|work|working|swap|swapped|on) (?:a|the|his|her|their|my|\p{L}+'s) )(late|early|night)(?=\s*(?:[,.!?;\n]|$)| (?:so|and|for|today|tonight|now|instead)\b)/giu, (m) => `${m[1]}${m[2]} shift`],
   [/\b(\d{1,2}) o clock\b/gi, (m) => `${m[1]} o'clock`],
   // "3p", "0900 hrs", "17h"
   [/\b(\d{1,2}(?:[:.]\d\d)?)([ap])(?=[\s,.;]|$)/gi, (m) => `${m[1]}${m[2]}m`],

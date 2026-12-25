@@ -12,6 +12,7 @@ const wordsOf = (...lists: string[]) => lists.flatMap((list) => list.split(", ")
 const LEADS = wordsOf(
   "so, and, but, then, also, plus, actually, just, maybe, next, later, finally, afterwards, after that, straight after that, right after that, in between, before that, before this, before then, somewhere in there, in there somewhere, somewhere, at some point, some time, again, quickly, hopefully, sometime, really, still, ok, okay, well, right, please",
   "today, tomorrow, tonight, this morning, this afternoon, this evening, in the morning, in the afternoon, in the evening, during the morning, during the afternoon, during the evening, in the, first up, first i, first of all, nothing until, nothing till, nothing before",
+  "i said i'd, i said i would, i said i'll, i told him i'd, i told her i'd, i told them i'd, i promised to, i agreed to, i offered to",
   "i'm, i am, i was, i've, i'll, i'd, i, we're, we are, we've, we'll, we, he, she, they, there's, there is, there are, it's, it is, that's, let's",
   "got, gotta, have, had, has, need, needs, want, wants, going, gonna, wanna, will, should, must, to, be, been, get to, get ready for, go, do, doing, is, are, was, were, supposed to, meant to, due to, due, have to, planning to, planning, hoping to, trying to, try to, remember to, don't forget to, don't forget, booked in for, booked in at, booked in, booked, off to, heading to, head to, start, starting",
   "me, a, an, the, at, in, on, of, some, my, our, see, see the, another, coming, with, for",
@@ -33,7 +34,7 @@ const SAID_AS: readonly (readonly [RegExp, string])[] = [
   [/^((?:my |our )?[\p{L}'-]+)(?:'s| is)? (?:calling|ringing|phoning)(?: me)?$/iu, "call with $1"],
   [/^(?:be |get )?(?:back )?(?:at )?home for (?:a |an |the |my )?(\p{L}.*)$/iu, "$1 at home"],
   [/^(?:be |get )?(?:back )?(?:at )?home to (?=\p{L})/iu, ""],
-  [/^back (?:to|at|in) (?=(?:the )?(?:work|school|office|desk))/i, ""],
+  [/^back (?:to|at|in|on) (?=(?:the |my )?(?:work|shift|duty|school|office|desk))/i, ""],
   // "Get nails done"
   [/^(?:get )?(?:my )?(hair|nails|lashes|brows) (?:done|cut|coloured|colored)$/i, "$1"],
   [/^(?:(?:be )?at )?(?:my |the )?desk$/i, "desk work"],
@@ -135,7 +136,7 @@ function named(said: string, people: People): Named | null {
   const coming = COMING.exec(rest.replace(TRAILING, ""));
   const guest = coming && !kindOf(coming.groups!.who!) ? people.find(coming.groups!.who!) : null;
   const has = HAS.exec(rest), whose = has && !kindOf(has.groups!.who!) ? people.find(has.groups!.who!) : null;
-  if (whose && whose.role !== "you") rest = `${upper(whose.name)}'s ${has!.groups!.what}`;
+  if (whose && whose.role !== "you") rest = `${ownerOf(whose.name)} ${has!.groups!.what}`;
   const does = SOMEBODY_DOES.exec(rest), who = does && people.find(does.groups!.who!);
   if (guest && guest.role !== "you" && guest.role !== "desk") rest = coming!.groups!.what ? `${coming!.groups!.what} with ${guest.name} at home` : `${guest.name}'s visit`;
   else if (does && who && who.role !== "child") {
@@ -156,12 +157,15 @@ function named(said: string, people: People): Named | null {
   rest = rest.replace(IS_DOING, (verb) => `${DOING[verb.trim().toLowerCase()]!} `);
   if (!isAction(rest)) rest = rest.replace(BARE_VERB, (verb) => AS_NOUN[verb.toLowerCase()]!).replace(TRAIN_WITH, "training ");
   const own = OWN_THING.exec(rest);
-  if (own && !kindOf(own.groups!.who!) && people.find(own.groups!.who!)) rest = rest.replace(own.groups!.who!, `${upper(own.groups!.who!)}'s`);
+  if (own && !kindOf(own.groups!.who!) && people.find(own.groups!.who!)) rest = rest.replace(own.groups!.who!, ownerOf(own.groups!.who!));
   rest = withNames(rest.replace(RELATION, "").replace(/\bmy\b/gi, "your").replace(/\bmyself\b/gi, "yourself"), people);
   rest = withOwner(rest);
   for (const [pattern, as] of WRITTEN) rest = rest.replace(pattern, as);
   return isTitle(rest) ? { title: upper(short(rest)), doer } : null;
 }
+
+/** "Noah's judo", "the kids' swimming" */
+const ownerOf = (who: string) => `${upper(who)}${/^(?:the )?(?:kids|twins|boys|girls|grandkids|parents)$/i.test(who) ? "'" : "'s"}`;
 
 /** "Kids from school" becomes "pick up kids from school", and "Sam" stays Sam. */
 const after = (verb: string, rest: string) => `${verb} ${isNoName(rest.split(/\s/)[0]!) ? rest.charAt(0).toLowerCase() + rest.slice(1) : rest}`;

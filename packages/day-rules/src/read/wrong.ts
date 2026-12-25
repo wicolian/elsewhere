@@ -8,7 +8,7 @@ import { agree, clock, nameThing, toYou, upper } from "../words.ts";
 import { settle } from "./halves.ts";
 import type { People } from "./people.ts";
 import {
-  ANOTHER_DAY, CALLED_IN, CANT, FETCH_NOW, HELD, HURT, ILL, IN_REPAIR, IS_OVER, isStranded, LATE, MISSED, MOVED, NO_SERVICE, NOT_FREE, NOT_READY, NOT_STARTED, NOT_THERE, OFF_SCHOOL, ON_THE_WAY, OVER, OVERSLEPT, RIDE, RIDE_TROUBLE, SCHOOL, SOONER_LATER, STAY_ON, STOPPED, WEATHER,
+  ANOTHER_DAY, CALLED_IN, CANT, FETCH_NOW, HELD, HURT, ILL, IN_REPAIR, IS_OVER, isStranded, LATE, MISSED, MOVED, NO_SERVICE, NOT_FREE, NOT_READY, NOT_STARTED, NOT_THERE, OFF_SCHOOL, ON_THE_WAY, OVER, OVERSLEPT, RIDE, RIDE_TROUBLE, SCHOOL, SOONER_LATER, STAY_ON, THERE_AT, WAITING_FOR, STOPPED, WEATHER,
 } from "./sounds.ts";
 import { lengthsIn, timesIn } from "./times.ts";
 import type { Clock, Time } from "./times.ts";
@@ -61,6 +61,10 @@ const TEACHES: readonly (readonly [RegExp, RegExp])[] = [
   [/\binstructor\b/, /\b(?:lesson|class)\b/i], [/\binstructor\b/, /\bdriving\b/i], [/\bteacher\b/, /\b(?:lesson|class|parents)\b/i], [/\b(?:trainer|coach)\b/, /\b(?:training|gym|practice|session|match)\b/i],
   [/\b(?:prof|professor|lecturer|tutor)\b/, /\b(?:lecture|class|seminar|tutorial|tutoring|lab)\b/i],
 ];
+/** The hairdresser does your hair, and the photographer takes the photos: the same word goes on differently. */
+const IS_JOB = /^[a-z]{3,}(?:er|or|ist|ian|man|nurse|chef|teacher|coach|guy|lady)$/i, SAME_START = 4;
+/** "My fever is back" and "back has gone" are about you. Whoever else is ill is not. */
+const IS_YOURS = /^(?:fever|temperature|flu|cold|cough|covid|migraine|headache|head|back|knee|ankle|foot|leg|arm|wrist|hand|finger|toe|shoulder|hip|neck|ribs?|hamstring|throat|voice|stomach|tummy|belly|tooth|eye|ear|chest|body|it|this|that|today|everything|asthma|hangover|period|allergy|allergies)$/;
 const SITTER = /\b(?:babysitter|sitter|nanny|childminder|au pair)\b/;
 /** What goes for everybody, or for nobody. */
 const SERVICES: readonly { said: RegExp; title: RegExp; place: Thing["place"] | null }[] = [
@@ -109,6 +113,8 @@ class Reader {
     if (NOT_STARTED.test(low) && this.#notStarted()) return true;
     if (CALLED_IN.test(low) && hasTime && this.#calledIn()) return true;
     if (STAY_ON.test(low) && this.#stayOn()) return true;
+    if (THERE_AT.test(low)) return this.#there();
+    if (WAITING_FOR.test(low) && this.#waitsFor()) return true;
     if (/\bdriver\b/.test(low) && RIDE_TROUBLE.test(low)) return this.#slower();
     if (HURT.test(low)) return this.#hurt();
     if (ILL.test(low) || (OFF_SCHOOL.test(low) && this.#child())) return this.#ill();
@@ -163,6 +169,20 @@ class Reader {
     return true;
   }
 
+  /** The train is cancelled, and the next one gets you there at ten. Until then you are nowhere. */
+  #there(): true {
+    this.#allOff();
+    return this.#block(this.#people.you, this.#now, this.#settled(this.#times.at(-1)!, this.#now, undefined, 5), null);
+  }
+
+  /** Nobody leaves before the plumber has been, and he comes when he comes. */
+  #waitsFor(): boolean {
+    const thing = this.#thing(null);
+    if (!thing) return false;
+    if (this.#times.length) this.#move();
+    return this.#block(this.#people.you, this.#now, this.#shock.move.find((m) => m.thing === thing.key)?.end ?? thing.end, HOME);
+  }
+
   /** Your shift starts when your boss says so. It ends when it did. */
   #calledIn(): boolean {
     const job = this.#jobs()[0], to = this.#times.at(-1)!;
@@ -177,7 +197,9 @@ class Reader {
     // A working day with lunch in it is in two parts, and it is the last one that gets longer.
     const job = first && (jobs.filter((t) => t.title === first.title).at(-1) ?? first), until = this.#times.at(-1), more = this.#length();
     if (!job || (!until && !more)) return false;
-    const end = until ? this.#settled(until, job.end) : job.end + more!;
+    const said = until ? this.#settled(until, job.end) : job.end + more!;
+    // "Working till 10", in a shift that ends at two, is ten in the evening.
+    const end = said <= job.end && until && !until.start.sure && said + NOON <= MIDNIGHT ? said + NOON : said;
     if (end <= job.end) return false;
     this.#shock.move.push({ thing: job.key, start: job.start, end });
     return true;
@@ -192,6 +214,7 @@ class Reader {
     const taught = this.#taught();
     if (taught) return this.#stuck(taught);
     if (SITTER.test(this.#low)) return this.#noSitter();
+    if (this.#subject && !IS_YOURS.test(this.#subject) && !this.#named()) return false;
     const who = this.#patient();
     if (who.role !== "child") return this.#block(who, this.#now, MIDNIGHT, HOME);
     const pickup = this.#pickup(who), name = this.#nameIn(who);
@@ -317,7 +340,9 @@ class Reader {
   #away(): boolean {
     const taught = this.#taught(), who = this.#named();
     if (taught) return this.#stuck(taught);
-    const thing = this.#thing(null, { onlyByName: true });
+    const isThen = ({ start }: Thing) => this.#times.some((time) => time.start.minute % NOON === start % NOON);
+    // "Omar can't do 1" is about what you have with Omar at one.
+    const thing = this.#thing(null, { onlyByName: true }) ?? this.#day.things.find((t) => t.state === "on" && isAhead(this.#day, t) && who !== null && who.role !== "you" && inThing(t, who.key) && isThen(t)) ?? null;
     if (!who || who.role === "desk") return thing !== null && this.#stuck(thing);
     if (who.role === "you") return thing ? this.#stuck(thing) : false;
     if (thing) return this.#block(who, thing.start, thing.end, null);
@@ -410,6 +435,8 @@ class Reader {
     return all.sort((a, b) => far(a) - far(b))[0] ?? this.#settled(time, thing.start, thing);
   }
 
+  /** The word the sentence is about: "the hairdresser is ill". */
+  get #subject(): string { return (NAME_FIRST.exec(this.#said)?.groups!.who ?? "").toLowerCase().replace(/^(?:my|our) /, ""); }
   #somebody = (): Person => this.#named() ?? this.#people.you;
   #says = (p: Person) => new RegExp(`(?<![a-z])${literal(p.name.toLowerCase().replace(/^(?:the|your) /, ""))}(?:'?s)?(?![a-z])`, "u").test(this.#low);
   /** Whoever the sentence starts with, or is about. */
@@ -428,8 +455,9 @@ class Reader {
   /** What the instructor or the teacher who is not coming would have taught. */
   #taught(): Thing | null {
     const taught = TEACHES.filter(([who]) => who.test(this.#low)).map(([, what]) => what);
+    const ahead = this.#day.things.filter((t) => t.state === "on" && isAhead(this.#day, t)), who = this.#subject;
+    if (!taught.length && IS_JOB.test(who)) return ahead.find((t) => t.title.toLowerCase().split(/\s+/).some((word) => word.length >= SAME_START && word.slice(0, SAME_START) === who.slice(0, SAME_START))) ?? null;
     if (!taught.length) return null;
-    const ahead = this.#day.things.filter((t) => t.state === "on" && isAhead(this.#day, t));
     return this.#thing(null, { onlyByName: true }) ?? taught.flatMap((what) => ahead.filter((t) => what.test(t.title)))[0] ?? null;
   }
   #pickup = (child: Person) => this.#day.things.find((t) => t.state === "on" && isAhead(this.#day, t) && t.place === "school" && t.with.includes(child.key) && !/\b(?:drop|take|bring)\b/i.test(t.title));

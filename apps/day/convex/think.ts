@@ -7,25 +7,27 @@ import { createTool } from "@mastra/core/tools";
 import { getServiceToken } from "convex/server";
 import type { FunctionReturnType } from "convex/server";
 import { v } from "convex/values";
-import { LEVERS } from "day-rules";
+import { LEVERS, promise, TEMPERS, tidied, ways } from "day-rules";
+import type { Day, Temper } from "day-rules";
 import { internal } from "./_generated/api";
 import { internalAction } from "./_generated/server";
 import type { ActionCtx } from "./_generated/server";
-import { instructions } from "./brief";
+import { instructions, tellDay, tellMissed, tellWays } from "./brief";
 import type { Pull } from "./crew";
-import { PRICE_PER_TOKEN, ROUNDS, SPEND_PER_RUN, THINK_MS, TOKENS_PER_REPLY } from "./limits";
+import { DOLLAR, PRICE_PER_TOKEN, ROUNDS, SPEND_PER_RUN, THINK_MS, TOKENS_PER_REPLY } from "./limits";
 import { report, watched } from "./report";
 
 const GATEWAY = "https://ai-gateway.convex.dev/v1";
-type Job = FunctionReturnType<typeof internal.crew.briefs>[number];
+type Brief = NonNullable<FunctionReturnType<typeof internal.crew.briefs>>;
+type Job = Brief["jobs"][number];
 
 export const work = internalAction({
   args: { ask: v.id("asks") },
   handler: (ctx, args) =>
     watched("think.work", async () => {
-      const jobs = await ctx.runQuery(internal.crew.briefs, args);
+      const brief = await ctx.runQuery(internal.crew.briefs, args);
       const model = await theModel();
-      await Promise.all(jobs.map((job) => think(ctx, job, model)));
+      if (brief) await Promise.all(brief.jobs.map((job) => think(ctx, brief.day, job, model)));
     }),
 });
 
@@ -53,66 +55,111 @@ export async function theModel(): Promise<Model | null> {
   }
 }
 
-/** Nobody keeps what people write about their day. */
-export const privately = ({ providerId }: Model) =>
+/**
+ * Nobody keeps what people write about their day. And no thinking out loud first: with the list of what can be done, a small
+ * model is as good without it, and four times as quick.
+ */
+export const howWeAsk = ({ providerId }: Model) =>
   providerId === "gateway"
-    ? { providerOptions: { gateway: { provider: { zdr: true, data_collection: "deny" } } } }
+    ? {
+        providerOptions: {
+          gateway: { provider: { zdr: true, data_collection: "deny" }, reasoning: { enabled: false } },
+        },
+      }
     : {};
 
-/** One agent. Whatever goes wrong here goes wrong for this agent only, and the rules finish its day. */
-async function think(ctx: ActionCtx, { agent, lease, brief, day }: Job, model: Model | null) {
-  const me = { agent, lease };
+type Usage = { inputTokens?: number; outputTokens?: number; raw?: unknown } | undefined;
+/** In millionths of a dollar. The gateway knows it to the cent. */
+export function costOf(usage: Usage): number {
+  const told = (usage?.raw as { raw?: { cost?: unknown } } | undefined)?.raw?.cost;
+  return typeof told === "number"
+    ? told * DOLLAR
+    : (usage?.inputTokens ?? 0) * PRICE_PER_TOKEN.input + (usage?.outputTokens ?? 0) * PRICE_PER_TOKEN.output;
+}
+
+/**
+ * One agent. The model picks, and code does the rest: it lists what can be done, says after every turn what is still broken,
+ * sends a plan back that does not do what its name says, and takes out what was not needed. Whatever goes wrong here goes
+ * wrong for this agent only, and the rules finish its day.
+ */
+async function think(ctx: ActionCtx, day: Day, job: Job, model: Model | null) {
+  const { agent, lease } = job;
   let spent = 0,
-    solved = false,
     problem: unknown = null;
-  const pull = together(async (pulls: Pull[]) => {
-    const { says, works } = await ctx.runMutation(internal.crew.tryLevers, { ...me, pulls });
-    solved = works;
-    return says;
-  });
   try {
     if (!model) throw new Error("There is no model to ask");
-    const tools = Object.fromEntries(
-      LEVERS.map((lever) => [
-        lever.name,
-        createTool({
-          id: lever.name,
-          description: lever.says,
-          inputSchema: lever.args,
-          execute: (args) => pull({ name: lever.name, args: { ...(args as object) } }),
-        }),
-      ]),
-    );
-    const mind = new Agent({
-      id: `day-${agent}`,
-      name: "Planner",
-      instructions: instructions(brief, ROUNDS),
-      model,
-      tools,
-      maxRetries: 2,
-    });
-    // Its own log quotes what a provider complains about, and that may quote the day.
-    mind.__setLogger(noopLogger);
-    const { totalUsage } = await mind.generate(day, {
-      maxSteps: ROUNDS,
-      stopWhen: () => solved,
-      toolCallConcurrency: LEVERS.length,
-      modelSettings: { maxOutputTokens: TOKENS_PER_REPLY },
-      abortSignal: AbortSignal.timeout(THINK_MS),
-      ...privately(model),
-    });
-    spent =
-      ((await totalUsage)?.inputTokens ?? 0) * PRICE_PER_TOKEN.input +
-      ((await totalUsage)?.outputTokens ?? 0) * PRICE_PER_TOKEN.output;
+    spent = SPEND_PER_RUN;
+    spent = await plan(ctx, day, job, model);
   } catch (error) {
     // The kind of error and nothing else: the message may quote the day.
     console.warn(`An agent goes on by the rules: ${error instanceof Error ? error.name : "unknown error"}`);
-    spent = SPEND_PER_RUN;
     problem = error;
   }
-  await ctx.runMutation(internal.crew.thought, { ...me, spent: Math.min(spent, SPEND_PER_RUN) });
+  await ctx.runMutation(internal.crew.thought, { agent, lease, spent: Math.min(spent, SPEND_PER_RUN) });
   // Having no model at all is a choice, or was told already.
   if (problem && model) await report("think.work", problem);
+}
+
+/** Lets the model work on its copy until the day works or its turns are over. Returns what that cost. */
+async function plan(ctx: ActionCtx, before: Day, { agent, lease, temper: key, others }: Job, model: Model) {
+  const temper = TEMPERS.find((one) => one.key === key)!;
+  const pullIn = (pulls: Pull[], isAfresh = false) =>
+    ctx.runMutation(internal.crew.tryLevers, { agent, lease, pulls, isAfresh });
+  const at = { now: before, works: null as Day | null, isDone: false, turns: 0 };
+  const pull = together(async (pulls: Pull[]) => {
+    const { says, day, works } = await pullIn(pulls);
+    at.turns++;
+    if (!day) {
+      at.isDone = true;
+      return says;
+    }
+    at.now = day;
+    // Once is enough. Whoever is here a second time was sent back already, to be different.
+    const missed = works && !at.works && !others && at.turns < ROUNDS ? missing(temper, before, day) : null;
+    if (works) at.works = day;
+    at.isDone = works && !missed;
+    if (at.isDone) return says;
+    const more = [...(missed ? [tellMissed(temper, missed)] : []), tellWays(ways(before, day, temper))];
+    return says.map((one, i) => (i === says.length - 1 ? [one, ...more].join("\n") : one));
+  });
+  const mind = new Agent({
+    id: `day-${agent}`,
+    name: "Planner",
+    instructions: instructions(temper, ROUNDS),
+    model,
+    tools: Object.fromEntries(
+      LEVERS.map(({ name, says, args }) => [
+        name,
+        createTool({
+          id: name,
+          description: says,
+          inputSchema: args,
+          execute: (given) => pull({ name, args: { ...(given as object) } }),
+        }),
+      ]),
+    ),
+    maxRetries: 2,
+  });
+  // Its own log quotes what a provider complains about, and that may quote the day.
+  mind.__setLogger(noopLogger);
+  const told = [tellDay(before), tellWays(ways(before, before, temper)), ...(others ? [others] : [])];
+  const { totalUsage } = await mind.generate(told.join("\n\n"), {
+    maxSteps: ROUNDS,
+    stopWhen: () => at.isDone,
+    toolCallConcurrency: LEVERS.length,
+    modelSettings: { maxOutputTokens: TOKENS_PER_REPLY },
+    abortSignal: AbortSignal.timeout(THINK_MS),
+    ...howWeAsk(model),
+  });
+  const least = at.works && tidied(before, at.works, temper, at.now);
+  if (least?.length) await pullIn(least as Pull[], true);
+  return costOf(await totalUsage);
+}
+
+/** What the name of a plan says and the plan does not do, unless nobody could. */
+function missing(temper: Temper, before: Day, day: Day): string | null {
+  const missed = promise(temper.key, before, day);
+  return missed?.includes("whatever you do") ? null : missed;
 }
 
 /** Calls of one turn arrive one by one, a moment apart. */

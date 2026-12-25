@@ -10,10 +10,10 @@ import { FIRM, PLACE_KINDS } from "day-rules";
 import { z } from "zod";
 import { internal } from "../_generated/api";
 import { internalAction } from "../_generated/server";
-import { PRICE_PER_TOKEN, READ_MS, SPEND_PER_READING, TOKENS_PER_READING } from "../limits";
+import { READ_MS, SPEND_PER_READING, TOKENS_PER_READING } from "../limits";
 import type { Found } from "./check";
 import { report, watched } from "../report";
-import { privately, theModel } from "../think";
+import { costOf, howWeAsk, theModel } from "../think";
 
 export const words = internalAction({
   args: { reading: v.id("readings") },
@@ -22,9 +22,9 @@ export const words = internalAction({
       const job = await ctx.runQuery(internal.words.read.brief, { reading });
       if (!job) return;
       let more: Found | null = null,
-        spent = SPEND_PER_READING;
-      let problem: unknown = null;
+        problem: unknown = null;
       const model = await theModel();
+      let spent = model ? SPEND_PER_READING : 0;
       try {
         if (!model) throw new Error("There is no model to ask");
         const note = createTool({
@@ -51,12 +51,9 @@ export const words = internalAction({
           toolChoice: "required",
           modelSettings: { maxOutputTokens: TOKENS_PER_READING },
           abortSignal: AbortSignal.timeout(READ_MS - 1_000),
-          ...privately(model),
+          ...howWeAsk(model),
         });
-        const used = await totalUsage;
-        spent =
-          (used?.inputTokens ?? 0) * PRICE_PER_TOKEN.input +
-          (used?.outputTokens ?? 0) * PRICE_PER_TOKEN.output;
+        spent = costOf(await totalUsage);
       } catch (error) {
         // The kind of error and nothing else: the message may quote what they said.
         console.warn(`The rules read this one: ${error instanceof Error ? error.name : "unknown error"}`);

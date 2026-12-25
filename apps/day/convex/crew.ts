@@ -9,7 +9,7 @@ import { newToken } from "./access";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, internalQuery as rawQuery } from "./_generated/server";
-import { tellDay, tellOthers, tellPulled } from "./brief";
+import { tellOthers, tellPulled } from "./brief";
 import { bestFirst, partTwins } from "./compare";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { agentsOf, contactsIn, isOpen, saidNoToday, temperOf, toPlan } from "./desk";
@@ -56,14 +56,14 @@ export async function pullFor(
   ctx: MutationCtx,
   agent: Doc<"agents">,
   pulls: Pull[],
-  strict: boolean,
-  not: No[] = [],
+  { strict = false, isAfresh = false, not = [] as No[] } = {},
 ): Promise<Pulled> {
   const { told, outcome }: Omit<Pulled, "doing"> = await ctx.runMutation(internal.levers.byCrew, {
     world: agent.world,
     day: agent.day,
     pulls,
     strict,
+    isAfresh,
     not,
   });
   return {
@@ -89,8 +89,10 @@ export const step = internalMutation({
       plans++;
     }
     // Nothing they know helps here. What is still broken is worth telling all the same.
-    if (!todo.length) return void (await finish(ctx, { ...agent, ...(await pullFor(ctx, agent, [], true)) }));
-    const { told, outcome, doing } = await pullFor(ctx, agent, todo.slice(0, LEVERS_PER_STEP), true);
+    if (!todo.length) return void (await finish(ctx, { ...agent, ...(await pullFor(ctx, agent, [])) }));
+    const { told, outcome, doing } = await pullFor(ctx, agent, todo.slice(0, LEVERS_PER_STEP), {
+      strict: true,
+    });
     const refused = told.some(({ done }) => !done);
     const rest = todo.slice(LEVERS_PER_STEP);
     const now = { ...agent, outcome, doing };
@@ -111,29 +113,38 @@ export const briefs = rawQuery({
     const all = await agentsOf(ctx, ask);
     const agents = all.filter(({ state, mode }) => state === "working" && mode === "ai");
     const row = agents[0] && (await ctx.db.get("days", agents[0].day));
-    if (!row) return [];
-    const day = tellDay(await load(ctx, row));
+    if (!row) return null;
+    const day = await load(ctx, row);
     const others = all
       .filter(({ state }) => state === "done")
       .map(({ outcome }) => outcome!.changes.map(({ says }) => says));
-    return agents.map((agent) => ({
+    const jobs = agents.map((agent) => ({
       agent: agent._id,
       lease: agent.lease,
-      brief: temperOf(agent).brief,
-      day: agent.again ? `${day}\n\n${tellOthers(others)}` : day,
+      temper: temperOf(agent).key,
+      others: agent.again ? tellOthers(others) : null,
     }));
+    return { day, jobs };
   },
 });
 
+/** What came of it, and the day in the copy now. No day: nobody waits any more. */
+type Tries = { says: string[]; works: boolean; day: Day | null };
 /** A model wants to pull levers. It only says which and how. Where that happens is on the agent's row. */
 export const tryLevers = internalMutation({
-  args: { ...lease, pulls: v.array(pulled) },
-  returns: v.object({ says: v.array(v.string()), works: v.boolean() }),
-  handler: async (ctx, { pulls, ...given }) => {
+  args: { ...lease, pulls: v.array(pulled), isAfresh: v.optional(v.boolean()) },
+  handler: async (ctx, { pulls, isAfresh, ...given }): Promise<Tries> => {
     const agent = await atWork(ctx, given);
     if (!agent)
-      return { says: pulls.map(() => "Nobody is waiting for this plan any more. Stop."), works: true };
-    const { told, outcome, doing } = await pullFor(ctx, agent, pulls, false, await noes(ctx, agent.day));
+      return {
+        says: pulls.map(() => "Nobody is waiting for this plan any more. Stop."),
+        works: true,
+        day: null,
+      };
+    const { told, outcome, doing } = await pullFor(ctx, agent, pulls, {
+      not: await noes(ctx, agent.day),
+      isAfresh,
+    });
     await ctx.db.patch("agents", agent._id, { outcome, doing });
     const left = outcome && outcome.problems;
     return {
@@ -142,6 +153,7 @@ export const tryLevers = internalMutation({
         left,
       ),
       works: left?.length === 0,
+      day: await ctx.runQuery(internal.crew.dayIn, { world: agent.world, day: agent.day }),
     };
   },
 });
@@ -235,7 +247,7 @@ export const catchUp = internalMutation({
     await worlds.refresh(ctx, agent.world);
     // Still at it: a plan the rules made for the day before is no good any more, and a model hears it from the next lever.
     if (agent.state === "working") return void (await ctx.db.patch("agents", agent._id, { todo: null }));
-    const { outcome } = await pullFor(ctx, agent, [], true);
+    const { outcome } = await pullFor(ctx, agent, []);
     if (!outcome?.problems.length) return void (await ctx.db.patch("agents", agent._id, { outcome }));
     await handToRules(ctx, {
       ...agent,

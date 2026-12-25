@@ -58,8 +58,7 @@ else {
   if (!temper || !trouble) throw new Error("There is no such planner, sample or trouble.");
   const run = runOf(trouble, temper.key);
 
-  if (what === "read")
-    console.log(`${instructions(temper.brief, TURNS)}\n\n---\n\n${tellFirst(trouble, run)}`);
+  if (what === "read") console.log(`${instructions(temper, TURNS)}\n\n---\n\n${tellFirst(trouble, run)}`);
   else if (run.works) console.log("This day works already. Go on to the next.");
   else if (run.turns >= TURNS) console.log("No turns left. Go on to the next.");
   else {

@@ -1,0 +1,70 @@
+import { measure } from "../measure.ts";
+import type { Measure } from "../measure.ts";
+import { cameFrom } from "../parts.ts";
+import { isAhead, troubles } from "../problems.ts";
+import { BROKEN } from "../tempers.ts";
+import type { Temper } from "../tempers.ts";
+import type { Day } from "../types.ts";
+import { trimmer } from "./needed.ts";
+import { options, put } from "./options.ts";
+import { replay } from "./pulls.ts";
+import type { Pull } from "./pulls.ts";
+
+/** One thing you can do about one thing on the day, as levers that work. `fixes` is how many problems fewer there are after it. */
+export type Way = { pulls: Pull[]; fixes: number };
+export type Ways = { thing: string; ways: Way[] };
+
+/** More than this for one thing, and nobody reads to the end. */
+const MOST = 9;
+
+type Tried = Way & { measure: Measure };
+/** Eight planners ask about one day at the same moment, and only their taste differs. A day never changes, so keep what was tried. */
+const tried = new WeakMap<Day, { before: Day; all: { thing: string; ways: Tried[] }[] }>();
+
+/**
+ * What can be done about a day right now, thing by thing. The levers on this list have all been pulled once, so a model that
+ * picks from it never asks for something that cannot be. What fixes most comes first, and then what suits the temper.
+ * `before` is the day as it was when it broke.
+ */
+export function ways(before: Day, day: Day, temper: Temper): Ways[] {
+  let known = tried.get(day);
+  if (known?.before !== before) tried.set(day, (known = { before, all: tryAll(before, day) }));
+  // Every way leaves something broken. Which problem goes is on the list already, so only the rest of it counts here.
+  const cost = ({ measure: m }: Tried) => temper.weigh(m) - m.problems * BROKEN;
+  return known.all.map(({ thing, ways }) => ({
+    thing,
+    ways: [...ways]
+      .sort((a, b) => b.fixes - a.fixes || cost(a) - cost(b))
+      .slice(0, MOST)
+      .map(({ pulls, fixes }) => ({ pulls, fixes })),
+  }));
+}
+
+function tryAll(before: Day, day: Day) {
+  const now = troubles(day, before).length;
+  return day.things
+    .filter((thing) => thing.state === "on" && isAhead(day, thing))
+    .map((thing) => {
+      const found = new Map<string, Tried>();
+      for (const rows of options(day, thing, cameFrom(before, thing) ?? thing)) {
+        const plan = replay(day, put(day, thing, rows));
+        if (!plan?.pulls.length) continue;
+        const left = troubles(plan.day, before);
+        const way = { pulls: plan.pulls, fixes: now - left.length, measure: measure(before, plan.day, left) };
+        found.set(JSON.stringify(plan.pulls), way);
+      }
+      return { thing: thing.key, ways: [...found.values()] };
+    })
+    .filter(({ ways }) => ways.length > 0);
+}
+
+/**
+ * A finished day without what it turned out not to need, as levers. A model solves one problem after the other, and what
+ * helped with the first is often no use any more after the last. Null when `now`, what became of it since, is that already.
+ */
+export function tidied(before: Day, day: Day, temper: Temper, now = day): Pull[] | null {
+  const whole = replay(before, day);
+  if (!whole) return null;
+  const least = trimmer(before)(whole, temper);
+  return JSON.stringify(least.day.things) === JSON.stringify(now.things) ? null : least.pulls;
+}

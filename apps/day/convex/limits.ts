@@ -9,7 +9,7 @@ export const AGENTS = 8;
 /** A model that has not read your words by now is not waited for. The rules read them. */
 export const READ_MS = 12_000;
 /** The most one reading may cost. Set aside before, and what is left comes back after. */
-export const SPEND_PER_READING = 0.05 * 1_000_000;
+export const SPEND_PER_READING = 0.01 * 1_000_000;
 /** A day without an account is deleted this long after the last visit. */
 export const DAY_LIFE_MS = 48 * HOUR;
 /** Plans nobody keeps are thrown away after this. Open worlds make every real change cost more. */
@@ -36,15 +36,15 @@ export const BURST_MS = 1_500;
 
 /** One agent, one ask. */
 export const ROUNDS = 4,
-  TOKENS_PER_REPLY = 900;
+  TOKENS_PER_REPLY = 2_000;
 /** A whole day written down at once. */
 export const TOKENS_PER_READING = 2_000;
-/** Money is counted in millionths of a dollar. The prices are deliberately high, so an unknown model errs on the safe side. */
+/** Money is counted in millionths of a dollar. The gateway says what a call cost. These prices are for a model that does not, and deliberately high. */
 export const DOLLAR = 1_000_000;
 export const PRICE_PER_TOKEN = { input: 3, output: 15 };
 /** The most one agent may spend. The ask sets this aside for all eight at once, and they give back what is left. */
-export const SPEND_PER_RUN = 0.15 * DOLLAR;
-export const SPEND_PER_DAY = 20 * DOLLAR;
+export const SPEND_PER_RUN = 0.01 * DOLLAR;
+export const SPEND_PER_DAY = DOLLAR;
 
 /** What all visitors share in a day. */
 const FOR_ALL = { day: 1_500, ask: 1_500, read: 2_000, voice: 300, pair: 150 };

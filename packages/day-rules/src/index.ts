@@ -19,5 +19,7 @@ export type { Temper, TemperKey } from "./tempers.ts";
 export { promise } from "./promise.ts";
 export { plan } from "./plan/plan.ts";
 export type { Plan, Pull } from "./plan/pulls.ts";
+export { tidied, ways } from "./plan/ways.ts";
+export type { Way, Ways } from "./plan/ways.ts";
 export { read } from "./read/read.ts";
 export type { Guessed, Reading } from "./read/read.ts";

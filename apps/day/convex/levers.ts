@@ -49,24 +49,25 @@ const inShort = (all: Measure) =>
 /**
  * For an agent, in its copy. `crew.ts` has checked its lease. Pulls one lever after another. One that the rules refuse
  * changes nothing. A plan of the rules stops there (`strict`), and a model hears why and goes on. With no lever at all it
- * only says what the copy comes to now.
+ * only says what the copy comes to now. `isAfresh` starts from the day as it broke, and nothing of what was in the copy stays.
  */
 export const byCrew = internalMutation({
   args: {
     day: v.id("days"),
     pulls: v.array(pulled),
     strict: v.boolean(),
+    isAfresh: v.boolean(),
     not: v.array(v.object({ who: v.string(), titles: v.union(v.array(v.string()), v.null()) })),
   },
   returns: v.object({
     told: v.array(v.object({ says: v.string(), done: v.boolean() })),
     outcome: v.union(outcome, v.null()),
   }),
-  handler: async (ctx, { day, pulls, strict, not }) => {
+  handler: async (ctx, { day, pulls, strict, isAfresh, not }) => {
     if (!ctx.world) throw new Error("An agent only works in a copy");
     const { day: row } = await enter(ctx, day, CREW, "change");
     const before = await load(ctx, row);
-    let after = before;
+    let after = isAfresh ? await asItWas(ctx, before) : before;
     const told: { says: string; done: boolean }[] = [];
     for (const { name, args } of pulls) {
       try {

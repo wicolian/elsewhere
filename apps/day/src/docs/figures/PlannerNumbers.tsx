@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import type { Section } from "../build/sections";
 
 /** One file for each thing that was measured, written by a script in packages/day-rules. */
@@ -17,6 +18,9 @@ const RESULTS = Object.entries(
     import: "default",
   }),
 );
+
+/** Most files come from the same command, and once is enough to say it. */
+const COMMANDS = [...new Set(RESULTS.map(([, { command }]) => command))];
 
 const ID = "how-good-are-the-plans";
 const TITLE = "How good are the plans?";
@@ -41,13 +45,13 @@ export function PlannerNumbers() {
       <h2 id={ID}>
         <a href={`#${ID}`}>{TITLE}</a>
       </h2>
-      {RESULTS.map(([file, { title, says, command, columns, rows }]) => (
-        <section key={file} className="planned">
+      {RESULTS.map(([file, { title, says, columns, rows }]) => (
+        <Fragment key={file}>
           <h3>{title}</h3>
           {says.map((one) => (
             <p key={one}>{one}</p>
           ))}
-          <div className="table" role="region" aria-label={title} tabIndex={0}>
+          <div className="table results" role="region" aria-label={title} tabIndex={0}>
             <table>
               <thead>
                 <tr>
@@ -69,10 +73,12 @@ export function PlannerNumbers() {
               </tbody>
             </table>
           </div>
-          <p>
-            Run it yourself: <code>{command}</code>
-          </p>
-        </section>
+        </Fragment>
+      ))}
+      {COMMANDS.map((command) => (
+        <p key={command}>
+          Run it yourself: <code>{command}</code>
+        </p>
       ))}
     </>
   );

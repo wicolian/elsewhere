@@ -28,6 +28,7 @@ import type * as roster from "../roster.js";
 import type * as search from "../search.js";
 import type * as storms from "../storms.js";
 import type * as sweep from "../sweep.js";
+import type * as tidy from "../tidy.js";
 import type * as tools from "../tools.js";
 import type * as trace from "../trace.js";
 import type * as wish from "../wish.js";
@@ -59,6 +60,7 @@ declare const fullApi: ApiFromModules<{
   search: typeof search;
   storms: typeof storms;
   sweep: typeof sweep;
+  tidy: typeof tidy;
   tools: typeof tools;
   trace: typeof trace;
   wish: typeof wish;

@@ -12,6 +12,7 @@ import { worlds } from "./elsewhere";
 import { AGENTS, ASK_BUSY_MS, ASK_LIFE_MS, limiter, QUESTION_CHARS, SPEND_PER_RUN } from "./limits";
 import { quietAnswer, sentences, tellClash } from "./review";
 import { TEMPERS } from "./search";
+import { ridersToRestore, tidy } from "./tidy";
 import { unpack } from "./trace";
 import { readWish } from "./wish";
 
@@ -135,11 +136,14 @@ export const keep = mutation({
     if (agent.state !== "done" || !agent.best) refuse("This agent has no plan yet.");
     const { clashes } = await worlds.preview(ctx, agent.world);
     const quiet = clashes.flatMap((clash) => { const answer = quietAnswer(clash); return answer ? [[clash.key, answer] as const] : []; });
-    const merged = await worlds.merge(ctx, agent.world, { settle: { ...Object.fromEntries(quiet), ...args.settle } });
+    const settle = { ...Object.fromEntries(quiet), ...args.settle };
+    const orders = await ridersToRestore(ctx, clashes, settle);
+    const merged = await worlds.merge(ctx, agent.world, { settle });
     if (!merged.ok)
       return { ok: false as const, clashes: await Promise.all(merged.clashes.map(async (clash) => tellClash(clash, await ctx.db.get(clash.id as Id<"orders">)))) };
 
     await discardPlans(ctx, ask, agent.world);
+    await tidy(ctx, city._id, orders);
     const { curve } = (await ctx.db.get("traces", agent.best.trace))!;
     await ctx.db.patch("asks", ask._id, { state: "kept", kept: { world: agent.world, at: city.minute, predicted: curve } });
     await ctx.runMutation(internal.cities.note, { city: city._id, text: `${TEMPERS[agent.index]!.name}'s plan is now real.` });

@@ -9,7 +9,7 @@ export function measured(readme: string): { here: Measured[]; cloud: Measured[] 
   const table = (text: string) =>
     text
       .split("\n")
-      .map((line) => /^\| (.+?) \| ([\d.]+) \| (\d*) \| (\d*) \|$/.exec(line))
+      .map((line) => /^\| (.+?) +\| +([\d.]+) \| +(\d*) \| +(\d*) \|$/.exec(line))
       .filter((found) => found !== null)
       .map(([, what, ms, read, written]) => ({
         what: what!,

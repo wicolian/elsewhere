@@ -1,5 +1,8 @@
 # Convex Tour Chat
 
+> A copy of [convex/convex-tour-chat](https://github.com/convex/convex-tour-chat) (MIT) with Elsewhere added. See
+> [ELSEWHERE.md](ELSEWHERE.md).
+
 This is a sample app used in the convex tutorial to show off the fundamentals of
 the Convex platform.
 

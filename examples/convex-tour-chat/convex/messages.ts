@@ -1,4 +1,4 @@
-import { query, mutation } from "./_generated/server";
+import { query, mutation } from "./elsewhere";
 import { v } from "convex/values";
 import { api } from "./_generated/api";
 

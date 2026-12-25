@@ -9,8 +9,10 @@
  */
 
 import type * as ai from "../ai.js";
+import type * as elsewhere from "../elsewhere.js";
 import type * as init from "../init.js";
 import type * as messages from "../messages.js";
+import type * as worlds from "../worlds.js";
 
 import type {
   ApiFromModules,
@@ -20,8 +22,10 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   ai: typeof ai;
+  elsewhere: typeof elsewhere;
   init: typeof init;
   messages: typeof messages;
+  worlds: typeof worlds;
 }>;
 
 /**
@@ -50,4 +54,6 @@ export declare const internal: FilterApi<
   FunctionReference<any, "internal">
 >;
 
-export declare const components: {};
+export declare const components: {
+  elsewhere: import("convex-elsewhere/_generated/component.js").ComponentApi<"elsewhere">;
+};

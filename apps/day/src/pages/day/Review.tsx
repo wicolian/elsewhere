@@ -29,7 +29,7 @@ export function Review({ app, real, day, plan, clashes, back }: Props) {
   const yours = toTell(real, day);
   const changed = letters.filter((l) => drafts[l.to] !== undefined && drafts[l.to]!.trim() !== l.text);
   const unresolved = clashes.some((c) => !settled[c.key]);
-  const sends = !!sample || !!owning?.mail?.on;
+  const sends = !!sample;
   const caption = messages(letters.length, sends, yours.length);
 
   async function save() {
@@ -44,8 +44,13 @@ export function Review({ app, real, day, plan, clashes, back }: Props) {
       }
     }
     if (owning && letters.length) {
+      const refused = await owning.sign(from.trim());
+      if (refused) {
+        warn(refused);
+        busy(false);
+        return;
+      }
       keepName(from.trim());
-      await owning.sign(from.trim());
     }
     confirm(true);
   }
@@ -75,7 +80,13 @@ export function Review({ app, real, day, plan, clashes, back }: Props) {
     <main className="review">
       <Landscape id={key} day={day} real={real} view="messages" />
       <h1 tabIndex={-1}>{letters.length ? "Review messages" : "Keep this plan?"}</h1>
-      <p>{sample ? "The app plays the people." : caption}</p>
+      <p>
+        {sample
+          ? "The app plays the people."
+          : owning?.mail?.on
+            ? "Your mail sends to saved addresses. You pass on the rest."
+            : caption}
+      </p>
       {owning?.mail && !!letters.length && <WhoSends mail={owning.mail} />}
       {owning && !!letters.length && (
         <label className="from">

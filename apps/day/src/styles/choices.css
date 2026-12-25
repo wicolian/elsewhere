@@ -210,3 +210,46 @@
     translate: 24px -56px;
   }
 }
+.day .handed.double {
+  translate: 28px -50px;
+  border-radius: 5px;
+  padding: 1px 4px;
+}
+@media (max-width: 759px) {
+  .day .comparison {
+    padding-top: 16px;
+  }
+  .day .handed.double {
+    translate: 23px -52px;
+  }
+  .day .row-name strong {
+    font-size: 17px;
+  }
+  .day .row-name small {
+    font-size: 11px;
+  }
+  .day .shift > span {
+    padding-inline: 2px;
+  }
+}
+.day .another {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+@media (max-width: 759px) {
+  .day .another {
+    display: flex;
+    flex-direction: column-reverse;
+    gap: 0;
+  }
+  .day .compare-head {
+    align-items: center;
+  }
+  .day .compare-head .quiet {
+    font-size: 14px;
+  }
+  .day .comparison .rows {
+    margin-top: 8px;
+  }
+}

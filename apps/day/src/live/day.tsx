@@ -103,11 +103,11 @@ export function useLiveDay({ id, meanwhile, share, restart, rephrase, brought, t
     },
     told: ({ who: person, thing }, done) =>
       act((day) => convex.mutation(api.days.told, { ...day, who: person, thing, done })),
-    answerFor({ id: letter }, answer, note) {
+    async answerFor({ id: letter }, answer, note) {
       const token = seen?.letters.find((one) => one.id === letter)?.token;
       if (!token) return;
       reached("answered a message", { answer, on: "their phone, here" });
-      void orTell(tell, () =>
+      await orTell(tell, () =>
         convex.mutation(api.replies.answer, { token, answer, ...(note ? { note } : {}) }),
       );
     },

@@ -15,7 +15,7 @@ export function PassOn({ name, letter, sent }: Props) {
   const words = letter.asks && letter.link ? `${letter.text}\n\n${letter.link}` : letter.text;
   const { phone, email } = letter.reach ?? {};
   const elsewhere = async () => {
-    if (navigator.share) {
+    if (typeof navigator.share === "function") {
       // They may close the sheet without sending anything.
       await navigator.share({ text: words }).catch(() => undefined);
       return;
@@ -27,7 +27,7 @@ export function PassOn({ name, letter, sent }: Props) {
       prompt("Copy this message", words);
     }
   };
-  if (letter.passed && !again && !copied)
+  if (letter.passed && !again)
     return (
       <span className="ways-on">
         <button type="button" className="quiet" onClick={() => setAgain(true)}>
@@ -64,7 +64,9 @@ export function PassOn({ name, letter, sent }: Props) {
           ? "Copied. Paste it in a message"
           : phone || email
             ? "Another way"
-            : `Send to ${inside(name)}`}
+            : typeof navigator.share === "function"
+              ? `Share with ${inside(name)}`
+              : "Copy message"}
       </button>
       {!letter.passed && (
         <button className="quiet" onClick={sent}>

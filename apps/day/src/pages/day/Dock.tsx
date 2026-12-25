@@ -27,7 +27,7 @@ export function WhatHappened({ app }: { app: DayApp }) {
   );
 }
 
-const HINT = "Leo is ill. Lunch is off. My train is 40 minutes late.";
+const HINT = "My train is late.";
 
 type TellProps = { tell(text: string): void; hint: string; act: string; label?: string };
 

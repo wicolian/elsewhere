@@ -29,13 +29,16 @@ export function Eight(props: Props) {
   const box = rowBox(width, height, rows.length);
   const span = useMemo(() => bounds([real]), [real]);
   const replay = plans.some((p) => p.earlier);
-  const ai = plans.filter((p) => p.by !== "rules" && !p.earlier).length;
+  const ai = plans.filter((p) => p.by === "ai" && !p.earlier).length;
+  const helped = plans.some((p) => p.by === "helped");
   const summary = replay
     ? "Includes recorded AI runs"
     : ai === 0
-      ? "Planned by rules"
+      ? helped
+        ? "AI with rules"
+        : "Planned by rules"
       : ai === plans.length
-        ? "AI planners"
+        ? "Eight AI planners"
         : ai + " AI planners with rules";
   return (
     <main className="comparison">
@@ -50,9 +53,16 @@ export function Eight(props: Props) {
           </h1>
           <p>{summary}. Colour shows changes.</p>
         </div>
-        <button className="quiet" onClick={back}>
-          Back to your day
-        </button>
+        <div className="another">
+          {app.state!.sample && app.state!.mine && (
+            <button className="quiet" onClick={app.restart}>
+              Other troubles
+            </button>
+          )}
+          <button className="quiet" onClick={back}>
+            Back to your day
+          </button>
+        </div>
       </div>
       {done && !successes.length && app.state!.mine && (
         <Tell tell={help} act="Try again" label="Who could help?" hint="Who could help?" />
@@ -98,9 +108,7 @@ function Row({ app, real, plan, same, box, span, order, plans, open }: RowProps)
         <span className="row-name" style={{ width: mobile ? "100%" : names }}>
           <strong>{plan.name}</strong>
           <span className={!pending && plan.problems.length ? "warning" : ""}>{says}</span>
-          {same > 0 && (
-            <small>{same === 1 ? "One more planner agrees" : same + " more planners agree"}</small>
-          )}
+          {same > 0 && <small>{same === 1 ? "One more agrees" : same + " more agree"}</small>}
           <span className="unseen">
             {madeBy(plan)} {plan.changes.map((c) => c.says).join(" ")}
           </span>

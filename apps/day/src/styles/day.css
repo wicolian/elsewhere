@@ -269,3 +269,10 @@
     text-align: center;
   }
 }
+.day .empty-strip {
+  max-width: 525px;
+  height: 130px;
+}
+.day .empty-day {
+  min-height: 78svh;
+}

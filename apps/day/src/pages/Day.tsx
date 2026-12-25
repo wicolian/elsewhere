@@ -169,9 +169,11 @@ export function DayPage({ app, other, opening }: Props) {
               Other days
             </button>
           )}
-          <button className="quiet" onClick={reset}>
-            {state.sample ? "Start over" : "Another day"}
-          </button>
+          {day.things.length > 0 && !(view === "eight" && state.sample) && (
+            <button className="quiet" onClick={reset}>
+              {state.sample ? "Start over" : "Another day"}
+            </button>
+          )}
           {tools && owning && <Owned owning={owning} state={state} />}
           {tools && state.sample && other && (
             <div className="more-days">

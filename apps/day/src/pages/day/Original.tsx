@@ -1,4 +1,5 @@
-import { type Problem } from "day-rules";
+import { clock, type Problem } from "day-rules";
+import { Strip } from "../../land";
 import { Link } from "wouter";
 import { useState } from "react";
 import type { DayApp } from "../../live/types";
@@ -20,7 +21,11 @@ export function Original({ app, found, solve, asking }: Props) {
     return (
       <main className="empty-day">
         <h1>{app.owning?.calendar?.brought ? "Your calendar is empty." : "No times found."}</h1>
+        <Strip day={day} className="empty-strip" />
         <p>Try “Dentist at 10, lunch at 1”.</p>
+        {unsure.map((one) => (
+          <p key={one}>{one}</p>
+        ))}
         {mine && (
           <button className="go" onClick={app.owning?.rephrase ?? app.restart}>
             Describe the day
@@ -65,7 +70,9 @@ export function Original({ app, found, solve, asking }: Props) {
           onCancel={() => inspect("")}
         >
           <h2>{picked.title}</h2>
-          <p>{picked.where}</p>
+          <p>
+            {clock(picked.start)} to {clock(picked.end)} at {picked.where}
+          </p>
           {found
             .filter((p) => p.things.includes(key))
             .map((p) => (

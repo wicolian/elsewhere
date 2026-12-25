@@ -11,7 +11,9 @@ export function Phone({ app, letter, close }: { app: DayApp; letter: Letter; clo
   const [pending, send] = useState(false);
   const answer = (yes: boolean) => {
     send(true);
-    app.answerFor(letter, yes ? "yes" : "no", yes ? "Yes, of course." : "Sorry, I can’t.");
+    void app
+      .answerFor(letter, yes ? "yes" : "no", yes ? "Yes, of course." : "Sorry, I can’t.")
+      .finally(() => send(false));
   };
   return (
     <section className="phones" aria-label="Sample reply">

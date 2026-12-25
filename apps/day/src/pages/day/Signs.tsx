@@ -43,6 +43,11 @@ export function Signs({ model, drag, setDrag, pick, move }: Props) {
         const when = clock(active ? drag.minute : t.start);
         const moving = active ? place(land, hourPos(land, span, drag.minute)) : undefined;
         const dense = gap < 105;
+        const space = Math.min(
+          pos - (labels[i - 1]?.pos ?? -pos),
+          (labels[i + 1]?.pos ?? 2 * land.w - pos) - pos,
+        );
+        const room = title(t).length > 14 ? Math.max(gap - 5, Math.min(258, 2 * space - gap - 4)) : gap - 5;
         const lower = dense ? i % 2 === 0 : p.height < land.u * 1.18 && p.depth >= -land.u * 0.1;
         const left = vertical ? land.x + land.u * 1.42 : moving ? clamp(moving.x, 60, land.w - 60) : pos;
         const top = vertical
@@ -73,13 +78,13 @@ export function Signs({ model, drag, setDrag, pick, move }: Props) {
             <button
               className="tag"
               aria-label={label}
-              style={{ left, top, width: vertical ? "auto" : dense ? Math.min(130, 2 * gap - 4) : gap - 5 }}
+              style={{ left, top, width: vertical ? "auto" : dense ? Math.min(130, 2 * gap - 4) : room }}
               onClick={() => pick(t)}
             >
               <strong>{t.state === "on" ? title(t) : <s>{title(t)}</s>}</strong>
               <span>
                 {t.state === "on" && when}
-                {desc && <em>{desc}</em>}
+                {desc && <em> {desc}</em>}
               </span>
             </button>
             <button

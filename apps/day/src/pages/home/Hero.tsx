@@ -1,12 +1,12 @@
 import { useQuery } from "convex/react";
 import type { Day } from "day-rules";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useLocation } from "wouter";
 import { api } from "../../../convex/_generated/api";
 import { Canvas } from "../../land";
 import { server } from "../../live/account";
 import type { Given } from "../New";
-import { film } from "./film";
+import { projection } from "./film";
 import { HEADLINE, PITCH, START } from "./pitch";
 
 function Planners() {
@@ -24,6 +24,7 @@ function Planners() {
 export function Hero({ days }: { days: Day[] }) {
   const [, go] = useLocation();
   const [text, set] = useState("");
+  const paint = useMemo(() => projection(days), [days]);
   const [replay, play] = useState(0);
   function start() {
     if (!text.trim()) go(START.href);
@@ -39,7 +40,7 @@ export function Hero({ days }: { days: Day[] }) {
       <div className="film">
         <Canvas
           key={replay}
-          paint={(frame) => film(frame, days)}
+          paint={paint}
           label="The school run breaks the day. Eight plaster copies open, with a different repair in colour on each."
         />
         <div className="scale" aria-hidden="true">

@@ -327,3 +327,25 @@
     min-height: 50px;
   }
 }
+.day .care .unavailable {
+  text-decoration: line-through;
+  text-decoration-thickness: 1.5px;
+}
+.day .sign .tag:focus-visible {
+  background: var(--paper-lit);
+}
+@media (max-width: 759px) {
+  .day .real-day .land {
+    height: 56px;
+  }
+  .day .real-day {
+    top: 49px;
+  }
+  .day .open-plan .keep {
+    flex-wrap: nowrap;
+    gap: 14px;
+  }
+  .day .open-plan .keep .quiet {
+    flex: none;
+  }
+}

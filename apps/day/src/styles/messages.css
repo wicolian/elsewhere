@@ -58,7 +58,7 @@
   color: var(--ink-2);
 }
 .day .send {
-  position: sticky;
+  position: relative;
   bottom: 0;
   display: flex;
   align-items: center;
@@ -110,7 +110,7 @@
 }
 @media (max-width: 759px) {
   .day .review .plot {
-    height: 86px !important;
+    height: 76px !important;
   }
   .day .review h1 {
     font-size: 29px;
@@ -129,5 +129,19 @@
     padding-inline: 15px;
     min-height: 50px;
     font-size: 15px;
+  }
+}
+@media (max-width: 759px) {
+  .day .review .mail label {
+    padding: 10px 14px;
+  }
+  .day .review .mail {
+    gap: 8px;
+  }
+  .day .review .mail textarea {
+    line-height: 1.28;
+  }
+  .day .send {
+    padding-top: 0;
   }
 }

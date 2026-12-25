@@ -132,7 +132,7 @@ export function useLocalDay({ sample = SAMPLES[0]!, broke = null, solved = false
       });
       return true;
     },
-    answerFor: ({ to }, answer, note) => setRoom((now) => answered(now, to, answer, note)),
+    answerFor: async ({ to }, answer, note) => setRoom((now) => answered(now, to, answer, note)),
     async pull(key, name, args) {
       try {
         const day = key ? room.copies?.[key]?.day : room.real;

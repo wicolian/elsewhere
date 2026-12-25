@@ -37,7 +37,9 @@ export function Care({ model, row = false }: { model: Model; row?: boolean }) {
               <span>
                 <Face ink={actor.ink} />
                 {actor.name}
-                {child(t) ? " with " + child(t)!.name : ""}
+                {child(t) && (shifts.length === 1 || x(t.end) - x(t.start) > 99)
+                  ? " with " + child(t)!.name
+                  : ""}
               </span>
             </span>
           );
@@ -48,7 +50,8 @@ export function Care({ model, row = false }: { model: Model; row?: boolean }) {
             <span
               key={p.t.key}
               className={
-                "handed" + (shifts.some((t) => t.start <= p.t.start && p.t.start < t.end) ? " double" : "")
+                "handed" +
+                (shifts.some((t) => x(t.start) - 31 < p.pos && p.pos < x(t.end) + 31) ? " double" : "")
               }
               style={{ left: p.pos, top }}
             >
@@ -65,7 +68,17 @@ export function Care({ model, row = false }: { model: Model; row?: boolean }) {
       <strong>{child(first)?.name ? child(first)!.name + " at home" : first.title}</strong>
       <div>
         {care.map((t) => (
-          <span key={t.key}>
+          <span
+            key={t.key}
+            className={
+              !model.copy &&
+              day.blocks.some(
+                (b) => b.who === t.doer && b.where === null && b.from < t.end && b.until > t.start,
+              )
+                ? "unavailable"
+                : ""
+            }
+          >
             <b>{who(t)?.name ?? "Nobody"}</b> {clock(t.start).replace(/ [ap]m/, "")} to{" "}
             {clock(t.end).replace(/ [ap]m/, "")}
           </span>

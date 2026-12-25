@@ -1,6 +1,4 @@
-import "@fontsource/dela-gothic-one/latin-400.css";
-import "@fontsource/zen-kaku-gothic-new/latin-400.css";
-import "@fontsource/zen-kaku-gothic-new/latin-700.css";
+import "@fontsource-variable/dm-sans";
 import "./styles/base.css";
 import "./styles/day.css";
 import "./styles/home.css";

@@ -1,0 +1,102 @@
+/* the canvas under the page */
+.paper {
+  position: relative;
+  min-height: 100svh;
+  isolation: isolate;
+}
+.sheetfeed {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  pointer-events: none;
+  z-index: -1;
+}
+.sheetfeed canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.print {
+  position: relative;
+}
+
+/* header */
+/* words on the town */
+.pins {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 260ms;
+}
+.pin,
+.hour {
+  position: absolute;
+  left: 0;
+  top: 0;
+  will-change: transform;
+}
+.pin {
+  background: var(--paper-lit);
+  border-radius: 4px;
+  font-size: 14px;
+  line-height: 1.25;
+  white-space: nowrap;
+  box-shadow: 0 0 0 1.5px var(--ink);
+}
+.pin::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: var(--held, 50%);
+  width: 2px;
+  height: var(--string, 0);
+  background: var(--ink);
+}
+.pin.trouble::after {
+  background: var(--pink);
+}
+.pin,
+.pin button {
+  padding: 5px 9px 6px;
+}
+.pin:has(button) {
+  padding: 0;
+}
+.pin span {
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.pin.trouble {
+  background: var(--pink);
+  color: #fff;
+  box-shadow: none;
+}
+.pin.trouble span {
+  color: #fff;
+}
+.pin.gone {
+  background: var(--paper);
+  box-shadow: none;
+  color: var(--ink-3);
+}
+.pin.gone b {
+  text-decoration: line-through;
+}
+.pin button:hover {
+  background: var(--yellow);
+  border-radius: 4px;
+}
+.hour {
+  width: 28px;
+  text-align: center;
+  font: 400 12px/18px var(--sign);
+  color: var(--ink);
+  text-shadow:
+    0 0 3px var(--paper-lit),
+    0 0 3px var(--paper-lit),
+    0 0 5px var(--paper-lit);
+  transition: opacity 200ms;
+}

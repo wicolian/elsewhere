@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { Stage, type View } from "../town/stage";
-import { usePress } from "./Paper";
+import { usePress } from "../town/Legacy";
 
 type Props = {
   /** the same id in another place on the page is the same print: it glides there */

@@ -3,6 +3,7 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 import { FIRM, PLACE_KINDS } from "day-rules";
+import { shopTables } from "./shop/tables";
 
 const words = <const Word extends string | number>(...all: Word[]) =>
   v.union(...all.map((one) => v.literal(one)));
@@ -285,4 +286,5 @@ export default defineSchema({
     .index("by_day", ["day"])
     .index("by_token", ["token"])
     .index("by_letter", ["letter"]),
+  ...shopTables,
 });

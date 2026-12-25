@@ -5,7 +5,7 @@ import { useLocalDay } from "../../live/local";
 import type { DayApp, Plan } from "../../live/types";
 import { COPY_INKS } from "../../town/inks";
 import { viewOf } from "../../town/view";
-import { usePress } from "../../ui/Paper";
+import { usePress } from "../../town/Legacy";
 import { Pins, thingPins } from "../../ui/Pins";
 import { TownPrint } from "../../ui/TownPrint";
 import { gist } from "../day/words";

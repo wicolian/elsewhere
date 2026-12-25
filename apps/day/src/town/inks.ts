@@ -8,13 +8,13 @@ export const PAPER = "#e9ecea";
 /** The four plates of a full colour print. Reality is printed with all of them. */
 export const PLATES = { blue: "#2438a6", pink: "#ff4f9a", yellow: "#ffd400", teal: "#0a9a8f" };
 
-/** One ink per copy. Every one is dark enough to print a night. */
+/** One ink per copy. Every one is dark enough to print a night and to read as a word on paper. */
 export const COPY_INKS = [
-  "#e0357f",
-  "#e2452a",
-  "#a96f06",
-  "#0a8548",
-  "#027c86",
+  "#c8206a",
+  "#c4361c",
+  "#926003",
+  "#087a41",
+  "#02757f",
   "#2d57c9",
   "#7446b4",
   "#8a4a3c",

@@ -105,6 +105,7 @@ function Stamp({ app, plan, place }: { app: DayApp; plan: Plan; place: number })
     <Link
       href={`/demo?broke=${BROKE}&see=${plan.key}`}
       style={{ "--copy": ink } as React.CSSProperties}
+      aria-label={plan.name}
       title={plan.doing === null ? gist(plan, app.plans!) : undefined}
     >
       <TownPrint

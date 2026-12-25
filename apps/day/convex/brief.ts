@@ -76,12 +76,14 @@ export function tellPulled(says: string[], left: string[] | null): string[] {
   return says.map((one, i) => (i === says.length - 1 ? `${one} ${now}` : one));
 }
 
+type Way = Ways["ways"][number];
+/** A lever, written like the call a model has to make. What the line is about already is left out. */
+const call = (thing?: string) => (pull: Way["pulls"][number]) => {
+  const args = Object.entries(pull.args).filter(([name, value]) => name !== "thing" || value !== thing);
+  return `${pull.name}(${args.map(([name, value]) => `${name}=${value}`).join(", ")})`;
+};
 /** The list a model picks from. Written like the calls it has to make. */
 export function tellWays(all: Ways[]): string {
-  const call = (thing: string) => (pull: Ways["ways"][number]["pulls"][number]) => {
-    const args = Object.entries(pull.args).filter(([name, value]) => name !== "thing" || value !== thing);
-    return `${pull.name}(${args.map(([name, value]) => `${name}=${value}`).join(", ")})`;
-  };
   const worth = (fixes: number) => (fixes > 0 ? ` [fixes ${fixes}]` : fixes < 0 ? ` [breaks ${-fixes}]` : "");
   const lines = all.map(
     ({ thing, ways }) =>
@@ -90,9 +92,13 @@ export function tellWays(all: Ways[]): string {
   return `What you can do right now:\n${lines.join("\n")}`;
 }
 
-/** A plan that works, but does not do what its name says. */
-export const tellMissed = ({ name }: Temper, missed: string) =>
-  `But your plan is called "${name}", and it does not do that yet: ${missed} Pull a few more levers so that it does and the day still works. When that cannot be done, just say done.`;
+/** A plan that works, but does not do what its name says. `help` is one way to get there that has been tried. */
+export const tellMissed = ({ name }: Temper, missed: string, help: Way["pulls"] | null) =>
+  `But your plan is called "${name}", and it does not do that yet: ${missed} Pull a few more levers so that it does and the day still works. ${
+    help?.length
+      ? `This would do it, all in one turn: ${help.map(call()).join(" + ")}. Pull these, or better ones.`
+      : "When that cannot be done, just say done."
+  }`;
 
 /** For an agent whose plan came out the same as somebody else's. */
 export const tellOthers = (plans: string[][]) =>

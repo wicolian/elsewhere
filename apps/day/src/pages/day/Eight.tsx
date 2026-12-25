@@ -30,16 +30,15 @@ export function Eight(props: Props) {
   const span = useMemo(() => bounds([real]), [real]);
   const replay = plans.some((p) => p.earlier);
   const ai = plans.filter((p) => p.by === "ai" && !p.earlier).length;
-  const helped = plans.some((p) => p.by === "helped");
+  const byModel = plans.filter((p) => p.by !== "rules").length,
+    finished = plans.length - ai;
   const summary = replay
     ? "Includes recorded AI runs"
-    : ai === 0
-      ? helped
-        ? "AI with rules"
-        : "Planned by rules"
-      : ai === plans.length
-        ? "Eight AI planners"
-        : ai + " AI planners with rules";
+    : !byModel
+      ? "Planned by rules"
+      : finished
+        ? `Eight AI planners, ${finished} finished by rules`
+        : "Eight AI planners";
   return (
     <main className="comparison">
       <div className="compare-head">

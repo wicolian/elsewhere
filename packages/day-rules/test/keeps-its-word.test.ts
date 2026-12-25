@@ -13,6 +13,8 @@ import {
   SAMPLES,
   TEMPERS,
   toTell,
+  truer,
+  untrue,
 } from "../src/index.ts";
 import type { Day, TemperKey, Thing } from "../src/index.ts";
 import { madeUp } from "../made-up/day.ts";
@@ -86,6 +88,25 @@ it("says that there was no other way only when there was none", () => {
   expect(promise("big", car, pull(car, "later", { thing: pitch.key }).day)).toBe(
     "This plan gives up the big pitch.",
   );
+});
+
+it("helps somebody else's plan until it does what the name says, and nearly always gets there", () => {
+  let missed = 0,
+    helped = 0;
+  for (const before of SAMPLES.flatMap((s) => s.shocks.map((shock) => applyShock(s.day, shock))))
+    for (const [i, temper] of TEMPERS.entries()) {
+      const other = plan(before, TEMPERS[(i + 3) % TEMPERS.length]!.key).day;
+      if (problems(other, before).length || !untrue(before, other, temper)) continue;
+      missed++;
+      const pulls = truer(before, other, temper);
+      if (!pulls) continue;
+      helped++;
+      const after = pulls.reduce((day, { name, args }) => pull(day, name, args).day, other);
+      expect(problems(after, before), `${temper.key}: ${before.wrong}`).toEqual([]);
+      expect(KEPT[temper.key](before, after), `${temper.key}: ${before.wrong}`).toBe(true);
+    }
+  expect(missed).toBeGreaterThan(20);
+  expect(helped / missed).toBeGreaterThan(0.8);
 });
 
 describe("who has to hear it, also when there is nobody to write to", () => {

@@ -42,8 +42,8 @@ export const TOKENS_PER_READING = 2_000;
 /** Money is counted in millionths of a dollar. The gateway says what a call cost. These prices are for a model that does not, and deliberately high. */
 export const DOLLAR = 1_000_000;
 export const PRICE_PER_TOKEN = { input: 3, output: 15 };
-/** The most one agent may spend. The ask sets this aside for all eight at once, and they give back what is left. */
-export const SPEND_PER_RUN = 0.01 * DOLLAR;
+/** The most one agent may spend, about ten times what it does. The ask sets this aside for all eight at once, and they give back what is left. */
+export const SPEND_PER_RUN = 0.004 * DOLLAR;
 export const SPEND_PER_DAY = DOLLAR;
 
 /** The shop of a visitor (`shop/`) closes this long after they were last there. Its agents have a purse of their own. */
@@ -57,8 +57,9 @@ export const SPEND_PER_JOB = 0.01 * DOLLAR,
 /** What all visitors share in a day. */
 const FOR_ALL = { day: 1_500, ask: 1_500, read: 2_000, voice: 300, pair: 150, shop: 500, job: 500 };
 /** One address gets a fifth of it at most, so nobody can close the place for everybody else. An office is one address too. */
-const forAll = (rate: number) => ({ kind: "fixed window" as const, rate, period: DAY });
-const forOne = (rate: number) => forAll(rate / 5);
+const forOne = (rate: number) => ({ kind: "fixed window" as const, rate: rate / 5, period: DAY });
+/** Counted in a few places at once. In one place, visitors who arrive in the same second would stand in each other's way. */
+const forAll = (rate: number, shards = 5) => ({ kind: "fixed window" as const, rate, period: DAY, shards });
 
 const LIMITS = {
   dayPerVisitor: { kind: "fixed window", rate: 60, period: HOUR },
@@ -87,8 +88,8 @@ const LIMITS = {
   jobPerAddress: forOne(FOR_ALL.job),
   jobPerDay: forAll(FOR_ALL.job),
   changePerShop: { kind: "token bucket", rate: 120, period: MINUTE, capacity: 60 },
-  shopSpend: { kind: "fixed window", rate: SHOP_SPEND_PER_DAY, period: DAY },
-  modelSpend: { kind: "fixed window", rate: SPEND_PER_DAY, period: DAY },
+  shopSpend: forAll(SHOP_SPEND_PER_DAY, 4),
+  modelSpend: forAll(SPEND_PER_DAY, 4),
   calendarPerAccount: { kind: "fixed window", rate: 60, period: HOUR },
   calendarPerDay: { kind: "fixed window", rate: 3_000, period: DAY },
   mailPerAccount: { kind: "fixed window", rate: 40, period: DAY },

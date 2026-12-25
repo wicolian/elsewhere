@@ -257,7 +257,7 @@ Every mutation wants it, and no query ever returns it. A sample day is open to w
 answers only to its owner, or to a link they made on purpose. Own days are deleted 48 hours after the last visit.
 
 The app's tables: `days`, `people`, `things`, `blocks`, `letters`. Worlds copy these. The desk's tables (`asks`, `agents`,
-`replies`, limits, readings) are about worlds, so they never live inside one.
+`replies`, limits, readings, `services`, `events`) are about worlds, so they never live inside one.
 
 `days.midnight` is the time of local midnight in ms, so the minute is `(ctx.now() - midnight) / 60000` in reality and in
 every world. A sample day sets it so that it is 8:41 when you arrive.
@@ -279,6 +279,15 @@ every world. A sample day sets it so that it is 8:41 when you arrive.
 | `replies.view({ token })`, `replies.answer({ token, answer, note? })` | query, mutation | the page a person gets from a letter. No sign-in. It shows that person's part of the day and nothing else |
 | `voice.token({ visitor })` | action | `{ token, seconds }` for speaking your day. Without a key it says that speaking is off |
 | `voice.on()` | query | whether speaking is set up |
+| `calendar.on()` | query | `{ calendar, mail }`: what can be connected here at all |
+| `calendar.state()` | query | `{ calendar, mail }`, each `none`, `waiting` or `connected`. Null when nobody is signed in |
+| `calendar.connect({ what, back })` | action | `{ url }` of Google's page. `what` is `calendar` or `mail`, `back` a page of this site. The browser comes back to it with `arrived` in the address |
+| `calendar.arrived({ proof })` | action | call it with that `arrived`. Only now it is connected, and only for the account that began it. Returns `calendar` or `mail` |
+| `calendar.disconnect({ what })` | mutation | of no use to us from now on, and deleted at Composio right after |
+| `calendar.bring({ day?, midnight?, zone })` | action | the events of that day become things. `{ day, added, left, offers }`: `left` says in sentences what did not come along, `offers` are `{ name, email }` of people the account does not keep yet. The same `midnight` again gives the same day, with what is new |
+| `calendar.due({ day })` | query | `{ connected, writing, changes, waiting, byHand, written }`. The three lists hold `{ thing, says }` |
+| `calendar.write({ day })`, `calendar.putBack({ day })` | action | write what `changes` says, or put everything we wrote back to what it was. `{ written, left }` |
+| `letters.byMail({ day, on })` | mutation | the messages of a plan you keep leave by themselves, to everybody whose address you keep. `days.view` says `byMail`, and each letter has `mail`: null, `sending`, `sent`, `unsure` or `failed` |
 | `account.me()` | query | who is signed in, or null |
 | `account.claim({ visitor })` | mutation | right after sign-in: this browser's own days now belong to the account. Sample days stay out of it |
 | `account.days()` | query | the account's days, newest first, each with one line of what happened |
@@ -288,6 +297,19 @@ every world. A sample day sets it so that it is 8:41 when you arrive.
 Sign-in is WorkOS AuthKit through Convex (`convex/auth.config.ts`, `authKit` in `convex.json`). A day has an owner: a
 visitor token or an account. The check lives in one function, and every mutation and every private query goes through it.
 A signed-in person's day is kept until they delete it.
+
+Your own calendar and mail go through Composio, which keeps the Google tokens. All it learns about you from us is a random name.
+Nothing is written to a calendar before you press. We change the hour of an event, or give it a mark in brackets, `(Jo does it)` or
+`(not today)`. We never delete one, never change a whole series, and never touch one that other people are in or that is
+somebody else's: `byHand` says what to do about those. A thing that waits for a yes is in `waiting` until it comes. An event
+that was changed in the calendar since stays as it is there. Google sends nobody a mail about any of it.
+The long text of an event is never asked for, and addresses are taken out of what is.
+
+A mail goes out once at most. When we cannot know whether it did, `mail` is `unsure`. After `failed` or `unsure` the link is there to
+pass on by hand, as it is for everybody without an address. What you change yourself, outside of a plan, is never mailed.
+
+The minutes of a day are minutes on the clock on the wall. On a day the clocks change, `days.midnight` is twelve hours before
+noon, so that 3 pm is 900 on that day too.
 
 Setting `AGENT_MODEL` switches the model on: through `AGENT_BASE_URL` and `AGENT_API_KEY` when there is a base url, else through
 the Convex AI Gateway. Without it, or when the day's budget is spent, a sample trouble plays a model's run that was recorded

@@ -14,6 +14,14 @@ const app = defineApp({
     AGENT_API_KEY: v.optional(v.string()),
     // Speaking your day out loud.
     ASSEMBLYAI_API_KEY: v.optional(v.string()),
+    // Your own calendar in and out, and messages from your own mail, through Composio. Each part is off without its ids.
+    COMPOSIO_API_KEY: v.optional(v.string()),
+    COMPOSIO_CALENDAR_AUTH: v.optional(v.string()),
+    COMPOSIO_GMAIL_AUTH: v.optional(v.string()),
+    // Only for the stand-in in `scripts/fake-composio.ts`.
+    COMPOSIO_BASE_URL: v.optional(v.string()),
+    // Where the site lives, for links in mails and for the way back from Google. More than one with commas, the first is the one in mails.
+    APP_ORIGIN: v.optional(v.string()),
   },
 });
 app.use(elsewhere);

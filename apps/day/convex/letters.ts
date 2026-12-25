@@ -7,10 +7,13 @@ import { v } from "convex/values";
 import { enter, key, newToken, refuse } from "./access";
 import { internal } from "./_generated/api";
 import type { DataModel, Doc } from "./_generated/dataModel";
+import { mutation as plain } from "./_generated/server";
 import { internalMutation, mutation } from "./elsewhere";
 import { FELL_THROUGH, ifNo, kindly } from "./ifNo";
 import { LETTER_CHARS } from "./sizes";
+import { byOwnMail } from "./mail";
 import { rowsOf } from "./rows";
+import { linkOf, serviceOf } from "./services";
 
 export type Ctx = MutationCtx<DataModel>;
 
@@ -47,10 +50,11 @@ export async function retell(ctx: Ctx, { _id: day, midnight }: Doc<"days">, befo
 
 const NOON_ANYWHERE = 13 * 3_600_000;
 const dateOf = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+/** "Friday 26 December". Midnight where you are is some other hour in UTC. Thirteen hours on, it is the same date in UTC as well. */
+export const dateIn = (midnight: number) => dateOf.format(midnight + NOON_ANYWHERE).replace(",", "");
 /** The rules write as if the day had begun. The evening before, "today" is the wrong day, and no day at all is a riddle. */
 function dated(text: string, midnight: number): string {
-  // Midnight where you are is some other hour in UTC. Thirteen hours on, it is the same date in UTC as well.
-  const on = `This is about ${dateOf.format(midnight + NOON_ANYWHERE).replace(",", "")}.`;
+  const on = `This is about ${dateIn(midnight)}.`;
   const [hello, ...rest] = text.split(". ");
   return [`${hello}. ${on}`, rest.join(". ").replace(/ today(?=[.?,])/g, " that day")].filter(Boolean).join(" ");
 }
@@ -72,7 +76,23 @@ export const send = internalMutation({
         await ctx.db.patch("letters", older._id, { state: "replaced" });
     await ctx.db.insert("replies", { day: day._id, letter: letter._id, token: newToken() });
     await ctx.db.patch("letters", letter._id, { state: "sent", at: ctx.now() });
+    // Only the letters of a plan you kept. What you change by hand, you tell people yourself.
+    if (letter.state === "held" && day.byMail) await byOwnMail(ctx, day, letter);
     if (day.sample) await ctx.scheduler.runAfter(0, internal.replies.play, { letter: letter._id });
+  },
+});
+
+/** Whether the messages of a plan you keep leave by themselves, through your own mail, to everybody whose address you keep. */
+// elsewhere-ignore: who sends the messages gets decided in reality, for every plan too
+export const byMail = plain({
+  args: { day: v.id("days"), on: v.boolean() },
+  returns: v.null(),
+  handler: async (ctx, { day: id, on }) => {
+    const { day } = await enter(ctx, id, {}, "change");
+    if (day.account === null) refuse("Sign in first.");
+    if (on && !linkOf(await serviceOf(ctx, day.account), "mail")) refuse("Your mail is not connected. Connect it first.");
+    await ctx.db.patch("days", id, { byMail: on });
+    return null;
   },
 });
 

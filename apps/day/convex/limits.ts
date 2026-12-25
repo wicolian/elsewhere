@@ -46,6 +46,10 @@ const LIMITS = {
   voicePerVisitor: { kind: "fixed window", rate: 10, period: HOUR },
   voicePerDay: { kind: "fixed window", rate: 300, period: DAY },
   modelSpend: { kind: "fixed window", rate: SPEND_PER_DAY, period: DAY },
+  calendarPerAccount: { kind: "fixed window", rate: 60, period: HOUR },
+  calendarPerDay: { kind: "fixed window", rate: 3_000, period: DAY },
+  mailPerAccount: { kind: "fixed window", rate: 40, period: DAY },
+  mailPerDay: { kind: "fixed window", rate: 1_000, period: DAY },
   answerPerLetter: { kind: "token bucket", rate: 6, period: MINUTE, capacity: 4 },
 } satisfies Record<string, RateLimitConfig>;
 export const limiter = new RateLimiter(components.rateLimiter, LIMITS);

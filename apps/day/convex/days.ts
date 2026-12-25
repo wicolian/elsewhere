@@ -5,7 +5,9 @@ import { SAMPLES } from "day-rules";
 import type { Day } from "day-rules";
 import { v } from "convex/values";
 import { accountOf, checkVisitor, enter, key, newToken, refuse } from "./access";
+import type { Doc } from "./_generated/dataModel";
 import { mutation } from "./_generated/server";
+import type { MutationCtx } from "./_generated/server";
 import { query } from "./elsewhere";
 import { atMost } from "./limits";
 import { load, rowsOf, save } from "./rows";
@@ -16,10 +18,22 @@ const HOUR = 3_600_000;
 /** A visit is written down once in a while, not with every ping. */
 const VISIT_MS = HOUR / 4;
 
-const EMPTY: Day = {
+export const EMPTY: Day = {
   minute: 0, travel: 20, wrong: null, things: [], blocks: [],
   people: [{ key: "you", name: "You", role: "you", side: "home", ink: 0 }],
 };
+
+export function checkMidnight(midnight: number, now: number) {
+  if (!(midnight >= now - 36 * HOUR && midnight <= now + 8 * 24 * HOUR)) refuse("A day can be today or in the week ahead.");
+}
+
+/** A new row, and everything in it. */
+export async function begin(ctx: MutationCtx, row: Pick<Doc<"days">, "visitor" | "account" | "sample" | "midnight">, full: Day): Promise<Doc<"days">> {
+  const id = await ctx.db.insert("days", { ...row, share: null, travel: EMPTY.travel, wrong: null, shocks: [] });
+  const day = (await ctx.db.get("days", id))!;
+  await save(ctx, day, { ...EMPTY, people: [] }, full);
+  return day;
+}
 
 // elsewhere-ignore: nobody has a plan yet for a day that is only just there
 export const start = mutation({
@@ -33,14 +47,10 @@ export const start = mutation({
     const now = Date.now();
     // A sample is always at the same minute of the morning when you arrive.
     const midnight = sample ? now - sample.day.minute * 60_000 : (args.midnight ?? refuse("Say when your day began."));
-    if (midnight < now - 36 * HOUR || midnight > now + 8 * 24 * HOUR) refuse("A day can be today or in the week ahead.");
+    checkMidnight(midnight, now);
     // A sample belongs to the browser that opened it, also when somebody is signed in. It is not one of your days.
     const account = sample ? null : await accountOf(ctx);
-    const day = await ctx.db.insert("days", {
-      visitor: account ? null : args.visitor, account, share: null,
-      sample: sample?.key ?? null, midnight, travel: EMPTY.travel, wrong: null, shocks: [],
-    });
-    await save(ctx, (await ctx.db.get("days", day))!, { ...EMPTY, people: [] }, sample?.day ?? EMPTY);
+    const { _id: day } = await begin(ctx, { visitor: account ? null : args.visitor, account, sample: sample?.key ?? null, midnight }, sample?.day ?? EMPTY);
     if (!account) await ctx.db.insert("visits", { day, at: now });
     return day;
   },
@@ -68,8 +78,12 @@ export const view = query({
       /** Words of yours are being read right now, and what could not be made out of the last ones. */
       reading: words?.text != null,
       unsure: words?.unsure ?? [],
-      letters: await Promise.all(letters.map(async ({ _id, to, asks, about, text, state, note, at }) => ({
+      /** Whether the messages of a plan you keep leave by themselves. */
+      byMail: owner && row.byMail === true,
+      letters: await Promise.all(letters.map(async ({ _id, to, asks, about, text, state, note, at, mail }) => ({
         id: _id, to, asks, about, text, state, note, at,
+        /** How far your own mail has got with it. Null: it did not go by mail. Whether anybody has read it, nobody knows. */
+        mail: owner && !ctx.world && mail ? (mail === "queued" ? "sending" as const : mail) : null,
         /** The link this person answers with. Only the owner may pass it on. */
         token: owner && !ctx.world ? await tokenOf(_id) : null,
         /** How to get it to them, when this is somebody the account keeps. */

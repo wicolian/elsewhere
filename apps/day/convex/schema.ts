@@ -10,6 +10,8 @@ const maybe = v.union(v.string(), v.null());
 
 export const role = words("you", "adult", "child", "desk");
 export const place = words(...PLACE_KINDS);
+/** How far a mail of ours has come. `queued`: nobody has touched it. `sending`: it may be out already, so nobody sends it again. */
+export const mailState = words("queued", "sending", "sent", "unsure", "failed");
 export const letterState = words("held", "unneeded", "sending", "sent", "replaced", "yes", "no");
 
 /** What a plan comes to, worked out in its copy after every change. */
@@ -42,6 +44,16 @@ export const found = v.object({
   })),
   unsure: v.array(v.string()),
 });
+/** What a calendar says about an event, as far as we care. Google's own words for the times, so they can go back unchanged. */
+const when = v.object({ dateTime: v.string(), timeZone: maybe });
+export const slot = v.object({ start: when, end: when, title: v.string(), free: v.boolean() });
+const connection = v.union(v.null(), v.object({
+  /** Composio's name for it. The tokens stay there, and never come here. */
+  id: v.string(),
+  state: words("waiting", "connected"),
+  /** Comes back with the person who went to Google. Without it a connection is never used. */
+  proof: v.string(),
+}));
 export const pulled = v.object({ name: v.string(), args: v.record(v.string(), v.any()) });
 
 export default defineSchema({
@@ -52,6 +64,8 @@ export default defineSchema({
     midnight: v.number(), travel: v.number(),
     /** The last thing that went wrong, in a sentence, and which of a sample's troubles have happened. */
     wrong: maybe, shocks: v.array(v.string()),
+    /** Whether the letters of a kept plan leave by themselves, through the owner's own mail. */
+    byMail: v.optional(v.boolean()),
   }).index("by_visitor", ["visitor"]).index("by_account", ["account"]),
   people: defineTable({ day, key: v.string(), name: v.string(), role, side: words("home", "work"), ink: v.number() }).index("by_day", ["day"]),
   things: defineTable({
@@ -69,12 +83,31 @@ export default defineSchema({
     state: letterState, note: maybe, at: v.number(),
     /** What a no to each thing in it means, in a sentence. */
     ifNo: v.optional(v.array(v.object({ thing: v.string(), says: v.string() }))),
+    mail: v.optional(mailState),
   }).index("by_day", ["day", "to"]),
 
   // ---- the desk ----
   /** The people an account keeps between days. No model ever sees more of them than the name. */
   contacts: defineTable({ account: v.string(), name: v.string(), role, phone: maybe, email: maybe, saidNo: v.array(v.string()) })
     .index("by_account", ["account"]),
+  /** What an account has connected. `user` is a name we made up, the only one Composio ever hears. */
+  services: defineTable({
+    account: v.string(), user: v.string(), calendar: connection, mail: connection,
+    /** Somebody is writing to the calendar until then. */
+    writing: v.union(v.null(), v.object({ lease: v.string(), until: v.number() })),
+  }).index("by_account", ["account"]),
+  /** Which event of the calendar a thing came from. */
+  events: defineTable({
+    day, thing: v.string(), event: v.string(), etag: v.string(), zone: v.string(),
+    /** Who may change it: you alone, you but there are others in it, or somebody else. */
+    whose: words("yours", "shared", "theirs"),
+    /** The thing as it was when it came in. */
+    from: v.number(), until: v.number(), where: v.string(),
+    /** The event as it was then, as it is now as far as we know, and what we were about to make of it. */
+    was: slot, now: slot, want: v.union(v.null(), slot),
+    /** Why we left it alone the last time. */
+    note: maybe,
+  }).index("by_day", ["day", "thing"]),
   visits: defineTable({ day, at: v.number() }).index("by_day", ["day"]).index("by_at", ["at"]),
   asks: defineTable({
     day, state: words("working", "ready", "kept", "stopped"), kept: maybe, startedAt: v.number(), readyAt: v.union(v.number(), v.null()),

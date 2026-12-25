@@ -5,6 +5,9 @@ import type { Day } from "day-rules";
 // The rules' own way of naming a thing. `day-rules` does not hand these two out yet.
 import { doThing, nameThing, without } from "../../../packages/day-rules/src/words";
 
+/** From here on the rules say from when until when, and not just when. */
+const LONG = 90;
+
 export type IfNo = { thing: string; says: string }[];
 
 export function ifNo(before: Day, after: Day, to: string, about: string[]): IfNo {
@@ -12,7 +15,9 @@ export function ifNo(before: Day, after: Day, to: string, about: string[]): IfNo
   return after.things.filter(({ key, state }) => state === "on" && about.includes(key)).map((now) => {
     const name = person?.name ?? "They", was = before.things.find(({ key }) => key === now.key);
     const thing = { title: without(now.title, name) };
-    const spot = !was || (was.doer !== to && now.doer === to) ? null
+    // Somebody who can't look after Leo until 3:30 may well do it later. For a quick thing the hour does not matter.
+    const isNew = !was || (was.doer !== to && now.doer === to), lasts = now.light || now.end - now.start >= LONG;
+    const spot = isNew ? (now.doer === to && lasts ? `from ${clock(now.start)} to ${clock(now.end)}` : null)
       : was.where !== now.where ? (now.place === "home" ? "at home" : now.place === "online" ? "online" : `at ${now.where}`)
       : was.start !== now.start ? `at ${clock(now.start)}` : null;
     // A business is asked about a time or a place, and it has only the one thing with you.

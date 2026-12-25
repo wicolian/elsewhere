@@ -24,8 +24,6 @@ vi.mock("./recordings", () => ({
   }],
 }));
 
-// Eight whole plans, several times over. On a busy machine that takes a while.
-vi.setConfig({ testTimeout: 30_000 });
 let a: App;
 beforeEach(() => { vi.useFakeTimers({ now: MORNING }); a = app(); });
 afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); });
@@ -176,5 +174,19 @@ describe("letters and answers", () => {
     expect(await last("dad")).toMatch(/^Hi Dad\. One of my plans fell through\. /);
     expect(await last("dad")).not.toMatch(/Jo/);
     expect(await last("jo")).toMatch(/^Hi Jo\. Thank you for telling me\. /);
+  });
+
+  // Saying "Dad can't look after Leo" would make the next plan look foolish when it asks Dad to do it in the evening.
+  test("a no to something long says from when until when, and a no to something short does not", async () => {
+    const day = await a.brokenDay(), mine = { day, visitor: ME };
+    const wrongAfterNo = async (thing: string) => {
+      await a.t.mutation(api.levers.hand, { ...mine, thing, to: "dad" });
+      await a.pass(500);
+      const { token } = (await lettersOf(day)).findLast(({ to, state }) => to === "dad" && state === "sent")!;
+      await a.t.mutation(api.replies.answer, { token: token!, answer: "no" });
+      return (await a.view(day)).day.wrong;
+    };
+    expect(await wrongAfterNo("care")).toMatch(/^Dad can't look after Leo from .+ to 6 pm\.$/);
+    expect(await wrongAfterNo("pickup")).toBe("Dad can't pick up Leo.");
   });
 });

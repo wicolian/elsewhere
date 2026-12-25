@@ -32,7 +32,7 @@ The page only shows what is switched on.
 
 ### 2026-12-25 - 64ab6f2
 Built the engine first: a Convex component that gives a running app live copies of itself, called worlds. A world
-opens with two small writes and copies no rows. Your own functions run in it unchanged, what it wants to send is held
+opens with at most two small writes and copies no rows. Your own functions run in it unchanged, what it wants to send is held
 back, and one transaction merges it. A script proves the claims against a real local Convex, and Convex's Tour Chat
 demo runs on it with one import changed. The first story around it was a pretend market. It was thrown away for a
 problem people really have: a day that falls apart. Convex features: components, schema, indexes, mutations, scheduled

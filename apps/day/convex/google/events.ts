@@ -2,11 +2,7 @@
 // anybody or writes anything. The words of an event are other people's words. They are shown, and never followed.
 import { clock, HOME, list } from "day-rules";
 import type { Day, Person, PlaceKind, Thing } from "day-rules";
-// The rules' own knowledge of what a title says. `day-rules` does not hand it out yet.
-import { kindOf } from "../../../../packages/day-rules/src/kinds";
-import { People } from "../../../../packages/day-rules/src/read/people";
-import { deskOf, firmOf, placeOf } from "../../../../packages/day-rules/src/read/things";
-import { isLift } from "../../../../packages/day-rules/src/words";
+import { deskOf, firmOf, isLift, kindOf, People, placeOf } from "day-rules/titles";
 import type { Doc } from "../_generated/dataModel";
 import { free } from "../words/check";
 import { PEOPLE, THINGS, TITLE_CHARS } from "../sizes";

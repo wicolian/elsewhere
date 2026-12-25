@@ -1,4 +1,4 @@
-import { columns, rows } from "../../../../../packages/day-rules/results/2-troubles.json";
+import { columns, rows } from "day-rules/results/2-troubles.json";
 
 const total = (name: string) => {
   const column = columns.indexOf(name);

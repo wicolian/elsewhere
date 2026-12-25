@@ -69,9 +69,3 @@ function bare<Row extends { _id: unknown; _creationTime: number; day: Id<"days">
   const { _id, _creationTime, day, ...rest } = row;
   return rest;
 }
-
-/** Two days with the same shape are the same day to whoever lives it. */
-export const shapeOf = ({ things }: Day): string =>
-  things
-    .map(({ key, state, start, end, doer, place }) => (state === "on" ? [key, start, end, doer, place].join(" ") : `${key} ${state}`))
-    .sort().join("\n");

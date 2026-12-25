@@ -109,6 +109,8 @@ export type Plan = {
   failed: boolean;
   /** 1 is the best, null while working */
   rank: number | null;
+  /** two plans with the same shape are the same day. null while working, and when it failed */
+  shape: string | null;
   /** who made it: a model, a model that the rules had to help, or the rules alone */
   by: "ai" | "helped" | "rules";
   /** what does not work in it yet */

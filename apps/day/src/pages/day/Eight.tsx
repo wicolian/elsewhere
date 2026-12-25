@@ -5,7 +5,7 @@ import type { DayApp, Plan } from "../../live/types";
 import { COPY_INKS } from "../../town/inks";
 import { viewOf } from "../../town/view";
 import { TownPrint } from "../../ui/TownPrint";
-import { count, gist, people } from "./words";
+import { agree, count, daysOf, gist, people } from "./words";
 
 type EightProps = { app: DayApp; real: Day; plans: Plan[]; open(key: string): void; back(): void };
 
@@ -13,9 +13,8 @@ type EightProps = { app: DayApp; real: Day; plans: Plan[]; open(key: string): vo
 export function Eight({ app, real, plans, open, back }: EightProps) {
   const ready = plans.filter((plan) => plan.doing === null).length;
   const done = ready === plans.length;
-  // The order changes once, when all are done: moving targets are hard to read and harder to tap.
-  const order = done ? [...plans].sort((a, b) => (a.rank ?? 99) - (b.rank ?? 99)) : plans;
-  const work = plans.filter((plan) => !plan.failed).length;
+  const days = useMemo(() => daysOf(plans), [plans]);
+  const work = days.filter(({ plan }) => !plan.failed).length;
   return (
     <>
       <div className="say" aria-live="polite">
@@ -33,13 +32,15 @@ export function Eight({ app, real, plans, open, back }: EightProps) {
           Back to the broken day
         </button>
       </div>
-      <ol className="eight">
-        {order.map((plan) => (
+      <ol className="eight" data-of={days.length}>
+        {days.map(({ plan, same }) => (
           <InCopy key={plan.key} plan={plan}>
             <Copy
               app={app}
               real={real}
               plan={plan}
+              also={agree(same)}
+              others={days.map((day) => day.plan)}
               place={plans.indexOf(plan)}
               open={open}
               best={plan.rank === 1}
@@ -55,12 +56,16 @@ type CopyProps = {
   app: DayApp;
   real: Day;
   plan: Plan;
+  /** who else came to this day */
+  also: string | null;
+  /** all the days it is seen next to */
+  others: Plan[];
   place: number;
   best: boolean;
   open(key: string): void;
 };
 
-function Copy({ app, real, plan, place, best, open }: CopyProps) {
+function Copy({ app, real, plan, also, others, place, best, open }: CopyProps) {
   const day = app.usePlanDay(plan.key) ?? real;
   const view = useMemo(() => viewOf(day, { real }), [day, real]);
   const ink = COPY_INKS[place % COPY_INKS.length]!;
@@ -89,9 +94,10 @@ function Copy({ app, real, plan, place, best, open }: CopyProps) {
         </span>
         {misses && <span className="but">{misses}</span>}
         <span className="what">
-          {plan.failed ? "No day that works this way." : (plan.doing ?? gist(plan, app.plans ?? []))}
+          {plan.failed ? "No day that works this way." : (plan.doing ?? gist(plan, others))}
         </span>
         {isThere && <span className="ask">{people(real, plan, toTell(real, day))}</span>}
+        {also && <span className="ask">{also}</span>}
       </button>
     </li>
   );

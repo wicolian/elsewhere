@@ -14,7 +14,8 @@ import { agentsOf, contactsIn, isOpen, saidNoToday, toPlan } from "./desk";
 import { internalQuery, worlds } from "./elsewhere";
 import { ASK_LIFE_MS, atMost, LEVERS_PER_STEP, limiter, RULES_MS, SPEND_PER_RUN, STEP_MS } from "./limits";
 import { wake } from "./phones";
-import { load, shapeOf } from "./rows";
+import { load } from "./rows";
+import { shapeOf } from "./same";
 import { outcome, pulled } from "./schema";
 
 const lease = { agent: v.id("agents"), lease: v.string() };
@@ -247,19 +248,18 @@ function worth({ outcome }: Doc<"agents">): number {
   return -100 * problems + 3 * kept - moved - 4 * dropped - 2 * later - 1.5 * asks.length + Math.min(slack, 30) / 15;
 }
 
-/** Somebody has this very day already. The rules make another one, with whatever temper gives a new shape. */
+/**
+ * Somebody has this very day already. When the rules know another one that suits this temper, it becomes that one. When
+ * they don't, the two agree: a day with few ways out gets fewer than eight plans, and not one that is only different.
+ */
 async function differ(ctx: MutationCtx, twin: Doc<"agents">, real: Day, taken: Set<string>): Promise<boolean> {
-  const own = temperOf(twin);
-  for (const temper of [own, ...TEMPERS.filter((one) => one !== own)]) {
-    const { pulls, day } = plan(real, temper.key);
-    const shape = shapeOf(day);
-    if (taken.has(shape) || !pulls.length) continue;
-    taken.add(shape);
-    const lease = await startOver(ctx, twin, { mode: "rules", todo: pulls as Pull[] });
-    await ctx.scheduler.runAfter(0, internal.crew.step, { agent: twin._id, lease });
-    return true;
-  }
-  return false;
+  const { pulls, day } = plan(real, temperOf(twin).key);
+  const shape = shapeOf(day);
+  if (taken.has(shape) || !pulls.length) return false;
+  taken.add(shape);
+  const lease = await startOver(ctx, twin, { mode: "rules", todo: pulls as Pull[] });
+  await ctx.scheduler.runAfter(0, internal.crew.step, { agent: twin._id, lease });
+  return true;
 }
 
 /** A new copy and a new lease for an agent whose plan was no use. */

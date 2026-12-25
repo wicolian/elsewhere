@@ -248,6 +248,10 @@ ol.eight {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 24px 18px;
 }
+/* Planners that agree leave fewer days than eight, and those look better in threes. */
+ol.eight:is([data-of="1"], [data-of="2"], [data-of="3"], [data-of="5"], [data-of="6"]) {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
 .copy button {
   width: 100%;
   height: 100%;
@@ -607,7 +611,7 @@ p.sends {
 }
 
 @media (max-width: 1100px) {
-  ol.eight {
+  ol.eight[data-of] {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .shocks {

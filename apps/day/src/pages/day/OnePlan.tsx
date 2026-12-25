@@ -11,7 +11,7 @@ import { TownPrint } from "../../ui/TownPrint";
 import { Change } from "./Change";
 import { WhoSends } from "./Mail";
 import { Walk } from "./Walk";
-import { MADE_BY, messages } from "./words";
+import { agree, count, daysOf, MADE_BY, messages } from "./words";
 
 /** How long full colour takes to run over the whole picture when a plan becomes real. */
 const FLOOD = 1300;
@@ -36,6 +36,8 @@ export function OnePlan({ app, real, plan, back }: Props) {
   const misses = useMemo(() => promise(plan.key as TemperKey, real, day), [plan.key, real, day]);
   const yours = useMemo(() => toTell(real, day), [real, day]);
   const view = useMemo(() => viewOf(day, { real, you, found }), [day, real, you, found]);
+  const days = useMemo(() => daysOf(app.plans!), [app.plans]);
+  const also = agree(days.find((one) => one.plan === plan)?.same ?? []);
   const trouble = new Set(found.flatMap((problem) => problem.things));
   const open = clashes.some((clash) => !settled[clash.key]);
 
@@ -57,11 +59,12 @@ export function OnePlan({ app, real, plan, back }: Props) {
     <div className="one" style={{ "--copy": ink } as React.CSSProperties}>
       <header className="title">
         <button type="button" className="quiet" onClick={back}>
-          All eight
+          {days.length === 1 ? "Back" : `All ${count(days.length).toLowerCase()}`}
         </button>
         <h1>{plan.name}</h1>
         <p>{plan.says}</p>
         {misses && <p className="but">{misses}</p>}
+        {also && <p>{also}</p>}
       </header>
       <div className="look">
         <TownPrint

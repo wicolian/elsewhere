@@ -12,7 +12,8 @@ import { internalMutation, mutation } from "./elsewhere";
 import { retell } from "./letters";
 import type { Ctx } from "./letters";
 import { THINGS } from "./sizes";
-import { asItWas, load, save, shapeOf } from "./rows";
+import { asItWas, load, save } from "./rows";
+import { shapeOf } from "./same";
 import { outcome, place, pulled } from "./schema";
 
 type Outcome = Infer<typeof outcome>;

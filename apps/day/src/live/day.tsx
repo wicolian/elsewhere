@@ -230,6 +230,7 @@ const planFrom = ({
 }: Agent): Plan => ({
   ...{ key, name, says, world, rank, changes: result.changes as Plan["changes"], problems: result.problems },
   doing: state === "working" ? doing : null,
+  shape: state === "done" ? result.shape : null,
   failed: state === "failed",
   by: mode === "rules" ? "rules" : fixedByRules ? "helped" : "ai",
   letters: result.letters.map((letter) => ({ ...HELD, ...letter })),

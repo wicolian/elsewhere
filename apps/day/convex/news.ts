@@ -15,6 +15,7 @@ import { mailed } from "./mail";
 import { phoneOf, stillTalking } from "./phones";
 import { page, photon, say } from "./photon";
 import { load, rowsOf } from "./rows";
+import { once } from "./same";
 import { broken, offer as offerText } from "./telling";
 import type { Offered } from "./telling";
 
@@ -86,12 +87,15 @@ export const read = internalMutation({
   },
 });
 
-export const plansOf = async (ctx: Pick<QueryCtx, "db">, ask: Id<"asks">) =>
-  (await agentsOf(ctx, ask))
+/** The days that work, best first, each of them once. */
+export async function plansOf(ctx: Pick<QueryCtx, "db">, ask: Id<"asks">) {
+  const work = (await agentsOf(ctx, ask))
     .filter(
       ({ rank, state, outcome }) => rank !== null && state === "done" && outcome && !outcome.problems.length,
     )
     .sort((a, b) => a.rank! - b.rank!);
+  return once(work, ({ outcome }) => outcome!.shape).map(({ plan }) => plan);
+}
 
 /** The eight are ready. */
 // elsewhere-ignore: a phone is no part of a day, so no plan has to remember it

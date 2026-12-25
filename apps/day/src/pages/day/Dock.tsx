@@ -86,7 +86,7 @@ export function Broken({ app, found, solve }: BrokenProps) {
       </ul>
       <div className="acts">
         <button type="button" className="go" onClick={solve}>
-          {app.plans ? "See the eight again" : "Find me a day that works"}
+          {app.plans ? "See the plans again" : "Find me a day that works"}
         </button>
         {sample && !letters.length && (
           <button type="button" className="quiet" onClick={app.restart}>

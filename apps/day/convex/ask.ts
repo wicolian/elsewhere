@@ -15,7 +15,8 @@ import { worlds } from "./elsewhere";
 import { AGENTS, ASK_LIFE_MS, atMost, limiter, RULES_MS, SPEND_PER_RUN, THINK_MS } from "./limits";
 import { tellClash } from "./clashes";
 import { RECORDINGS } from "./recordings";
-import { load, shapeOf } from "./rows";
+import { load } from "./rows";
+import { shapeOf } from "./same";
 
 const OVER = "These plans are no longer open. Ask for eight new ones.";
 
@@ -83,7 +84,7 @@ export const view = query({
       day: ask.day, state: ask.state, kept: ask.kept, startedAt: ask.startedAt, readyAt: ask.readyAt,
       agents: agents.map(({ index, world, state, mode, fixedByRules, doing, outcome, rank }) => {
         const { key, name, says } = TEMPERS[index]!;
-        const { shape: _, ...result } = outcome ?? { shape: null, problems: [], changes: [], letters: [], measure: null };
+        const result = outcome ?? { shape: null, problems: [], changes: [], letters: [], measure: null };
         return { key, name, says, world, state, mode, fixedByRules, doing, rank, ...result };
       }),
     };

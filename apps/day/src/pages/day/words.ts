@@ -1,4 +1,5 @@
 import { inside, list, nameOf, type Day, type ToTell } from "day-rules";
+import { once } from "../../../convex/same";
 import { apart } from "../../../convex/telling";
 import type { Letter, Plan } from "../../live/types";
 
@@ -29,9 +30,25 @@ export const messages = (n: number, sends: boolean, yours: number) =>
       : "Nobody has to be told."
     : `${sends ? "Sends" : "Gets you"} ${n} ${n === 1 ? "message" : "messages"}${sends ? "" : " ready to send"}.`;
 
+/**
+ * The days to choose from. The order changes once, when all are done: moving targets are hard to read and harder to
+ * tap. From then on a day that several planners came to is there once.
+ */
+export function daysOf(plans: Plan[]): { plan: Plan; same: Plan[] }[] {
+  if (plans.some(({ doing }) => doing !== null)) return plans.map((plan) => ({ plan, same: [] }));
+  const best = [...plans].sort((a, b) => (a.rank ?? 99) - (b.rank ?? 99));
+  return once(best, ({ shape }) => shape);
+}
+
+/** "“Free evening” and “People first” come to the same day." */
+export const agree = (same: Plan[]) =>
+  same.length === 0
+    ? null
+    : `${list(same.map(({ name }) => `“${name}”`))} ${same.length === 1 ? "comes" : "come"} to the same day.`;
+
 const SHOWN = 2;
 
-/** The two changes that set a plan apart from the other seven, and how many there are besides. */
+/** The two changes that set a plan apart from the others, and how many there are besides. */
 export function gist(plan: Plan, plans: Plan[]): string {
   const all = plans.map(({ changes }) => changes);
   const says = apart(plan.changes, all)

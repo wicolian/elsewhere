@@ -14,6 +14,7 @@ import {
   type Sample,
 } from "day-rules";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { shapeOf } from "../../convex/same";
 import { HELD } from "./held";
 import type { DayApp, Letter, Plan, Yours } from "./types";
 import { understand } from "./understand";
@@ -180,6 +181,7 @@ function rank(real: Day, copies: Record<string, Copy>): Plan[] {
     ...{ key: one.temper.key, name: one.temper.name, says: one.temper.says, doing: one.copy.doing },
     ...{ rank: done ? order.indexOf(one) + 1 : null, by: "rules", world: null, failed: false, problems: [] },
     ...{ changes: changes(real, one.copy.day), letters: lettersOf(real, one.copy) },
+    shape: one.copy.doing === null ? shapeOf(one.copy.day) : null,
   }));
 }
 

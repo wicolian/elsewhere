@@ -38,6 +38,7 @@ import type * as recordings from "../recordings.js";
 import type * as replies from "../replies.js";
 import type * as report from "../report.js";
 import type * as rows from "../rows.js";
+import type * as same from "../same.js";
 import type * as services from "../services.js";
 import type * as shocks from "../shocks.js";
 import type * as sizes from "../sizes.js";
@@ -86,6 +87,7 @@ declare const fullApi: ApiFromModules<{
   replies: typeof replies;
   report: typeof report;
   rows: typeof rows;
+  same: typeof same;
   services: typeof services;
   shocks: typeof shocks;
   sizes: typeof sizes;

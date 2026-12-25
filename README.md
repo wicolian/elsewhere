@@ -47,7 +47,7 @@ cd apps/day
 pnpm dev:convex
 ```
 
-Leave that running. In another terminal, in the same folder, `pnpm dev` opens the site at http://127.0.0.1:5273.
+Leave that running. When it says "Convex functions ready", run `pnpm dev` in the same folder in another terminal. The site is at http://127.0.0.1:5273.
 
 Without any keys everything works except signing in, speaking, texting, and your own calendar and mail, and the eight plans come from the rules. The site says so. [`convex.config.ts`](apps/day/convex/convex.config.ts) lists each key and what it switches on.
 

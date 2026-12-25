@@ -84,10 +84,12 @@
 }
 .dock.ask form {
   grid-column: 2;
+}
+.tell {
   display: flex;
   gap: 16px;
 }
-.dock.ask input {
+.tell input {
   flex: 1;
   min-width: 0;
   background: none;
@@ -97,13 +99,13 @@
   padding: 6px 2px 7px;
   outline: none;
 }
-.dock.ask input:focus {
+.tell input:focus {
   border-color: var(--pink);
 }
-.dock.ask input::placeholder {
+.tell input::placeholder {
   color: var(--ink-3);
 }
-.dock.ask form button:disabled {
+.tell button:disabled {
   opacity: 0.4;
 }
 
@@ -176,6 +178,15 @@
 }
 .stand {
   font-weight: 700;
+}
+.ways-on {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+}
+.dock.ask.own input {
+  font-size: 20px;
 }
 .yes .stand {
   color: #08703c;

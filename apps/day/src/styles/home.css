@@ -28,8 +28,15 @@
 .hero {
   min-height: calc(100svh - 60px);
   display: grid;
-  grid-template-rows: auto auto minmax(300px, 1fr) auto auto;
+  grid-template-rows: auto auto auto minmax(280px, 1fr) auto auto;
   padding: 0 var(--edge) 14px;
+}
+.hero .tell {
+  z-index: 1;
+  margin-bottom: 6px;
+}
+.hero .tell input {
+  font-size: 18px;
 }
 .hero h1 {
   font-size: clamp(32px, 5vw, 78px);
@@ -292,8 +299,12 @@
   .strip .small {
     aspect-ratio: 1.6;
   }
-  .hero .note {
+  .hero .tell {
     order: 6;
+    margin: 20px 0 0;
+  }
+  .hero .note {
+    order: 7;
     margin-top: 16px;
   }
   .part .words p {

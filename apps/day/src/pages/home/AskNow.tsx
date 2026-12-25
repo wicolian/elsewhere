@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useLocation } from "wouter";
+import type { Given } from "../New";
 
 export function AskNow() {
   const [text, setText] = useState("");
@@ -11,7 +12,7 @@ export function AskNow() {
         onSubmit={(event) => {
           event.preventDefault();
           // In the history entry and not in the address, so nobody's day ends up in a log.
-          go("/new", { state: { said: text.trim() } });
+          go("/new", { state: { said: text.trim(), start: true } satisfies Given });
         }}
       >
         <textarea

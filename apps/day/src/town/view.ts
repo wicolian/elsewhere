@@ -2,6 +2,8 @@ import { problems, type Day, type Problem, type Thing } from "day-rules";
 import type { Plot, View } from "./stage";
 
 const HOUR = 60;
+/** Where the road of a day begins that has nothing on it yet. */
+const MORNING = 8 * HOUR;
 
 /**
  * Turns a day into what the town needs to draw it. In a copy, `real` is the day it was copied from. The road is at least
@@ -52,7 +54,7 @@ const alike = (a: Thing, b: Thing) =>
 /** From the full hour before now, or before the first thing when that is later, to the full hour after the last. */
 function span(day: Day, hours: number) {
   const on = day.things.filter((thing) => thing.state === "on");
-  const first = on.length ? Math.min(...on.map((thing) => thing.start)) - HOUR : day.minute;
+  const first = on.length ? Math.min(...on.map((thing) => thing.start)) - HOUR : MORNING;
   const begins = Math.max(day.minute, first);
   const last = Math.max(begins + hours * HOUR, ...on.map((thing) => thing.end));
   const start = Math.floor((begins - 20) / HOUR) * HOUR;

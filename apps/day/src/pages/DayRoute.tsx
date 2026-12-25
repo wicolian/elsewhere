@@ -1,7 +1,8 @@
 import { useMutation } from "convex/react";
-import { SAMPLES, type Sample } from "day-rules";
+import { SAMPLES, type Day, type Sample } from "day-rules";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useParams, useSearch } from "wouter";
+import { useHistoryState } from "wouter/use-browser-location";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import { server } from "../live/account";
@@ -12,6 +13,7 @@ import { visitor } from "../live/visitor";
 import { useTitle } from "../site/title";
 import { Notice } from "../ui/Notice";
 import { DayPage } from "./Day";
+import type { Given } from "./New";
 
 /**
  * `/demo` makes a fresh sample day and becomes `/day/:id`, on the same screen. `?broke=fever&open=ask` arrives with the
@@ -30,6 +32,9 @@ export function DayRoute() {
   const share = search.get("share");
   return server ? <OnServer id={id} share={share} {...wanted} /> : <InBrowser {...wanted} />;
 }
+
+/** What the page where you type hands over: your words, and the day your browser already made of them. */
+export type Built = { said: string; meanwhile: Day };
 
 type Wanted = { broke: string | null; open: string | null; sample: Sample };
 
@@ -64,16 +69,21 @@ function OnServer({ id, share, ...first }: Wanted & { id: string | undefined; sh
   }, [id, sample, start, shock, solve, go]);
 
   // The words and the town are there at once. The day behind them follows a moment later.
+  const built = useHistoryState<Built | null>();
   const meanwhile = useMemo((): DayState | undefined => {
-    if (id) return undefined;
+    const blank = { id: "", mine: true, letters: [], unsure: [], shared: false };
+    if (id) return built?.meanwhile && { ...blank, day: built.meanwhile, sample: null, reading: true };
     const { key, name, says, day } = sample;
-    return { id: "", day, mine: false, sample: { key, name, says, shocks: [] }, letters: [], reading: false };
-  }, [id, sample]);
+    return { ...blank, day, sample: { key, name, says, shocks: [] }, reading: false };
+  }, [id, sample, built]);
   const app = useLiveDay({
     id: (id as Id<"days"> | undefined) ?? null,
     share,
     tell: setProblem,
     restart: () => go(app.state?.sample ? "/demo" : "/new"),
+    rephrase: built?.said
+      ? () => go("/new", { state: { said: built.said, instead: id! } satisfies Given })
+      : null,
     ...(meanwhile ? { meanwhile } : {}),
   });
   const other = (key: string) => {

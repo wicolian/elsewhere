@@ -1,6 +1,6 @@
 import { problems } from "day-rules";
-import { useEffect, useMemo, useRef } from "react";
-import { Link } from "wouter";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link, useLocation } from "wouter";
 import { useLocalDay } from "../../live/local";
 import type { DayApp, Plan } from "../../live/types";
 import { COPY_INKS } from "../../town/inks";
@@ -9,6 +9,7 @@ import { usePress } from "../../ui/Paper";
 import { Pins, thingPins } from "../../ui/Pins";
 import { TownPrint } from "../../ui/TownPrint";
 import { gist } from "../day/words";
+import type { Given } from "../New";
 
 const BROKE = "fever";
 
@@ -46,11 +47,9 @@ export function Hero() {
           <Link href="/demo" className="go">
             Break this day yourself
           </Link>
-          <Link href="/new" className="quiet">
-            Use my own day
-          </Link>
         </div>
       </div>
+      <MyDay />
       <TownPrint
         id="real"
         view={view}
@@ -70,6 +69,32 @@ export function Hero() {
         that check the AIs.
       </p>
     </section>
+  );
+}
+
+/** The other way in: your own day, in one line. The page behind it takes over from here. */
+function MyDay() {
+  const [text, setText] = useState("");
+  const [, go] = useLocation();
+  return (
+    <form
+      className="tell"
+      onSubmit={(event) => {
+        event.preventDefault();
+        go("/new", { state: { said: text.trim() } satisfies Given });
+      }}
+    >
+      <input
+        value={text}
+        onChange={(event) => setText(event.target.value)}
+        aria-label="Your own day"
+        placeholder="Or type your own: 9 standup, 11 dentist, pick up Leo at 3"
+        maxLength={1200}
+      />
+      <button type="submit" className="quiet">
+        Use my day
+      </button>
+    </form>
   );
 }
 

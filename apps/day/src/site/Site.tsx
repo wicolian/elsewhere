@@ -5,6 +5,7 @@ import { Callback, Days, SignIn } from "../pages/Account";
 import { DayRoute } from "../pages/DayRoute";
 import { Home } from "../pages/Home";
 import { Lost } from "../pages/Lost";
+import { New } from "../pages/New";
 import { Privacy } from "../pages/Privacy";
 import { Reply } from "../pages/Reply";
 import { Paper } from "../ui/Paper";
@@ -21,6 +22,7 @@ export function Site() {
           <Switch>
             <Route path="/" component={Home} />
             <Route path={/^\/(?:demo|day\/(?<id>\w+))\/?$/} component={DayRoute} />
+            <Route path="/new" component={server ? New : Lost} />
             <Route path="/r/:token" component={server ? Reply : Lost} />
             <Route path="/days" component={Days} />
             <Route path="/sign-in" component={SignIn} />

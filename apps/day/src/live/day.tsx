@@ -17,16 +17,18 @@ export const sentence = (error: unknown) =>
 type Options = {
   /** null while the day is being made */
   id: Id<"days"> | null;
-  /** what to show until the day is there */
+  /** what to show until the day is there, and until its words are read */
   meanwhile?: DayState;
   share?: string | null;
   restart(): void;
+  /** back to the words this day was made of */
+  rephrase: (() => void) | null;
   /** something the person asked for was refused */
   tell(problem: string): void;
 };
 
 /** The same app as `useLocalDay`, on Convex: shared, live, with agents at work in eight copies. */
-export function useLiveDay({ id, meanwhile, share, restart, tell }: Options): DayApp {
+export function useLiveDay({ id, meanwhile, share, restart, rephrase, tell }: Options): DayApp {
   const convex = useConvex();
   const who = useMemo(() => ({ visitor: visitor(), ...(share ? { share } : {}) }), [share]);
   const mine = id ? { day: id, ...who } : "skip";
@@ -37,14 +39,16 @@ export function useLiveDay({ id, meanwhile, share, restart, tell }: Options): Da
 
   const state = useMemo<DayState | undefined>(
     () =>
-      seen && id
+      seen && id && !(meanwhile && seen.reading && !seen.day.things.length)
         ? {
             id,
             day: seen.day,
             mine: seen.owner,
             sample: seen.sample && { ...seen.sample, shocks: seen.troubles },
             letters: seen.letters.flatMap(shown),
-            reading: false,
+            reading: seen.reading,
+            unsure: seen.unsure,
+            shared: seen.shared,
           }
         : meanwhile,
     [seen, id, meanwhile],
@@ -68,6 +72,23 @@ export function useLiveDay({ id, meanwhile, share, restart, tell }: Options): Da
 
   return {
     state,
+    owning:
+      id && seen?.owner && !seen.sample
+        ? {
+            rephrase,
+            async share(on) {
+              let link: string | null = null;
+              await orTell(async () => {
+                link = await convex.mutation(api.days.share, { day: id, on, ...who });
+              });
+              return link && `${location.origin}/day/${id}?share=${link}`;
+            },
+            async forget() {
+              await orTell(() => convex.mutation(api.days.forget, { day: id, ...who }));
+              restart();
+            },
+          }
+        : null,
     plans,
     usePlanDay: useDayHere,
     useClashes(plan) {
@@ -76,7 +97,7 @@ export function useLiveDay({ id, meanwhile, share, restart, tell }: Options): Da
     },
     shock: (shock) =>
       void (id && orTell(() => convex.mutation(api.shocks.sample, { day: id, shock, ...who }))),
-    tell: (text) => void text,
+    tell: (text) => void (id && orTell(() => convex.mutation(api.shocks.tell, { day: id, text, ...who }))),
     solve: () => void (id && orTell(() => start({ day: id, ...who }))),
     stop: () => void (ask && orTell(() => convex.mutation(api.ask.stop, { ask, ...who }))),
     async keep(plan, settle) {
@@ -113,11 +134,11 @@ export function useLiveDay({ id, meanwhile, share, restart, tell }: Options): Da
 type Seen = typeof api.days.view._returnType;
 type Agent = (typeof api.ask.view._returnType)["agents"][number];
 
-function shown({ to, asks, text, state, note, token }: Seen["letters"][number]): Letter[] {
+function shown({ to, asks, text, state, note, token, reach }: Seen["letters"][number]): Letter[] {
   if (state === "replaced" || state === "unneeded") return [];
   return [
     {
-      ...{ to, asks, text, note, link: token && `${location.origin}/r/${token}` },
+      ...{ to, asks, text, note, reach, link: token && `${location.origin}/r/${token}` },
       state: state === "sending" ? "sent" : state,
     },
   ];
@@ -139,7 +160,13 @@ const planFrom = ({
   doing: state === "working" ? doing : null,
   failed: state === "failed",
   by: mode === "rules" ? "rules" : fixedByRules ? "helped" : "ai",
-  letters: result.letters.map((letter) => ({ ...letter, state: "held", note: null, link: null })),
+  letters: result.letters.map((letter) => ({
+    ...letter,
+    state: "held",
+    note: null,
+    link: null,
+    reach: null,
+  })),
 });
 
 /** Everything inside is about one plan's copy of the day. */

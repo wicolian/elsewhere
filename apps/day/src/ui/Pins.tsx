@@ -21,7 +21,7 @@ export function Pins({ print, pins, hours = true }: { print: string; pins: Pin[]
       const at = press.whereabouts(print);
       all.style.opacity = at ? "1" : "0";
       if (!at) return;
-      const now = [...at.things.values()]
+      const now = [...at.things.values(), ...at.hours.slice(0, 2).map((hour) => hour.at)]
         .map(([u, v]) => `${Math.round(u * at.width)},${Math.round(v * at.height)}`)
         .join(" ");
       if (now === before && !changed.current) return;

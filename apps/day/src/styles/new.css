@@ -1,0 +1,163 @@
+/* where you type your day */
+.day.new {
+  min-height: 100svh;
+}
+.new main {
+  grid-template-rows: auto auto minmax(300px, 1fr);
+}
+.new .say {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 20px;
+}
+.new form {
+  z-index: 1;
+  margin: 14px 0 12px;
+  display: grid;
+  gap: 14px;
+}
+
+/* The words, and the same words under them that carry the marks. Both need the same letters in the same places. */
+.said {
+  position: relative;
+  max-width: 1120px;
+  min-height: 3.05em;
+  font: 500 clamp(21px, 2.05vw, 31px) / 1.5 var(--text);
+}
+.said .marks,
+.said textarea {
+  font: inherit;
+  letter-spacing: 0;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  padding: 2px 0;
+}
+.marks {
+  color: transparent;
+}
+.marks mark {
+  color: transparent;
+  background: none;
+}
+.said textarea {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: none;
+  resize: none;
+  overflow: hidden;
+  outline: none;
+  caret-color: var(--pink);
+}
+.said textarea::placeholder {
+  color: var(--ink-3);
+  opacity: 0.75;
+}
+.marks .thing {
+  text-decoration: underline 3px var(--ink);
+  text-underline-offset: 7px;
+  text-decoration-skip-ink: none;
+}
+.marks .wrong {
+  background: color-mix(in srgb, var(--pink-lit) 34%, transparent);
+  border-radius: 3px;
+}
+.marks .unsure {
+  text-decoration: underline 3px dotted var(--pink);
+  text-underline-offset: 7px;
+  text-decoration-skip-ink: none;
+}
+/* Safari on a phone indents the text in a text box, and there is no way to ask it not to. */
+@supports (-webkit-touch-callout: none) {
+  .said .marks {
+    padding-inline: 3px;
+  }
+  .said textarea {
+    margin-inline: 0;
+  }
+}
+.heard:empty {
+  display: none;
+}
+.heard p {
+  color: var(--pink);
+  font-weight: 700;
+}
+.heard .guess {
+  color: var(--ink-2);
+  font-weight: 400;
+}
+.new .acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+}
+.new .acts .on {
+  background: var(--pink);
+  color: #fff;
+  box-shadow: none;
+}
+.tries {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  color: var(--ink-2);
+}
+.tries button {
+  color: var(--ink);
+}
+
+/* a day of your own */
+.say .owned {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  font-size: 15px;
+}
+.owned button,
+.owned a {
+  color: var(--ink);
+}
+.say .unsure,
+.nothing .unsure {
+  color: var(--pink);
+  font-weight: 700;
+}
+.dock.reading {
+  font: 400 24px/1.2 var(--sign);
+  min-height: 96px;
+  align-content: center;
+  animation-delay: 700ms;
+}
+.nothing {
+  align-self: center;
+  max-width: 34em;
+  display: grid;
+  gap: 14px;
+  justify-items: start;
+  font-size: 18px;
+}
+.nothing h1 {
+  font-size: clamp(27px, 3.3vw, 50px);
+}
+
+@media (max-width: 700px) {
+  .day.new main {
+    grid-template-rows: auto auto minmax(260px, 1fr);
+  }
+  .new form {
+    margin-top: 10px;
+  }
+  .new .acts .go {
+    padding: 15px 20px 16px;
+    font-size: 17px;
+  }
+  .tries {
+    width: 100%;
+    font-size: 15px;
+  }
+}

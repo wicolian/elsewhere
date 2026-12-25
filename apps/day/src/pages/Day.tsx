@@ -1,5 +1,6 @@
 import { SAMPLES, problems, type Problem } from "day-rules";
 import { useMemo, useState } from "react";
+import { Link } from "wouter";
 import { InCopy } from "../live/day";
 import type { DayApp } from "../live/types";
 import { viewOf } from "../town/view";
@@ -9,6 +10,7 @@ import { TownPrint } from "../ui/TownPrint";
 import { Answers, Broken, WhatHappened } from "./day/Dock";
 import { Eight } from "./day/Eight";
 import { OnePlan } from "./day/OnePlan";
+import { Owned } from "./day/Owned";
 import { count } from "./day/words";
 
 type Props = {
@@ -41,7 +43,7 @@ export function DayPage({ app, first = null, other }: Props) {
     <div className={`day ${scene}`}>
       <Header>
         <button type="button" className="quiet" onClick={app.restart}>
-          Start over
+          {state.sample ? "Start over" : "Another day"}
         </button>
       </Header>
       <main>
@@ -72,20 +74,21 @@ const Opening = () => (
 );
 
 function Today({ app, found, other }: { app: DayApp; found: Problem[]; other: Props["other"] }) {
-  const { day, sample, letters } = app.state!;
+  const { day, sample, letters, reading, unsure } = app.state!;
   const view = useMemo(() => viewOf(day, { found }), [day, found]);
   const trouble = new Set(found.flatMap((problem) => problem.things));
   const waiting = letters.some((letter) => letter.asks && letter.state === "sent");
+  if (!day.things.length && !reading) return <Nothing app={app} />;
   return (
     <>
       <div className="say" aria-live="polite">
         {found.length ? (
           <>
-            <h1>{day.wrong ?? "Today does not work yet."}</h1>
+            <h1>{day.wrong ?? "This day does not work yet."}</h1>
             <p>
               {trouble.size === 1
-                ? "One thing on today no longer works."
-                : `${count(trouble.size)} things on today no longer work.`}
+                ? "One thing no longer works."
+                : `${count(trouble.size)} things no longer work.`}
             </p>
           </>
         ) : letters.length ? (
@@ -103,24 +106,64 @@ function Today({ app, found, other }: { app: DayApp; found: Problem[]; other: Pr
           <>
             <h1>A full day, and it just about works.</h1>
             <p>
-              {sample?.says} {sample && other && <Others now={sample.key} other={other} />}
+              {sample ? sample.says : "Nothing has gone wrong yet. When it does, say it here."}{" "}
+              {sample && other && <Others now={sample.key} other={other} />}
             </p>
           </>
         )}
+        {!letters.length &&
+          unsure.map((one) => (
+            <p key={one} className="unsure">
+              {one}
+            </p>
+          ))}
+        {app.owning && <Owned owning={app.owning} state={app.state!} />}
       </div>
       <TownPrint id="real" view={view} fade={0.16} className="town" label={spoken(found, day.things.length)}>
         <Pins print="real" pins={thingPins(day, trouble)} />
       </TownPrint>
-      {found.length ? (
-        <Broken found={found} solve={app.solve} undo={letters.length ? null : app.restart} />
+      {reading ? (
+        <p className="dock reading" role="status">
+          Reading what you wrote
+        </p>
+      ) : !app.state!.mine ? (
+        <Guest />
+      ) : found.length ? (
+        <Broken found={found} solve={app.solve} undo={sample && !letters.length ? app.restart : null} />
       ) : letters.length ? (
-        <Answers day={day} letters={letters} own={!sample} />
+        <Answers app={app} />
       ) : (
         <WhatHappened app={app} />
       )}
     </>
   );
 }
+
+/** Somebody gave you a link to their day. */
+const Guest = () => (
+  <section className="dock broken" aria-label="Your visit">
+    <p>You are looking at somebody else's day. It changes here as it changes for them.</p>
+    <Link href="/new" className="go">
+      Try it with my day
+    </Link>
+  </section>
+);
+
+/** Words came in, and no day came out of them. */
+const Nothing = ({ app }: { app: DayApp }) => (
+  <div className="nothing">
+    <h1>There was no day in that.</h1>
+    <p>Say what is on and when, like "standup at 9, lunch with Sam at 1, pick up Leo at 3".</p>
+    {app.state!.unsure.map((one) => (
+      <p key={one} className="unsure">
+        {one}
+      </p>
+    ))}
+    <button type="button" className="go" onClick={app.owning?.rephrase ?? app.restart}>
+      Say it again
+    </button>
+  </div>
+);
 
 function Others({ now, other }: { now: string; other(sample: string): void }) {
   return (

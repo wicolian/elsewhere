@@ -1,42 +1,56 @@
-import { nameOf, type Day, type Problem } from "day-rules";
+import { nameOf, type Problem } from "day-rules";
 import { useState } from "react";
 import type { DayApp, Letter } from "../../live/types";
-import { inside } from "./words";
+import { PassOn } from "./PassOn";
 
 /** The strip under the town: the one thing to do next. */
 export function WhatHappened({ app }: { app: DayApp }) {
-  const [text, setText] = useState("");
   const shocks = app.state?.sample?.shocks ?? [];
   return (
-    <section className="dock ask" aria-labelledby="ask">
+    <section className={`dock ask ${shocks.length ? "" : "own"}`} aria-labelledby="ask">
       <h2 id="ask">What goes wrong?</h2>
-      <ul className="shocks">
-        {shocks.map((shock) => (
-          <li key={shock.key}>
-            <button type="button" onClick={() => app.shock(shock.key)}>
-              {shock.says}
-            </button>
-          </li>
-        ))}
-      </ul>
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (text.trim()) app.tell(text.trim());
-        }}
-      >
-        <input
-          value={text}
-          onChange={(event) => setText(event.target.value)}
-          aria-label="Something else that goes wrong"
-          placeholder="Or type your own: lunch is off, I'm 40 minutes late"
-          maxLength={280}
-        />
-        <button type="submit" className="quiet" disabled={!text.trim()}>
-          Break it
-        </button>
-      </form>
+      {shocks.length > 0 && (
+        <ul className="shocks">
+          {shocks.map((shock) => (
+            <li key={shock.key}>
+              <button type="button" onClick={() => app.shock(shock.key)}>
+                {shock.says}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <Tell app={app} hint={shocks.length ? "Or type your own: lunch is off, I'm 40 minutes late" : HINT} />
     </section>
+  );
+}
+
+const HINT = "Leo is ill. Lunch is off. My train is 40 minutes late.";
+
+/** Say in your own words what went wrong. */
+function Tell({ app, hint }: { app: DayApp; hint: string }) {
+  const [text, setText] = useState("");
+  return (
+    <form
+      className="tell"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!text.trim()) return;
+        app.tell(text.trim());
+        setText("");
+      }}
+    >
+      <input
+        value={text}
+        onChange={(event) => setText(event.target.value)}
+        aria-label="What goes wrong, in your own words"
+        placeholder={hint}
+        maxLength={280}
+      />
+      <button type="submit" className="quiet" disabled={!text.trim()}>
+        Break it
+      </button>
+    </form>
   );
 }
 
@@ -79,41 +93,23 @@ export function Broken({ found, solve, undo }: BrokenProps) {
 
 const STANDS: Record<Letter["state"], string> = { held: "Not sent", sent: "Waiting", yes: "Yes", no: "No" };
 
-export function Answers({ day, letters, own }: { day: Day; letters: Letter[]; own: boolean }) {
+export function Answers({ app }: { app: DayApp }) {
+  const { day, letters, sample } = app.state!;
   return (
     <section className="dock answers" aria-label="Messages">
       <ul>
         {letters.map((letter) => (
           <li key={letter.to} className={letter.asks ? letter.state : "told"}>
             <b>{nameOf(day, letter.to)}</b>
-            <span className="stand">{letter.asks ? STANDS[letter.state] : own ? "To tell" : "Told"}</span>
+            <span className="stand">{letter.asks ? STANDS[letter.state] : sample ? "Told" : "To tell"}</span>
             <p>{letter.note ?? letter.text}</p>
-            {own && letter.link && letter.state === "sent" && (
-              <PassOn
-                name={nameOf(day, letter.to)}
-                text={letter.text}
-                link={letter.asks ? letter.link : null}
-              />
+            {!sample && app.state!.mine && letter.state === "sent" && (
+              <PassOn name={nameOf(day, letter.to)} letter={letter} />
             )}
           </li>
         ))}
       </ul>
+      {app.state!.mine && <Tell app={app} hint="Something else went wrong? Say it here" />}
     </section>
-  );
-}
-
-/** On your own day you send the messages yourself, with whatever you use to talk to that person. */
-function PassOn({ name, text, link }: { name: string; text: string; link: string | null }) {
-  const [copied, setCopied] = useState(false);
-  const all = link ? `${text}\n\n${link}` : text;
-  const send = async () => {
-    if (navigator.share) return navigator.share({ text: all }).catch(() => undefined); // they closed the sheet
-    await navigator.clipboard.writeText(all);
-    setCopied(true);
-  };
-  return (
-    <button type="button" className="quiet" onClick={send}>
-      {copied ? "Copied. Paste it in a message" : `Send to ${inside(name)}`}
-    </button>
   );
 }

@@ -21,7 +21,7 @@ export function Eight(props: { app: DayApp; real: Day; plans: Plan[]; open(key: 
         <h1>
           {done
             ? `${count(work)} ${work === 1 ? "day" : "days"} that still ${work === 1 ? "works" : "work"}.`
-            : "Eight ways through today."}
+            : "Eight ways through this day."}
         </h1>
         <p>
           {done

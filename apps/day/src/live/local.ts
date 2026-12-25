@@ -13,6 +13,7 @@ import {
 } from "day-rules";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { DayApp, Letter, Plan } from "./types";
+import { understand } from "./understand";
 
 type Copy = { day: Day; doing: string | null; words: Record<string, string> };
 type Room = {
@@ -56,7 +57,10 @@ export function useLocalDay({ sample = SAMPLES[0]!, broke = null, solved = false
       sample: { key: sample.key, name: sample.name, says: sample.says, shocks: sample.shocks },
       letters: room.letters,
       reading: false,
+      unsure: [],
+      shared: false,
     },
+    owning: null,
     plans,
     usePlanDay: (key) => room.copies?.[key]?.day,
     useClashes: () => [],
@@ -64,9 +68,8 @@ export function useLocalDay({ sample = SAMPLES[0]!, broke = null, solved = false
       const shock = sample.shocks.find((one) => one.key === key);
       if (shock) setRoom((now) => ({ ...now, real: applyShock(now.real, shock), letters: [], copies: null }));
     },
-    tell(text) {
-      void text; // the reader is on its way
-    },
+    tell: (text) =>
+      setRoom((now) => ({ ...now, real: understand(text, now.real).day, letters: [], copies: null })),
     solve() {
       quiet();
       const start = room.real;
@@ -154,7 +157,7 @@ function arrive(room: Room, sample: Sample, broke: string | null, solved: boolea
 const lettersOf = (real: Day, copy: Copy): Letter[] =>
   letters(real, copy.day).map(({ to, asks, text }) => ({
     ...{ to, asks, text: copy.words[to] ?? text },
-    ...{ state: "held", note: null, link: null },
+    ...{ state: "held", note: null, link: null, reach: null },
   }));
 
 function rank(real: Day, copies: Record<string, Copy>): Plan[] {

@@ -11,6 +11,8 @@ export type Letter = {
   note: string | null;
   /** the page where they answer */
   link: string | null;
+  /** how to get it to them, for somebody you keep in your account */
+  reach: { phone: string | null; email: string | null } | null;
 };
 
 export type DayState = {
@@ -23,6 +25,19 @@ export type DayState = {
   letters: Letter[];
   /** words are being turned into a day right now */
   reading: boolean;
+  /** what could not be made out of the last words, in sentences */
+  unsure: string[];
+  /** somebody else may look at it, with a link */
+  shared: boolean;
+};
+
+/** What you can do with a day of your own. */
+export type Owning = {
+  /** say it again, starting from the words it was made of. null when this tab does not have them any more */
+  rephrase: (() => void) | null;
+  /** a link for somebody who may look at it, or nobody any more */
+  share(on: boolean): Promise<string | null>;
+  forget(): Promise<void>;
 };
 
 export type Plan = {
@@ -53,6 +68,8 @@ export type Settled = Record<string, "reality" | "world">;
 export type DayApp = {
   /** undefined while loading */
   state: DayState | undefined;
+  /** null for a sample day, and for a guest */
+  owning: Owning | null;
   plans: Plan[] | null;
   /** the day inside one plan's copy. Ask for it within `InCopy` */
   usePlanDay(plan: string): Day | undefined;

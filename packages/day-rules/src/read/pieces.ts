@@ -17,19 +17,20 @@ export type Piece = Span & {
   under: PartOfDay | null;
   /** "Then lunch": it comes right after the one before. */
   isNext: boolean;
-  /** It begins a sentence. */
+  /** It begins a sentence, or goes back in time: "before that". */
   opens: boolean;
 };
 
 /** After any of these somebody goes on about something else. */
 const BREAK = new RegExp([
-  "\\n+", ";", "(?<!\\b[ap]\\.m)[.!?]+(?=\\s|$)", ",(?!\\d{3}\\b)", ":(?=\\s|$)", "\\s[/|+>]\\s", "\\s*(?:-+>|=+>|→|»)\\s*", "\\s-\\s(?=\\D)", "[•·]", "\\bbut\\b", "\\bbecause\\b",
+  "\\n+", ";", "(?<!\\b[ap]\\.m)[.!?]+(?=\\s|$)", ",(?!\\d{3}\\b)", ":(?=\\s|$)", "\\s(?:[|+>]|/{1,2}|\\|\\|)\\s", "\\s*(?:-+>|=+>|→|»)\\s*", "\\s-\\s(?=\\D)", "[•·]", "\\bbut\\b", "\\bbecause\\b",
   // "Sam's birthday so dinner at 8", but not "3 or so" and not "so much"
   "(?<=\\w)(?<!\\bor) so (?!that\\b|much\\b|many\\b|far\\b|long\\b|\\d)",
 ].join("|"), "g");
-const NEXT = "(?:and )?(?:then(?: (?:straight |right |just )?after that)?|(?:straight |right |just )?after(?: that|wards)|followed by|next)";
+const NEXT = "(?:and )?(?:then(?: (?:straight |right |just )?after that)?|(?:straight |right |just )?after(?: that|wards)|followed by|next(?! door))";
 /** "Work until 12 then lunch then the gym" are three things. */
 const BEFORE_NEXT = new RegExp(`(?<!\\b(?:and|then|straight|right|just))\\s(?=${NEXT}\\s+[a-z\\d])`, "g");
+const GOES_BACK = /^\s*(?:(?:and|but) )?(?:before (?:that|this|then)|earlier)\b/;
 const IS_NEXT = new RegExp(`^\\s*${NEXT}\\b`, "i");
 const AND = /\b(?:and|plus|also)\b/g;
 const HEADER = /^\s*(?:(?:in the|this|tomorrow|today)\s+)?(?<part>morning|afternoon|evening|night)\s*$/;
@@ -91,7 +92,7 @@ function pieceOf(text: string, low: string, span: Span, time: Time | null, part:
   const said = inside(low, span), isEnd = time !== null && time.end === null && ENDED.test(words);
   if (isEnd) [words, time] = [words.replace(ENDED, " "), { ...time!, role: "until" }];
   if (time !== null && time.end === null && SHUTS.test(words)) [words, time] = [words.replace(SHUTS, " "), { ...time, role: "by" }];
-  return { ...span, words: words.replace(/\((?:it|takes?|lasts?|about|around|for|is|[^\p{L}()])*\)/giu, " ").replace(/^([^(]*)\)/, "$1").replace(IS_NEXT, ""), time, minutes: lengths[0]?.minutes ?? null, part: partIn(said) ?? part, under: part, isNext: IS_NEXT.test(said), opens: /[.!?]\s*$/.test(low.slice(0, span.from)) };
+  return { ...span, words: words.replace(/\((?:it|takes?|lasts?|about|around|for|is|[^\p{L}()])*\)/giu, " ").replace(/^([^(]*)\)/, "$1").replace(IS_NEXT, ""), time, minutes: lengths[0]?.minutes ?? null, part: partIn(said) ?? part, under: part, isNext: IS_NEXT.test(said), opens: /[.!?]\s*$/.test(low.slice(0, span.from)) || GOES_BACK.test(said) };
 }
 
 const partIn = (said: string): PartOfDay | null =>
@@ -99,7 +100,7 @@ const partIn = (said: string): PartOfDay | null =>
 
 const looksLikeAThing = (said: string) => kindOf(said) !== null || isAction(said.replace(/^(?:i )?(?:need|have|want|got) to /, ""));
 
-function cuts(low: string, span: Span, times: Time[]): Span[] {
+export function cuts(low: string, span: Span, times: Time[]): Span[] {
   const at: number[] = [];
   const and = (from: number, to: number) => [...findAll(low, AND, { from, to })].at(-1);
   const timeFirst = times.length > 0 && isOnlyTimes(low, { from: span.from, to: times[0]!.to }, [times[0]!]);

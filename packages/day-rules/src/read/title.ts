@@ -41,6 +41,8 @@ const SAID_AS: readonly (readonly [RegExp, string])[] = [
   [/^(?:be )?(?:back |at )?home$/i, "arriving home"],
   [/^(?:(?:be )?in |go to |go |off to )?bed$/i, "bedtime"],
   [/^(?:put )?(?:the |my )?(kids?|children|baby|twins|little one|\p{Lu}[\p{L}]+)(?:'s)? (?:(?:in|to) )?bed$/iu, "bedtime for the $1"],
+  // "Emma needs collecting"
+  [/^(.+?) needs? (?:to be )?(?:picking up|picked up|collecting|collected|fetching|fetched)$/i, "pick up $1"],
   // Getting a haircut is a haircut. Getting Sam is not Sam.
   [/^get (?=(?:a |an |my |some )?(?:hair|nails|jab|massage|check))/i, ""],
   [/^with (?:a |an |my )(?=\p{L}+$)/iu, ""],
@@ -80,7 +82,7 @@ const HAS = /^(?<who>(?:my |our |the )?[\p{L}-]+)(?: has| have|'s| has got|'s go
 /** "Mum is coming for dinner" is dinner with Mum, at home. */
 const COMING = /^(?<who>(?:my |our )?[\p{L}'-]+)(?: is|'s| are|'re| can)? (?:coming|comes|come|visiting|joining|here)(?: over| round)?(?: for (?<what>.+))?$/iu;
 /** "The plumber comes at 2", "photographer arrives 10.30", "Engineer can only come 1-3": a visit goes by the name of who comes. */
-const ARRIVES = /^(?<who>(?:(?!\b(?:i|we|you|they|he|she|it)\b)[\p{L}'-]+ ){0,3}?[\p{L}'-]+?)(?:'s| is| are| can| should| will)?(?: only| probably)? (?:be here|here|coming|comes|come|arrives?|arriving|turns up|due|visits)(?: over| round| here)?$/iu;
+const ARRIVES = /^(?!(?:home|site|school|hospital) visits)(?<who>(?:(?!\b(?:i|we|you|they|he|she|it)\b)[\p{L}'-]+ ){0,3}?[\p{L}'-]+?)(?:'s| is| are| can| should| will)?(?: only| probably)? (?:be here|here|coming|comes|come|arrives?|arriving|turns up|due|visits)(?: over| round| here)?$/iu;
 const TO_PLACE = /^(?<who>.+?) to (?:the )?(?<place>school|nursery|daycare|kindergarten|preschool|swimming|football|ballet|dance|training|practice)\b/i;
 /** "Noah judo" is Noah's judo. */
 const OWN_THING = /^(?<who>\p{L}+) (?<what>ballet|swimming|football|soccer|gymnastics|judo|karate|dance|piano|violin|guitar|homework|nap|bath|bedtime|dentist|doctor|haircut|party|birthday|training|practice)\b/iu;
@@ -95,7 +97,7 @@ const TELLING = new Set(wordsOf(
   "i, i'm, i've, i'll, i'd, he, she, it, it's, they, we, us, me, you, he's, she's, they're, we're, there, there's, this, that, that's, these, those, which, who, what, why, how, when, where",
   "is, are, was, were, am, be, been, being, has, have, had, having, will, would, could, should, can, may, might, must, did, does, isn't, aren't, wasn't, can't, won't, don't, didn't, doesn't, hasn't, haven't, couldn't, wouldn't",
   "said, says, say, told, tells, asked, asks, wants, want, needs, need, called, rang, rung, texted, promised, thinks, think, hope, hopes, know, knows, guess, feel, feels, feeling, seems, looks, sounds, means, went, goes, going, came, comes, gone, got, gets, took, taken, gave, made, makes, left, stayed, started, finished, ended, happened, decided, forgot, forgotten, lost, broke, broken, died, missed, woke, overslept, stuck, changed, moved, cancelled, canceled, closed, booked, trying",
-  "not, never, no, already, yet, still, only, instead, anyway, somehow, probably, maybe, really, very, too, else, ages, otherwise, because, so, but, if, until, till, than",
+  "every, each, not, never, no, already, yet, still, only, instead, anyway, somehow, probably, maybe, really, very, too, else, ages, otherwise, because, so, but, if, until, till, than",
 ));
 /** "Pick it up at 5", "Do the pitch": these are fine where they stand. */
 const OBJECT = /^(\p{L}+) (?:it|them|him|her|this|that)\b/iu;

@@ -8,7 +8,7 @@ import { Helpers } from "./helpers.ts";
 import { nearIn } from "./near.ts";
 import { isSameTime, toldAgain } from "./new-times.ts";
 import { People } from "./people.ts";
-import { clauses, piecesIn } from "./pieces.ts";
+import { clauses, cuts, piecesIn } from "./pieces.ts";
 import type { Piece } from "./pieces.ts";
 import { CALLED_IN, IN_REPAIR, IS_OVER, LATE, NOT_READY, NOT_STARTED, OFF_SCHOOL, OVERSLEPT, soundsWrong, STAY_ON } from "./sounds.ts";
 import { isTalk } from "./talk.ts";
@@ -159,6 +159,9 @@ const STILL_THEM = /^\s*(?:(?:he|she|they)(?:'\w+)?|will|won't|is|isn't|are|aren
 /** "Dinner at 7 and my car won't start" is a thing and a trouble. "Leo has a fever and school wants him" is two troubles. */
 function splitWrong(low: string, span: Span): Span[] {
   if (!soundsWrong(inside(low, span))) return [span];
+  // "Work 9-5 dentist 12.30 pick up Emma 5.30 Emma needs collecting at 4": only the last bit of the list is news.
+  const listed = cuts(low, span, timesIn(low, span)), isNews = listed.map((c) => soundsWrong(inside(low, c)));
+  if (listed.length > 2 && isNews.indexOf(true) === listed.length - 1) return listed;
   for (const m of inside(low, span).matchAll(/\s(?:and|so)\s/g)) {
     const here = span.from + m.index;
     const left = { from: span.from, to: here }, right = { from: here + m[0].length, to: span.to };
@@ -174,6 +177,10 @@ const HE_COMES = /^(?:(?:and|so|but) )?(?:he|she|it|they)(?:'s|'ll|'re| will| is
 const HE_IS_OFF = /^(?:(?:and|so|but) )?(?:he|she|they)(?:'s|'re| is| are) /;
 /** "Kev asked me to cover his late shift, so I'm working till 10" */
 const WORKING_TILL = /^(?:(?:and|so) )?(?:i'm|i am|i'll be|i|i have to|i've got to) (?:now )?(?:be )?(?:working|work|in|on|here|there)\b.*\b(?:until|till|til)\b.*\d/;
+/** "The boiler man just rang, he's stuck": what he rang about. */
+const TOLD_US = /\b(?:rang|called|texted|emailed|messaged|phoned|wrote|let (?:me|us) know)(?: (?:me|us|back|to say))?$/, FROM_THEM = /^(?:(?:he|she|they|it)(?:'\w+)?|won't|can't|isn't|is|will|running|stuck|not|now)\b/;
+/** "He's stuck, won't be here until 4" */
+const GOES_ON_WRONG = /^(?:(?:and|so|but) )?(?:won't|can't|isn't|will only|not) .*\d/;
 /** "Omar can't do 1, can we do 2?" */
 const HOW_ABOUT = /^(?:(?:and|so|but) )?(?:(?:can|could|shall) we (?:do|make it|say|try)|(?:how|what) about)\b.*\d/;
 const NEXT_ONE = /^(?:(?:and|so|but) )?(?:the )?next (?:one|train|bus|flight|slot)\b.*\d/;
@@ -183,7 +190,10 @@ function goesOn(low: string, all: Span[]): Span[] {
   const found: Span[] = [];
   for (const c of all) {
     const last = found.at(-1), said = inside(low, c), saidLast = last ? inside(low, last) : "";
-    const isMore = soundsWrong(saidLast) && (HE_COMES.test(said) || NEXT_ONE.test(said) || HOW_ABOUT.test(said) || (STAY_ON.test(saidLast) && WORKING_TILL.test(said)) || (HE_IS_OFF.test(said) && OFF_SCHOOL.test(said)) || (OVERSLEPT.test(saidLast) && OVERSLEPT.test(said)) || (IN_REPAIR.test(saidLast) && NOT_READY.test(said)) || (LATE.test(saidLast) && NOT_STARTED.test(said)));
+    const isTold = TOLD_US.test(saidLast) && FROM_THEM.test(said) && soundsWrong(said);
+    const isSame = GOES_ON_WRONG.test(said) || HE_COMES.test(said) || NEXT_ONE.test(said) || HOW_ABOUT.test(said) || (STAY_ON.test(saidLast) && WORKING_TILL.test(said)) || (HE_IS_OFF.test(said) && OFF_SCHOOL.test(said)) ||
+      (OVERSLEPT.test(saidLast) && OVERSLEPT.test(said)) || (IN_REPAIR.test(saidLast) && NOT_READY.test(said)) || (LATE.test(saidLast) && NOT_STARTED.test(said));
+    const isMore = isTold || (soundsWrong(saidLast) && isSame);
     if (last && isMore) found[found.length - 1] = { from: last.from, to: c.to };
     else found.push(c);
   }

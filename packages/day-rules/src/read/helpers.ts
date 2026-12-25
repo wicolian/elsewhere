@@ -18,12 +18,14 @@ type Helper = { who: Person; free: Hours[] | null };
 const NOON = 12 * 60, EVENING = 18 * 60, MIDNIGHT = 24 * 60;
 
 const MAYBE = "(?: (?:also|too|maybe|probably|perhaps|always|usually|definitely|easily|still|just|even|only|actually|happily|all))*";
-const HELPING = "help|do|drive|come|cover|step in|jump in|fill in|stand in|lend|take|pick|drop|collect|fetch|get|bring|watch|look after|mind|babysit|have|be (?:there|here|around|home|free)|go|give|sit|cook|run|stay|swap|support|handle|manage|sort";
+const HELPING = "help|do|drive|grab|come|cover|step in|jump in|fill in|stand in|lend|take|pick|drop|collect|fetch|get|bring|watch|look after|mind|babysit|have|be (?:there|here|around|home|free)|go|give|sit|cook|run|stay|swap|support|handle|manage|sort";
 const FREE = "free|around|about|available|home|at home|off|off work|not (?:working|busy)|on (?:hand|standby)|nearby|close by|here|in|(?:happy|able|willing) to help|there(?: to help)?|retired|back|back home|working from home|wfh";
 const GONE = "away|out|busy|not (?:free|around|available|here|home|there|in)|unavailable|at work|working|travell?ing|abroad|out of town|on holiday|on a trip|overseas";
 const IS = "(?:'s| is| are|'re| will be|'ll be| should be| might be| could be)";
 /** What people add, and what changes nothing about it. */
 const REST = "(?: (?:today|tomorrow|tonight|now|right now|then|too|also|as well|though|anyway|again|maybe|probably|perhaps|if needed|if need be|if necessary|if i need (?:it|him|her|them)|in an emergency|to help|for me|for us|and can help|after all|all|sorry|unfortunately))*";
+/** Where they live or work says nothing about when: "Priya next door", "Ed from upstairs". */
+const WHERE_THEY_ARE = /(?<=\p{L}) (?:(?:from )?(?:next door|upstairs|downstairs|across the (?:road|street|hall)|down the (?:road|street|hall))|from (?:work|school|the office|the gym|church))(?= (?:can|could|is|will|would|might|has|offered|said|says)\b)/iu;
 const sentences = (...all: string[]) => all.map((said) => new RegExp(`^${said}$`, "iu"));
 
 const CAN_HELP = sentences(
@@ -38,6 +40,8 @@ const CAN_HELP = sentences(
 );
 const CANT_HELP = sentences(`(?<who>.+?) (?:can't|cannot|can not|couldn't|won't|will not|isn't able to)(?: be able to)? (?:help|do|drive|cover|take)\\b(?: (?:it|that|out|over|me|us|with anything))?${REST}`);
 const IS_GONE = sentences(`(?<who>.+?)(?:${IS}${MAYBE} (?:${GONE})| (?:isn't|aren't|won't be) (?:${FREE})| works)${REST}`);
+/** "She has to go at 5" */
+const LEAVES = sentences(`(?<who>.+?) (?:has to|have to|needs to|must|will have to|'ll have to|should) (?:go|leave|be off|be gone|head off|get going|get back)${REST}`);
 /** Fewer words, or words that go with a thing as well: only about somebody we are sure of. */
 const IS_WORKING = sentences(`(?<who>.+?) (?:work|working|at work|(?:has|have) to work)${REST}`), IS_HOME = sentences(`(?<who>.+?) (?:free|available|home|at home|off work)${REST}`);
 /** "Tom can help, but Jo can't" */
@@ -92,10 +96,12 @@ export class Helpers {
 
   /** Null when it says something else. "gone": they are not there, which is bad news for whatever they have a part in. */
   hears(said: string): "help" | "gone" | null {
-    const text = said.replace(/[’‘]/g, "'").replace(/[^\p{L}\p{N}' :.,/&-]+/gu, " ").replace(/\s+/g, " ").trim(), bare = (this.#last.length ? text.replace(SAME_ONE, "they ") : text).replace(LEAD, "");
+    const text = said.replace(/[’‘]/g, "'").replace(/[^\p{L}\p{N}' :.,/&-]+/gu, " ").replace(/\s+/g, " ").trim(), bare = (this.#last.length ? text.replace(SAME_ONE, "they ") : text).replace(LEAD, "").replace(/^next door(?= (?:can|could|is|will|might)\b)/i, "my neighbour").replace(WHERE_THEY_ARE, "");
     if (NOBODY.some((all) => all.test(bare)) && (this.#isAnswer || /\b(?:help|free|around|available|on my own|by myself)\b/i.test(bare))) return "help";
     const { rest, free, isAt, isRange } = this.#when(bare);
     if (isAt && AGREED.test(rest)) return null;
+    const leaving = isAt && free ? this.#who(LEAVES, rest, { sure: true }) : null;
+    if (leaving) return this.#take(leaving, [{ from: 0, until: free![0]!.from }]);
     const goesOn = this.#last.length > 0 && GOES_ON.test(text);
 
     // "But not before noon"

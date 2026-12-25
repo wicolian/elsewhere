@@ -13,7 +13,10 @@ const NOW = "(?: (?:now|instead|after all|actually|already|only|just|really|on|a
 /** "Actually gym at 7", "No, dentist at 11" */
 const CORRECTS = /\b(?:actually|wait|no|nope|sorry|oops|correction|hang on)[\s,.!:-]*$/;
 /** What is said of it when its time is taken out: "my shift starts now", "class is", "dinner now". */
-const NEW_TIME = new RegExp(`^${LEAD}(?:(?:my|our|the|this|his|her) )?(?<what>.+?)(?:(?:${IS}|${COMES}|(?<offers>${OFFERS}))(?:${NOW}| today| tonight| tomorrow)*|${NOW.replace("on|again|at|from", "again")}(?: today| tonight)*)$`);
+const NEW_TIME = new RegExp(`^${LEAD}(?:(?:my|our|the|this|his|her) )?(?<what>.+?)(?:(?:${IS}|${COMES}|(?<offers>${OFFERS}))(?:${NOW}| today| tonight| tomorrow)*|${NOW.replace("|on|again|at|from", "")}(?: today| tonight)*)$`);
+
+/** "Ben needs picking up at 2", "he needs collecting at 4" */
+const NEEDS_A_LIFT = /^(?<who>.+?) needs? (?:to be )?(?:picking up|picked up|collecting|collected|fetching|fetched)\b/, FETCHES = /^(?:pick up|collect|fetch|get)\b/i;
 
 /** An appointment with the dentist is the dentist, and a shift is work. Without these two threads say the same. */
 const SAYS_NOTHING = new Set(["appointment", "session", "the", "my", "our", "your", "a", "an", "today", "with", "lady", "man", "guy", "woman", "girl", "people", "place", "says", "said"]);
@@ -29,6 +32,8 @@ function headOf(title: string): string | undefined {
 export function toldAgain<T>(low: string, piece: Piece, known: readonly { title: string; minute: number; of: T }[]): { minute: number; of: T } | null {
   if (!piece.time || piece.isNext) return null;
   const words = flat(piece.words).replace(/[^\p{L}\p{N}' -]+/gu, " ").replace(/\s+/g, " ").trim(), [lead] = new RegExp(`^${LEAD}`).exec(words)!;
+  const child = NEEDS_A_LIFT.exec(words.slice(lead!.length))?.groups!.who;
+  if (child) return known.find(({ title }) => FETCHES.test(title) && (/^(?:he|she|they)$/.test(child) || wordsOf(title).includes(child.replace(/^(?:my|our|the) /, "")))) ?? null;
   const news = NEW_TIME.exec(words)?.groups, said = news?.what ?? (CORRECTS.test(lead!) || CORRECTS.test(low.slice(0, piece.from)) ? words.slice(lead!.length) : null);
   const what = said ? wordsOf(said) : [];
   if (!what.length) return null;

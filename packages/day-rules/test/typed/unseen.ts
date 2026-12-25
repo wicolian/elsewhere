@@ -62,7 +62,11 @@ export const UNSEEN: readonly Typed[] = [
     stops: ["<11:00 long run", "?~ breakfast", "11:00 brunch", "~ fence", "15:00 video call", "20:20 film"], wrong: ["rides slower"] },
 ];
 
-/** A second thirty, written after what the first ones taught it, and committed before it saw them as well. */
+/**
+ * A second thirty, written after what the first ones taught it, and committed before it saw them as well. The first time: 6 right, 7 asked, 17 wrong.
+ * One slip makes a whole day wrong. Counted one by one, over both lists: 199 of 250 things right, 30 asked about, 21 wrong. Of 44 times that
+ * something went wrong or somebody could help it understood 23.
+ */
 export const UNSEEN_AGAIN: readonly Typed[] = [
   { who: "midwife", text: "clinic 9-1, home visits 2 till 5, swim 6.15, dinner w Priya 8. one of my ladies has gone into labour so I need to be at the hospital from 11",
     stops: ["9:00-13:00 clinic", "14:00-17:00 home visits", "18:15 swim", "20:00 dinner with Priya"], wrong: ["11:00"] },
@@ -126,4 +130,9 @@ export const NOT_YET: Readonly<Record<string, string>> = {
   "band on a gig day": "\"We're on at 9.15\" is asked about, and without it 11 could be the morning.",
   "voice note, bad back": "A bad back keeps you at home, and it says so. We had wanted a question.",
   "long run and rain": "Rain is asked about. How much it slows down a ride, only they know.",
+  midwife: "Being needed at the hospital from 11 becomes a stop of its own, next to the clinic. That is right as well.",
+  "dog walker": "Molly's owner cancelled, so the walk with Rex and Molly is off. Rex may still want to go.",
+  "carpool dad": "The other driver can't come, so the carpool is off. We had wanted a question.",
+  "japan call": "On a snow day it takes the roads to be slow. Nobody said so.",
+  barber: "\"Then every half hour til 1\" is asked about, so lunch is half an hour early.",
 };

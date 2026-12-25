@@ -17,6 +17,7 @@ const SHORT_FOR: Record<string, string> = {
   ive: "I've", im: "I'm", hes: "he's", shes: "she's", its: "it's", theyre: "they're", theyve: "they've", weve: "we've", youre: "you're", theres: "there's", thats: "that's", lets: "let's", oclock: "o'clock",
   // Texting
   w: "with", n: "and", b4: "before", abt: "about", pls: "please", plz: "please", thx: "thanks", tmrw: "tomorrow", tmr: "tomorrow", tmw: "tomorrow", tomoz: "tomorrow", "2moro": "tomorrow", tonite: "tonight", "2nite": "tonight", untill: "until", "'til": "until", til: "until",
+  wrk: "work",
   wfh: "work from home", appt: "appointment", appts: "appointments", mtg: "meeting", mtgs: "meetings", bday: "birthday", "b-day": "birthday", hw: "homework", prez: "presentation", sesh: "session", obv: "obviously",
   dr: "doctor", drs: "doctor", docs: "doctor", doc: "doctor", brekkie: "breakfast", brekky: "breakfast", footy: "football", arvo: "afternoon", dindins: "dinner", telly: "TV",
   hubby: "husband", hubs: "husband", missus: "wife", bf: "boyfriend", gf: "girlfriend", bestie: "best friend",
@@ -75,6 +76,8 @@ const FIXES: readonly Fix[] = [
   [/\b(?:around|about) around\b/gi, () => "around"],
   // "Reception 3 to late"
   [/(?<=\d ?(?:[ap]m)? ?)(?:to|til|till|-|–) ?(?:late|close)\b/gi, () => " until late"],
+  // "1:1 Kofi"
+  [/\b(1[:-]1|one to one) (?!(?:with|w|on|at|from|in|for|and|then|call|meeting|chat|prep|notes|catch)\b)(?=\p{L})/giu, (m) => `${m[1]} with `],
   [/\bwalk[ -]through\b(?! (?:the|a|my|our)\b)/gi, () => "walkthrough"],
   // "Cover his late", "on a night"
   [/\b((?:cover|covering|do|doing|work|working|swap|swapped|on) (?:a|the|his|her|their|my|\p{L}+'s) )(late|early|night)(?=\s*(?:[,.!?;\n]|$)| (?:so|and|for|today|tonight|now|instead)\b)/giu, (m) => `${m[1]}${m[2]} shift`],

@@ -61,6 +61,9 @@ const TEACHES: readonly (readonly [RegExp, RegExp])[] = [
   [/\binstructor\b/, /\b(?:lesson|class)\b/i], [/\binstructor\b/, /\bdriving\b/i], [/\bteacher\b/, /\b(?:lesson|class|parents)\b/i], [/\b(?:trainer|coach)\b/, /\b(?:training|gym|practice|session|match)\b/i],
   [/\b(?:prof|professor|lecturer|tutor)\b/, /\b(?:lecture|class|seminar|tutorial|tutoring|lab)\b/i],
 ];
+/** What stands before "ill" when people leave themselves out: "still feeling a bit". */
+const LEFT_OUT_WORDS = new Set(("still really so very a an the bit got have has had been being feeling feel feels woke up with think just now this morning today last night all am and but also bad badly terrible awful horrible nasty " +
+  "coming down totally completely pretty quite super proper turns out seem to it's actually sorry well not mild raging high possible probably maybe suspected oh no ugh then stomach head some kind of food").split(" "));
 /** The hairdresser does your hair, and the photographer takes the photos: the same word goes on differently. */
 const IS_JOB = /^[a-z]{3,}(?:er|or|ist|ian|man|nurse|chef|teacher|coach|guy|lady)$/i, SAME_START = 4;
 /** "My fever is back" and "back has gone" are about you. Whoever else is ill is not. */
@@ -119,9 +122,10 @@ class Reader {
     if (HURT.test(low)) return this.#hurt();
     if (ILL.test(low) || (OFF_SCHOOL.test(low) && this.#child())) return this.#ill();
     if (FETCH_NOW.test(low) && !hasTime) return this.#fetch(this.#child());
+    if (FETCH_NOW.test(low) && this.#hasNewPickup()) return true;
     if (NOT_READY.test(low) && this.#notReady()) return true;
     if (ON_THE_WAY.test(low) && !hasTime && this.#lateGuest()) return true;
-    if (HELD.test(low) || (NOT_FREE.test(low) && hasTime && this.#named())) return this.#held();
+    if ((HELD.test(low) && (this.#named() || !/^\s*(?:he|she|they|it)\b/.test(low))) || (NOT_FREE.test(low) && hasTime && this.#named())) return this.#held();
     if (OVER.test(low) && this.#thing()) return this.#over();
     if (/\b(?:hours?|hrs?|minutes?|mins?|h|m)\b/.test(low) && SOONER_LATER.test(low) && this.#shift()) return true;
     if ((MOVED.test(low) || LATE.test(low) || /\b(?:he|she|it|they)\b/.test(low)) && hasTime && this.#thing(null) && this.#move()) return true;
@@ -214,7 +218,7 @@ class Reader {
     const taught = this.#taught();
     if (taught) return this.#stuck(taught);
     if (SITTER.test(this.#low)) return this.#noSitter();
-    if (this.#subject && !IS_YOURS.test(this.#subject) && !this.#named()) return false;
+    if (!this.#named() && !this.#isYours()) return false;
     const who = this.#patient();
     if (who.role !== "child") return this.#block(who, this.#now, MIDNIGHT, HOME);
     const pickup = this.#pickup(who), name = this.#nameIn(who);
@@ -250,6 +254,14 @@ class Reader {
       this.#shock.add.push(newThing({ key: `fetch-${child.key}`, title: `Pick up ${name}`, place: "school", where: school, start, end, with: [child.key], weight: 2, firm: ["time", "place", "today"] }));
     }
     return this.#careFor(child, end + travel);
+  }
+  /** "Emma needs collecting at 4 now" */
+  #hasNewPickup(): boolean {
+    const child = this.#child(), pickup = child && this.#pickup(child);
+    if (!pickup) return false;
+    const start = this.#nearest(this.#times.at(-1)!, pickup);
+    this.#shock.move.push({ thing: pickup.key, start, end: start + pickup.end - pickup.start });
+    return true;
   }
   #careFor(child: Person, start: Minute, end = Math.max(EVENING, start + 60)): true {
     if (this.#shock.add.some((t) => t.key === `care-${child.key}`)) return true;
@@ -342,7 +354,7 @@ class Reader {
     if (taught) return this.#stuck(taught);
     const isThen = ({ start }: Thing) => this.#times.some((time) => time.start.minute % NOON === start % NOON);
     // "Omar can't do 1" is about what you have with Omar at one.
-    const thing = this.#thing(null, { onlyByName: true }) ?? this.#day.things.find((t) => t.state === "on" && isAhead(this.#day, t) && who !== null && who.role !== "you" && inThing(t, who.key) && isThen(t)) ?? null;
+    const thing = this.#thing(null, { onlyByName: true }) ?? (this.#called === null ? null : this.#thing()) ?? this.#day.things.find((t) => t.state === "on" && isAhead(this.#day, t) && who !== null && who.role !== "you" && inThing(t, who.key) && isThen(t)) ?? null;
     if (!who || who.role === "desk") return thing !== null && this.#stuck(thing);
     if (who.role === "you") return thing ? this.#stuck(thing) : false;
     if (thing) return this.#block(who, thing.start, thing.end, null);
@@ -397,7 +409,8 @@ class Reader {
     const who = this.#named(), minutes = this.#length() ?? 30;
     if (!who || who.role === "you") return false;
     const named = this.#thing(null, { onlyByName: true });
-    const next = this.#day.things.filter((t) => t.state === "on" && isAhead(this.#day, t) && (inThing(t, who.key) || t === named)).sort((a, b) => a.start - b.start)[0];
+    // "Fi's train is late" is about meeting Fi, and not about your own train.
+    const next = this.#day.things.filter((t) => t.state === "on" && isAhead(this.#day, t) && inThing(t, who.key)).sort((a, b) => a.start - b.start)[0] ?? named;
     if (!next) return false;
     if (!this.#length()) this.#guess(`You did not say how late ${this.#nameIn(who)} is. I took half an hour.`);
     if (next.doer === who.key || next.with.length > 1) return this.#block(who, this.#now, next.start + minutes, null);
@@ -437,6 +450,12 @@ class Reader {
 
   /** The word the sentence is about: "the hairdresser is ill". */
   get #subject(): string { return (NAME_FIRST.exec(this.#said)?.groups!.who ?? "").toLowerCase().replace(/^(?:my|our) /, ""); }
+  /** "Feeling rough", "still got a fever", "my fever is back". But "Lena who covers the till is off sick" is about Lena. */
+  #isYours(): boolean {
+    if (this.#subject) return IS_YOURS.test(this.#subject);
+    const before = this.#low.slice(0, [ILL, HURT, OFF_SCHOOL].map((sound) => sound.exec(this.#low)?.index ?? Infinity).reduce((a, b) => Math.min(a, b)));
+    return /\b(?:i|i'm|i've|i'll|me|my|we|we've|we're|myself)\b/.test(before) || (before.match(/[\p{L}']+/gu) ?? []).every((word) => LEFT_OUT_WORDS.has(word));
+  }
   #somebody = (): Person => this.#named() ?? this.#people.you;
   #says = (p: Person) => new RegExp(`(?<![a-z])${literal(p.name.toLowerCase().replace(/^(?:the|your) /, ""))}(?:'?s)?(?![a-z])`, "u").test(this.#low);
   /** Whoever the sentence starts with, or is about. */

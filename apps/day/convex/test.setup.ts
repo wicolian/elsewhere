@@ -44,7 +44,7 @@ export function app() {
     /** Ask for eight, and wait until they are there. */
     async plans(day: Id<"days">) {
       const ask = await t.mutation(api.ask.start, mine(day));
-      for (let i = 0; i < 300; i++) {
+      for (let i = 0; i < 400; i++) {
         const seen = await t.query(api.ask.view, { ask, visitor: ME });
         if (seen.state !== "working") return seen;
         await app.pass(200, 100);

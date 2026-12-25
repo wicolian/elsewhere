@@ -36,30 +36,30 @@ const inShort = (all: Measure) =>
   Object.fromEntries(Object.keys(outcome.fields.measure.fields).map((name) => [name, all[name as keyof Measure]])) as Outcome["measure"];
 
 /**
- * For an agent, in its copy. `crew.ts` has checked its lease. Pulls one lever after another and stops at the first one
- * the rules refuse, which leaves the ones before it as they are.
+ * For an agent, in its copy. `crew.ts` has checked its lease. Pulls one lever after another. One that the rules refuse
+ * changes nothing. A plan of the rules stops there (`strict`), and a model hears why and goes on.
  */
 export const byCrew = internalMutation({
-  args: { day: v.id("days"), pulls: v.array(pulled) },
-  returns: v.object({ says: v.array(v.string()), refused: v.union(v.string(), v.null()), outcome: v.union(outcome, v.null()) }),
-  handler: async (ctx, { day, pulls }) => {
+  args: { day: v.id("days"), pulls: v.array(pulled), strict: v.boolean() },
+  returns: v.object({ told: v.array(v.object({ says: v.string(), done: v.boolean() })), outcome: v.union(outcome, v.null()) }),
+  handler: async (ctx, { day, pulls, strict }) => {
     if (!ctx.world) throw new Error("An agent only works in a copy");
     const { day: row } = await enter(ctx, day, CREW, "change");
     const before = await load(ctx, row);
-    let after = before, refused: string | null = null;
-    const says: string[] = [];
+    let after = before;
+    const told: { says: string; done: boolean }[] = [];
     for (const { name, args } of pulls) {
       try {
         const done = pull(after, name, args);
         after = done.day;
-        says.push(done.says);
+        told.push({ says: done.says, done: true });
       } catch (error) {
         if (!(error instanceof LeverError)) throw error;
-        refused = error.message;
-        break;
+        told.push({ says: error.message, done: false });
+        if (strict) break;
       }
     }
-    return { says, refused, outcome: after === before ? null : await apply(ctx, row, before, after) };
+    return { told, outcome: after === before ? null : await apply(ctx, row, before, after) };
   },
 });
 

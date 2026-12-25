@@ -1,0 +1,112 @@
+// @vitest-environment edge-runtime
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { problems } from "day-rules";
+import { api } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
+import { app, ME, MORNING, refusal } from "./test.setup";
+import type { App } from "./test.setup";
+
+/** Here the model takes the job and is never heard of again. `think.test.ts` is about models that do answer. */
+vi.mock("./think", async () => {
+  const { internalActionGeneric } = await import("convex/server");
+  const silence = internalActionGeneric({ handler: async () => {} });
+  return { work: silence, wake: silence };
+});
+
+let a: App;
+beforeEach(() => { vi.useFakeTimers({ now: MORNING }); a = app(); });
+afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); });
+
+const bestOf = (seen: Awaited<ReturnType<App["plans"]>>) => seen.agents.find(({ rank }) => rank === 1)!;
+const keep = (world: string, more: object = {}) => a.t.mutation(api.ask.keep, { world, visitor: ME, ...more });
+const lettersOf = async (day: Id<"days">) => (await a.view(day)).letters;
+/** A day of your own that cannot work: two things at once, and somebody who could take one. */
+async function clashing() {
+  const day = await a.ownDay();
+  await a.t.run((ctx) => ctx.db.insert("people", { day, key: "sam", name: "Sam", role: "adult", side: "home", ink: 1 }));
+  await a.t.mutation(api.levers.add, { day, visitor: ME, title: "Meet the plumber", place: "home", start: 605, minutes: 30, with: ["sam"] });
+  return day;
+}
+
+describe("eight plans", () => {
+  test("all work, no two are the same, and nothing is real yet", async () => {
+    const day = await a.brokenDay();
+    const before = await a.view(day);
+    const { agents } = await a.plans(day);
+    expect(agents.map(({ problems }) => problems)).toEqual(Array(8).fill([]));
+    expect(agents.map(({ rank }) => rank).sort()).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+    const days = await Promise.all(agents.map(async ({ world }) => JSON.stringify((await a.view(day, { world, visitor: ME })).day.things)));
+    expect(new Set(days).size).toBe(8);
+    const after = await a.view(day);
+    expect(after.day.things).toEqual(before.day.things);
+    expect(after.letters).toEqual([]);
+  });
+
+  test("keeping one makes it real, sends its letters once and closes the other seven", async () => {
+    const day = await a.brokenDay();
+    const seen = await a.plans(day), best = bestOf(seen);
+    const plan = await a.view(day, { world: best.world, visitor: ME });
+    const { letters } = await a.t.query(api.ask.review, { world: best.world, visitor: ME });
+    expect(letters.length).toBeGreaterThan(0);
+    expect(await keep(best.world)).toMatchObject({ ok: true, sent: letters.length });
+    await a.pass(500);
+
+    expect((await a.view(day)).day.things).toEqual(plan.day.things);
+    expect((await lettersOf(day)).map(({ to, text }) => [to, text]).sort()).toEqual(letters.map(({ to, text }) => [to, text]).sort());
+    for (const { world } of seen.agents) expect(await refusal(keep(world))).toMatch(/no longer open/);
+  });
+
+  test("your own change in the meantime is a clash to settle, not something a plan runs over", async () => {
+    const day = await a.brokenDay();
+    const { agents } = await a.plans(day);
+    const { world } = agents.find(({ changes }) => changes.some(({ thing, kind }) => thing === "dentist" && kind !== "off"))!;
+    await a.t.mutation(api.levers.drop, { day, visitor: ME, thing: "dentist" });
+    const { clashes } = await a.t.query(api.ask.review, { world, visitor: ME });
+    expect(clashes.length).toBeGreaterThan(0);
+    expect(await keep(world)).toMatchObject({ ok: false });
+    expect((await lettersOf(day)).filter(({ state }) => state === "sent")).toEqual([]);
+    expect(await keep(world, { settle: Object.fromEntries(clashes.map(({ key }) => [key, "reality"])) })).toMatchObject({ ok: true });
+    expect((await a.view(day)).day.things.find(({ key }) => key === "dentist")).toMatchObject({ state: "off" });
+  });
+
+  test("a model that never comes back costs time and not a plan", async () => {
+    vi.stubEnv("AGENT_MODEL", "pretend");
+    const { agents } = await a.plans(await a.brokenDay());
+    expect(agents.map(({ problems, fixedByRules }) => [problems, fixedByRules])).toEqual(Array(8).fill([[], true]));
+  });
+});
+
+describe("letters and answers", () => {
+  async function sent() {
+    const day = await clashing();
+    const { agents } = await a.plans(day);
+    const { world } = agents.find(({ letters }) => letters.some(({ to, asks }) => to === "sam" && asks))!;
+    await a.t.mutation(api.letters.write, { day, world, visitor: ME, to: "sam", text: "Can you do me a favour?" });
+    await keep(world);
+    await a.pass(500);
+    const letter = (await lettersOf(day)).find(({ to, state }) => to === "sam" && state === "sent")!;
+    return { day, letter, token: letter.token! };
+  }
+
+  test("go out in your words, and open a page about that person's part and nothing else", async () => {
+    const { day, letter, token } = await sent();
+    expect(letter).toMatchObject({ state: "sent", text: "Can you do me a favour?" });
+    await a.t.mutation(api.levers.add, { day, visitor: ME, title: "Something private", place: "home", start: 900, minutes: 30 });
+    const page = await a.t.query(api.replies.view, { token });
+    expect(page.text).toBe("Can you do me a favour?");
+    expect(page.things.length).toBeGreaterThan(0);
+    for (const secret of ["Something private", ME, day]) expect(JSON.stringify(page)).not.toContain(secret);
+    expect(await refusal(a.t.query(api.replies.view, { token: "guess" }))).toMatch(/old/);
+  });
+
+  test("a no breaks the day again, and eight new plans leave that person out of it", async () => {
+    const { day, token } = await sent();
+    expect(problems((await a.view(day)).day)).toEqual([]);
+    await a.t.mutation(api.replies.answer, { token, answer: "no", note: "I am away" });
+    expect(problems((await a.view(day)).day).length).toBeGreaterThan(0);
+    expect((await lettersOf(day)).find(({ to, state }) => to === "sam" && state !== "replaced")).toMatchObject({ state: "no", note: "I am away" });
+    expect(await refusal(a.t.mutation(api.replies.answer, { token, answer: "yes" }))).toMatch(/answered/);
+    const { agents } = await a.plans(day);
+    expect(agents.some(({ problems, state }) => state === "done" && !problems.length)).toBe(true);
+  });
+});

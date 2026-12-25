@@ -1,7 +1,8 @@
 // Something goes wrong. That ends the open plans first, so nothing here has to work inside one.
 import { applyShock, SAMPLES } from "day-rules";
 import { v } from "convex/values";
-import { mutation } from "./_generated/server";
+import { internal } from "./_generated/api";
+import { env, mutation } from "./_generated/server";
 import { enter, key, refuse } from "./access";
 import { openAsk, stopAsk } from "./desk";
 import { load, save } from "./rows";
@@ -20,6 +21,7 @@ export const sample = mutation({
     const before = await load(ctx, day);
     await save(ctx, day, before, applyShock(before, shock));
     await ctx.db.patch("days", day._id, { shocks: [...day.shocks, which] });
+    if (env.AGENT_MODEL) await ctx.scheduler.runAfter(0, internal.think.wake, {});
     return shock.says;
   },
 });

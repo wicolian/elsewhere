@@ -2,6 +2,7 @@
 // The eight agents, with a model behind them. They run on Mastra, all in one action, so there is one cold start and not
 // eight. Each has the levers of `day-rules` as its tools, and the copy those work on is decided here, not by the model.
 import { Agent } from "@mastra/core/agent";
+import { noopLogger } from "@mastra/core/logger";
 import { createTool } from "@mastra/core/tools";
 import { getServiceToken } from "convex/server";
 import type { FunctionReturnType } from "convex/server";
@@ -10,6 +11,7 @@ import { LEVERS } from "day-rules";
 import { internal } from "./_generated/api";
 import { env, internalAction } from "./_generated/server";
 import type { ActionCtx } from "./_generated/server";
+import type { Pull } from "./crew";
 import { PRICE_PER_TOKEN, ROUNDS, SPEND_PER_RUN, THINK_MS, TOKENS_PER_REPLY } from "./limits";
 
 process.env.MASTRA_TELEMETRY_DISABLED = "1";
@@ -26,6 +28,9 @@ export const work = internalAction({
   },
 });
 
+/** Something has just gone wrong, so somebody is about to ask. Loading the agents takes longer than their first thought. */
+export const wake = internalAction({ args: {}, handler: async () => {} });
+
 type Model = { providerId: string; modelId: string; url: string; apiKey: string };
 async function theModel(): Promise<Model> {
   const modelId = env.AGENT_MODEL!;
@@ -37,24 +42,34 @@ async function theModel(): Promise<Model> {
 async function think(ctx: ActionCtx, { agent, lease, brief, day }: Job, model: Model | null) {
   const me = { agent, lease };
   let spent = 0, solved = false;
+  // A model pulls several levers in one turn. They go to the copy together, in the order it wrote them.
+  let turn: Pull[] = [], sent: Promise<string[]> | null = null;
+  const pull = async (one: Pull) => {
+    const place = turn.push(one) - 1;
+    sent ??= new Promise((soon) => setTimeout(soon, 5)).then(async () => {
+      const pulls = turn;
+      [turn, sent] = [[], null];
+      const { says, works } = await ctx.runMutation(internal.crew.tryLevers, { ...me, pulls });
+      solved = works;
+      return says;
+    });
+    return (await sent)[place]!;
+  };
   try {
     if (!model) throw new Error("There is no model to ask");
     const tools = Object.fromEntries(LEVERS.map((lever) => [lever.name, createTool({
       id: lever.name,
       description: lever.says,
       inputSchema: lever.args,
-      execute: async (args) => {
-        const { says, works } = await ctx.runMutation(internal.crew.tryLever, { ...me, pull: { name: lever.name, args: { ...(args as object) } } });
-        solved = works;
-        return says;
-      },
+      execute: (args) => pull({ name: lever.name, args: { ...(args as object) } }),
     })]));
     const mind = new Agent({ id: `day-${agent}`, name: "Planner", instructions: instructions(brief), model, tools, maxRetries: 2 });
+    // Its own log quotes what a provider complains about, and that may quote the day.
+    mind.__setLogger(noopLogger);
     const { totalUsage } = await mind.generate(day, {
       maxSteps: ROUNDS,
       stopWhen: () => solved,
-      // One after the other, in the order the model wrote them.
-      toolCallConcurrency: 1,
+      toolCallConcurrency: LEVERS.length,
       modelSettings: { maxOutputTokens: TOKENS_PER_REPLY },
       abortSignal: AbortSignal.timeout(THINK_MS),
       // Nobody keeps what people write about their day.

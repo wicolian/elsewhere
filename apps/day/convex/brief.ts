@@ -38,5 +38,9 @@ export function tellProblems(day: Day, before?: Day): string {
   return left.length ? `Problems left:\n${left.map(({ says }) => `- ${says}`).join("\n")}` : "No problems left. The day works.";
 }
 
+/** For an agent whose plan came out the same as somebody else's. */
+export const tellOthers = (plans: string[][]) =>
+  `Other plans for this day exist already. Make one that is clearly different from all of them:\n${plans.map((says) => `- ${says.map(quote).join(" ")}`).join("\n")}`;
+
 /** People wrote these words. In quotes and on one line, so they cannot look like part of the instructions. */
 const quote = (text: string) => JSON.stringify(text.replace(/\s+/g, " "));

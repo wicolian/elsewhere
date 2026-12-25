@@ -1,14 +1,14 @@
 // The eight at work. Each has a copy of the day and a lease on its job. This file is about the job. What a lever does to
 // the copy is in `levers.ts`, and `ask.ts` is what a person sees of it all.
-import { plan, problems, TEMPERS } from "day-rules";
-import type { Day } from "day-rules";
+import { LeverError, plan, problems, TEMPERS } from "day-rules";
+import type { Day, TemperKey } from "day-rules";
 import { v } from "convex/values";
 import type { Infer } from "convex/values";
 import { newToken } from "./access";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, internalQuery as rawQuery } from "./_generated/server";
-import { tellDay } from "./brief";
+import { tellDay, tellOthers } from "./brief";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { agentsOf } from "./desk";
 import { internalQuery, worlds } from "./elsewhere";
@@ -40,11 +40,21 @@ export const dayIn = internalQuery({
 export const openCopy = (ctx: MutationCtx, day: Id<"days">, index: number) =>
   worlds.open(ctx, { name: TEMPERS[index]!.name, meta: { day } });
 
-type Pulled = { says: string[]; refused: string | null; outcome: Doc<"agents">["outcome"]; doing: string };
+type Pulled = { told: { says: string; done: boolean }[]; outcome: Doc<"agents">["outcome"]; doing: string };
 /** Levers pulled by an agent in its own copy. The copy and the day come from its row, never from what it says. */
-export async function pullFor(ctx: MutationCtx, agent: Doc<"agents">, pulls: Pull[]): Promise<Pulled> {
-  const { says, refused, outcome }: Omit<Pulled, "doing"> = await ctx.runMutation(internal.levers.byCrew, { world: agent.world, day: agent.day, pulls });
-  return { refused, outcome: outcome ?? agent.outcome, doing: says.at(-1) ?? agent.doing, says };
+export async function pullFor(ctx: MutationCtx, agent: Doc<"agents">, pulls: Pull[], strict: boolean): Promise<Pulled> {
+  const { told, outcome }: Omit<Pulled, "doing"> = await ctx.runMutation(internal.levers.byCrew, { world: agent.world, day: agent.day, pulls, strict });
+  return { told, outcome: outcome ?? agent.outcome, doing: told.findLast(({ done }) => done)?.says ?? agent.doing };
+}
+
+/** What the rules would do. When they are at a loss, that is an agent without an idea and not one that hangs. */
+export function planned(day: Day, temper: TemperKey): { pulls: Pull[]; day: Day } {
+  try {
+    return plan(day, temper) as { pulls: Pull[]; day: Day };
+  } catch (error) {
+    if (error instanceof LeverError) return { pulls: [], day };
+    throw error;
+  }
 }
 
 /** Follow the rules, two levers at a time, so that the change can be followed on the screen. */
@@ -56,11 +66,12 @@ export const step = internalMutation({
     let { todo, plans } = agent;
     if (!todo) {
       const day: Day = await ctx.runQuery(internal.crew.dayIn, { world: agent.world, day: agent.day });
-      todo = problems(day).length ? (plan(day, temperOf(agent).key).pulls as Pull[]) : [];
+      todo = problems(day).length ? planned(day, temperOf(agent).key).pulls : [];
       plans++;
     }
     if (!todo.length) return void (await finish(ctx, agent));
-    const { refused, outcome, doing } = await pullFor(ctx, agent, todo.slice(0, LEVERS_PER_STEP));
+    const { told, outcome, doing } = await pullFor(ctx, agent, todo.slice(0, LEVERS_PER_STEP), true);
+    const refused = told.some(({ done }) => !done);
     const rest = todo.slice(LEVERS_PER_STEP);
     const now = { ...agent, outcome, doing };
     if (refused ? plans >= PLANS : !rest.length) return void (await finish(ctx, now));
@@ -74,26 +85,31 @@ export const step = internalMutation({
 export const briefs = rawQuery({
   args: { ask: v.id("asks") },
   handler: async (ctx, { ask }) => {
-    const agents = (await agentsOf(ctx, ask)).filter(({ state, mode }) => state === "working" && mode === "ai");
+    const all = await agentsOf(ctx, ask);
+    const agents = all.filter(({ state, mode }) => state === "working" && mode === "ai");
     const row = agents[0] && (await ctx.db.get("days", agents[0].day));
     if (!row) return [];
     const day = tellDay(await load(ctx, row));
-    return agents.map((agent) => ({ agent: agent._id, lease: agent.lease, brief: temperOf(agent).brief, day }));
+    const others = all.filter(({ state }) => state === "done").map(({ outcome }) => outcome!.changes.map(({ says }) => says));
+    return agents.map((agent) => ({
+      agent: agent._id, lease: agent.lease, brief: temperOf(agent).brief, day: agent.again ? `${day}\n\n${tellOthers(others)}` : day,
+    }));
   },
 });
 
-/** A model wants to pull a lever. It only says which one and how. Where that happens is on the agent's row. */
-export const tryLever = internalMutation({
-  args: { ...lease, pull: pulled },
-  returns: v.object({ says: v.string(), works: v.boolean() }),
-  handler: async (ctx, { pull, ...given }) => {
+/** A model wants to pull levers. It only says which and how. Where that happens is on the agent's row. */
+export const tryLevers = internalMutation({
+  args: { ...lease, pulls: v.array(pulled) },
+  returns: v.object({ says: v.array(v.string()), works: v.boolean() }),
+  handler: async (ctx, { pulls, ...given }) => {
     const agent = await atWork(ctx, given);
-    if (!agent) return { says: "Nobody is waiting for this plan any more. Stop.", works: true };
-    const { says, refused, outcome, doing } = await pullFor(ctx, agent, [pull]);
+    if (!agent) return { says: pulls.map(() => "Nobody is waiting for this plan any more. Stop."), works: true };
+    const { told, outcome, doing } = await pullFor(ctx, agent, pulls, false);
     await ctx.db.patch("agents", agent._id, { outcome, doing });
     const left = outcome?.problems ?? [];
     const works = outcome !== null && left.length === 0;
-    return { says: `${refused ?? says[0]} ${works ? "No problems left. The day works." : `Problems left: ${left.join(" ") || "the same as before."}`}`, works };
+    const now = works ? "No problems left. The day works." : `Problems left after all of this: ${left.join(" ") || "the same as before."}`;
+    return { says: told.map(({ says }, i) => (i === told.length - 1 ? `${says} ${now}` : says)), works };
   },
 });
 
@@ -143,7 +159,7 @@ export const slowDown = internalMutation({
   handler: (ctx, { day }) => atMost(ctx, "changePerDay", day, "That is a lot of changes at once. Wait a few seconds."),
 });
 
-async function finish(ctx: MutationCtx, { _id, ask, outcome, doing }: Doc<"agents">) {
+export async function finish(ctx: MutationCtx, { _id, ask, outcome, doing }: Doc<"agents">) {
   await ctx.db.patch("agents", _id, { state: outcome ? "done" : "failed", todo: null, outcome, doing: outcome ? doing : "Found nothing to change" });
   await ctx.scheduler.runAfter(0, internal.crew.ready, { ask });
 }
@@ -169,8 +185,15 @@ export const ready = internalMutation({
 
     const taken = new Set<string>();
     const twins = agents.filter(({ outcome }) => outcome && (taken.has(outcome.shape) || !taken.add(outcome.shape)));
-    const asked = await Promise.all(twins.filter(({ again }) => again === 0).map((twin) => differ(ctx, twin, taken)));
-    if (asked.some(Boolean)) return;
+    let different = false, thinking = false;
+    for (const twin of twins) {
+      if (twin.again === 0 && twin.mode === "ai" && (await limiter.limit(ctx, "modelSpend", { count: SPEND_PER_RUN })).ok) {
+        await startOver(ctx, twin, { mode: "ai", todo: null });
+        different = thinking = true;
+      } else if (twin.again < 2) different = (await differ(ctx, twin, taken)) || different;
+    }
+    if (thinking) await ctx.scheduler.runAfter(0, internal.think.work, args);
+    if (different) return;
 
     const order = agents.filter(({ state, outcome }) => state === "done" && outcome)
       .sort((a, b) => +b.outcome!.measure.keptBig - +a.outcome!.measure.keptBig || worth(b) - worth(a) || a.index - b.index);
@@ -185,24 +208,29 @@ function worth({ outcome }: Doc<"agents">): number {
   return -100 * problems + 3 * kept - moved - 4 * dropped - 2 * later - 1.5 * asks.length + Math.min(slack, 30) / 15;
 }
 
-/** Somebody has this very day already. The rules make another one, in a new copy, with whatever temper gives a new shape. */
+/** Somebody has this very day already. The rules make another one, with whatever temper gives a new shape. */
 async function differ(ctx: MutationCtx, twin: Doc<"agents">, taken: Set<string>): Promise<boolean> {
   const real = await load(ctx, (await ctx.db.get("days", twin.day))!);
   const own = temperOf(twin);
   for (const temper of [own, ...TEMPERS.filter((one) => one !== own)]) {
-    const { pulls, day } = plan(real, temper.key);
+    const { pulls, day } = planned(real, temper.key);
     const shape = shapeOf(day);
     if (taken.has(shape) || !pulls.length) continue;
     taken.add(shape);
-    await worlds.discard(ctx, twin.world);
-    const world = await openCopy(ctx, twin.day, twin.index);
-    const next = { agent: twin._id, lease: newToken() };
-    await ctx.db.patch("agents", twin._id, {
-      world, lease: next.lease, mode: "rules", fixedByRules: twin.mode === "ai", state: "working", again: twin.again + 1,
-      doing: "Another plan is the same, so making a different one", todo: pulls as Pull[], outcome: null,
-    });
-    await ctx.scheduler.runAfter(0, internal.crew.step, next);
+    const lease = await startOver(ctx, twin, { mode: "rules", todo: pulls });
+    await ctx.scheduler.runAfter(0, internal.crew.step, { agent: twin._id, lease });
     return true;
   }
   return false;
+}
+
+/** A new copy and a new lease for an agent whose plan was no use. */
+async function startOver(ctx: MutationCtx, agent: Doc<"agents">, how: Pick<Doc<"agents">, "mode" | "todo">): Promise<string> {
+  await worlds.discard(ctx, agent.world);
+  const lease = newToken();
+  await ctx.db.patch("agents", agent._id, {
+    ...how, lease, world: await openCopy(ctx, agent.day, agent.index), state: "working", again: agent.again + 1, outcome: null,
+    fixedByRules: agent.fixedByRules || (agent.mode === "ai" && how.mode === "rules"), doing: "Another plan is the same, so making a different one",
+  });
+  return lease;
 }

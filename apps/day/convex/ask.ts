@@ -1,16 +1,15 @@
 // "Give me eight days that still work." An ask opens a copy of the day for each agent and merges the one you keep.
-import { plan, problems, TEMPERS } from "day-rules";
+import { problems, TEMPERS } from "day-rules";
 import { v } from "convex/values";
 import { enter, key, newToken, refuse } from "./access";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { env, internalMutation, mutation, query } from "./_generated/server";
 import type { QueryCtx } from "./_generated/server";
-import { agentIn, handToRules, openCopy, temperOf } from "./crew";
-import type { Pull } from "./crew";
+import { agentIn, finish, handToRules, openCopy, planned, temperOf } from "./crew";
 import { agentsOf, closeAsk, isOpen, openAsk, stopAsk } from "./desk";
 import { worlds } from "./elsewhere";
-import { AGENTS, ASK_LIFE_MS, atMost, limiter, SPEND_PER_RUN, THINK_MS } from "./limits";
+import { AGENTS, ASK_LIFE_MS, atMost, limiter, RULES_MS, SPEND_PER_RUN, THINK_MS } from "./limits";
 import { tellClash } from "./clashes";
 import { load } from "./rows";
 
@@ -36,13 +35,13 @@ export const start = mutation({
         day: day._id, ask, index, world: await openCopy(ctx, day._id, index), lease, mode: model ? "ai" : "rules", state: "working", fixedByRules: false,
         doing: "Reading your day",
         // The rules make all eight in one go, so it is done here once and not by every agent.
-        todo: model ? null : plan(now, temper.key).pulls as Pull[], plans: 0, again: 0, outcome: null, rank: null,
+        todo: model ? null : planned(now, temper.key).pulls, plans: 0, again: 0, outcome: null, rank: null,
       });
       // Not all in the same instant: it is easier to follow, and they do not stand in each other's way.
       if (!model) await ctx.scheduler.runAfter(index * 40, internal.crew.step, { agent, lease });
     }
     if (model) await ctx.scheduler.runAfter(0, internal.think.work, { ask });
-    await ctx.scheduler.runAfter(THINK_MS + 5_000, internal.ask.hurry, { ask });
+    await ctx.scheduler.runAfter((model ? THINK_MS : 0) + RULES_MS, internal.ask.hurry, { ask, last: !model });
     await ctx.scheduler.runAfter(ASK_LIFE_MS, internal.ask.expire, { ask });
     return ask;
   },
@@ -128,11 +127,12 @@ export const stop = mutation({
 
 /** Whoever is still thinking has had its time. The rules finish the job. */
 export const hurry = internalMutation({
-  args: { ask: v.id("asks") },
-  handler: async (ctx, { ask }) => {
+  args: { ask: v.id("asks"), last: v.boolean() },
+  handler: async (ctx, { ask, last }) => {
     if ((await ctx.db.get("asks", ask))?.state !== "working") return;
     const slow: Doc<"agents">[] = (await agentsOf(ctx, ask)).filter(({ state }) => state === "working");
-    for (const agent of slow) await handToRules(ctx, agent);
+    for (const agent of slow) await (last ? finish : handToRules)(ctx, agent);
+    if (!last) await ctx.scheduler.runAfter(RULES_MS, internal.ask.hurry, { ask, last: true });
   },
 });
 

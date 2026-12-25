@@ -1,0 +1,70 @@
+import { COPY_INKS } from "../../town/inks";
+
+const REAL = 268;
+/** Where the eight copies run, from the outside in. */
+const LANES = COPY_INKS.map((ink, i) => ({ ink, y: 232 - i * 12, from: 176 - i * 7, back: 404 + i * 5 }));
+const KEPT = LANES[3]!;
+
+const leave = ({ y, from }: (typeof LANES)[number]) =>
+  `M${from - 26} ${REAL}C${from} ${REAL} ${from - 8} ${y} ${from + 26} ${y}`;
+
+/** Who talks to whom. The eight roads are the eight worlds, and one of them comes back. */
+export function Together() {
+  return (
+    <svg className="together" viewBox="0 0 560 410" role="img" aria-labelledby="together-says">
+      <title id="together-says">
+        The page in your browser is live on Convex. Convex holds your real day and eight worlds that leave it.
+        One of them comes back. Mastra runs the eight agents and WorkOS signs you in, both next to Convex.
+        AssemblyAI is connected to your browser and not to Convex.
+      </title>
+      <rect className="ground" width="560" height="62" />
+      <text x="16" y="39">
+        Your browser
+      </text>
+      <text className="does" x="544" y="38" textAnchor="end">
+        shows the day, live
+      </text>
+
+      <rect className="ground" y="96" width="462" height="206" />
+      <text x="16" y="133">
+        Convex
+      </text>
+      <text className="does" x="446" y="132" textAnchor="end">
+        eight worlds
+      </text>
+      {LANES.map((lane) => (
+        <path
+          key={lane.ink}
+          className="lane"
+          stroke={lane.ink}
+          d={`${leave(lane)}H${lane === KEPT ? 330 : lane.back - 60}`}
+        />
+      ))}
+      <path className="lane" stroke={KEPT.ink} d={`M330 ${KEPT.y}C376 ${KEPT.y} 372 ${REAL} 412 ${REAL}`} />
+      <path className="yours" d={`M0 ${REAL}H462`} />
+      <text className="does" x="16" y="294">
+        your real day
+      </text>
+
+      <path className="wire" d="M44 62V96M80 302V338M282 302V338M514 62V338" />
+      <text x="0" y="364">
+        Mastra
+      </text>
+      <text className="does" x="0" y="392">
+        runs the agents
+      </text>
+      <text x="236" y="364">
+        WorkOS
+      </text>
+      <text className="does" x="236" y="392">
+        signs you in
+      </text>
+      <text x="560" y="364" textAnchor="end">
+        AssemblyAI
+      </text>
+      <text className="does" x="560" y="392" textAnchor="end">
+        hears you
+      </text>
+    </svg>
+  );
+}

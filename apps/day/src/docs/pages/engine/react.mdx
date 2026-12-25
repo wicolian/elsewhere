@@ -1,0 +1,56 @@
+# Worlds on the screen
+
+Wrap any part of your app in `<World>`, and every hook inside it shows that world. The same component can stand on the page twice, once with the real rows and once with a plan's, and both stay live.
+
+## The hooks
+
+Import them from `convex-elsewhere/react` in place of `convex/react`:
+
+```diff
+- import { useMutation, useQuery } from "convex/react";
++ import { useMutation, useQuery } from "convex-elsewhere/react";
+```
+
+There are four: `useQuery`, `usePaginatedQuery`, `useMutation` and `useAction`. Outside of a `<World>` they are Convex's own hooks. Inside, they pass the world along. Your components do not change:
+
+```tsx sample=app/Plan.tsx show=Couriers
+
+```
+
+## Two worlds side by side
+
+```tsx sample=app/Plan.tsx show=SideBySide
+
+```
+
+The first list is real. The second is the same list in the plan. Press "Send home" in the second, and only the plan changes. Give `<World>` the id `null` and it shows reality again.
+
+`<Review />` asks one query, with no arguments. The query calls `worlds.diff(ctx)` without an id, so it answers for the world it is asked in:
+
+```tsx sample=app/Plan.tsx show=Review
+
+```
+
+## Which world am I in
+
+`useWorld()` gives the id of the nearest world, or `null` in reality. A button that works anywhere can ask:
+
+```tsx sample=app/Keep.tsx
+
+```
+
+If you pass a `world` yourself, yours counts and the nearest one does not.
+
+## When a world closes
+
+A plan ends when somebody merges it or throws it away, in this window or any other. Every query on the screen runs again at that moment, and the world it asks about is gone.
+
+Nothing throws. What is inside keeps its last answer for a moment, and then `<World>` shows `closed`. Leave `closed` out and it shows nothing. An old link to a plan that is over shows `closed` too.
+
+## Optimistic updates
+
+An update written for the real list works in a world as well. There it touches the world's queries, and the real ones stay as they are:
+
+```tsx sample=app/Optimistic.tsx show=optimistic
+
+```

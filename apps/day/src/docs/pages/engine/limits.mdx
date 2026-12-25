@@ -1,0 +1,63 @@
+# Limits
+
+Some things cannot be copied, and some cost more than you would like. Better to read that here than to find it out in production. Where something cannot run in a world, it says so with an error and tells you what to do.
+
+## What does not run in a world
+
+These throw `NOT_IN_A_WORLD`.
+
+| You want to                                      | Do this instead                                                    |
+| ------------------------------------------------ | ------------------------------------------------------------------ |
+| Search text with `withSearchIndex`               | Read the rows with an index                                        |
+| Search vectors with `ctx.vectorSearch`           | Read the rows with an index, or search in reality and pass the ids |
+| Store or delete a file                           | Do it in reality, and keep only its id in a row                    |
+| Read `ctx.db.system`                             | Keep what you need in a table of your own                          |
+| Run a mutation or an action of another component | Hand the call to `ctx.effect`, so it happens if the world merges   |
+
+Reading a file works, and so do the queries of other components. They answer with what is there now, and not with how it was when the world opened.
+
+## What a world cannot hold back
+
+**A `fetch` in an action.** The call leaves before we could stop it. Put it in a function of its own, and call that with `ctx.effect`. Then it waits for the merge.
+
+**HTTP actions.** They are not wrapped. They can pass `world` on to functions that are:
+
+```ts sample=convex/http.ts
+
+```
+
+**Jobs from before.** What your app scheduled before the world opened runs in reality, and does not run in the world.
+
+## Size
+
+- A world can be read while up to 8,192 rows of a table differ from the real ones. Rows that reality changed since the world opened count too, so a busy table makes old worlds slower. Worlds are made for minutes and hours, not for months.
+- A merge has to fit in one Convex mutation. On our server 1,000 new rows took 4.6 seconds, and 4,000 were too many.
+- `ids`, in the result of a merge, has an entry for each new row, and Convex returns at most 1,024 in one object. If you merge more, do not return it from your function.
+- A changed row is stored next to what it was before. So a row close to half of Convex's limit of 1 MB cannot be changed in a world.
+- Two functions that write to the same table of the same world at the same time take turns, because Convex runs one of them again. Different worlds never wait for each other.
+
+## Merging
+
+- A clash is about a top level field. Two changes inside one nested object clash.
+- Ids are rewritten where they are a whole value or the key of a record. An id inside a longer string stays as it was.
+- Rules that need more than one row are yours to check. Two sides can each add the same booking without touching the same row. Check right after the merge, in the same mutation, and throw if something is wrong. That undoes the merge, messages and all. [Our own app does this](/docs/engine/agents#check-before-you-keep).
+- A new row gets its `_creationTime` when it is merged.
+
+## Time
+
+- Each world schedules one job of its own, to throw it away when its `ttl` is up. A test that runs every timer (`finishAllScheduledFunctions(vi.runAllTimers)`) lets a day pass, and so throws away its open worlds.
+- A job made in a world is scheduled and cancelled for real, to get a proper id. You see a cancelled entry in the Convex dashboard.
+
+## Who may look
+
+A world id is an argument like any other that a client can send. Your own checks run in the world too, on the world's rows. Keep them in your functions as you always do.
+
+A pagination cursor in a world has the index values of the last row in it. Do not page over an index with a secret in it.
+
+## The check reads text
+
+`npx convex-elsewhere check` follows imports of `_generated/server`, and does not know types. When a function hands its whole `ctx` to other code, it cannot see what happens there, so it lists that function as well. If one is meant to be like this, say why in a comment above it, and the check leaves it out: `// elsewhere-ignore: it only writes to its own table`.
+
+## Not tried yet
+
+All of this ran on a local Convex. We have not run it on a cloud deployment yet, and nothing outside this repository uses it.

@@ -1,0 +1,220 @@
+# Every function
+
+There are three places to import from: `convex-elsewhere` on the server, `convex-elsewhere/react` on the screen, and `convex-elsewhere/test` in your tests.
+
+## createElsewhere
+
+Call it once, in a file of its own:
+
+```ts sample=convex/elsewhere.ts
+
+```
+
+It takes the component and your schema. It returns six builders, which replace those of `_generated/server`, and `worlds`.
+
+A third argument is optional. `labels` gives your scheduled jobs a sentence that people can read, by the name of the function:
+
+```ts sample=convex/labels.ts show=labels
+
+```
+
+## The world argument
+
+Every function you build takes one more argument, `world`. Leave it out, and the function runs in reality and does what it always did. With the id of a world, everything it reads and writes is in that world.
+
+- A function without any arguments takes it too, but TypeScript does not offer it there. Inside a `<World>` the hooks pass it for you.
+- A function that has a `world` argument of its own runs in reality, and gets the id as a value:
+
+```ts sample=convex/reference.ts show=own-world
+
+```
+
+## What is on ctx
+
+|                                             | In reality                         | In a world                                                              |
+| ------------------------------------------- | ---------------------------------- | ----------------------------------------------------------------------- |
+| `ctx.db`                                    | your tables                        | your tables as they were when the world opened, with its changes on top |
+| `ctx.now()`                                 | the real time                      | the world's own time                                                    |
+| `ctx.world`                                 | `null`                             | what [`worlds.get`](#get) returns                                       |
+| `ctx.effect(kind, { label, payload, run })` | schedules `run` with `payload` now | held, and scheduled once if the world merges                            |
+| `ctx.scheduler`                             | as always                          | held, and [`worlds.advance`](#advance) runs it on the world's clock     |
+
+Use `ctx.now()` where you would use `Date.now()`, and `ctx.effect` for everything you cannot take back.
+
+A helper that is given `ctx` gets its type from the package. There is a `QueryCtx`, a `MutationCtx` and an `ActionCtx`:
+
+```ts sample=convex/reference.ts show=helper
+
+```
+
+## worlds
+
+These are plain helpers and nothing public. Call them in your own functions, and decide there who may.
+
+|                         | What it does                      | Works in                |
+| ----------------------- | --------------------------------- | ----------------------- |
+| [`open`](#open)         | opens a world                     | mutation, action        |
+| [`get`](#get)           | one world                         | query, mutation, action |
+| [`list`](#list)         | many worlds                       | query, mutation, action |
+| [`diff`](#diff)         | what it changed and what it holds | query, mutation, action |
+| [`preview`](#preview)   | what a merge would clash on       | query, mutation         |
+| [`refresh`](#refresh)   | catches up with reality           | mutation                |
+| [`merge`](#merge)       | makes it real                     | mutation                |
+| [`discard`](#discard)   | throws it away                    | mutation, action        |
+| [`setClock`](#setclock) | sets its clock                    | mutation, action        |
+| [`advance`](#advance)   | lets time pass in it              | mutation, action        |
+
+### open
+
+```ts sample=convex/reference.ts show=open
+
+```
+
+| Option  |                           |                                                                                                               |
+| ------- | ------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `name`  | string                    | What people call it.                                                                                          |
+| `kind`  | `"decision"` or `"dream"` | A dream can never merge. The default is a decision.                                                           |
+| `from`  | a world id                | Opens it from another world. Inside a world, the default is that world.                                       |
+| `meta`  | any Convex value          | Yours. We only hand it back.                                                                                  |
+| `clock` | milliseconds              | What time it is in there. The default is now, or the time in the world it is opened from.                     |
+| `ttl`   | milliseconds              | It is thrown away this long after it opened or was last refreshed. The default is a day. `Infinity` keeps it. |
+
+Returns the id, a string. A dream opened from a plan lets you see how the plan turns out:
+
+```ts sample=convex/reference.ts show=dream
+
+```
+
+### get
+
+```ts sample=convex/reference.ts show=get
+
+```
+
+Returns this, or `null` if there never was such a world. A closed one is still there, with its `state`:
+
+```ts engine=src/client/types.ts show=WorldInfo
+
+```
+
+The package exports this type as `World`.
+
+### list
+
+```ts sample=convex/reference.ts show=list
+
+```
+
+Newest first. `parent: null` asks for the worlds opened from reality, and a world id for those opened from that one. Without a `limit` you get up to 100.
+
+### diff
+
+```ts sample=convex/reference.ts show=diff
+
+```
+
+Everything the world changed and everything it is holding, both oldest first. Leave the id out and it means the world the function runs in.
+
+```ts engine=src/client/types.ts show=Diff,Change,HeldEffect
+
+```
+
+### preview
+
+```ts sample=convex/reference.ts show=preview
+
+```
+
+What `merge` would say right now. In a query it stays live while reality moves on. Like `diff`, it means the world it runs in if you leave the id out.
+
+```ts engine=src/client/types.ts show=Clash
+
+```
+
+### refresh
+
+```ts sample=convex/reference.ts show=refresh
+
+```
+
+The world now sees what it was opened from as it is today, with its own changes on top. What both sides changed keeps the world's value, and stays a clash until a merge settles it. The `ttl` starts again. Worlds opened from this one do not move.
+
+### merge
+
+```ts sample=convex/reference.ts show=merge
+
+```
+
+Every row and every held effect, or nothing at all. `settle` answers clashes by their `key`, with `"world"` or `"reality"`. A clash without an answer comes back in the result, and then nothing was written.
+
+```ts engine=src/client/types.ts show=MergeResult
+
+```
+
+Rows made in a world get new ids when they merge. References to them are rewritten in every merged row and held effect, and `ids` says which became which.
+
+### discard
+
+```ts sample=convex/reference.ts show=discard
+
+```
+
+Throws the world away, with every world opened from it and everything they were holding. Doing it twice is fine.
+
+### setClock
+
+```ts sample=convex/reference.ts show=clock
+
+```
+
+Moves the clock and runs nothing.
+
+### advance
+
+```ts sample=convex/reference.ts show=advance
+
+```
+
+Lets time pass. Jobs that are due by `to` run in order, each at its own moment on the world's clock. A mutation runs in the world. An action reaches outside, so it is held for the merge. A job that throws has failed, as in reality, and time goes on.
+
+It runs up to 50 jobs in one call, and returns `{ ran, done }`. While `done` is false there is more, so call it again from a new transaction.
+
+## On the screen
+
+From `convex-elsewhere/react`:
+
+|                                                             |                                                                                                             |
+| ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `<World id closed>`                                         | Everything inside shows this world. An `id` of `null` is reality. `closed` is shown once the world is over. |
+| `useQuery`, `usePaginatedQuery`, `useMutation`, `useAction` | Convex's own hooks, for the nearest `<World>`.                                                              |
+| `useWorld()`                                                | The id of the nearest world, or `null`.                                                                     |
+
+[Worlds on the screen](/docs/engine/react) shows them at work.
+
+## Errors
+
+Every error we throw is a `ConvexError`, so its code reaches the browser:
+
+```ts sample=convex/reference.ts show=error
+
+```
+
+| Code                  | When                                                     | What to do                                                                       |
+| --------------------- | -------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `NOT_IN_A_WORLD`      | Something cannot run in a world.                         | The message says what to do instead. [Limits](/docs/engine/limits) has the list. |
+| `WORLD_NOT_FOUND`     | No world has this id, or you left the id out in reality. | Pass an id that `open` gave you.                                                 |
+| `WORLD_CLOSED`        | It was merged, thrown away, or its time was up.          | Open a new one. On a screen, `<World>` handles this for you.                     |
+| `DREAMS_DO_NOT_MERGE` | You tried to merge a dream.                              | Do the same in a decision, and merge that.                                       |
+| `UNKNOWN_TABLE`       | The schema you passed has no such table or index.        | Pass the schema your app is deployed with.                                       |
+
+## In a test
+
+`register` from `convex-elsewhere/test` makes the component known to `convex-test`. [Your first world](/docs/engine#try-it-in-a-test) has a whole test.
+
+## On the command line
+
+```sh
+npx convex-elsewhere check
+```
+
+Lists every function that writes behind the back of your open worlds, with its line. It looks where your `convex.json` says the functions are, or in the folder you name. It exits with 0 when there are none, with 1 when it found some, and with 2 when it could not look.

@@ -1,0 +1,79 @@
+# A world for an agent
+
+An agent that can only read is safe and not much use. An agent that can write is useful until it is wrong. Give it a world, and it can use your real functions on your real data, and be wrong for free.
+
+## The smallest version
+
+Open a world for each idea and start one agent in each. The agent is an ordinary action. It is told its world once, when it is scheduled:
+
+```ts sample=convex/agent.ts show=askAll,think
+
+```
+
+`think` never mentions a world. It runs in one, so every query and mutation it calls runs there too. The same action without a world would work on the real rows.
+
+`ttl` is how long an unwanted world may live. Here it is an hour. Nobody has to clean up.
+
+## How our eight do it
+
+The [day planner](/demo) on this site is a Convex app that uses Elsewhere. When a day breaks, it opens eight worlds in one mutation, one for each way to fix a day:
+
+```ts app=convex/crew.ts show=openCopy
+
+```
+
+Then one action runs eight [Mastra](https://mastra.ai) agents side by side. An agent does not write rows. It gets levers: move a thing, hand it to somebody, leave it for another day. Each lever is a tool:
+
+```ts app=convex/think.ts show=tools
+
+```
+
+Look at what the model can say: the name of a lever, and its arguments. There is no world among them, and no id of a day. Both come from the agent's own row in the database:
+
+```ts app=convex/crew.ts show=pullFor
+
+```
+
+So a model that is confused, or that was talked into something by a sentence in somebody's day, still pulls levers in its own copy of its own day. There is nothing it could name to get at another one.
+
+## Why no message gets out
+
+A copy of the rows is the easy half. The other half is what an app does to the world outside: texts, mails, refunds. Send those with `ctx.effect`:
+
+```ts sample=convex/shop.ts show=cancel
+
+```
+
+In reality `run` is scheduled at once. In a world it is held, and the row that holds it is part of the world. There are three ways on from there:
+
+- The world merges. The held effects are scheduled in the same mutation that writes the rows. They go out once.
+- The merge fails, or throws. Convex undoes the whole mutation. Nothing went out.
+- The world is thrown away, or its time is up. The effects go with it.
+
+`ctx.scheduler` is held in the same way. So the agent cannot send early, not even by scheduling something for later. And because a held effect has a `label`, you can show people what is waiting before they agree to it. In our app that is the list called "Who hears about it".
+
+One thing gets past this: a `fetch` that an action makes by itself. Give your agent tools that are mutations, or that use `ctx.effect`, and keep raw network calls out of its hands.
+
+## Check before you keep
+
+Our agents do not judge their own work. Plain code checks each copy, and the button that keeps a plan stays off while something in it does not work. The check runs once more inside the merge, because the real day may have moved on while you were reading:
+
+```ts app=convex/ask.ts show=keep
+
+```
+
+`refuse` throws. That undoes the merge, the letters and everything else in the mutation. Convex gives you this, and it is the reason a merge is one mutation and not many.
+
+## When reality moves on
+
+Somebody answers a message while eight plans are open, and the real day changes. Each plan catches up:
+
+```ts app=convex/crew.ts show=catchUp
+
+```
+
+`worlds.refresh` shows the world today's rows with its own changes on top. If the plan does not work any more, the rules repair it in the same copy.
+
+## When the model fails
+
+A model can be slow, or down, or wrong. Our agents have a time limit, a money limit and a number of turns. Whatever is not finished by then goes to a planner made of plain rules, which works on in the same world. So a slow model never leaves you waiting, and the site also runs with no model at all.

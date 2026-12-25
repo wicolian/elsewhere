@@ -4,7 +4,7 @@ import { nowIn } from "../now.ts";
 import { inThing, isAhead } from "../problems.ts";
 import { HOME } from "../types.ts";
 import type { Block, Day, Minute, Person, Shock, Thing } from "../types.ts";
-import { toYou } from "../words.ts";
+import { toYou, upper } from "../words.ts";
 import { settle } from "./halves.ts";
 import type { People } from "./people.ts";
 import { lengthsIn, timesIn } from "./times.ts";
@@ -67,11 +67,12 @@ class Reader {
   /** The first way to understand it wins, the most telling one first. */
   read(guess: (says: string) => void): boolean {
     const low = this.#low;
-    if (ILL.test(low)) return this.#ill();
+    if (ILL.test(low)) return this.#ill(guess);
     if (FETCH_NOW.test(low) && !this.#times.length) return this.#fetch(this.#child());
     if (HELD.test(low)) return this.#held(guess);
     if (OVER.test(low) && this.#thing()) return this.#over();
     if (/\b(?:hours?|hrs?|minutes?|mins?|h|m)\b/.test(low) && SOONER_LATER.test(low) && this.#shift()) return true;
+    if ((MOVED.test(low) || LATE.test(low) || /\b(?:he|she|it|they)\b/.test(low)) && this.#times.length && this.#thing(null) && this.#move()) return true;
     if (MOVED.test(low) && this.#times.length && this.#move()) return true;
     if (RIDE.test(low) && RIDE_TROUBLE.test(low) && !/\bflight\b/.test(low)) return this.#slower();
     if (CANT.test(low) && this.#away()) return true;
@@ -87,15 +88,24 @@ class Reader {
     return true;
   }
 
-  #ill(): boolean {
+  #ill(guess: (says: string) => void): boolean {
     const who = this.#somebody();
-    if (who.role === "child") {
-      const pickup = this.#pickup(who);
-      // At school when it starts: somebody has to go there first.
-      return pickup || SCHOOL.test(this.#low) ? this.#fetch(who) : this.#careFor(who, this.#now);
+    if (who.role !== "child") return this.#block(who, this.#now, 24 * 60, HOME);
+    const pickup = this.#pickup(who), name = this.#nameIn(who);
+    const isTold = FETCH_NOW.test(this.#low) || /\b(?:at|from) (?:school|nursery|daycare|kindergarten|preschool)\b/.test(this.#low);
+    if (isTold || (pickup && this.#isAtSchool(who))) {
+      if (!isTold) guess(`I took it that ${name} is at school, so somebody has to fetch ${name} now.`);
+      return this.#fetch(who);
     }
-    return this.#block(who, this.#now, 24 * 60, HOME);
+    if (pickup) guess(`${upper(name)} stays home, so there is no pick-up.`);
+    return this.#careFor(who, this.#now);
   }
+  /** Whoever was brought there is there. When nobody said, school has begun at 8:30. */
+  #isAtSchool(child: Person): boolean {
+    const there = this.day.things.find((t) => t.place === "school" && t.with.includes(child.key) && /\b(?:drop|take|bring|run)\b/i.test(t.title));
+    return there ? there.start <= this.day.minute : this.day.minute >= 8 * 60 + 30;
+  }
+  #nameIn = (person: Person) => person.name.replace(/^The |^Your /, (own) => own.toLowerCase());
 
   /** School wants the child picked up now, and then somebody has to be at home with it. */
   #fetch(child: Person | null): boolean {
@@ -112,16 +122,15 @@ class Reader {
   }
   #careFor(child: Person, start: Minute): true {
     if (this.shock.add.some((t) => t.key === `care-${child.key}`)) return true;
-    const name = child.name.replace(/^The |^Your /, (own) => own.toLowerCase());
     this.shock.add.push(newThing({
-      key: `care-${child.key}`, title: `Look after ${name}`, place: "home", where: HOME, start, end: Math.max(18 * 60, start + 60), with: [child.key], weight: 2, firm: ["time", "place", "today"], light: true,
+      key: `care-${child.key}`, title: `Look after ${this.#nameIn(child)}`, place: "home", where: HOME, start, end: Math.max(18 * 60, start + 60), with: [child.key], weight: 2, firm: ["time", "place", "today"], light: true,
     }));
     return this.#block(child, start, 24 * 60, HOME);
   }
 
   #held(guess: (says: string) => void): boolean {
     const who = this.#somebody(), until = this.#times.at(-1);
-    const end = until ? this.#settled(until, this.#now + 60) : this.#now + (this.#length() ?? 60);
+    const end = until ? this.#settled(until, this.#now + 60, undefined, 60) : this.#now + (this.#length() ?? 60);
     if (!until && !this.#length()) guess("You did not say for how long. I took one hour.");
     const where = /\b(?:work|office)\b/.test(this.#low) ? (who.role === "you" ? "Office" : `${who.name}'s work`) : /\bairport\b/.test(this.#low) ? "Airport" : /\bhome\b/.test(this.#low) ? HOME : null;
     return this.#block(who, this.#now, end, where);
@@ -146,7 +155,7 @@ class Reader {
   #move(): boolean {
     const to = this.#times.at(-1)!;
     const isSchool = SCHOOL.test(this.#low) && /\b(?:finish|clos|let|end)/.test(this.#low);
-    const thing = isSchool ? this.day.things.find((t) => t.place === "school" && t.with.some((p) => this.people.all.some((x) => x.key === p && x.role === "child"))) : this.#thing(this.#times.length > 1 ? this.#times[0] : undefined);
+    const thing = isSchool ? this.day.things.find((t) => t.place === "school" && t.with.some((p) => this.people.all.some((x) => x.key === p && x.role === "child"))) : this.#thing(this.#called ?? (this.#times.length > 1 ? this.#times[0]!.start.minute : null));
     if (!thing) return false;
     const start = this.#settled(to, thing.start, thing);
     const end = to.end ? Math.max(start + 10, this.#settled({ ...to, start: to.end }, start)) : start + thing.end - thing.start;
@@ -158,7 +167,7 @@ class Reader {
   #away(): boolean {
     const who = this.#named();
     if (!who || who.role === "desk") return false;
-    const thing = this.#thing(undefined, true);
+    const thing = this.#thing(null, true);
     if (who.role === "you") return thing ? this.#stuck(thing) : false;
     return thing ? this.#block(who, thing.start, thing.end, null) : this.#block(who, this.#now, 24 * 60, null);
   }
@@ -191,12 +200,17 @@ class Reader {
     return this.#block(who, this.#now, (next > this.#now + minutes && next < Infinity ? next : this.#now) + minutes, null);
   }
 
+  /** "The 11 got moved": a thing by the hour it had. */
+  get #called(): Minute | null {
+    const said = /\b(?:the|my|our) (\d{1,2})(?:[:.](\d\d))?(?! ?(?:min|hour|h\b|people|kids))/.exec(this.#low);
+    return said && Number(said[1]) < 24 ? Number(said[1]) * 60 + Number(said[2] ?? 0) : null;
+  }
   #length = (): number | null => [...lengthsIn(this.#low)][0]?.minutes ?? null;
   /** "3" is the 3 that makes sense: not over yet, and in the hours of such a thing. */
-  #settled(time: Time, near: Minute, thing?: Thing): Minute {
+  #settled(time: Time, near: Minute, thing?: Thing, least = 0): Minute {
     const [found] = settle([{ time: { ...time, role: "at", end: null }, kind: thing ? kindOf(thing.title) : null, part: null, minutes: 30 }], Math.min(near, this.#now));
     const at = found!.start;
-    return at < this.#now && at + 720 < 24 * 60 && !time.start.sure ? at + 720 : at;
+    return at < this.#now + least && at + 720 < 24 * 60 && !time.start.sure ? at + 720 : at;
   }
 
   #somebody = (): Person => this.#named() ?? this.people.all.find((p) => p.role === "you")!;
@@ -213,10 +227,10 @@ class Reader {
     const children = this.people.all.filter((p) => p.role === "child");
     return children.find((p) => this.#low.includes(p.name.toLowerCase())) ?? children[0] ?? null;
   }
-  #pickup = (child: Person) => this.day.things.find((t) => t.state === "on" && isAhead(this.day, t) && t.place === "school" && t.with.includes(child.key));
+  #pickup = (child: Person) => this.day.things.find((t) => t.state === "on" && isAhead(this.day, t) && t.place === "school" && t.with.includes(child.key) && !/\b(?:drop|take|bring)\b/i.test(t.title));
 
   /** Which thing of the day they mean: by its time ("the 11:30"), by its name, or by its place ("the pool is closed"). */
-  #thing(at: Time | undefined = this.#times[0], onlyByName = false): Thing | null {
+  #thing(at: Minute | null = this.#called ?? this.#times[0]?.start.minute ?? null, onlyByName = false): Thing | null {
     const words = new Set(this.#low.match(/[\p{L}\p{N}]+/gu)?.filter((w) => w.length > 2 && !/^(?:the|and|with|got|has|was|for|just|now|today|been|cancelled|canceled|moved|can't|from|make)$/.test(w)));
     const kind = kindOf(this.#low);
     let best: Thing | null = null, most = 0;
@@ -224,7 +238,7 @@ class Reader {
       if (t.state !== "on" || !isAhead(this.day, t)) continue;
       const title = (t.title.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).filter((w) => words.has(w) || (w.length > 4 && [...words].some((x) => x.length > 4 && (x.startsWith(w.slice(0, 5)) || w.startsWith(x)))));
       const people = this.people.all.filter((p) => title.includes(p.name.toLowerCase())).length;
-      const byTime = at && !onlyByName && (at.start.minute === t.start || at.start.minute + 720 === t.start) ? 10 : 0;
+      const byTime = at !== null && !onlyByName && (at === t.start || at + 720 === t.start) ? 10 : 0;
       const points = byTime + (title.length - people) * 3 + (kind && kindOf(t.title) === kind ? 2 : 0) + (new RegExp(`\\b${t.place}\\b`).test(this.#low) ? 2 : 0) + (byTime || title.length > people ? people : 0);
       if (points > most) [best, most] = [t, points];
     }

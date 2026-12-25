@@ -1,0 +1,40 @@
+import { Checks } from "../figures/Checks";
+
+# No AI decides that a day works
+
+An AI will tell you that you can be at the dentist and at home with a sick child. So the AIs only make proposals. Plain code reads every plan and asks six questions. One bad answer, and you cannot keep the plan.
+
+<Checks />
+
+The sentences are the checker's own. This page broke our sample day in six ways and wrote down what it said.
+
+## How it counts
+
+- **Travel** is one number for the whole day. On a day you type it is 20 minutes between two places, and none for something online or in the same place. If your car won't start, it is 50.
+- **Being there** is not the same as being busy. While a child sleeps you can take a call, so the two fit together. You cannot take the call and be at the dentist.
+- **Some things don't move.** The school bell rings when it rings. Your dentist needs you, and not your brother.
+
+## What it cannot know
+
+The checker knows what you said, and nothing else.
+
+- **If there is a free slot.** A plan may move the dentist to 2:30, because 2:30 fits your day. Whether it fits the dentist, only the dentist knows. So the plan asks.
+- **What other people have on.** It knows that your mum is there, and not that she has tickets for tonight, unless you told it.
+- **Traffic.** Every trip counts the same, at 8 in the morning too.
+- **What you forgot to say.**
+
+So a day that still works is a day that can happen, and not a promise that it will. That is why a plan shows you who has to say yes.
+
+## What an AI may do
+
+It has ten levers: move a thing, make it shorter, split it, give it to somebody, take it online, do it at home, leave it for another day, drop it, add one, and put one back. A lever is a small piece of code, and it can refuse. If an AI tries to move the school bell, it gets a no and a reason, and has to think of something else.
+
+It gets the day and the first names in it.
+
+## What it may not do
+
+- **Say that a plan works.** That is up to the checker.
+- **Touch your real day.** It works in a copy, and it has no way to name another one.
+- **Send a message.** Code writes the messages, from what the plan changed. They wait until you keep the plan.
+- **See more than it needs.** It gets no phone number, no email address, and nothing from another day.
+- **Go on forever.** After 45 seconds or four turns, plain rules finish what it left.

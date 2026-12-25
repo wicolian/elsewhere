@@ -1,0 +1,88 @@
+import { LedgerDemo } from "../../figures/LedgerDemo";
+
+# Opening a world writes one number
+
+A world looks like a full copy of your app. There is no copy. There is a number, a short list of what changed, and a rule that says where to read. Here is all of it, for one table with five rows.
+
+<LedgerDemo />
+
+Three things to try:
+
+1. Move the dentist in **Reality**. The world still says 10 am. It reads the row from history now.
+2. Move lunch in the **world**. Reality has not noticed.
+3. Move the same lunch in **Reality** as well, and press "Merge".
+
+## Opening
+
+Reality counts the worlds that leave from it. That count is called an epoch. A world remembers the epoch it left in, for every step on the way up to reality. This is the whole of it:
+
+```ts engine=src/component/worlds.ts show=leave
+
+```
+
+With ten rows or with ten thousand, that is two documents read and two written: the count, and the row of the world itself.
+
+## The past is kept only when somebody looks
+
+Nothing was copied, so something has to remember what the rows were. Your writes do. While a world is open, the first write to a row in each epoch saves the row as it was:
+
+```ts engine=src/component/scope.ts show=remember
+
+```
+
+With no world open, a write reads one small row and saves nothing. And a real write only reads the counter. It never changes it, so two of your mutations do not get in each other's way because of us.
+
+## Reading
+
+For each row, a world takes the first of these that there is:
+
+1. Its own version, if the world changed the row.
+2. The first version in history since the world left, if reality changed the row.
+3. The row in your table.
+
+A query does not go through all your rows for that. It mixes two sorted streams. One is your own index, read lazily, as always. The other is the short list of rows that differ in this world, sorted by the same index. So `take(10)` on a big table reads about ten rows, and order, bounds, filters and pages work as you know them.
+
+## New rows have real ids
+
+A world inserts a new row for real, takes its id and deletes it again, in one transaction. Nobody can see it in between. So the id fits everywhere an id fits, and your schema has checked the row. A bad row fails in the world, and not at the merge.
+
+## Merging compares three versions
+
+What the row was when the world left, what it is now, and what the world made of it. Each field is decided alone:
+
+| It was | Reality says | The world says | The merge                |
+| ------ | ------------ | -------------- | ------------------------ |
+| 10 am  | 10 am        | 2:30 pm        | writes 2:30 pm           |
+| 10 am  | 11 am        | 10 am          | leaves 11 am             |
+| 10 am  | 11 am        | 11 am          | leaves 11 am, they agree |
+| 10 am  | 11 am        | 2:30 pm        | is a clash               |
+| 10 am  | removed      | 2:30 pm        | is a clash               |
+| no row | no row       | 2:30 pm        | adds the row             |
+
+On a clash nothing is written, and you get a list with all three versions. You say who is right and merge again. These are the rules in full. They do not touch a database, so they are easy to test:
+
+```ts engine=src/client/three-way.ts show=weigh
+
+```
+
+## All of it, or nothing
+
+The rest is one mutation. New rows go in first, so that others can point at their new ids. Then the messages and jobs the world was holding are scheduled. Then the changes, and then the world closes.
+
+Convex commits a mutation completely or not at all, and scheduling is part of it. So a message goes out once, or never. If you check something after the merge and throw, that undoes the messages too.
+
+## A world inside a world
+
+You can open a world from a world. It has its own list of epochs, one for each step up to reality. That is why a refresh of one world moves no other: it gets a new list, and everybody else keeps theirs.
+
+When the inner world merges, its changes land in the outer one, and so do the messages it was holding. They wait there for the next merge.
+
+## Closing is an answer, not an error
+
+When a world closes, every query that shows it runs again at that moment. If they all threw, the page would go blank for something as ordinary as a merge. So the hooks ask in a way that lets the server say "closed", and [`<World>` shows what you want instead](/docs/engine/react#when-a-world-closes).
+
+In the background a job deletes the rows of the closed world, and the history that nobody looks back to any more.
+
+## How we know it is right
+
+A script writes and reads at random, in reality and in worlds inside worlds. It refreshes and merges them, and compares every answer with a plain copy of the data. The tests run it with fixed seeds. `pnpm prove` runs it on a real Convex, with another seed each time. [What we measured](/docs/numbers) has the rest.

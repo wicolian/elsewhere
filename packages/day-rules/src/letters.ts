@@ -1,8 +1,10 @@
+import { kindOf } from "./kinds.ts";
+import { literal } from "./literal.ts";
 import { news, ASKS } from "./news.ts";
 import type { News } from "./news.ts";
 import { HOME } from "./types.ts";
 import type { Day, Person, Thing } from "./types.ts";
-import { childIn, clock, doThing, list, nameOf, nameThing, personOf, toMe, without } from "./words.ts";
+import { actingVerb, childIn, childless, clock, doThing, list, nameOf, nameThing, personOf, toMe, without } from "./words.ts";
 
 export type Letter = { to: string; asks: boolean; about: string[]; text: string };
 
@@ -21,7 +23,9 @@ export function letters(before: Day, after: Day): Letter[] {
 function write(day: Day, to: Person, items: News[]): string {
   const said = sentences(day, to, items).map((s, i) => (i === 0 || !/^(Could|Can) /.test(s) ? s : `And ${s.charAt(0).toLowerCase()}${s.slice(1)}`));
   if (to.role === "desk") return ["Hello.", ...said, "Thank you."].join(" ");
-  const why = day.wrong && !day.wrong.includes(to.name) ? toMe(day.wrong) : "My day just changed.";
+  // Nobody has to tell Priya that her call was moved.
+  const isTheirs = items.some((n) => kindOf(n.now.title) !== null && kindOf(n.now.title) === kindOf(day.wrong ?? ""));
+  const why = day.wrong && !isTheirs && !day.wrong.includes(to.name) ? toMe(day.wrong) : "My day just changed.";
   const bye = items.some((n) => n.kind === "take") ? "It would save my day." : items.some((n) => ASKS.has(n.kind)) ? "Let me know." : "Sorry for the short notice.";
   return [`Hi ${to.name}.`, why, ...said, bye].join(" ");
 }
@@ -44,9 +48,16 @@ function take(day: Day, parts: Thing[]): string {
   const child = childIn(day, thing);
   const place = thing.where === HOME ? " at home" : "";
   if (doThing(thing)) return `Could you ${doThing(thing)}${place} ${times}?`;
-  if (child) return `Could you take ${child.name} to ${nameThing({ title: without(thing.title, child.name) })} ${times}?`;
-  return `Could you do ${nameThing(thing)}${place} ${times} for me?`;
+  if (child) return `Could you take ${child.name} to ${nameThing({ title: childless(thing.title, child) })} ${times}?`;
+  const verb = actingVerb(day, thing);
+  return verb === "be" ? `Could you be home for ${nameThing(thing)} ${times}?` : `Could you ${verb} ${nameThing(thing)}${place} ${times} for me?`;
 }
+
+/** What you do, said to somebody who may be in it: "pick you up from the station". */
+const toThem = (to: Person, thing: Thing): string =>
+  doThing(thing)!
+    .replace(new RegExp(`^(pick|drop) (up|off) ${literal(to.name)}(?![\\p{L}\\p{N}])`, "iu"), "$1 you $2")
+    .replace(new RegExp(`(?<![\\p{L}\\p{N}])${literal(to.name)}(?!['’\\p{L}\\p{N}])`, "iu"), "you");
 
 /** The thing as this person knows it: your lunch with Dad is just lunch to Dad, and dinner for Jo is Jo's own. */
 function theirs(to: Person, thing: Thing): string {
@@ -62,9 +73,12 @@ function sentence(day: Day, to: Person, { kind, was, now }: News): string {
     case "later": return desk ? `I can't make ${it} at ${then} today. What other day do you have?` : `Can we do ${it} another day?`;
     case "back": return `${it.charAt(0).toUpperCase()}${it.slice(1)} is back on, at ${clock(now.start)}. Can you still make it?`;
     case "off":
-      if (!desk) return `I can't make ${it} today.`;
+      if (!desk) return doThing(now) ? `I can't ${toThem(to, now)} today.` : `I can't make ${it} today.`;
       return `${(was ?? now).place === "food" ? `We can't come at ${then} today, please cancel our table.` : `I have to cancel ${it} at ${then} today.`} Sorry for the short notice.`;
-    case "handed": return `${nameOf(day, now.doer) === "you" ? "I" : nameOf(day, now.doer)} will do ${it} instead of ${was!.doer === "you" ? "me" : nameOf(day, was!.doer)}.`;
+    case "handed": {
+      const who = nameOf(day, now.doer);
+      return `${who === "you" ? "I" : who} will ${doThing(now) ? toThem(to, now) : `do ${it}`} instead of ${was!.doer === "you" ? "me" : nameOf(day, was!.doer)}.`;
+    }
     case "released": return `You don't need to do ${it}. ${nameOf(day, now.doer) === "you" ? "I do" : `${nameOf(day, now.doer)} does`} it.`;
     case "short": return `I have to leave ${it} at ${clock(now.end)}.`;
     default: {

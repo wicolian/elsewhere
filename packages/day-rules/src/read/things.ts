@@ -2,7 +2,7 @@ import { kindOf } from "../kinds.ts";
 import { literal } from "../literal.ts";
 import { HOME } from "../types.ts";
 import type { Firm, Person, PlaceKind, Thing } from "../types.ts";
-import { upper } from "../words.ts";
+import { isErrand, isLift, upper } from "../words.ts";
 import { FETCH } from "./people.ts";
 import type { People } from "./people.ts";
 
@@ -82,7 +82,9 @@ export function placeOf(title: string, child: Person | undefined, last: Thing | 
       : named && !kindOf(named) ? named
       : place === "school" && child && !/^(?:The|Your) /.test(child.name) ? `${child.name}'s school`
       : place === "clinic" || place === "stage" ? upper(kindWord(low) ?? WHERE[place]) : WHERE[place];
-    return { place, where: place === "other" && where === WHERE.other ? title : where };
+    // "Take the dog to the kennel" happens at the kennel.
+    const spot = isLift(title) ? / (?:to|at|from) (?:the )?(.+)$/i.exec(title)?.[1] : undefined;
+    return { place, where: place === "other" && where === WHERE.other ? upper(spot ?? title) : where };
   };
   if (FETCHING.test(low)) {
     const spot = / (?:from|at|to) (.+)$/.exec(low)?.[1];
@@ -97,7 +99,17 @@ export function placeOf(title: string, child: Person | undefined, last: Thing | 
 const kindWord = (title: string) => kindOf(title)?.words.filter((w) => title.includes(w)).sort((a, b) => b.length - a.length)[0];
 
 const CARE: Firm[] = ["time", "place", "today"];
-export const firmOf = (title: string, child: Person | undefined): Firm[] => (child && FETCHING.test(title) ? CARE : (kindOf(title)?.firm ?? []));
+/** What can't change. Only you can do it, unless it is something anybody could do: an errand, a lift, a child to take along, a meeting for the team. */
+export function firmOf(title: string, place: PlaceKind, others: readonly Person[]): Firm[] {
+  const has = (role: Person["role"]) => others.some((p) => p.role === role);
+  if (has("child") && FETCHING.test(title)) return CARE;
+  if (has("adult") && isLift(title) && (place === "station" || place === "airport")) return CARE;
+  const kind = kindOf(title), firm = kind?.firm ?? [];
+  const isPhone = kind?.place === "online" && !kind.job;
+  const forAnybody = isErrand(title) || (has("child") && !has("adult") && !(firm.includes("who") && firm.includes("time") && kind?.place !== "school")) ||
+    (kind !== null && !firm.includes("who") && (!isPhone || has("desk")));
+  return forAnybody ? firm.filter((f) => f !== "who") : [...new Set<Firm>([...firm, "who"])];
+}
 
 /** Who to write to when it can't happen. */
 const DESKS: readonly [RegExp, string][] = [

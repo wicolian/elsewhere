@@ -1,0 +1,180 @@
+import {
+  SAMPLES,
+  TEMPERS,
+  applyShock,
+  changes,
+  letters,
+  measure,
+  plan as makePlan,
+  pull,
+  type Day,
+  type TemperKey,
+  type Sample,
+} from "day-rules";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { DayApp, Letter, Plan } from "./types";
+
+type Copy = { day: Day; doing: string | null; words: Record<string, string> };
+type Room = {
+  real: Day;
+  letters: Letter[];
+  copies: Record<string, Copy> | null;
+};
+
+type Arrival = { sample?: Sample; broke?: string | null; solved?: boolean };
+
+/** How long one lever takes to pull in the browser version, so you can follow what happens. */
+const BEAT = 420;
+
+/**
+ * The whole app without a server: rules only, one visitor, nothing kept. The landing page runs on it, and so do the
+ * pictures we look at while building.
+ */
+export function useLocalDay({ sample = SAMPLES[0]!, broke = null, solved = false }: Arrival = {}): DayApp {
+  const fresh = (): Room => ({ real: sample.day, letters: [], copies: null });
+  const [room, setRoom] = useState(() => arrive(fresh(), sample, broke, solved));
+  const timers = useRef(new Set<ReturnType<typeof setTimeout>>());
+  const later = (ms: number, act: () => void) => void timers.current.add(setTimeout(act, ms));
+  const quiet = () => {
+    timers.current.forEach(clearTimeout);
+    timers.current.clear();
+  };
+  useEffect(() => quiet, []);
+
+  const plans = useMemo(() => room.copies && rank(room.real, room.copies), [room]);
+
+  const change = (key: string, next: (copy: Copy) => Copy) =>
+    setRoom((now) =>
+      now.copies?.[key] ? { ...now, copies: { ...now.copies, [key]: next(now.copies[key]) } } : now,
+    );
+
+  return {
+    state: {
+      id: sample.key,
+      day: room.real,
+      sample: { key: sample.key, name: sample.name, says: sample.says, shocks: sample.shocks },
+      letters: room.letters,
+      reading: false,
+    },
+    plans,
+    usePlanDay: (key) => (key ? room.copies?.[key]?.day : undefined),
+    useClashes: () => [],
+    shock(key) {
+      const shock = sample.shocks.find((one) => one.key === key);
+      if (shock) setRoom((now) => ({ ...now, real: applyShock(now.real, shock), letters: [], copies: null }));
+    },
+    tell(text) {
+      void text; // the reader is on its way
+    },
+    solve() {
+      quiet();
+      const start = room.real;
+      setRoom((now) => ({
+        ...now,
+        copies: Object.fromEntries(
+          TEMPERS.map((temper) => [temper.key, { day: now.real, doing: "Reading your day", words: {} }]),
+        ),
+      }));
+      TEMPERS.forEach((temper, i) => {
+        const { pulls } = makePlan(start, temper.key);
+        let day = start;
+        pulls.forEach(({ name, args }, step) => {
+          const next = pull(day, name, args);
+          day = next.day;
+          const after = day;
+          later(900 + i * 130 + step * BEAT, () =>
+            change(temper.key, (copy) => ({ ...copy, day: after, doing: next.says })),
+          );
+        });
+        later(1100 + i * 130 + pulls.length * BEAT, () =>
+          change(temper.key, (copy) => ({ ...copy, doing: null })),
+        );
+      });
+    },
+    stop() {
+      quiet();
+      setRoom((now) => ({ ...now, copies: null }));
+    },
+    async keep(key) {
+      const copy = room.copies?.[key];
+      if (!copy) return;
+      const held = lettersOf(room.real, copy);
+      setRoom({
+        real: copy.day,
+        copies: null,
+        letters: held.map((letter) => ({ ...letter, state: "sent" })),
+      });
+      held.forEach((letter, i) => {
+        if (!letter.asks) return;
+        later(2600 + i * 1400, () =>
+          setRoom((now) => ({
+            ...now,
+            letters: now.letters.map((one) =>
+              one.to === letter.to ? { ...one, state: "yes", note: "Of course. On it." } : one,
+            ),
+          })),
+        );
+      });
+    },
+    async pull(key, name, args) {
+      try {
+        const day = key ? room.copies?.[key]?.day : room.real;
+        const next = pull(day!, name, args).day;
+        if (key) change(key, (copy) => ({ ...copy, day: next }));
+        else setRoom((now) => ({ ...now, real: next }));
+        return null;
+      } catch (error) {
+        return error instanceof Error ? error.message : "That does not work.";
+      }
+    },
+    write: (key, to, text) => change(key, (copy) => ({ ...copy, words: { ...copy.words, [to]: text } })),
+    restart() {
+      quiet();
+      setRoom(fresh());
+    },
+  };
+}
+
+/** Coming in by a link, the day can already be broken, and the eight already done. */
+function arrive(room: Room, sample: Sample, broke: string | null, solved: boolean): Room {
+  const shock = sample.shocks.find((one) => one.key === broke);
+  if (!shock) return room;
+  const real = applyShock(room.real, shock);
+  if (!solved) return { ...room, real };
+  const finished = (key: TemperKey): Copy => {
+    let day = real;
+    for (const { name, args } of makePlan(real, key).pulls) day = pull(day, name, args).day;
+    return { day, doing: null, words: {} };
+  };
+  return { ...room, real, copies: Object.fromEntries(TEMPERS.map(({ key }) => [key, finished(key)])) };
+}
+
+const lettersOf = (real: Day, copy: Copy): Letter[] =>
+  letters(real, copy.day).map(({ to, asks, text }) => ({
+    ...{ to, asks, text: copy.words[to] ?? text },
+    ...{ state: "held", note: null, link: null },
+  }));
+
+function rank(real: Day, copies: Record<string, Copy>): Plan[] {
+  const all = TEMPERS.map((temper) => {
+    const copy = copies[temper.key]!;
+    const m = measure(real, copy.day);
+    return { temper, copy, m, score: temper.weigh(m) };
+  });
+  const done = all.every(({ copy }) => copy.doing === null);
+  const order = [...all].sort((a, b) => general(b.m) - general(a.m));
+  return all.map((one) => ({
+    ...{ key: one.temper.key, name: one.temper.name, says: one.temper.says, doing: one.copy.doing },
+    ...{ rank: done ? order.indexOf(one) + 1 : null, byRules: true, measure: one.m },
+    ...{ changes: changes(real, one.copy.day), letters: lettersOf(real, one.copy) },
+  }));
+}
+
+/** Which plan most people would look at first: keeps the most, asks the least. */
+const general = (m: ReturnType<typeof measure>) =>
+  m.kept * 3 +
+  (m.keptBig ? 6 : 0) -
+  m.moved -
+  m.dropped * 2 -
+  m.asks.length * 1.5 +
+  Math.min(m.slack, 30) / 10;

@@ -1,0 +1,82 @@
+import { type Day } from "day-rules";
+import { useMemo } from "react";
+import type { DayApp, Plan } from "../../live/types";
+import { COPY_INKS } from "../../town/inks";
+import { viewOf } from "../../town/view";
+import { TownPrint } from "../../ui/TownPrint";
+import { gist, people } from "./words";
+
+/** Eight live copies of the day, each being fixed in its own way. */
+export function Eight(props: { app: DayApp; real: Day; plans: Plan[]; open(key: string): void }) {
+  const { app, real, plans, open } = props;
+  const ready = plans.filter((plan) => plan.doing === null).length;
+  const done = ready === plans.length;
+  // The order changes once, when all are done: moving targets are hard to read and harder to tap.
+  const order = done ? [...plans].sort((a, b) => a.rank! - b.rank!) : plans;
+  return (
+    <>
+      <div className="say" aria-live="polite">
+        <h1>{done ? "Eight days that still work." : "Eight ways through today."}</h1>
+        <p>
+          {done
+            ? "Open the one that feels right. Nothing has changed yet, and nobody has been told."
+            : `Each is a live copy of your day, being fixed right now. ${ready} of ${plans.length} work again.`}
+        </p>
+        <button type="button" className="quiet" onClick={app.stop}>
+          Back to the broken day
+        </button>
+      </div>
+      <ol className="eight">
+        {order.map((plan) => (
+          <Copy
+            key={plan.key}
+            app={app}
+            real={real}
+            plan={plan}
+            place={plans.indexOf(plan)}
+            open={open}
+            best={plan.rank === 1}
+          />
+        ))}
+      </ol>
+    </>
+  );
+}
+
+type CopyProps = {
+  app: DayApp;
+  real: Day;
+  plan: Plan;
+  place: number;
+  best: boolean;
+  open(key: string): void;
+};
+
+function Copy({ app, real, plan, place, best, open }: CopyProps) {
+  const day = app.usePlanDay(plan.key) ?? real;
+  const view = useMemo(() => viewOf(day, { real }), [day, real]);
+  const ink = COPY_INKS[place % COPY_INKS.length]!;
+  return (
+    <li className="copy" style={{ "--copy": ink } as React.CSSProperties}>
+      <button type="button" onClick={() => open(plan.key)} disabled={plan.doing !== null}>
+        <TownPrint
+          id={plan.key}
+          view={view}
+          ink={ink}
+          full={0}
+          order={place + 1}
+          wait={place * 0.07}
+          from="real"
+          className="small"
+          label={`${plan.name}: ${plan.changes.map((change) => change.says).join(" ")}`}
+        />
+        <span className="who">
+          <b>{plan.name}</b>
+          {best && <em>A good place to start</em>}
+        </span>
+        <span className="what">{plan.doing ?? gist(plan, app.plans!)}</span>
+        {plan.doing === null && <span className="ask">{people(real, plan)}</span>}
+      </button>
+    </li>
+  );
+}

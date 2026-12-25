@@ -3,10 +3,13 @@ import { PAPER, PLATES, hex, type Rgb } from "./inks";
 import { BESIDE, GAP, PITCH, SINK, tallOf } from "./road";
 import { plateFragment, plateVertex, pressFragment, pressVertex } from "./shaders";
 import type { Stage } from "./stage";
-import { Town } from "./town";
+import { HEIGHT } from "./places";
+import { Town, placeOf } from "./town";
+
+type Rect = { x: number; y: number; w: number; h: number };
 
 export type Print = {
-  /** where it goes on the page. Read every frame, so the page can animate it */
+  /** where it belongs on the page. The page lays this out with ordinary css, and the print glides there */
   slot: HTMLElement;
   stage: Stage;
   /** the one ink of a copy */
@@ -20,11 +23,27 @@ export type Print = {
   fade: number;
   /** later ones print on top */
   order: number;
-  /** the size to draw at while the slot is still growing or shrinking */
-  size?: [width: number, height: number];
   /** what it drifts to */
-  to?: { density?: number; full?: number };
+  to: { density: number; full: number };
+  /** starts moving after this many seconds */
+  wait: number;
+  /** where it is now, measured from the top left of the page */
+  rect: Rect | null;
+  leaving: boolean;
 };
+export type Whereabouts = {
+  width: number;
+  height: number;
+  things: Map<string, [number, number]>;
+  hours: { minute: number; at: [number, number] }[];
+  you: [number, number];
+};
+export type Wanted = Pick<Print, "slot" | "stage" | "ink"> &
+  Partial<Pick<Print, "fade" | "order" | "wait">> & {
+    full?: number;
+    density?: number;
+    /** peel off this print */ from?: string;
+  };
 
 const colour = (c: Rgb) => new THREE.Vector3(...c);
 /** How far the canvas reaches past the screen, above and below, as a part of the screen. */
@@ -48,7 +67,9 @@ export class Press {
   private sharpness = 1;
   private top = 0;
   /** called after each drawn frame, for words that are pinned to the town */
-  onFrame: (() => void) | null = null;
+  readonly afterFrame = new Set<() => void>();
+  /** people who asked for less motion get prints that are simply there */
+  calm = false;
 
   constructor(private canvas: HTMLCanvasElement) {
     this.gl = new THREE.WebGLRenderer({
@@ -100,6 +121,37 @@ export class Press {
     this.sheet.add(quad);
   }
 
+  /** Put a print on the page, or tell one that is there where it belongs now. */
+  place(id: string, wanted: Wanted): Print {
+    const { from, full = 1, density = 1, ...rest } = wanted;
+    const known = this.prints.get(id);
+    if (known) return Object.assign(known, rest, { to: { full, density }, leaving: false });
+    const source = from ? this.prints.get(from) : undefined;
+    const rect = source?.rect ? { ...source.rect } : null;
+    const print: Print = {
+      ...{ fade: 0, order: 0, wait: 0 },
+      ...rest,
+      ...{
+        full: source ? source.full : full,
+        flood: [0.5, 0.5, 0],
+        density: 0,
+        to: { full, density },
+        rect,
+        leaving: false,
+      },
+    };
+    this.prints.set(id, print);
+    return print;
+  }
+
+  /** Take a print away. It fades, unless the page places it somewhere else in the same breath. */
+  lift(id: string) {
+    const print = this.prints.get(id);
+    if (!print) return;
+    print.leaving = true;
+    print.to = { ...print.to, density: 0 };
+  }
+
   start() {
     const loop = (now: number) => {
       this.frame = requestAnimationFrame(loop);
@@ -142,11 +194,37 @@ export class Press {
     c.updateMatrixWorld();
   }
 
-  /** Where a point of the town lands inside its print, from 0 to 1. For words and taps. */
-  locate(print: Print, x: number, y: number, z: number): [number, number] {
-    this.aim(print.stage, print.slot.offsetWidth / Math.max(1, print.slot.offsetHeight));
-    const v = new THREE.Vector3(x, y, z).project(this.camera);
-    return [(v.x + 1) / 2, (1 - v.y) / 2];
+  /** Where the words go, as parts of the print from 0 to 1. Null while the print is still gliding to its place. */
+  whereabouts(id: string): Whereabouts | null {
+    const print = this.prints.get(id);
+    if (!print?.rect || print.leaving) return null;
+    const { offsetWidth: width, offsetHeight: height } = print.slot;
+    if (Math.abs(print.rect.w - width) + Math.abs(print.rect.h - height) > 2) return null;
+    const { stage } = print;
+    this.aim(stage, width / height);
+    const land = (x: number, y: number, z: number): [number, number] => {
+      const v = new THREE.Vector3(x, y, z).project(this.camera);
+      return [(v.x + 1) / 2, (1 - v.y) / 2];
+    };
+    const big = this.scale(width);
+    const things = new Map<string, [number, number]>();
+    for (const [key, actor] of stage.actors) {
+      const { x, z } = placeOf(stage.road, actor);
+      const tall = actor.state === "off" ? 0.3 : HEIGHT[actor.kind] * (actor.state === "later" ? 0.7 : 1);
+      things.set(key, land(x, tall * big, z));
+    }
+    const hours: Whereabouts["hours"] = [];
+    for (let minute = stage.road.start; minute <= stage.road.end; minute += 60) {
+      const { x, z, back } = stage.road.at(minute);
+      hours.push({ minute, at: land(x - back[0] * 1.35, 0, z - back[1] * 1.35) });
+    }
+    const you = stage.road.at(stage.you);
+    return { width, height, things, hours, you: land(you.x, 1.6 * big, you.z) };
+  }
+
+  /** In a small print people and buildings are drawn larger, so they can still be told apart. */
+  private scale(width: number) {
+    return Math.min(1.5, Math.max(1.22, (30 * (this.camera.right - this.camera.left)) / width));
   }
 
   /**
@@ -195,31 +273,55 @@ export class Press {
     gl.setViewport(0, 0, W, H);
     gl.setClearColor(PAPER, 1);
     gl.clear();
-    const home = canvas.getBoundingClientRect();
-    for (const print of [...this.prints.values()].sort((a, b) => a.order - b.order)) {
-      drift(print, seconds);
-      const r = print.slot.getBoundingClientRect();
-      const [w, h] = [Math.round(r.width * dpr), Math.round(r.height * dpr)];
-      const [x, y] = [Math.round((r.left - home.left) * dpr), Math.round((r.top - home.top) * dpr)];
-      if (w < 8 || h < 8 || print.density <= 0.001) continue;
-      print.stage.shape(w / h);
-      print.stage.step(seconds);
-      if (x > W || y > H || x + w < 0 || y + h < 0) continue;
+    const page = canvas.parentElement!.getBoundingClientRect();
+    for (const [id, print] of [...this.prints].sort(([, a], [, b]) => a.order - b.order)) {
+      if (print.wait > 0) {
+        print.wait -= seconds;
+        continue;
+      }
+      if (print.leaving && print.density < 0.01) {
+        this.prints.delete(id);
+        continue;
+      }
+      this.drift(print, seconds, page);
+      const { rect, stage } = print;
+      if (!rect || rect.w < 8 || rect.h < 8) continue;
+      stage.shape(rect.w / rect.h);
+      stage.step(seconds);
+      const [w, h] = [Math.round(rect.w * dpr), Math.round(rect.h * dpr)];
+      const [x, y] = [Math.round(rect.x * dpr), Math.round((rect.y - this.top) * dpr)];
+      if (print.density <= 0.001 || x > W || y > H || x + w < 0 || y + h < 0) continue;
       this.print(print, now / 1000, dpr, [x, H - y - h, w, h]);
     }
-    this.onFrame?.();
+    for (const tell of this.afterFrame) tell();
+  }
+
+  private drift(print: Print, seconds: number, page: DOMRect) {
+    const k = this.calm ? 1 : 1 - Math.exp(-seconds * 4.2);
+    const ease = (from: number, to: number, near: number, k: number) =>
+      Math.abs(to - from) < near ? to : from + (to - from) * k;
+    print.density = ease(print.density, print.to.density, 0.002, k);
+    print.full = ease(print.full, print.to.full, 0.002, k);
+    if (!print.slot.isConnected) return;
+    const r = print.slot.getBoundingClientRect();
+    const goal = { x: r.left - page.left, y: r.top - page.top, w: r.width, h: r.height };
+    if (!print.rect) print.rect = goal;
+    const glide = this.calm ? 1 : 1 - Math.exp(-seconds * 6.5);
+    for (const side of ["x", "y", "w", "h"] as const)
+      print.rect[side] = ease(print.rect[side], goal[side], 0.5, glide);
   }
 
   private print(print: Print, time: number, dpr: number, [x, y, w, h]: [number, number, number, number]) {
     const { gl } = this;
     const { stage } = print;
     const wide = w / dpr;
-    const target = print.size
-      ? this.target(Math.round(print.size[0] * dpr), Math.round(print.size[1] * dpr))
-      : this.target(w, h);
+    // drawn at the size it is going to have, so nothing is made anew while it glides
+    const target = this.target(
+      Math.round(print.slot.offsetWidth * dpr) || w,
+      Math.round(print.slot.offsetHeight * dpr) || h,
+    );
     this.aim(stage, w / h);
-    const unit = wide / (this.camera.right - this.camera.left);
-    this.town.build(stage, time, Math.min(1.5, Math.max(1.22, 30 / unit)));
+    this.town.build(stage, time, this.scale(wide));
     const plates = this.plates.uniforms;
     plates.uTime!.value = time;
     plates.uStart!.value = stage.road.start / 60;
@@ -250,12 +352,4 @@ export class Press {
     gl.render(this.sheet, this.flat);
     gl.setScissorTest(false);
   }
-}
-
-function drift(print: Print, seconds: number) {
-  if (!print.to) return;
-  const k = 1 - Math.exp(-seconds * 4.2);
-  const ease = (from: number, to: number) => (Math.abs(to - from) < 0.002 ? to : from + (to - from) * k);
-  if (print.to.density !== undefined) print.density = ease(print.density, print.to.density);
-  if (print.to.full !== undefined) print.full = ease(print.full, print.to.full);
 }

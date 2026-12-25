@@ -1,4 +1,4 @@
-import type { PlaceKind } from "./places";
+import type { PlaceKind } from "day-rules";
 import { between, layRoad, type Road } from "./road";
 
 export type Plot = {
@@ -8,6 +8,8 @@ export type Plot = {
   until: number;
   /** yours stand behind the road, what others took over stands in front */
   mine: boolean;
+  /** you only have to be near: it runs along the road and other things fit into it */
+  light: boolean;
   state: "on" | "off" | "later";
   people: { coat: number; child: boolean }[];
   /** this copy changed it, so it prints in full colour */
@@ -145,11 +147,6 @@ export class Stage {
       const broken = cracks.some((crack) => minute > crack.from && minute < crack.until) ? 1 : 0;
       this.tiles[i] = ease(this.tiles[i]!, broken, k);
     }
-  }
-
-  /** True when nothing is moving any more, so the picture need not be drawn again. */
-  get still() {
-    return false;
   }
 
   private seat(plots: Plot[]) {

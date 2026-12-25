@@ -1,0 +1,286 @@
+:root {
+  --paper: #e9ecea;
+  --paper-lit: #f6f7f5;
+  --ink: #1d2a78;
+  --ink-2: #4a558f;
+  --ink-3: #666f98;
+  --rule: rgba(29, 42, 120, 0.18);
+  --pink: #d1246d;
+  --pink-lit: #ff4f9a;
+  --yellow: #ffd400;
+  --sign: "Dela Gothic One", "Arial Black", sans-serif;
+  --text: "Zen Kaku Gothic New", system-ui, sans-serif;
+  --edge: clamp(16px, 2.2vw, 36px);
+}
+* {
+  box-sizing: border-box;
+}
+html {
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 16px/1.45 var(--text);
+  -webkit-text-size-adjust: 100%;
+}
+body,
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+dl,
+dd,
+figure,
+fieldset,
+pre {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+ul,
+ol {
+  list-style: none;
+}
+h1,
+h2,
+h3 {
+  font: 400 1em/1.15 var(--sign);
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+button,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+button {
+  background: none;
+  border: 0;
+  padding: 0;
+  text-align: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+button:disabled {
+  cursor: default;
+}
+a {
+  color: inherit;
+  text-underline-offset: 4px;
+  text-decoration-thickness: 1.5px;
+  text-decoration-color: var(--rule);
+}
+a:hover {
+  text-decoration-color: var(--pink);
+}
+:focus-visible {
+  outline: 3px solid var(--pink);
+  outline-offset: 3px;
+  border-radius: 3px;
+}
+.unseen {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+/* the canvas under the page */
+.paper {
+  position: relative;
+  min-height: 100svh;
+  isolation: isolate;
+}
+.sheetfeed {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  pointer-events: none;
+  z-index: -1;
+}
+.sheetfeed canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.print {
+  position: relative;
+}
+
+/* header */
+.top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  height: 60px;
+  padding: 0 var(--edge);
+}
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font: 400 19px/1 var(--sign);
+  text-decoration: none;
+}
+.top nav {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  font-size: 15px;
+}
+.top nav a {
+  text-decoration: none;
+}
+.top nav a:hover {
+  text-decoration: underline;
+}
+
+/* buttons */
+.go {
+  background: var(--ink);
+  color: var(--paper-lit);
+  font: 400 19px/1.1 var(--sign);
+  padding: 19px 26px 20px;
+  border-radius: 4px;
+  text-align: center;
+  text-decoration: none;
+  transition:
+    transform 140ms ease-out,
+    background 140ms;
+}
+.go:hover:not(:disabled) {
+  background: var(--pink);
+}
+.go:active:not(:disabled) {
+  transform: translateY(2px) scale(0.985);
+}
+.go:disabled {
+  opacity: 0.45;
+}
+.quiet {
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
+  text-decoration-color: var(--rule);
+}
+.quiet:hover {
+  text-decoration-color: var(--pink);
+}
+
+/* words on the town */
+.pins {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 260ms;
+}
+.pin,
+.hour {
+  position: absolute;
+  left: 0;
+  top: 0;
+  will-change: transform;
+}
+.pin {
+  background: var(--paper-lit);
+  border-radius: 4px;
+  font-size: 14px;
+  line-height: 1.25;
+  white-space: nowrap;
+  box-shadow: 0 0 0 1.5px var(--ink);
+}
+.pin::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: var(--held, 50%);
+  width: 2px;
+  height: var(--string, 0);
+  background: var(--ink);
+}
+.pin.trouble::after {
+  background: var(--pink);
+}
+.pin,
+.pin button {
+  padding: 5px 9px 6px;
+}
+.pin:has(button) {
+  padding: 0;
+}
+.pin span {
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.pin.trouble {
+  background: var(--pink);
+  color: #fff;
+  box-shadow: none;
+}
+.pin.trouble span {
+  color: #fff;
+}
+.pin.gone {
+  background: var(--paper);
+  box-shadow: none;
+  color: var(--ink-3);
+}
+.pin.gone b {
+  text-decoration: line-through;
+}
+.pin button:hover {
+  background: var(--yellow);
+  border-radius: 4px;
+}
+.hour {
+  width: 28px;
+  text-align: center;
+  font: 400 12px/18px var(--sign);
+  color: var(--ink);
+  text-shadow:
+    0 0 3px var(--paper-lit),
+    0 0 3px var(--paper-lit),
+    0 0 5px var(--paper-lit);
+  transition: opacity 200ms;
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+@media (max-width: 700px) {
+  .top {
+    height: 52px;
+  }
+  .top nav {
+    gap: 16px;
+  }
+  .pin {
+    font-size: 12px;
+  }
+  .pin,
+  .pin button {
+    padding: 3px 6px 4px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 1ms !important;
+  }
+}

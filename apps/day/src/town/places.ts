@@ -1,3 +1,4 @@
+import type { PlaceKind } from "day-rules";
 import type { Ink } from "./inks";
 import type { Kit } from "./kit";
 
@@ -41,7 +42,7 @@ const car = (k: Kit, x: number, z: number, ink: Ink) => {
     k.put("drum", [x + side, 0.12, z + 0.2], [0.22, 0.08, 0.22], NAVY, "plain", { tilt: Math.PI / 2 });
 };
 
-const PLACES = {
+const PLACES: Record<PlaceKind, (k: Kit) => void> = {
   home(k: Kit) {
     k.put("box", [0, 0, 0], [1.4, 0.92, 1.1], PEACH, "walls", { seed: 0.3 });
     k.put("gable", [0, 0.92, 0], [1.62, 0.72, 1.3], RED, "tiles");
@@ -236,8 +237,6 @@ const PLACES = {
   },
 };
 
-export type PlaceKind = keyof typeof PLACES;
-export const PLACE_KINDS = Object.keys(PLACES) as PlaceKind[];
 export const buildPlace = (k: Kit, kind: PlaceKind) => PLACES[kind](k);
 
 /** The colour of the pavement in front, so a stretch of road tells you what it is for. */
@@ -277,4 +276,28 @@ export const buildNeighbour = (k: Kit, seed: number) => {
   const tall = 0.45 + (seed * 7 - Math.floor(seed * 7)) * 0.5;
   k.put("box", [0, 0, 0], [0.8, tall, 0.7], PAPER, "walls", { seed });
   k.put("gable", [0, tall, 0], [0.92, 0.36, 0.84], seed > 0.8 ? PEACH : MINT, "tiles");
+};
+
+/** How tall each one is, so its name can hang above it. */
+export const HEIGHT: Record<PlaceKind, number> = {
+  home: 1.75,
+  work: 2.5,
+  school: 1.95,
+  clinic: 2.1,
+  food: 2,
+  cafe: 1.75,
+  shop: 1.85,
+  gym: 1.8,
+  pool: 1.2,
+  park: 1.9,
+  party: 1.95,
+  airport: 2,
+  station: 1.35,
+  online: 1.4,
+  salon: 1.7,
+  garage: 1.5,
+  stage: 1.8,
+  hotel: 2.1,
+  worship: 2.2,
+  other: 1.9,
 };

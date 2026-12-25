@@ -1,0 +1,63 @@
+import { SAMPLES, clock, problems, type Day } from "day-rules";
+import { useMemo, useState } from "react";
+import { viewOf } from "../../town/view";
+import { Pins, thingPins } from "../../ui/Pins";
+import { TownPrint } from "../../ui/TownPrint";
+
+const { day: DAY } = SAMPLES[0]!;
+const PITCH = DAY.things.find((thing) => thing.key === "pitch")!;
+const at = (start: number): Day => ({
+  ...DAY,
+  things: DAY.things.map((thing) =>
+    thing === PITCH ? { ...thing, start, end: start + PITCH.end - PITCH.start } : thing,
+  ),
+});
+
+/** The checker, in your own hands: put the pitch where it cannot be and the road breaks under it. */
+export function Checked() {
+  const [start, setStart] = useState(PITCH.start);
+  const day = useMemo(() => at(start), [start]);
+  const found = useMemo(() => problems(day), [day]);
+  const view = useMemo(() => viewOf(day, { found }), [day, found]);
+  return (
+    <section className="part checked">
+      <div className="look">
+        <TownPrint
+          id="checked"
+          view={view}
+          className="town"
+          label="A day with a big pitch in it. The road breaks where the pitch does not fit."
+        >
+          <Pins print="checked" pins={thingPins(day, new Set(found.flatMap((problem) => problem.things)))} />
+        </TownPrint>
+        <div className="walk">
+          <label>
+            <span>
+              <b>{clock(start)}</b> Big pitch
+            </span>
+            <input
+              type="range"
+              min={9 * 60}
+              max={20 * 60}
+              step={15}
+              value={start}
+              onChange={(event) => setStart(Number(event.target.value))}
+              aria-label="Move the big pitch"
+              aria-valuetext={clock(start)}
+            />
+          </label>
+        </div>
+      </div>
+      <div className="words">
+        <h2>The AI does not mark its own work.</h2>
+        <p>
+          An AI will happily put you in two places at once. So plain code checks every copy: the clock, the
+          travel, who is free, who has to be there. A day with a hole in it cannot be picked.
+        </p>
+        <p className={found.length ? "verdict no" : "verdict"} role="status">
+          {found[0]?.says ?? "This day works. Move the pitch and see."}
+        </p>
+      </div>
+    </section>
+  );
+}

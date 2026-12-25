@@ -55,7 +55,9 @@ export class Town {
     tiles.forEach((broken, i) => {
       const minute = road.start + (i + 0.5) * TILE;
       const { x, z, turn } = road.at(minute);
-      const on = actors.find((a) => a.onRoad > 0.5 && a.mine && minute > a.from && minute < a.until);
+      const here = actors.filter((a) => a.onRoad > 0.5 && a.mine && minute > a.from && minute < a.until);
+      const on = here.find((a) => !a.light);
+      const near = here.find((a) => a.light);
       const past = minute < stage.you - TILE;
       kit.at(x, 0, z, { turn });
       kit.put(
@@ -76,6 +78,10 @@ export class Town {
         "road",
         { turn: (r3 - 0.5) * broken * 1.5, tilt: (r1 - 0.5) * broken * 0.9, roll: (r2 - 0.5) * broken * 0.9 },
       );
+      if (near && !past && broken < 0.25) {
+        kit.own = near.changed ? 1 : 0;
+        kit.put("box", [0, 0.03, ROAD * 0.36], [long * 0.93, 0.09, ROAD * 0.28], PAVEMENT[near.kind], "road");
+      }
       kit.own = 0;
     });
   }

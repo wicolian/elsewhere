@@ -48,6 +48,11 @@ export type Wanted = Pick<Print, "slot" | "stage" | "ink"> &
 const colour = (c: Rgb) => new THREE.Vector3(...c);
 /** How far the canvas reaches past the screen, above and below, as a part of the screen. */
 const SPARE = 0.4;
+/** Milliseconds between two frames of a town where nothing changes. */
+const AT_REST = 100;
+/** Whatever a print looks different for. */
+const looks = ({ rect, stage, ink, full, flood, density, fade, order }: Print) =>
+  [rect!.x, rect!.y, rect!.w, rect!.h, stage.version, ink, full, ...flood, density, fade, order].join();
 
 /** Draws any number of prints on one canvas. Each is a town for a different version of the day. */
 export class Press {
@@ -66,6 +71,9 @@ export class Press {
   private easedAt = 0;
   private sharpness = 1;
   private top = 0;
+  /** everything the last painted frame depended on, and when that was */
+  private look = "";
+  private paintedAt = 0;
   /** called after each drawn frame, for words that are pinned to the town */
   readonly afterFrame = new Set<() => void>();
   /** people who asked for less motion get prints that are simply there */
@@ -263,17 +271,25 @@ export class Press {
 
   draw(now: number, seconds: number) {
     this.follow();
-    const { gl, canvas } = this;
+    const { canvas } = this;
     const dpr = this.density();
     const [W, H] = [Math.round(canvas.clientWidth * dpr), Math.round(canvas.clientHeight * dpr)];
     if (!W || !H) return;
-    if (canvas.width !== W || canvas.height !== H) gl.setSize(W, H, false);
-    gl.setRenderTarget(null);
-    gl.setScissorTest(false);
-    gl.setViewport(0, 0, W, H);
-    gl.setClearColor(PAPER, 1);
-    gl.clear();
-    const page = canvas.parentElement!.getBoundingClientRect();
+    const shown = this.move(seconds);
+    const look = [W, H, this.top, ...shown.map(looks)].join();
+    // A town where nothing changes only shifts its feet, and that takes few frames. Without motion it takes none.
+    if (look !== this.look || (!this.calm && now - this.paintedAt >= AT_REST)) {
+      this.paint(shown, now / 1000, W, H, dpr);
+      this.look = look;
+      this.paintedAt = now;
+    }
+    for (const tell of this.afterFrame) tell();
+  }
+
+  /** Everything goes a step on its way. What comes back is there to be seen, from the bottom up. */
+  private move(seconds: number): Print[] {
+    const page = this.canvas.parentElement!.getBoundingClientRect();
+    const shown: Print[] = [];
     for (const [id, print] of [...this.prints].sort(([, a], [, b]) => a.order - b.order)) {
       if (print.wait > 0) {
         print.wait -= seconds;
@@ -288,12 +304,26 @@ export class Press {
       if (!rect || rect.w < 8 || rect.h < 8) continue;
       stage.shape(rect.w / rect.h);
       stage.step(seconds);
+      shown.push(print);
+    }
+    return shown;
+  }
+
+  private paint(shown: Print[], time: number, W: number, H: number, dpr: number) {
+    const { gl, canvas } = this;
+    if (canvas.width !== W || canvas.height !== H) gl.setSize(W, H, false);
+    gl.setRenderTarget(null);
+    gl.setScissorTest(false);
+    gl.setViewport(0, 0, W, H);
+    gl.setClearColor(PAPER, 1);
+    gl.clear();
+    for (const print of shown) {
+      const rect = print.rect!;
       const [w, h] = [Math.round(rect.w * dpr), Math.round(rect.h * dpr)];
       const [x, y] = [Math.round(rect.x * dpr), Math.round((rect.y - this.top) * dpr)];
       if (print.density <= 0.001 || x > W || y > H || x + w < 0 || y + h < 0) continue;
-      this.print(print, now / 1000, dpr, [x, H - y - h, w, h]);
+      this.print(print, time, dpr, [x, H - y - h, w, h]);
     }
-    for (const tell of this.afterFrame) tell();
   }
 
   private drift(print: Print, seconds: number, page: DOMRect) {

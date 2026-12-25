@@ -56,6 +56,8 @@ export class Stage {
   readonly actors = new Map<string, Actor>();
   /** how broken each ten minutes of road is, 0 to 1 */
   tiles: number[] = [];
+  /** Goes up with everything that changes the picture. While it stands still, so does the town. */
+  version = 0;
   you: number;
   road: Road;
   private view: View;
@@ -76,6 +78,7 @@ export class Stage {
     const cracks = JSON.stringify(view.cracks);
     if (cracks !== JSON.stringify(this.view.cracks)) this.crackedAt = this.clock;
     this.view = view;
+    this.version++;
     const seats = this.seat(view.plots);
     let late = 0;
     const kept = new Set(view.plots.map((plot) => plot.key));
@@ -123,19 +126,29 @@ export class Stage {
   private next: Road | null = null;
 
   step(seconds: number) {
+    const go = (from: number, to: number, k: number) => {
+      const next = ease(from, to, k);
+      if (next !== from) this.version++;
+      return next;
+    };
+    /** From 0 to 1 in this many seconds. */
+    const pass = (from: number, takes: number) => {
+      if (from < 1) this.version++;
+      return Math.min(1, from + seconds / takes);
+    };
     this.clock += seconds;
     const k = 1 - Math.exp(-seconds * 5);
-    if (this.morph < 1) this.morph = Math.min(1, this.morph + seconds / 0.9);
-    this.you = ease(this.you, this.view.you, 1 - Math.exp(-seconds * 3.2));
+    this.morph = pass(this.morph, 0.9);
+    this.you = go(this.you, this.view.you, 1 - Math.exp(-seconds * 3.2));
     const seats = this.seat(this.view.plots);
     for (const actor of this.actors.values()) {
-      actor.seat = ease(actor.seat, seats.get(actor.key)!, k);
-      actor.side = ease(actor.side, actor.mine ? 1 : -1, k);
-      actor.onRoad = ease(actor.onRoad, actor.state === "on" ? 1 : 0, k);
-      actor.later = ease(actor.later, actor.state === "later" ? 1 : 0, k);
-      actor.lean = ease(actor.lean, actor.trouble ? 1 : 0, k);
-      actor.age = Math.min(1, actor.age + seconds / 0.5);
-      if (actor.hop > 0) actor.hop = actor.hop + seconds / 0.75 >= 1 ? 0 : actor.hop + seconds / 0.75;
+      actor.seat = go(actor.seat, seats.get(actor.key)!, k);
+      actor.side = go(actor.side, actor.mine ? 1 : -1, k);
+      actor.onRoad = go(actor.onRoad, actor.state === "on" ? 1 : 0, k);
+      actor.later = go(actor.later, actor.state === "later" ? 1 : 0, k);
+      actor.lean = go(actor.lean, actor.trouble ? 1 : 0, k);
+      actor.age = pass(actor.age, 0.5);
+      if (actor.hop > 0) actor.hop = pass(actor.hop, 0.75) % 1;
     }
     const { start, end, cracks, epicentre } = this.view;
     const count = Math.ceil((end - start) / TILE);
@@ -145,7 +158,7 @@ export class Stage {
       const minute = start + (i + 0.5) * TILE;
       if (waited < Math.abs(minute - epicentre) * 0.0028) continue;
       const broken = cracks.some((crack) => minute > crack.from && minute < crack.until) ? 1 : 0;
-      this.tiles[i] = ease(this.tiles[i]!, broken, k);
+      this.tiles[i] = go(this.tiles[i]!, broken, k);
     }
   }
 

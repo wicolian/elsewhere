@@ -13,6 +13,9 @@ export const owes = ({ invoices }: Pick<Listed, "invoices">) =>
 export const waits = ({ orders }: Pick<Listed, "orders">) =>
   orders.find(({ state, refunded, price }) => state === "waiting" && refunded < price);
 
+/** The words of an agent as it said them. Steps come glued together, so a sentence gets its space back. */
+export const quoted = (said: string) => `“${said.replace(/([.!?])(?=[A-Z])/g, "$1 ")}”`;
+
 /** `there` is the customer as the copy has them now. The heaviest mark comes first. */
 export function marksOf(there: Listed, deeds: Deeds, name: (no: number) => string): Mark[] {
   const { no } = there;

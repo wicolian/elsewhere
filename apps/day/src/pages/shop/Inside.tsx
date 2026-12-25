@@ -8,7 +8,7 @@ import { api } from "../../../convex/_generated/api";
 import { list } from "../../../convex/shop/words";
 import { visitor } from "../../live/visitor";
 import { Found, type Agent } from "./Copies";
-import { marksOf } from "./deeds";
+import { marksOf, quoted } from "./deeds";
 import { List } from "./List";
 import { sorry } from "./sorry";
 
@@ -59,7 +59,7 @@ export function Inside({ agent, order, now, open, onOpen, onBack, onKept }: Prop
         <h2 ref={top} tabIndex={-1}>
           Inside the copy of {agent.name}
         </h2>
-        <div className={at("ways")}>
+        <div className={at(clash ? "ways choice" : "ways")}>
           {clash ? (
             <>
               <p>The {list(clash.about)} changed here and in the shop. Which one counts?</p>
@@ -97,11 +97,11 @@ export function Inside({ agent, order, now, open, onOpen, onBack, onKept }: Prop
           )}
           {state.trouble && <p role="alert">{state.trouble}</p>}
         </div>
-        {agent.said && <p className={at("words")}>“{agent.said}”</p>}
+        {agent.said && !!look?.finds.length && <p className={at("words")}>{quoted(agent.said)}</p>}
         {isWorking ? (
           <p className={at("does")}>{agent.calls.at(-1)?.says ?? "Reading the list."}</p>
         ) : (
-          <Found finds={look?.finds ?? []} most={9} onPoint={point} />
+          <Found agent={agent} finds={look?.finds ?? []} most={9} onPoint={point} />
         )}
       </header>
       <List

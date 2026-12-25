@@ -47,19 +47,19 @@ export default function DryRun() {
 function Door() {
   const open = useMutation(api.shop.visits.open),
     here = useMutation(api.shop.visits.here);
-  const [state, setState] = useState<"closed" | "open" | { trouble: string }>("closed");
+  const [state, setState] = useState<"closed" | "open" | { error: unknown }>("closed");
   useEffect(() => {
     const me = { visitor: visitor() };
     open(me).then(
       () => setState("open"),
-      (error: unknown) => setState({ trouble: sorry(error) }),
+      (error: unknown) => setState({ error }),
     );
     const beat = setInterval(() => {
       if (document.visibilityState === "visible") void here(me).catch(() => {});
     }, LOOKING_MS);
     return () => clearInterval(beat);
   }, [open, here]);
-  if (typeof state === "object") return <p className={at("alone")}>{state.trouble}</p>;
+  if (typeof state === "object") throw state.error; // <Closed> says so, and offers a new one
   return state === "open" ? <Floor /> : <div className={at("floor")} aria-busy="true" />;
 }
 

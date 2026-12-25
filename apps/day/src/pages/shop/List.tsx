@@ -81,7 +81,7 @@ function Row({ one, now, isNew, isOpen, isAbout, hasCome, marks, onOpen }: One) 
   const said = [
     ...marks.map(({ kind, short }) => ({ kind, says: short })),
     ...(gone ? [{ kind: "sent", says: "Mail sent" }] : []),
-    ...(hasCome ? [{ kind: "came", says: "Ordered meanwhile" }] : []),
+    ...(hasCome ? [{ kind: "meanwhile", says: "Ordered meanwhile" }] : []),
   ];
   const names = ["one", one.removed && "removed", isOpen && "open", isAbout && "about"];
   return (

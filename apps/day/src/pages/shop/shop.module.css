@@ -3,7 +3,7 @@
   --row: 48px;
   --strip: 60px;
   --band: 208px;
-  --opened: 204px;
+  --opened: 164px;
   --hair: #e4e5df;
   --fired: #ff4b1f;
   --fired-pale: #ffe3d9;
@@ -35,7 +35,7 @@
 /* the shop on the left, whatever happens to it on the right */
 .dry .floor {
   display: grid;
-  grid-template-columns: minmax(0, 560px) minmax(0, 1fr);
+  grid-template-columns: minmax(0, clamp(560px, 38.8vw, 760px)) minmax(0, 1fr);
   gap: 28px;
   min-height: 1200px;
   padding: 0 var(--edge);
@@ -172,7 +172,7 @@
 .dry .name em.gone {
   background: var(--fired);
 }
-.dry .name em:is(.held, .sent, .came) {
+.dry .name em:is(.held, .sent, .meanwhile) {
   background: var(--glaze);
 }
 .dry .copy .name em.sent {
@@ -459,7 +459,7 @@
   overflow: hidden;
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 4;
+  -webkit-line-clamp: 7;
   font-size: 14px;
 }
 .dry .finds {
@@ -543,7 +543,7 @@
   align-items: center;
   padding: 16px 0 6px;
 }
-.dry .inside > .band > :not(h2, .ways) {
+.dry .inside > .band > :not(h2, .ways:not(.choice)) {
   grid-column: 1 / -1;
 }
 .dry .inside .finds {
@@ -571,6 +571,13 @@
   display: flex;
   align-items: center;
   gap: 8px;
+}
+.dry .choice {
+  grid-column: 1 / -1;
+}
+.dry .choice p {
+  max-width: none;
+  margin-right: auto;
 }
 .dry .ways :global(.go) {
   min-height: 44px;

@@ -6,7 +6,7 @@ import { api } from "../../../convex/_generated/api";
 import { count } from "../../../convex/shop/words";
 import type { Finds, Look } from "./look";
 import { visitor } from "../../live/visitor";
-import { marksOf } from "./deeds";
+import { quoted, marksOf } from "./deeds";
 
 export type Agent = NonNullable<FunctionReturnType<typeof api.shop.runs.now>>["agents"][number];
 /** What each was told besides your words, while it has done nothing yet. */
@@ -47,7 +47,7 @@ function Copy({ agent, order, open, onOpen, onEnter }: Omit<Props, "agents"> & {
             {agent.calls.at(-1)?.says ?? READING[agent.name] ?? "Reading the list."}
           </p>
         ) : (
-          <Found finds={look?.finds ?? []} most={3} />
+          <Found agent={agent} finds={look?.finds ?? []} most={3} />
         )}
         {agent.state !== "working" && look && <p className={at("tally")}>{tally(look.finds)}</p>}
         <button type="button" className={at("secondary small")} onClick={() => onEnter(agent.world)}>
@@ -96,15 +96,18 @@ function tally(finds: Finds): string {
 
 /** What somebody should know before they keep it. The worst comes first. */
 export function Found({
+  agent,
   finds,
   most,
   onPoint,
 }: {
+  agent: Agent;
   finds: Finds;
   most: number;
   onPoint?: (who: number[]) => void;
 }) {
-  if (!finds.length) return <p className={at("does")}>Changed nothing.</p>;
+  if (agent.state === "failed") return <p className={at("does")}>Stopped before it did anything.</p>;
+  if (!finds.length) return <p className={at("does")}>Changed nothing. {agent.said && quoted(agent.said)}</p>;
   const shown = finds.slice(0, most);
   return (
     <ul className={at("finds")}>

@@ -1,6 +1,7 @@
 import { ConvexError } from "convex/values";
 import { Component, type ReactNode } from "react";
 import { Header } from "../ui/Header";
+import { broke } from "./watch";
 
 type Props = { children: ReactNode; /** another place on the site: try again there */ place: string };
 
@@ -11,6 +12,10 @@ export class Mishap extends Component<Props, { error: unknown; place: string }> 
   static getDerivedStateFromError = (error: unknown) => ({ error });
   static getDerivedStateFromProps = ({ place }: Props, was: { place: string }) =>
     place === was.place ? null : { error: null, place };
+
+  override componentDidCatch(error: unknown) {
+    broke(error);
+  }
 
   override render() {
     const { error } = this.state;

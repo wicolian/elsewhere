@@ -34,6 +34,8 @@ const app = defineApp({
     COMPOSIO_BASE_URL: v.optional(v.string()),
     // Where the site lives, for links in mails and texts, and for the way back from Google. More than one with commas, the first is the one in mails.
     APP_ORIGIN: v.optional(v.string()),
+    // Where to tell what broke: the kind of error and the place, never the words. Nobody is told without it.
+    SENTRY_DSN: v.optional(v.string()),
   },
 });
 app.use(elsewhere);

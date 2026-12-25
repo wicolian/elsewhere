@@ -67,14 +67,17 @@ function hands(day: Day, thing: Thing, was: Thing): Outcome[] {
       found.push([given]);
       continue;
     }
-    // One part of a shared thing can't move away from the others.
-    if (thing.key === was.key && length(thing) === length(was) && !isFixed(day, thing, "time")) found.push(...otherTimes(day, given).slice(0, 1).map((moved) => [moved]));
+    // They do it when they are back. But one part of a shared thing can't move away from the others, and whoever said no is not asked again.
+    const isWhole = thing.key === was.key && length(thing) === length(was);
+    if (isWhole && !isFixed(day, thing, "time") && !hasSaidNo(day, thing, who)) found.push(...otherTimes(day, given).slice(0, 1).map((moved) => [moved]));
     if (long) found.push(...shared(day, thing, who));
   }
   if (long) for (const who of team) found.push(...covered(day, thing, who));
   return found;
 }
 
+/** Can do nothing at all just then. That is also how a no is written down. */
+const hasSaidNo = (day: Day, thing: Thing, who: string) => day.blocks.some((b) => b.who === who && b.where === null && b.from < thing.end && b.until > thing.start);
 const isRoutine = (thing: Thing) => kindOf(thing.title)?.routine ?? false;
 const has = (day: Day, thing: Thing, role: Person["role"]) => thing.with.some((key) => day.people.some((p) => p.key === key && p.role === role));
 export const giveTo = (thing: Thing, who: string): Thing => ({ ...thing, doer: who, with: thing.with.filter((p) => p !== who) });

@@ -2,9 +2,10 @@ import { useAction, useConvex, useMutation, useQuery } from "convex/react";
 import { ConvexError } from "convex/values";
 import { useQuery as useQueryHere, World } from "convex-elsewhere/react";
 import type { Day } from "day-rules";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
+import { asked, ready } from "../site/watch";
 import { useBring, useService, type Brought } from "./calendar";
 import type { DayApp, DayState, Letter, OwnCalendar, OwnMail, Plan } from "./types";
 import { visitor } from "./visitor";
@@ -60,6 +61,10 @@ export function useLiveDay({ id, meanwhile, share, restart, rephrase, brought, t
     [seen, id, meanwhile],
   );
   const plans = useMemo(() => (ask && work?.agents.length ? work.agents.map(planFrom) : null), [ask, work]);
+  const isReady = plans?.every(({ doing }) => doing === null) ?? false;
+  useEffect(() => {
+    if (isReady) ready();
+  }, [isReady]);
   const worldOf = (plan: string) => work?.agents.find((agent) => agent.key === plan)?.world;
 
   /** Do it, and if the answer is no, say why. */
@@ -103,7 +108,11 @@ export function useLiveDay({ id, meanwhile, share, restart, rephrase, brought, t
     shock: (shock) =>
       void (id && orTell(() => convex.mutation(api.shocks.sample, { day: id, shock, ...who }))),
     tell: (text) => void (id && orTell(() => convex.mutation(api.shocks.tell, { day: id, text, ...who }))),
-    solve: () => void (id && orTell(() => start({ day: id, ...who }))),
+    solve() {
+      if (!id) return;
+      asked();
+      void orTell(() => start({ day: id, ...who }));
+    },
     stop: () => void (ask && orTell(() => convex.mutation(api.ask.stop, { ask, ...who }))),
     async keep(plan, settle) {
       const world = worldOf(plan);

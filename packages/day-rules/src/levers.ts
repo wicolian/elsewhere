@@ -85,10 +85,16 @@ function open(day: Day, key: string): Thing {
 }
 const replace = (day: Day, old: Thing, ...now: Thing[]): Day => ({ ...day, things: day.things.flatMap((t) => (t === old ? now : [t])) });
 
-function helper(day: Day, thing: Thing, to: string): string {
+/** Somebody who can be in charge of anything at all. */
+function grownUp(day: Day, thing: Thing, to: string): Person {
   const person = personOf(day, to) ?? refuse(`There is nobody called "${to}". Use one of these: ${day.people.map((p) => p.key).join(", ")}.`);
   if (person.role === "child") refuse(`${person.name} is a child and can't be in charge of ${nameThing(thing)}. Ask an adult.`);
   if (person.role === "desk") refuse(`${person.name} is a business and can't take over ${nameThing(thing)}. Ask somebody you know.`);
+  return person;
+}
+/** Somebody who can do it instead of whoever has it now. */
+function helper(day: Day, thing: Thing, to: string): string {
+  const person = grownUp(day, thing, to);
   if (isFixed(day, thing, "who")) refuse(`Nobody can ${doThing(thing) ?? `be ${atThing(day, thing, thing.doer ?? "you")}`} for ${nameOf(day, thing.doer)}. Move it, or leave it for another day.`);
   if (thing.doer === to) refuse(`${nameOf(day, to)} already ${to === "you" ? "have" : "has"} ${nameThing(thing)}.`);
   if (person.role === "adult" && !isOnTheirSide(day, thing, person))
@@ -236,7 +242,7 @@ const add = lever({
       key, title: upper(title), place, where: place === "home" ? HOME : place === "online" ? "Online" : where || upper(place),
       start, end: start + minutes, doer: null, with: others.filter((p) => p !== doer), weight: 1, firm: [], light: false, state: "on", stuck: null,
     };
-    return { ...day, things: [...day.things, { ...thing, doer: helper(day, thing, doer) }] };
+    return { ...day, things: [...day.things, { ...thing, doer: grownUp(day, thing, doer).key }] };
   },
 });
 

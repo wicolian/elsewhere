@@ -10,7 +10,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, internalQuery as rawQuery } from "./_generated/server";
 import { tellDay, tellOthers } from "./brief";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
-import { agentsOf, contactsIn, isOpen, toPlan } from "./desk";
+import { agentsOf, contactsIn, isOpen, saidNoToday, toPlan } from "./desk";
 import { internalQuery, worlds } from "./elsewhere";
 import { ASK_LIFE_MS, atMost, LEVERS_PER_STEP, limiter, RULES_MS, SPEND_PER_RUN, STEP_MS } from "./limits";
 import { load, shapeOf } from "./rows";
@@ -40,10 +40,14 @@ export const dayIn = internalQuery({
 export const openCopy = (ctx: MutationCtx, day: Id<"days">, index: number) =>
   worlds.open(ctx, { name: TEMPERS[index]!.name, meta: { day }, ttl: 2 * ASK_LIFE_MS });
 
-type No = { who: string; titles: string[] };
-/** Who said no to what before. A model is not told, only that it has to ask somebody else. */
-const noes = async (ctx: QueryCtx, day: Id<"days">): Promise<No[]> =>
-  (await contactsIn(ctx, (await ctx.db.get("days", day))!)).map(({ key, contact }) => ({ who: key, titles: contact.saidNo }));
+/** What not to hand to somebody. Null is everything. */
+type No = { who: string; titles: string[] | null };
+/** Who said no to what before, and who said no today. A model is not told, only that it has to ask somebody else. */
+async function noes(ctx: QueryCtx, id: Id<"days">): Promise<No[]> {
+  const day = (await ctx.db.get("days", id))!;
+  const [contacts, today] = await Promise.all([contactsIn(ctx, day), saidNoToday(ctx, day)]);
+  return [...contacts.map(({ key, contact }) => ({ who: key, titles: contact.saidNo })), ...[...today].map((who) => ({ who, titles: null }))];
+}
 
 type Pulled = { told: { says: string; done: boolean }[]; outcome: Doc<"agents">["outcome"]; doing: string };
 /** Levers pulled by an agent in its own copy. The copy and the day come from its row, never from what it says. */

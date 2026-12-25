@@ -51,7 +51,8 @@ export function anyDayThatWorks(day: Day, step: number): Day | null {
   const choices = day.things.map((t) => outcomes(day, t, step).filter((rows) => !troubles({ ...day, things: rows }).length));
   choices.sort((a, b) => a.length - b.length);
   const from = (i: number, things: Thing[]): Day | null => {
-    if (i === choices.length) return { ...day, things };
+    // One hand-over at a time looks fine, but in the end your dad gives your pitch. Only the day before knows that.
+    if (i === choices.length) return troubles({ ...day, things }, day).length ? null : { ...day, things };
     for (const rows of choices[i]!) {
       const more = [...things, ...rows];
       const found = troubles({ ...day, things: more }).length ? null : from(i + 1, more);

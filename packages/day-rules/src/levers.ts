@@ -1,7 +1,7 @@
 // The small zod: this file is in every backend function, and the whole of zod is six times as big as the rest of it.
 import * as z from "zod/mini";
 import { changes } from "./changes.ts";
-import { canTake, isFixed } from "./fixed.ts";
+import { canTake, isFixed, isOnTheirSide } from "./fixed.ts";
 import { kindOf } from "./kinds.ts";
 import { earliestIn, latestIn } from "./now.ts";
 import { newPartKey, originOf } from "./parts.ts";
@@ -19,6 +19,8 @@ export const SHORTEST_PART = 15;
 export const SHORTEST = 10;
 const LATEST = 36 * 60;
 const CAN_GO_ONLINE: ReadonlySet<PlaceKind> = new Set(["online", "work", "school", "clinic", "cafe", "stage", "worship"]);
+/** Somebody else decides how long you are in the chair. */
+const TAKES_WHAT_IT_TAKES: ReadonlySet<PlaceKind> = new Set(["clinic", "salon", "garage"]);
 const CAN_BE_AT_HOME: ReadonlySet<PlaceKind> = new Set(["food", "cafe", "party"]);
 
 export const canHelp = (person: Person | undefined) => person?.role === "you" || person?.role === "adult";
@@ -26,7 +28,9 @@ export const canRebook = (thing: Thing) => thing.stuck !== null && (thing.place 
 /** The place and the name both count: a "dentist" at a place we know nothing about still needs your teeth there. */
 export const canGoOnline = (thing: Thing) =>
   !thing.firm.includes("place") && !thing.light && !isErrand(thing.title) && CAN_GO_ONLINE.has(thing.place) && CAN_GO_ONLINE.has(kindOf(thing.title)?.place ?? thing.place);
-export const canBeAtHome = (day: Day, thing: Thing) => !thing.firm.includes("place") && CAN_BE_AT_HOME.has(thing.place) && !awayAt(day, thing);
+export const canBeAtHome = (day: Day, thing: Thing) =>
+  !thing.firm.includes("place") && CAN_BE_AT_HOME.has(thing.place) && !(kindOf(thing.title)?.job ?? false) && !awayAt(day, thing);
+export const canShorten = (day: Day, thing: Thing) => !isFixed(day, thing, "time") && !TAKES_WHAT_IT_TAKES.has(thing.place);
 
 /** Flights and trains of whoever does this thing. After one they are in another city, after two they are back. */
 const trips = (day: Day, thing: Thing) =>
@@ -87,6 +91,9 @@ function helper(day: Day, thing: Thing, to: string): string {
   if (person.role === "desk") refuse(`${person.name} is a business and can't take over ${nameThing(thing)}. Ask somebody you know.`);
   if (isFixed(day, thing, "who")) refuse(`Nobody can ${doThing(thing) ?? `be ${atThing(day, thing, thing.doer ?? "you")}`} for ${nameOf(day, thing.doer)}. Move it, or leave it for another day.`);
   if (thing.doer === to) refuse(`${nameOf(day, to)} already ${to === "you" ? "have" : "has"} ${nameThing(thing)}.`);
+  if (person.role === "adult" && !isOnTheirSide(day, thing, person))
+    refuse(person.side === "work" ? `${person.name} is somebody from work and can't ${doThing(thing) ?? `do ${nameThing(thing)}`} for ${nameOf(day, thing.doer)}. Ask family or a friend.`
+      : `${nameThing(thing)} ${agree(thing, "is")} part of a job, so ${person.name} can't do it for ${nameOf(day, thing.doer)}. Ask somebody from work, or move it.`);
   if (!canTake(day, thing, to)) refuse(`${nameThing(thing)} is about ${person.name}, so ${person.name} can't do it for ${nameOf(day, thing.doer)}. Ask somebody else.`);
   return to;
 }
@@ -126,6 +133,7 @@ const shorten = lever({
   act(day, { thing: key, minutes }) {
     const thing = open(day, key);
     if (isFixed(day, thing, "time")) refuse(`The time of ${nameThing(thing)} is fixed. You can't leave early.`);
+    if (!canShorten(day, thing)) refuse(`${nameThing(thing)} ${agree(thing, "takes")} the time that is planned. Move it, or leave it for another day.`);
     if (minutes >= thing.end - thing.start) refuse(`${nameThing(thing)} takes ${thing.end - thing.start} minutes. Pick something shorter.`);
     if (thing.start + minutes <= day.minute) refuse(`It is already ${clock(day.minute)}. ${upper(nameThing(thing))} can't have ended before now.`);
     return replace(day, thing, { ...thing, end: thing.start + minutes });

@@ -13,12 +13,19 @@ export const isFixed = (day: Day, thing: Thing, what: Firm): boolean =>
 /** Whoever gets off a train is there when the train is. */
 const isArrival = (thing: Thing) => (thing.place === "station" || thing.place === "airport") && isLift(thing.title) && thing.with.length > 0;
 
+/** At work, part of a job, or with somebody from work. */
+export const isWork = (day: Day, thing: Thing) => thing.place === "work" || isJob(day, thing);
+/** Only a colleague can do it for you. Your dad may open the shop for once, but he does not give your pitch. */
+const isJob = (day: Day, thing: Thing) =>
+  (kindOf(thing.title)?.job ?? false) || day.people.some((p) => p.side === "work" && p.role !== "you" && (thing.doer === p.key || thing.with.includes(p.key)));
+
 /** Your haircut is yours alone, and so is a coffee with a friend. But any grown-up can take Leo to the dentist. */
 const isYours = (day: Day, thing: Thing) =>
   !childIn(day, thing) && !isErrand(thing.title) && ((kindOf(thing.title)?.own ?? false) || day.people.some((p) => p.role === "adult" && thing.with.includes(p.key) && isNamedIn(thing, p)));
 
 const named = new Map<string, boolean>();
-function isNamedIn({ title }: Thing, { name }: Person): boolean {
+/** Is it about this person? */
+export function isNamedIn({ title }: Thing, { name }: Person): boolean {
   const key = `${name}\n${title}`;
   let answer = named.get(key);
   if (answer === undefined) {
@@ -33,5 +40,9 @@ function isNamedIn({ title }: Thing, { name }: Person): boolean {
 export function canTake(day: Day, thing: Thing, who: string): boolean {
   const person = personOf(day, who);
   if (person?.role !== "adult" && person?.role !== "you") return false;
-  return !isFixed(day, thing, "who") && (person.role === "you" || !isNamedIn(thing, person));
+  return !isFixed(day, thing, "who") && (person.role === "you" || (!isNamedIn(thing, person) && isOnTheirSide(day, thing, person)));
 }
+
+/** Nobody sends a colleague to fetch their child, or their dad to the stand-up. */
+export const isOnTheirSide = (day: Day, thing: Thing, { side }: Person): boolean =>
+  side === "work" ? thing.place === "online" || isWork(day, thing) : !isJob(day, thing);

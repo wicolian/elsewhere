@@ -22,13 +22,15 @@ const OVER = /\b(?:runs?|running|goes|going|went|ran) over\b|\boverr?un\w*\b|\bl
 const STOPPED = /\b(?:cancell?ed|cancels|called off|closed|shut|fell through|falls through|flooded|not happening|burned down|out of order|sold out|no longer)\b/;
 const CANT = /\b(?:can't|cannot|can not|won't|couldn't|isn't|is not|not) (?:make|come|coming|do|get|pick|be|able|look|take|going|here)\b|\b(?:bailed|dropped out|pulled out|backed out|unavailable|cancell?ed on)\b/;
 const HELD = /\b(?:stuck|held up|trapped|tied up|stranded)\b/;
+/** "Jo is busy until 8", but not "I work until 5" or "working until 5": that is a thing in your day. */
+const NOT_FREE = /^(?!\s*(?:and |but |so )?(?:i|i'm|i've|we|busy|work|working|teaching|out|away)\b).*\b(?:busy|asleep|teaching|working|works|at work|(?:has|have) to work|away|out|can't|cannot|won't|not|isn't)\b.*\b(?:until|till|til)\b/;
 const RIDE = /\b(?:car|van|motor|engine|bike|motorbike|scooter|buse?s?|trains?|tube|metro|underground|subway|trams?|traffic|roads?|motorway|drive|driving|getting (?:around|anywhere)|everything)\b/;
 const RIDE_TROUBLE = /\b(?:won't start|wont start|broke\w*|broken|died|dead|flat|stolen|towed|strike|not running|no|cancell?ed|jam|jammed|awful|terrible|closed|slow|longer|twice|double|takes?|snow\w*|flood\w*|suspended)\b/;
 const WEATHER = /\b(?:strike|snow(?:ing|ed)?|storm|blizzard|traffic (?:is|jam))\b/;
 
 /** Does this sound like something went wrong, and not like one more thing to do? */
 export const soundsWrong = (said: string) =>
-  ILL.test(said) || STOPPED.test(said) || CANT.test(said) || HELD.test(said) || FETCH_NOW.test(said) || WEATHER.test(said) || (RIDE.test(said) && /won't start|wont start|broke|died|dead|flat|stolen|towed|strike|twice|not running/.test(said)) ||
+  ILL.test(said) || NOT_FREE.test(said) || STOPPED.test(said) || CANT.test(said) || HELD.test(said) || FETCH_NOW.test(said) || WEATHER.test(said) || (RIDE.test(said) && /won't start|wont start|broke|died|dead|flat|stolen|towed|strike|twice|not running/.test(said)) ||
   (LATE.test(said) && /\b(?:running|i'm|is|be|was|been|overslept|by)\b/.test(said)) || OVER.test(said) || /\b(?:moved|pushed|pulled|brought forward|bumped|shifted|rescheduled|postponed)\b/.test(said) ||
   /\b(?:hours?|minutes?|mins?) (?:earlier|early|later|sooner)\b|\bis now (?:at )?\d/.test(said) || (SCHOOL.test(said) && /\b(?:finish\w*|clos\w*|lets out|ends) (?:early )?(?:at )?\b/.test(said));
 
@@ -69,7 +71,7 @@ class Reader {
     const low = this.#low;
     if (ILL.test(low)) return this.#ill(guess);
     if (FETCH_NOW.test(low) && !this.#times.length) return this.#fetch(this.#child());
-    if (HELD.test(low)) return this.#held(guess);
+    if (HELD.test(low) || (NOT_FREE.test(low) && this.#times.length && this.#named())) return this.#held(guess);
     if (OVER.test(low) && this.#thing()) return this.#over();
     if (/\b(?:hours?|hrs?|minutes?|mins?|h|m)\b/.test(low) && SOONER_LATER.test(low) && this.#shift()) return true;
     if ((MOVED.test(low) || LATE.test(low) || /\b(?:he|she|it|they)\b/.test(low)) && this.#times.length && this.#thing(null) && this.#move()) return true;
@@ -82,7 +84,9 @@ class Reader {
     return false;
   }
 
-  #block(who: Person, from: Minute, until: Minute, where: string | null): true {
+  #block(who: Person, from: Minute, said: Minute, where: string | null): true {
+    // "Until 8", said at 8 in the morning, is 8 in the evening.
+    const until = said <= from && said + 720 <= 24 * 60 ? said + 720 : said;
     const block: Block = { key: `${who.key}-away${this.shock.blocks.length || ""}`, who: who.key, from, until, where, why: this.why };
     this.shock.blocks.push(block);
     return true;

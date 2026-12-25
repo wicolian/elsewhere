@@ -1,3 +1,4 @@
+import { canTake } from "../fixed.ts";
 import { canHelp, LeverError, pull } from "../levers.ts";
 import type { LeverName } from "../levers.ts";
 import { cameFrom, newPartKey } from "../parts.ts";
@@ -53,9 +54,17 @@ function change(plan: Plan, before: Day, after: Day, was: Thing): Plan {
   const minutes = (rest[rest.length - 1] ?? first!).end - first!.start;
   if (minutes !== was.end - was.start) run("shorten", { thing: was.key, minutes });
   // Who hands a thing on is not in it any more. That is how somebody who only came along stays out of it.
-  const spare = was.with.filter((p) => p !== first!.doer && !first!.with.includes(p) && canHelp(personOf(before, p)));
-  for (const p of spare) run("hand", { thing: was.key, to: p });
-  if (first!.doer !== (spare.at(-1) ?? was.doer)) run("hand", { thing: was.key, to: first!.doer! });
+  let holder = was.doer;
+  const spare = new Set(was.with.filter((p) => p !== first!.doer && !first!.with.includes(p) && canHelp(personOf(before, p))));
+  while (spare.size) {
+    // A thing is a job as long as somebody from work has it. So the order matters, and sometimes it goes back in between.
+    const thing = day.things.find((t) => t.key === was.key)!;
+    const next = [...spare].find((p) => canTake(day, thing, p)) ?? (holder === was.doer || was.doer === null ? [...spare][0]! : was.doer);
+    run("hand", { thing: was.key, to: next });
+    spare.delete(next);
+    holder = next;
+  }
+  if (first!.doer !== holder) run("hand", { thing: was.key, to: first!.doer! });
   let last = was.key;
   for (const part of rest) {
     const key = newPartKey(day, was.key);

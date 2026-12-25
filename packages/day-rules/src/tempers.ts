@@ -13,6 +13,8 @@ export type Temper = {
 };
 
 export const BROKEN = 1000;
+/** Two changes of who looks after Leo are fine. With every one after that, nobody knows any more whose turn it is. */
+const RELAY = 4;
 /** What nobody likes, whatever they are after. Every temper bends some of these. */
 const DISLIKES = {
   problems: BROKEN, work: 1, home: 1, ask: 0.8, tell: 0.4, moved: 0.6, handed: 0.6, juggled: 1.5, big: 6, helped: 1 / 90, handovers: 0.7, extra: 3, heaviest: 1.2, favours: 7, fidgets: 4,
@@ -22,7 +24,7 @@ const weigher = (bend: Partial<typeof DISLIKES>, more: (m: Measure) => number = 
   const d = { ...DISLIKES, ...bend };
   return m.problems * d.problems + m.lost.work * d.work + m.lost.home * d.home + m.asks.length * d.ask + m.tells.length * d.tell +
     m.moved * d.moved + m.handed * d.handed + m.juggled * d.juggled + (m.keptBig ? 0 : d.big) + m.helped * d.helped +
-    m.handovers * d.handovers + m.extra * d.extra + m.favours * d.favours + m.fidgets * d.fidgets + (Math.max(0, m.heaviest - 180) / 60) * d.heaviest + Math.max(0, 10 - m.slack) / 5 + more(m);
+    m.handovers * d.handovers + Math.max(0, m.handovers - 2) * RELAY + m.extra * d.extra + m.favours * d.favours + m.fidgets * d.fidgets + (Math.max(0, m.heaviest - 180) / 60) * d.heaviest + Math.max(0, 10 - m.slack) / 5 + more(m);
 };
 
 export const TEMPERS: readonly Temper[] = [

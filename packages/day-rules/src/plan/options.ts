@@ -1,9 +1,8 @@
 import { earliestIn, latestIn } from "../now.ts";
 import { newPartKey } from "../parts.ts";
-import { canTake, isFixed } from "../fixed.ts";
+import { canTake, isFixed, isWork } from "../fixed.ts";
 import { kindOf } from "../kinds.ts";
-import { canBeAtHome, canGoOnline, canRebook, comesFirst, otherSide, SHORTEST_PART } from "../levers.ts";
-import { isWork } from "../measure.ts";
+import { canBeAtHome, canGoOnline, canRebook, canShorten, comesFirst, otherSide } from "../levers.ts";
 import { fitsBlock, fitTogether, isAhead, travelBetween, inThing } from "../problems.ts";
 import { HOME } from "../types.ts";
 import type { Day, Minute, Person, Thing } from "../types.ts";
@@ -18,6 +17,8 @@ const roundDown = (m: Minute) => Math.floor(m / QUARTER) * QUARTER;
 const length = (t: Thing) => t.end - t.start;
 /** Nobody can come sooner than this after you ask. */
 const NOTICE = 20;
+/** Nobody comes over for a quarter of an hour. */
+const SHORTEST_TURN = 30;
 const BEDTIME = 20 * 60;
 const HOUR = 60;
 /** A bank picks up the phone between these. */
@@ -27,7 +28,7 @@ const OPEN: Span = { from: 9 * 60, to: 18 * 60 };
 export function options(day: Day, thing: Thing, was: Thing = thing): Outcome[] {
   // Once people share a thing, it only changes hands.
   const isShared = thing.key !== was.key || day.things.some((t) => t.key.startsWith(`${was.key}~`) && !was.key.includes("~"));
-  return isShared ? hands(day, thing) : [...changes(day, thing, was), ...hands(day, thing)];
+  return isShared ? hands(day, thing, was) : [...changes(day, thing, was), ...hands(day, thing, was)];
 }
 
 function changes(day: Day, thing: Thing, was: Thing): Outcome[] {
@@ -54,16 +55,21 @@ function changes(day: Day, thing: Thing, was: Thing): Outcome[] {
 }
 
 /** Somebody else does it, or a part of it. */
-function hands(day: Day, thing: Thing): Outcome[] {
+function hands(day: Day, thing: Thing, was: Thing): Outcome[] {
   if (thing.state !== "on") return [];
   const found: Outcome[] = [];
-  const team = helpers(day, thing), long = length(thing) >= 90;
+  const team = helpers(day, thing, was), long = length(thing) >= 90;
   const later = rigid(day);
   for (const who of team) {
     const given = giveTo(thing, who);
     // Whatever is in their way and can move, moves next.
-    if (free(busy(later, who, given), given)) found.push([given]);
-    else if (long) found.push(...shared(day, thing, who));
+    if (free(busy(later, who, given), given)) {
+      found.push([given]);
+      continue;
+    }
+    // One part of a shared thing can't move away from the others.
+    if (thing.key === was.key && length(thing) === length(was) && !isFixed(day, thing, "time")) found.push(...otherTimes(day, given).slice(0, 1).map((moved) => [moved]));
+    if (long) found.push(...shared(day, thing, who));
   }
   if (long) for (const who of team) found.push(...covered(day, thing, who));
   return found;
@@ -78,8 +84,8 @@ const broughtHome = (day: Day, thing: Thing): Thing => ({
 });
 
 /** Who you would really ask: colleagues for work, family and friends for the rest. You can always take it yourself. */
-function helpers(day: Day, thing: Thing): string[] {
-  const side = isWork(day, thing) ? "work" : "home";
+function helpers(day: Day, thing: Thing, was: Thing): string[] {
+  const side = isWork(day, was) ? "work" : "home";
   return day.people.filter((p) => p.key !== thing.doer && (p.role === "you" || p.side === side) && canTake(day, thing, p.key)).map((p) => p.key);
 }
 
@@ -105,6 +111,9 @@ const everybody = (day: Day, thing: Thing) =>
 const allBusy = (day: Day, thing: Thing) => everybody(day, thing).flatMap((who) => busy(day, who, thing));
 const freeFor = (day: Day, thing: Thing) => thing.stuck === null && free(allBusy(day, thing), thing);
 
+/** When people start such a thing. Work that we know nothing about happens in the daytime. */
+export const hoursOf = (day: Day, thing: Thing): [Minute, Minute] => kindOf(thing.title)?.hours ?? [8 * 60, isWork(day, thing) ? 17 * 60 : 19 * 60];
+
 /** The gaps between busy spans, inside a window. */
 function gaps(spans: Span[], window: Span): Span[] {
   const found: Span[] = [];
@@ -124,7 +133,7 @@ function otherTimes(day: Day, thing: Thing): Thing[] {
   const spans = allBusy(day, thing);
   // Somebody else can sit with a sleeping child, so a time during that is worth trying too.
   const coverable = everybody(day, thing).flatMap((who) => busy(without(day, (t) => t.light && !isFixed(day, t, "who")), who, thing));
-  const hours = kindOf(thing.title)?.hours ?? [8 * 60, 20 * 60];
+  const hours = hoursOf(day, thing);
   const earliest = Math.max(roundUp(day.minute + NOTICE), earliestIn(day), canRebook(thing) ? thing.start + 60 : 0);
   const window: Span = { from: Math.max(earliest, Math.min(hours[0], thing.start)), to: Math.min(latestIn(day), Math.max(hours[1], thing.start)) + length(thing) };
   if (has(day, thing, "desk") && thing.place !== "food") [window.from, window.to] = [Math.max(window.from, Math.min(OPEN.from, thing.start)), Math.min(window.to, Math.max(OPEN.to, thing.end))];
@@ -143,7 +152,7 @@ function otherTimes(day: Day, thing: Thing): Thing[] {
     .map((start) => ({ ...thing, start, end: start + length(thing), stuck: null }));
   // You can leave work early, but nobody gives half a pitch.
   const long = length(thing) >= 180;
-  if (thing.start < day.minute || thing.stuck !== null || (thing.weight === 3 && !long)) return moved;
+  if (thing.start < day.minute || thing.stuck !== null || (thing.weight === 3 && !long) || !canShorten(day, thing)) return moved;
 
   const enough = Math.max(QUARTER, length(thing) / (long ? 3 : 2));
   const fits = [{ from: thing.start, to: thing.end }, { from: thing.start - HOUR, to: thing.end + HOUR }].flatMap((around) =>
@@ -190,9 +199,9 @@ function merge(spans: Span[]): Span[] {
 function cut(day: Day, thing: Thing, who: string, span: Span, theirs: Span): Outcome[] {
   let from = roundDown(span.from) >= theirs.from ? roundDown(span.from) : span.from;
   let to = roundUp(span.to) <= theirs.to ? roundUp(span.to) : span.to;
-  if (from < Math.max(thing.start, day.minute) + SHORTEST_PART) from = thing.start;
-  if (to > thing.end - SHORTEST_PART) to = thing.end;
-  if (from < theirs.from || to > theirs.to || to - from < 2 * QUARTER || (from === thing.start && to === thing.end)) return [];
+  if (from < Math.max(thing.start, day.minute) + SHORTEST_TURN) from = thing.start;
+  if (to > thing.end - SHORTEST_TURN) to = thing.end;
+  if (from < theirs.from || to > theirs.to || to - from < SHORTEST_TURN || (from === thing.start && to === thing.end)) return [];
   const part = (start: Minute, end: Minute, base: Thing) => ({ ...base, start, end });
   const parts = [part(from, to, giveTo(thing, who))];
   if (from > thing.start) parts.unshift(part(thing.start, from, thing));

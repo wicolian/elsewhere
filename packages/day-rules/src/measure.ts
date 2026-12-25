@@ -1,5 +1,4 @@
-import { isFixed } from "./fixed.ts";
-import { kindOf } from "./kinds.ts";
+import { isFixed, isWork } from "./fixed.ts";
 import { news, ASKS } from "./news.ts";
 import { nowIn } from "./now.ts";
 import { cameFrom } from "./parts.ts";
@@ -53,10 +52,6 @@ export type Measure = {
 
 const EVENING = 22 * 60;
 const MOST_SLACK = 120;
-
-/** At work, part of a job, or with somebody from work. */
-export const isWork = (day: Day, thing: Thing) =>
-  thing.place === "work" || (kindOf(thing.title)?.job ?? false) || day.people.some((p) => p.side === "work" && p.role !== "you" && inThing(thing, p.key));
 
 const FAMILY = /\b(?:mum|mom|mummy|mommy|dad|daddy|mother|father|gran|granny|grandma|nan|nana|grandpa|grandad|granddad|wife|husband|partner|girlfriend|boyfriend|fianc[eé]e?|brother|sister|aunt|uncle|cousin|nanny|sitter|babysitter|childminder)$/i;
 /** Family, whoever is around your child, and whoever has something in hand today or comes along to help. */

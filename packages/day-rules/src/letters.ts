@@ -4,7 +4,7 @@ import { news, ASKS } from "./news.ts";
 import type { News } from "./news.ts";
 import { HOME } from "./types.ts";
 import type { Day, Person, Thing } from "./types.ts";
-import { actingVerb, childIn, childless, clock, doThing, list, nameOf, nameThing, personOf, toMe, without } from "./words.ts";
+import { actingVerb, takenAlong, childless, clock, doThing, list, nameOf, nameThing, personOf, toMe, without } from "./words.ts";
 
 export type Letter = { to: string; asks: boolean; about: string[]; text: string };
 
@@ -45,7 +45,7 @@ const when = (thing: Thing) => (thing.end - thing.start >= 90 ? `from ${clock(th
 function take(day: Day, parts: Thing[]): string {
   const thing = parts[0]!;
   const times = list(parts.map((p) => (parts.length > 1 || p.light ? `from ${clock(p.start)} to ${clock(p.end)}` : when(p))));
-  const child = childIn(day, thing);
+  const child = takenAlong(day, thing);
   const place = thing.where === HOME ? " at home" : "";
   if (doThing(thing)) return `Could you ${doThing(thing)}${place} ${times}?`;
   if (child) return `Could you take ${child.name} to ${nameThing({ title: childless(thing.title, child) })} ${times}?`;
@@ -58,6 +58,14 @@ const toThem = (to: Person, thing: Thing): string =>
   doThing(thing)!
     .replace(new RegExp(`^(pick|drop) (up|off) ${literal(to.name)}(?![\\p{L}\\p{N}])`, "iu"), "$1 you $2")
     .replace(new RegExp(`(?<![\\p{L}\\p{N}])${literal(to.name)}(?!['’\\p{L}\\p{N}])`, "iu"), "you");
+
+/** What somebody no longer has to do: "look after Leo", "take Leo to swimming", "do the pitch", "be home for the plumber". */
+function released(day: Day, to: Person, thing: Thing): string {
+  const child = takenAlong(day, thing), verb = actingVerb(day, { ...thing, doer: to.key });
+  if (doThing(thing)) return toThem(to, thing);
+  if (child) return `take ${child.name} to ${nameThing({ title: childless(thing.title, child) })}`;
+  return `${verb === "be" ? "be home for" : verb} ${theirs(to, thing)}`;
+}
 
 /** The thing as this person knows it: your lunch with Dad is just lunch to Dad, and dinner for Jo is Jo's own. */
 function theirs(to: Person, thing: Thing): string {
@@ -79,7 +87,7 @@ function sentence(day: Day, to: Person, { kind, was, now }: News): string {
       const who = nameOf(day, now.doer);
       return `${who === "you" ? "I" : who} will ${doThing(now) ? toThem(to, now) : `do ${it}`} instead of ${was!.doer === "you" ? "me" : nameOf(day, was!.doer)}.`;
     }
-    case "released": return `You don't need to do ${it}. ${nameOf(day, now.doer) === "you" ? "I do" : `${nameOf(day, now.doer)} does`} it.`;
+    case "released": return `You don't need to ${released(day, to, now)} any more. ${now.doer === "you" ? "I" : nameOf(day, now.doer)} will.`;
     case "short": return `I have to leave ${it} at ${clock(now.end)}.`;
     default: {
       const newTime = now.start !== was!.start;

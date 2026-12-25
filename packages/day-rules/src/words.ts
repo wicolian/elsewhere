@@ -35,7 +35,7 @@ function byTitle(ask: (title: string) => boolean): (title: string) => boolean {
 }
 
 const VERBS = new Set(("pick drop look watch call buy take walk meet finish get collect fetch bring send write visit return clean cook make " +
-  "feed wait pack fix water ring see do go help prepare post pay mind babysit book order wash plan read study bake tidy hand " +
+  "open close repair feed wait pack fix water ring see do go help prepare post pay mind babysit book order wash plan read study bake tidy hand " +
   "print sign give grab run renew file submit practise revise drive move set hang mow build change shop work").split(" "));
 const VERB_NEXT = /^(with|from|for|about|and|at|on|in|of|through)$/;
 /** "Pack for the trip" is something you do. "Call with Mum" and "walk with Jo" are things you are at. */
@@ -62,6 +62,7 @@ export const childless = (title: string, child: Person) => {
 };
 
 const COMMON = new Set([...KIND_WORDS, ...("big birthday family party band flat hotel photos statistics team weekly monthly quarterly work revision " +
+  "quote handover yearly annual urgent staff sound lab medicine fridge machine inspection delivery tour shift bread parts heating " +
   "maths history science first last second final new old quick long short early late spare the a an my our board project product " +
   "sales design surprise piano guitar violin eye job dress cake hair car dog cat pet baby house home garden kids kid children blood ear foot back " +
   "skin passport bike boiler window kitchen bathroom furniture phone laptop computer internet tax visa mortgage insurance council street market flower flowers book books poker chess " +
@@ -113,7 +114,7 @@ export const doThing = (thing: Pick<Thing, "title">) => (isAction(thing.title) ?
 export function doesThing(day: Day, thing: Thing): string {
   const who = nameOf(day, thing.doer), you = who === "you";
   if (isAction(thing.title)) return `${who} ${onVerb(thing.title, you ? (verb) => verb : thirdPerson)}`;
-  const child = childIn(day, thing);
+  const child = takenAlong(day, thing);
   if (child) return `${who} ${you ? "take" : "takes"} ${child.name} to ${nameThing({ title: childless(thing.title, child) })}`;
   const verb = actingVerb(day, thing);
   return `${who} ${you ? (verb === "be" ? "are" : verb) : { be: "is", do: "does", "go to": "goes to" }[verb]} ${verb === "be" ? "home for " : ""}${nameThing(thing)}`;
@@ -123,6 +124,8 @@ export function actingVerb(day: Day, thing: Thing): "do" | "be" | "go to" {
   if (thing.place === "home") return thing.light ? "be" : "do";
   return thing.place === "online" || thing.place === "work" || personOf(day, thing.doer)?.side === "work" || /\b(?:run|shop|shopping|groceries|errands)$/i.test(thing.title) ? "do" : "go to";
 }
+/** The child you bring somewhere. Nobody takes Leo to his own bedtime story. */
+export const takenAlong = (day: Day, thing: Thing) => (thing.where === HOME ? undefined : childIn(day, thing));
 export const childIn = (day: Day, thing: Thing) => thing.with.map((key) => personOf(day, key)).find((p) => p?.role === "child");
 
 const spot = (where: string) => (where === HOME ? "at home" : `at ${/^[A-Z][a-z]+$/.test(where) && COMMON.has(where.toLowerCase()) ? `the ${where.toLowerCase()}` : where}`);

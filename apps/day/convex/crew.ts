@@ -10,9 +10,9 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, internalQuery as rawQuery } from "./_generated/server";
 import { tellDay, tellOthers } from "./brief";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
-import { agentsOf } from "./desk";
+import { agentsOf, isOpen } from "./desk";
 import { internalQuery, worlds } from "./elsewhere";
-import { atMost, LEVERS_PER_STEP, limiter, SPEND_PER_RUN, STEP_MS } from "./limits";
+import { ASK_LIFE_MS, atMost, LEVERS_PER_STEP, limiter, RULES_MS, SPEND_PER_RUN, STEP_MS } from "./limits";
 import { load, shapeOf } from "./rows";
 import { outcome, pulled } from "./schema";
 
@@ -38,7 +38,7 @@ export const dayIn = internalQuery({
 });
 
 export const openCopy = (ctx: MutationCtx, day: Id<"days">, index: number) =>
-  worlds.open(ctx, { name: TEMPERS[index]!.name, meta: { day } });
+  worlds.open(ctx, { name: TEMPERS[index]!.name, meta: { day }, ttl: 2 * ASK_LIFE_MS });
 
 type Pulled = { told: { says: string; done: boolean }[]; outcome: Doc<"agents">["outcome"]; doing: string };
 /** Levers pulled by an agent in its own copy. The copy and the day come from its row, never from what it says. */
@@ -58,6 +58,7 @@ export function planned(day: Day, temper: TemperKey): { pulls: Pull[]; day: Day 
 }
 
 /** Follow the rules, two levers at a time, so that the change can be followed on the screen. */
+// elsewhere-ignore: the desk is about plans, so none of it is ever inside one
 export const step = internalMutation({
   args: lease,
   handler: async (ctx, args) => {
@@ -98,6 +99,7 @@ export const briefs = rawQuery({
 });
 
 /** A model wants to pull levers. It only says which and how. Where that happens is on the agent's row. */
+// elsewhere-ignore: the desk is about plans, so none of it is ever inside one
 export const tryLevers = internalMutation({
   args: { ...lease, pulls: v.array(pulled) },
   returns: v.object({ says: v.array(v.string()), works: v.boolean() }),
@@ -114,6 +116,7 @@ export const tryLevers = internalMutation({
 });
 
 /** The model has said what it had to say. If the day does not work yet, the rules finish it in the same copy. */
+// elsewhere-ignore: the desk is about plans, so none of it is ever inside one
 export const thought = internalMutation({
   args: { ...lease, spent: v.number() },
   handler: async (ctx, { spent, ...given }) => {
@@ -126,6 +129,7 @@ export const thought = internalMutation({
   },
 });
 /** What an agent did not spend goes back into the day's budget. */
+// elsewhere-ignore: the desk is about plans, so none of it is ever inside one
 export const giveBack = internalMutation({
   args: { unused: v.number() },
   handler: async (ctx, { unused }) => {
@@ -134,6 +138,7 @@ export const giveBack = internalMutation({
 });
 
 /** What a lever you pulled yourself in a copy came to. Part of the same transaction, so the desk always tells what is in the copy. */
+// elsewhere-ignore: the desk is about plans, so none of it is ever inside one
 export const noted = internalMutation({
   args: { world: v.string(), doing: v.string(), outcome },
   handler: async (ctx, { world, ...news }) => {
@@ -141,6 +146,7 @@ export const noted = internalMutation({
     if (agent) await ctx.db.patch("agents", agent._id, news);
   },
 });
+// elsewhere-ignore: the desk is about plans, so none of it is ever inside one
 export const reword = internalMutation({
   args: { world: v.string(), to: v.string(), text: v.string() },
   handler: async (ctx, { world, to, text }) => {
@@ -154,6 +160,7 @@ export const agentIn = (ctx: Pick<QueryCtx, "db">, world: string) =>
   ctx.db.query("agents").withIndex("by_world", (q) => q.eq("world", world)).unique();
 
 /** Your own levers have a limit too, for real and in a plan. A copy cannot count, so it asks here. */
+// elsewhere-ignore: the desk is about plans, so none of it is ever inside one
 export const slowDown = internalMutation({
   args: { day: v.id("days"), world: v.union(v.string(), v.null()) },
   handler: (ctx, { day }) => atMost(ctx, "changePerDay", day, "That is a lot of changes at once. Wait a few seconds."),
@@ -167,14 +174,38 @@ export async function finish(ctx: MutationCtx, { _id, ask, outcome, doing }: Doc
 /** From here on the rules do this agent's job, in the copy as it stands. */
 export async function handToRules(ctx: MutationCtx, agent: Doc<"agents">) {
   const taken = { agent: agent._id, lease: newToken() };
-  await ctx.db.patch("agents", agent._id, { lease: taken.lease, mode: "rules", fixedByRules: agent.mode === "ai", state: "working", todo: null });
+  const { outcome, doing, plans } = agent;
+  await ctx.db.patch("agents", agent._id, {
+    outcome, doing, plans, lease: taken.lease, mode: "rules", fixedByRules: agent.fixedByRules || agent.mode === "ai", state: "working", todo: null,
+  });
   await ctx.scheduler.runAfter(0, internal.crew.step, taken);
 }
+
+/** The real day has moved on, because somebody answered or you changed it. Bring one plan up to date, and mend what broke. */
+// elsewhere-ignore: the desk is about plans, so none of it is ever inside one
+export const catchUp = internalMutation({
+  args: { agent: v.id("agents") },
+  handler: async (ctx, args) => {
+    const agent = await ctx.db.get("agents", args.agent);
+    const ask = agent && (await ctx.db.get("asks", agent.ask));
+    if (!agent || !ask || !isOpen(ask)) return;
+    await worlds.refresh(ctx, agent.world);
+    // Still at it: a plan the rules made for the day before is no good any more, and a model hears it from the next lever.
+    if (agent.state === "working") return void (await ctx.db.patch("agents", agent._id, { todo: null }));
+    const { outcome } = await pullFor(ctx, agent, [], true);
+    if (!outcome?.problems.length) return void (await ctx.db.patch("agents", agent._id, { outcome }));
+    await handToRules(ctx, { ...agent, outcome, plans: 0, doing: "The day has changed, so changing this plan" });
+    if (ask.state === "working") return;
+    await ctx.db.patch("asks", ask._id, { state: "working" });
+    await ctx.scheduler.runAfter(RULES_MS, internal.ask.hurry, { ask: ask._id, last: true });
+  },
+});
 
 /**
  * Nobody is at work any more, so compare. A step of its own, because it reads all eight agents: inside `finish` every
  * lever of a neighbour would make it start again.
  */
+// elsewhere-ignore: the desk is about plans, so none of it is ever inside one
 export const ready = internalMutation({
   args: { ask: v.id("asks") },
   handler: async (ctx, args) => {

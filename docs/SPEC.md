@@ -296,3 +296,6 @@ words live in the `letters` row and are written fresh after every change. When t
 letter gets a link. On a sample day the people are played by the app, they answer within seconds, and the page says so.
 
 A no is a new fact: the person is blocked for that thing, the day has a problem again, and the owner can ask for eight more.
+
+When the real day changes while plans are open (somebody answers, or you change it yourself), every open plan catches up
+with `worlds.refresh`. One that no longer works goes back to the rules, so the ask can go from `ready` to `working` and back.

@@ -5,6 +5,7 @@ import { onlyForReal, refuse } from "./access";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { QueryCtx } from "./_generated/server";
+import { tellPlans } from "./desk";
 import { internalMutation, mutation, query } from "./elsewhere";
 import type { Ctx } from "./letters";
 import { atMost, NOTE_CHARS, PEOPLE_KEPT } from "./limits";
@@ -74,6 +75,7 @@ async function take(ctx: Ctx, letter: Doc<"letters">, answer: "yes" | "no", note
     await ctx.db.patch("days", letter.day, { wrong: why });
     await remember(ctx, letter.day, name, thing.title);
   }
+  await tellPlans(ctx, letter.day);
 }
 
 /** Somebody with an account does not have to ask the same person the same thing twice. */

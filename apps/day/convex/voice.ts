@@ -27,6 +27,7 @@ export const token = action({
   },
 });
 
+// elsewhere-ignore: the desk is about plans, so none of it is ever inside one
 export const count = internalMutation({
   args: { visitor: v.string() },
   handler: async (ctx, { visitor }) => {

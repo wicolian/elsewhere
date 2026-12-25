@@ -61,10 +61,13 @@ describe("eight plans", () => {
     const { agents } = await a.plans(day);
     const { world } = agents.find(({ changes }) => changes.some(({ thing, kind }) => thing === "dentist" && kind !== "off"))!;
     await a.t.mutation(api.levers.drop, { day, visitor: ME, thing: "dentist" });
+    await a.pass(500);
     const { clashes } = await a.t.query(api.ask.review, { world, visitor: ME });
     expect(clashes.length).toBeGreaterThan(0);
+    const before = await a.view(day);
     expect(await keep(world)).toMatchObject({ ok: false });
-    expect((await lettersOf(day)).filter(({ state }) => state === "sent")).toEqual([]);
+    await a.pass(500);
+    expect(await a.view(day)).toMatchObject({ day: { things: before.day.things }, letters: before.letters });
     expect(await keep(world, { settle: Object.fromEntries(clashes.map(({ key }) => [key, "reality"])) })).toMatchObject({ ok: true });
     expect((await a.view(day)).day.things.find(({ key }) => key === "dentist")).toMatchObject({ state: "off" });
   });
@@ -73,6 +76,32 @@ describe("eight plans", () => {
     vi.stubEnv("AGENT_MODEL", "pretend");
     const { agents } = await a.plans(await a.brokenDay());
     expect(agents.map(({ problems, fixedByRules }) => [problems, fixedByRules])).toEqual(Array(8).fill([[], true]));
+  });
+});
+
+describe("the real day moves on while plans are open", () => {
+  test("a no reaches every plan: each one works on the day as it is now, or says that it does not", async () => {
+    const day = await a.brokenDay();
+    await keep(bestOf(await a.plans(day)).world);
+    await a.pass(500);
+    const asked = (await lettersOf(day)).filter(({ asks, state }) => asks && state === "sent");
+    const no = (who: string) => a.t.mutation(api.replies.answer, { token: asked.find(({ to }) => to === who)!.token!, answer: "no" });
+    await no("jo");
+    await a.plans(day);
+    await no("dad");
+    await a.pass(500);
+    const real = (await a.view(day)).day;
+    expect(real.blocks.some(({ key }) => key.startsWith("no-dad"))).toBe(true);
+    const id = (await a.t.query(api.ask.current, { day, visitor: ME }))!;
+    for (let i = 0; i < 60 && (await a.t.query(api.ask.view, { ask: id, visitor: ME })).state === "working"; i++) await a.pass(500);
+    const { state, agents } = await a.t.query(api.ask.view, { ask: id, visitor: ME });
+    expect(state).toBe("ready");
+    for (const { world, problems: told } of agents) {
+      const plan = (await a.view(day, { world, visitor: ME })).day;
+      expect(plan.blocks).toEqual(real.blocks);
+      expect(problems(plan).length).toBe(told.length);
+    }
+    expect(agents.some(({ problems }) => !problems.length)).toBe(true);
   });
 });
 

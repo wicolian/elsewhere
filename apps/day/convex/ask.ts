@@ -15,6 +15,7 @@ import { load } from "./rows";
 
 const OVER = "These plans are no longer open. Ask for eight new ones.";
 
+// elsewhere-ignore: the desk is about plans, so none of it is ever inside one
 export const start = mutation({
   args: { day: v.id("days"), ...key },
   returns: v.id("asks"),
@@ -99,6 +100,7 @@ export const review = query({
 const tell = (ctx: QueryCtx, clashes: Parameters<typeof tellClash>[0][]) =>
   Promise.all(clashes.map(async (clash) => tellClash(clash, await ctx.db.get(clash.id as Id<"things">))));
 
+// elsewhere-ignore: the desk is about plans, so none of it is ever inside one
 export const keep = mutation({
   args: { world: v.string(), ...key, settle: v.optional(v.record(v.string(), v.union(v.literal("reality"), v.literal("world")))) },
   handler: async (ctx, { world, settle = {}, ...who }) => {
@@ -114,6 +116,7 @@ export const keep = mutation({
   },
 });
 
+// elsewhere-ignore: the desk is about plans, so none of it is ever inside one
 export const stop = mutation({
   args: { ask: v.id("asks"), ...key },
   returns: v.null(),
@@ -126,6 +129,7 @@ export const stop = mutation({
 });
 
 /** Whoever is still thinking has had its time. The rules finish the job. */
+// elsewhere-ignore: the desk is about plans, so none of it is ever inside one
 export const hurry = internalMutation({
   args: { ask: v.id("asks"), last: v.boolean() },
   handler: async (ctx, { ask, last }) => {
@@ -136,6 +140,7 @@ export const hurry = internalMutation({
   },
 });
 
+// elsewhere-ignore: the desk is about plans, so none of it is ever inside one
 export const expire = internalMutation({
   args: { ask: v.id("asks") },
   handler: async (ctx, args) => {

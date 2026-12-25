@@ -22,6 +22,7 @@ export const me = query({
 });
 
 /** The days this browser made belong to the account from now on, and the browser's token opens them no more. */
+// elsewhere-ignore: whose day it is gets decided in reality, for every plan too
 export const claim = mutation({
   args: { visitor: v.string() },
   returns: v.number(),
@@ -69,6 +70,7 @@ export const people = query({
 const contactsOf = (ctx: Pick<QueryCtx, "db">, account: string) =>
   ctx.db.query("contacts").withIndex("by_account", (q) => q.eq("account", account)).take(PEOPLE_KEPT);
 
+// elsewhere-ignore: the people somebody keeps are no part of a day
 export const savePerson = mutation({
   args: { id: v.optional(v.id("contacts")), name: v.string(), role, phone: maybe, email: maybe },
   returns: v.id("contacts"),
@@ -89,6 +91,7 @@ export const savePerson = mutation({
   },
 });
 
+// elsewhere-ignore: the people somebody keeps are no part of a day
 export const forgetPerson = mutation({
   args: { id: v.id("contacts") },
   returns: v.null(),
@@ -104,6 +107,7 @@ async function mine(ctx: Pick<QueryCtx, "db">, account: string, id: Doc<"contact
 }
 
 /** Deletes everything we keep for this account: every day with all that belongs to it, and every person. */
+// elsewhere-ignore: what is deleted here must not live on in the memory of somebody's plan
 export const remove = mutation({
   args: {},
   returns: v.null(),

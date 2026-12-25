@@ -7,6 +7,7 @@ import type { Infer, PropertyValidators } from "convex/values";
 import { CREW, enter, key, refuse } from "./access";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
+import { tellPlans } from "./desk";
 import { internalMutation, mutation } from "./elsewhere";
 import { retell } from "./letters";
 import type { Ctx } from "./letters";
@@ -37,7 +38,8 @@ const inShort = (all: Measure) =>
 
 /**
  * For an agent, in its copy. `crew.ts` has checked its lease. Pulls one lever after another. One that the rules refuse
- * changes nothing. A plan of the rules stops there (`strict`), and a model hears why and goes on.
+ * changes nothing. A plan of the rules stops there (`strict`), and a model hears why and goes on. With no lever at all it
+ * only says what the copy comes to now.
  */
 export const byCrew = internalMutation({
   args: { day: v.id("days"), pulls: v.array(pulled), strict: v.boolean() },
@@ -59,7 +61,7 @@ export const byCrew = internalMutation({
         if (strict) break;
       }
     }
-    return { told, outcome: after === before ? null : await apply(ctx, row, before, after) };
+    return { told, outcome: after === before && pulls.length ? null : await apply(ctx, row, before, after) };
   },
 });
 
@@ -74,6 +76,7 @@ const lever = <Args extends PropertyValidators>(name: string, args: Args) =>
       const { day: after, says } = explained(() => pull(before, name, given));
       const outcome = await apply(ctx, day, before, after);
       if (ctx.world) await ctx.runMutation(internal.crew.noted, { world: ctx.world.id, doing: says, outcome });
+      else await tellPlans(ctx, day._id);
       return says;
     },
   });

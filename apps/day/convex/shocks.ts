@@ -8,6 +8,7 @@ import { openAsk, stopAsk } from "./desk";
 import { load, save } from "./rows";
 
 /** One of the things that can go wrong with a sample day, ready to use. */
+// elsewhere-ignore: the plans of this day are closed first
 export const sample = mutation({
   args: { day: v.id("days"), ...key, shock: v.string() },
   returns: v.string(),

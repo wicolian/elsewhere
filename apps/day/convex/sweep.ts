@@ -13,6 +13,7 @@ const BATCH = 200;
 const TABLES = ["people", "things", "blocks", "letters", "visits", "agents", "asks", "replies"] as const;
 
 /** Clears away what belonged to a day that is gone, a batch at a time. */
+// elsewhere-ignore: what is deleted here must not live on in the memory of somebody's plan
 export const wipe = internalMutation({
   args: { day: v.id("days") },
   handler: async (ctx, { day }) => {
@@ -35,6 +36,7 @@ export async function drop(ctx: MutationCtx, day: Id<"days">) {
 }
 
 /** An account is closed. Whatever it makes after that moment is a new start, and stays. */
+// elsewhere-ignore: what is deleted here must not live on in the memory of somebody's plan
 export const close = internalMutation({
   args: { account: v.string(), before: v.number() },
   handler: async (ctx, args) => {
@@ -47,6 +49,7 @@ export const close = internalMutation({
 });
 
 /** Runs every hour. */
+// elsewhere-ignore: what is deleted here must not live on in the memory of somebody's plan
 export const run = internalMutation({
   args: {},
   handler: async (ctx) => {

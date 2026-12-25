@@ -20,6 +20,7 @@ const EMPTY: Day = {
   people: [{ key: "you", name: "You", role: "you", side: "home", ink: 0 }],
 };
 
+// elsewhere-ignore: nobody has a plan yet for a day that is only just there
 export const start = mutation({
   args: { visitor: v.string(), sample: v.optional(v.string()), midnight: v.optional(v.number()) },
   returns: v.id("days"),
@@ -74,6 +75,7 @@ export const view = query({
 });
 
 /** Somebody has the day open. Tells the screen what time it is here. */
+// elsewhere-ignore: the desk is about plans, so none of it is ever inside one
 export const here = mutation({
   args: { day: v.id("days"), ...key },
   returns: v.number(),
@@ -86,6 +88,7 @@ export const here = mutation({
   },
 });
 
+// elsewhere-ignore: who may look gets decided in reality, for every plan too
 export const share = mutation({
   args: { day: v.id("days"), ...key, on: v.optional(v.boolean()) },
   returns: v.union(v.string(), v.null()),
@@ -97,6 +100,7 @@ export const share = mutation({
   },
 });
 
+// elsewhere-ignore: what is deleted here must not live on in the memory of somebody's plan
 export const forget = mutation({
   args: { day: v.id("days"), ...key },
   returns: v.null(),

@@ -5,8 +5,8 @@
 import { applyShock, HOME, nameOf, read } from "day-rules";
 import type { Day, Person, Reading, Shock, Thing } from "day-rules";
 import type { Infer } from "convex/values";
-import { PEOPLE, THINGS, TITLE_CHARS } from "./sizes";
-import type { found } from "./schema";
+import { PEOPLE, THINGS, TITLE_CHARS } from "../sizes";
+import type { found } from "../schema";
 
 export type Found = Infer<typeof found>;
 export type Read = { day: Day; unsure: string[]; changed: boolean };

@@ -7,8 +7,8 @@ import { internalMutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import { agentsOf, isOpen, openAsk, stopAsk } from "./desk";
 import { DAY_LIFE_MS } from "./limits";
-import { endPhones } from "./phones";
-import { cutOff } from "./services";
+import { endPhones } from "./phone/phones";
+import { cutOff } from "./google/services";
 
 const BATCH = 200;
 /** Everything that hangs on a day. A new table goes in here, and the test that counts rows fails until it does. A phone has a line to hand back first. */

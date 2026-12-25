@@ -2,7 +2,7 @@
 // What Sentry hears when an action fails. It gets the kind of error and the place, and the app goes on without it.
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { api } from "./_generated/api";
-import "./hear";
+import "./words/model";
 import { app, HOUR, ME, MODEL_URL, refusal, switchOnModel } from "./test.setup";
 
 const SECRET = "Fertility clinic with Maria";

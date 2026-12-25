@@ -4,32 +4,23 @@
 import { v } from "convex/values";
 import type { Infer } from "convex/values";
 import type { Day } from "day-rules";
-import { accountOf, enter, kept, newToken, refuse } from "./access";
-import { internal } from "./_generated/api";
-import type { Doc, Id } from "./_generated/dataModel";
-import { action, internalMutation, mutation, query } from "./_generated/server";
-import type { ActionCtx, MutationCtx, QueryCtx } from "./_generated/server";
+import { accountOf, enter, kept, newToken, refuse } from "../access";
+import { internal } from "../_generated/api";
+import type { Doc, Id } from "../_generated/dataModel";
+import { action, internalMutation, mutation, query } from "../_generated/server";
+import type { ActionCtx, MutationCtx, QueryCtx } from "../_generated/server";
 import { getEvent, isOn, listEvents, patchEvent } from "./composio";
 import type { Answer, Link } from "./composio";
-import { begin, checkMidnight, EMPTY } from "./days";
-import { openAsk, stopAsk } from "./desk";
+import { begin, checkMidnight, EMPTY } from "../days";
+import { openAsk, stopAsk } from "../desk";
 import { bringIn, isEvent, isSame, slotOf, tellByHand, tellSlot, wanted, whoseIs } from "./events";
 import type { Event, Slot } from "./events";
-import {
-  arrived as back,
-  connect as open,
-  countCall,
-  letGo,
-  link as linked,
-  linkOf,
-  serviceOf,
-  signedIn,
-  what,
-} from "./services";
-import { PEOPLE_KEPT } from "./sizes";
-import { watched } from "./report";
-import { load, rowsOf, save } from "./rows";
-import { slot } from "./schema";
+import * as services from "./services";
+import { countCall, letGo, linkOf, serviceOf, signedIn } from "./services";
+import { PEOPLE_KEPT } from "../sizes";
+import { watched } from "../report";
+import { load, rowsOf, save } from "../rows";
+import { slot } from "../schema";
 import { isZone, LocalDay } from "./zones";
 
 const NOT_CONNECTED = "Your calendar is not connected. Connect it first.";
@@ -67,25 +58,25 @@ export const state = query({
 
 /** The address of Google's page. Afterwards the browser is at `back`, with `arrived` in the address. */
 export const connect = action({
-  args: { what, back: v.string() },
+  args: { what: services.what, back: v.string() },
   returns: v.object({ url: v.string() }),
-  handler: (ctx, { what: which, back: page }): Promise<{ url: string }> =>
-    watched("calendar.connect", async () => ({ url: await open(ctx, which, page) })),
+  handler: (ctx, { what, back }): Promise<{ url: string }> =>
+    watched("calendar.connect", async () => ({ url: await services.connect(ctx, what, back) })),
 });
 /** Call it once with the `arrived` from the address. Before that, nothing is connected. */
 export const arrived = action({
   args: { proof: v.string() },
-  returns: what,
-  handler: (ctx, { proof }): Promise<Infer<typeof what>> =>
-    watched("calendar.arrived", () => back(ctx, proof)),
+  returns: services.what,
+  handler: (ctx, { proof }): Promise<Infer<typeof services.what>> =>
+    watched("calendar.arrived", () => services.arrived(ctx, proof)),
 });
 
 export const disconnect = mutation({
-  args: { what },
+  args: { what: services.what },
   returns: v.null(),
-  handler: async (ctx, { what: which }) => {
+  handler: async (ctx, { what }) => {
     const service = await serviceOf(ctx, await signedIn(ctx));
-    if (service) await letGo(ctx, service, which);
+    if (service) await letGo(ctx, service, what);
     return null;
   },
 });
@@ -108,7 +99,7 @@ export const bring = action({
   }),
   handler: (ctx, args): Promise<Brought> =>
     watched("calendar.bring", async () => {
-      const ready = await ctx.runMutation(internal.calendar.ready, args);
+      const ready = await ctx.runMutation(internal.google.calendar.ready, args);
       const answer = await listEvents(ready.link, ready.from, ready.until);
       await stopIfLost(ctx, ready, answer);
       const items =
@@ -116,7 +107,7 @@ export const bring = action({
           ? ((answer.data as { items?: unknown } | null)?.items ?? [])
           : null;
       if (!Array.isArray(items)) return refuse(NO_ANSWER);
-      return await ctx.runMutation(internal.calendar.take, {
+      return await ctx.runMutation(internal.google.calendar.take, {
         ...args,
         midnight: ready.midnight,
         events: items.filter(isEvent),
@@ -223,7 +214,7 @@ async function stopIfLost(
   answer: Answer,
 ) {
   if (answer.is !== "lost") return;
-  await ctx.runMutation(internal.services.lost, { service, what: "calendar", id: link.id });
+  await ctx.runMutation(internal.google.services.lost, { service, what: "calendar", id: link.id });
   refuse(LET_GO);
 }
 
@@ -359,7 +350,7 @@ type Job = {
 type Done = "written" | "known" | "lost" | { says: string };
 
 async function goThrough(ctx: ActionCtx, day: Id<"days">, isBack: boolean): Promise<Written> {
-  const work = await ctx.runMutation(internal.calendar.lock, { day, isBack });
+  const work = await ctx.runMutation(internal.google.calendar.lock, { day, isBack });
   // Somebody pressed twice. The first one is at it.
   if (!work) return { written: 0, left: [] };
   const queue = [...work.jobs],
@@ -375,10 +366,10 @@ async function goThrough(ctx: ActionCtx, day: Id<"days">, isBack: boolean): Prom
       }),
     );
   } finally {
-    await ctx.runMutation(internal.calendar.unlock, { service: work.service, lease: work.lease });
+    await ctx.runMutation(internal.google.calendar.unlock, { service: work.service, lease: work.lease });
   }
   if (done.includes("lost"))
-    await ctx.runMutation(internal.services.lost, {
+    await ctx.runMutation(internal.google.services.lost, {
       service: work.service,
       what: "calendar",
       id: work.link.id,
@@ -396,8 +387,12 @@ async function goThrough(ctx: ActionCtx, day: Id<"days">, isBack: boolean): Prom
 async function settle(ctx: ActionCtx, { link }: { link: Link }, job: Job): Promise<Done> {
   const { row, event: id, title, want } = job;
   const leave = async (note: string): Promise<Done> => {
-    await ctx.runMutation(internal.calendar.leave, { row, note });
+    await ctx.runMutation(internal.google.calendar.leave, { row, note });
     return { says: note };
+  };
+  const written = async (now: Slot, etag: string): Promise<Done> => {
+    await ctx.runMutation(internal.google.calendar.wrote, { row, now, etag });
+    return "written";
   };
   const changed = `${title} has changed in your calendar since. We left it as it is there.`;
   const gone = `${title} is not in your calendar any more.`;
@@ -414,22 +409,24 @@ async function settle(ctx: ActionCtx, { link }: { link: Link }, job: Job): Promi
   if (live.etag !== known) {
     // The last time we may have written this and never heard back. Then it was us.
     if (job.intent && isSame(now, job.intent)) known = live.etag;
-    else if (!job.isOurs && isSame(now, want))
-      return (await ctx.runMutation(internal.calendar.byOwner, { row, now, etag: live.etag }), "known");
-    else return job.isOurs ? leave(changed) : "known";
+    else if (job.isOurs) return leave(changed);
+    else {
+      if (isSame(now, want))
+        await ctx.runMutation(internal.google.calendar.byOwner, { row, now, etag: live.etag });
+      return "known";
+    }
   }
   if (!job.isOurs) return "known";
-  if (isSame(now, want))
-    return (await ctx.runMutation(internal.calendar.wrote, { row, now, etag: known }), "written");
+  if (isSame(now, want)) return written(now, known);
   const whose = whoseIs(live);
-  if (whose !== "yours")
-    return (
-      await ctx.runMutation(internal.calendar.joined, { row, whose }),
-      { says: `Other people are in ${title} now. Change it in your calendar yourself.` }
-    );
+  if (whose !== "yours") {
+    await ctx.runMutation(internal.google.calendar.joined, { row, whose });
+    return { says: `Other people are in ${title} now. Change it in your calendar yourself.` };
+  }
 
   // From here on it may have happened, whatever we hear.
-  if (!(await ctx.runMutation(internal.calendar.intend, { row, now, etag: known, want }))) return "known";
+  if (!(await ctx.runMutation(internal.google.calendar.intend, { row, now, etag: known, want })))
+    return "known";
   const { start, end, title: summary, free } = want;
   const answer = await patchEvent(link, id, known, {
     start,
@@ -438,15 +435,13 @@ async function settle(ctx: ActionCtx, { link }: { link: Link }, job: Job): Promi
     transparency: free ? "transparent" : "opaque",
   });
   if (answer.is === "lost") return "lost";
-  if (answer.is === "answer" && answer.status === 412) return leave(changed);
-  if (answer.is === "answer" && (answer.status === 404 || answer.status === 410)) return leave(gone);
-  if (answer.is === "answer" && answer.status === 200 && isEvent(answer.data)) {
-    await ctx.runMutation(internal.calendar.wrote, { row, now: slotOf(answer.data), etag: answer.data.etag });
-    return "written";
-  }
-  if (answer.is === "answer" && answer.status === 400)
+  if (answer.is !== "answer") return busy;
+  if (answer.status === 412) return leave(changed);
+  if (answer.status === 404 || answer.status === 410) return leave(gone);
+  if (answer.status === 400)
     return { says: `Your calendar does not take this change to ${title}. Make it there yourself.` };
-  return busy;
+  if (answer.status !== 200 || !isEvent(answer.data)) return busy;
+  return written(slotOf(answer.data), answer.data.etag);
 }
 
 /** Take the calendar for yourself, and make the list. Null when somebody has it. */
@@ -457,7 +452,7 @@ export const lock = internalMutation({
     v.object({
       service: v.id("services"),
       lease: v.string(),
-      link: linked,
+      link: services.link,
       jobs: v.array(
         v.object({
           row: v.id("events"),
@@ -504,7 +499,10 @@ export const lock = internalMutation({
     if (jobs.length) {
       await ctx.db.patch("services", service._id, { writing: { lease, until: Date.now() + WRITE_MS } });
       // Whoever writes gives it back. This is for when they never come to that.
-      await ctx.scheduler.runAfter(WRITE_MS, internal.calendar.unlock, { service: service._id, lease });
+      await ctx.scheduler.runAfter(WRITE_MS, internal.google.calendar.unlock, {
+        service: service._id,
+        lease,
+      });
     }
     return { service: service._id, lease, link, jobs };
   },

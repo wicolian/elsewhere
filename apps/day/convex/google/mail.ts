@@ -2,17 +2,17 @@
 // has gone, we say so, and nobody sends it a second time.
 // elsewhere-ignore-file: a mail is outside of every plan
 import { v } from "convex/values";
-import { internal } from "./_generated/api";
-import type { Doc } from "./_generated/dataModel";
-import { internalAction, internalMutation } from "./_generated/server";
-import type { MutationCtx } from "./_generated/server";
+import { internal } from "../_generated/api";
+import type { Doc } from "../_generated/dataModel";
+import { internalAction, internalMutation } from "../_generated/server";
+import type { MutationCtx } from "../_generated/server";
 import { sendMail } from "./composio";
-import { contactsIn } from "./desk";
-import { dateIn } from "./letters";
-import type { Ctx } from "./letters";
-import { limiter } from "./limits";
-import { watched } from "./report";
-import { mailState } from "./schema";
+import { contactsIn } from "../desk";
+import { dateIn } from "../letters";
+import type { Ctx } from "../letters";
+import { limiter } from "../limits";
+import { watched } from "../report";
+import { mailState } from "../schema";
 import { link, linkOf, origins, serviceOf } from "./services";
 
 /** A mail that has not come to an end by now never will. */
@@ -28,24 +28,24 @@ export async function mailed(ctx: Pick<MutationCtx, "db">, day: Doc<"days">): Pr
 export async function byOwnMail(ctx: Ctx, day: Doc<"days">, { _id: letter, to }: Doc<"letters">) {
   if (!(await mailed(ctx, day)).includes(to)) return;
   await ctx.db.patch("letters", letter, { mail: "queued" });
-  await ctx.scheduler.runAfter(0, internal.mail.send, { letter });
-  await ctx.scheduler.runAfter(PATIENCE_MS, internal.mail.late, { letter });
+  await ctx.scheduler.runAfter(0, internal.google.mail.send, { letter });
+  await ctx.scheduler.runAfter(PATIENCE_MS, internal.google.mail.late, { letter });
 }
 
 export const send = internalAction({
   args: { letter: v.id("letters") },
   handler: (ctx, { letter }) =>
     watched("mail.send", async () => {
-      const mail = await ctx.runMutation(internal.mail.claim, { letter });
+      const mail = await ctx.runMutation(internal.google.mail.claim, { letter });
       if (!mail) return;
       const answer = await sendMail(mail.link, mail);
       const isSent = answer.is === "answer" && answer.status >= 200 && answer.status < 300;
-      await ctx.runMutation(internal.mail.done, {
+      await ctx.runMutation(internal.google.mail.done, {
         letter,
         mail: isSent ? "sent" : answer.is === "unknown" ? "unsure" : "failed",
       });
       if (answer.is === "lost")
-        await ctx.runMutation(internal.services.lost, {
+        await ctx.runMutation(internal.google.services.lost, {
           service: mail.service,
           what: "mail",
           id: mail.link.id,

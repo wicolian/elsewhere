@@ -1,5 +1,5 @@
 import { httpRouter } from "convex/server";
-import { photon } from "./photon";
+import { photon } from "./phone/photon";
 
 const http = httpRouter();
 photon.registerRoutes(http);

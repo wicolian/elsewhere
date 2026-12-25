@@ -1,5 +1,5 @@
 import type { Day } from "day-rules";
-import { byRules, hear, takeIn } from "../../convex/reading";
+import { byRules, hear, takeIn } from "../../convex/words/check";
 import type { Mark } from "../pages/new/Words";
 
 export type Understood = {

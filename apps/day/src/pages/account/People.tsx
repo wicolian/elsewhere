@@ -2,7 +2,7 @@ import { useMutation, useQuery } from "convex/react";
 import { list } from "day-rules";
 import { useState } from "react";
 import { api } from "../../../convex/_generated/api";
-import { sentence } from "../../live/day";
+import { sentence } from "../../live/problem";
 import { Notice } from "../../ui/Notice";
 
 type Person = (typeof api.account.people._returnType)[number];

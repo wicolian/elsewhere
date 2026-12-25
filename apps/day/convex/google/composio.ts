@@ -1,7 +1,7 @@
 // The only file that talks to Composio, which keeps people's Google tokens so that this app never sees one. Plain requests
 // and not their SDK: that is 1.7 MB in the bundle, and its tools for the calendar cannot say "only if nobody changed it".
-import { env } from "./_generated/server";
-import { report } from "./report";
+import { env } from "../_generated/server";
+import { report } from "../report";
 
 const TIMEOUT_MS = 20_000;
 const CALENDAR = "https://www.googleapis.com/calendar/v3/calendars/primary/events";

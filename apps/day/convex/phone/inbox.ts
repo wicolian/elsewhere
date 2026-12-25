@@ -3,22 +3,22 @@
 // elsewhere-ignore-file: a text is no part of a day, so no plan has to remember it
 import { problems } from "day-rules";
 import { v } from "convex/values";
-import { asPhone, refuse } from "./access";
-import { components, internal } from "./_generated/api";
-import type { Doc } from "./_generated/dataModel";
-import { internalMutation } from "./_generated/server";
-import type { MutationCtx } from "./_generated/server";
-import { keepPlan } from "./ask";
-import { visited } from "./days";
-import { agentsOf, isOpen } from "./desk";
-import { GLANCE_MS, limiter } from "./limits";
+import { asPhone, refuse } from "../access";
+import { components, internal } from "../_generated/api";
+import type { Doc } from "../_generated/dataModel";
+import { internalMutation } from "../_generated/server";
+import type { MutationCtx } from "../_generated/server";
+import { keepPlan } from "../ask";
+import { visited } from "../days";
+import { agentsOf, isOpen } from "../desk";
+import { GLANCE_MS, limiter } from "../limits";
 import { lookAt, passOn, plansOf, promise, sentenceOf, toOffer } from "./news";
 import { end, phoneIn, textsIn } from "./phones";
 import { photon, plain, say } from "./photon";
-import { listen } from "./read";
-import { load } from "./rows";
-import { dayLines, kept, others } from "./telling";
-import { meaningOf } from "./texts";
+import { listen } from "../words/read";
+import { load } from "../rows";
+import { dayLines, kept, others } from "./wording";
+import { meaningOf } from "./meaning";
 
 /** Photon's message, as far as we look at it. Who sent it is in there too, and that is not looked at. */
 type Incoming = { content?: { type?: string; text?: string }; timestamps?: { receivedAt?: string } };
@@ -74,7 +74,9 @@ export const turn = internalMutation({
     const answers = texts.flatMap(({ message, answer }) => (answer && again.has(message) ? [answer] : []));
     for (const { words, at } of together(texts)) {
       // A step of its own: when it is refused halfway, nothing of it stays.
-      const answer = await ctx.runMutation(internal.inbox.act, { space: spaceId, words, at }).catch(sentence);
+      const answer = await ctx
+        .runMutation(internal.phone.inbox.act, { space: spaceId, words, at })
+        .catch(sentence);
       if (answer) answers.push(answer);
     }
     const said = answers.join("\n\n");
@@ -220,7 +222,7 @@ async function choose(
   if (agent?.state !== "done" || agent.outcome?.shape !== chosen.shape)
     return await promise(ctx, phone, "That one has changed since I sent it.");
   try {
-    return await ctx.runMutation(internal.inbox.keep, { phone: phone._id, world: chosen.world });
+    return await ctx.runMutation(internal.phone.inbox.keep, { phone: phone._id, world: chosen.world });
   } catch (error) {
     return await promise(ctx, phone, sentenceOf(error));
   }

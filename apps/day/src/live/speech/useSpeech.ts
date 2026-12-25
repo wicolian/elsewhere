@@ -1,7 +1,7 @@
 import { useAction } from "convex/react";
 import { useEffect, useRef, useState } from "react";
 import { api } from "../../../convex/_generated/api";
-import { sentence } from "../day";
+import { sentence } from "../problem";
 import { visitor } from "../visitor";
 import { listen, type Listening } from "./listen";
 

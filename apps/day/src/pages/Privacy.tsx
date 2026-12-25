@@ -12,9 +12,10 @@ export function Privacy() {
         <h1>What we keep, and for how long.</h1>
         <h2>Your day</h2>
         <p>
-          We keep what you typed: the things in your day, the names in it, and the messages you sent from it.
-          Without an account it is deleted two days after you last open it. With an account it stays until you
-          delete it. You can delete a day yourself at any moment, from the day itself.
+          We keep what you typed: the things in your day, the names in it, and the messages written from it,
+          also those in plans you did not keep. Without an account it is deleted two days after you last open
+          it. With an account it stays until you delete it. You can delete a day yourself at any moment, from
+          the day itself.
         </p>
         <h2>Who can see it</h2>
         <p>
@@ -54,8 +55,14 @@ export function Privacy() {
         </p>
         <h2>This browser</h2>
         <p>
-          We store one random token here, so your days open for you and for nobody else, and the name you last
-          signed a message with. There are no adverts and nothing follows you to other sites.
+          We store one random token here, so that your own days open for you and for nobody else, and the name
+          you last signed a message with. A sample day is made up, and opens for anybody who has its address.
+          There are no adverts and nothing follows you to other sites.
+        </p>
+        <h2>Your address on the internet</h2>
+        <p>
+          We don't write it down. So that one person cannot use up the site for all the others, we count new
+          days, asks and readings in 4,096 drawers, and your address only decides which drawer is yours.
         </p>
         <h2>Deleting</h2>
         <p>

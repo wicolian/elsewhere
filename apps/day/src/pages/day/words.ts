@@ -1,6 +1,6 @@
 import { inside, list, nameOf, type Day, type ToTell } from "day-rules";
 import { once } from "../../../convex/same";
-import { apart, count } from "../../../convex/telling";
+import { apart, count } from "../../../convex/phone/wording";
 import type { Letter, Plan } from "../../live/types";
 
 export { count };

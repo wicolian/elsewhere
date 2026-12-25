@@ -4,20 +4,20 @@
 // elsewhere-ignore-file: a phone is no part of a day, so no plan has to remember it
 import { inside, problems } from "day-rules";
 import { ConvexError, v } from "convex/values";
-import { asPhone } from "./access";
-import { internal } from "./_generated/api";
-import type { Doc, Id } from "./_generated/dataModel";
-import { internalMutation } from "./_generated/server";
-import type { MutationCtx, QueryCtx } from "./_generated/server";
-import { startAsk } from "./ask";
-import { agentsOf, openAsk, temperOf } from "./desk";
-import { mailed } from "./mail";
+import { asPhone } from "../access";
+import { internal } from "../_generated/api";
+import type { Doc, Id } from "../_generated/dataModel";
+import { internalMutation } from "../_generated/server";
+import type { MutationCtx, QueryCtx } from "../_generated/server";
+import { startAsk } from "../ask";
+import { agentsOf, openAsk, temperOf } from "../desk";
+import { mailed } from "../google/mail";
 import { phoneOf, stillTalking } from "./phones";
 import { page, photon, say } from "./photon";
-import { load, rowsOf } from "./rows";
-import { once } from "./same";
-import { broken, nothingWorks, offer as offerText } from "./telling";
-import type { Offered } from "./telling";
+import { load, rowsOf } from "../rows";
+import { once } from "../same";
+import { broken, nothingWorks, offer as offerText } from "./wording";
+import type { Offered } from "./wording";
 
 type Linked = Doc<"phones"> & { space: string };
 const args = { phone: v.id("phones") };
@@ -45,7 +45,7 @@ export async function promise(ctx: MutationCtx, phone: Doc<"phones">, lead: stri
   const open = await openAsk(ctx, phone.day);
   const ask = open?._id ?? (await startAsk(ctx, phone.day, asPhone(phone)));
   await ctx.db.patch("phones", phone._id, { waits: ask, lead, offer: null });
-  if (open) await ctx.scheduler.runAfter(NOTICE_MS, internal.news.offer, { phone: phone._id });
+  if (open) await ctx.scheduler.runAfter(NOTICE_MS, internal.phone.news.offer, { phone: phone._id });
   const thinking = (await agentsOf(ctx, ask)).some(({ mode, state }) => mode === "ai" && state === "working");
   if (thinking) await say(ctx, phone.space!, "I am on it. Eight days take about a minute.");
   else await photon.setSpaceTyping(ctx, { spaceId: phone.space! });
@@ -178,7 +178,11 @@ export const forward = internalMutation({
       .unique();
     const isReady = reply && !(await stillTalking(ctx, phone.space));
     if (letter && !isReady && looks < LOOKS) {
-      await ctx.scheduler.runAfter(LOOK_MS, internal.news.forward, { phone: id, letters, looks: looks + 1 });
+      await ctx.scheduler.runAfter(LOOK_MS, internal.phone.news.forward, {
+        phone: id,
+        letters,
+        looks: looks + 1,
+      });
       return null;
     }
     if (letter && reply)
@@ -187,7 +191,11 @@ export const forward = internalMutation({
         phone.space,
         letter.asks ? `${letter.text}\n\n${page(`/r/${reply.token}`)}` : letter.text,
       );
-    await ctx.scheduler.runAfter(LOOK_MS, internal.news.forward, { phone: id, letters: rest, looks: 0 });
+    await ctx.scheduler.runAfter(LOOK_MS, internal.phone.news.forward, {
+      phone: id,
+      letters: rest,
+      looks: 0,
+    });
     return null;
   },
 });
@@ -208,6 +216,6 @@ export async function passOn(
   const names = (some: typeof held) =>
     some.map(({ to }) => inside(people.find(({ key }) => key === to)?.name ?? to));
   const next = { phone: phone._id, letters: letters.map(({ _id }) => _id), looks: 0 };
-  await ctx.scheduler.runAfter(LOOK_MS, internal.news.forward, next);
+  await ctx.scheduler.runAfter(LOOK_MS, internal.phone.news.forward, next);
   return { mail: names(held.filter((letter) => !letters.includes(letter))), pass: names(letters) };
 }

@@ -1,11 +1,11 @@
 // @vitest-environment edge-runtime
 // Somebody's own calendar and mail, with a stand-in for Google that refuses what the real one refuses.
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { api } from "./_generated/api";
-import type { Id } from "./_generated/dataModel";
-import { FakeComposio, fill } from "../scripts/fake-composio";
-import { app, HOUR, ME, MORNING, refusal } from "./test.setup";
-import type { App } from "./test.setup";
+import { api } from "../_generated/api";
+import type { Id } from "../_generated/dataModel";
+import { FakeComposio, fill } from "../../scripts/fake-composio";
+import { app, HOUR, ME, MORNING, refusal } from "../test.setup";
+import type { App } from "../test.setup";
 
 const ANN = { tokenIdentifier: "workos|ann", subject: "ann", email: "ann.private@example.com" },
   BEN = { tokenIdentifier: "workos|ben", subject: "ben" };
@@ -54,12 +54,13 @@ const span = (from: number, until: number) => ({
 });
 /** Go to Google, say yes there, and come back with what is in the address then. */
 async function visitGoogle(what: "calendar" | "mail", who = ann, says: "ACTIVE" | "FAILED" = "ACTIVE") {
-  const { url } = await who.action(api.calendar.connect, { what, back: `${HERE}/new` });
+  const { url } = await who.action(api.google.calendar.connect, { what, back: `${HERE}/new` });
   return new URL(google.consent(url.split("/").at(-1)!, says)).searchParams.get("arrived")!;
 }
 const connect = async (what: "calendar" | "mail", who = ann) =>
-  void (await who.action(api.calendar.arrived, { proof: await visitGoogle(what, who) }));
-const bring = (midnight = MIDNIGHT, zone = "UTC") => ann.action(api.calendar.bring, { midnight, zone });
+  void (await who.action(api.google.calendar.arrived, { proof: await visitGoogle(what, who) }));
+const bring = (midnight = MIDNIGHT, zone = "UTC") =>
+  ann.action(api.google.calendar.bring, { midnight, zone });
 /** Ann's calendar with one of everything, brought in. */
 async function annsDay() {
   await connect("calendar");
@@ -68,8 +69,8 @@ async function annsDay() {
   google.add({ id: "kim", ...span(19, 19.5), summary: "Call Kim" });
   return (await bring()).day;
 }
-const due = async (day: Id<"days">) => (await ann.query(api.calendar.due, { day }))!;
-const write = (day: Id<"days">) => ann.action(api.calendar.write, { day });
+const due = async (day: Id<"days">) => (await ann.query(api.google.calendar.due, { day }))!;
+const write = (day: Id<"days">) => ann.action(api.google.calendar.write, { day });
 const thingsOf = async (day: Id<"days">) => (await ann.query(api.days.view, { day })).day.things;
 const says = (all: { says: string }[]) => all.map((one) => one.says);
 const event = (id: string) => google.events.get(id)!;
@@ -77,16 +78,16 @@ const event = (id: string) => google.events.get(id)!;
 describe("connecting", () => {
   test("nothing is connected before the person who began it is back, and a link that was passed on connects nothing", async () => {
     const proof = await visitGoogle("calendar");
-    expect(await ann.query(api.calendar.state, {})).toEqual({ calendar: "waiting", mail: "none" });
+    expect(await ann.query(api.google.calendar.state, {})).toEqual({ calendar: "waiting", mail: "none" });
     expect(await refusal(bring())).toBe("Your calendar is not connected. Connect it first.");
     const ben = a.t.withIdentity(BEN);
-    expect(await refusal(ben.action(api.calendar.arrived, { proof }))).toBe(
+    expect(await refusal(ben.action(api.google.calendar.arrived, { proof }))).toBe(
       "This was not started here. Connect it once more.",
     );
-    expect(await ann.query(api.calendar.state, {})).toEqual({ calendar: "waiting", mail: "none" });
-    expect(await ann.action(api.calendar.arrived, { proof })).toBe("calendar");
-    expect(await ann.query(api.calendar.state, {})).toEqual({ calendar: "connected", mail: "none" });
-    expect(await ben.query(api.calendar.state, {})).toEqual({ calendar: "none", mail: "none" });
+    expect(await ann.query(api.google.calendar.state, {})).toEqual({ calendar: "waiting", mail: "none" });
+    expect(await ann.action(api.google.calendar.arrived, { proof })).toBe("calendar");
+    expect(await ann.query(api.google.calendar.state, {})).toEqual({ calendar: "connected", mail: "none" });
+    expect(await ben.query(api.google.calendar.state, {})).toEqual({ calendar: "none", mail: "none" });
   });
 
   test("Google only sends people back to this site, and Composio never hears who they are", async () => {
@@ -97,7 +98,7 @@ describe("connecting", () => {
       "javascript:alert(1)",
       "/new",
     ])
-      expect(await refusal(ann.action(api.calendar.connect, { what: "calendar", back }))).toMatch(
+      expect(await refusal(ann.action(api.google.calendar.connect, { what: "calendar", back }))).toMatch(
         /come back to/,
       );
     expect(asked).toEqual([]);
@@ -110,7 +111,7 @@ describe("connecting", () => {
   test("a no at Google, an attempt nobody finishes and a disconnect all leave nothing behind at Composio", async () => {
     expect(
       await refusal(
-        ann.action(api.calendar.arrived, { proof: await visitGoogle("calendar", ann, "FAILED") }),
+        ann.action(api.google.calendar.arrived, { proof: await visitGoogle("calendar", ann, "FAILED") }),
       ),
     ).toMatch(/^Google did not let us in/);
     await a.pass(500);
@@ -121,13 +122,13 @@ describe("connecting", () => {
 
     await connect("calendar");
     await connect("mail");
-    await ann.mutation(api.calendar.disconnect, { what: "calendar" });
+    await ann.mutation(api.google.calendar.disconnect, { what: "calendar" });
     await a.pass(500);
     // Google would take back both permissions at once, so the mail has to survive this.
     expect([...google.connections.values()].map(({ auth, status }) => [auth, status])).toEqual([
       ["ac_mail", "ACTIVE"],
     ]);
-    expect(await ann.query(api.calendar.state, {})).toEqual({ calendar: "none", mail: "connected" });
+    expect(await ann.query(api.google.calendar.state, {})).toEqual({ calendar: "none", mail: "connected" });
   });
 
   test("closing the account deletes both connections at Composio, also when it does not answer at first", async () => {
@@ -137,7 +138,7 @@ describe("connecting", () => {
     google.answer = () => null;
     await ann.mutation(api.account.remove, {});
     await a.pass(1_000);
-    expect(await ann.query(api.calendar.state, {})).toEqual({ calendar: "none", mail: "none" });
+    expect(await ann.query(api.google.calendar.state, {})).toEqual({ calendar: "none", mail: "none" });
     google.answer = answer;
     await a.pass(3 * 60_000, 30_000);
     expect(google.connections.size).toBe(0);
@@ -310,7 +311,7 @@ describe("what you decided goes back out", () => {
     expect(await write(day)).toEqual({ written: 0, left: [] });
 
     const old = new Map([...google.events].map(([id, { etag: _, ...rest }]) => [id, rest]));
-    expect(await ann.action(api.calendar.putBack, { day })).toEqual({ written: 2, left: [] });
+    expect(await ann.action(api.google.calendar.putBack, { day })).toEqual({ written: 2, left: [] });
     expect(event("pitch")).toMatchObject({ ...span(11.5, 12.5), summary: "Big pitch" });
     expect(event("standup_20260101")).toMatchObject({ summary: "Standup", transparency: "opaque" });
     for (const id of ["lunch", "review", "dentist"]) expect(event(id)).toMatchObject(old.get(id)!);
@@ -412,8 +413,8 @@ describe("what you decided goes back out", () => {
     expect(event("pitch").start.dateTime).toBe(time(16));
 
     google.silentAfter = 1;
-    await ann.action(api.calendar.putBack, { day });
-    await ann.action(api.calendar.putBack, { day });
+    await ann.action(api.google.calendar.putBack, { day });
+    await ann.action(api.google.calendar.putBack, { day });
     expect(event("pitch")).toMatchObject({ ...span(11.5, 12.5), summary: "Big pitch" });
     expect((await due(day)).written).toBe(0);
   });
@@ -430,7 +431,7 @@ describe("what you decided goes back out", () => {
       written: 0,
       left: ["Google does not let us into your calendar any more. Connect it again."],
     });
-    expect(await ann.query(api.calendar.state, {})).toEqual({ calendar: "none", mail: "none" });
+    expect(await ann.query(api.google.calendar.state, {})).toEqual({ calendar: "none", mail: "none" });
     expect(await due(day)).toMatchObject({ connected: false, writing: false });
     expect(await refusal(write(day))).toBe("Your calendar is not connected. Connect it first.");
   });
@@ -441,11 +442,11 @@ describe("what you decided goes back out", () => {
     await connect("calendar", ben);
     const share = (await ann.mutation(api.days.share, { day }))!;
     for (const who of [ben, a.t]) {
-      expect(await who.query(api.calendar.due, { day })).toBeNull();
+      expect(await who.query(api.google.calendar.due, { day })).toBeNull();
       const tries = [
-        who.action(api.calendar.write, { day }),
-        who.action(api.calendar.putBack, { day }),
-        who.action(api.calendar.bring, { day, zone: "UTC" }),
+        who.action(api.google.calendar.write, { day }),
+        who.action(api.google.calendar.putBack, { day }),
+        who.action(api.google.calendar.bring, { day, zone: "UTC" }),
       ];
       for (const one of tries) expect(await refusal(one)).toMatch(/^There is no day here|^Sign in first/);
     }
@@ -454,7 +455,7 @@ describe("what you decided goes back out", () => {
     );
     const sample = await a.t.mutation(api.days.start, { visitor: ME, sample: "parent" });
     expect(await due(sample)).toBeNull();
-    expect(await refusal(ann.action(api.calendar.bring, { day: sample, zone: "UTC" }))).toBe(
+    expect(await refusal(ann.action(api.google.calendar.bring, { day: sample, zone: "UTC" }))).toBe(
       "Only the person whose day this is can change it.",
     );
   });
@@ -533,7 +534,7 @@ describe("messages from your own mail", () => {
 
   test("when Gmail refuses, the message is there to pass on by hand", async () => {
     await connect("mail");
-    const day = await ann.query(api.calendar.state, {}).then(() => keepAfterRevoking());
+    const day = await ann.query(api.google.calendar.state, {}).then(() => keepAfterRevoking());
     await a.pass(1_000);
     expect(await letter(day)).toMatchObject({
       mail: "failed",
@@ -541,7 +542,7 @@ describe("messages from your own mail", () => {
       token: expect.any(String),
       reach: { email: "sam@example.com" },
     });
-    expect(await ann.query(api.calendar.state, {})).toEqual({ calendar: "none", mail: "none" });
+    expect(await ann.query(api.google.calendar.state, {})).toEqual({ calendar: "none", mail: "none" });
     async function keepAfterRevoking() {
       for (const one of google.connections.values()) one.status = "EXPIRED";
       return await keep();

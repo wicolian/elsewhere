@@ -5,6 +5,7 @@ import type { Day, Measure } from "day-rules";
 import { v } from "convex/values";
 import type { Infer, PropertyValidators } from "convex/values";
 import { CREW, enter, key, refuse } from "./access";
+import type { Key } from "./access";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import { tellPlans } from "./desk";
@@ -85,13 +86,17 @@ export const byCrew = internalMutation({
   },
 });
 
+/** What every lever is told. What it needs besides is checked by its own validators, and then by the rules. */
+type Told = Key & { day: string } & Record<string, unknown>;
+
 const lever = <Args extends PropertyValidators>(name: string, args: Args) =>
   mutation({
     args: { day: v.id("days"), ...key, ...args },
     returns: v.string(),
-    handler: async (ctx, { day: id, visitor, share, ...given }) => {
-      const { day } = await enter(ctx, id as never, { visitor, share } as never, "change");
-      await ctx.runMutation(internal.crew.slowDown, { day: day._id, world: ctx.world?.id ?? null });
+    handler: async (ctx, told) => {
+      const { day: id, visitor, share, ...given } = told as Told;
+      const { day } = await enter(ctx, id, { visitor, share }, "change");
+      await ctx.runMutation(internal.crew.slowDown, { day: day._id });
       const before = await load(ctx, day);
       const { day: after, says } = explained(() => pullOn(before, name, given));
       const outcome = await apply(ctx, day, before, after);

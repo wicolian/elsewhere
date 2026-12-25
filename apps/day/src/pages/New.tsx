@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useHistoryState } from "wouter/use-browser-location";
 import { api } from "../../convex/_generated/api";
-import { sentence } from "../live/day";
+import { sentence } from "../live/problem";
 import { useSpeech } from "../live/speech/useSpeech";
 import { useService } from "../live/calendar";
 import { blank, understand } from "../live/understand";
@@ -48,9 +48,9 @@ export function New() {
   const calm = useCalm(useMemo(() => ({ day, notes }), [day, notes]));
 
   const start = useMutation(api.days.start);
-  const tell = useMutation(api.read.day);
+  const tell = useMutation(api.words.read.day);
   const forget = useMutation(api.days.forget);
-  const helped = useQuery(api.read.helped);
+  const helped = useQuery(api.words.read.helped);
   const build = async () => {
     if (building || !text.trim()) return;
     if (!day.things.length && helped === false) {

@@ -2,11 +2,11 @@
 // the number is deleted at once, and that the line goes back as soon as the last message is out.
 // elsewhere-ignore-file: a phone is no part of a day, so no plan has to remember it
 import { v } from "convex/values";
-import { components, internal } from "./_generated/api";
-import type { Doc, Id } from "./_generated/dataModel";
-import { internalAction, internalMutation, internalQuery } from "./_generated/server";
-import type { MutationCtx, QueryCtx } from "./_generated/server";
-import { SILENCE_MS } from "./limits";
+import { components, internal } from "../_generated/api";
+import type { Doc, Id } from "../_generated/dataModel";
+import { internalAction, internalMutation, internalQuery } from "../_generated/server";
+import type { MutationCtx, QueryCtx } from "../_generated/server";
+import { SILENCE_MS } from "../limits";
 import { handBack, photon, say } from "./photon";
 
 type Reader = Pick<QueryCtx, "db">;
@@ -32,7 +32,7 @@ export async function phoneIn(ctx: Reader, space: string) {
 export async function wake(ctx: MutationCtx, day: Id<"days">, what: "reading" | Id<"asks">) {
   const phone = await phoneOf(ctx, day);
   if (phone?.waits !== what) return;
-  const news = what === "reading" ? internal.news.read : internal.news.offer;
+  const news = what === "reading" ? internal.phone.news.read : internal.phone.news.offer;
   await ctx.scheduler.runAfter(0, news, { phone: phone._id });
 }
 
@@ -41,7 +41,7 @@ export async function end(ctx: MutationCtx, phone: Doc<"phones">, goodbye: strin
   const nothing = { number: null, code: null, waits: null, lead: null, offer: null };
   await ctx.db.patch("phones", phone._id, { ...nothing, state: "ending", at: Date.now() });
   if (goodbye && phone.state === "linked") await say(ctx, phone.space!, goodbye);
-  await ctx.scheduler.runAfter(0, internal.phones.letGo, { phone: phone._id });
+  await ctx.scheduler.runAfter(0, internal.phone.phones.letGo, { phone: phone._id });
 }
 
 export async function endPhones(ctx: MutationCtx, day: Id<"days">, goodbye: string) {
@@ -87,15 +87,15 @@ export const letGo = internalAction({
   args: { ...args, looks: v.optional(v.number()) },
   returns: v.null(),
   handler: async (ctx, { phone, looks = 0 }): Promise<null> => {
-    const rest = await ctx.runQuery(internal.phones.left, { phone });
+    const rest = await ctx.runQuery(internal.phone.phones.left, { phone });
     if (!rest) return null;
     if (rest.busy && looks < LOOKS) {
-      await ctx.scheduler.runAfter(LOOK_AGAIN_MS, internal.phones.letGo, { phone, looks: looks + 1 });
+      await ctx.scheduler.runAfter(LOOK_AGAIN_MS, internal.phone.phones.letGo, { phone, looks: looks + 1 });
       return null;
     }
     // When this fails the row stays, and `tidy` tries again.
     if (rest.assignment) await handBack(rest.channel, rest.assignment);
-    await ctx.runMutation(internal.phones.gone, { phone });
+    await ctx.runMutation(internal.phone.phones.gone, { phone });
     return null;
   },
 });
@@ -107,7 +107,7 @@ export const gone = internalMutation({
     const phone = await ctx.db.get("phones", id);
     if (phone?.state !== "ending") return null;
     if (phone.space && !(await forget(ctx, phone.space)))
-      await ctx.scheduler.runAfter(0, internal.phones.gone, { phone: id });
+      await ctx.scheduler.runAfter(0, internal.phone.phones.gone, { phone: id });
     else await ctx.db.delete("phones", id);
     return null;
   },
@@ -152,7 +152,7 @@ export const tidy = internalMutation({
     for (const phone of await since("linked", SILENCE_MS)) await end(ctx, phone, QUIET);
     // Photon did not take these back the first time.
     for (const { _id } of await since("ending", 10 * 60_000))
-      await ctx.scheduler.runAfter(0, internal.phones.letGo, { phone: _id });
+      await ctx.scheduler.runAfter(0, internal.phone.phones.letGo, { phone: _id });
     // Somebody texted who was never linked.
     const old = await ctx.db
       .query("texts")

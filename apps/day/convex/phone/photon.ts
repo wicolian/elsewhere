@@ -3,13 +3,13 @@
 import { PhotonComponent } from "@photon-ai/convex";
 import { ConvexError } from "convex/values";
 import type { Infer } from "convex/values";
-import { components, internal } from "./_generated/api";
-import { env } from "./_generated/server";
-import type { MutationCtx } from "./_generated/server";
-import { BURST_MS } from "./limits";
-import type { channel } from "./schema";
-import { origins } from "./services";
-import { APP } from "./telling";
+import { components, internal } from "../_generated/api";
+import { env } from "../_generated/server";
+import type { MutationCtx } from "../_generated/server";
+import { BURST_MS } from "../limits";
+import type { channel } from "../schema";
+import { origins } from "../google/services";
+import { APP } from "./wording";
 
 export type Channel = Infer<typeof channel>;
 const CHANNELS = ["whatsapp", "imessage"] as const;
@@ -29,7 +29,7 @@ const { inbound, outbox, pipeline } = components.photon;
 /** The component keeps every message as it came, number and all. So ours comes first, and hands on nothing but the id. */
 const guarded = {
   inbound: {
-    enqueue: internal.inbox.arrive,
+    enqueue: internal.phone.inbox.arrive,
     forget: inbound.forget,
     getSpace: inbound.getSpace,
     listMessages: inbound.listMessages,
@@ -38,7 +38,7 @@ const guarded = {
   pipeline,
 };
 export const photon = new PhotonComponent(guarded, {
-  onTurn: internal.inbox.turn,
+  onTurn: internal.phone.inbox.turn,
   mode: "collapse",
   debounceMs: BURST_MS,
 });
@@ -93,7 +93,7 @@ function call(
   path: string,
   how: { method?: string; headers?: object; body?: string } = {},
 ) {
-  const base = env.PHOTON_BASE_URL ?? "https://api.photon.codes";
+  const base = env.PHOTON_BASE_URL ?? "https://api.phone.photon.codes";
   return fetch(`${base}/v1/projects/${env.PHOTON_PROJECT_ID}/platforms/${channel}/assignments${path}`, {
     ...how,
     headers: {

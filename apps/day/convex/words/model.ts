@@ -8,18 +8,18 @@ import { v } from "convex/values";
 import type { FunctionReturnType } from "convex/server";
 import { FIRM, PLACE_KINDS } from "day-rules";
 import { z } from "zod";
-import { internal } from "./_generated/api";
-import { internalAction } from "./_generated/server";
-import { PRICE_PER_TOKEN, READ_MS, SPEND_PER_READING, TOKENS_PER_READING } from "./limits";
-import type { Found } from "./reading";
-import { report, watched } from "./report";
-import { privately, theModel } from "./think";
+import { internal } from "../_generated/api";
+import { internalAction } from "../_generated/server";
+import { PRICE_PER_TOKEN, READ_MS, SPEND_PER_READING, TOKENS_PER_READING } from "../limits";
+import type { Found } from "./check";
+import { report, watched } from "../report";
+import { privately, theModel } from "../think";
 
 export const words = internalAction({
   args: { reading: v.id("readings") },
   handler: (ctx, { reading }) =>
     watched("hear.words", async () => {
-      const job = await ctx.runQuery(internal.read.brief, { reading });
+      const job = await ctx.runQuery(internal.words.read.brief, { reading });
       if (!job) return;
       let more: Found | null = null,
         spent = SPEND_PER_READING;
@@ -62,7 +62,7 @@ export const words = internalAction({
         console.warn(`The rules read this one: ${error instanceof Error ? error.name : "unknown error"}`);
         problem = error;
       }
-      await ctx.runMutation(internal.read.done, { reading, more });
+      await ctx.runMutation(internal.words.read.done, { reading, more });
       await ctx.runMutation(internal.crew.giveBack, { unused: SPEND_PER_READING - spent });
       if (problem && model) await report("hear.words", problem);
     }),
@@ -146,7 +146,7 @@ const asFound = ({ people, things, trouble, unsure }: z.infer<typeof heard>): Fo
   };
 };
 
-type Job = NonNullable<FunctionReturnType<typeof internal.read.brief>>;
+type Job = NonNullable<FunctionReturnType<typeof internal.words.read.brief>>;
 const told = ({ text, day, found: sure, guessed }: Job) => `The day so far:
 ${day}
 

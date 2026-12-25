@@ -123,7 +123,7 @@ async function take(
     note,
     ...(isPart ? { cant: refused.map(({ key }) => key) } : {}),
   });
-  await ctx.scheduler.runAfter(0, internal.news.answered, { letter: letter._id });
+  await ctx.scheduler.runAfter(0, internal.phone.news.answered, { letter: letter._id });
   const { name, role } = people.find(({ key }) => key === letter.to) ?? { name: "They", role: "adult" };
   for (const thing of refused) {
     const why = `${name} said no.`;

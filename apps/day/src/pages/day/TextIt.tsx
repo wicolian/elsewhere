@@ -1,6 +1,6 @@
 import { useState } from "react";
-import type { Channel } from "../../../convex/photon";
-import { APP } from "../../../convex/telling";
+import type { Channel } from "../../../convex/phone/photon";
+import { APP } from "../../../convex/phone/wording";
 import { WRITES } from "../../live/apps";
 import type { OwnPhone } from "../../live/types";
 import { Code } from "../../ui/Code";

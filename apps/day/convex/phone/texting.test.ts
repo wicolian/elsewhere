@@ -1,12 +1,12 @@
 // @vitest-environment edge-runtime
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { api, internal } from "./_generated/api";
-import type { Id } from "./_generated/dataModel";
-import { GONE } from "./access";
-import { GLANCE_MS } from "./limits";
-import { meaningOf } from "./texts";
-import { app, HOUR, ME, MORNING, refusal } from "./test.setup";
-import type { App } from "./test.setup";
+import { api, internal } from "../_generated/api";
+import type { Id } from "../_generated/dataModel";
+import { GONE } from "../access";
+import { GLANCE_MS } from "../limits";
+import { meaningOf } from "./meaning";
+import { app, HOUR, ME, MORNING, refusal } from "../test.setup";
+import type { App } from "../test.setup";
 
 const NUMBER = "+447700900123";
 const SECRET = btoa("only for this test, thirty-two bytes");
@@ -89,14 +89,14 @@ async function text(words: string, { id = crypto.randomUUID() as string, at = Da
 async function family() {
   const day = await a.t.mutation(api.days.start, { visitor: ME, midnight: MORNING - 8 * HOUR });
   const words = "Standup at 9. Lunch with Sam at 1. Pick up Leo from school at 3.";
-  await a.t.mutation(api.read.day, { day, visitor: ME, text: words });
+  await a.t.mutation(api.words.read.day, { day, visitor: ME, text: words });
   await a.pass(1_000);
   return day;
 }
 
 async function link(day: Id<"days">) {
-  await a.t.action(api.texting.pair, { day, visitor: ME, channel: "whatsapp", number: NUMBER });
-  const waiting = await a.t.query(api.texting.link, { day, visitor: ME });
+  await a.t.action(api.phone.pairing.pair, { day, visitor: ME, channel: "whatsapp", number: NUMBER });
+  const waiting = await a.t.query(api.phone.pairing.link, { day, visitor: ME });
   return await text(waiting?.state === "waiting" ? waiting.words : "");
 }
 
@@ -153,7 +153,7 @@ test("unlinking deletes the number at once, and the borrowed line goes back even
   await link(day);
   expect(await everything()).toContain(NUMBER);
   isUp = false;
-  await a.t.mutation(api.texting.unlink, { day, visitor: ME });
+  await a.t.mutation(api.phone.pairing.unlink, { day, visitor: ME });
   expect(await everything()).not.toContain(NUMBER);
   // Longer than we wait for the goodbye to go out.
   await a.pass(7 * 60_000, 3_000);
@@ -161,7 +161,7 @@ test("unlinking deletes the number at once, and the borrowed line goes back even
 
   isUp = true;
   vi.advanceTimersByTime(HOUR);
-  await a.t.mutation(internal.phones.tidy, {});
+  await a.t.mutation(internal.phone.phones.tidy, {});
   await a.pass(10_000);
   expect(lent.size).toBe(0);
   expect(await everything()).toBe("[[],[]]");
@@ -169,7 +169,11 @@ test("unlinking deletes the number at once, and the borrowed line goes back even
 
 test("a day nobody in it can save is never offered as one that works, until somebody else can help", async () => {
   const day = await a.t.mutation(api.days.start, { visitor: ME, midnight: MORNING - 8 * HOUR });
-  await a.t.mutation(api.read.day, { day, visitor: ME, text: "Standup at 9. Pick up Leo from school at 3." });
+  await a.t.mutation(api.words.read.day, {
+    day,
+    visitor: ME,
+    text: "Standup at 9. Pick up Leo from school at 3.",
+  });
   await a.pass(1_000);
   await link(day);
 

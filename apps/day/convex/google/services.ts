@@ -1,15 +1,15 @@
 // What an account has connected through Composio: its calendar, and its mail. Connecting, coming back from Google, letting go.
 // elsewhere-ignore-file: what somebody has connected is no part of a day
 import { v } from "convex/values";
-import { accountOf, newToken, refuse } from "./access";
-import { internal } from "./_generated/api";
-import type { Doc } from "./_generated/dataModel";
-import { env, internalAction, internalMutation, internalQuery } from "./_generated/server";
-import type { ActionCtx, MutationCtx, QueryCtx } from "./_generated/server";
+import { accountOf, newToken, refuse } from "../access";
+import { internal } from "../_generated/api";
+import type { Doc } from "../_generated/dataModel";
+import { env, internalAction, internalMutation, internalQuery } from "../_generated/server";
+import type { ActionCtx, MutationCtx, QueryCtx } from "../_generated/server";
 import { isOn, newLink, remove, stateOf } from "./composio";
 import type { Link, What } from "./composio";
-import { atMost } from "./limits";
-import { report } from "./report";
+import { atMost } from "../limits";
+import { report } from "../report";
 
 const MINUTE = 60_000;
 export const what = v.union(v.literal("calendar"), v.literal("mail"));
@@ -61,12 +61,12 @@ function wayBack(back: string): URL {
 export async function connect(ctx: ActionCtx, which: What, back: string): Promise<string> {
   const url = wayBack(back);
   if (!isOn(which)) refuse(`Connecting your ${which} is not set up here.`);
-  const user: string = await ctx.runMutation(internal.services.begin, { what: which });
+  const user: string = await ctx.runMutation(internal.google.services.begin, { what: which });
   const proof = newToken();
   url.searchParams.set("arrived", proof);
   const made = await newLink(which, user, url.href);
   if (!made) return refuse("Google can't be reached right now. Try again in a minute.");
-  await ctx.runMutation(internal.services.started, { what: which, id: made.id, proof });
+  await ctx.runMutation(internal.google.services.started, { what: which, id: made.id, proof });
   return made.url;
 }
 
@@ -91,15 +91,19 @@ export const started = internalMutation({
     const service = await serviceOf(ctx, await signedIn(ctx));
     // The account was closed in the meantime, or another window was faster.
     if (!service || service[which]?.state === "connected")
-      return void (await ctx.scheduler.runAfter(0, internal.services.cut, { id, revoke: false, tries: 0 }));
+      return void (await ctx.scheduler.runAfter(0, internal.google.services.cut, {
+        id,
+        revoke: false,
+        tries: 0,
+      }));
     if (service[which])
-      await ctx.scheduler.runAfter(0, internal.services.cut, {
+      await ctx.scheduler.runAfter(0, internal.google.services.cut, {
         id: service[which].id,
         revoke: false,
         tries: 0,
       });
     await ctx.db.patch("services", service._id, { [which]: { id, state: "waiting", proof } });
-    await ctx.scheduler.runAfter(PATIENCE_MS, internal.services.tooLate, {
+    await ctx.scheduler.runAfter(PATIENCE_MS, internal.google.services.tooLate, {
       service: service._id,
       what: which,
       id,
@@ -137,13 +141,13 @@ export const attempt = internalQuery({
  * given. So a link that is passed on connects nothing: whoever follows it is not signed in as the one who made it.
  */
 export async function arrived(ctx: ActionCtx, proof: string): Promise<What> {
-  const found = await ctx.runQuery(internal.services.attempt, { proof });
+  const found = await ctx.runQuery(internal.google.services.attempt, { proof });
   if (!found) return refuse("This was not started here. Connect it once more.");
   if (found.isOpen) return found.what;
   for (let look = 0; look < LOOKS; look++) {
     const state = await stateOf(found.link);
     if (state === "open" || state === "shut") {
-      const isKept: boolean = await ctx.runMutation(internal.services.settled, {
+      const isKept: boolean = await ctx.runMutation(internal.google.services.settled, {
         proof,
         isOpen: state === "open",
       });
@@ -177,13 +181,18 @@ export async function letGo(ctx: MutationCtx, service: Doc<"services">, which: W
   if (!one) return;
   await ctx.db.patch("services", service._id, { [which]: null });
   // Google takes a permission back for the whole app at once, so the other one would stop as well.
-  await ctx.scheduler.runAfter(0, internal.services.cut, { id: one.id, revoke: other === null, tries: 0 });
+  await ctx.scheduler.runAfter(0, internal.google.services.cut, {
+    id: one.id,
+    revoke: other === null,
+    tries: 0,
+  });
 }
 
 /** Delete all of these at Composio. The last one takes the permission at Google with it. */
 export async function cutOff(ctx: Pick<MutationCtx, "scheduler">, ...all: ({ id: string } | null)[]) {
   for (const one of all)
-    if (one) await ctx.scheduler.runAfter(0, internal.services.cut, { id: one.id, revoke: true, tries: 0 });
+    if (one)
+      await ctx.scheduler.runAfter(0, internal.google.services.cut, { id: one.id, revoke: true, tries: 0 });
 }
 
 export const cut = internalAction({
@@ -191,7 +200,7 @@ export const cut = internalAction({
   handler: async (ctx, { id, revoke, tries }) => {
     if (await remove(id, revoke)) return;
     if (tries < CUTS)
-      await ctx.scheduler.runAfter(MINUTE * 2 ** tries, internal.services.cut, {
+      await ctx.scheduler.runAfter(MINUTE * 2 ** tries, internal.google.services.cut, {
         id,
         revoke,
         tries: tries + 1,

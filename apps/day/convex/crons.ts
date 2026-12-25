@@ -3,5 +3,5 @@ import { internal } from "./_generated/api";
 
 const crons = cronJobs();
 crons.interval("delete days nobody comes back to", { hours: 1 }, internal.sweep.run, {});
-crons.interval("hand back the lines nobody uses", { hours: 1 }, internal.phones.tidy, {});
+crons.interval("hand back the lines nobody uses", { hours: 1 }, internal.phone.phones.tidy, {});
 export default crons;

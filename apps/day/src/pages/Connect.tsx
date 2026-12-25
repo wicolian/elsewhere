@@ -5,7 +5,7 @@ import { Redirect, useLocation, useParams, useSearch } from "wouter";
 import { api } from "../../convex/_generated/api";
 import { useAccount, within } from "../live/account";
 import { connecting, useService, type Service } from "../live/calendar";
-import { sentence } from "../live/day";
+import { sentence } from "../live/problem";
 import { useTitle } from "../site/title";
 import { viewOf } from "../town/view";
 import { Footer } from "../ui/Footer";
@@ -55,8 +55,8 @@ export function Connect() {
   const [, go] = useLocation();
   const [leaving, setLeaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const connect = useAction(api.calendar.connect);
-  const arrived = useAction(api.calendar.arrived);
+  const connect = useAction(api.google.calendar.connect);
+  const arrived = useAction(api.google.calendar.arrived);
   const { title, promises, button, why } = PITCH[service];
   useTitle(button);
 

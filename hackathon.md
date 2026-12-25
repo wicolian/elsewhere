@@ -19,8 +19,8 @@
 
 - **Convex:** the whole backend, the site itself, and our own component that opens, compares and merges live copies of a database (`packages/elsewhere/src`, `apps/day/convex/crew.ts`, `apps/day/convex/ask.ts`, `apps/day/convex/convex.config.ts`)
 - **WorkOS:** AuthKit sign-in in the browser, its tokens checked by Convex (`apps/day/convex/auth.config.ts`, `apps/day/src/live/account.tsx`)
-- **Photon:** break your day from WhatsApp or iMessage, get the first three days that work, and keep one with a number (`apps/day/convex/photon.ts`, `apps/day/convex/inbox.ts`, `apps/day/convex/http.ts`)
-- **Composio:** reads one day of your Google Calendar, writes the new day back when you press the button, and sends your messages from your own Gmail (`apps/day/convex/composio.ts`, `apps/day/convex/calendar.ts`, `apps/day/convex/mail.ts`)
+- **Photon:** break your day from WhatsApp or iMessage, get the first three days that work, and keep one with a number (`apps/day/convex/phone/photon.ts`, `apps/day/convex/phone/inbox.ts`, `apps/day/convex/http.ts`)
+- **Composio:** reads one day of your Google Calendar, writes the new day back when you press the button, and sends your messages from your own Gmail (`apps/day/convex/google/composio.ts`, `apps/day/convex/google/calendar.ts`, `apps/day/convex/google/mail.ts`)
 - **Mastra:** each of the eight is a Mastra agent with ten tools, and every tool works inside that agent's copy (`apps/day/convex/think.ts`)
 - **AssemblyAI:** say your day out loud, streamed from the browser with a token that lasts a minute (`apps/day/convex/voice.ts`)
 - **Sentry:** errors in the browser and in the functions, without anybody's words in them (`apps/day/convex/report.ts`, `apps/day/src/site/watch.ts`)
@@ -52,4 +52,4 @@ pages of docs with samples that compile. The site is live, served by Convex next
 comes in, the new day goes back when you say so, and your own Gmail can send the messages, all through Composio and
 rehearsed against a stand-in. The engine got a second look: a write by one visitor no longer makes the copies of another
 run again, 0 times instead of about 135 in the same test. Convex features: static hosting, internal
-functions (`apps/day/convex/calendar.ts`, `apps/day/convex/mail.ts`, `apps/day/src/docs`, `packages/elsewhere/src/component`).
+functions (`apps/day/convex/google/calendar.ts`, `apps/day/convex/google/mail.ts`, `apps/day/src/docs`, `packages/elsewhere/src/component`).

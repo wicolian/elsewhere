@@ -2,15 +2,15 @@
 // says which phone is theirs, gets a number to text and three words, and it is their own first text that makes the link.
 // elsewhere-ignore-file: a phone is no part of a day, so no plan has to remember it
 import { v } from "convex/values";
-import { enter, key, newToken, refuse } from "./access";
-import { internal } from "./_generated/api";
-import { action, internalMutation, mutation, query } from "./_generated/server";
-import { atMostForAll, CODE_LIFE_MS } from "./limits";
+import { enter, key, newToken, refuse } from "../access";
+import { internal } from "../_generated/api";
+import { action, internalMutation, mutation, query } from "../_generated/server";
+import { atMostForAll, CODE_LIFE_MS } from "../limits";
 import { end, endPhones, phonesOf } from "./phones";
 import { borrow, channels, handBack } from "./photon";
 import type { Line } from "./photon";
-import { channel } from "./schema";
-import { firstWords, newCode, numberIn } from "./texts";
+import { channel } from "../schema";
+import { firstWords, newCode, numberIn } from "./meaning";
 
 /** The apps a day can be texted from. The page says nothing about texting when there are none. */
 export const on = query({ args: {}, returns: v.array(channel), handler: () => channels() });
@@ -47,13 +47,13 @@ export const pair = action({
   handler: async (ctx, args): Promise<null> => {
     const number =
       numberIn(args.number) ?? refuse("Write the number with its country code, like +44 7700 900123.");
-    const { phone, line } = await ctx.runMutation(internal.texting.begin, { ...args, number });
+    const { phone, line } = await ctx.runMutation(internal.phone.pairing.begin, { ...args, number });
     if (line) return null;
     let lent: Line | null = null;
     try {
       lent = await borrow(args.channel, number, phone);
     } finally {
-      const taken = await ctx.runMutation(internal.texting.given, { phone, lent });
+      const taken = await ctx.runMutation(internal.phone.pairing.given, { phone, lent });
       // The day was deleted while we were asking.
       if (lent && !taken) await handBack(args.channel, lent.assignment);
     }
@@ -98,7 +98,7 @@ export const begin = internalMutation({
       offer: null,
       at: Date.now(),
     });
-    await ctx.scheduler.runAfter(CODE_LIFE_MS, internal.phones.tooLate, { phone });
+    await ctx.scheduler.runAfter(CODE_LIFE_MS, internal.phone.phones.tooLate, { phone });
     return { phone, line: same?.line ?? null };
   },
 });

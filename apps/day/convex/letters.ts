@@ -11,9 +11,9 @@ import { mutation as plain } from "./_generated/server";
 import { internalMutation, mutation } from "./elsewhere";
 import { FELL_THROUGH, ifNo } from "./ifNo";
 import { LETTER_CHARS } from "./sizes";
-import { byOwnMail } from "./mail";
+import { byOwnMail } from "./google/mail";
 import { rowsOf } from "./rows";
-import { linkOf, serviceOf } from "./services";
+import { linkOf, serviceOf } from "./google/services";
 
 export type Ctx = MutationCtx<DataModel>;
 

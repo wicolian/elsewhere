@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Link } from "wouter";
 import { api } from "../../../convex/_generated/api";
 import { connecting, useService, type Service } from "../../live/calendar";
-import { sentence } from "../../live/day";
+import { sentence } from "../../live/problem";
 import { Notice } from "../../ui/Notice";
 
 const SERVICES: [Service, string, string][] = [
@@ -14,7 +14,7 @@ const SERVICES: [Service, string, string][] = [
 /** What this account may use at Google, and the way to take it back. */
 export function Services() {
   const services = { calendar: useService("calendar"), mail: useService("mail") };
-  const disconnect = useMutation(api.calendar.disconnect);
+  const disconnect = useMutation(api.google.calendar.disconnect);
   const [problem, setProblem] = useState<string | null>(null);
   const here = SERVICES.filter(([key]) => services[key].possible);
   if (!here.length) return null;

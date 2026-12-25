@@ -358,7 +358,7 @@ their `mode` says `replay`. Everything else is made by the rule planner.
 
 A day holds 24 things and 24 people at most, so that planning it stays quick.
 
-The browser shows the same day while you type through `hear`, `byRules` and `takeIn` of `convex/reading.ts`. What a model makes of your words goes through the same checks. It adds what the rules left out and settles
+The browser shows the same day while you type through `hear`, `byRules` and `takeIn` of `convex/words/check.ts`. What a model makes of your words goes through the same checks. It adds what the rules left out and settles
 the times they had to guess, and it cannot change what they were sure of. The words are deleted as soon as they are read.
 
 People you keep: a phone number and an email address go to the owner's own page only, never into a plan, to a guest or to a

@@ -2,22 +2,22 @@
 // not sure of something a model reads them too. The words are deleted as soon as that is done.
 // elsewhere-ignore-file: the plans of a day are closed first, and people's words must not live on in one
 import type { Day } from "day-rules";
-import type { MutationCtx } from "./_generated/server";
+import type { MutationCtx } from "../_generated/server";
 import { v } from "convex/values";
-import { enter, key, refuse } from "./access";
-import type { Who } from "./access";
-import { internal } from "./_generated/api";
-import type { Doc, Id } from "./_generated/dataModel";
-import { env, internalMutation, internalQuery, mutation, query } from "./_generated/server";
-import { tellDay } from "./brief";
-import { openAsk, stopAsk } from "./desk";
-import { atMostForAll, limiter, READ_MS, SPEND_PER_READING } from "./limits";
-import { wake } from "./phones";
-import { byRules, hear, takeIn, together } from "./reading";
-import type { Found } from "./reading";
-import { load, save } from "./rows";
-import { found } from "./schema";
-import { TEXT_CHARS } from "./sizes";
+import { enter, key, refuse } from "../access";
+import type { Who } from "../access";
+import { internal } from "../_generated/api";
+import type { Doc, Id } from "../_generated/dataModel";
+import { env, internalMutation, internalQuery, mutation, query } from "../_generated/server";
+import { tellDay } from "../brief";
+import { openAsk, stopAsk } from "../desk";
+import { atMostForAll, limiter, READ_MS, SPEND_PER_READING } from "../limits";
+import { wake } from "../phone/phones";
+import { byRules, hear, takeIn, together } from "./check";
+import type { Found } from "./check";
+import { load, save } from "../rows";
+import { found } from "../schema";
+import { TEXT_CHARS } from "../sizes";
 
 type What = Doc<"readings">["what"];
 
@@ -67,8 +67,8 @@ export async function listen(
     return null;
   }
   // The words stay in their row. An argument of a scheduled function would be kept for days.
-  await ctx.scheduler.runAfter(0, internal.hear.words, { reading });
-  await ctx.scheduler.runAfter(READ_MS, internal.read.done, { reading, more: null });
+  await ctx.scheduler.runAfter(0, internal.words.model.words, { reading });
+  await ctx.scheduler.runAfter(READ_MS, internal.words.read.done, { reading, more: null });
   return null;
 }
 

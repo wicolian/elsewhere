@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, Redirect, useLocation, useSearch } from "wouter";
 import { connecting, useBring, useService, type Brought } from "../live/calendar";
-import { sentence } from "../live/day";
+import { sentence } from "../live/problem";
 import { useTitle } from "../site/title";
 import { Header } from "../ui/Header";
 import { midnightOf } from "../ui/when";

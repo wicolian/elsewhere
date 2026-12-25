@@ -15,7 +15,7 @@ import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { agentsOf, contactsIn, isOpen, saidNoToday, temperOf, toPlan } from "./desk";
 import { internalQuery, worlds } from "./elsewhere";
 import { ASK_LIFE_MS, atMost, LEVERS_PER_STEP, limiter, RULES_MS, SPEND_PER_RUN, STEP_MS } from "./limits";
-import { wake } from "./phones";
+import { wake } from "./phone/phones";
 import { load } from "./rows";
 import { outcome, pulled } from "./schema";
 
@@ -187,9 +187,12 @@ export const agentIn = (ctx: Pick<QueryCtx, "db">, world: string) =>
     .withIndex("by_world", (q) => q.eq("world", world))
     .unique();
 
-/** Your own levers have a limit too, for real and in a plan. A copy cannot count, so it asks here. */
+/**
+ * Your own levers have a limit too, for real and in a plan. A copy cannot count, so it asks here. The engine adds `world` to
+ * what a copy calls. The limit is on the day, whichever copy of it you change.
+ */
 export const slowDown = internalMutation({
-  args: { day: v.id("days"), world: v.union(v.string(), v.null()) },
+  args: { day: v.id("days"), world: v.optional(v.string()) },
   handler: (ctx, { day }) => atMost(ctx, "changePerDay", day, "That is a lot of changes at once."),
 });
 

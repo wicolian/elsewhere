@@ -1,6 +1,6 @@
 import type { Change, Day, ToTell } from "day-rules";
 import type { Id } from "../../convex/_generated/dataModel";
-import type { Channel } from "../../convex/photon";
+import type { Channel } from "../../convex/phone/photon";
 import type { Brought, Due } from "./calendar";
 
 export type Letter = {

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { api } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 // Loaded before the model is switched on, as on a server that has been up for a while.
-import "./hear";
+import "./words/model";
 import { answer } from "../scripts/fake-model";
 import type { Body } from "../scripts/fake-model";
 import { app, HOUR, ME, MODEL_URL, switchOnModel } from "./test.setup";

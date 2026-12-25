@@ -6,7 +6,7 @@ import { internal } from "./_generated/api";
 import { env, mutation } from "./_generated/server";
 import { enter, key, refuse } from "./access";
 import { openAsk, stopAsk } from "./desk";
-import { listen } from "./read";
+import { listen } from "./words/read";
 import { load, save } from "./rows";
 
 /** One of the things that can go wrong with a sample day, ready to use. */

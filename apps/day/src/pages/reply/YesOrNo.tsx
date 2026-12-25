@@ -1,7 +1,7 @@
 import { useMutation } from "convex/react";
 import { useState } from "react";
 import { api } from "../../../convex/_generated/api";
-import { sentence } from "../../live/day";
+import { sentence } from "../../live/problem";
 import { Notice } from "../../ui/Notice";
 
 type Thing = { key: string; title: string };

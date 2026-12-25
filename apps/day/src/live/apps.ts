@@ -1,4 +1,4 @@
-import type { Channel } from "../../convex/photon";
+import type { Channel } from "../../convex/phone/photon";
 
 /** A link that opens the app with everything filled in. All that is left to do is press send. */
 export const WRITES: Record<Channel, (to: string, words: string) => string> = {

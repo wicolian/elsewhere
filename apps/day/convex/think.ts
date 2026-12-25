@@ -28,7 +28,10 @@ export const work = internalAction({
     }),
 });
 
-/** Something has just gone wrong, so somebody is about to ask. Loading the agents takes longer than their first thought. */
+/**
+ * Does nothing but load this file. Something has just gone wrong, so somebody is about to ask, and loading the agents takes
+ * longer than their first thought.
+ */
 export const wake = internalAction({ args: {}, handler: async () => {} });
 
 type Model = { providerId: string; modelId: string; url: string; apiKey: string };
@@ -61,20 +64,11 @@ async function think(ctx: ActionCtx, { agent, lease, brief, day }: Job, model: M
   let spent = 0,
     solved = false,
     problem: unknown = null;
-  // A model pulls several levers in one turn. They go to the copy together, in the order it wrote them.
-  let turn: Pull[] = [],
-    sent: Promise<string[]> | null = null;
-  const pull = async (one: Pull) => {
-    const place = turn.push(one) - 1;
-    sent ??= new Promise((soon) => setTimeout(soon, 5)).then(async () => {
-      const pulls = turn;
-      [turn, sent] = [[], null];
-      const { says, works } = await ctx.runMutation(internal.crew.tryLevers, { ...me, pulls });
-      solved = works;
-      return says;
-    });
-    return (await sent)[place]!;
-  };
+  const pull = together(async (pulls: Pull[]) => {
+    const { says, works } = await ctx.runMutation(internal.crew.tryLevers, { ...me, pulls });
+    solved = works;
+    return says;
+  });
   try {
     if (!model) throw new Error("There is no model to ask");
     const tools = Object.fromEntries(
@@ -118,6 +112,29 @@ async function think(ctx: ActionCtx, { agent, lease, brief, day }: Job, model: M
   await ctx.runMutation(internal.crew.thought, { ...me, spent: Math.min(spent, SPEND_PER_RUN) });
   // Having no model at all is a choice, or was told already.
   if (problem && model) await report("think.work", problem);
+}
+
+/** Calls of one turn arrive one by one, a moment apart. */
+const SAME_TURN_MS = 5;
+
+/**
+ * A model pulls several levers in one turn, and Mastra calls a tool for each. This makes one mutation of them, in the order
+ * the model wrote them, and gives every call its own answer.
+ */
+function together<Call, Answer>(send: (calls: Call[]) => Promise<Answer[]>) {
+  let calls: Call[] = [],
+    answers: Promise<Answer[]> | null = null;
+  const sendAll = async () => {
+    await new Promise((soon) => setTimeout(soon, SAME_TURN_MS));
+    const turn = calls;
+    [calls, answers] = [[], null];
+    return await send(turn);
+  };
+  return async (call: Call): Promise<Answer> => {
+    const place = calls.push(call) - 1;
+    answers ??= sendAll();
+    return (await answers)[place]!;
+  };
 }
 
 const instructions = (

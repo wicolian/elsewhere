@@ -1,4 +1,4 @@
-import { clock, type Day, type Thing } from "day-rules";
+import { clock, list, type Day, type Thing } from "day-rules";
 import { useMemo, useState } from "react";
 import { arrange, bounds } from "../../land";
 import { useTrack } from "../../land/Stage";
@@ -65,18 +65,24 @@ export function Where({ day, minute }: { day: Day; minute: number }) {
         ? "No plans at " + clock(minute)
         : Array.from(places, ([where, names]) => (
             <span key={where}>
-              <b>{names.join(" & ")}</b>{" "}
-              {where === "Online"
-                ? "online"
-                : where === "Busy"
-                  ? "busy"
-                  : where === "Office"
-                    ? "at work"
-                    : where === "Home"
-                      ? "at home"
-                      : "at " + where}
+              <b>{list(names)}</b> {locationLabel(where)}
             </span>
           ))}
     </div>
   );
+}
+
+export function locationLabel(where: string) {
+  switch (where) {
+    case "Online":
+      return "online";
+    case "Home":
+      return "at home";
+    case "Office":
+      return "at work";
+    case "Busy":
+      return "busy";
+    default:
+      return "at " + where;
+  }
 }

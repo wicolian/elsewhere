@@ -1,6 +1,6 @@
 import { clock, list, nameOf, type Day, type Problem } from "day-rules";
 import { useState } from "react";
-import { Landscape } from "./Landscape";
+import { Landscape, locationLabel } from "./Landscape";
 
 type Props = { day: Day; found?: Problem[]; visitor?: number; view: "day" | "phone" | "kept" };
 
@@ -27,7 +27,7 @@ export function ReadDay({ day, found = [], visitor, view }: Props) {
         >
           <h2 id="event-title">{picked.title}</h2>
           <p>
-            {clock(picked.start)} to {clock(picked.end)} at {picked.where}
+            {clock(picked.start)} to {clock(picked.end)} {locationLabel(picked.where)}
           </p>
           {!!people.length && <p>With {list(people)}</p>}
           {found

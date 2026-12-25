@@ -33,7 +33,7 @@ export const work = internalAction({
  * Does nothing but load this file. Something has just gone wrong, so somebody is about to ask, and loading the agents takes
  * longer than their first thought.
  */
-export const wake = internalAction({ args: {}, handler: async () => {} });
+export const warmUp = internalAction({ args: {}, handler: async () => {} });
 
 type Model = { providerId: string; modelId: string; url: string; apiKey: string };
 /** The model that is set up here, or null when it cannot be reached. */
@@ -65,7 +65,7 @@ async function think(ctx: ActionCtx, { agent, lease, brief, day }: Job, model: M
   let spent = 0,
     solved = false,
     problem: unknown = null;
-  const pull = together(async (pulls: Pull[]) => {
+  const pull = perTurn(async (pulls: Pull[]) => {
     const { says, works } = await ctx.runMutation(internal.crew.tryLevers, { ...me, pulls });
     solved = works;
     return says;
@@ -122,7 +122,7 @@ const SAME_TURN_MS = 5;
  * A model pulls several levers in one turn, and Mastra calls a tool for each. This makes one mutation of them, in the order
  * the model wrote them, and gives every call its own answer.
  */
-function together<Call, Answer>(send: (calls: Call[]) => Promise<Answer[]>) {
+function perTurn<Call, Answer>(send: (calls: Call[]) => Promise<Answer[]>) {
   let calls: Call[] = [],
     answers: Promise<Answer[]> | null = null;
   const sendAll = async () => {

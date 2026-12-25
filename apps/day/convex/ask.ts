@@ -10,7 +10,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { env, internalMutation, mutation, query } from "./_generated/server";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import type { Pull } from "./crew";
-import { agentIn, finish, handToRules } from "./crew";
+import { agentIn, finishAgent, handToRules } from "./crew";
 import { agentsOf, closeAsk, isOpen, openAsk, openCopy, stopAsk, temperOf, toPlan } from "./desk";
 import { worlds } from "./elsewhere";
 import { AGENTS, ASK_LIFE_MS, atMostForAll, limiter, RULES_MS, SPEND_PER_RUN, THINK_MS } from "./limits";
@@ -229,9 +229,9 @@ export const hurry = internalMutation({
     const ask = await ctx.db.get("asks", id);
     if (ask?.state !== "working" || ask.readyAt !== since) return;
     const slow: Doc<"agents">[] = (await agentsOf(ctx, id)).filter(({ state }) => state === "working");
-    for (const agent of slow) await (last ? finish : handToRules)(ctx, agent);
+    for (const agent of slow) await (last ? finishAgent : handToRules)(ctx, agent);
     // They are all done, and comparing them was too much for one step.
-    if (!slow.length) await ctx.scheduler.runAfter(0, internal.crew.compare, { ask: id, isPlain: true });
+    if (!slow.length) await ctx.scheduler.runAfter(0, internal.crew.rankPlans, { ask: id, isPlain: true });
     await ctx.scheduler.runAfter(RULES_MS, internal.ask.hurry, { ask: id, since, last: true });
   },
 });

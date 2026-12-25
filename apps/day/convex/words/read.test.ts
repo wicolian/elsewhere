@@ -39,7 +39,8 @@ const switchOn = () => {
 };
 
 const blank = () => a.t.mutation(api.days.start, { visitor: ME, midnight: Date.now() - 8 * HOUR });
-const tell = (day: Id<"days">, text: string) => a.t.mutation(api.words.read.day, { day, visitor: ME, text });
+const tell = (day: Id<"days">, text: string) =>
+  a.t.mutation(api.words.read.intoDay, { day, visitor: ME, text });
 const times = (seen: Awaited<ReturnType<App["view"]>>) =>
   Object.fromEntries(seen.day.things.map(({ title, start }) => [title, start]));
 const whenRead = (day: Id<"days">) =>
@@ -101,7 +102,7 @@ const notes = (given: object): Response =>
 test("the day you get is the day you saw while you typed, whether things are on it or go wrong with it", async () => {
   const day = await blank();
   for (const [text, how] of [
-    [SURE, api.words.read.day],
+    [SURE, api.words.read.intoDay],
     ["Leo has a fever and can't go to school", api.shocks.tell],
   ] as const) {
     const before = (await a.view(day)).day,
@@ -195,7 +196,7 @@ test("a model that is down leaves it to the rules, which say what they left out"
 
 test("your words change your own day only, and close the plans that were made for the day before them", async () => {
   const day = await a.brokenDay();
-  expect(await refusal(a.t.mutation(api.words.read.day, { day, visitor: STRANGER, text: SURE }))).toMatch(
+  expect(await refusal(a.t.mutation(api.words.read.intoDay, { day, visitor: STRANGER, text: SURE }))).toMatch(
     /Only the person/,
   );
   expect(await refusal(a.t.mutation(api.shocks.tell, { day, visitor: STRANGER, text: SURE }))).toMatch(

@@ -4,7 +4,7 @@
 import { v } from "convex/values";
 import type { Infer } from "convex/values";
 import type { Day } from "day-rules";
-import { accountOf, enter, kept, newToken, refuse } from "../access";
+import { accountOf, dayOfAccount, enter, newToken, refuse } from "../access";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import { action, internalMutation, mutation, query } from "../_generated/server";
@@ -242,10 +242,10 @@ export const due = query({
     }),
   ),
   handler: async (ctx, { day: id }) => {
-    const row = await kept(ctx, id);
+    const row = await dayOfAccount(ctx, id);
     if (!row) return null;
     const service = await serviceOf(ctx, row.account!);
-    const { changes, waiting, byHand, rows } = await compare(ctx, row);
+    const { changes, waiting, byHand, rows } = await diffWithCalendar(ctx, row);
     return {
       connected: linkOf(service, "calendar") !== null,
       writing: service !== null && service.writing !== null,
@@ -261,7 +261,7 @@ type Pending = Says & { row: Doc<"events">; want: Slot };
 const isTouched = ({ was, now }: Doc<"events">) => !isSame(was, now);
 
 /** The day next to the calendar, as far as we know it. */
-async function compare(ctx: Pick<QueryCtx, "db">, row: Doc<"days">) {
+async function diffWithCalendar(ctx: Pick<QueryCtx, "db">, row: Doc<"days">) {
   const [day, rows, letters] = await Promise.all([
     load(ctx, row),
     eventsOf(ctx, row._id),
@@ -476,7 +476,7 @@ export const lock = internalMutation({
     if (day.account !== account) refuse("There is no calendar behind this day.");
     if (service.writing && service.writing.until > Date.now()) return null;
     await countCall(ctx, account);
-    const { changes, toCheck, rows } = await compare(ctx, day);
+    const { changes, toCheck, rows } = await diffWithCalendar(ctx, day);
     const asJob = (row: Doc<"events">, want: Slot, title: string, isOurs: boolean): Job => ({
       row: row._id,
       event: row.event,

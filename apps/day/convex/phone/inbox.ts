@@ -17,7 +17,7 @@ import { end, phoneIn, textsIn } from "./phones";
 import { photon, plain, say } from "./photon";
 import { listen } from "../words/read";
 import { load } from "../rows";
-import { dayLines, kept, others } from "./wording";
+import { dayLines, keptText, others } from "./wording";
 import { meaningOf } from "./meaning";
 
 /** Photon's message, as far as we look at it. Who sent it is in there too, and that is not looked at. */
@@ -72,7 +72,7 @@ export const turn = internalMutation({
     const texts = await textsIn(ctx, spaceId);
     const again = new Set(carried.map(({ id }: { id: string }) => id));
     const answers = texts.flatMap(({ message, answer }) => (answer && again.has(message) ? [answer] : []));
-    for (const { words, at } of together(texts)) {
+    for (const { words, at } of mergeTexts(texts)) {
       // A step of its own: when it is refused halfway, nothing of it stays.
       const answer = await ctx
         .runMutation(internal.phone.inbox.act, { space: spaceId, words, at })
@@ -100,7 +100,7 @@ function sentence(error: unknown): string {
 }
 
 /** Trouble in two texts is one trouble. Of two numbers in a row, the last is the one they want. */
-function together(texts: Doc<"texts">[]): { words: string; at: number }[] {
+function mergeTexts(texts: Doc<"texts">[]): { words: string; at: number }[] {
   const all: { words: string; at: number; is: string }[] = [];
   for (const { words, at } of texts) {
     if (words === null) continue;
@@ -237,6 +237,6 @@ export const keep = internalMutation({
     const result = await keepPlan(ctx, world, asPhone(phone), {});
     if (!result.ok) return refuse(`${result.clashes[0]!.says}, so that one does not fit any more.`);
     await ctx.db.patch("phones", id, { waits: null, lead: null, offer: null });
-    return kept({ ...(await passOn(ctx, phone)), yours: result.yours });
+    return keptText({ ...(await passOn(ctx, phone)), yours: result.yours });
   },
 });

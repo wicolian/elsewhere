@@ -80,7 +80,7 @@ const either = (n: number) =>
   n === 1 ? "1" : `${Array.from({ length: n - 1 }, (_, i) => i + 1).join(", ")} or ${n}`;
 
 /** After a day is kept. The messages to pass on follow this, one text each. */
-export function kept({ mail, pass, yours }: { mail: string[]; pass: string[]; yours: string[] }): string {
+export function keptText({ mail, pass, yours }: { mail: string[]; pass: string[]; yours: string[] }): string {
   const next = pass.length === 1 ? "message" : `${count(pass.length).toLowerCase()} messages`;
   return [
     "Kept. Your day works again.",

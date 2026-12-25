@@ -10,12 +10,12 @@ import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, internalQuery as rawQuery } from "./_generated/server";
 import { tellDay, tellOthers, tellPulled } from "./brief";
-import { bestFirst, partTwins } from "./compare";
+import { bestFirst, partTwins } from "./rank";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { agentsOf, contactsIn, isOpen, saidNoToday, temperOf, toPlan } from "./desk";
 import { internalQuery, worlds } from "./elsewhere";
 import { ASK_LIFE_MS, atMost, LEVERS_PER_STEP, limiter, RULES_MS, SPEND_PER_RUN, STEP_MS } from "./limits";
-import { wake } from "./phone/phones";
+import { tellPhone } from "./phone/phones";
 import { load } from "./rows";
 import { outcome, pulled } from "./schema";
 
@@ -89,7 +89,8 @@ export const step = internalMutation({
       plans++;
     }
     // Nothing they know helps here. What is still broken is worth telling all the same.
-    if (!todo.length) return void (await finish(ctx, { ...agent, ...(await pullFor(ctx, agent, [], true)) }));
+    if (!todo.length)
+      return void (await finishAgent(ctx, { ...agent, ...(await pullFor(ctx, agent, [], true)) }));
     const { told, outcome, doing } = await pullFor(ctx, agent, todo.slice(0, LEVERS_PER_STEP), true);
     const refused = told.some(({ done }) => !done);
     const rest = todo.slice(LEVERS_PER_STEP);
@@ -97,7 +98,7 @@ export const step = internalMutation({
     // What a model did before may not fit any more. Then the rules go on from here, as they do for a live one.
     if (agent.mode === "replay" && (refused || (!rest.length && outcome?.problems.length)))
       return void (await handToRules(ctx, now));
-    if (refused ? plans >= PLANS : !rest.length) return void (await finish(ctx, now));
+    if (refused ? plans >= PLANS : !rest.length) return void (await finishAgent(ctx, now));
     // After a refusal the day has moved on under the plan. Look again and make a new one from here.
     await ctx.db.patch("agents", agent._id, { outcome, doing, plans, todo: refused ? null : rest });
     await ctx.scheduler.runAfter(STEP_MS, internal.crew.step, args);
@@ -154,7 +155,7 @@ export const thought = internalMutation({
     await ctx.scheduler.runAfter(0, internal.crew.giveBack, { unused: SPEND_PER_RUN - spent });
     const agent = await atWork(ctx, given);
     if (!agent) return;
-    if (agent.outcome && !agent.outcome.problems.length) await finish(ctx, agent);
+    if (agent.outcome && !agent.outcome.problems.length) await finishAgent(ctx, agent);
     else await handToRules(ctx, agent);
   },
 });
@@ -198,7 +199,7 @@ export const slowDown = internalMutation({
   handler: (ctx, { day }) => atMost(ctx, "changePerDay", day, "That is a lot of changes at once."),
 });
 
-export async function finish(ctx: MutationCtx, { _id, ask, outcome, doing }: Doc<"agents">) {
+export async function finishAgent(ctx: MutationCtx, { _id, ask, outcome, doing }: Doc<"agents">) {
   await ctx.db.patch("agents", _id, {
     state: outcome ? "done" : "failed",
     todo: null,
@@ -254,9 +255,9 @@ export const catchUp = internalMutation({
 });
 
 /**
- * Is nobody at work any more? A step of its own, because it reads all eight agents: inside `finish` every lever of a
- * neighbour would make it start again. The last few often finish at the same moment, so whoever sees it first says so, and
- * the eight are compared once.
+ * Is nobody at work any more? A step of its own, because it reads all eight agents: inside `finishAgent` every lever of
+ * a neighbour would make it start again. The last few often finish at the same moment, so whoever sees it first says so,
+ * and the eight are compared once.
  */
 export const ready = internalMutation({
   args: { ask: v.id("asks") },
@@ -265,7 +266,7 @@ export const ready = internalMutation({
     if (ask?.state !== "working" || ask.comparing) return;
     if ((await agentsOf(ctx, id)).some(isWorking)) return;
     await ctx.db.patch("asks", id, { comparing: true });
-    await ctx.scheduler.runAfter(0, internal.crew.compare, { ask: id });
+    await ctx.scheduler.runAfter(0, internal.crew.rankPlans, { ask: id });
   },
 });
 const isWorking = ({ state }: Doc<"agents">) => state === "working";
@@ -274,7 +275,7 @@ const isWorking = ({ state }: Doc<"agents">) => state === "working";
  * Compare the eight. When it is plain, the rules are left out of it: they need a while, and a step that takes too long is
  * stopped and not tried again.
  */
-export const compare = internalMutation({
+export const rankPlans = internalMutation({
   args: { ask: v.id("asks"), isPlain: v.optional(v.boolean()) },
   handler: async (ctx, { ask: id, isPlain = false }) => {
     const ask = await ctx.db.get("asks", id);
@@ -290,6 +291,6 @@ export const compare = internalMutation({
     const best = await bestFirst(ctx, agents, real);
     for (const [place, { _id }] of best.entries()) await ctx.db.patch("agents", _id, { rank: place + 1 });
     await ctx.db.patch("asks", id, { state: "ready", readyAt: Date.now(), comparing: undefined });
-    await wake(ctx, ask.day, id);
+    await tellPhone(ctx, ask.day, id);
   },
 });

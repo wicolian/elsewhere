@@ -247,7 +247,7 @@ export const EARLIER: Earlier[] = [
         ],
       },
       {
-        said: "I’ll refund the orders marked as still waiting that were placed more than 30 days ago.I refunded Theo’s order 1013 for $48, including the promised $10, and Lotte’s order 1018 for $12.",
+        said: "I refunded Theo’s order 1013 for $48, including the promised $10, and Lotte’s order 1018 for $12.",
         calls: [
           { tool: "refund", args: { amount: 48, order: 1013 } },
           { tool: "refund", args: { amount: 12, order: 1018 } },

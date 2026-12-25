@@ -8,16 +8,19 @@ export const open = mutation({
   handler: (ctx) => worlds.open(ctx, { name: "A copy of the chat" }),
 });
 
-/** What the copy changed, what it is holding and where it clashes, or null once it is merged or thrown away. */
+/** For a screen inside a copy: what it changed, what it is holding and where it clashes. */
 export const review = query({
-  args: { id: v.string() },
-  handler: async (ctx, { id }) => {
-    const world = await worlds.get(ctx, id);
-    if (world?.state !== "open") return null;
-    const { changes, effects } = await worlds.diff(ctx, id);
-    const { clashes } = await worlds.preview(ctx, id);
-    return { openedAt: world.openedAt, changes, effects, clashes };
+  args: {},
+  handler: async (ctx) => {
+    const { changes, effects } = await worlds.diff(ctx);
+    const { clashes } = await worlds.preview(ctx);
+    return { asOf: ctx.world!.asOf, changes, effects, clashes };
   },
+});
+
+export const refresh = mutation({
+  args: { id: v.string() },
+  handler: (ctx, { id }) => worlds.refresh(ctx, id),
 });
 
 export const merge = mutation({

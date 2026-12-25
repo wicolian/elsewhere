@@ -37,20 +37,19 @@ Nine lines added and five removed, in five files. No function was rewritten.
 
 | File | Lines | What |
 |---|---:|---|
-| `convex/elsewhere.ts` | 8 | the setup from the Elsewhere README |
-| `convex/worlds.ts` | 37 | open, review, merge, discard |
-| `src/Copy.tsx` | 114 | the two chats and the list of changes |
-| `src/Copy.css` | 146 | their layout |
+| `convex/elsewhere.ts` | 9 | the setup from the Elsewhere README, and a sentence for the held AI call |
+| `convex/worlds.ts` | 40 | open, review, refresh, merge, discard |
+| `src/Copy.tsx` | 129 | the two chats and the list of changes |
+| `src/Copy.css` | 151 | their layout |
 
-`<App />` is on the screen twice. The second one sits in `<World id={id}>`. That is the only difference between them.
+`<App />` is on the screen twice. The second one sits in `<World id={id}>`. That is the only difference between them. When the copy is made real or thrown away, in this window or any other, its `<World>` shows `closed` instead: the button to open a new one.
 
 ## Good to know
 
 - The demo only ever added rows, so two people could never disagree about one. A commit of its own, before Elsewhere, lets people edit their own message. It is plain Convex.
-- The copy shows the chat as it was when you opened it. New real messages do not appear in it. They are still there after the merge.
+- The copy shows the chat as it was when you opened it. "Get new real messages" brings it up to date and keeps what you changed. A copy left alone for a day is thrown away by itself.
 - The demo has no sign-in. Anyone can edit any message or use any copy if they call the functions directly. A real app checks the user in `edit` and in `convex/worlds.ts`.
-- `init.ts` still uses Convex's own builder. It only reads and schedules. A file that writes must be switched, or its writes show up in open copies.
-- Two lines are there only because this repo uses the engine as source: the newer TypeScript in `package.json` and `paths` in `tsconfig.json`. With the packed package, the demo's own TypeScript 5.0 and `tsconfig.json` work.
+- `init.ts` still uses Convex's own builder. It only reads and schedules. A file that writes must be switched, or its writes show up in open copies. `npx convex-elsewhere check` finds the ones that are not.
 
 ## Run it
 

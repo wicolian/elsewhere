@@ -47,6 +47,12 @@ export async function endPhones(ctx: MutationCtx, day: Id<"days">, goodbye: stri
   for (const phone of await phonesOf(ctx, day)) if (phone.state !== "ending") await end(ctx, phone, goodbye);
 }
 
+/** Something we said is not out yet. */
+export const stillTalking = async (ctx: QueryCtx | MutationCtx, space: string) =>
+  (await photon.listOutbox(ctx, { spaceId: space })).some(
+    ({ status }) => status === "pending" || status === "sending",
+  );
+
 /** What is still to be done before the row can go. */
 export const left = internalQuery({
   args,
@@ -57,7 +63,7 @@ export const left = internalQuery({
     // The same phone may have been linked again in the meantime. Then the line stays where it is.
     const holders = ctx.db.query("phones").withIndex("by_assignment", (q) => q.eq("assignment", assignment));
     const shared = assignment !== null && (await holders.collect()).some(({ _id }) => _id !== id);
-    const out = space === null ? [] : await photon.listOutbox(ctx, { spaceId: space });
+    const isTalking = space !== null && (await stillTalking(ctx, space));
     // Somebody is being lent a line this very moment. If it is the same phone, it is this one.
     const asking = await ctx.db
       .query("phones")
@@ -66,9 +72,7 @@ export const left = internalQuery({
     return {
       channel,
       assignment: shared ? null : assignment,
-      busy:
-        out.some(({ status }) => status === "pending" || status === "sending") ||
-        asking.some((other) => other.channel === channel),
+      busy: isTalking || asking.some((other) => other.channel === channel),
     };
   },
 });
@@ -102,18 +106,19 @@ export const gone = internalMutation({
   handler: async (ctx, { phone: id }): Promise<null> => {
     const phone = await ctx.db.get("phones", id);
     if (phone?.state !== "ending") return null;
-    // Unless the conversation goes on for another day.
-    if (phone.space && !(await phoneIn(ctx, phone.space))) {
-      for (const text of await textsIn(ctx, phone.space)) await ctx.db.delete("texts", text._id);
-      if (!(await ctx.runMutation(components.photon.inbound.forget, { spaceId: phone.space }))) {
-        await ctx.scheduler.runAfter(0, internal.phones.gone, { phone: id });
-        return null;
-      }
-    }
-    await ctx.db.delete("phones", id);
+    if (phone.space && !(await forget(ctx, phone.space)))
+      await ctx.scheduler.runAfter(0, internal.phones.gone, { phone: id });
+    else await ctx.db.delete("phones", id);
     return null;
   },
 });
+
+/** Delete a conversation, here and in the component, unless it goes on for another day. Returns whether that is done. */
+async function forget(ctx: MutationCtx, space: string): Promise<boolean> {
+  if (await phoneIn(ctx, space)) return true;
+  for (const text of await textsIn(ctx, space)) await ctx.db.delete("texts", text._id);
+  return await ctx.runMutation(components.photon.inbound.forget, { spaceId: space });
+}
 
 export const textsIn = (ctx: Reader, space: string) =>
   ctx.db
@@ -150,11 +155,12 @@ export const tidy = internalMutation({
     // Photon did not take these back the first time.
     for (const { _id } of await since("ending", 10 * 60_000))
       await ctx.scheduler.runAfter(0, internal.phones.letGo, { phone: _id });
-    // Words of somebody who was never linked.
-    const old = ctx.db
+    // Somebody texted who was never linked.
+    const old = await ctx.db
       .query("texts")
-      .withIndex("by_creation_time", (q) => q.lt("_creationTime", Date.now() - SILENCE_MS));
-    for (const { _id } of await old.take(200)) await ctx.db.delete("texts", _id);
+      .withIndex("by_creation_time", (q) => q.lt("_creationTime", Date.now() - SILENCE_MS))
+      .take(50);
+    for (const space of new Set(old.map((text) => text.space))) await forget(ctx, space);
     return null;
   },
 });

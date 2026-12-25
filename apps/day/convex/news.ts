@@ -13,7 +13,7 @@ import { temperOf } from "./crew";
 import { agentsOf, openAsk } from "./desk";
 import { inside } from "./letters";
 import { mailed } from "./mail";
-import { phoneOf } from "./phones";
+import { phoneOf, stillTalking } from "./phones";
 import { page, photon, say } from "./photon";
 import { load, rowsOf } from "./rows";
 import { broken, offer as offerText } from "./telling";
@@ -39,7 +39,7 @@ export const lookAt = ({ day, look }: Doc<"phones">) => page(`/day/${day}?share=
 /** How long the plans of a day take to notice that it has changed. */
 const NOTICE_MS = 2_000;
 
-/** Have eight days made and promise them to this phone. `lead` says why, when it had others before. */
+/** Have eight days made and promise them to this phone. `lead` is what that news begins with. */
 export async function promise(ctx: MutationCtx, phone: Doc<"phones">, lead: string | null): Promise<null> {
   // Plans that are open on the page are mended where they are. Nobody wants them swept away while looking at them.
   const open = await openAsk(ctx, phone.day);
@@ -51,6 +51,9 @@ export async function promise(ctx: MutationCtx, phone: Doc<"phones">, lead: stri
   else await photon.setSpaceTyping(ctx, { spaceId: phone.space! });
   return null;
 }
+
+/** What we took for granted fits in front of the days, up to this many letters. */
+const NOTE = 100;
 
 /** The words have been read, and the day is as they say. */
 // elsewhere-ignore: a phone is no part of a day, so no plan has to remember it
@@ -66,16 +69,17 @@ export const read = internalMutation({
       .withIndex("by_day", (q) => q.eq("day", row._id))
       .first();
     if (reading?.text) return null; // There is more to read already, and news of that will come.
-    const unsure = reading?.unsure ?? [];
+    const note = reading?.unsure.join(" ") ?? "";
     const day = await load(ctx, row);
     if (!problems(day).length) {
       await ctx.db.patch("phones", id, { waits: null });
-      await say(ctx, phone.space, unsure.join(" ") || "Noted. Your day still works.");
+      await say(ctx, phone.space, note || "Noted. Your day still works.");
       return null;
     }
-    if (unsure.length) await say(ctx, phone.space, unsure.join(" "));
+    const isLong = note.length > NOTE;
+    if (isLong) await say(ctx, phone.space, note);
     // It refuses before it writes anything, so there is nothing to take back.
-    await promise(ctx, phone, null).catch(async (error: unknown) => {
+    await promise(ctx, phone, isLong ? null : note).catch(async (error: unknown) => {
       await ctx.db.patch("phones", id, { waits: null });
       await say(ctx, phone.space, `${broken(day)} ${sentenceOf(error)}`);
     });
@@ -142,7 +146,7 @@ export const answered = internalMutation({
       await say(ctx, phone.space, `${name} can't.${note} Your day still works.`);
       return null;
     }
-    const lead = `${name} can't.${note} That breaks it again.`;
+    const lead = `${name} can't.${note}`;
     await promise(ctx, phone, lead).catch((error: unknown) =>
       say(ctx, phone.space!, `${lead} ${sentenceOf(error)}`),
     );
@@ -150,41 +154,42 @@ export const answered = internalMutation({
   },
 });
 
-/** A letter goes out in a step of its own, right after a day is kept. */
-const TRIES = 10,
-  AGAIN_MS = 500;
+/** How often, and how many times, to look whether the text before is out and the letter has its link. */
+const LOOK_MS = 400,
+  LOOKS = 60;
 
-/** One message, exactly as the other person should get it. Nothing of ours is added, because it is forwarded as it is. */
+/**
+ * The messages to pass on, one text each and one after the other, because they were announced in this order. Each is
+ * exactly what the other person should get. Nothing of ours is added, because it is forwarded as it is.
+ */
 // elsewhere-ignore: a phone is no part of a day, so no plan has to remember it
 export const forward = internalMutation({
-  args: { ...args, letter: v.id("letters"), tries: v.optional(v.number()) },
+  args: { ...args, letters: v.array(v.id("letters")), looks: v.number() },
   returns: v.null(),
-  handler: async (ctx, { phone: id, letter: about, tries = 0 }): Promise<null> => {
+  handler: async (ctx, { phone: id, letters, looks }): Promise<null> => {
     const phone = await linked(ctx, id);
-    const letter = await ctx.db.get("letters", about);
-    if (!phone || !letter) return null;
+    const [next, ...rest] = letters;
+    if (!phone || !next) return null;
+    const letter = await ctx.db.get("letters", next);
     const reply = await ctx.db
       .query("replies")
-      .withIndex("by_letter", (q) => q.eq("letter", about))
+      .withIndex("by_letter", (q) => q.eq("letter", next))
       .unique();
-    if (reply)
+    const isReady = reply && !(await stillTalking(ctx, phone.space));
+    if (letter && !isReady && looks < LOOKS) {
+      await ctx.scheduler.runAfter(LOOK_MS, internal.news.forward, { phone: id, letters, looks: looks + 1 });
+      return null;
+    }
+    if (letter && reply)
       await say(
         ctx,
         phone.space,
         letter.asks ? `${letter.text}\n\n${page(`/r/${reply.token}`)}` : letter.text,
       );
-    else if (tries < TRIES)
-      await ctx.scheduler.runAfter(AGAIN_MS, internal.news.forward, {
-        phone: id,
-        letter: about,
-        tries: tries + 1,
-      });
+    await ctx.scheduler.runAfter(LOOK_MS, internal.news.forward, { phone: id, letters: rest, looks: 0 });
     return null;
   },
 });
-
-/** Seconds between two messages to pass on, so that they arrive in the order they were announced. */
-const APART_MS = 1_200;
 
 /** A day has just been kept from this phone. Whoever is not told by mail gets a message to pass on, one text each. */
 export async function passOn(
@@ -201,10 +206,7 @@ export async function passOn(
   const letters = held.filter(({ to }) => !byMail.includes(to));
   const names = (some: typeof held) =>
     some.map(({ to }) => inside(people.find(({ key }) => key === to)?.name ?? to));
-  for (const [i, { _id }] of letters.entries())
-    await ctx.scheduler.runAfter((i + 1) * APART_MS, internal.news.forward, {
-      phone: phone._id,
-      letter: _id,
-    });
+  const next = { phone: phone._id, letters: letters.map(({ _id }) => _id), looks: 0 };
+  await ctx.scheduler.runAfter(LOOK_MS, internal.news.forward, next);
   return { mail: names(held.filter((letter) => !letters.includes(letter))), pass: names(letters) };
 }

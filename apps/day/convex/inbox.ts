@@ -165,7 +165,7 @@ async function link(ctx: MutationCtx, space: string, code: string): Promise<stri
   if (phone?.state !== "waiting") {
     if (before) return "This phone is linked already. Text me what goes wrong.";
     if (!(await limiter.limit(ctx, "strangerPerPhone", { key: space })).ok) return null;
-    return "That code does not work any more. Your day has a new one for you.";
+    return "That code does not work any more. Get a new one on the page of your day.";
   }
   // One phone, one day. The day it texted for until now lets go of it.
   if (before) await end(ctx, before, null);

@@ -26,7 +26,7 @@ export const SPEECH_SECONDS = 180;
 
 /** The code for a phone works this long. After that the line goes back. */
 export const CODE_LIFE_MS = 15 * MINUTE;
-/** A phone that says nothing for this long, and hears nothing, gives its line to somebody else. */
+/** A phone that says nothing for this long gives its line to somebody else. */
 export const SILENCE_MS = DAY;
 /** Nobody reads three plans quicker than this. A number that comes sooner was meant for the plans before. */
 export const GLANCE_MS = 4_000;

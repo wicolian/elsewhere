@@ -29,19 +29,18 @@ export type Offered = { name: string; changes: Told[] };
 /** How many days fit in one text. The others are one word away. */
 export const FIRST = 3;
 
-/** `why` is null for trouble that is new, and says what happened when these take the place of days they had already. */
-export function offer(day: Day, why: string | null, plans: Offered[], link: string): string {
+/** The days to choose from. `lead` is what there is to say first: what we took for granted, or who said no. */
+export function offer(day: Day, lead: string | null, plans: Offered[], link: string): string {
   const n = plans.length,
     first = Math.min(n, FIRST);
-  const days =
-    why === null ? (n === 1 ? "day still does" : "days still do") : n === 1 ? "new day" : "new days";
+  const days = `${count(n)} ${n === 1 ? "day still does" : "days still do"}`;
   const mine = n > first ? `. My first ${count(first).toLowerCase()}` : "";
   const more = n > first ? `, or more for the other ${count(n - first).toLowerCase()}` : "";
   return [
-    `${why ?? broken(day)} ${count(n)} ${days}${mine}:`,
+    `${lead ? `${lead} ` : ""}${broken(day)} ${days}${mine}:`,
     ...lines(plans, 0, first),
     `Send ${either(first)} to keep one${more}.`,
-    `All of them: ${link}`,
+    `See them: ${link}`,
   ].join("\n");
 }
 

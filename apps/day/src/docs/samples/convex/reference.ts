@@ -19,6 +19,10 @@ export const calls = mutation({
     });
     // #endregion
 
+    // #region check-reads
+    const careful = await worlds.open(ctx, { name: "One admin less", checkReads: true });
+    // #endregion
+
     // #region dream
     const dream = await worlds.open(ctx, { name: "By nine tonight", kind: "dream", from: world });
     // #endregion
@@ -70,7 +74,7 @@ export const calls = mutation({
     let done = false;
     while (!done) ({ done } = await worlds.advance(ctx, dream, { to: one.clock + 3 * HOUR }));
     // #endregion
-    return { open, effects, counts };
+    return { open, careful, effects, counts };
   },
 });
 

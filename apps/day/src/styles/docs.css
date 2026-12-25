@@ -1,516 +1,516 @@
-/* the docs: a road of pages on the left, the words in the middle, the parts of the page on the right */
 .docs {
-  --measure: 700px;
-  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --mono: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  --code: #eeefeb;
+  --rail: clamp(198px, 16vw, 252px);
+  --gutter: clamp(40px, 4.4vw, 76px);
+  --pad: 80px;
+}
+.docs .skip {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  z-index: 20;
+  transform: translateY(-200%);
+  background: var(--paper-lit);
+  padding: 12px;
+}
+.docs .skip:focus {
+  transform: none;
 }
 .docs .top {
-  position: sticky;
-  top: 0;
-  z-index: 5;
-  background: var(--paper);
-  box-shadow: 0 1px 0 var(--rule);
+  border-bottom: 1px solid var(--rule);
 }
-.skip {
-  position: absolute;
-  left: var(--edge);
-  top: -60px;
-  z-index: 6;
-  padding: 10px 14px;
-  background: var(--ink);
-  color: var(--paper-lit);
-}
-.skip:focus {
-  top: 8px;
-}
-.desk {
-  flex: 1;
+.docs .desk {
+  margin: 0 auto;
+  width: min(calc(100% - 2 * var(--edge)), 1480px);
   display: grid;
-  grid-template-columns: 232px minmax(0, var(--measure)) 200px;
-  justify-content: space-between;
+  grid-template-columns: var(--rail) minmax(0, 1fr) minmax(172px, 15.4vw);
+  gap: var(--gutter);
   align-items: start;
-  gap: 0 clamp(28px, 4vw, 72px);
-  width: min(1320px, 100%);
-  margin-inline: auto;
-  padding: 0 var(--edge);
+  padding: 44px 0 104px;
 }
-.desk main {
-  padding: 46px 0 80px;
-  outline: none;
-}
-
-/* the road of pages. Where you are, a road of its own leaves it, as in the mark */
-.pages,
-.on-this-page {
+.docs .doc-rail,
+.docs .on-this-page {
   position: sticky;
-  top: 60px;
-  max-height: calc(100vh - 60px);
-  overflow-y: auto;
-  padding: 52px 0 40px;
+  top: 28px;
+  max-height: calc(100dvh - 56px);
+  overflow: auto;
   scrollbar-width: thin;
 }
-.docs nav section {
-  position: relative;
-  padding: 0 0 26px 30px;
+.docs main {
+  min-width: 0;
+  max-width: 760px;
+  width: 100%;
+  justify-self: center;
+  outline: none;
+  overflow-wrap: anywhere;
 }
-.docs nav section::before {
-  content: "";
-  position: absolute;
-  left: 3px;
-  top: 0;
-  bottom: 0;
-  width: 5px;
-  background: var(--ink);
-}
-.docs nav section:first-child::before {
-  border-radius: 3px 3px 0 0;
-}
-.docs nav section:last-child::before {
-  border-radius: 0 0 3px 3px;
-}
-.docs nav section:last-child {
-  padding-bottom: 6px;
+.docs .pages,
+.docs .menu nav {
+  display: grid;
+  gap: 22px;
 }
 .docs nav h2 {
-  font: 400 15px/1.3 var(--sign);
-  letter-spacing: 0;
-  margin-bottom: 5px;
+  font-size: 15px;
+  font-weight: 660;
+  letter-spacing: -0.018em;
+  margin: 8px 0;
+}
+.docs :is(nav section, .on-this-page) a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 12px;
+  font-size: 15px;
+  line-height: 1.35;
+  font-weight: 480;
+  color: var(--ink-3);
+  text-decoration: none;
+  transition:
+    color 0.16s var(--ease),
+    background 0.16s var(--ease);
+}
+.docs .pages h2,
+.docs .menu h2 {
+  padding-inline: 12px;
 }
 .docs nav section a {
-  position: relative;
-  display: block;
-  padding: 5px 0 6px;
-  font-size: 16px;
-  line-height: 1.35;
-  color: var(--ink-2);
-  text-decoration: none;
+  border-radius: 10px;
 }
-.docs nav section a:hover {
+.docs :is(nav section, .on-this-page) a:hover {
   color: var(--ink);
-  text-decoration: underline;
-  text-decoration-color: var(--pink);
+  background: color-mix(in srgb, var(--rule) 38%, transparent);
+}
+.docs :is(nav section, .on-this-page) a:focus-visible {
+  outline-offset: -3px;
 }
 .docs nav section a[aria-current] {
   color: var(--ink);
-  font-weight: 700;
+  font-weight: 630;
+  background: var(--paper-lit);
+  box-shadow: var(--lift);
 }
-.docs nav section a[aria-current]::before {
-  content: "";
-  position: absolute;
-  left: -27px;
-  bottom: 50%;
-  width: 17px;
-  height: 20px;
-  margin-bottom: -4px;
-  border: solid var(--pink-lit);
-  border-width: 0 0 5px 5px;
-  border-bottom-left-radius: 13px;
+.docs .pages {
+  padding: 0 4px 4px;
 }
-.on-this-page {
-  font-size: 14px;
-}
-.on-this-page a {
-  display: block;
-  padding: 4px 0 4px 12px;
-  line-height: 1.35;
-  color: var(--ink-2);
-  text-decoration: none;
-  box-shadow: inset 2px 0 0 var(--rule);
-}
-.on-this-page a:hover {
-  color: var(--ink);
-  text-decoration: underline;
-}
-.on-this-page a[aria-current] {
-  color: var(--ink);
-  box-shadow: inset 2px 0 0 var(--pink);
-}
-
-/* the words */
-.desk main h1 {
-  font-size: clamp(33px, 4.4vw, 58px);
-  line-height: 1.06;
-  margin-bottom: 22px;
-}
-.desk main > h1 + p {
-  font-size: clamp(19px, 1.6vw, 22px);
-  line-height: 1.5;
-}
-.desk main h2 {
-  font-size: clamp(24px, 2.2vw, 30px);
-  margin: 56px 0 14px;
-}
-.desk main h3 {
-  font-size: 19px;
-  margin: 34px 0 8px;
-}
-.desk main :is(h2, h3) {
-  scroll-margin-top: 84px;
-}
-.desk main :is(h2, h3) a {
-  text-decoration: none;
-}
-.desk main :is(h2, h3) a:hover {
-  text-decoration: underline;
-  text-decoration-thickness: 3px;
-  text-decoration-color: var(--pink);
-}
-.desk main > p,
-.desk main > :is(ul, ol):not([class]) > li {
-  font-size: 18px;
-  line-height: 1.62;
-  text-wrap: pretty;
-}
-.desk main > p + p,
-.desk main > p + :is(ul, ol),
-.desk main > :is(ul, ol) + p {
+.docs .on-this-page ul {
   margin-top: 16px;
 }
-.desk main > :is(ul, ol):not([class]) > li {
-  padding-left: 24px;
-  position: relative;
-}
-.desk main > :is(ul, ol):not([class]) > li + li {
-  margin-top: 8px;
-}
-.desk main > ul:not([class]) > li::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 0.72em;
-  width: 12px;
-  height: 4px;
-  background: var(--pink-lit);
-}
-.desk main > ol:not([class]) {
-  counter-reset: step;
-}
-.desk main > ol:not([class]) > li {
-  counter-increment: step;
-  padding-left: 40px;
-}
-.desk main > ol:not([class]) > li::before {
-  content: counter(step);
-  position: absolute;
-  left: 0;
-  top: 0;
-  font: 400 19px/1.5 var(--sign);
-  color: var(--pink);
-}
-.docs a.go {
-  display: inline-block;
-  margin-top: 20px;
-}
-
-/* code */
-.docs :not(pre) > code {
-  font: 400 0.86em/1 var(--mono);
-  padding: 0.14em 0.34em 0.16em;
-  background: var(--paper-lit);
-  border-radius: 3px;
-  overflow-wrap: anywhere;
-}
-.code {
-  position: relative;
-  margin: 20px 0 24px;
-  background: var(--paper-lit);
-  border-radius: 4px;
-}
-.code figcaption {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 16px;
-  padding: 10px 18px 0;
+.docs .on-this-page a {
   font-size: 14px;
-  color: var(--ink-3);
+  border-left: 2px solid var(--rule);
+  padding-left: 16px;
 }
-.code figcaption span {
-  overflow-wrap: anywhere;
-}
-.code figcaption button {
-  padding: 4px 6px;
-  margin: -4px -6px;
-  color: var(--ink-2);
-  text-decoration: underline;
-  text-decoration-color: var(--rule);
-  text-underline-offset: 4px;
-}
-.code figcaption button:hover {
+.docs .on-this-page a[aria-current] {
+  border-color: var(--ink);
   color: var(--ink);
-  text-decoration-color: var(--pink);
+  font-weight: 610;
 }
-.code pre {
-  overflow-x: auto;
-  padding: 8px 18px 18px;
-  font: 400 14px/1.62 var(--mono);
-  tab-size: 2;
-}
-/* commands have no file name, only the button. You see a long one whole, because you have to trust it */
-.code .bare {
-  justify-content: flex-end;
-}
-.code .bare + pre {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-@media (min-width: 861px) {
-  .code .bare {
-    position: absolute;
-    right: 0;
-  }
-  .code .bare + pre {
-    padding: 14px 76px 18px 18px;
-  }
+.docs .foot {
+  border-top: 1px solid var(--rule);
 }
 
-/* tables */
-.table {
-  overflow-x: auto;
-  margin: 20px 0 24px;
+.docs main h1 {
+  font-size: clamp(38px, 3.6vw, 58px);
+  letter-spacing: -0.054em;
+  line-height: 1.06;
+  margin-bottom: 20px;
 }
-.table table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 16px;
-  line-height: 1.45;
+.docs main h2 {
+  font-size: clamp(25px, 2.1vw, 32px);
+  margin: 52px 0 16px;
+  letter-spacing: -0.04em;
 }
-.table th {
-  text-align: left;
-  font-weight: 700;
+.docs main h3 {
+  margin: 36px 0 12px;
+  font-size: 21px;
 }
-.table :is(th, td) {
-  padding: 10px 20px 11px 0;
-  vertical-align: top;
-  border-bottom: 1px solid var(--rule);
+.docs main :is(h1, h2, h3) {
+  scroll-margin-top: var(--pad);
 }
-.docs .table code {
-  overflow-wrap: normal;
-}
-.table thead:not(:has(:not(:empty, tr))) th {
-  padding: 0;
-}
-.table thead th {
-  border-bottom: 2px solid var(--ink);
-  white-space: nowrap;
-}
-/* measured by a script: many narrow columns under long names */
-.results thead th {
-  white-space: normal;
-  vertical-align: bottom;
-}
-.results td {
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.results td:first-child {
-  min-width: 8em;
-  white-space: normal;
-}
-.table :is(th, td):last-child {
-  padding-right: 0;
-}
-.table [align="right"],
-.table [style*="right"] {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-
-/* on to the next page */
-.onward {
-  display: flex;
-  justify-content: space-between;
-  gap: 24px;
-  margin-top: 72px;
-  padding-top: 22px;
-  border-top: 5px solid var(--ink);
-}
-.onward a {
-  font: 400 19px/1.25 var(--sign);
+.docs main :is(h2, h3) a {
   text-decoration: none;
 }
-.onward a:hover {
+.docs main :is(h2, h3) a:hover {
   text-decoration: underline;
-  text-decoration-thickness: 3px;
+  text-decoration-thickness: 1px;
 }
-.onward span {
-  display: block;
-  font: 400 15px/1.5 var(--text);
+.docs main > p,
+.docs main > :is(ul, ol):not([class]) {
+  font-size: 17px;
+  line-height: 1.66;
+  letter-spacing: -0.012em;
+  color: var(--ink-2);
+  text-wrap: pretty;
+  margin-block: 16px;
+}
+.docs main > h1 + p {
+  font-size: clamp(18px, 1.36vw, 21px);
+  line-height: 1.53;
+  color: var(--ink-2);
+  margin-bottom: 28px;
+}
+.docs main > p :is(b, strong),
+.docs li strong {
+  color: var(--ink);
+}
+.docs main :is(p, li, dd) a:not(.go) {
+  color: var(--ink);
+  font-weight: 570;
+}
+.docs main > :is(ul, ol):not([class]) {
+  list-style: revert;
+  padding-left: 1.2em;
+}
+.docs main > :is(ul, ol):not([class]) li + li {
+  margin-top: 10px;
+}
+.docs main > :is(ul, ol):not([class]) li::marker {
+  color: var(--ink);
+  font-weight: 620;
+}
+.docs :not(pre) > code {
+  font: 500 0.88em/1.45 var(--mono);
+  letter-spacing: -0.03em;
+  border-radius: 5px;
+  padding: 0.12em 0.3em;
+  background: var(--code);
+  color: var(--ink);
+  box-decoration-break: clone;
+}
+.docs .code {
+  background: var(--code);
+  border-radius: 16px;
+  box-shadow: inset 0 0 0 1px #20211f0e;
+  overflow: hidden;
+  margin: 20px 0 24px;
+}
+.docs .code figcaption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 4px 20px;
+  border-bottom: 1px solid var(--rule);
+  font-size: 14px;
+  color: var(--ink-2);
+  font-weight: 590;
+}
+.docs .code figcaption button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  flex: none;
+  font-size: 14px;
+}
+.docs .code figcaption button:hover {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.docs .code pre {
+  padding: 18px 20px 20px;
+  overflow: auto;
+  font: 480 14px/1.65 var(--mono);
+  letter-spacing: -0.02em;
+  tab-size: 2;
+}
+.docs .code pre:focus-visible {
+  outline-offset: -3px;
+}
+.docs .code pre code {
+  font: inherit;
+}
+.docs .table {
+  overflow: auto;
+  max-width: 100%;
+  margin: 24px 0 32px;
+}
+.docs table {
+  width: 100%;
+  border-spacing: 0;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 15px;
+  line-height: 1.44;
+  letter-spacing: -0.015em;
+}
+.docs .table :is(th, td) {
+  border-bottom: 1px solid var(--rule);
+  padding: 14px 16px 14px 0;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: normal;
+}
+.docs .table :is(th, td):last-child {
+  padding-right: 0;
+}
+.docs .table thead th {
+  font-size: 14px;
+  vertical-align: bottom;
+}
+.docs .table tbody td {
   color: var(--ink-2);
 }
-.onward [rel="next"] {
+.docs .table thead:not(:has(:not(:empty, tr))) th {
+  display: none;
+}
+.docs .table.results :is(th, td):not(:first-child),
+.docs .table [align="right"] {
+  text-align: right;
+}
+.docs .table.results :is(th, td):first-child {
+  min-width: 132px;
+}
+.docs .table th {
+  font-weight: 640;
+}
+
+.docs .onward {
+  display: flex;
+  justify-content: space-between;
+  gap: 28px;
+  margin-top: 64px;
+  padding-top: 24px;
+  border-top: 1px solid var(--rule);
+}
+.docs .onward a {
+  display: grid;
+  gap: 4px;
+  font-size: 17px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.docs .onward span {
+  font-size: 14px;
+  color: var(--ink-3);
+  font-weight: 460;
+}
+.docs .onward a[rel="next"] {
   margin-left: auto;
   text-align: right;
 }
-
-/* find and menu */
-.docs .top button {
-  color: var(--ink);
-}
-.open-find kbd {
-  display: inline-block;
-  min-width: 21px;
-  margin-left: 4px;
-  padding: 0 6px 1px;
-  font: 400 13px/20px var(--mono);
-  text-align: center;
-  background: var(--paper-lit);
-  border-radius: 3px;
-  box-shadow: inset 0 0 0 1px var(--rule);
-}
-.docs :is(.open-find, .open-menu) {
-  padding-block: 5px;
-}
-.docs :is(.open-find, .open-menu):hover {
+.docs .onward a:hover {
   text-decoration: underline;
-  text-underline-offset: 4px;
 }
-.open-menu {
+.docs .open-menu {
   display: none;
 }
-.docs dialog {
-  border: 0;
-  padding: 0;
-  color: var(--ink);
-  background: var(--paper);
-}
-.docs dialog::backdrop {
-  background: rgba(29, 42, 120, 0.42);
-}
-.find {
-  width: min(660px, calc(100vw - 24px));
-  max-height: min(620px, calc(100dvh - 24px));
-  margin: min(12vh, 110px) auto auto;
-  border-radius: 4px;
-  overflow: hidden;
-}
-.find[open] {
-  display: flex;
-  flex-direction: column;
-}
-.asked {
+.docs .open-find {
+  margin: 2px 4px 24px;
+  width: calc(100% - 8px);
   display: flex;
   align-items: center;
-  gap: 16px;
-  padding: 8px 20px 8px 0;
-  border-bottom: 3px solid var(--ink);
+  gap: 12px;
+  min-height: 44px;
+  padding: 0 12px;
+  color: var(--ink-2);
+  background: var(--paper-lit);
+  border-radius: 12px;
+  box-shadow: var(--lift);
+  font-size: 15px;
+  font-weight: 530;
 }
-.asked input {
-  flex: 1;
-  min-width: 0;
-  padding: 12px 0 13px 20px;
-  font-size: 20px;
-  background: none;
-  border: 0;
-  outline: none;
+.docs .open-find:hover {
+  color: var(--ink);
+  box-shadow: var(--float);
 }
-.asked input::placeholder {
+.docs .open-find kbd {
+  margin-left: auto;
+  font: inherit;
   color: var(--ink-3);
-  opacity: 1;
+  background: var(--paper);
+  padding: 0 6px;
+  border-radius: 5px;
 }
-.find ul {
-  overflow-y: auto;
+.docs .find {
+  width: min(620px, calc(100vw - 32px));
+  max-height: 80dvh;
+  padding: 0;
+  overflow: hidden;
+  margin: max(12px, 12svh) auto auto;
+}
+.docs .find[open] {
+  display: flex;
+  flex-direction: column;
+  animation: rise 0.24s var(--ease);
+}
+.docs .asked {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-right: 20px;
+  border-bottom: 1px solid var(--rule);
+}
+.docs .asked input {
+  width: 100%;
+  background: transparent;
+  outline: none;
+  border: none;
+  font-size: 18px;
+  padding: 20px 24px;
+}
+.docs .asked:focus-within {
+  border-color: var(--ink-2);
+}
+.docs .find ul {
+  min-height: 0;
+  overflow: auto;
   overscroll-behavior: contain;
 }
-.find li {
-  padding: 11px 20px 13px;
+.docs .find ul:not(:empty) {
+  padding: 8px;
+}
+.docs .find li {
+  padding: 14px 16px;
   cursor: pointer;
+  line-height: 1.45;
+  border-radius: 12px;
 }
-.find li + li {
-  box-shadow: 0 -1px 0 var(--rule);
+.docs .find li[aria-selected="true"] {
+  background: var(--code);
 }
-.find li[aria-selected="true"] {
-  background: var(--paper-lit);
-  box-shadow: inset 5px 0 0 var(--pink-lit);
-}
-.find li b {
-  font: 400 17px/1.3 var(--sign);
-}
-.find li span {
-  margin-left: 10px;
-  font-size: 14px;
+.docs .find li span {
+  display: inline-block;
+  font-size: 13px;
+  margin-left: 12px;
   color: var(--ink-3);
 }
-.find li p {
+.docs .find li p,
+.docs .none {
   font-size: 15px;
   color: var(--ink-2);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
 }
-.find mark {
-  color: inherit;
-  background: var(--yellow);
+.docs .find mark {
+  background: transparent;
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--field);
+  text-underline-offset: 3px;
 }
-.find .none {
-  padding: 14px 20px 16px;
-  font-size: 15px;
-  color: var(--ink-2);
+.docs .none:not(:empty) {
+  padding: 24px;
 }
-.find .none:empty {
-  display: none;
+.docs .menu {
+  padding: 16px 20px 32px;
 }
-
-@media (max-width: 1180px) {
-  .desk {
-    grid-template-columns: 220px minmax(0, var(--measure));
-    justify-content: start;
+.docs .menu .shut {
+  display: flex;
+  margin-left: auto;
+}
+@media (max-width: 1139px) {
+  .docs .desk {
+    grid-template-columns: 214px minmax(0, 1fr);
   }
-  .on-this-page {
+  .docs .on-this-page {
     display: none;
   }
 }
-@media (max-width: 860px) {
-  .desk {
+@media (max-width: 850px) {
+  .docs .desk {
     display: block;
+    padding: 0 0 56px;
+    max-width: 720px;
   }
-  .desk main {
-    max-width: var(--measure);
-    margin-inline: auto;
-    padding: 28px 0 56px;
+  .docs .doc-rail {
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    overflow: visible;
+    top: 0;
+    padding: 4px 0;
+    background: var(--paper);
+    border-bottom: 1px solid var(--rule);
   }
-  .desk > .pages,
-  .docs .top nav > a,
-  .open-find kbd {
+  .docs .pages {
     display: none;
   }
-  .open-menu {
-    display: block;
+  .docs .open-find,
+  .docs .open-menu {
+    display: flex;
+    align-items: center;
+    width: auto;
+    min-height: 44px;
+    box-shadow: none;
+    background: transparent;
+    padding: 0;
+    margin: 0;
+    font-size: 15px;
+    font-weight: 550;
+    gap: 8px;
   }
-  .docs .top button {
-    padding: 10px 6px;
-    margin: 0 -6px;
-    font-size: 16px;
+  .docs .open-find kbd {
+    display: none;
   }
-  .desk main :is(h2, h3) {
-    scroll-margin-top: 70px;
+  .docs .open-menu {
+    margin-left: auto;
   }
-  .menu {
-    width: min(340px, 86vw);
+  .docs .menu {
+    margin: auto 0 0;
+    width: 100%;
     max-width: none;
-    height: 100dvh;
-    max-height: none;
-    margin: 0 0 0 auto;
+    border-radius: 24px 24px 0 0;
   }
-  .docs .top .menu nav {
-    display: block;
-    padding: 4px 24px 40px;
+  .docs main {
+    padding-top: 32px;
   }
-  .menu nav section a {
-    padding: 9px 0 10px;
+  .docs main h1 {
+    font-size: clamp(34px, 7vw, 46px);
+    margin-bottom: 16px;
+  }
+  .docs main > :is(p, ol, ul):not([class]) {
+    font-size: 16px;
+    line-height: 1.58;
+  }
+  .docs main h1 + p:not([class]) {
     font-size: 18px;
   }
-  .menu nav section a[aria-current]::before {
-    margin-bottom: -3px;
+  .docs .code figcaption {
+    padding: 2px 16px;
+    gap: 12px;
   }
-  .docs .top .shut {
-    display: block;
-    margin: 0 0 0 auto;
-    padding: 14px var(--edge);
-    text-decoration: underline;
-    text-decoration-color: var(--rule);
-    text-underline-offset: 4px;
+  .docs .code pre {
+    font-size: 13px;
+    padding: 16px;
   }
-  .find {
+  .docs .find {
     margin-top: 12px;
+    max-height: 76dvh;
   }
-  .onward {
-    margin-top: 56px;
+  .docs .asked input {
+    padding: 16px;
+  }
+}
+.docs .code .bare + pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.docs .code figcaption.bare {
+  color: var(--ink-3);
+}
+.docs .on-this-page nav h2 {
+  margin-top: 8px;
+}
+.docs .menu .shut {
+  min-width: 52px;
+}
+@media (max-width: 850px) {
+  .docs .open-menu {
+    min-width: 56px;
+    justify-content: flex-end;
+  }
+  .docs .find li span {
+    display: block;
+    margin-left: 0;
+  }
+}
+@media (max-width: 850px) {
+  .docs .open-menu.on-page + .open-menu {
+    margin-left: 4px;
   }
 }

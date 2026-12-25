@@ -1,381 +1,400 @@
-/* the pictures in the docs. Every line in them is a road, as in the mark */
-.docs svg text {
-  fill: var(--ink);
-  font: 400 22px/1 var(--sign);
-}
-.docs svg .does {
-  fill: var(--ink-2);
-  font: 400 20px/1 var(--text);
-}
-.docs svg path {
-  fill: none;
-}
-.docs svg .yours {
-  stroke: var(--ink);
-  stroke-width: 16;
-}
-.roads,
-.together {
-  display: block;
-  width: 100%;
-  margin: 30px 0 34px;
-}
-.roads .copy {
-  stroke: var(--pink-lit);
-  stroke-width: 16;
-}
-.together .ground {
-  fill: var(--paper-lit);
-}
-.together .lane {
-  stroke-width: 6;
-}
-.together .wire {
-  stroke: var(--ink);
-  stroke-width: 4;
-}
-
-/* the idea in four pictures */
-.idea {
-  counter-reset: picture;
+.docs .idea {
+  margin-block: 32px;
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 34px 24px;
-  margin: 40px 0 26px;
+  gap: 20px;
 }
-.idea > li {
-  counter-increment: picture;
+.docs .idea [role="group"] {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 16px;
+  background: var(--code);
 }
-.idea .picture {
-  aspect-ratio: 1.66;
+.docs .idea button {
+  flex: 1;
+  min-height: 44px;
+  font-size: 15px;
+  font-weight: 540;
+  border-radius: 12px;
+  color: var(--ink-2);
+  transition: background 0.16s var(--ease);
 }
-.idea > li:nth-child(3) {
-  grid-column: 1 / -1;
+.docs .idea button[aria-pressed="true"] {
+  box-shadow: var(--lift);
+  background: var(--paper-lit);
+  color: var(--ink);
 }
-.idea > li:nth-child(4) {
-  grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: subgrid;
-  align-items: center;
+.docs .idea button:hover {
+  color: var(--ink);
+  background: var(--paper-lit);
 }
-.idea .copies {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 12px;
+.docs .idea-strip {
+  height: clamp(140px, 14vw, 196px);
+  mask-image: linear-gradient(0deg, transparent, #000 9%);
 }
-.idea li > p {
-  position: relative;
-  padding: 10px 0 0 32px;
-  font-size: 17px;
-  line-height: 1.5;
-  text-wrap: pretty;
-}
-.idea li > p::before {
-  content: counter(picture);
-  position: absolute;
-  left: 0;
-  top: 8px;
-  font: 400 20px/1.4 var(--sign);
-  color: var(--pink);
-}
-
-/* the reader */
-.reader {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0 28px;
-  margin: 26px 0 8px;
-}
-.reader label span {
-  display: block;
-  margin-bottom: 6px;
+.docs .idea figcaption,
+.docs .idea [role="status"] {
+  text-align: center;
   font-size: 15px;
   color: var(--ink-2);
 }
-.reader textarea {
+.docs .guide-copies {
+  display: grid;
+  gap: 4px;
+}
+.docs .guide-copies li {
+  display: grid;
+  grid-template-columns: minmax(124px, 31%) 1fr;
+  align-items: center;
+  gap: 12px;
+}
+.docs .guide-copies b {
+  font-size: 15px;
+}
+.docs .guide-copies canvas {
+  height: 74px;
+}
+
+.docs :is(.roads, .together) {
   display: block;
   width: 100%;
-  min-height: 218px;
-  padding: 14px 16px;
-  font-size: 18px;
-  line-height: 1.5;
+  margin: 32px 0;
+  overflow: visible;
+}
+.docs :is(.roads, .together) text {
+  fill: var(--ink);
+  font: 580 21px var(--text);
+  letter-spacing: -0.03em;
+}
+.docs :is(.roads, .together) .does {
+  fill: var(--ink-3);
+  font: 450 18px var(--text);
+}
+.docs :is(.roads, .together) path {
+  fill: none;
+}
+.docs :is(.roads, .together) .yours {
+  stroke: var(--ink);
+  stroke-width: 8;
+}
+.docs .roads .copy {
+  stroke: var(--field);
+  stroke-width: 7;
+}
+.docs .roads .ended {
+  stroke-dasharray: 12 8;
+}
+.docs .together .ground {
+  fill: var(--paper-lit);
+  rx: 16px;
+}
+.docs .together .lane {
+  stroke-width: 4px;
+}
+.docs .together .wire {
+  stroke: var(--field);
+  stroke-width: 2;
+}
+
+.docs .reader {
+  margin: 24px 0 40px;
+}
+.docs .reader label span {
+  display: block;
+  margin-bottom: 8px;
+  font-weight: 590;
+}
+.docs .reader textarea {
+  width: 100%;
+  padding: 16px 20px;
+  line-height: 1.48;
   resize: vertical;
-  background: var(--paper-lit);
-  border: 0;
-  border-radius: 4px;
+  box-shadow: var(--low);
+  min-height: 132px;
+  border-radius: 16px;
+  display: block;
 }
-.made {
-  padding-top: 28px;
-  font-size: 16px;
+.docs .reader-scene {
+  height: clamp(108px, 15vw, 188px);
+  margin: 8px auto;
+  mask-image: linear-gradient(0deg, transparent, black 8%);
 }
-.made li {
+.docs .reader-output li {
   display: grid;
-  grid-template-columns: 9.4em 1fr;
-  gap: 10px;
-  padding: 7px 0 8px;
+  grid-template-columns: minmax(8.6em, 34%) 1fr;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 0;
   border-bottom: 1px solid var(--rule);
 }
-.made p {
-  padding-top: 9px;
+.docs .reader-output li b {
+  font-size: 15px;
+  font-weight: 540;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+.docs .reader-output p {
+  margin-top: 12px;
   color: var(--ink-2);
 }
-.made .trouble {
-  margin-top: 12px;
-  padding: 1px 0 2px 14px;
-  color: var(--ink);
-  box-shadow: inset 5px 0 0 var(--pink-lit);
+.docs .reader-output .trouble {
+  color: var(--danger);
 }
-
-/* the eight, and what the checker asks */
-.tempers,
-.checks {
-  margin: 24px 0 26px;
+.docs :is(.tempers, .checks) {
+  margin: 24px 0 36px;
 }
-.tempers > div,
-.checks > div {
+.docs :is(.tempers, .checks) > div {
   display: grid;
-  grid-template-columns: 232px 1fr;
+  grid-template-columns: minmax(164px, 34%) 1fr;
   gap: 4px 24px;
-  padding: 11px 0 12px;
-  font-size: 17px;
-  line-height: 1.45;
+  align-items: baseline;
+  padding: 16px 0;
+  line-height: 1.5;
   border-bottom: 1px solid var(--rule);
 }
-.tempers dt {
-  padding-left: 18px;
-  font: 400 17px/1.4 var(--sign);
-  box-shadow: inset 5px 0 0 var(--copy);
+.docs :is(.tempers, .checks) dt {
+  font-weight: 610;
 }
-.tempers dt a {
-  text-decoration: none;
+.docs .tempers dt a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
 }
-.tempers dt a:hover {
-  text-decoration: underline;
-  text-decoration-color: var(--copy);
-  text-decoration-thickness: 3px;
-}
-.checks dt {
-  font: 400 17px/1.4 var(--sign);
-}
-.checks dd {
-  padding-left: 18px;
-  box-shadow: inset 5px 0 0 var(--pink-lit);
+.docs :is(.tempers, .checks) dd {
+  color: var(--ink-2);
 }
 
-/* the engine in miniature */
-.ledger {
-  margin: 28px 0 32px;
+.docs .ledger {
+  margin: 32px 0;
 }
-.ledger table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 17px;
+.docs .ledger thead th {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--field);
+  font-weight: 610;
 }
-.ledger th {
-  text-align: left;
-  font-weight: 700;
+.docs .ledger tbody th {
+  font-weight: 550;
 }
-.ledger thead th {
-  padding: 0 10px 8px 0;
-  font: 400 17px/1.3 var(--sign);
-  border-bottom: 5px solid var(--ink);
-}
-.ledger thead th + th {
-  padding-left: 14px;
-}
-.ledger tbody :is(th, td) {
-  height: 66px;
+.docs .ledger tbody :is(th, td) {
+  padding: 8px;
+  min-height: 64px;
   vertical-align: top;
   border-bottom: 1px solid var(--rule);
 }
-.ledger tbody th {
-  padding: 12px 10px 0 0;
-}
-.ledger td {
+.docs .ledger td {
   width: 33%;
-  padding: 9px 10px 0 14px;
+  vertical-align: top;
 }
-.ledger td.from-own {
-  background: color-mix(in srgb, var(--pink-lit) 30%, transparent);
+.docs .ledger .from-own {
+  background: #e0eee7;
 }
-.ledger td.from-history {
-  background: color-mix(in srgb, var(--yellow) 60%, transparent);
+.docs .ledger .from-history {
+  background: var(--code);
 }
-.time {
+.docs .ledger .time {
   display: flex;
   align-items: center;
   gap: 4px;
 }
-.time b {
-  min-width: 74px;
+.docs .ledger .time b {
+  min-width: 68px;
   text-align: center;
+  font-size: 15px;
+  font-weight: 560;
   font-variant-numeric: tabular-nums;
 }
-.time button {
-  width: 32px;
-  height: 32px;
-  text-align: center;
+.docs .ledger .time button {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  box-shadow: var(--low);
   background: var(--paper-lit);
-  border-radius: 4px;
+  border-radius: 12px;
+  font-size: 20px;
 }
-.time button:hover {
-  color: var(--paper-lit);
+.docs .ledger .time button:hover {
   background: var(--ink);
+  color: var(--paper-lit);
 }
-.ledger small {
+.docs .ledger small {
   display: block;
-  margin: 1px 0 4px;
-  width: 146px;
-  text-align: center;
-  white-space: nowrap;
+  width: 164px;
   font-size: 13px;
-  line-height: 1.2;
+  margin-top: 4px;
+  text-align: center;
+  color: var(--ink-2);
 }
-.clash {
+.docs .clash,
+.docs .moves {
   display: flex;
+  align-items: center;
+  gap: 12px;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 18px;
+  margin: 16px 0;
 }
-.clash legend {
-  padding: 0;
+.docs .clash legend {
   margin-bottom: 8px;
 }
-.clash button {
-  padding: 8px 14px 9px;
+.docs .clash button {
+  padding: 8px 12px;
+  min-height: 44px;
+  border-radius: 12px;
+  box-shadow: var(--low);
   background: var(--paper-lit);
-  border-radius: 4px;
 }
-.clash button[aria-pressed="true"] {
-  color: var(--paper-lit);
+.docs .clash button[aria-pressed="true"] {
   background: var(--ink);
+  color: var(--paper-lit);
 }
-.ledger .moves {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px 22px;
-  margin-top: 20px;
-}
-.ledger .quiet {
-  padding-block: 6px;
-}
-.ledger .said {
-  flex: 1 1 240px;
+.docs .moves .said {
+  flex: 1 1 100%;
   min-height: 3em;
-  align-content: center;
-  font-size: 16px;
-  line-height: 1.45;
+  line-height: 1.5;
+  color: var(--ink-2);
+  margin-top: 4px;
 }
-.stored {
+.docs .stored {
+  background: var(--code);
+  border-radius: 16px;
   display: grid;
   grid-template-columns: 1fr 1fr;
-  margin-top: 20px;
-  background: var(--paper-lit);
-  border-radius: 4px;
-  font: 400 13.5px/1.6 var(--mono);
+  gap: 20px;
+  padding: 20px;
+  font: 13px/1.55 var(--mono);
+  letter-spacing: -0.01em;
 }
-.stored > div {
-  min-height: 84px;
-  padding: 12px 18px 14px;
+.docs .stored dt {
+  font-weight: 660;
 }
-.stored dt {
-  font-weight: 700;
-}
-.stored span {
+.docs .stored span {
   display: block;
 }
-.stored i {
-  font-style: normal;
+.docs .stored i {
   color: var(--ink-3);
+  font-style: normal;
 }
-
-/* numbers, each on a road as long as it took */
-.measured td {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-.measured thead th:nth-child(n + 3) {
+.docs .measured :is(th, td):nth-child(n + 3) {
   text-align: right;
 }
-.measured tbody th {
-  font-weight: 400;
+.docs .measured tbody th {
+  font-weight: 470;
 }
-.measured td:nth-child(2) {
+.docs .measured tbody td:nth-child(2) {
   width: 32%;
-  min-width: 150px;
-  text-align: left;
+  min-width: 140px;
 }
-.measured i {
-  display: block;
+.docs .measured i {
   height: 5px;
-  margin-top: 5px;
+  margin-top: 4px;
+  display: block;
+  background: var(--field);
+  border-radius: 2px;
+}
+.docs .measured .has-world i {
   background: var(--ink);
 }
-.measured .has-world i {
-  background: var(--pink-lit);
-}
 
-@media (max-width: 640px) {
-  .idea,
-  .reader {
+@media (max-width: 850px) {
+  .docs .idea-strip {
+    height: clamp(106px, 26vw, 144px);
+  }
+  .docs .idea button {
+    font-size: 14px;
+  }
+  .docs .guide-copies canvas {
+    height: 52px;
+  }
+  .docs .guide-copies b {
+    font-size: 14px;
+  }
+  .docs .reader textarea {
+    min-height: 168px;
+  }
+  .docs :is(.tempers, .checks) > div {
+    grid-template-columns: 1fr;
+    gap: 4px;
+    padding: 12px 0;
+  }
+  .docs .stored {
     grid-template-columns: 1fr;
   }
-  .idea {
-    gap: 26px;
+}
+@media (max-width: 620px) {
+  .docs .ledger table {
+    table-layout: fixed;
+    font-size: 14px;
   }
-  .idea .copies {
+  .docs .ledger .time {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+    justify-items: center;
+  }
+  .docs .ledger .time b {
+    grid-area: 1/1/2/3;
+  }
+  .docs .ledger td {
+    width: 34%;
+  }
+  .docs .ledger tbody :is(th, td) {
+    padding: 8px 2px;
+  }
+  .docs .ledger small {
+    width: 100%;
+  }
+  .docs .moves {
     gap: 8px;
   }
-  .reader textarea {
-    min-height: 176px;
+  .docs .moves .go {
+    padding-inline: 16px;
   }
-  .made {
-    padding-top: 14px;
-  }
-  .tempers > div,
-  .checks > div {
-    grid-template-columns: 1fr;
-  }
-  .tempers dd {
-    padding-left: 18px;
-  }
-  .ledger table {
+  .docs .reader-output li {
     font-size: 15px;
   }
-  .ledger tbody :is(th, td) {
-    height: 72px;
+  .docs .reader-output li b {
+    font-size: 14px;
   }
-  .ledger thead th {
-    font-size: 15px;
+  .docs .ledger .time button {
+    max-width: 100%;
   }
-  .ledger td {
-    padding: 8px 4px 0 6px;
+}
+.docs .measured caption {
+  text-align: left;
+  font-size: 18px;
+  font-weight: 610;
+  letter-spacing: -0.025em;
+  margin-bottom: 8px;
+}
+.docs .measured abbr {
+  display: none;
+}
+@media (max-width: 620px) {
+  .docs .measured .wide-title {
+    display: none;
   }
-  .ledger tbody th {
-    padding-top: 17px;
+  .docs .measured abbr {
+    display: inline;
+    text-decoration: none;
   }
-  .ledger thead th + th {
-    padding: 0 4px 8px 6px;
+  .docs .measured table {
+    table-layout: fixed;
+    font-size: 14px;
   }
-  .time {
-    gap: 0;
+  .docs .measured :is(td, th) {
+    padding-inline-end: 6px;
+    overflow-wrap: anywhere;
+    font-size: 14px;
   }
-  .time b {
-    min-width: 62px;
+  .docs .measured thead th:first-child {
+    width: 42%;
   }
-  .time button {
-    width: 28px;
-    height: 40px;
+  .docs .measured thead th:nth-child(2) {
+    width: 22%;
   }
-  .ledger small {
-    width: 118px;
+  .docs .measured tbody td:nth-child(2) {
+    min-width: 0;
   }
-  .stored {
-    grid-template-columns: 1fr;
-  }
-  .stored > div {
-    min-height: 0;
-    padding: 10px 14px;
+  .docs .measured thead th:nth-child(3) {
+    width: 16%;
   }
 }

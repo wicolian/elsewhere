@@ -1,5 +1,6 @@
-import { clock, read, type Day, type Thing } from "day-rules";
+import { applyShock, clock, read, type Day, type Thing } from "day-rules";
 import { useMemo, useState } from "react";
+import { Strip } from "../../land";
 import { EXAMPLES } from "../../pages/new/examples";
 
 const EIGHT = 8 * 60;
@@ -7,7 +8,10 @@ const EIGHT = 8 * 60;
 /** The reader of the app, in the docs: change the words and see what it makes of them. */
 export function Reader() {
   const [text, setText] = useState(EXAMPLES[0]!.says);
-  const { day, shock, unsure } = useMemo(() => read(text, { minute: EIGHT }), [text]);
+  const { day, shock, unsure } = useMemo(() => {
+    const heard = read(text, { minute: EIGHT });
+    return { ...heard, day: heard.shock ? applyShock(heard.day, heard.shock) : heard.day };
+  }, [text]);
   return (
     <div className="reader">
       <label>
@@ -19,19 +23,22 @@ export function Reader() {
           spellCheck={false}
         />
       </label>
-      <div className="made" aria-live="polite">
+      <Strip className="reader-scene" day={day} />
+      <div className="reader-output" aria-live="polite">
         <ul>
-          {day.things.map((thing) => (
-            <li key={thing.key}>
-              <b>
-                {clock(thing.start)} to {clock(thing.end)}
-              </b>
-              <span>
-                {thing.title}
-                {company(day, thing)}
-              </span>
-            </li>
-          ))}
+          {day.things
+            .toSorted((a, b) => a.start - b.start)
+            .map((thing) => (
+              <li key={thing.key}>
+                <b>
+                  {clock(thing.start)} to {clock(thing.end)}
+                </b>
+                <span>
+                  {thing.title}
+                  {company(day, thing)}
+                </span>
+              </li>
+            ))}
         </ul>
         {!day.things.length && !shock && !unsure.length && (
           <p>Type what is on, like "lunch with Sam at 1".</p>

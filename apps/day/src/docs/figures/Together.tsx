@@ -1,8 +1,8 @@
-import { COPY_INKS } from "../../town/inks";
+import { TEMPERS } from "day-rules";
 
 const REAL = 268;
 /** Where the eight copies run, from the outside in. */
-const LANES = COPY_INKS.map((ink, i) => ({ ink, y: 232 - i * 12, from: 176 - i * 7, back: 404 + i * 5 }));
+const LANES = TEMPERS.map(({ key }, i) => ({ key, y: 232 - i * 12, from: 176 - i * 7, back: 404 + i * 5 }));
 const KEPT = LANES[3]!;
 
 const leave = ({ y, from }: (typeof LANES)[number]) =>
@@ -35,13 +35,13 @@ export function Together() {
       </text>
       {LANES.map((lane) => (
         <path
-          key={lane.ink}
+          key={lane.key}
           className="lane"
-          stroke={lane.ink}
+          stroke={lane === KEPT ? "var(--ink)" : "var(--field)"}
           d={`${leave(lane)}H${lane === KEPT ? 330 : lane.back - 60}`}
         />
       ))}
-      <path className="lane" stroke={KEPT.ink} d={`M330 ${KEPT.y}C376 ${KEPT.y} 372 ${REAL} 412 ${REAL}`} />
+      <path className="lane" stroke="var(--ink)" d={`M330 ${KEPT.y}C376 ${KEPT.y} 372 ${REAL} 412 ${REAL}`} />
       <path className="yours" d={`M0 ${REAL}H462`} />
       <text className="does" x="16" y="294">
         your real day

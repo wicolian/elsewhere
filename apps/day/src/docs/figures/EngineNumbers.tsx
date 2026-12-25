@@ -19,11 +19,18 @@ function Costs({ of, on }: { of: Measured[]; on: string }) {
   return (
     <div className="table measured" role="region" aria-label={on} tabIndex={0}>
       <table>
+        <caption>{on}</caption>
         <thead>
           <tr>
-            <th scope="col">{on}</th>
-            <th scope="col">Milliseconds</th>
-            <th scope="col">Documents read</th>
+            <th scope="col">Operation</th>
+            <th scope="col">
+              <span className="wide-title">Milliseconds</span>
+              <abbr title="Milliseconds">ms</abbr>
+            </th>
+            <th scope="col">
+              <span className="wide-title">Documents read</span>
+              <abbr title="Documents read">Read</abbr>
+            </th>
             <th scope="col">Written</th>
           </tr>
         </thead>

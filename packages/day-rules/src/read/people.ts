@@ -69,11 +69,13 @@ export class People {
   in(said: string, side: Person["side"]): Person[] {
     const found = new Set<Person>();
     let open = false;
-    const spots = [WITH, VERB, OWNER, BRACKETS].flatMap((pattern) => [...said.matchAll(pattern)].map((m) => ({ at: m.index, name: m[1]!, and: /^and\b/i.test(m[0]) })));
+    const spots = [WITH, VERB, OWNER, BRACKETS].flatMap((pattern) => [...said.matchAll(pattern)].map((m) => ({ at: m.index, name: m[1]!, and: /^and\b/i.test(m[0]), owner: pattern === OWNER })));
     for (const spot of spots.sort((a, b) => a.at - b.at)) {
       // "And" only goes on with a list of names. "Lunch and Berlin" is not one.
       if (spot.and && !open) continue;
-      const person = this.find(spot.name, { side });
+      // Ballet, swimming and homework with a name in front are a child's. "Ella's party" can be anybody's.
+      const isChild = spot.owner && /^\S+ (?:ballet|swimming|football|soccer|gymnastics|judo|karate|dance|piano|violin|homework|nap|bath|bedtime|school|nursery|playdate|sports day|recital|parents'? evening)\b/i.test(said.slice(spot.at));
+      const person = this.find(spot.name, { side, child: isChild });
       if (person && person.role !== "you") found.add(person);
       open = person !== null;
     }

@@ -2,7 +2,7 @@ import { kindOf } from "../kinds.ts";
 import type { Kind } from "../kinds.ts";
 import { travelBetween } from "../problems.ts";
 import type { Day, Minute, Person, Shock, Thing } from "../types.ts";
-import { agree, clock, doThing, nameThing, upper } from "../words.ts";
+import { agree, clock, doThing, isLift, nameThing, upper } from "../words.ts";
 import { settle } from "./halves.ts";
 import { People } from "./people.ts";
 import { clauses, piecesIn } from "./pieces.ts";
@@ -41,7 +41,7 @@ export function read(text: string, { minute, day: about }: { minute: Minute; day
   const people = new People(about, source);
   const unsure: Reading["unsure"] = [], pieces: Reading["pieces"] = [];
 
-  const all = clauses(low).flatMap((c) => splitWrong(low, c));
+  const all = goesOn(low, clauses(low).flatMap((c) => splitWrong(low, c)));
   const wrong = all.filter((c) => soundsWrong(inside(low, c)));
   const drafts: Draft[] = [];
   for (const piece of piecesIn(low, all.filter((c) => !wrong.includes(c)))) {
@@ -86,6 +86,17 @@ function splitWrong(low: string, span: Span): Span[] {
   return [span];
 }
 
+/** "The plumber is late, he comes at 2" is one trouble in two breaths. */
+function goesOn(low: string, all: Span[]): Span[] {
+  const found: Span[] = [];
+  for (const c of all) {
+    const last = found[found.length - 1];
+    if (last && soundsWrong(inside(low, last)) && /^(?:(?:and|so|but) )?(?:he|she|it|they)(?:'s|'ll|'re| will| is| are)? (?:only |now )?(?:be |here |there |back |come|comes|coming|arriv|start|begin|land|leav|ready|at|open)\S*.*\d/.test(inside(low, c))) found[found.length - 1] = { from: last.from, to: c.to };
+    else found.push(c);
+  }
+  return found;
+}
+
 function draftOf(piece: Piece, source: string, low: string, people: People, last: Draft | undefined): Draft | null {
   let said = inside(source, piece);
   const lengths = [...lengthsIn(low, piece)].filter((l) => !piece.time || l.to <= piece.time.from || l.from >= piece.time.to);
@@ -103,15 +114,19 @@ function draftOf(piece: Piece, source: string, low: string, people: People, last
   if (/^(?:one|other|other one|another|another one|second|second one)$/i.test(title) && last) title = last.title;
 
   const kind = kindOf(title);
-  const isLift = /^(?:pick|collect|fetch|drop|take|get|bring|walk)\b/i.test(title);
-  if (isLift && /\b(?:them|him|her)\b/i.test(title)) {
+  const isTrip = isLift(title) || /^walk\b/i.test(title);
+  if (isTrip && /\b(?:them|him|her)\b/i.test(title)) {
     const child = [...people.all].reverse().find((p) => p.role === "child");
     if (child) { title = title.replace(/\b(?:them|him|her)\b/i, child.name.replace(/^The |^Your /, (own) => own.toLowerCase())); others.push(child); }
   }
   // Whoever has to be brought somewhere is a child, unless they arrive at a station.
-  const isRide = !/\b(?:station|airport)\b/i.test(title) && isLift;
+  const isRide = !/\b(?:station|airport)\b/i.test(title) && isTrip;
   const everybody = others.map((p) => (isRide && p.role === "adult" && p !== named.doer ? (people.find(p.name, { child: true }) ?? p) : p));
-  for (const p of people.all) if (p.role === "child" && !everybody.includes(p) && isLift && title.toLowerCase().includes(p.name.toLowerCase())) everybody.push(p);
+  for (const p of people.all) if (p.role === "child" && !everybody.includes(p) && isTrip && title.toLowerCase().includes(p.name.toLowerCase())) everybody.push(p);
+
+  // Dad comes along to the station. He is not what you pick up there.
+  const along = isTrip ? / with (\S+)$/i.exec(title) : null;
+  if (along && everybody.length > 1 && everybody.some((p) => p.role === "adult" && p.name.toLowerCase() === along[1]!.toLowerCase())) title = title.slice(0, along.index);
 
   const known = kind !== null || piece.time !== null || lengths.length > 0 || placeOf(title, undefined, undefined).place !== "other" || doThing({ title }) !== null || everybody.length > 0;
   if (!known || SMALL_TALK.test(title)) return null;
@@ -169,9 +184,14 @@ function timed(drafts: Draft[], now: Minute, travel: Minute, before: readonly Th
     const others = [...draft.others, ...(desk && draft.doer.role === "you" ? [people.desk(desk, "home")] : [])];
     const thing: Thing = {
       key: keyOf(title, [...before, ...rows.map((r) => r.thing)]), title, place, where, start, end: Math.max(end, start + 5), doer: draft.doer.key, with: [...new Set(others.map((p) => p.key))],
-      weight: draft.child && kind === null ? 2 : (kind?.weight ?? 1), firm: [...firmOf(title, draft.child)], light: kind?.light ?? false, state: "on", stuck: null,
+      weight: kind === null && (draft.child || isLift(title)) && draft.others.length ? 2 : (kind?.weight ?? 1), firm: firmOf(title, place, others), light: kind?.light ?? false, state: "on", stuck: null,
     };
     rows.push({ draft, thing, guessed });
+  }
+  // What today is about: when nothing stands out by itself, the longest of what matters.
+  if (rows.length && ![...before, ...rows.map((r) => r.thing)].some((t) => t.weight === 3)) {
+    const [big] = rows.filter((r) => r.thing.weight === 2 && !isLift(r.thing.title)).sort((a, b) => b.thing.end - b.thing.start - (a.thing.end - a.thing.start));
+    if (big) big.thing.weight = 3;
   }
   for (const { draft, thing, guessed } of rows) pieces.push({ ...at(draft.piece), thing: thing.key, guessed });
   return fitted(rows.map((r) => ({ thing: r.thing, isGuess: r.guessed.includes("end") })), before, travel);

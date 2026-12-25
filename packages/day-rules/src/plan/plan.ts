@@ -8,6 +8,8 @@ import { rescue } from "./rescue.ts";
 import { search } from "./search.ts";
 
 const ROUNDS = 3;
+/** With fewer things than this there may not be eight sensible ways to go. */
+const SHORT_DAY = 6;
 
 /** The eight plans for a day are made together, because each has to differ from the others. A day never changes, so keep them. */
 const made = new WeakMap<Day, Map<TemperKey, Plan>>();
@@ -46,7 +48,12 @@ function cheapest<T extends { ends: string[]; costs: number[] }>(ideas: T[], tem
   let found = ideas[0]!;
   for (const idea of ideas) {
     let cost = idea.costs[temper]!;
-    for (const ends of others) if (cost < lowest) cost += tooClose(idea.ends, ends);
+    // On a short day two people may well want the same, and that is better than a silly change to look different.
+    if (idea.ends.length < SHORT_DAY) {
+      const close = others.map((ends) => tooClose(idea.ends, ends)), most = Math.max(0, ...close);
+      cost += most + (close.reduce((sum, c) => sum + c, 0) - most) / 3;
+    }
+    else for (const ends of others) if (cost < lowest) cost += tooClose(idea.ends, ends);
     if (cost < lowest) [found, lowest] = [idea, cost];
   }
   return found;
@@ -60,9 +67,9 @@ function endings(before: Day, after: Day): string[] {
       .map((t) => (t.state === "on" ? `${t.start} ${t.doer} ${t.where}` : "not today")).sort().join());
 }
 
-/** What it costs a plan to look like one that another temper already has. */
+/** What it costs a plan to look like one that another temper already has. A short day has only so many ways to go, so there it costs less. */
 function tooClose(a: string[], b: string[]): number {
   let differ = 0;
   for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) differ++;
-  return [500, 8, 1.5][differ] ?? 0;
+  return [a.length < SHORT_DAY ? 6 + 4 ** (a.length - 4) : 500, Math.max(2, Math.min(8, 2 * (a.length - 3))), 1.5][differ] ?? 0;
 }

@@ -54,11 +54,12 @@ function differences(day: Day, was: Thing, now: Thing, isPart: boolean): Change[
   const found: Change[] = [];
   if (isPart) found.push(one("split", `${doesThing(day, now)} ${from(now)}.`));
   else if (now.doer !== was.doer) found.push(one("handed", `${doesThing(day, now)}${was.doer ? ` instead of ${nameOf(day, was.doer)}` : ""}.`));
-  if (now.start !== was.start) found.push(one("moved", `${does("moves")} from ${clock(was.start)} to ${clock(now.start)}.`));
+  const endsAsBefore = now.start !== was.start && now.end === was.end && !isPart;
+  if (now.start !== was.start) found.push(one("moved", `${does("moves")} from ${clock(was.start)} to ${clock(now.start)}${endsAsBefore ? ` and still ${agree(now, "ends")} at ${clock(now.end)}` : ""}.`));
   if (now.place === "online" && was.place !== "online") found.push(one("online", `${does("goes")} online.`));
   else if (now.where === HOME && was.where !== HOME) found.push(one("home", `${does("happens")} at home.`));
   else if (now.where !== was.where) found.push(one("changed", `${does("is")} at ${now.where} now.`));
-  if (!isPart && now.end - now.start !== was.end - was.start)
+  if (!isPart && !endsAsBefore && now.end - now.start !== was.end - was.start)
     found.push(one("shortened", `${now.end - now.start < was.end - was.start ? `${does("ends")} early` : `${does("runs")} longer`}, at ${clock(now.end)}.`));
   const without = was.with.filter((p) => !inThing(now, p) && personOf(day, p)?.role !== "desk");
   if (without.length) found.push(one("changed", `${does("happens")} without ${list(without.map((p) => nameOf(day, p)))}.`));

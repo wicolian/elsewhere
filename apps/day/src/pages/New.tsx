@@ -25,8 +25,9 @@ export type Given = { said?: string; start?: boolean; instead?: string };
 
 /** From this hour on you probably mean tomorrow. */
 const EVENING = 20;
-/** The town waits for a pause, so it does not build a house for every letter. */
+/** The town waits for a pause or the end of a part, so it does not build a house for every letter. */
 const PAUSE_MS = 280;
+const PART = /[,.;!\n]\s*$/;
 const NOTES = 3;
 
 /** Type or say your day, and it is built while you do. */
@@ -45,7 +46,10 @@ export function New() {
   const later = picked ?? dayIn(text) ?? (new Date().getHours() >= EVENING ? 1 : 0);
   const midnight = midnightOf(later);
   const { day, marks, notes } = useMemo(() => understand(text, blank(midnight)), [text, midnight]);
-  const calm = useCalm(useMemo(() => ({ day, notes }), [day, notes]));
+  const calm = useCalm(
+    useMemo(() => ({ day, notes }), [day, notes]),
+    PART.test(text) ? 0 : PAUSE_MS,
+  );
 
   const start = useMutation(api.days.start);
   const tell = useMutation(api.words.read.day);
@@ -188,12 +192,12 @@ function dayIn(text: string): 0 | 1 | null {
   return /\b(today|tonight|this (morning|afternoon|evening))\b/i.test(text) ? 0 : null;
 }
 
-/** The last value that stayed the same for a moment. */
-function useCalm<T>(value: T): T {
+/** The last value that stayed the same for this long. */
+function useCalm<T>(value: T, ms: number): T {
   const [calm, setCalm] = useState(value);
   useEffect(() => {
-    const settled = setTimeout(() => setCalm(value), PAUSE_MS);
+    const settled = setTimeout(() => setCalm(value), ms);
     return () => clearTimeout(settled);
-  }, [value]);
+  }, [value, ms]);
   return calm;
 }

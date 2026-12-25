@@ -57,6 +57,27 @@ dots, no all-caps labels, no arrows stuck on the end of buttons.
 Edit only the folder you own. If a contract below must change, change this file in the same edit and say so in your report.
 Work with pnpm, TypeScript strict, ESM. No `any` in public types. Never commit secrets.
 
+## The site: a whole product, not a demo page
+
+| Path | What | Sign-in |
+|---|---|---|
+| `/` | The landing page: what it is, the town live in the first screen, how it works, what we checked, for developers | no |
+| `/demo` | A sample day, the full product. One tap from the landing page | no, ever |
+| `/new` | Say your own day, by voice or in words | no |
+| `/day/:id` | One day: the town, what went wrong, the eight, the letters | owner, or a link made on purpose |
+| `/days` | Your days and your people | yes |
+| `/sign-in`, `/callback` | WorkOS AuthKit | |
+| `/r/:token` | The page a person gets from a letter | no |
+| `/docs/*` | Guides for people, and the engine: install, API, how it works, limits, numbers | no |
+| `/privacy` | What we keep, for how long, how to delete it. Short and true | no |
+
+Sign-in never stands in front of the product. It is asked for once, when there is something worth keeping: "Keep this day
+and your people". What an account gives you: days that are not deleted after 48 hours, the same day on your phone and
+laptop, and your people remembered (name, how to reach them, what they said no to), so tomorrow is one sentence.
+
+Every page is a real page: its own title, a loading state, an empty state, an error state with a way out, a 404, keyboard
+and screen reader support, reduced motion, phone first.
+
 ---
 
 ## Contract 1: the engine (`packages/elsewhere`, npm name `convex-elsewhere`)
@@ -222,6 +243,15 @@ every world. A sample day sets it so that it is 8:41 when you arrive.
 | `ask.keep({ world, visitor, settle? })`, `ask.stop` | mutation | merge one and discard seven, or throw all away |
 | `replies.view({ token })`, `replies.answer({ token, answer, note? })` | query, mutation | the page a person gets from a letter. No sign-in. It shows that person's part of the day and nothing else |
 | `voice.token({ visitor })` | action | a one-minute token for speaking your day |
+| `account.me()` | query | who is signed in, or null |
+| `account.claim({ visitor })` | mutation | right after sign-in: this browser's own days now belong to the account |
+| `account.days()` | query | the account's days, newest first, each with one line of what happened |
+| `account.people()`, `account.savePerson`, `account.forgetPerson` | query, mutation | the people you can ask, kept between days |
+| `account.remove()` | mutation | deletes the account's days, people and letters, all of it |
+
+Sign-in is WorkOS AuthKit through Convex (`convex/auth.config.ts`, `authKit` in `convex.json`). A day has an owner: a
+visitor token or an account. The check lives in one function, and every mutation and every private query goes through it.
+A signed-in person's day is kept until they delete it.
 
 How a plan is made: the agent reads the day and its problems, pulls levers in its world, and is told what the checker says.
 At most 4 rounds. If a problem is left, the rule planner finishes the job inside the same world and `fixedByRules` is true.

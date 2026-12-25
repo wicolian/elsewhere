@@ -58,6 +58,9 @@ export function useLiveDay({ id, meanwhile, share, restart, rephrase, brought, t
     },
     shock: (shock) => act((day) => convex.mutation(api.shocks.sample, { ...day, shock })),
     tell: (text) => act((day) => convex.mutation(api.shocks.tell, { ...day, text })),
+    answer: (question, answer) =>
+      act((day) => convex.mutation(api.words.read.answer, { ...day, question, answer })),
+    giveUp: (thing) => act((day) => convex.mutation(api.days.giveUp, { ...day, thing })),
     solve() {
       if (id) asked();
       act((day) => convex.mutation(api.ask.start, day));

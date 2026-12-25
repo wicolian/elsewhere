@@ -47,6 +47,8 @@ function change(plan: Plan, before: Day, after: Day, was: Thing): Plan {
     if (now.state !== "on") return { pulls, day };
   }
   if (now.place !== was.place) run(now.where === HOME ? "atHome" : "goOnline", { thing: was.key });
+  if (now.ride !== undefined && now.ride !== was.ride && now.ride !== "lost")
+    run("ride", { thing: was.key, to: now.ride });
   if (now.start !== was.start) run("move", { thing: was.key, start: now.start });
 
   const [first, ...rest] = joined(before, after, was, now);

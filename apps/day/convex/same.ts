@@ -4,8 +4,8 @@ import type { Day } from "day-rules";
 /** Two days with the same shape are the same day to whoever lives it. */
 export const shapeOf = ({ things }: Day): string =>
   things
-    .map(({ key, state, start, end, doer, place }) =>
-      state === "on" ? [key, start, end, doer, place].join(" ") : `${key} ${state}`,
+    .map(({ key, state, start, end, doer, place, ride }) =>
+      state === "on" ? [key, start, end, doer, place, ...(ride ? [ride] : [])].join(" ") : `${key} ${state}`,
     )
     .sort()
     .join("\n");

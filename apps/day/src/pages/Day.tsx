@@ -8,6 +8,7 @@ import { Header } from "../ui/Header";
 import { Pins, thingPins } from "../ui/Pins";
 import { TownPrint } from "../ui/TownPrint";
 import { CameAlong, hasNews } from "./day/Calendar";
+import { Choose, Questions } from "./day/Asked";
 import { Answers, Broken, WhatHappened } from "./day/Dock";
 import { Eight } from "./day/Eight";
 import { OnePlan } from "./day/OnePlan";
@@ -109,7 +110,9 @@ const Opening = () => (
 type TodayProps = Props & { found: Problem[]; solve(): void };
 
 function Today({ app, found, other, solve }: TodayProps) {
-  const { day, sample, letters, reading, unsure } = app.state!;
+  const { day, sample, letters, reading, unsure, questions, choice } = app.state!;
+  // While something is not clear, nobody may say that the day works.
+  const isClear = !reading && !unsure.length && !questions.length;
   const view = useMemo(() => viewOf(day, { found }), [day, found]);
   const trouble = new Set(found.flatMap((problem) => problem.things));
   const calendar = app.owning?.calendar;
@@ -137,8 +140,14 @@ function Today({ app, found, other, solve }: TodayProps) {
         ) : day.wrong ? (
           <>
             <h1>{day.wrong}</h1>
-            <p>Your day works all the same, and nobody has to hear about it.</p>
+            {isClear ? (
+              <p>Your day works all the same, and nobody has to hear about it.</p>
+            ) : (
+              !reading && <p>I can't tell yet what this does to your day.</p>
+            )}
           </>
+        ) : !isClear ? (
+          <h1>This is what I have so far.</h1>
         ) : (
           <>
             <h1>A full day, and it just about works.</h1>
@@ -154,6 +163,7 @@ function Today({ app, found, other, solve }: TodayProps) {
               {one}
             </p>
           ))}
+        <Questions app={app} />
         {!letters.length && calendar?.brought && <CameAlong brought={calendar.brought} />}
         {app.owning && <Owned owning={app.owning} state={app.state!} />}
       </div>
@@ -166,6 +176,8 @@ function Today({ app, found, other, solve }: TodayProps) {
         </p>
       ) : !app.state!.mine ? (
         <Guest />
+      ) : choice ? (
+        <Choose app={app} />
       ) : found.length ? (
         <Broken app={app} found={found} solve={solve} />
       ) : isKept(app.state!) || tellsCalendar(app) ? (

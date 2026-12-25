@@ -67,7 +67,10 @@ export type Thing = {
   state: "on" | "off" | "later";
   /** Why it cannot happen as it stands ("The flight is cancelled"). A problem until its time or place changes. */
   stuck: string | null;
-  /** How you get there, once your own way there is gone: "lost" (not at all yet), "taxi", or the key of whoever drives you. */
+  /**
+   * How they get there, once their own way is gone: "lost", "taxi", or the key of whoever drives them. It stays "lost" when
+   * the thing needs no way there any more, because somebody else does it or it is online. Only a thing that is stuck waits for one.
+   */
   ride?: string;
 };
 

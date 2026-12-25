@@ -15,6 +15,8 @@ export const stateFrom = (id: string, seen: Seen): DayState => ({
   letters: seen.letters.flatMap(letterFrom),
   reading: seen.reading,
   unsure: seen.unsure,
+  questions: seen.questions,
+  choice: seen.choice,
   shared: seen.shared,
   from: seen.from,
   yours: seen.yours,

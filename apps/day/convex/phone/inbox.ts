@@ -131,7 +131,11 @@ export const act = internalMutation({
       case "more":
         return await more(ctx, phone);
       case "day":
-        return dayLines(await load(ctx, (await ctx.db.get("days", phone.day))!), lookAt(phone));
+        return dayLines(
+          await load(ctx, (await ctx.db.get("days", phone.day))!),
+          lookAt(phone),
+          await isUnderstood(ctx, phone.day),
+        );
       case "undo":
         return "A day that is kept stays kept, because people have their messages. Text me what is wrong with it instead.";
       case "hello":
@@ -189,7 +193,9 @@ async function nothingYet(ctx: MutationCtx, phone: Doc<"phones">): Promise<strin
   const day = await load(ctx, (await ctx.db.get("days", phone.day))!);
   return problems(day).length
     ? await promise(ctx, phone, null)
-    : "Your day works, so there is nothing to choose. Text me what goes wrong.";
+    : (await isUnderstood(ctx, phone.day))
+      ? "Your day works, so there is nothing to choose. Text me what goes wrong."
+      : "I did not understand all of what went wrong, so I have no days to choose from yet. Say it in other words.";
 }
 
 async function more(ctx: MutationCtx, phone: Doc<"phones">): Promise<string | null> {
@@ -199,6 +205,13 @@ async function more(ctx: MutationCtx, phone: Doc<"phones">): Promise<string | nu
   const plans = await plansOf(ctx, phone.offer.ask);
   return others(worlds.flatMap((world) => plans.filter((plan) => plan.world === world)).map(toOffer));
 }
+
+/** Whether nothing of their last words is still open. */
+const isUnderstood = async (ctx: MutationCtx, day: Doc<"phones">["day"]) =>
+  (await ctx.db
+    .query("readings")
+    .withIndex("by_day", (q) => q.eq("day", day))
+    .first()) === null;
 
 async function choose(
   ctx: MutationCtx,

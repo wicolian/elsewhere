@@ -6,6 +6,7 @@ import {
   canShorten,
   canSplit,
   comesFirst,
+  hasNoRide,
   isOffToday,
   otherSide,
   SHORTEST,
@@ -16,7 +17,7 @@ import { isAhead, troubles } from "../problems.ts";
 import { canRebook, nextOne } from "../rebook.ts";
 import { HOME } from "../types.ts";
 import type { Day, Minute, Thing } from "../types.ts";
-import { busy, free, giveTo, hoursOf, options, put } from "./options.ts";
+import { busy, free, giveTo, hoursOf, options, put, rides } from "./options.ts";
 import type { Outcome } from "./options.ts";
 import { NOTHING, open } from "./lost.ts";
 import type { Lost } from "./lost.ts";
@@ -147,6 +148,8 @@ function* ways(day: Day, given: Thing, whole: Whole, inTurns = true): Generator<
   if (spare.length)
     places.push(...places.map((at) => ({ ...at, with: at.with.filter((p) => !spare.includes(p)) })));
 
+  if (hasNoRide(thing)) yield* rides(whole.day, thing);
+
   for (const at of places) {
     for (const who of [thing.doer, ...helpers(whole.day, thing)]) {
       const given = who === null || who === thing.doer ? at : giveTo(at, who);
@@ -177,7 +180,7 @@ const lengths = (day: Day, t: Thing) =>
 
 /** If a thing fits anywhere, it also fits right at the start of a gap: now, or when something else ends. */
 function starts(day: Day, thing: Thing, whole: Whole): Minute[] {
-  if (isOffToday(thing)) return [];
+  if (isOffToday(thing) || hasNoRide(thing)) return [];
   const earliest = Math.max(
       day.minute,
       Math.min(earliestIn(day), thing.start),

@@ -6,13 +6,13 @@ import { personOf } from "./words.ts";
 /** One thing one person has to hear. */
 export type News = {
   who: string;
-  kind: "take" | "move" | "later" | "back" | "off" | "handed" | "released" | "short";
+  kind: "take" | "drive" | "move" | "later" | "back" | "off" | "handed" | "released" | "short";
   was: Thing | null;
   now: Thing;
 };
 
 /** These need an answer. The others only tell. */
-export const ASKS: ReadonlySet<News["kind"]> = new Set(["take", "move", "later", "back"]);
+export const ASKS: ReadonlySet<News["kind"]> = new Set(["take", "drive", "move", "later", "back"]);
 
 /** Who has to hear what when `before` becomes `after`. You and children never get news. */
 export function news(before: Day, after: Day): News[] {
@@ -47,6 +47,7 @@ export function news(before: Day, after: Day): News[] {
 
     const elsewhere = !isPart && (now.start !== was.start || now.where !== was.where);
     const newDoer = now.doer !== was.doer;
+    if (now.ride !== undefined && now.ride !== was.ride) tell(now.ride, "drive");
     if (newDoer) tell(now.doer, "take");
     if (newDoer && !inThing(now, was.doer ?? "")) tell(was.doer, "released");
     for (const who of [...(newDoer ? [] : [now.doer]), ...now.with]) {

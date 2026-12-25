@@ -68,7 +68,12 @@ export const read = internalMutation({
       .withIndex("by_day", (q) => q.eq("day", row._id))
       .first();
     if (reading?.text) return null; // There is more to read already, and news of that will come.
-    const note = reading?.unsure.join(" ") ?? "";
+    const asked = (reading?.questions ?? []).map(({ says }) => says);
+    const note = [
+      ...(reading?.unsure ?? []),
+      ...asked,
+      ...(asked.length ? [`Tap the answer: ${lookAt(phone)}`] : []),
+    ].join(" ");
     const day = await load(ctx, row);
     if (!problems(day).length) {
       await ctx.db.patch("phones", id, { waits: null });

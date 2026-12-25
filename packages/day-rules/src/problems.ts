@@ -97,6 +97,19 @@ export function troubles(day: Day, before?: Day): Trouble[] {
     }
   }
 
+  for (const thing of ahead) {
+    const driver = driverOf(day, thing);
+    if (!driver) continue;
+    const way = wayTo(day, thing);
+    const block = day.blocks.find(
+      (b) => b.who === driver.key && overlap(way, { start: b.from, end: b.until }),
+    );
+    if (block) add("blocked", [thing], driver.key, way.start, { block });
+    for (const other of ahead)
+      if (other !== thing && inThing(other, driver.key) && overlap(way, other))
+        add("clash", [other, thing], driver.key, way.start);
+  }
+
   for (let i = 0; i < ahead.length; i++) {
     for (let j = i + 1; j < ahead.length; j++) {
       const [a, b] = ahead[i]!.start <= ahead[j]!.start ? [ahead[i]!, ahead[j]!] : [ahead[j]!, ahead[i]!];
@@ -108,6 +121,15 @@ export function troubles(day: Day, before?: Day): Trouble[] {
   }
   return found.sort((x, y) => x.at - y.at);
 }
+
+/** Whoever drives somebody else to it. */
+export const driverOf = (day: Day, { ride }: Thing): Person | undefined =>
+  ride === undefined ? undefined : day.people.find(({ key }) => key === ride);
+/** The time it takes to get there. */
+export const wayTo = (day: Pick<Day, "travel">, { start }: Thing) => ({
+  start: start - day.travel,
+  end: start,
+});
 
 /** Minutes between two things that do not overlap. */
 export const room = (a: { start: Minute; end: Minute }, b: { start: Minute; end: Minute }) =>

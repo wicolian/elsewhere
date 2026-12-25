@@ -7,13 +7,16 @@ import {
   canBeAtHome,
   canGoOnline,
   canShorten,
+  canDrive,
   canSplit,
   comesFirst,
+  hasNoRide,
   isOffToday,
   otherSide,
+  theirOwnWay,
 } from "../levers.ts";
 import { canRebook, nextOne } from "../rebook.ts";
-import { fitsBlock, fitTogether, inThing, isAhead, isBusiness, travelBetween } from "../problems.ts";
+import { fitsBlock, fitTogether, inThing, isAhead, isBusiness, travelBetween, wayTo } from "../problems.ts";
 import { HOME } from "../types.ts";
 import type { Day, Minute, Person, Thing } from "../types.ts";
 
@@ -56,6 +59,8 @@ function changes(day: Day, thing: Thing, was: Thing): Outcome[] {
     if (missed) found.push([{ ...thing, state: "off" }]);
   }
 
+  if (hasNoRide(thing)) found.push(...rides(day, thing));
+
   const places = [thing];
   const inPlace = thing.where === was.where;
   if (inPlace && thing.place !== "online" && canGoOnline(day, thing))
@@ -67,6 +72,15 @@ function changes(day: Day, thing: Thing, was: Thing): Outcome[] {
   }
   return found;
 }
+
+/** A taxi always comes. Somebody you know only drives when nothing is in their way. */
+export const rides = (day: Day, thing: Thing): Outcome[] =>
+  [
+    "taxi",
+    ...day.people
+      .filter((p) => !p.saidNo && canDrive(thing, p) && free(busy(day, p.key, thing), wayTo(day, thing)))
+      .map((p) => p.key),
+  ].map((ride) => [{ ...thing, ride, stuck: null }]);
 
 /** Somebody else does it, or a part of it. */
 function hands(day: Day, thing: Thing, was: Thing): Outcome[] {
@@ -110,7 +124,7 @@ const isRoutine = (thing: Thing) =>
 const has = (day: Day, thing: Thing, role: Person["role"]) =>
   thing.with.some((key) => day.people.some((p) => p.key === key && p.role === role));
 export const giveTo = (thing: Thing, who: string): Thing => ({
-  ...thing,
+  ...theirOwnWay(thing),
   doer: who,
   with: thing.with.filter((p) => p !== who),
 });
@@ -187,7 +201,7 @@ function gaps(spans: Span[], window: Span): Span[] {
 
 /** Other times for it today: a new start, a late start, or an early end. */
 function otherTimes(day: Day, thing: Thing): Thing[] {
-  if ((isFixed(day, thing, "time") && !canRebook(thing)) || isOffToday(thing)) return [];
+  if ((isFixed(day, thing, "time") && !canRebook(thing)) || isOffToday(thing) || hasNoRide(thing)) return [];
   if (isRoutine(thing) && thing.with.length) return [];
   const spans = allBusy(day, thing);
   // Somebody else can sit with a sleeping child, so a time during that is worth trying too.

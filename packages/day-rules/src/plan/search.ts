@@ -32,7 +32,10 @@ const PROMISES: [keeps: (m: Measure) => boolean, things: (day: Day) => Thing[], 
 
 export const idOf = (day: Day) =>
   day.things
-    .map((t) => `${originOf(t.key)},${t.state},${t.start},${t.end},${t.doer},${t.where},${t.with.length}`)
+    .map(
+      (t) =>
+        `${originOf(t.key)},${t.state},${t.start},${t.end},${t.doer},${t.where},${t.with.length},${t.ride ?? ""}`,
+    )
     .sort()
     .join("|");
 const hunch = (temper: Temper, m: Measure) => temper.weigh(m) - m.problems * (BROKEN - STILL_BROKEN);

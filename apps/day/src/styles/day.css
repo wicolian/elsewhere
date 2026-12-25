@@ -711,3 +711,18 @@ p.sends {
     font-size: 13px;
   }
 }
+.asked {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.asked legend {
+  padding-bottom: 6px;
+  font-weight: 700;
+}
+.asked button {
+  min-height: 44px;
+  padding: 0 14px;
+  background: var(--paper-lit);
+}

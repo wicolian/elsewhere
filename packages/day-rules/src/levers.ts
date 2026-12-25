@@ -52,6 +52,15 @@ const TAKES_WHAT_IT_TAKES: ReadonlySet<PlaceKind> = new Set(["clinic", "salon", 
 const CAN_BE_AT_HOME: ReadonlySet<PlaceKind> = new Set(["food", "cafe", "party"]);
 
 export const canHelp = (person: Person | undefined) => person?.role === "you" || person?.role === "adult";
+/** Whoever does it cannot get there any more. Another time does not help: they need a taxi, or somebody who drives them. */
+export const hasNoRide = (thing: Thing) => thing.ride === "lost" && thing.stuck !== null;
+/** It goes to somebody who has their own way there. */
+export const theirOwnWay = (thing: Thing): Thing =>
+  thing.ride === undefined ? thing : { ...thing, ride: "lost", stuck: hasNoRide(thing) ? null : thing.stuck };
+/** Somebody you know could drive you, unless they are the one who can't get there. */
+export const canDrive = (thing: Thing, person: Person) =>
+  person.role === "adult" && person.side === "home" && person.key !== thing.doer;
+
 /** Closed today is closed all day. But a restaurant that said no to 7 may say yes to 8, and there are more flights. */
 export const isOffToday = (thing: Thing) =>
   thing.stuck !== null &&
@@ -223,6 +232,10 @@ const move = lever({
   args: z.strictObject({ thing: aThing, start: aMinute("The new start.") }),
   act(day, { thing: key, start }) {
     const thing = open(day, key);
+    if (hasNoRide(thing))
+      refuse(
+        `${noStop(thing.stuck!)}, and that is the same at any other time. Take a taxi, or ask somebody for a lift.`,
+      );
     // Nobody can move a flight. But when it is cancelled you can look for a later one.
     const rebook = canRebook(thing);
     if (isOffToday(thing))
@@ -291,7 +304,11 @@ const hand = lever({
   act(day, { thing: key, to }) {
     const thing = open(day, key);
     const doer = helper(day, thing, to);
-    return replace(day, thing, { ...thing, doer, with: thing.with.filter((p) => p !== doer) });
+    return replace(day, thing, {
+      ...theirOwnWay(thing),
+      doer,
+      with: thing.with.filter((p) => p !== doer),
+    });
   },
 });
 
@@ -322,7 +339,7 @@ const split = lever({
       thing,
       { ...thing, end: at },
       {
-        ...thing,
+        ...theirOwnWay(thing),
         key: newPartKey(day, thing.key),
         start: at,
         doer,
@@ -397,6 +414,27 @@ const atHome = lever({
     // The restaurant is not coming along.
     const guests = thing.with.filter((p) => personOf(day, p)?.role !== "desk");
     return replace(day, thing, { ...thing, place: "home", where: HOME, with: guests, stuck: null });
+  },
+});
+
+const ride = lever({
+  name: "ride",
+  title: "Get a lift",
+  says: "When somebody has lost their way to a thing (no car, no bus, they can't drive), they take a taxi there, or somebody from home drives them. Whoever drives gets asked. The thing itself stays as it is.",
+  args: z.strictObject({
+    thing: aThing,
+    to: z.string().check(z.describe('"taxi", or the key of the adult who drives them there.')),
+  }),
+  act(day, { thing: key, to }) {
+    const thing = open(day, key);
+    if (thing.ride === undefined || (thing.ride === "lost" && thing.stuck === null))
+      refuse(`${whoIn(day, thing.doer)} can still get to ${nameThing(thing)}.`);
+    if (to === thing.ride) refuse(`${nameThing(thing)} ${agree(thing, "has")} that already.`);
+    if (to !== "taxi" && !canDrive(thing, grownUp(day, thing, to)))
+      refuse(
+        `${upper(whoIn(day, to))} can't drive ${whoIn(day, thing.doer)}. Take a taxi, or ask family or a friend.`,
+      );
+    return replace(day, thing, { ...thing, ride: to, stuck: null });
   },
 });
 
@@ -477,7 +515,7 @@ const restore = lever({
   },
 });
 
-export const ACTS = { move, shorten, hand, split, drop, later, goOnline, atHome, add, restore };
+export const ACTS = { move, shorten, hand, split, drop, later, goOnline, atHome, ride, add, restore };
 export type LeverName = keyof typeof ACTS;
 export const LEVERS = Object.values(ACTS) as unknown as readonly Lever[];
 

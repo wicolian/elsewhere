@@ -3,7 +3,9 @@ import {
   TEMPERS,
   applyShock,
   changes,
+  choiceIn,
   letters,
+  loose,
   measure,
   plan as makePlan,
   problems,
@@ -64,6 +66,8 @@ export function useLocalDay({ sample = SAMPLES[0]!, broke = null, solved = false
       letters: room.letters,
       reading: false,
       unsure: [],
+      questions: [],
+      choice: choiceIn(room.real),
       shared: false,
       from: null,
       yours: room.yours,
@@ -78,6 +82,17 @@ export function useLocalDay({ sample = SAMPLES[0]!, broke = null, solved = false
     },
     tell: (text) =>
       setRoom((now) => ({ ...now, real: understand(text, now.real).day, letters: [], copies: null })),
+    // Only the server asks. In the browser the rules read what they can, and there is nobody to answer to.
+    answer: () => {},
+    giveUp: (thing) =>
+      setRoom((now) => ({
+        ...now,
+        real: {
+          ...now.real,
+          things: now.real.things.map((one) => (one.key === thing ? { ...loose(one), state: "off" } : one)),
+        },
+        copies: null,
+      })),
     solve() {
       quiet();
       const start = room.real;

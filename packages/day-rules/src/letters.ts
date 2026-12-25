@@ -8,6 +8,7 @@ import { HOME } from "./types.ts";
 import type { Day, Person, Thing } from "./types.ts";
 import {
   actingVerb,
+  atThing,
   childless,
   clock,
   doThing,
@@ -60,7 +61,7 @@ function write(day: Day, to: Person, items: News[], saidNo: boolean): string {
         : CANT.test(day.wrong)
           ? THANKS
           : "My day just changed.";
-  const bye = items.some((n) => n.kind === "take")
+  const bye = items.some((n) => n.kind === "take" || n.kind === "drive")
     ? "It would save my day."
     : items.some((n) => ASKS.has(n.kind))
       ? "Let me know."
@@ -200,6 +201,11 @@ function sentence(day: Day, to: Person, { kind, was, now }: News): string {
     case "handed": {
       const who = whoIn(day, now.doer);
       return `${who === "you" ? "I" : upper(who)} will ${doThing(now) ? toThem(to, now) : `do ${it}`} instead of ${was!.doer === "you" ? "me" : whoIn(day, was!.doer)}.`;
+    }
+    case "drive": {
+      const [who, has] = now.doer === "you" ? ["I", "have"] : [upper(whoIn(day, now.doer)), "has"];
+      const goal = doThing(now) ?? `be ${atThing(day, now, now.doer ?? "you")}`;
+      return `Could you give ${who === "I" ? "me" : who} a lift? ${who} ${has} to ${goal} at ${clock(now.start)}.`;
     }
     case "released":
       return `You don't need to ${released(day, to, now)} any more. ${now.doer === "you" ? "I" : upper(whoIn(day, now.doer))} will.`;

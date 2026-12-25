@@ -128,6 +128,7 @@ export const drop = lever("drop", { thing });
 export const later = lever("later", { thing });
 export const goOnline = lever("goOnline", { thing });
 export const atHome = lever("atHome", { thing });
+export const ride = lever("ride", { thing, to: v.string() });
 export const add = lever("add", {
   title: v.string(),
   place,

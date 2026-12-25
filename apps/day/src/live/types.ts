@@ -1,4 +1,4 @@
-import type { Change, Day, ToTell } from "day-rules";
+import type { Change, Choice, Day, ToTell } from "day-rules";
 import type { Id } from "../../convex/_generated/dataModel";
 import type { Channel } from "../../convex/phone/photon";
 import type { Brought, Due } from "./calendar";
@@ -26,6 +26,9 @@ export type Letter = {
   reach: { phone: string | null; email: string | null } | null;
 };
 
+/** `answers` are sentences or times. The number of the one they tap goes back to the server. */
+export type Question = { key: string; says: string; thing: string | null; about: string; answers: string[] };
+
 export type DayState = {
   id: string;
   day: Day;
@@ -38,6 +41,10 @@ export type DayState = {
   reading: boolean;
   /** what could not be made out of the last words, in sentences */
   unsure: string[];
+  /** what has to be asked before the day can be right, with the answers to tap. Two at most */
+  questions: Question[];
+  /** why no plan can save this day, and the keys of the things to choose between. null when it is worth looking for one */
+  choice: Choice | null;
   /** somebody else may look at it, with a link */
   shared: boolean;
   /** the name your messages are signed with. null until you give one */
@@ -137,6 +144,10 @@ export type DayApp = {
   useClashes(plan: string | null): Clash[];
   shock(key: string): void;
   tell(text: string): void;
+  /** tap an answer, by its number, to a question of the day */
+  answer(question: string, answer: number): void;
+  /** miss a thing that nobody can move, because the day cannot hold it */
+  giveUp(thing: string): void;
   solve(): void;
   /** make a plan the real day. Says whether it happened */
   keep(plan: string, settled?: Settled): Promise<boolean>;

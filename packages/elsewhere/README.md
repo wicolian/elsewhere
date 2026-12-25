@@ -214,7 +214,7 @@ About 2,300 lines, in two halves. A component cannot see the app's tables, so [`
 
 **Who may look.** A world id works like any other argument a client can send. Your own checks still run inside the world, on the world's rows. Pagination cursors in a world contain the index values of the last row, so do not page over an index with a secret in it.
 
-**Not tried yet.** All of this was run on a local Convex, not on a cloud deployment.
+**Where this was tried.** The measurements and the random check ran on a local Convex. In Convex's cloud the day planner of this repository runs on it, but the measurements have not been repeated there.
 
 ## License
 

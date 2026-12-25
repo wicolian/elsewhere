@@ -25,6 +25,8 @@ export type Account = {
 
 const NOT_BEFORE =
   /(?:\bnot|n['’]?t)\b[^.,]*\bbefore\b|(?:\bnot|n['’]?t)\b[^.,]*\b(?:here|there|arriv\w+|come|open|start)\b[^.,]*\b(?:till|until)\b/i;
+const DEADLINE = /\b(?:deadline|due|hand(?:ed)? in|submit\w*)\b/i;
+const BRING = /\b(?:to (?:the )?(?:school|nursery|daycare|kindergarten)|drop|take|school run)\b/i;
 const FETCH = /\b(?:pick.?up|pick|collect|fetch|get|bring)\b/i;
 const SCHOOL = /\b(?:school|nursery|kindergarten|daycare|day care|creche|preschool|childminder)\b/i;
 const isTheJob = ({ name }: Person) => /^(?:the |your )?(?:work|job|office|boss|manager)$/i.test(name);
@@ -42,12 +44,13 @@ const DAY = 24 * 60,
   MORNING = 6 * HOUR;
 
 /** Makes a day of what a reader wrote down. Whatever everybody knows about a thing comes from the rules, as for any typed day. */
-export function account(before: Day, text: string, told: Told): Account {
-  return new Accountant(before, text).all(told);
+export function account(before: Day, text: string, told: Told, isTrouble = false): Account {
+  return new Accountant(before, text, isTrouble).all(told);
 }
 
 class Accountant {
   readonly #before: Day;
+  readonly #isTrouble: boolean;
   readonly #now: Minute;
   readonly #people: People;
   /** Who is who, by the name the reader used. */
@@ -58,7 +61,8 @@ class Accountant {
   /** Let you down, and was never more than a name. Nobody asks them for help now. */
   readonly #gone = new Set<string>();
 
-  constructor(before: Day, text: string) {
+  constructor(before: Day, text: string, isTrouble: boolean) {
+    this.#isTrouble = isTrouble;
     this.#before = before;
     this.#now = before.minute < 0 ? MORNING : before.minute;
     this.#people = new People(before, text);
@@ -108,7 +112,9 @@ class Accountant {
     const { role = "adult", side = "home" } = given;
     const bare = low.replace(/^(?:my|your|our|the|a|an) /, ""),
       isLower = !/\p{Lu}/u.test(said.replace(/^(?:My|Your|Our|The) /, ""));
+    const trade = isLower ? deskOf(bare) : null;
     let person =
+      (trade ? this.#people.desk(trade, side) : null) ??
       (isLower ? this.#people.find(`my ${bare}`) : null) ??
       (role === "desk"
         ? this.#people.desk(isLower ? `The ${bare}` : said, side)
@@ -120,6 +126,7 @@ class Accountant {
     // The rules guess from the name alone who somebody is. The reader has read the rest.
     if (
       given.role &&
+      !trade &&
       person.role !== "you" &&
       !this.#before.people.includes(person) &&
       person.role !== role
@@ -143,11 +150,19 @@ class Accountant {
       if (row) rows.push(row);
     }
     const planned = [...before.things, ...rows.map(({ thing }) => thing)];
-    return fitted(
+    const { things, travel } = fitted(
       rows.map((row) => ({ ...row, thing: fromHome(row.thing, planned) })),
       { ...before, people: this.#people.all },
       keyOf,
     );
+    // A planned day of work has other things in it. A shift that somebody just gave you has not.
+    const heavy = new Set(rows.filter(({ thing }) => !thing.light).map(({ thing }) => thing.key));
+    return {
+      travel,
+      things: this.#isTrouble
+        ? things.map((one) => (heavy.has(one.key) && one.light ? { ...one, light: false } : one))
+        : things,
+    };
   }
 
   #row(told: ToldThing, others: readonly Thing[]): Row | null {
@@ -337,12 +352,18 @@ class Accountant {
       case "minding":
         return this.#beThere(news, day, shock);
       case "newTime":
+        if (this.#schoolEndsEarly(news, things, day, shock)) return;
         for (const { key, start, end } of things) {
           // "She won't be here before two" is from two.
           const isNotBefore = from === null && NOT_BEFORE.test(news.said),
             begins = from ?? (isNotBefore ? until! : start);
           if (isNotBefore) {
             shock.move.push({ thing: key, start: begins, end: begins + end - start });
+            continue;
+          }
+          // A deadline that moves is when it has to be done, and not when you start.
+          if (from !== null && until === null && DEADLINE.test(news.said)) {
+            shock.move.push({ thing: key, start: Math.max(begins - (end - start), 0), end: begins });
             continue;
           }
           // A meeting that moves takes as long as before. A shift that starts at another time still ends when it ends.
@@ -357,7 +378,9 @@ class Accountant {
             role === "child" && things.some((t) => t.place === "school" && t.with.includes(key)),
         );
         if (child && this.#noSchool({ ...news, place: "school" }, child, day, shock)) return;
-        shock.stuck.push(...things.map(({ key }) => ({ thing: key, why })));
+        // The power is back at four, and the dentist is at half past.
+        const hit = things.filter((t) => t.start < (until ?? FAR) && t.end > (from ?? 0));
+        shock.stuck.push(...hit.map(({ key }) => ({ thing: key, why })));
         return;
       }
       case "noRide": {
@@ -399,6 +422,13 @@ class Accountant {
     const start = news.from ? from : (missing?.start ?? from),
       until = minuteIn(news.until);
     const end = until === null ? (missing?.end ?? start + A_WHILE) : ends(start, until);
+    if (others.length && others.every(({ role }) => role === "desk") && !isWork) {
+      const isExpected = day.things.some(
+        (t) => others.some(({ key }) => t.with.includes(key)) && t.end > start,
+      );
+      if (!isExpected) shock.add.push(this.#letIn(others, start, day));
+      return;
+    }
     // Somebody else was going to, and has let you down. It is on the day already.
     const theirs = day.things.find(
       (one) =>
@@ -496,10 +526,42 @@ class Accountant {
     });
     return true;
   }
+  /** "School closes at noon" is not a new time for bringing them there. It is one for fetching them. */
+  #schoolEndsEarly(news: ToldNews, things: readonly Thing[], day: Day, shock: Shock): boolean {
+    const [brought] = things,
+      at = minuteIn(news.from) ?? minuteIn(news.until);
+    if (!brought || at === null || !SCHOOL.test(news.said) || !BRING.test(brought.title)) return false;
+    const child = this.#people.all.find(({ key, role }) => role === "child" && brought.with.includes(key));
+    if (!child || at <= brought.end) return false;
+    const fetch = day.things.find(
+      (one) =>
+        one.start > brought.end &&
+        FETCH.test(one.title) &&
+        (!one.with.length || one.with.includes(child.key)),
+    );
+    if (fetch) shock.move.push({ thing: fetch.key, start: at, end: at + fetch.end - fetch.start });
+    else shock.add.push(this.#fetch(child, at, QUARTER, day));
+    return true;
+  }
   /** From when, as far as they said. */
   #from = (news: ToldNews): Minute =>
     minuteIn(news.from) ??
     (/\b(?:tonight|evening)\b/i.test(news.said) ? Math.max(this.#now, EVENING) : this.#now);
+  #letIn(others: readonly Person[], start: Minute, day: Day): Thing {
+    const title = `Let ${list(others.map(({ name }) => inside(name)))} in`;
+    return {
+      ...{ key: keyOf(title, day.things), title, place: "home", where: HOME, start, end: start + HOUR },
+      ...{
+        doer: "you",
+        with: others.map(({ key }) => key),
+        weight: 2,
+        light: true,
+        state: "on",
+        stuck: null,
+      },
+      firm: ["time", "place"],
+    };
+  }
   #fetch(child: Person, start: Minute, minutes: Minute, day: Day): Thing {
     const title = `Pick up ${inside(child.name)}`;
     return {

@@ -1,5 +1,6 @@
 import { literal } from "../literal.ts";
 import type { Span } from "../read/text.ts";
+import { HOME } from "../types.ts";
 import type { Day, Minute, Thing } from "../types.ts";
 import { clock } from "../words.ts";
 import { minuteIn, written } from "./told.ts";
@@ -8,9 +9,21 @@ import { Words } from "./words.ts";
 
 /** What is wrong with an answer, in a sentence for whoever gave it, and what is about to be left out because of it. */
 export type Amiss = {
-  /** quote: nobody said it. time: nobody said that hour. night: twelve hours off. key: the wrong key. half: something is missing. who: probably somebody else. hour: an hour that is in none of the times. fresh: a new time for something new. order: twelve hours off, going by what they said before and after. unused: words left out. still: a trouble that changes nothing. */
+  /** quote: nobody said it. time: nobody said that hour. night: twelve hours off. key: the wrong key. half: something is missing. who: probably somebody else. hour: an hour that is in none of the times. same: a new time that is the old one. ride: a thing that may need the ride too. fresh: a new time for something new. order: twelve hours off, going by what they said before and after. unused: words left out. still: a trouble that changes nothing. */
   wrong:
-    "quote" | "time" | "night" | "key" | "half" | "fresh" | "order" | "who" | "hour" | "unused" | "still";
+    | "quote"
+    | "time"
+    | "night"
+    | "key"
+    | "half"
+    | "fresh"
+    | "order"
+    | "who"
+    | "same"
+    | "ride"
+    | "hour"
+    | "unused"
+    | "still";
   says: string;
   about: ToldThing | ToldNews | string;
 };
@@ -100,6 +113,13 @@ export function amiss(day: Day, text: string, told: Told, isTrouble: boolean): A
           news,
           `"${key}" is new. Which thing that was on the day already gets this time? Give the key of that one, and leave "${key}" out of things. If it is none of them, leave the news out.`,
         );
+      const moved = day.things.find((one) => one.key === key) ?? told.things.find((one) => one.key === key);
+      if (moved && from !== null && from === startOf(moved) && !sharesAWord(moved.title, news.said))
+        add(
+          "same",
+          news,
+          `Is "${news.said}" about "${moved.title}"? It starts then already. If they name something else, that is a new thing with its own title and times, and not news.`,
+        );
       if (from === null && until === null)
         add("half", news, `newTime needs the new time in from, until or both.`);
     }
@@ -109,6 +129,17 @@ export function amiss(day: Day, text: string, told: Told, isTrouble: boolean): A
       const someone = told.people.find(({ name }) =>
         new RegExp(`\\b${literal(name)}\\b`, "i").test(news.said),
       );
+      if (
+        !someone &&
+        isYou(news.who) &&
+        /\b(?:he|she|they)(?:['’](?:s|re)| is| are| has| have| can['’]?t)?\b/i.test(news.said) &&
+        !/\b(?:i|me|i['’]?m|we|us|im)\b/i.test(news.said)
+      )
+        add(
+          "who",
+          news,
+          `Who is meant in "${news.said}"? Put that name in who. It is not the person whose day it is.`,
+        );
       if (someone && isYou(news.who) && !/\b(?:i|me|i['’]?m|we|us|im)\b/i.test(news.said))
         add("who", news, `Who can't, "${someone.name}" or the person whose day it is? Put that in who.`);
       else if (!isYou(news.who) && !isInDay(news.who!))
@@ -120,6 +151,17 @@ export function amiss(day: Day, text: string, told: Told, isTrouble: boolean): A
     }
     if ((news.what === "off" || news.what === "noRide") && !news.things?.length)
       add("half", news, `${news.what} needs the keys of the things that cannot happen because of it.`);
+    if (news.what === "noRide" && BY_CAR.test(news.said)) {
+      const left = [...known.values()].filter(
+        (one) => isAway(one) && !news.things?.includes(one.key) && (startOf(one) ?? DAY) >= day.minute,
+      );
+      if (left.length)
+        add(
+          "ride",
+          news,
+          `How do they get to ${left.map((one) => `"${one.key}"`).join(", ")}? If they would drive, add that to things too.`,
+        );
+    }
     if (news.what === "slower" && !news.minutes)
       add("half", news, "slower needs minutes: how long a way takes now.");
     if (news.what === "newTime" || news.what === "cannot")
@@ -159,14 +201,14 @@ export function amiss(day: Day, text: string, told: Told, isTrouble: boolean): A
   const titles = [...told.things, ...day.things].map(({ title }) => title).join(" ");
   for (const { at, from, to } of words.clocks()) {
     const quote = text.slice(from, to);
-    if (taken.has(at % HALF_DAY) || titles.includes(quote)) continue;
+    if (taken.has(at % HALF_DAY) || titles.includes(quote) || /^(?:the )?half to\b/i.test(quote)) continue;
     const lengths = words.lengths();
     if (lengths.some((length) => taken.has((at + length) % HALF_DAY))) continue;
     const said = around(text, { from, to });
     add(
       "hour",
       said,
-      `The ${quote} in "${said}" is in none of your times. Is it when something starts, or when it ends?`,
+      `The ${quote} in "${said}" is in none of your times. Put it in as when something starts, or as when it ends.`,
     );
   }
 
@@ -209,6 +251,19 @@ const allNews = ({ news, questions }: Told) => [
   ...news,
   ...questions.flatMap(({ answers }) => answers.flatMap((one) => one.news ?? [])),
 ];
+const BY_CAR =
+  /\b(?:car|van|truck|motorbike|scooter|driv\w*|licen[cs]e|ankle|foot|leg|wrist|get about|get around|tyre|tire|battery)\b/i;
+/** Somewhere they have to go, and not the way itself. */
+const isAway = (one: Thing | ToldThing) =>
+  one.place !== "home" &&
+  one.place !== "online" &&
+  one.where !== HOME &&
+  !("doer" in one ? one.doer !== "you" : !isYou(one.who)) &&
+  !("state" in one && one.state !== "on");
+const startOf = (one: Thing | ToldThing) =>
+  "doer" in one ? one.start : (minuteIn(one.start) ?? minuteIn(one.by));
+const sharesAWord = (title: string, said: string) =>
+  (title.toLowerCase().match(/[\p{L}]{4,}/gu) ?? []).some((word) => said.toLowerCase().includes(word));
 const isYou = (name: string | null | undefined) => !name || /^(?:you|me|i|myself)$/i.test(name.trim());
 const bareName = (name: string) =>
   name

@@ -35,7 +35,7 @@ export const words = internalAction({
         problem = error;
       }
       const { last } = answer;
-      const read = last && settle(job.day, job.text, last.told, last.wrong);
+      const read = last && settle(job.day, job.text, last.told, last.wrong, job.what === "trouble");
       await ctx.runMutation(internal.words.read.carefully, { reading, read });
       await ctx.runMutation(internal.crew.giveBack, { unused: SPEND_PER_READING - spent });
       if (problem && model) await report("hear.careful", problem);

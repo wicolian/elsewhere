@@ -16,7 +16,13 @@ const HALF_DAY = 12 * 60;
  * The reader has had its second go. What the words still do not bear out is taken out again, and what they say and nobody
  * understood is said out loud. Nothing goes missing in silence.
  */
-export function settle(day: Day, text: string, told: Told, wrong: readonly Amiss[]): Settled {
+export function settle(
+  day: Day,
+  text: string,
+  told: Told,
+  wrong: readonly Amiss[],
+  isTrouble = false,
+): Settled {
   const words = new Words(text),
     unsure = new Set<string>();
   const lost = (said: string) => void unsure.add(notUnderstood(said));
@@ -42,6 +48,17 @@ export function settle(day: Day, text: string, told: Told, wrong: readonly Amiss
     }
     // The new thing is on the day with that time. There is nothing to move.
     if (is.has("fresh")) return [];
+    if (is.has("same")) {
+      if (
+        !things.some(({ said }) =>
+          words
+            .spansOf(said)
+            .some((a) => words.spansOf(one.said).some((b) => a.from < b.to && a.to > b.from)),
+        )
+      )
+        lost(one.said);
+      return [];
+    }
     const about = one.things?.filter((key) => keys.has(key)) ?? null;
     if (is.has("half") || (is.has("key") && !about?.length) || (is.has("time") && one.what === "newTime")) {
       lost(is.has("quote") ? one.why : one.said);
@@ -55,7 +72,7 @@ export function settle(day: Day, text: string, told: Told, wrong: readonly Amiss
       unsure.add("I could not make out what this changes. Say who can't do what, or what has a new time.");
   }
 
-  const all = account(day, text, { ...told, things, news });
+  const all = account(day, text, { ...told, things, news }, isTrouble);
   // A thing without a time, and no hour left to offer for it.
   for (const { title, start, by, end } of things) {
     if (minuteIn(start) ?? minuteIn(by) ?? minuteIn(end) ?? null) continue;

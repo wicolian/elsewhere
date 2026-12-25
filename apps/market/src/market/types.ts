@@ -38,4 +38,6 @@ export type Market = {
   /** a sentence to show, for example when the market said no */ notice: string | null;
 };
 export const clock = (minute: number) => { const m = Math.max(0, Math.floor(minute)), h = 6 + Math.floor(m / 60); return `${h}:${String(m % 60).padStart(2, "0")} pm`; };
+/** What the big button asks. The page tells this one as a rescue, and any other question in its own words. */
+export const SAVE_TONIGHT = "The bridge is out. How do we save tonight?";
 export const coins = (n: number) => Math.round(n).toLocaleString("en-US");

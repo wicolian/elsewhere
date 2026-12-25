@@ -13,21 +13,27 @@ button:disabled { cursor: default; }
 :focus-visible { outline: 3px solid var(--pink); outline-offset: 3px; border-radius: 2px; }
 .hide { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
 main { position: relative; min-height: 100svh; overflow: hidden; }
-.press { position: fixed; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+.sheetfeed { position: absolute; inset: 0; overflow: clip; pointer-events: none; }
+.press { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; }
 .slot, .cap { position: absolute; transition: left var(--move), top var(--move), width var(--move), height var(--move); }
 .slot { pointer-events: none; }
 .nogl { position: absolute; inset: 20% 12% auto; font: 400 24px/1.4 var(--sign); }
 
 /* the city */
-.notch { position: absolute; background: var(--paper); padding: 2px 22px 12px 4px; border-bottom-right-radius: 4px; animation: arrive 700ms 300ms both; pointer-events: none; }
+.notch { position: absolute; max-width: 590px; background: var(--paper); padding: 2px 26px 14px 4px; border-bottom-right-radius: 4px; animation: arrive 700ms 300ms both; pointer-events: none; }
 .notch::before { content: ""; position: absolute; inset: -8px 0 0 -8px; background: var(--paper); z-index: -1; }
-.notch h1 { font: 400 26px/1.15 var(--sign); letter-spacing: -0.01em; }
-.notch p { color: var(--ink-2); font-size: 15px; }
+.notch h1 { font: 400 clamp(24px, 2.3vw, 34px)/1.14 var(--sign); letter-spacing: -0.015em; text-wrap: balance; }
+.notch p { display: flex; align-items: baseline; gap: 16px; margin-bottom: 6px; font-size: 15px; } .notch b { font: 400 17px/1.2 var(--sign); }
+.tag { position: absolute; translate: 0 -100%; background: var(--paper); padding: 6px 14px 0 4px; border-top-right-radius: 4px; color: var(--ink-2); font-size: 15px; animation: arrive 700ms 300ms both; pointer-events: none; }
 .notch a { font-size: 15px; pointer-events: auto; }
 time { font-variant-numeric: tabular-nums; }
 
 .dock { position: absolute; display: flex; align-items: center; gap: 48px; min-height: 150px; padding: 14px 4px 18px; animation: arrive 700ms 500ms both; }
 .dock.tracked { gap: 56px; }
+.offer { flex: 1; min-width: 0; display: grid; gap: 12px; }
+.offer .lead { font-size: 19px; line-height: 1.4; max-width: 640px; text-wrap: pretty; }
+.offer .acts { display: flex; align-items: center; gap: 12px 24px; flex-wrap: wrap; } .offer .go { font-size: 20px; padding: 18px 26px; }
+.offer .small { color: var(--ink-2); font-size: 15px; }
 .ask { flex: 1; min-width: 0; }
 .ask .line { display: flex; align-items: baseline; gap: 14px; }
 .ask label, .ask input { font: 400 clamp(26px, 3.05vw, 46px)/1.2 var(--sign); letter-spacing: -0.015em; }
@@ -72,6 +78,7 @@ time { font-variant-numeric: tabular-nums; }
 .cap .who, .cap .say { grid-column: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cap .who { color: var(--ink-2); font-size: 15px; } .cap .who b { color: var(--ink); font-size: 16px; }
 .cap .say { font-size: 14px; color: var(--ink-3); }
+.cap .num small { font: 400 13px/1 var(--text); color: var(--ink-2); }
 .cap .num { grid-column: 2; grid-row: 1 / 3; align-self: center; font: 400 26px/1 var(--sign); font-variant-numeric: tabular-nums; }
 .cap.waiting .num { color: var(--ink-3); font-size: 18px; }
 .cap.reality { padding: 5px 4px 0; animation: arrive 500ms 900ms both; pointer-events: none; }
@@ -147,11 +154,14 @@ button.cap:hover:not(:disabled)::after { opacity: 1; }
 
 .phone .pinned > div { max-width: 210px; font-size: 13px; }
 .phone .dock { flex-direction: column; align-items: stretch; gap: 12px; padding: 10px 2px 16px; }
+.phone .notch { position: absolute; width: 100%; max-width: none; padding: 12px 14px 12px; } .phone .notch p { justify-content: space-between; } .phone .notch h1 { font-size: 23px; }
+.phone .tag { font-size: 13px; }
+.phone .offer { flex: none; gap: 10px; } .phone .offer .lead { font-size: 16px; } .phone .offer .acts { justify-content: center; } .phone .offer .go { width: 100%; margin: 0; } .phone .offer .small { font-size: 14px; }
 .phone .ask { flex: none; }
 .phone .ask .line { flex-wrap: wrap; gap: 4px 10px; } .phone .ask label, .phone .ask input { font-size: 24px; } .phone .ask input { flex-basis: 100%; } .phone .go { width: 100%; margin-top: 8px; } .phone .ask p { font-size: 14px; }
 .phone .figures { justify-content: space-between; order: -1; } .phone .figures dd { font-size: 21px; } .phone .outcome { width: 100%; }
 .phone .top { display: block; padding: 14px 2px 12px; } .phone .top p { font-size: 14px; margin: 6px 0; }
-.phone .cap .under { grid-template-columns: 1fr; } .phone .cap .num { grid-column: 1; grid-row: 3; font-size: 20px; margin-top: 2px; } .phone .cap .who { font-size: 13px; } .phone .cap .say { font-size: 12px; } .phone .cap .first { top: -30px; }
+.phone .cap .under { grid-template-columns: 1fr; } .phone .cap .num { grid-column: 1; grid-row: 3; font-size: 20px; margin-top: 2px; } .phone .cap .who { font-size: 13px; } .phone .cap .say { font-size: 12.5px; line-height: 1.35; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; } .phone .cap .first { top: -30px; }
 .phone .sheet { position: relative; top: auto !important; left: auto !important; margin: calc(40svh + 64px) 12px 24px; width: auto !important; overflow: visible; }
 @media (max-width: 1180px) { .figures { gap: 20px; } .figures dd { font-size: 24px; } .dock, .dock.tracked { gap: 28px; } .outcome { width: 300px; } }
 @media (prefers-reduced-motion: reduce) { .slot, .cap { transition: none; } *, *::before { animation-duration: 1ms !important; animation-delay: 0ms !important; } }

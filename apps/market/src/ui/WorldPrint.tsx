@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useRef, type CSSProperties } from "react";
 import { replay } from "../market/scene";
-import { clock, coins, type AgentView, type TraceView } from "../market/types";
+import { clock, type AgentView, type TraceView } from "../market/types";
 import { WORLD_INKS } from "../press/inks";
 import type { Scene } from "../press/model";
 import { MIDDLE, type Press } from "../press/press";
@@ -30,7 +30,7 @@ export function WorldPrint({ press, agent, trace, rect, caption, view, chosen, r
   }, [evening, reality]);
 
   const { best } = agent, done = agent.state === "done" && best;
-  const doing = agent.state !== "dreaming" ? agent.doing : agent.dreams > 1 ? `Living tonight again, try ${agent.dreams}` : "Living tonight to see how it goes";
+  const doing = agent.state !== "dreaming" ? agent.doing : agent.dreams > 1 ? `Running the evening again, try ${agent.dreams}` : "Running the evening to see how it goes";
   return <>
     <Slot press={press} id={`w${agent.index}`} rect={rect} delay={delay} order={1 + agent.index + (chosen ? 10 : 0)} ink={ink.hex} scene={scene}
       start={{ density: 0, full: 0, zoom: 1.06, look: MIDDLE }}
@@ -41,8 +41,8 @@ export function WorldPrint({ press, agent, trace, rect, caption, view, chosen, r
         aria-label={`${agent.name}, ${agent.temper}. ${best ? `${best.onTimePct} percent on time. Open this plan` : doing}`}>
         {view === "asking" && <span className="under" style={{ top: rect.h, animationDelay: `${1150 + agent.index * 70}ms` }}>
           <span className="who"><b>{agent.name}</b> {agent.temper}</span>
-          <span className="say">{done ? `${coins(best.cash)} coins, ${best.angry} angry` : doing}</span>
-          <span className="num">{done ? `${Math.round(best.onTimePct)}%` : <time ref={time} />}</span>
+          <span className="say">{done ? agent.plan.join(". ") || "Changes nothing" : doing}</span>
+          <span className="num">{done ? <>{Math.round(best.onTimePct)}% <small>on time</small></> : <time ref={time} />}</span>
           {agent.rank === 1 && <span className="first">Best plan</span>}
         </span>}
       </button>)}

@@ -28,6 +28,8 @@ const FIT = (() => {
 })();
 export const MIDDLE = FIT.middle;
 const v3 = (c: Rgb) => new THREE.Vector3(...c);
+/** How far the canvas reaches past the screen, above and below, as a part of the screen. */
+const SPARE = 0.4;
 
 /** Draws any number of prints on one canvas. Each is the same city in a different state. */
 export class Press {
@@ -35,7 +37,7 @@ export class Press {
   private gl: THREE.WebGLRenderer; private city: City; private plates: THREE.ShaderMaterial; private ink: THREE.ShaderMaterial;
   private camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 400); private page = new THREE.Scene(); private flat = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private targets = new Map<string, THREE.WebGLRenderTarget>(); private raf = 0; private last = 0; private before = 0;
-  private pace = 16; private eased = 0; private sharp = 1;
+  private pace = 16; private eased = 0; private sharp = 1; private top = 0;
 
   constructor(private canvas: HTMLCanvasElement, private opts: { dpr?: number; fps?: number } = {}) {
     this.gl = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: "high-performance", preserveDrawingBuffer: true });
@@ -88,7 +90,22 @@ export class Press {
     return [at.x + dir.x * t, at.z + dir.z * t];
   }
 
+  /**
+   * The canvas is part of the page, so prints and their captions scroll as one thing. Pinned to the screen instead, prints trail
+   * behind on phones, which scroll without waiting for a script. It is taller than the screen and moves only when the spare runs low.
+   */
+  private follow() {
+    const page = this.canvas.parentElement!, screen = window.innerHeight, spare = screen * SPARE, tall = Math.min(page.clientHeight, Math.round(screen + spare * 2));
+    if (this.canvas.clientHeight !== tall) this.canvas.style.height = `${tall}px`;
+    const seen = -page.getBoundingClientRect().top, last = page.clientHeight - tall, above = seen - this.top, below = this.top + tall - (seen + screen);
+    if ((above < spare / 2 && this.top > 0) || (below < spare / 2 && this.top < last) || this.top > last) {
+      this.top = Math.round(Math.max(0, Math.min(last, seen - spare)));
+      this.canvas.style.transform = `translateY(${this.top}px)`;
+    }
+  }
+
   draw(now: number) {
+    this.follow();
     const { gl, canvas } = this, dpr = this.dpr(), W = Math.round(canvas.clientWidth * dpr), H = Math.round(canvas.clientHeight * dpr);
     if (!W || !H) return; if (canvas.width !== W || canvas.height !== H) gl.setSize(W, H, false);
     const time = now / 1000, home = canvas.getBoundingClientRect(), k = 1 - Math.exp(-Math.min(0.1, time - this.before) * 4.2); this.before = time;

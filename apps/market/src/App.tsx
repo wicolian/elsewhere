@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { How } from "./how/How";
 import { cityScene, minuteNow } from "./market/scene";
-import type { CityView, Market } from "./market/types";
+import { SAVE_TONIGHT, type AskView, type CityView, type Market } from "./market/types";
+import { onTimePct } from "market-sim";
 import { emptyScene, type Scene } from "./press/model";
 import { MIDDLE, type Press, type Print } from "./press/press";
 import { Clock, Dock } from "./ui/Dock";
@@ -36,7 +37,11 @@ export function App({ market }: { market: Market }) {
   useEffect(() => { if (ask) setView((now) => (now === "city" ? "asking" : now)); else { setView("city"); setChosen(null); } }, [ask?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { window.scrollTo({ top: 0 }); }, [view]);
 
-  const L = useMemo(() => layout({ view, ...size, chosen, head, foot }), [view, size, chosen, head, foot]);
+  const ranks = ask?.state === "ready" ? ask.agents.map((a) => a.rank ?? 9).join() : null;
+  const L = useMemo(() => {
+    const rank = ranks?.split(",").map(Number), order = rank ? rank.map((_, i) => i).sort((a, b) => rank[a]! - rank[b]!) : null;
+    return layout({ view, ...size, chosen, head, foot, order });
+  }, [view, size, chosen, head, foot, ranks]);
   const now = useRef<CityView | null>(city);
   now.current = city;
   const reality = useCallback((): Scene => (now.current ? cityScene(now.current, minuteNow(now.current)) : emptyScene()), []);
@@ -57,7 +62,7 @@ export function App({ market }: { market: Market }) {
 
   return (
     <main className={`view-${view} ${L.phone ? "phone" : ""}`} style={{ minHeight: L.height || undefined }}>
-      <canvas ref={canvas} className="press" aria-hidden="true" />
+      <div className="sheetfeed"><canvas ref={canvas} className="press" aria-hidden="true" /></div>
       {broken && <p className="nogl">This page draws with WebGL, and this browser has it turned off. Turn on hardware acceleration and reload.</p>}
       <Slot press={press} id="real" rect={landing ?? L.reality} jump={!!landing} order={view === "city" ? 20 : 0} ink="#2438a6" scene={reality}
         start={{ zoom: 2.7, look: [24, 17], density: 1 }} to={{ density: 1, full: 1, ...framing(view, tall, opening, broke) }} />
@@ -70,25 +75,22 @@ export function App({ market }: { market: Market }) {
       {view === "city" && <>
         <Doors press={press} rect={L.reality} onOrder={market.order} />
         {broke && !track && <Pinned press={press} print="real" x={LONG_BRIDGE[0]} y={LONG_BRIDGE[1]} up={0.4} className="sign">The Long Bridge is out</Pinned>}
-        <header className="notch" style={{ left: L.reality.x, top: L.reality.y }}>
-          <h1>Elsewhere</h1>
-          <p>{city ? <>Halfmoon Market, <Clock city={city} /></> : "Lighting the lamps"}</p>
-          <a href="#how" className="quiet" onClick={(e) => { e.preventDefault(); document.getElementById("how")?.scrollIntoView({ behavior: "smooth" }); }}>How it works</a>
+        <header ref={headRef} className="notch" style={{ left: L.phone ? 0 : L.reality.x, top: L.phone ? 0 : L.reality.y }}>
+          <p><b>Elsewhere</b> <a href="#how" className="quiet" onClick={(e) => { e.preventDefault(); document.getElementById("how")?.scrollIntoView({ behavior: "smooth" }); }}>How it works</a></p>
+          <h1>Let AI loose on your live app. Nothing is real until you say so.</h1>
         </header>
+        <p className="tag" style={{ left: L.reality.x, top: L.reality.y + L.reality.h }}>{city ? <>Halfmoon Market, live, <Clock city={city} /></> : "Lighting the lamps"}</p>
         <section ref={footRef} className={`dock ${track ? "tracked" : ""}`} style={{ left: L.margin, top: L.reality.y + L.reality.h, width: L.reality.w }}><Dock market={market} /></section>
         <How top={L.height} />
       </>}
 
       {view === "asking" && ask && <>
         <header ref={headRef} className="top" style={{ left: L.margin, width: size.width - L.margin * 2 }}>
-          <h1>What if {ask.question.replace(/\?+$/, "")}?</h1>
-          <p role="status">{ask.state === "ready"
-            ? `They lived tonight ${ask.dreams} times. You only live it once, so pick one.`
-            : "Eight copies of the city, one idea in each. One ink is borrowed from reality. Full colour is what that copy wrote."} {ask.mode === "scripted" && "These eight follow a script, not a model."} {ask.note}</p>
+          <Progress ask={ask} />
           <button className="quiet" onClick={market.clear}>Throw all eight away</button>
         </header>
         <div className="cap reality" style={{ left: L.reality.x, top: L.reality.y + L.reality.h, width: L.reality.w }}>
-          <p className="who"><b>Reality</b> {city && <Clock city={city} />}</p><p className="say">Nothing here has changed</p>
+          <p className="who"><b>The real market</b> {city && <Clock city={city} />}</p><p className="say">Nothing here has changed</p>
         </div>
       </>}
 
@@ -100,6 +102,19 @@ export function App({ market }: { market: Market }) {
       {market.notice && <p className="notice" role="alert">{market.notice}</p>}
     </main>
   );
+}
+
+/** Says what is going on in one line, and what to do about it in the next. */
+function Progress({ ask }: { ask: AskView }) {
+  const own = ask.question !== SAVE_TONIGHT, best = ask.state === "ready" ? ask.agents.find((a) => a.rank === 1) : undefined;
+  const nothing = ask.baseline && Math.round(onTimePct(ask.baseline)), won = best?.best && nothing !== null && Math.round(best.best.onTimePct) > nothing;
+  const title = won ? `${best.name} got ${Math.round(best.best!.onTimePct)}% of dinners there on time. Doing nothing gets ${nothing}%.`
+    : own ? `What if ${ask.question.replace(/\?+$/, "")}?` : "Eight AIs are fixing it, each in its own copy of the app";
+  return <>
+    <h1>{title}</h1>
+    <p role="status">{ask.state === "ready" ? "Open any copy to see what that AI did. Keep the one you like and it becomes real." : "In every copy, bright colour is what the AI changed. The rest is still the real market."}{" "}
+      {ask.mode === "scripted" && "These eight follow rules, not a model."} {own && ask.note}</p>
+  </>;
 }
 
 /** A copy asks for its own recording, so a new one redraws one print and not the page. */

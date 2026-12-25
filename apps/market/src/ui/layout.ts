@@ -1,6 +1,7 @@
 export type Rect = { x: number; y: number; w: number; h: number };
 export type View = "city" | "asking" | "review";
-export type Page = { view: View; width: number; height: number; chosen: number | null; head: number; foot: number };
+export type Page = { view: View; width: number; height: number; chosen: number | null; head: number; foot: number;
+  /** the copies from best to worst, once that is known */ order: number[] | null };
 export type Layout = {
   reality: Rect;
   worlds: Rect[];
@@ -22,8 +23,9 @@ export function layout(page: Page): Layout {
   return phone ? reviewOnPhone(page, margin) : review(page, margin);
 }
 
-function city({ width, height, foot }: Page, margin: number, phone: boolean): Layout {
-  const reality = { x: margin, y: margin, w: width - margin * 2, h: Math.max(260, height - margin - foot) };
+/** On a phone the title sits above the print. On a wide screen it is cut into the corner. */
+function city({ width, height, head, foot }: Page, margin: number, phone: boolean): Layout {
+  const top = phone ? head : margin, reality = { x: margin, y: top, w: width - margin * 2, h: Math.max(phone ? 220 : 260, height - top - foot) };
   return { reality, worlds: EIGHT.map(() => reality), height: reality.y + reality.h + foot, caption: 0, sheet: null, margin, phone };
 }
 
@@ -38,12 +40,13 @@ function asking({ width, height, head }: Page, margin: number): Layout {
   };
 }
 
-function askingOnPhone({ width, head }: Page, margin: number): Layout {
-  const gap = 12, caption = 78, w = (width - margin * 2 - gap) / 2, h = Math.round(w * 0.72);
+/** Two by two under reality. When the plans are in, the best one moves to the top. */
+function askingOnPhone({ width, head, order }: Page, margin: number): Layout {
+  const gap = 12, caption = 92, seat = (i: number) => (order ? order.indexOf(i) : i), w = (width - margin * 2 - gap) / 2, h = Math.round(w * 0.72);
   const reality = { x: margin, y: head, w: width - margin * 2, h: Math.round((width - margin * 2) * 0.46) };
   const top = reality.y + reality.h + 54;
   return {
-    reality, worlds: EIGHT.map((i) => ({ x: margin + (i % 2) * (w + gap), y: top + Math.floor(i / 2) * (h + caption), w, h })),
+    reality, worlds: EIGHT.map(seat).map((i) => ({ x: margin + (i % 2) * (w + gap), y: top + Math.floor(i / 2) * (h + caption), w, h })),
     height: top + 4 * (h + caption) + 24, caption, sheet: null, margin, phone: true,
   };
 }

@@ -5,13 +5,11 @@ import type { WithoutSystemFields } from "convex/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { worlds } from "./elsewhere";
+import { minuteOf } from "./minute";
 
 type Reader = Pick<QueryCtx, "db"> & { now?: () => number };
 type Part = "people" | "things" | "blocks";
 const PARTS = ["people", "things", "blocks"] as const;
-
-export const minuteOf = (row: Pick<Doc<"days">, "midnight">, now: number) =>
-  Math.floor((now - row.midnight) / 60_000);
 
 /** Every row of one kind that belongs to a day. */
 export const rowsOf = <T extends Part | "letters">(
@@ -31,7 +29,7 @@ export async function load(ctx: Reader, row: Doc<"days">): Promise<Day> {
     rowsOf(ctx, "blocks", row._id),
   ]);
   return {
-    minute: minuteOf(row, ctx.now?.() ?? Date.now()),
+    minute: minuteOf(row.midnight, ctx.now?.() ?? Date.now()),
     travel: row.travel,
     wrong: row.wrong,
     people: people.map(bare),

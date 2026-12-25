@@ -29,6 +29,7 @@ import type * as ifNo from "../ifNo.js";
 import type * as letters from "../letters.js";
 import type * as levers from "../levers.js";
 import type * as limits from "../limits.js";
+import type * as minute from "../minute.js";
 import type * as phone_inbox from "../phone/inbox.js";
 import type * as phone_meaning from "../phone/meaning.js";
 import type * as phone_news from "../phone/news.js";
@@ -79,6 +80,7 @@ declare const fullApi: ApiFromModules<{
   letters: typeof letters;
   levers: typeof levers;
   limits: typeof limits;
+  minute: typeof minute;
   "phone/inbox": typeof phone_inbox;
   "phone/meaning": typeof phone_meaning;
   "phone/news": typeof phone_news;

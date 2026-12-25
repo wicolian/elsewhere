@@ -1,4 +1,5 @@
 // What the server says, in the shapes the screens know. The version that runs in the browser makes the same ones itself.
+import type { Day } from "day-rules";
 import type { api } from "../../convex/_generated/api";
 import { HELD } from "./held";
 import type { DayState, Letter, Plan } from "./types";
@@ -7,9 +8,13 @@ type Seen = typeof api.days.view._returnType;
 type Work = typeof api.ask.view._returnType;
 type Agent = Work["agents"][number];
 
-export const stateFrom = (id: string, seen: Seen): DayState => ({
+/** The day at this minute. Null: the clock is not known yet, and the minute of the answer has to do. */
+export const at = (minute: number | null, day: Day): Day =>
+  minute === null || minute === day.minute ? day : { ...day, minute };
+
+export const stateFrom = (id: string, seen: Seen, minute: number | null): DayState => ({
   id,
-  day: seen.day,
+  day: at(minute, seen.day),
   mine: seen.owner,
   sample: seen.sample && { ...seen.sample, shocks: seen.troubles },
   letters: seen.letters.flatMap(letterFrom),

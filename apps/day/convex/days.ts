@@ -100,7 +100,6 @@ export const view = query({
     return {
       day: await load(ctx, row),
       midnight: row.midnight,
-      now: ctx.now(),
       owner,
       sample: sample ? { key: sample.key, name: sample.name, says: sample.says } : null,
       /** What can go wrong with this sample, and has not yet. */
@@ -151,7 +150,7 @@ export const view = query({
   },
 });
 
-/** Somebody has the day open. Tells the screen what time it is here. */
+/** Somebody has the day open. Tells the screen what time it is here. Nothing a query reads is written, so no plan is woken by it. */
 // elsewhere-ignore: the desk is about plans, so none of it is ever inside one
 export const here = mutation({
   args: { day: v.string(), ...key },

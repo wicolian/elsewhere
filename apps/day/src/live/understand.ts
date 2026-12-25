@@ -1,4 +1,5 @@
 import type { Day } from "day-rules";
+import { minuteOf } from "../../convex/minute";
 import { byRules, hear, takeIn } from "../../convex/words/check";
 import type { Found } from "../../convex/words/check";
 import type { Mark } from "../pages/new/Words";
@@ -12,7 +13,7 @@ export type Understood = {
 
 /** A day with nothing in it but you. */
 export const blank = (midnight: number): Day => ({
-  minute: Math.floor((Date.now() - midnight) / 60_000),
+  minute: minuteOf(midnight, Date.now()),
   ...{ travel: 20, wrong: null, things: [], blocks: [] },
   people: [{ key: "you", name: "You", role: "you", side: "home", ink: 0 }],
 });

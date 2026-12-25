@@ -24,7 +24,8 @@ export function OnePlan({ app, real, plan, back }: Props) {
   const day = app.usePlanDay(plan.key) ?? real;
   const clashes = app.useClashes(plan.key);
   const ink = COPY_INKS[app.plans!.indexOf(plan) % COPY_INKS.length]!;
-  const [you, setYou] = useState(day.minute);
+  const [walked, walk] = useState(day.minute);
+  const you = Math.max(walked, day.minute);
   const [picked, setPicked] = useState<string | null>(null);
   const [settled, setSettled] = useState<Settled>({});
   const [keeping, setKeeping] = useState(false);
@@ -78,7 +79,7 @@ export function OnePlan({ app, real, plan, back }: Props) {
         >
           <Pins print={plan.key} pins={thingPins(day, trouble, setPicked)} />
         </TownPrint>
-        <Walk day={day} end={view.end} you={you} go={setYou} />
+        <Walk day={day} end={view.end} you={you} go={walk} />
         {picked && (
           <Change
             key={picked}

@@ -105,6 +105,9 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+patchedDependencies:
+  '@photon-ai/convex@0.3.1': c4cf4d2b0b53e4c98452fe42fc9432a5230bcd25e642a3e500775b502c15a099
+
 importers:
 
   .:
@@ -120,7 +123,7 @@ importers:
         version: 7.1.2
       vitest:
         specifier: ^5.1.2
-        version: 5.1.2(@edge-runtime/vm@5.0.0)(@types/node@26.6.12)(happy-dom@21.0.4)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.27.0)(yaml@2.9.1))
+        version: 5.1.2(@edge-runtime/vm@5.0.0)(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(happy-dom@21.0.4)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.27.0)(yaml@2.9.1))
 
   apps/day:
     dependencies:
@@ -138,7 +141,10 @@ importers:
         version: 5.3.2
       '@mastra/core':
         specifier: ^1.91.0
-        version: 1.91.0(zod@4.6.7)
+        version: 1.91.0(@opentelemetry/api@1.10.0)(zod@4.6.7)
+      '@photon-ai/convex':
+        specifier: ^0.3.1
+        version: 0.3.1(patch_hash=c4cf4d2b0b53e4c98452fe42fc9432a5230bcd25e642a3e500775b502c15a099)(convex@1.52.0(react@19.3.1))
       '@workos-inc/authkit-react':
         specifier: ^0.16.3
         version: 0.16.3(react@19.3.1)
@@ -160,6 +166,9 @@ importers:
       three:
         specifier: ^0.188.0
         version: 0.188.0
+      uqr:
+        specifier: ^0.1.3
+        version: 0.1.3
       wouter:
         specifier: ^3.7.1
         version: 3.13.0(react@19.3.1)
@@ -208,7 +217,7 @@ importers:
         version: 8.4.6(@types/node@26.6.12)(esbuild@0.27.0)(yaml@2.9.1)
       vitest:
         specifier: ^5.1.2
-        version: 5.1.2(@edge-runtime/vm@5.0.0)(@types/node@26.6.12)(happy-dom@21.0.4)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.27.0)(yaml@2.9.1))
+        version: 5.1.2(@edge-runtime/vm@5.0.0)(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(happy-dom@21.0.4)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.27.0)(yaml@2.9.1))
 
   examples/convex-tour-chat:
     dependencies:
@@ -834,8 +843,21 @@ packages:
     peerDependencies:
       rollup: '>=2'
 
+  '@opentelemetry/api@1.10.0':
+    resolution: {integrity: sha512-lMkyes8iHrG+mk6WH7X70MdCLI2RS0FwNBY1PyQ8UemaijE2m5mv5A0Niy3HtbYTFrgkUEQjFMXmSAk2hQDuPQ==}
+    engines: {node: '>=8.0.0'}
+
   '@oxc-project/types@0.164.0':
     resolution: {integrity: sha512-1JjEcP70HexWwqyVcprAljkmeuPuX455ayiUrqnbXEt3NeN/N0+qxCkln3Gywccyd625TfmrqY3nwoLyKO6r6g==}
+
+  '@photon-ai/api@0.13.0':
+    resolution: {integrity: sha512-QOtTCs0VMtmu+kl19rbeiP17bs8YIbA88cesZvkzRwmXN6PbPMUsagzmt0qTL6A6RN2YHJTbho9PNMlsJGv/zQ==}
+    engines: {node: '>=22'}
+
+  '@photon-ai/convex@0.3.1':
+    resolution: {integrity: sha512-adU6y4I3PAXV15hsii6n/0mtHPIALZVkBkw2+yi+4P/jEgfYvjlvrD9E+ACRn6X+4nlf2284QP8bOOW1sysUkA==}
+    peerDependencies:
+      convex: '>=1.31.0 <2.0.0'
 
   '@posthog/core@1.74.5':
     resolution: {integrity: sha512-B7tID2oO24Vk/+dhlDCx+JFOuDyWXynmkCroeH8XK5We/ONJrQxE7yniGHhpNtq/S+iIHSd7WI0RqYrFqvDkeg==}
@@ -2292,6 +2314,9 @@ packages:
   space-separated-tokens@2.0.2:
     resolution: {integrity: sha512-PEGlAwrG8yXGXRjW32fGbg66JAlOAwbObuqVoJpv/mRgoWDQfgH1wDPvtzWyUSNAXBGSk8h755YDbbcEy3SH2Q==}
 
+  standardwebhooks@1.4.2:
+    resolution: {integrity: sha512-o+vfJtMhDfyEYh9d8qdPcr4OWN7uhru7CARM+sGaGtvc4c8+Sc/tCCFIsixuZK+lGFexM1TRXY4rAKUe7QUHbA==}
+
   std-env@4.3.0:
     resolution: {integrity: sha512-OtU/EgQ1kIm5KwqQpBC6ZEMXrZRui11w8zgfTWp8cdO9B8OaPsbA8bTHO2P+HNo1VlUTGMVBwPhydu6poeXiag==}
 
@@ -2376,6 +2401,9 @@ packages:
     hasBin: true
     peerDependencies:
       browserslist: '>= 4.21.0'
+
+  uqr@0.1.3:
+    resolution: {integrity: sha512-0rjE8iEJe4YmT9TOhwsZtqCMRLc5DXZUI2UEYUUg63ikBkqqE5EYWaI0etFe/5KUcmcYwLih2RND1kq+hrUJXA==}
 
   use-sync-external-store@1.7.0:
     resolution: {integrity: sha512-6L+EeigHMQhdaIPNIFUKwfWJSwWFQ8gJbJ2DLOs5sDIegTwR9fRxvnM3uciHKjIZhFz+KAv2emhWMRvDmMcY8A==}
@@ -2952,7 +2980,7 @@ snapshots:
     dependencies:
       '@lukeed/csprng': 1.1.0
 
-  '@mastra/core@1.91.0(zod@4.6.7)':
+  '@mastra/core@1.91.0(@opentelemetry/api@1.10.0)(zod@4.6.7)':
     dependencies:
       '@a2a-js/sdk-v0_3': '@a2a-js/sdk@0.3.14'
       '@a2a-js/sdk-v1': '@a2a-js/sdk@1.0.1'
@@ -2966,7 +2994,7 @@ snapshots:
       '@mastra/schema-compat': 1.4.4(zod@4.6.7)
       '@standard-schema/spec': 1.1.0
       '@types/json-schema': 7.0.15
-      chat: 4.49.0(zod@4.6.7)
+      chat: 4.49.0(@opentelemetry/api@1.10.0)(zod@4.6.7)
       croner: 10.0.1
       dotenv: 17.4.2
       execa: 9.6.1
@@ -2980,7 +3008,7 @@ snapshots:
       p-map: 7.1.2
       p-retry: 7.1.1
       picomatch: 4.0.7
-      posthog-node: 5.74.0
+      posthog-node: 5.74.0(@opentelemetry/api@1.10.0)
       re2js: 2.13.0
       ws: 8.23.1
       xxhash-wasm: 1.1.0
@@ -3045,7 +3073,21 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
+  '@opentelemetry/api@1.10.0': {}
+
   '@oxc-project/types@0.164.0': {}
+
+  '@photon-ai/api@0.13.0':
+    dependencies:
+      '@opentelemetry/api': 1.10.0
+      standardwebhooks: 1.4.2
+      zod: 4.6.7
+
+  '@photon-ai/convex@0.3.1(patch_hash=c4cf4d2b0b53e4c98452fe42fc9432a5230bcd25e642a3e500775b502c15a099)(convex@1.52.0(react@19.3.1))':
+    dependencies:
+      '@photon-ai/api': 0.13.0
+      convex: 1.52.0(react@19.3.1)
+      standardwebhooks: 1.4.2
 
   '@posthog/core@1.74.5':
     dependencies:
@@ -3496,7 +3538,7 @@ snapshots:
 
   character-reference-invalid@2.0.1: {}
 
-  chat@4.49.0(zod@4.6.7):
+  chat@4.49.0(@opentelemetry/api@1.10.0)(zod@4.6.7):
     dependencies:
       '@chat-adapter/catalog': 4.49.0
       '@workflow/serde': 4.1.0-beta.2
@@ -3507,6 +3549,7 @@ snapshots:
       remend: 1.5.3
       unified: 11.0.5
     optionalDependencies:
+      '@opentelemetry/api': 1.10.0
       zod: 4.6.7
     transitivePeerDependencies:
       - supports-color
@@ -4444,9 +4487,11 @@ snapshots:
       picocolors: 1.1.1
       source-map-js: 1.3.0
 
-  posthog-node@5.74.0:
+  posthog-node@5.74.0(@opentelemetry/api@1.10.0):
     dependencies:
       '@posthog/core': 1.74.5
+    optionalDependencies:
+      '@opentelemetry/api': 1.10.0
 
   prettier@3.10.3: {}
 
@@ -4668,6 +4713,8 @@ snapshots:
 
   space-separated-tokens@2.0.2: {}
 
+  standardwebhooks@1.4.2: {}
+
   std-env@4.3.0: {}
 
   stringify-entities@4.0.5:
@@ -4773,6 +4820,8 @@ snapshots:
       escalade: 3.2.0
       picocolors: 1.1.1
 
+  uqr@0.1.3: {}
+
   use-sync-external-store@1.7.0(react@19.3.1):
     dependencies:
       react: 19.3.1
@@ -4817,7 +4866,7 @@ snapshots:
       napi-windows-process-start-time: 0.1.0
       yaml: 2.9.1
 
-  vitest@5.1.2(@edge-runtime/vm@5.0.0)(@types/node@26.6.12)(happy-dom@21.0.4)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.27.0)(yaml@2.9.1)):
+  vitest@5.1.2(@edge-runtime/vm@5.0.0)(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(happy-dom@21.0.4)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.27.0)(yaml@2.9.1)):
     dependencies:
       '@types/chai': 5.2.3
       '@vitest/mocker': 5.1.2(vite@8.4.6(@types/node@26.6.12)(esbuild@0.27.0)(yaml@2.9.1))
@@ -4835,6 +4884,7 @@ snapshots:
       why-is-node-running: 3.2.1
     optionalDependencies:
       '@edge-runtime/vm': 5.0.0
+      '@opentelemetry/api': 1.10.0
       '@types/node': 26.6.12
       happy-dom: 21.0.4
     transitivePeerDependencies:

@@ -2,7 +2,8 @@ import { expect, it } from "vitest";
 import { read } from "../src/index.ts";
 
 const DAY = "train to London at 9:45, client meeting 12:30, train back 17:10, dinner with Sam 8pm. ";
-const OUT = "Train to London", BACK = "Train back";
+const OUT = "Train to London",
+  BACK = "Train back";
 
 it.each([
   ["The train to London got cancelled", [OUT]],

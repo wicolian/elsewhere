@@ -1,6 +1,16 @@
 import { canTake, isFixed } from "../fixed.ts";
 import { soonest } from "../here.ts";
-import { canBeAtHome, canGoOnline, canShorten, canSplit, comesFirst, isOffToday, otherSide, SHORTEST, SHORTEST_PART } from "../levers.ts";
+import {
+  canBeAtHome,
+  canGoOnline,
+  canShorten,
+  canSplit,
+  comesFirst,
+  isOffToday,
+  otherSide,
+  SHORTEST,
+  SHORTEST_PART,
+} from "../levers.ts";
 import { earliestIn, latestIn } from "../now.ts";
 import { isAhead, troubles } from "../problems.ts";
 import { canRebook, nextOne } from "../rebook.ts";
@@ -30,14 +40,19 @@ export function rescue(before: Day, lost: Lost = NOTHING, most = MOST_STEPS): Da
   const must = (t: Thing) => hasToHappen(before, t) && !lost.has(t.key);
   const cleared: Day = {
     ...before,
-    things: before.things.map((t) => (!isAhead(before, t) || t.state !== "on" || must(t) || lost.has(t.key) ? t : { ...t, state: "off" as const })),
+    things: before.things.map((t) =>
+      !isAhead(before, t) || t.state !== "on" || must(t) || lost.has(t.key)
+        ? t
+        : { ...t, state: "off" as const },
+    ),
   };
   // What can only happen one way goes first. Whatever can be split among people goes last, around the rest.
   const waiting = before.things.filter(must).sort((a, b) => freedom(a) - freedom(b));
   const base = { ...cleared, things: cleared.things.filter((t) => !waiting.includes(t)) };
 
   const whole = wholeOf(before);
-  let steps = 0, inTurns = false;
+  let steps = 0,
+    inTurns = false;
   const settle = (day: Day, left: Thing[]): Day | null => {
     const [thing, ...rest] = left;
     if (!thing) return works(before, cleared, day, lost);
@@ -49,7 +64,8 @@ export function rescue(before: Day, lost: Lost = NOTHING, most = MOST_STEPS): Da
         if (++steps > most) return null;
         const placed = place(day, turn, rows);
         // A full day only gets fuller. What has no room now will not have any later.
-        if (open(troubles(placed), lost).length || !others.every((t) => hasRoom(placed, t, lost, whole))) continue;
+        if (open(troubles(placed), lost).length || !others.every((t) => hasRoom(placed, t, lost, whole)))
+          continue;
         const done = settle(placed, others);
         if (done) return done;
       }
@@ -81,18 +97,28 @@ export function givenUp(before: Day): Lost {
 
 const hasToHappen = (day: Day, thing: Thing) => isAhead(day, thing) && isFixed(day, thing, "today");
 
-const place = (day: Day, thing: Thing, rows: Outcome) => put({ ...day, things: [...day.things, thing] }, thing, rows);
+const place = (day: Day, thing: Thing, rows: Outcome) =>
+  put({ ...day, things: [...day.things, thing] }, thing, rows);
 function hasRoom(day: Day, thing: Thing, lost: Lost, whole: Whole): boolean {
-  for (const rows of ways(day, thing, whole)) if (!open(troubles(place(day, thing, rows)), lost).length) return true;
+  for (const rows of ways(day, thing, whole))
+    if (!open(troubles(place(day, thing, rows)), lost).length) return true;
   return false;
 }
 
 /** 0: its time is fixed and one person does all of it. 1: it can move. 2: people can share it. */
-const freedomIn = (day: Day) => (t: Thing) => (!isFixed(day, t, "time") || canRebook(t) ? 1 : !isFixed(day, t, "who") && canSplit(day, t) && t.end - t.start >= 2 * SHORTEST_PART ? 2 : 0);
+const freedomIn = (day: Day) => (t: Thing) =>
+  !isFixed(day, t, "time") || canRebook(t)
+    ? 1
+    : !isFixed(day, t, "who") && canSplit(day, t) && t.end - t.start >= 2 * SHORTEST_PART
+      ? 2
+      : 0;
 
 /** The levers have the last word on whether a day can be reached. */
 function works(before: Day, cleared: Day, found: Day, lost: Lost): Day | null {
-  const inOrder = [...cleared.things.map((t) => found.things.find((f) => f.key === t.key)!), ...found.things.filter((f) => !cleared.things.some((t) => t.key === f.key))];
+  const inOrder = [
+    ...cleared.things.map((t) => found.things.find((f) => f.key === t.key)!),
+    ...found.things.filter((f) => !cleared.things.some((t) => t.key === f.key)),
+  ];
   const made = replay(before, { ...found, things: inOrder });
   return made && !open(troubles(made.day, before), lost).length ? made.day : null;
 }
@@ -103,14 +129,23 @@ const endsOf = (day: Day) => day.things.filter((t) => isFixed(day, t, "time")).m
 /** Every way to do a thing that has to happen, when only the things in `day` are in the way. */
 function* ways(day: Day, given: Thing, whole: Whole, inTurns = true): Generator<Outcome> {
   if (given.state !== "on" && given.start < day.minute) return;
-  const thing: Thing = { ...given, state: "on" }, freedom = freedomIn(day)(thing);
+  const thing: Thing = { ...given, state: "on" },
+    freedom = freedomIn(day)(thing);
   const places = [thing];
-  if (canGoOnline(day, thing) && thing.place !== "online") places.push({ ...thing, place: "online", where: "Online", stuck: null });
+  if (canGoOnline(day, thing) && thing.place !== "online")
+    places.push({ ...thing, place: "online", where: "Online", stuck: null });
   if (canBeAtHome(day, thing) && thing.where !== HOME)
-    places.push({ ...thing, place: "home", where: HOME, stuck: null, with: thing.with.filter((p) => day.people.find((x) => x.key === p)?.role !== "desk") });
+    places.push({
+      ...thing,
+      place: "home",
+      where: HOME,
+      stuck: null,
+      with: thing.with.filter((p) => day.people.find((x) => x.key === p)?.role !== "desk"),
+    });
   // Two adults at one thing is one more than it needs.
   const spare = adults(whole.day, thing).filter((p) => thing.with.includes(p));
-  if (spare.length) places.push(...places.map((at) => ({ ...at, with: at.with.filter((p) => !spare.includes(p)) })));
+  if (spare.length)
+    places.push(...places.map((at) => ({ ...at, with: at.with.filter((p) => !spare.includes(p)) })));
 
   for (const at of places) {
     for (const who of [thing.doer, ...helpers(whole.day, thing)]) {
@@ -118,29 +153,56 @@ function* ways(day: Day, given: Thing, whole: Whole, inTurns = true): Generator<
       yield [given];
       if (freedom !== 1) continue;
       for (const minutes of lengths(day, given)) {
-        if (at.stuck === null && given.start + minutes > day.minute) yield [{ ...given, end: given.start + minutes }];
-        for (const start of starts(day, given, whole)) yield [{ ...given, start, end: start + minutes, stuck: null }];
+        if (at.stuck === null && given.start + minutes > day.minute)
+          yield [{ ...given, end: given.start + minutes }];
+        for (const start of starts(day, given, whole))
+          yield [{ ...given, start, end: start + minutes, stuck: null }];
       }
     }
   }
   // Taking turns does not open a closed place, and it is no help to somebody who has to be there all the time.
-  if (freedom === 2 && inTurns) for (const at of places) if (at.stuck === null && at.with.every((p) => free(busy(day, p, at), at))) yield* relays(day, at, whole.day);
+  if (freedom === 2 && inTurns)
+    for (const at of places)
+      if (at.stuck === null && at.with.every((p) => free(busy(day, p, at), at)))
+        yield* relays(day, at, whole.day);
 }
 /** Everybody who could do it instead of whoever has it. */
-const adults = (day: Day, thing: Thing): string[] => day.people.filter((p) => p.key !== thing.doer && canTake(day, thing, p.key)).map((p) => p.key);
+const adults = (day: Day, thing: Thing): string[] =>
+  day.people.filter((p) => p.key !== thing.doer && canTake(day, thing, p.key)).map((p) => p.key);
 /** Everybody of those who can still be asked today. */
-const helpers = (day: Day, thing: Thing): string[] => adults(day, thing).filter((key) => !day.people.find((p) => p.key === key)?.saidNo);
-const lengths = (day: Day, t: Thing) => (!canShorten(day, t) || t.end - t.start <= SHORTEST ? [t.end - t.start] : [t.end - t.start, SHORTEST]);
+const helpers = (day: Day, thing: Thing): string[] =>
+  adults(day, thing).filter((key) => !day.people.find((p) => p.key === key)?.saidNo);
+const lengths = (day: Day, t: Thing) =>
+  !canShorten(day, t) || t.end - t.start <= SHORTEST ? [t.end - t.start] : [t.end - t.start, SHORTEST];
 
 /** If a thing fits anywhere, it also fits right at the start of a gap: now, or when something else ends. */
 function starts(day: Day, thing: Thing, whole: Whole): Minute[] {
   if (isOffToday(thing)) return [];
-  const earliest = Math.max(day.minute, Math.min(earliestIn(day), thing.start), ...[thing.doer, ...thing.with].map((who) => soonest(whole.day, thing, who))), [opens, closes] = hoursOf(day, thing);
+  const earliest = Math.max(
+      day.minute,
+      Math.min(earliestIn(day), thing.start),
+      ...[thing.doer, ...thing.with].map((who) => soonest(whole.day, thing, who)),
+    ),
+    [opens, closes] = hoursOf(day, thing);
   // Near the time it had, and when people do such a thing. The pharmacy at 7 in the morning is the last idea.
   const wish = canRebook(thing) ? nextOne(thing).usual : thing.start;
   const oddness = (m: Minute) => Math.abs(m - wish) + (m < opens || m > closes ? 24 * 60 : 0);
-  const ends = [thing.start, ...(canRebook(thing) ? [nextOne(thing).usual, nextOne(thing).least] : []), ...whole.ends, ...day.things.filter((t) => t.state === "on").map((t) => t.end), ...day.blocks.map((b) => b.until)].flatMap((m) => [m, m + day.travel]);
-  return [...new Set([earliest, ...ends])].filter((m) => m >= earliest && m <= latestIn(day) && (thing.stuck === null || (canRebook(thing) ? m >= nextOne(thing).least : m !== thing.start)) && !otherSide(day, thing, m) && !comesFirst(day, thing, m))
+  const ends = [
+    thing.start,
+    ...(canRebook(thing) ? [nextOne(thing).usual, nextOne(thing).least] : []),
+    ...whole.ends,
+    ...day.things.filter((t) => t.state === "on").map((t) => t.end),
+    ...day.blocks.map((b) => b.until),
+  ].flatMap((m) => [m, m + day.travel]);
+  return [...new Set([earliest, ...ends])]
+    .filter(
+      (m) =>
+        m >= earliest &&
+        m <= latestIn(day) &&
+        (thing.stuck === null || (canRebook(thing) ? m >= nextOne(thing).least : m !== thing.start)) &&
+        !otherSide(day, thing, m) &&
+        !comesFirst(day, thing, m),
+    )
     .sort((a, b) => oddness(a) - oddness(b));
 }
 
@@ -153,7 +215,13 @@ function* relays(day: Day, thing: Thing, whole: Day): Generator<Outcome> {
   const first = Math.max(thing.start + SHORTEST_PART, day.minute);
   const cuts = new Set<Minute>();
   for (let m = Math.ceil(first / 15) * 15; m < thing.end; m += 15) cuts.add(m);
-  for (const { spans } of team) for (const s of spans) for (const m of [s.from, s.to]) cuts.add(m).add(m - SHORTEST_PART).add(m + SHORTEST_PART);
+  for (const { spans } of team)
+    for (const s of spans)
+      for (const m of [s.from, s.to])
+        cuts
+          .add(m)
+          .add(m - SHORTEST_PART)
+          .add(m + SHORTEST_PART);
   const inOrder = [...cuts].filter((m) => m >= first && m <= thing.end - SHORTEST_PART).sort((a, b) => b - a);
 
   const dead = new Set<string>();
@@ -188,7 +256,10 @@ function putBack(before: Day, saved: Day, lost: Lost): Day {
     const base = { ...day, things: day.things.map((t) => (t === now ? was : t)) };
     for (const rows of [[was], ...options(base, was)]) {
       const tried = put(base, was, rows);
-      if (!open(troubles(tried, before), lost).length) { day = tried; break; }
+      if (!open(troubles(tried, before), lost).length) {
+        day = tried;
+        break;
+      }
     }
   }
   return day;

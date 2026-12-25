@@ -2,7 +2,16 @@ import { isFixed, isJob, isWork } from "./fixed.ts";
 import { news, ASKS } from "./news.ts";
 import { nowIn } from "./now.ts";
 import { cameFrom } from "./parts.ts";
-import { fitsBlock, fitTogether, inThing, isAhead, online, room, travelBetween, troubles } from "./problems.ts";
+import {
+  fitsBlock,
+  fitTogether,
+  inThing,
+  isAhead,
+  online,
+  room,
+  travelBetween,
+  troubles,
+} from "./problems.ts";
 import { unheard } from "./to-tell.ts";
 import { HOME } from "./types.ts";
 import type { Trouble } from "./problems.ts";
@@ -66,28 +75,35 @@ export type Measure = {
 const EVENING = 22 * 60;
 const MOST_SLACK = 120;
 
-const FAMILY = /\b(?:mum|mom|mummy|mommy|dad|daddy|mother|father|gran|granny|grandma|nan|nana|grandpa|grandad|granddad|wife|husband|partner|girlfriend|boyfriend|fianc[eé]e?|brother|sister|aunt|uncle|cousin|nanny|sitter|babysitter|childminder)$/i;
+const FAMILY =
+  /\b(?:mum|mom|mummy|mommy|dad|daddy|mother|father|gran|granny|grandma|nan|nana|grandpa|grandad|granddad|wife|husband|partner|girlfriend|boyfriend|fianc[eé]e?|brother|sister|aunt|uncle|cousin|nanny|sitter|babysitter|childminder)$/i;
 /** They can do your pitch. You would still rather ask somebody else. */
 const ABOVE = /\b(?:boss|manager|client|customer)\b/i;
 /** Family, whoever is around your child, and whoever has something in hand today or comes along to help. */
 const isClose = (day: Day, who: string) =>
-  FAMILY.test(nameOf(day, who)) || day.things.every((t) => !inThing(t, who)) ||
-  day.things.some((t) => t.doer === who || (t.with.includes(who) && (isErrand(t.title) || childIn(day, t) !== undefined)));
+  FAMILY.test(nameOf(day, who)) ||
+  day.things.every((t) => !inThing(t, who)) ||
+  day.things.some(
+    (t) => t.doer === who || (t.with.includes(who) && (isErrand(t.title) || childIn(day, t) !== undefined)),
+  );
 
 /** The exam, the flight, the wedding: there is no other day for it, and nobody gives it up for a dinner. */
-const isOnce = (day: Day, thing: Thing) => thing.weight === 3 && isFixed(day, thing, "time") && isFixed(day, thing, "who");
+const isOnce = (day: Day, thing: Thing) =>
+  thing.weight === 3 && isFixed(day, thing, "time") && isFixed(day, thing, "who");
 
 /** Nobody walks out in the middle of a shift when it can be helped. */
 const COUNTS_WHEN_BEGUN = 4;
 /** And nobody stays away from the exam, or from a shift that they could very well do. */
 const COUNTS_ONCE = 10;
-const isShift = (day: Day, thing: Thing) => isJob(thing) && isFixed(day, thing, "time") && !broken(day).has(thing.key);
+const isShift = (day: Day, thing: Thing) =>
+  isJob(thing) && isFixed(day, thing, "time") && !broken(day).has(thing.key);
 
 /** The keys of the things with a problem. Asked for thousands of times about the same day, so it is kept. */
 const brokenIn = new WeakMap<Day, Set<string>>();
 function broken(day: Day): Set<string> {
   let keys = brokenIn.get(day);
-  if (!keys) brokenIn.set(day, (keys = new Set(troubles(day, day).flatMap((t) => t.things.map((x) => x.key)))));
+  if (!keys)
+    brokenIn.set(day, (keys = new Set(troubles(day, day).flatMap((t) => t.things.map((x) => x.key)))));
   return keys;
 }
 
@@ -100,7 +116,25 @@ export function measure(before: Day, after: Day, found: Trouble[] = troubles(aft
     if (was) parts.set(was, [...(parts.get(was) ?? []), t]);
   }
 
-  const m = { kept: 0, moved: 0, shifted: 0, handed: 0, dropped: 0, later: 0, helped: 0, favours: 0, handovers: 0, extra: 0, fidgets: 0, changed: 0, takenOver: 0, gaveUpBig: 0, letDown: 0, keptBig: true, lost: { work: 0, home: 0 } };
+  const m = {
+    kept: 0,
+    moved: 0,
+    shifted: 0,
+    handed: 0,
+    dropped: 0,
+    later: 0,
+    helped: 0,
+    favours: 0,
+    handovers: 0,
+    extra: 0,
+    fidgets: 0,
+    changed: 0,
+    takenOver: 0,
+    gaveUpBig: 0,
+    letDown: 0,
+    keptBig: true,
+    lost: { work: 0, home: 0 },
+  };
   const gives = new Map<string, number>();
   for (const was of before.things) {
     if (was.state !== "on" || !isAhead(after, was)) continue;
@@ -109,22 +143,41 @@ export function measure(before: Day, after: Day, found: Trouble[] = troubles(aft
     const given = on.filter((t) => t.doer !== was.doer);
     if (on.length) {
       m.kept++;
-      if (on.every((t) => t.start !== was.start)) { m.moved++; m.shifted += Math.min(...on.map((t) => Math.abs(t.start - was.start))); }
+      if (on.every((t) => t.start !== was.start)) {
+        m.moved++;
+        m.shifted += Math.min(...on.map((t) => Math.abs(t.start - was.start)));
+      }
       if (given.length) m.handed++;
       if (given.some((t) => t.doer !== "you")) m.takenOver++;
-      if (was.doer === "you") for (const t of given) {
-        gives.set(t.doer!, (gives.get(t.doer!) ?? 0) + t.end - t.start);
-        if (personOf(before, t.doer)?.side === "home" ? !isClose(before, t.doer!) : ABOVE.test(nameOf(before, t.doer))) m.favours++;
-      }
+      if (was.doer === "you")
+        for (const t of given) {
+          gives.set(t.doer!, (gives.get(t.doer!) ?? 0) + t.end - t.start);
+          if (
+            personOf(before, t.doer)?.side === "home"
+              ? !isClose(before, t.doer!)
+              : ABOVE.test(nameOf(before, t.doer))
+          )
+            m.favours++;
+        }
       m.handovers += on.length - 1;
     } else {
       const dropped = now.every((t) => t.state === "off");
       m[dropped ? "dropped" : "later"]++;
-      m.lost[isWork(before, was) ? "work" : "home"] += was.weight ** 2 * (dropped ? 2 : 1) * (isOnce(before, was) || isShift(before, was) ? COUNTS_ONCE : 1) * (was.start < before.minute ? COUNTS_WHEN_BEGUN : 1);
+      m.lost[isWork(before, was) ? "work" : "home"] +=
+        was.weight ** 2 *
+        (dropped ? 2 : 1) *
+        (isOnce(before, was) || isShift(before, was) ? COUNTS_ONCE : 1) *
+        (was.start < before.minute ? COUNTS_WHEN_BEGUN : 1);
     }
     if (!on.length && [was.doer, ...was.with].some((p) => isDear(before, p))) m.letDown++;
     if (was.weight === 3) m.gaveUpBig += !on.length ? 2 : given.length ? 1 : 0;
-    if (was.weight === 3 && !on.some((t) => t.doer === was.doer && t.start === was.start && t.where === was.where && t.end >= was.end)) m.keptBig = false;
+    if (
+      was.weight === 3 &&
+      !on.some(
+        (t) => t.doer === was.doer && t.start === was.start && t.where === was.where && t.end >= was.end,
+      )
+    )
+      m.keptBig = false;
     if (now.some((t) => t !== was)) m.changed++;
     if (now.some((t) => t !== was) && !broken(before).has(was.key)) {
       m.extra++;
@@ -137,26 +190,43 @@ export function measure(before: Day, after: Day, found: Trouble[] = troubles(aft
   const heard = news(before, after);
   const asks = [...new Set(heard.filter((n) => ASKS.has(n.kind)).map((n) => n.who))];
   const tells = [...new Set(heard.map((n) => n.who))].filter((who) => !asks.includes(who));
-  return { problems: found.length, ...m, heaviest, asks, tells, outside: new Set(unheard(before, after).map((u) => u.who)).size, ...yourDay(after, nowIn(before)) };
+  return {
+    problems: found.length,
+    ...m,
+    heaviest,
+    asks,
+    tells,
+    outside: new Set(unheard(before, after).map((u) => u.who)).size,
+    ...yourDay(after, nowIn(before)),
+  };
 }
 
 function yourDay(day: Day, now: Minute) {
-  const yours = day.things.filter((t) => t.state === "on" && isAhead(day, t) && inThing(t, "you")).sort((a, b) => a.start - b.start);
-  let slack = MOST_SLACK, busy = 0, work = 0, juggled = 0, reached = now;
+  const yours = day.things
+    .filter((t) => t.state === "on" && isAhead(day, t) && inThing(t, "you"))
+    .sort((a, b) => a.start - b.start);
+  let slack = MOST_SLACK,
+    busy = 0,
+    work = 0,
+    juggled = 0,
+    reached = now;
   for (const [i, a] of yours.entries()) {
     for (const b of yours.slice(i + 1)) {
       if (b.start >= a.end) slack = Math.min(slack, Math.max(0, room(a, b) - travelBetween(day, a, b)));
       else if (fitTogether(a, b) && !(a.light && b.light)) juggled++;
     }
     for (const block of day.blocks)
-      if (block.who === "you" && block.from >= a.end && !fitsBlock(a, block)) slack = Math.min(slack, block.from - a.end);
+      if (block.who === "you" && block.from >= a.end && !fitsBlock(a, block))
+        slack = Math.min(slack, block.from - a.end);
     if (isWork(day, a)) work += a.end - Math.max(a.start, now);
     const start = Math.max(a.start, reached);
     if (a.end > start) busy += a.end - start;
     reached = Math.max(reached, a.end);
   }
   return {
-    slack, juggled, work,
+    slack,
+    juggled,
+    work,
     free: Math.max(0, EVENING - now - busy),
     endsAt: reached,
     trips: yours.filter((t) => !online(t) && t.where !== HOME).length,

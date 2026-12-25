@@ -9,7 +9,10 @@ import type { Block, Day, Minute, Person, Problem, Thing } from "./types.ts";
 
 /** A problem before anybody has put it in words. The planner looks at thousands of these. */
 export type Trouble = {
-  kind: Problem["kind"]; things: Thing[]; who: string | null; at: Minute;
+  kind: Problem["kind"];
+  things: Thing[];
+  who: string | null;
+  at: Minute;
   block?: Block;
   /** Who should do it, when somebody else does and can't. */
   whose?: string;
@@ -19,14 +22,19 @@ export type Trouble = {
 
 const same = (a: string, b: string) => a === b || a.trim().toLowerCase() === b.trim().toLowerCase();
 export const online = (thing: Thing) => thing.place === "online";
-const samePlace = (a: Thing, b: Thing) => same(a.where, b.where) && (a.place === b.place || same(a.where, HOME));
-const overlap = (a: { start: Minute; end: Minute }, b: { start: Minute; end: Minute }) => Math.max(a.start, b.start) < Math.min(a.end, b.end);
+const samePlace = (a: Thing, b: Thing) =>
+  same(a.where, b.where) && (a.place === b.place || same(a.where, HOME));
+const overlap = (a: { start: Minute; end: Minute }, b: { start: Minute; end: Minute }) =>
+  Math.max(a.start, b.start) < Math.min(a.end, b.end);
 
 /** Two things one person can do at once: one of them only needs you there, and the other is there too, or online. */
-export const fitTogether = (a: Thing, b: Thing) => (a.light || b.light) && (online(a) || online(b) || samePlace(a, b));
-export const travelBetween = (day: Pick<Day, "travel">, a: Thing, b: Thing) => (online(a) || online(b) || samePlace(a, b) ? 0 : day.travel);
+export const fitTogether = (a: Thing, b: Thing) =>
+  (a.light || b.light) && (online(a) || online(b) || samePlace(a, b));
+export const travelBetween = (day: Pick<Day, "travel">, a: Thing, b: Thing) =>
+  online(a) || online(b) || samePlace(a, b) ? 0 : day.travel;
 /** Can the person do the thing while the block lasts? */
-export const fitsBlock = (thing: Thing, block: Block) => block.where !== null && (online(thing) || same(thing.where, block.where));
+export const fitsBlock = (thing: Thing, block: Block) =>
+  block.where !== null && (online(thing) || same(thing.where, block.where));
 export const inThing = (thing: Thing, who: string) => thing.doer === who || thing.with.includes(who);
 /** Still to come, or happening now. */
 export const isAhead = (day: Day, thing: Thing) => thing.end > day.minute;
@@ -35,20 +43,33 @@ export const isAhead = (day: Day, thing: Thing) => thing.end > day.minute;
 export function troubles(day: Day, before?: Day): Trouble[] {
   const found: Trouble[] = [];
   const people = new Map(day.people.map((p) => [p.key, p]));
-  const add = (kind: Problem["kind"], things: Thing[], who: string | null, at: Minute, more: Pick<Trouble, "block" | "whose" | "stray"> = {}) =>
-    found.push({ kind, things, who, at: Math.max(at, day.minute), ...more });
+  const add = (
+    kind: Problem["kind"],
+    things: Thing[],
+    who: string | null,
+    at: Minute,
+    more: Pick<Trouble, "block" | "whose" | "stray"> = {},
+  ) => found.push({ kind, things, who, at: Math.max(at, day.minute), ...more });
 
   if (before) {
     const old = rowsOf(before);
     for (const thing of day.things) {
       if (thing.state !== "on" || old.get(thing.key) === thing) continue;
-      if (thing.start < day.minute && old.get(thing.key)?.start !== thing.start) add("past", [thing], thing.doer, thing.start);
+      if (thing.start < day.minute && old.get(thing.key)?.start !== thing.start)
+        add("past", [thing], thing.doer, thing.start);
       const whose = givenAway(before, thing, old.get(thing.key) ?? cameFrom(before, thing));
       if (whose !== null && isAhead(day, thing)) add("nobody", [thing], thing.doer, thing.start, { whose });
       const here = whereYouAre(before);
-      if (here && isAhead(day, thing) && inThing(thing, here.who) && thing.start < soonest(before, thing, here.who)) add("travel", [thing], here.who, thing.start, { block: here });
+      if (
+        here &&
+        isAhead(day, thing) &&
+        inThing(thing, here.who) &&
+        thing.start < soonest(before, thing, here.who)
+      )
+        add("travel", [thing], here.who, thing.start, { block: here });
     }
-    for (const { thing, who, ride, why } of strays(before, day)) if (thing.stuck === null) add("travel", [thing, ride], who, thing.start, { stray: why });
+    for (const { thing, who, ride, why } of strays(before, day))
+      if (thing.stuck === null) add("travel", [thing, ride], who, thing.start, { stray: why });
   }
 
   const ahead: Thing[] = [];
@@ -69,7 +90,8 @@ export function troubles(day: Day, before?: Day): Trouble[] {
     for (const thing of ahead) {
       if (!inThing(thing, block.who) || fitsBlock(thing, block)) continue;
       const time = { start: block.from, end: block.until };
-      if (overlap(thing, time)) add("blocked", [thing], block.who, Math.max(thing.start, block.from), { block });
+      if (overlap(thing, time))
+        add("blocked", [thing], block.who, Math.max(thing.start, block.from), { block });
       else if (block.where !== null && !online(thing) && room(thing, time) < day.travel)
         add("travel", [thing], block.who, Math.max(thing.start, block.from), { block });
     }
@@ -88,10 +110,12 @@ export function troubles(day: Day, before?: Day): Trouble[] {
 }
 
 /** Minutes between two things that do not overlap. */
-export const room = (a: { start: Minute; end: Minute }, b: { start: Minute; end: Minute }) => Math.max(a.start, b.start) - Math.min(a.end, b.end);
+export const room = (a: { start: Minute; end: Minute }, b: { start: Minute; end: Minute }) =>
+  Math.max(a.start, b.start) - Math.min(a.end, b.end);
 
 /** A clinic can serve two people at once, in two places. But there is only one bride. */
-export const isBusiness = ({ role, name }: Person) => role === "desk" && !/\b(?:bride|groom|couple|newlyweds)\b/i.test(name);
+export const isBusiness = ({ role, name }: Person) =>
+  role === "desk" && !/\b(?:bride|groom|couple|newlyweds)\b/i.test(name);
 
 /** One person who is in both. You before anybody else. */
 function inBoth(a: Thing, b: Thing, people: Map<string, Person>): string | null {
@@ -122,44 +146,70 @@ function givenAway(before: Day, thing: Thing, was: Thing | undefined): string | 
 
 /** What still does not work in this day, one plain sentence each. An empty list means the day works. */
 export const problems = (day: Day, before?: Day): Problem[] =>
-  troubles(day, before ?? day).map((t) => ({ kind: t.kind, things: t.things.map((x) => x.key), who: t.who, at: t.at, says: upper(say(day, t)) }));
+  troubles(day, before ?? day).map((t) => ({
+    kind: t.kind,
+    things: t.things.map((x) => x.key),
+    who: t.who,
+    at: t.at,
+    says: upper(say(day, t)),
+  }));
 
 function say(day: Day, { kind, things, who, block, whose, stray }: Trouble): string {
   const [a, b] = things as [Thing, Thing | undefined];
   const name = whoIn(day, who);
   switch (kind) {
-    case "clash": return `${name} can't ${both(day, a, b!, who!)} at the same time.`;
+    case "clash":
+      return `${name} can't ${both(day, a, b!, who!)} at the same time.`;
     case "travel": {
       if (stray) return sayStray(day, a, b!, who!, stray);
       const [from, to, minutes] = block
-        ? a.start < block.from ? [nameThing(a), place(block), block.from - a.end] : [place(block), nameThing(a), a.start - block.until]
+        ? a.start < block.from
+          ? [nameThing(a), place(block), block.from - a.end]
+          : [place(block), nameThing(a), a.start - block.until]
         : [nameThing(a), nameThing(b!), room(a, b!)];
       const time = minutes > 0 ? `only ${minutes} minutes` : "no time";
       return `${name} ${who === "you" || name === "you" ? "have" : "has"} ${time} to get from ${from} to ${to}, and it takes ${day.travel}${minutes > 0 ? "" : " minutes"}.`;
     }
     case "blocked": {
       const why = noStop(block!.why);
-      return a.doer === who ? `${why}, so ${name} can't ${doThing(a) ?? `be ${atThing(day, a, who!)}`}.` : `${why}, so ${nameThing(a)} can't happen like this.`;
+      return a.doer === who
+        ? `${why}, so ${name} can't ${doThing(a) ?? `be ${atThing(day, a, who!)}`}.`
+        : `${why}, so ${nameThing(a)} can't happen like this.`;
     }
-    case "stuck": return `${noStop(a.stuck!)}, so ${nameThing(a)} can't happen as planned.`;
-    case "past": return `${nameThing(a)} can't start at ${clock(a.start)}, because it is already ${clock(day.minute)}.`;
+    case "stuck":
+      return `${noStop(a.stuck!)}, so ${nameThing(a)} can't happen as planned.`;
+    case "past":
+      return `${nameThing(a)} can't start at ${clock(a.start)}, because it is already ${clock(day.minute)}.`;
     case "nobody": {
-      if (a.state !== "on") return doThing(a) ? `somebody still has to ${doThing(a)} today.` : `${nameThing(a)} still has to happen today.`;
-      if (whose !== undefined) return `${name} can't ${doThing(a) ?? `be ${atThing(day, a, whose)}`} for ${whoIn(day, whose)}.`;
+      if (a.state !== "on")
+        return doThing(a)
+          ? `somebody still has to ${doThing(a)} today.`
+          : `${nameThing(a)} still has to happen today.`;
+      if (whose !== undefined)
+        return `${name} can't ${doThing(a) ?? `be ${atThing(day, a, whose)}`} for ${whoIn(day, whose)}.`;
       if (who) return `${name} is a child and can't be in charge of ${nameThing(a)}.`;
-      return doThing(a) ? `nobody is there to ${doThing(a)} at ${clock(a.start)}.` : `nobody is down for ${nameThing(a)} at ${clock(a.start)}.`;
+      return doThing(a)
+        ? `nobody is there to ${doThing(a)} at ${clock(a.start)}.`
+        : `nobody is down for ${nameThing(a)} at ${clock(a.start)}.`;
     }
   }
 }
 
 function sayStray(day: Day, thing: Thing, ride: Thing, who: string, why: Stray["why"]): string {
-  const name = whoIn(day, who), there = `be ${atThing(day, thing, who)}`, does = thing.doer === who ? doThing(thing) ?? there : there;
+  const name = whoIn(day, who),
+    there = `be ${atThing(day, thing, who)}`,
+    does = thing.doer === who ? (doThing(thing) ?? there) : there;
   switch (why) {
-    case "gone": return `without ${nameThing(ride)} ${name} can't ${does}.`;
-    case "late": return `${nameThing(ride)} ${agree(ride, "comes")} too late, so ${name} can't ${does}.`;
-    case "side": return `${nameThing(thing)} ${agree(thing, "is")} at the other end of ${nameThing(ride)}, so ${name} can't be there at ${clock(thing.start)}.`;
-    case "empty": return `there is nothing left to do at the other end of ${nameThing(thing)}, so ${name} ${name === "you" ? "don't" : "doesn't"} need it.`;
-    case "pointless": return `without ${nameThing(ride)} ${name} ${name === "you" ? "don't" : "doesn't"} need ${nameThing(thing)}.`;
+    case "gone":
+      return `without ${nameThing(ride)} ${name} can't ${does}.`;
+    case "late":
+      return `${nameThing(ride)} ${agree(ride, "comes")} too late, so ${name} can't ${does}.`;
+    case "side":
+      return `${nameThing(thing)} ${agree(thing, "is")} at the other end of ${nameThing(ride)}, so ${name} can't be there at ${clock(thing.start)}.`;
+    case "empty":
+      return `there is nothing left to do at the other end of ${nameThing(thing)}, so ${name} ${name === "you" ? "don't" : "doesn't"} need it.`;
+    case "pointless":
+      return `without ${nameThing(ride)} ${name} ${name === "you" ? "don't" : "doesn't"} need ${nameThing(thing)}.`;
   }
 }
 

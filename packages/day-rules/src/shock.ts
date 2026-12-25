@@ -19,7 +19,9 @@ export function applyShock(day: Day, shock: Shock): Day {
   const first = Math.min(...starts);
   const late = first < nightEnds(day) ? nowIn(day) - first : 0;
   const shift = <T extends { start: number; end: number }>(t: T): T =>
-    late ? { ...t, start: t.start + late, end: Math.max(t.end, t.start + late + Math.min(t.end - t.start, 30)) } : t;
+    late
+      ? { ...t, start: t.start + late, end: Math.max(t.end, t.start + late + Math.min(t.end - t.start, 30)) }
+      : t;
 
   const moves = new Map(shock.move.map((m) => [m.thing, goesOn(m) ? m : shift(m)]));
   const stuck = new Map(shock.stuck.map((s) => [s.thing, s.why]));
@@ -27,19 +29,34 @@ export function applyShock(day: Day, shock: Shock): Day {
     ...day,
     travel: shock.travel ?? day.travel,
     wrong: shock.says,
-    blocks: [...day.blocks, ...shock.blocks.map((b) => (late ? { ...b, from: b.from + late, until: Math.max(b.until, b.from + late) } : b)), ...waits(day, shock, moves)],
+    blocks: [
+      ...day.blocks,
+      ...shock.blocks.map((b) =>
+        late ? { ...b, from: b.from + late, until: Math.max(b.until, b.from + late) } : b,
+      ),
+      ...waits(day, shock, moves),
+    ],
     things: [
       ...day.things.map((t) => {
-        const to = moves.get(t.key), why = stuck.get(t.key);
+        const to = moves.get(t.key),
+          why = stuck.get(t.key);
         if (!to && why === undefined) return t;
-        return { ...t, ...(to ? { start: to.start, end: to.end, firm: [...new Set([...t.firm, "time" as const])] } : {}), ...(why === undefined ? {} : { stuck: why }) };
+        return {
+          ...t,
+          ...(to ? { start: to.start, end: to.end, firm: [...new Set([...t.firm, "time" as const])] } : {}),
+          ...(why === undefined ? {} : { stuck: why }),
+        };
       }),
       ...shock.add.map(shift),
     ].map((t) => (moves.has(t.key) ? t : withoutThem(day, shock, atHomeInstead(day, shock, t)))),
   };
   // Every way takes longer now, also the one that begins where you are. Before, we can't know that you are not on your way already.
   const here = after.travel > day.travel ? whereYouAre({ ...after, travel: day.travel }) : null;
-  return { ...after, blocks: here ? [...after.blocks, here] : after.blocks, things: after.things.map((t) => tooLate(after, moves, t)) };
+  return {
+    ...after,
+    blocks: here ? [...after.blocks, here] : after.blocks,
+    things: after.things.map((t) => tooLate(after, moves, t)),
+  };
 }
 
 /** Your train leaves later, and what you wanted to do there in the meantime can't be. When it leaves earlier, the same is true at home. */
@@ -47,9 +64,15 @@ function waits(day: Day, shock: Shock, moves: ReadonlyMap<string, { start: numbe
   return day.things.flatMap((ride) => {
     const now = moves.get(ride.key)?.start ?? ride.start;
     if (now === ride.start || ride.state !== "on" || !isRide(ride)) return [];
-    const from = Math.min(now, ride.start), until = Math.max(now, ride.start);
+    const from = Math.min(now, ride.start),
+      until = Math.max(now, ride.start);
     return [ride.doer, ...ride.with].flatMap((who) =>
-      who === null || personOf(day, who)?.role === "desk" || shock.blocks.some((b) => b.who === who && b.from <= from && b.until >= until) ? [] : [{ key: `wait-${ride.key}-${who}`, who, from, until, where: ride.where, why: shock.says }]);
+      who === null ||
+      personOf(day, who)?.role === "desk" ||
+      shock.blocks.some((b) => b.who === who && b.from <= from && b.until >= until)
+        ? []
+        : [{ key: `wait-${ride.key}-${who}`, who, from, until, where: ride.where, why: shock.says }],
+    );
   });
 }
 
@@ -57,22 +80,54 @@ function waits(day: Day, shock: Shock, moves: ReadonlyMap<string, { start: numbe
 function tooLate(after: Day, moves: ReadonlyMap<string, unknown>, thing: Thing): Thing {
   if (thing.state !== "on" || thing.stuck !== null || thing.end <= after.minute) return thing;
   const next = comesFirst(after, thing, thing.start);
-  return next && moves.has(next.key) ? { ...thing, stuck: `${upper(nameThing(next))} is before that.` } : thing;
+  return next && moves.has(next.key)
+    ? { ...thing, stuck: `${upper(nameThing(next))} is before that.` }
+    : thing;
 }
 
 /** A child who is ill at home is not at school, so nobody brings or fetches them. */
 function atHomeInstead(day: Day, { blocks }: Shock, thing: Thing): Thing {
-  if (thing.place !== "school" || thing.state !== "on" || !(isLift(thing.title) || /\b(?:run|drop.?off|pick.?up)\b/i.test(thing.title))) return thing;
+  if (
+    thing.place !== "school" ||
+    thing.state !== "on" ||
+    !(isLift(thing.title) || /\b(?:run|drop.?off|pick.?up)\b/i.test(thing.title))
+  )
+    return thing;
   const child = childIn(day, thing);
-  if (!child || !blocks.some((b) => b.who === child.key && b.where === HOME && b.from <= thing.start && b.until >= thing.end)) return thing;
+  if (
+    !child ||
+    !blocks.some(
+      (b) => b.who === child.key && b.where === HOME && b.from <= thing.start && b.until >= thing.end,
+    )
+  )
+    return thing;
   const what = /\b(?:drop|take|bring|run)\b/i.test(thing.title) ? "school run" : "pick-up";
-  return { ...thing, state: "off", firm: thing.firm.filter((f) => f !== "today"), stuck: `${child.name} stays home, so there is no ${what}.` };
+  return {
+    ...thing,
+    state: "off",
+    firm: thing.firm.filter((f) => f !== "today"),
+    stuck: `${child.name} stays home, so there is no ${what}.`,
+  };
 }
 
 /** When Sam can't come, nobody waits for Sam at the station. */
 function withoutThem(day: Day, { blocks }: Shock, thing: Thing): Thing {
   if (thing.state !== "on" || !isLift(thing.title)) return thing;
-  const missing = day.people.find((p) =>
-    p.role !== "you" && thing.with.includes(p.key) && isNamedIn(thing, p) && blocks.some((b) => b.who === p.key && b.where === null && b.from <= thing.start && b.until >= thing.end));
-  return missing ? { ...thing, state: "off", firm: thing.firm.filter((f) => f !== "today"), stuck: `${missing.name} is not coming, so there is nobody to ${/^(?:drop|take|bring|drive)/i.test(thing.title) ? "bring" : "pick up"}.` } : thing;
+  const missing = day.people.find(
+    (p) =>
+      p.role !== "you" &&
+      thing.with.includes(p.key) &&
+      isNamedIn(thing, p) &&
+      blocks.some(
+        (b) => b.who === p.key && b.where === null && b.from <= thing.start && b.until >= thing.end,
+      ),
+  );
+  return missing
+    ? {
+        ...thing,
+        state: "off",
+        firm: thing.firm.filter((f) => f !== "today"),
+        stuck: `${missing.name} is not coming, so there is nobody to ${/^(?:drop|take|bring|drive)/i.test(thing.title) ? "bring" : "pick up"}.`,
+      }
+    : thing;
 }

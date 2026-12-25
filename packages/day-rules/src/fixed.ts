@@ -21,14 +21,18 @@ export function isFixed(day: Day, thing: Thing, what: Firm): boolean {
   if ((what === "time" || what === "place") && goesOnWithoutYou(thing)) return true;
   // And so has the school. A child is waiting there.
   const child = forChild(day, thing);
-  return what === "time" ? child !== null || isArrival(thing) : child === "run" || (what === "today" && child === "minding");
+  return what === "time"
+    ? child !== null || isArrival(thing)
+    : child === "run" || (what === "today" && child === "minding");
 }
 
 /** A yoga class starts when it starts, and the others are there. Yoga alone can wait. */
 const TIMETABLE = /\b(?:class(?:es)?|lessons?|course|tournament|game)\b/i;
 
-const EVENT = "(?:party|birthday|reception|wedding|funeral|christening|ceremony|graduation|concert|gig|recital|show|opera|school play|sports day|match)";
-const IS_EVENT = new RegExp(`\\b${EVENT}(?=$| (?:at|in|on|with|and|by|to|from|of)\\b)`, "i"), IS_NEAR_ONE = new RegExp(`\\b(?:about|for|before|after|of)\\b.*\\b${EVENT}\\b`, "i");
+const EVENT =
+  "(?:party|birthday|reception|wedding|funeral|christening|ceremony|graduation|concert|gig|recital|show|opera|school play|sports day|match)";
+const IS_EVENT = new RegExp(`\\b${EVENT}(?=$| (?:at|in|on|with|and|by|to|from|of)\\b)`, "i"),
+  IS_NEAR_ONE = new RegExp(`\\b(?:about|for|before|after|of)\\b.*\\b${EVENT}\\b`, "i");
 /** Somebody else's event, with other guests. You are there or you miss it, but nobody moves a wedding for you. Snacks for the party are up to you. */
 const isEvent = byTitle((said) => {
   const title = said.replace(/^(?:go(?:ing)? to|attend|watch|see) /i, "");
@@ -37,17 +41,26 @@ const isEvent = byTitle((said) => {
 export const goesOnWithoutYou = ({ title }: Pick<Thing, "title">) => isEvent(title);
 
 /** Whoever gets off a train is there when the train is. */
-const isArrival = (thing: Thing) => (thing.place === "station" || thing.place === "airport") && isLift(thing.title) && thing.with.length > 0;
+const isArrival = (thing: Thing) =>
+  (thing.place === "station" || thing.place === "airport") && isLift(thing.title) && thing.with.length > 0;
 
 /** Only a colleague can do it for you. Your dad does not give your pitch, and he can't run your cafe. */
 export const isJob = (thing: Thing) => kindOf(thing.title)?.job ?? false;
 /** At work, part of a job, or with somebody from work. */
 export const isWork = (day: Day, thing: Thing) =>
-  thing.place === "work" || isJob(thing) || day.people.some((p) => p.side === "work" && p.role !== "you" && (thing.doer === p.key || thing.with.includes(p.key)));
+  thing.place === "work" ||
+  isJob(thing) ||
+  day.people.some(
+    (p) => p.side === "work" && p.role !== "you" && (thing.doer === p.key || thing.with.includes(p.key)),
+  );
 
 /** Your haircut is yours alone, and so is a coffee with a friend. But any grown-up can take Leo to the dentist. */
 const isYours = (day: Day, thing: Thing) =>
-  !childIn(day, thing) && !forChild(day, thing) && !isErrand(thing.title) && ((kindOf(thing.title)?.firm.includes("who") ?? false) || day.people.some((p) => p.role === "adult" && thing.with.includes(p.key) && isNamedIn(thing, p)));
+  !childIn(day, thing) &&
+  !forChild(day, thing) &&
+  !isErrand(thing.title) &&
+  ((kindOf(thing.title)?.firm.includes("who") ?? false) ||
+    day.people.some((p) => p.role === "adult" && thing.with.includes(p.key) && isNamedIn(thing, p)));
 
 const named = new Map<string, boolean>();
 /** Is it about this person? */
@@ -57,7 +70,10 @@ export function isNamedIn({ title }: Thing, { name }: Person): boolean {
   if (answer === undefined) {
     // "Pick up Leo with Dad" is about Leo. Dad only comes along, so he can go alone.
     const about = isErrand(title) ? title.replace(/\swith\s.+$/i, "") : title;
-    named.set(key, (answer = new RegExp(`(?<![\\p{L}\\p{N}])${literal(name)}(?![\\p{L}\\p{N}])`, "iu").test(about)));
+    named.set(
+      key,
+      (answer = new RegExp(`(?<![\\p{L}\\p{N}])${literal(name)}(?![\\p{L}\\p{N}])`, "iu").test(about)),
+    );
   }
   return answer;
 }
@@ -66,12 +82,18 @@ export function isNamedIn({ title }: Thing, { name }: Person): boolean {
 export function canTake(day: Day, thing: Thing, who: string): boolean {
   const person = personOf(day, who);
   if (person?.role !== "adult" && person?.role !== "you") return false;
-  return !isFixed(day, thing, "who") && (person.role === "you" || (!isNamedIn(thing, person) && isOnTheirSide(day, thing, person) && isThere(day, thing, who)));
+  return (
+    !isFixed(day, thing, "who") &&
+    (person.role === "you" ||
+      (!isNamedIn(thing, person) && isOnTheirSide(day, thing, person) && isThere(day, thing, who)))
+  );
 }
 
 /** Nobody sends a colleague to fetch their child or to wait for the plumber, or their dad to the stand-up. */
 export const isOnTheirSide = (day: Day, thing: Thing, { side }: Person): boolean => {
   if (side === "home") return !isJob(thing);
   if (thing.where === HOME && !isDeskWork(thing.title)) return false;
-  return thing.place === "work" || isJob(thing) || !(thing.light || isErrand(thing.title) || childIn(day, thing));
+  return (
+    thing.place === "work" || isJob(thing) || !(thing.light || isErrand(thing.title) || childIn(day, thing))
+  );
 };

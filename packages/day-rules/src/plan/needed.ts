@@ -32,14 +32,21 @@ export function trimmer(before: Day): Trim {
     if (!now) return plan;
     for (const extra of groups(plan.pulls)) {
       const less = attempt(plan.pulls.filter((p) => !extra.includes(p)));
-      if (less && less.problems <= now.problems && !hasReason(now.measure, less.measure, temper) && fine(less.plan)) return trim(less.plan, temper, fine);
+      if (
+        less &&
+        less.problems <= now.problems &&
+        !hasReason(now.measure, less.measure, temper) &&
+        fine(less.plan)
+      )
+        return trim(less.plan, temper, fine);
     }
     return plan;
   };
 }
 
 /** The plan does clearly more of what its name says, or it asks less of whoever helps most: you take Leo back when Dad had him for hours. */
-const hasReason = (now: Measure, less: Measure, temper: Temper) => temper.does(now) - temper.does(less) >= CLEARLY || less.heaviest > now.heaviest;
+const hasReason = (now: Measure, less: Measure, temper: Temper) =>
+  temper.does(now) - temper.does(less) >= CLEARLY || less.heaviest > now.heaviest;
 
 function make(before: Day, pulls: Pull[]): Tried {
   let day = before;
@@ -55,6 +62,12 @@ function make(before: Day, pulls: Pull[]): Tried {
 
 /** What may be too much: one lever, everything that happens to one thing, or to two things that only make room for each other. */
 function groups(pulls: Pull[]): Pull[][] {
-  const things = [...new Set(pulls.map((p) => p.args.thing))].map((key) => pulls.filter((p) => p.args.thing === key));
-  return [...pulls.map((p) => [p]), ...things.filter((all) => all.length > 1), ...things.flatMap((a, i) => things.slice(i + 1).map((b) => [...a, ...b]))];
+  const things = [...new Set(pulls.map((p) => p.args.thing))].map((key) =>
+    pulls.filter((p) => p.args.thing === key),
+  );
+  return [
+    ...pulls.map((p) => [p]),
+    ...things.filter((all) => all.length > 1),
+    ...things.flatMap((a, i) => things.slice(i + 1).map((b) => [...a, ...b])),
+  ];
 }

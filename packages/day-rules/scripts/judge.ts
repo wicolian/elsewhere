@@ -8,16 +8,34 @@ import { plan, TEMPERS } from "../src/index.ts";
 import { slowProblems } from "../test/slow.ts";
 
 const [file, name] = process.argv.slice(2);
-if (!file) throw new Error('Say which file has the answers: node scripts/judge.ts answers.jsonl "Name of the model"');
+if (!file)
+  throw new Error('Say which file has the answers: node scripts/judge.ts answers.jsonl "Name of the model"');
 const model = name ?? "The model";
-const answers = readFileSync(file, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line) as { seed: number; answer: string });
+const answers = readFileSync(file, "utf8")
+  .split("\n")
+  .filter(Boolean)
+  .map((line) => JSON.parse(line) as { seed: number; answer: string });
 
 const judged = answers.map(({ seed, answer }) => {
-  const made = madeUp(seed), wrong = judge(made, answer), { day, unread } = answered(made, answer);
-  const verdict = !wrong.length ? "works" : unread.length || wrong.some((w) => w.endsWith("is missing")) ? "incomplete" : slowProblems(day).size ? "breaks" : "odd";
-  return { seed, verdict, wrong, ours: TEMPERS.filter((t) => !referee(made, plan(made.day, t.key).day).length).length };
+  const made = madeUp(seed),
+    wrong = judge(made, answer),
+    { day, unread } = answered(made, answer);
+  const verdict = !wrong.length
+    ? "works"
+    : unread.length || wrong.some((w) => w.endsWith("is missing"))
+      ? "incomplete"
+      : slowProblems(day).size
+        ? "breaks"
+        : "odd";
+  return {
+    seed,
+    verdict,
+    wrong,
+    ours: TEMPERS.filter((t) => !referee(made, plan(made.day, t.key).day).length).length,
+  };
 });
-for (const { seed, verdict, wrong } of judged) console.log(`${seed} ${verdict}${wrong.length ? `: ${wrong.join("; ")}` : ""}`);
+for (const { seed, verdict, wrong } of judged)
+  console.log(`${seed} ${verdict}${wrong.length ? `: ${wrong.join("; ")}` : ""}`);
 
 const many = (verdict: string) => judged.filter((j) => j.verdict === verdict).length;
 const table = {
@@ -35,5 +53,6 @@ const table = {
     [`${model}, something is missing or can't be read`, many("incomplete")],
   ],
 };
-if (name) writeFileSync(new URL("../results/4-chat.json", import.meta.url), `${JSON.stringify(table, null, 2)}\n`);
+if (name)
+  writeFileSync(new URL("../results/4-chat.json", import.meta.url), `${JSON.stringify(table, null, 2)}\n`);
 console.table(table.rows);

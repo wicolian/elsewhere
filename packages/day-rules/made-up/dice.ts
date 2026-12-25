@@ -19,6 +19,10 @@ export function dice(seed: number): Dice {
     chance: (p) => next() < p,
     upTo,
     one: (of) => of[upTo(of.length)]!,
-    shuffled: (of) => of.map((it) => ({ it, at: next() })).sort((a, b) => a.at - b.at).map(({ it }) => it),
+    shuffled: (of) =>
+      of
+        .map((it) => ({ it, at: next() }))
+        .sort((a, b) => a.at - b.at)
+        .map(({ it }) => it),
   };
 }

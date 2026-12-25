@@ -15,5 +15,9 @@ export function newPartKey(day: Day, key: string): string {
 /** The thing in `before` that this one is, or was cut from. A thing that was split twice has parts that look alike, so ask the clock. */
 export function cameFrom(before: Day, thing: Thing): Thing | undefined {
   const family = before.things.filter((t) => originOf(t.key) === originOf(thing.key));
-  return family.find((t) => t.key === thing.key) ?? family.find((t) => t.start <= thing.start && t.end >= thing.end) ?? family[0];
+  return (
+    family.find((t) => t.key === thing.key) ??
+    family.find((t) => t.start <= thing.start && t.end >= thing.end) ??
+    family[0]
+  );
 }

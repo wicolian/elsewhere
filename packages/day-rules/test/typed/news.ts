@@ -1,9 +1,18 @@
 import type { Typed } from "./days.ts";
 
-const PARENT = "drop kids 8.30, standup 9.30, client call 11, lunch with Bea 12.30, dentist 2, pick up Leo 3.15, gym 6, dinner with Sam 7.30";
+const PARENT =
+  "drop kids 8.30, standup 9.30, client call 11, lunch with Bea 12.30, dentist 2, pick up Leo 3.15, gym 6, dinner with Sam 7.30";
 const WORKER = "shift 10-6, physio 8.30, call mum 1, football 7, drinks with Ade 9";
 const OUT = "train to Bath 9.05, tour 11, lunch at the Pump Room 1, meet Nina 3, train home 5.40, film 8.15";
-const said = (day: string, text: string, wrong: string[], more: Partial<Typed> = {}): Typed => ({ who: text, text, before: day, now: "8:00", stops: [], wrong, ...more });
+const said = (day: string, text: string, wrong: string[], more: Partial<Typed> = {}): Typed => ({
+  who: text,
+  text,
+  before: day,
+  now: "8:00",
+  stops: [],
+  wrong,
+  ...more,
+});
 
 /**
  * Forty things people say when a day goes wrong, for days it knows already. Written and committed with their answers before the reader
@@ -12,7 +21,10 @@ const said = (day: string, text: string, wrong: string[], more: Partial<Typed> =
  */
 export const SAID_LATER: readonly Typed[] = [
   said(PARENT, "dentist rang, they can only do 4.30 now", ["dentist to 16:30"]),
-  said(PARENT, "Leo's school just called, he's been sick, I have to go get him", ["pick up leo to", "look after leo"]),
+  said(PARENT, "Leo's school just called, he's been sick, I have to go get him", [
+    "pick up leo to",
+    "look after leo",
+  ]),
   said(PARENT, "client wants to push to half 11", ["client call to 11:30"]),
   said(PARENT, "Bea's running 20 mins late", ["lunch to 12:50"]),
   said(PARENT, "bea has to cancel, childcare fell through", ["bea | lunch off"]),
@@ -28,7 +40,9 @@ export const SAID_LATER: readonly Typed[] = [
   said(PARENT, "school closes at 1 today because of the heating", ["pick up leo to 13:00"]),
   said(PARENT, "everything's an hour later because the clocks changed", [], { asks: ["clocks"] }),
   said(PARENT, "got a parking ticket", [], { asks: ["parking"] }),
-  said(PARENT, "boss has just dropped a meeting on me at 2", ["new meeting 14:00 | dentist"], { stops: ["?14:00 meeting"] }),
+  said(PARENT, "boss has just dropped a meeting on me at 2", ["new meeting 14:00 | dentist"], {
+    stops: ["?14:00 meeting"],
+  }),
   said(WORKER, "they've cut my shift, only 10 til 2 now", ["shift to 10:00-14:00"]),
   said(WORKER, "bus never showed up", ["you until | rides slower"]),
   said(WORKER, "manager's asked if I can start at 9", ["shift to 9:00"]),

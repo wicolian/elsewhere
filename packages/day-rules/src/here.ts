@@ -19,15 +19,29 @@ export function whereYouAre(day: Day): Block | null {
 }
 
 function lookFor(day: Day): Block | null {
-  const now = day.minute, you = day.people.find((p) => p.role === "you")?.key;
+  const now = day.minute,
+    you = day.people.find((p) => p.role === "you")?.key;
   if (you === undefined || now < 0) return null;
-  if (day.blocks.some((b) => b.who === you && (isHere(day, b) || (b.from <= now && b.until > now)))) return null;
-  if (journeys(day).some((j) => j.who === you && (j.startsAway || j.legs.flat().some((t) => t.start <= now)))) return null;
-  const begun = day.things.filter((t) => t.state === "on" && t.place !== "online" && t.start <= now && isIn(t, you));
+  if (day.blocks.some((b) => b.who === you && (isHere(day, b) || (b.from <= now && b.until > now))))
+    return null;
+  if (journeys(day).some((j) => j.who === you && (j.startsAway || j.legs.flat().some((t) => t.start <= now))))
+    return null;
+  const begun = day.things.filter(
+    (t) => t.state === "on" && t.place !== "online" && t.start <= now && isIn(t, you),
+  );
   if (begun.some((t) => t.end > now)) return null;
-  const last = begun.reduce<Thing | null>((a, b) => (a && a.end > b.end ? a : b), null), where = last?.where ?? HOME, isHome = same(where, HOME);
+  const last = begun.reduce<Thing | null>((a, b) => (a && a.end > b.end ? a : b), null),
+    where = last?.where ?? HOME,
+    isHome = same(where, HOME);
   if (last && !isHome && now - last.end >= day.travel) return null;
-  return { key: "here-you", who: you, from: now, until: now, where, why: `You are ${isHome ? "at home" : `at ${where}`}.` };
+  return {
+    key: "here-you",
+    who: you,
+    from: now,
+    until: now,
+    where,
+    why: `You are ${isHome ? "at home" : `at ${where}`}.`,
+  };
 }
 
 /**
@@ -37,6 +51,8 @@ function lookFor(day: Day): Block | null {
 export function soonest(day: Day, { place, where }: Thing, who: string | null): Minute {
   const here = whereYouAre(day);
   if (!here || here.who !== who || place === "online" || same(where, here.where!)) return -Infinity;
-  const there = day.things.filter((t) => t.place !== "online" && t.end > day.minute && isIn(t, who) && same(t.where, where));
+  const there = day.things.filter(
+    (t) => t.place !== "online" && t.end > day.minute && isIn(t, who) && same(t.where, where),
+  );
   return Math.min(day.minute + day.travel, ...there.map((t) => t.start));
 }

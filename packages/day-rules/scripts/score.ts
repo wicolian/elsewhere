@@ -8,10 +8,17 @@ const count = { tune: { right: 0, partly: 0, wrong: 0 }, held: { right: 0, partl
 for (const said of SAID) {
   const { verdict, misses } = score(said, read(said.text, { minute: nowOf(said), day: dayOf(said) }));
   count[said.tune ? "tune" : "held"][verdict]++;
-  if (tuning && said.tune && verdict !== "right") console.log(`${verdict}: ${JSON.stringify(said.text)}\n  ${misses.join("\n  ")}`);
+  if (tuning && said.tune && verdict !== "right")
+    console.log(`${verdict}: ${JSON.stringify(said.text)}\n  ${misses.join("\n  ")}`);
 }
 const line = (name: string, { right, partly, wrong }: { right: number; partly: number; wrong: number }) =>
-  console.log(`${name.padEnd(28)} ${right} right, ${partly} partly, ${wrong} wrong of ${right + partly + wrong}`);
+  console.log(
+    `${name.padEnd(28)} ${right} right, ${partly} partly, ${wrong} wrong of ${right + partly + wrong}`,
+  );
 line("Improved while looking at", count.tune);
 line("Only counted", count.held);
-line("All", { right: count.tune.right + count.held.right, partly: count.tune.partly + count.held.partly, wrong: count.tune.wrong + count.held.wrong });
+line("All", {
+  right: count.tune.right + count.held.right,
+  partly: count.tune.partly + count.held.partly,
+  wrong: count.tune.wrong + count.held.wrong,
+});

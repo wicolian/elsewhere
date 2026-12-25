@@ -3,7 +3,12 @@ export type Span = { from: number; to: number };
 
 /** Lower case and plain quotes and dashes, without changing a single position. */
 export const flat = (text: string) =>
-  text.replace(/[A-ZÀ-ÖØ-Þ]/g, (c) => c.toLowerCase()).replace(/[’‘`´]/g, "'").replace(/[“”]/g, '"').replace(/[–—−]/g, "-").replace(/[\t\u00a0]/g, " ");
+  text
+    .replace(/[A-ZÀ-ÖØ-Þ]/g, (c) => c.toLowerCase())
+    .replace(/[’‘`´]/g, "'")
+    .replace(/[“”]/g, '"')
+    .replace(/[–—−]/g, "-")
+    .replace(/[\t\u00a0]/g, " ");
 
 export const inside = (text: string, span: Span) => text.slice(span.from, span.to);
 
@@ -15,7 +20,11 @@ export function trim(text: string, { from, to }: Span): Span {
 }
 
 /** Everywhere a pattern is found, inside a span. The pattern needs the "g" flag. */
-export function* findAll(text: string, pattern: RegExp, span: Span = { from: 0, to: text.length }): Generator<RegExpExecArray & { from: number; to: number }> {
+export function* findAll(
+  text: string,
+  pattern: RegExp,
+  span: Span = { from: 0, to: text.length },
+): Generator<RegExpExecArray & { from: number; to: number }> {
   for (const m of inside(text, span).matchAll(pattern)) {
     if (!m[0]) continue;
     const from = span.from + m.index;

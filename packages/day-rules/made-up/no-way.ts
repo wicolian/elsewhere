@@ -1,9 +1,20 @@
 import type { Thing } from "../src/index.ts";
 import { slowProblems } from "../test/slow.ts";
 import type { MadeUp } from "./day.ts";
-import { firmOf, needed, notThereYet, otherPlaces, isLater, SHORTEST_TURN, truthOf, whyNotAt, whyNotBy } from "./referee.ts";
+import {
+  firmOf,
+  needed,
+  notThereYet,
+  otherPlaces,
+  isLater,
+  SHORTEST_TURN,
+  truthOf,
+  whyNotAt,
+  whyNotBy,
+} from "./referee.ts";
 
-const STEP = 5, QUARTER = 15;
+const STEP = 5,
+  QUARTER = 15;
 type Span = { was: Thing; start: number; end: number };
 
 /**
@@ -13,7 +24,8 @@ type Span = { was: Thing; start: number; end: number };
  * It asks the referee what is allowed, and never the planner.
  */
 export function noWay(made: MadeUp): Thing[] | null {
-  const { day } = made, seen = new Map<string, boolean>();
+  const { day } = made,
+    seen = new Map<string, boolean>();
   const must = day.things.filter((t) => t.state === "on" && firmOf(made, t, "today") && t.end > day.minute);
   const works = (moments: Thing[]) => {
     const id = moments.map((m) => `${m.key} ${m.start} ${m.doer} ${m.where} ${m.stuck}`).join("|");
@@ -22,11 +34,25 @@ export function noWay(made: MadeUp): Thing[] | null {
   };
   /** Every way that a moment works by itself. Too short for two turns: then one person does all of it. */
   const ways = (span: Span, start: number, end = start + STEP): Thing[] => {
-    const { was } = span, at = { start, end };
+    const { was } = span,
+      at = { start, end };
     const doers = day.people.filter((p) => p.role !== "child" && !whyNotBy(made, was, p));
-    const places = [{ place: was.place, where: was.where, stuck: isLater(was, span.start, span.end) ? null : was.stuck }, ...otherPlaces(made, was).map((p) => ({ ...p, stuck: null }))];
+    const places = [
+      { place: was.place, where: was.where, stuck: isLater(was, span.start, span.end) ? null : was.stuck },
+      ...otherPlaces(made, was).map((p) => ({ ...p, stuck: null })),
+    ];
     const others = needed(made, was);
-    return doers.flatMap((p) => places.map((place) => ({ ...was, ...at, ...place, doer: p.key, with: others.filter((o) => o !== p.key) }))).filter((m) => !notThereYet(made, m) && works([m]));
+    return doers
+      .flatMap((p) =>
+        places.map((place) => ({
+          ...was,
+          ...at,
+          ...place,
+          doer: p.key,
+          with: others.filter((o) => o !== p.key),
+        })),
+      )
+      .filter((m) => !notThereYet(made, m) && works([m]));
   };
   const momentsOf = (span: Span) => {
     if (span.end - span.start < 2 * SHORTEST_TURN) return [ways(span, span.start, span.end)];
@@ -41,7 +67,9 @@ export function noWay(made: MadeUp): Thing[] | null {
     const isNear = (a: Thing, b: Thing) => a.start - b.end < day.travel && b.start - a.end < day.travel;
     const from = (i: number, picked: Thing[][]): boolean => {
       if (i === moments.length) return !fit(picked, []);
-      return moments[i]!.some((all) => picked.every((p) => isNear(p[0]!, all[0]!)) && from(i + 1, [...picked, all]));
+      return moments[i]!.some(
+        (all) => picked.every((p) => isNear(p[0]!, all[0]!)) && from(i + 1, [...picked, all]),
+      );
     };
     const fit = ([first, ...rest]: Thing[][], done: Thing[]): boolean =>
       !first || first.some((m) => done.every((d) => works([d, m])) && fit(rest, [...done, m]));
@@ -49,17 +77,25 @@ export function noWay(made: MadeUp): Thing[] | null {
   };
   const all = must.map((was) => spansOf(made, was));
   const together = (things: number[]) => {
-    const mixes = things.reduce<Span[][]>((so, i) => so.flatMap((mix) => all[i]!.map((span) => [...mix, span])), [[]]);
+    const mixes = things.reduce<Span[][]>(
+      (so, i) => so.flatMap((mix) => all[i]!.map((span) => [...mix, span])),
+      [[]],
+    );
     return mixes.every(clash);
   };
-  for (let size = 1; size <= 3; size++) for (const some of groups(must.length, size)) if (together(some)) return some.map((i) => must[i]!);
+  for (let size = 1; size <= 3; size++)
+    for (const some of groups(must.length, size)) if (together(some)) return some.map((i) => must[i]!);
   return null;
 }
 
 /** When a thing can be, as short as it can be: a longer one is only harder to fit. */
 function spansOf(made: MadeUp, was: Thing): Span[] {
-  const whole = was.end - was.start, { least, open } = truthOf(made, was), found: Span[] = [];
-  const add = (start: number, end: number) => { if (!whyNotAt(made, was, start, end)) found.push({ was, start, end }); };
+  const whole = was.end - was.start,
+    { least, open } = truthOf(made, was),
+    found: Span[] = [];
+  const add = (start: number, end: number) => {
+    if (!whyNotAt(made, was, start, end)) found.push({ was, start, end });
+  };
   const isFixed = firmOf(made, was, "time");
   if (isFixed) add(was.start, was.end);
   else add(was.start, was.start + Math.min(least, whole));

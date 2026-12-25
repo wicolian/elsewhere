@@ -4,12 +4,54 @@ import { dice } from "./days.ts";
 import { dayOf, nowOf, SAID, score } from "./said/score.ts";
 
 const WORDS = [...new Set(SAID.flatMap((s) => s.text.split(/\s+/)))];
-const ODD = ["", " ", "\n", "\n\n", ",", ".", "-", ":", "~", "@", "(", ")", "'", "’s", "é", "İ", "ß", "👩‍👧", "9:99", "25:00", "0", "24", "2400", "$1", "\\", "[", "{", "*", "+", "?", "constructor", "__proto__", "half", "past", "until", "with", "and", "to", "a.m."];
+const ODD = [
+  "",
+  " ",
+  "\n",
+  "\n\n",
+  ",",
+  ".",
+  "-",
+  ":",
+  "~",
+  "@",
+  "(",
+  ")",
+  "'",
+  "’s",
+  "é",
+  "İ",
+  "ß",
+  "👩‍👧",
+  "9:99",
+  "25:00",
+  "0",
+  "24",
+  "2400",
+  "$1",
+  "\\",
+  "[",
+  "{",
+  "*",
+  "+",
+  "?",
+  "constructor",
+  "__proto__",
+  "half",
+  "past",
+  "until",
+  "with",
+  "and",
+  "to",
+  "a.m.",
+];
 
 it("never throws, and always points into the text", () => {
   for (let seed = 0; seed < 4000; seed++) {
     const { one, upTo, chance } = dice(seed);
-    const text = Array.from({ length: upTo(30) }, () => (chance(0.3) ? one(ODD) : one(WORDS))).join(chance(0.9) ? " " : "");
+    const text = Array.from({ length: upTo(30) }, () => (chance(0.3) ? one(ODD) : one(WORDS))).join(
+      chance(0.9) ? " " : "",
+    );
     const day = chance(0.5) ? one(SAMPLES).day : undefined;
     const found = read(text, { minute: 480, day });
     problems(found.day);
@@ -20,20 +62,28 @@ it("never throws, and always points into the text", () => {
       expect(t.end > t.start && Number.isInteger(t.start) && Number.isInteger(t.end), text).toBe(true);
       for (const who of [t.doer!, ...t.with]) expect(people.has(who), `${text}: ${who}`).toBe(true);
     }
-    for (const p of [...found.pieces, ...found.unsure]) expect(p.from >= 0 && p.from < p.to && p.to <= text.length, text).toBe(true);
+    for (const p of [...found.pieces, ...found.unsure])
+      expect(p.from >= 0 && p.from < p.to && p.to <= text.length, text).toBe(true);
     for (const p of found.pieces) if (p.thing !== null) expect(keys, text).toContain(p.thing);
   }
 }, 30_000);
 
 it("reads the sixty inputs as well as we say it does", () => {
   // The answers were written down before the reader was. What it can't read it may leave open, but it never says something wrong.
-  const verdicts = SAID.map((said) => score(said, read(said.text, { minute: nowOf(said), day: dayOf(said) })).verdict);
+  const verdicts = SAID.map(
+    (said) => score(said, read(said.text, { minute: nowOf(said), day: dayOf(said) })).verdict,
+  );
   expect(verdicts.filter((v) => v === "right").length).toBeGreaterThanOrEqual(55);
   expect(verdicts).not.toContain("wrong");
 });
 
-it.each(["dad looks after Leo from 4 to 6", "Dad is looking after Leo from 4 to 6"])("knows who does it: %s", (text) => {
-  const { day } = read(text, { minute: 480 });
-  expect(day.things).toMatchObject([{ title: "Look after Leo", doer: "dad", with: ["leo"], start: 16 * 60, end: 18 * 60 }]);
-  expect(day.people.find((p) => p.key === "leo")?.role).toBe("child");
-});
+it.each(["dad looks after Leo from 4 to 6", "Dad is looking after Leo from 4 to 6"])(
+  "knows who does it: %s",
+  (text) => {
+    const { day } = read(text, { minute: 480 });
+    expect(day.things).toMatchObject([
+      { title: "Look after Leo", doer: "dad", with: ["leo"], start: 16 * 60, end: 18 * 60 },
+    ]);
+    expect(day.people.find((p) => p.key === "leo")?.role).toBe("child");
+  },
+);

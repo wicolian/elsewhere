@@ -16,7 +16,10 @@ import type { Idea } from "./search.ts";
 const ROUNDS = 3;
 /** This many things and other people, and there are eight ways to go that are clearly different and hurt nobody. With fewer, some plans agree. */
 const ROOM_FOR_EIGHT = 13;
-const hasRoom = (day: Day) => day.things.filter((t) => t.state === "on" && isAhead(day, t)).length + day.people.filter((p) => p.role !== "you").length >= ROOM_FOR_EIGHT;
+const hasRoom = (day: Day) =>
+  day.things.filter((t) => t.state === "on" && isAhead(day, t)).length +
+    day.people.filter((p) => p.role !== "you").length >=
+  ROOM_FOR_EIGHT;
 /** What a lever costs that is only there to make a plan different. */
 const NEEDLESS = 6;
 
@@ -37,10 +40,12 @@ function eight(before: Day): Map<TemperKey, Plan> {
   // When nothing broke, "nothing changes" is the best plan, and all of them say so.
   if (!troubles(before, before).length) return forAll(() => ({ pulls: [], day: before }));
   // Whoever has their birthday, or is only in a call today, gets asked when nothing else works.
-  let asking = considerate(before), ideas = search(asking);
+  let asking = considerate(before),
+    ideas = search(asking);
   if (asking !== before && !ideas.some((idea) => !idea.measure.problems)) ideas = search((asking = before));
   const trim = trimmer(before);
-  const picks = (hasRoom(before) && pick(before, asking, ideas, trim, true)) || pick(before, asking, ideas, trim, false);
+  const picks =
+    (hasRoom(before) && pick(before, asking, ideas, trim, true)) || pick(before, asking, ideas, trim, false);
   if (picks) return forAll((i) => picks[i]!.plan!);
   // The levers could not reach any of these ideas. What the last resort finds, they can.
   const saved = rescue(before) ?? rescue(before, givenUp(before));
@@ -53,14 +58,36 @@ const forAll = (planOf: (i: number) => Plan) => new Map(TEMPERS.map((t, i) => [t
 function pick(before: Day, asking: Day, ideas: Idea[], trim: Trim, isRoomy: boolean): Choice[] | null {
   const choiceOf = (plan: Plan, temper: Temper, needless = 0): Choice => {
     const m = measure(before, plan.day);
-    return { id: idOf(plan.day), day: plan.day, plan, problems: m.problems, ends: endings(before, plan.day), cost: temper.weigh(m) + needless * NEEDLESS };
+    return {
+      id: idOf(plan.day),
+      day: plan.day,
+      plan,
+      problems: m.problems,
+      ends: endings(before, plan.day),
+      cost: temper.weigh(m) + needless * NEEDLESS,
+    };
   };
   const ends = new Map(ideas.map((idea) => [idea, endings(before, idea.day)]));
-  const pools = TEMPERS.map((temper) => new Map(ideas.map((idea): [string, Choice] => [idea.id, { id: idea.id, day: idea.day, ends: ends.get(idea)!, problems: idea.measure.problems, cost: temper.weigh(idea.measure) }])));
+  const pools = TEMPERS.map(
+    (temper) =>
+      new Map(
+        ideas.map((idea): [string, Choice] => [
+          idea.id,
+          {
+            id: idea.id,
+            day: idea.day,
+            ends: ends.get(idea)!,
+            problems: idea.measure.problems,
+            cost: temper.weigh(idea.measure),
+          },
+        ]),
+      ),
+  );
 
   /** The cheapest that is different enough from the others. */
   const choose = (i: number, others: string[][]): Choice | undefined => {
-    const pool = pools[i]!, temper = TEMPERS[i]!;
+    const pool = pools[i]!,
+      temper = TEMPERS[i]!;
     while (pool.size) {
       const choice = cheapest([...pool.values()], others, isRoomy);
       if (choice.plan) return choice;
@@ -72,7 +99,8 @@ function pick(before: Day, asking: Day, ideas: Idea[], trim: Trim, isRoomy: bool
       if (!pool.get(least.id)?.plan) pool.set(least.id, least);
       // On a day with room a plan may keep more than it needs, when that is what makes it different.
       const needless = whole.pulls.length - least.plan!.pulls.length;
-      if (isRoomy && needless && isHarmless(measure(before, least.day), measure(before, whole.day), temper)) pool.set(choice.id, choiceOf(whole, temper, needless));
+      if (isRoomy && needless && isHarmless(measure(before, least.day), measure(before, whole.day), temper))
+        pool.set(choice.id, choiceOf(whole, temper, needless));
     }
     return undefined;
   };
@@ -85,8 +113,10 @@ function pick(before: Day, asking: Day, ideas: Idea[], trim: Trim, isRoomy: bool
       let mine = choose(i, others(i));
       if (mine && isRoomy && looksAlike(mine.ends, others(i))) {
         for (const day of variants(asking, { ...asking, things: mine.day.things })) {
-          const id = idOf(day), m = measure(asking, day);
-          if (!pools[i]!.has(id) && !m.problems) pools[i]!.set(id, { id, day, ends: endings(before, day), problems: 0, cost: temper.weigh(m) });
+          const id = idOf(day),
+            m = measure(asking, day);
+          if (!pools[i]!.has(id) && !m.problems)
+            pools[i]!.set(id, { id, day, ends: endings(before, day), problems: 0, cost: temper.weigh(m) });
         }
         mine = choose(i, others(i));
       }
@@ -97,16 +127,22 @@ function pick(before: Day, asking: Day, ideas: Idea[], trim: Trim, isRoomy: bool
   if (!isRoomy) return picks;
   if (picks.some((p, i) => looksAlike(p.ends, others(i)))) return null;
   // Now that all of them are different, take out what is not even needed for that.
-  for (const [i, temper] of TEMPERS.entries()) picks[i] = choiceOf(trim(picks[i]!.plan!, temper, (less) => !looksAlike(endings(before, less.day), others(i))), temper);
+  for (const [i, temper] of TEMPERS.entries())
+    picks[i] = choiceOf(
+      trim(picks[i]!.plan!, temper, (less) => !looksAlike(endings(before, less.day), others(i))),
+      temper,
+    );
   return picks;
 }
 
 type Measure = ReturnType<typeof measure>;
 /** To be different a plan may do more than it needs. But nothing against its own name, and nothing that gives up something big. */
-const isHarmless = (least: Measure, more: Measure, temper: Temper) => temper.does(more) >= temper.does(least) && more.gaveUpBig <= least.gaveUpBig;
+const isHarmless = (least: Measure, more: Measure, temper: Temper) =>
+  temper.does(more) >= temper.does(least) && more.gaveUpBig <= least.gaveUpBig;
 
 function cheapest(choices: Choice[], others: string[][], isRoomy: boolean): Choice {
-  let lowest = Infinity, found = choices[0]!;
+  let lowest = Infinity,
+    found = choices[0]!;
   for (const choice of choices) {
     let cost = choice.cost;
     for (const ends of others) if (cost < lowest) cost += apart(choice.ends, ends, isRoomy);

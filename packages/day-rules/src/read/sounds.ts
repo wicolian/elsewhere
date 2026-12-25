@@ -1,4 +1,4 @@
-// How trouble sounds. Every list is one way a day goes wrong; wrong.ts works out what each of them does to it.
+// How trouble sounds. Every list is one way a day goes wrong; wrong.ts says which is looked for first.
 
 const any = (...lists: string[]) => new RegExp(`\\b(?:${lists.join("|")})\\b`);
 

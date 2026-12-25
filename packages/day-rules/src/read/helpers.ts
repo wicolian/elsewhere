@@ -35,7 +35,7 @@ const REST =
   "(?: (?:today|tomorrow|tonight|now|right now|then|too|also|as well|though|anyway|again|maybe|probably|perhaps|if needed|if need be|if necessary|if i need (?:it|him|her|them)|in an emergency|to help|for me|for us|and can help|after all|all|sorry|unfortunately))*";
 /** Where they live or work says nothing about when: "Priya next door", "Ed from upstairs". */
 const WHERE_THEY_ARE =
-  /(?<=\p{L}) (?:(?:from )?(?:next door|upstairs|downstairs|across the (?:road|street|hall)|down the (?:road|street|hall))|from (?:work|school|the office|the gym|church))(?= (?:can|could|is|will|would|might|has|offered|said|says)\b)/iu;
+  /(?<=\p{L}) (?:(?:from )?(?:next door|upstairs|downstairs|across the (?:road|street|hall)|down the (?:road|street|hall))|from (?:work|school|the office|the gym|church))(?= (?:can|could|is|will|would|might|has|offered|said|says)\b)|(?<=\p{L}) from (?:work|school|the office|the gym|church)$/iu;
 const sentences = (...all: string[]) => all.map((said) => new RegExp(`^${said}$`, "iu"));
 
 const CAN_HELP = sentences(
@@ -99,7 +99,7 @@ const PARTS: readonly (readonly [RegExp, Partial<Hours>])[] = [
   [/ after work\b/i, { from: EVENING }],
 ];
 const ALL_DAY =
-  / (?:all day|the whole day|all the time|the whole time|any ?time|most of the day|until (?:late|monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow|next week))\b/gi;
+  / (?:all day(?: long)?|the whole day|all the time|the whole time|(?:at )?any ?time(?: (?:of|during) the day| today| at all)?|whenever(?: (?:you|we|i) (?:need|want|like|ask)(?: (?:it|him|her|them|help))?| needed| necessary)?|no matter when|day and night|(?:from )?morning (?:to|till|until) (?:evening|night)|most of the day|until (?:late|monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow|next week))\b/gi;
 /** More people than one, by the names they have on their own. */
 const SEVERAL = new Map<string, readonly string[]>(
   Object.entries({
@@ -164,8 +164,8 @@ export class Helpers {
     if (leaving) return this.#take(leaving, [{ from: 0, until: free![0]!.from }]);
     const goesOn = this.#last.length > 0 && GOES_ON.test(text);
 
-    // "But not before noon"
-    if (!rest && free && this.#last.length) return this.#take(this.#last, free);
+    // "But not before noon". And "any time", which takes back nothing that was said before.
+    if (!rest && this.#last.length) return free ? this.#take(this.#last, free) : "help";
     if (!(isAt && DOES_IT_AT.test(rest)) && !(isRange && DOES_IT_FOR.test(rest))) {
       const who = soundsWrong(flat(rest)) ? null : this.#who(CAN_HELP, rest);
       if (who) return this.#take(who, free);
@@ -228,7 +228,7 @@ export class Helpers {
       .filter(Boolean);
     if (names.length > 5) return null;
     const all = names
-      .flatMap((name) => SEVERAL.get(flat(name).replace(/^(?:my|our|the) /, "")) ?? [name])
+      .flatMap((name) => SEVERAL.get(flat(name).replace(/^(?:both )?(?:of )?(?:my|our|the) /, "")) ?? [name])
       .map((name) => this.#people.helper(name, how));
     return all.length && all.every((p) => p !== null) ? [...new Set(all)] : null;
   }

@@ -19,6 +19,9 @@ export function withoutBrackets(source: string): { text: string; asides: Span[] 
     const low = flat(said).trim();
     if (!/\p{L}{2}/u.test(low) || (ONE_WORD.test(low) && !soundsWrong(low)) || isOnlyTime(low)) return all;
     if (PART_OF_IT.test(low)) return ` ${said} `;
+    // "Kim (my sister)" is one person.
+    if (/^\p{Lu}[\p{L}-]*\s*$/u.test(source.slice(0, at)) && /^(?:my|our) [\p{L}-]+$/u.test(low))
+      return " ".repeat(all.length);
     asides.push(trim(source, { from: at + 1, to: at + 1 + said.length }));
     return " ".repeat(all.length);
   });

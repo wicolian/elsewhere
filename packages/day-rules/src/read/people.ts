@@ -7,7 +7,7 @@ import { flat } from "./text.ts";
 const CALLED =
   /^(?:mum|mom|mummy|mommy|dad|daddy|grandma|granny|gran|nan|nana|grandpa|grandad|granddad|amma|appa|papa|nani|dadi)$/;
 const FAMILY =
-  /^(?:mother|father|wife|husband|partner|girlfriend|boyfriend|fiance|fiancee|brother|sister|aunt|uncle|cousin|nanny|babysitter|sitter|childminder|flatmate|roommate|housemate|friend|mate|neighbour|neighbor|ex|stepmum|stepmom|stepdad|godmother|godfather|(?:mother|father|brother|sister|son|daughter)-in-law)$/;
+  /^(?:mother|father|wife|husband|partner|girlfriend|boyfriend|fiance|fiancee|brother|sister|aunt|uncle|cousin|nanny|babysitter|sitter|childminder|flatmate|roommate|housemate|friend|mate|neighbour|neighbor|ex|stepmum|stepmom|stepdad|godmother|godfather|grandmother|grandfather|(?:mother|father|brother|sister|son|daughter)-in-law)$/;
 const CHILD =
   /^(?:kids?|children|child|son|daughter|baby|toddler|twins|little one|boys?|girls?|grandkids|grandchildren|grandson|granddaughter|niece|nephew)$/;
 /** One of them is "your son", more of them are "the kids". */
@@ -117,6 +117,11 @@ export class People {
    * Sure: only who we know, or who goes by what they are to you. In "deep work until 12" nobody works.
    */
   helper(said: string, { sure = false } = {}): Person | null {
+    const theirs =
+      /^(?:(?:my|our) )?(?<whose>[\p{L}-]+)'s (?<what>[\p{L}-]+)(?: (?<name>\p{Lu}[\p{L}-]+))?$/iu.exec(
+        said,
+      )?.groups;
+    if (theirs) return this.#relative(theirs.whose!, flat(theirs.what!), theirs.name);
     const words =
       /^(?:(?:my|our|the|a) )?(?:(?:old|best|good|next[ -]door|older|big|little|younger|other) )*(?<what>[\p{L}'-]+)(?: (?<name>[\p{L}'-]+))?$/iu.exec(
         said.replace(/ in law\b/i, "-in-law"),
@@ -154,6 +159,14 @@ export class People {
       "adult",
       side,
     );
+  }
+  /** "Leo's dad" is not yours. */
+  #relative(whose: string, what: string, called?: string): Person | null {
+    if (!FAMILY.test(what) && !CALLED.test(what)) return null;
+    const name = called
+      ? upper(called)
+      : `${FAMILY.test(flat(whose)) ? `Your ${flat(whose)}` : upper(whose)}'s ${what}`;
+    return this.all.find((p) => p.name === name) ?? this.#add(name, "adult", "home");
   }
   /** A business you have an appointment with, so there is somebody to write to. */
   desk(name: string, side: Person["side"]): Person {

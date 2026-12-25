@@ -1,4 +1,4 @@
-import { SAMPLES, nameOf, problems, type Problem } from "day-rules";
+import { SAMPLES, nameOf, problems, type Day, type Problem } from "day-rules";
 import { useEffect, useMemo, useRef } from "react";
 import { Link } from "wouter";
 import { InCopy } from "../live/day";
@@ -40,15 +40,16 @@ export function DayPage({ app, other }: Props) {
     app.solve();
   };
   // Somebody else can help, so all eight go again as soon as the day knows about them.
-  const again = useRef(false);
+  const again = useRef<number | null>(null);
   const help = (who: string) => {
-    again.current = true;
+    again.current = known(day!);
     app.tell(who);
   };
   useEffect(() => {
-    if (!again.current || plans || !state || state.reading) return;
-    again.current = false;
-    if (found.length && !state.unsure.length) solve();
+    if (again.current === null || plans || !state || state.reading) return;
+    const isHeard = !state.unsure.length || known(state.day) > again.current;
+    again.current = null;
+    if (found.length && isHeard) solve();
   });
   if (!state || !day) return <Opening />;
 
@@ -86,6 +87,8 @@ export function DayPage({ app, other }: Props) {
   );
 }
 
+/** Goes up when somebody comes in, or says when they are busy. */
+const known = ({ people, blocks }: Day) => people.length + blocks.length;
 /** You picked a plan, and somebody has to hear about it. */
 const isKept = ({ letters, yours }: DayState) => letters.length + yours.length > 0;
 /** A plan that asks nobody can still be news to your calendar. */

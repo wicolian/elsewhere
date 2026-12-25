@@ -1432,3 +1432,33 @@ export const NEWS: readonly Typed[] = [
     asks: ["laundry"],
   },
 ];
+
+const ILL = "8 bring Leo to school, 9 to 5 work, 3 pick up Leo, 6 dinner. I woke up sick";
+/** What people answer to "Who could help?" Whoever is asked something back here is stuck. */
+export const ANSWERS: readonly Typed[] = [
+  { who: "any time", text: "my sister Kim, any time", before: ILL, stops: [], helps: ["Kim"] },
+  { who: "whenever", text: "dad whenever", before: ILL, stops: [], helps: ["Dad"] },
+  {
+    who: "whenever you need, all day",
+    text: "kim: whenever you need. my parents, all day",
+    before: ILL,
+    stops: [],
+    helps: ["Kim", "Mum", "Dad"],
+  },
+  {
+    who: "somebody else's dad",
+    text: "Leo's dad after 5",
+    before: ILL,
+    stops: [],
+    helps: ["Leo's dad 17:00-24:00"],
+  },
+  { who: "one person, told twice", text: "Kim (my sister)", before: ILL, stops: [], helps: ["Kim"] },
+  { who: "sure", text: "Sure, my mum", before: ILL, stops: [], helps: ["Mum"] },
+  {
+    who: "not there, and for how long",
+    text: "Jo is away, all day",
+    before: ILL,
+    stops: [],
+    helps: ["Jo never"],
+  },
+];

@@ -41,6 +41,11 @@ export function Eight({ app, real, plans, open, back, help }: EightProps) {
               ? "Open the one that feels right. Nothing has changed yet, and nobody has been told."
               : `${nearest(days.map(({ plan }) => plan))} Is there somebody who is not in it yet?`}
         </p>
+        {app.state!.unsure.map((one) => (
+          <p key={one} className="unsure">
+            {one}
+          </p>
+        ))}
         <button type="button" className="quiet" onClick={back}>
           Back to the broken day
         </button>

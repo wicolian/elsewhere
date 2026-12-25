@@ -179,19 +179,36 @@ biggest home isle. Without action the evening goes clearly wrong. With a good pl
 Every table has `city: v.id("cities")` and an index starting with it. A visitor gets their own city; its link can be shared
 and everyone on it sees the same one.
 
+`visitor` is a random token the browser makes and keeps. Every mutation wants it, and no query ever returns it. The city's
+own functions (`cities`, `levers`, `storms`) also take the engine's hidden `world`. A world only answers for the city it
+is a copy of.
+
 | Function | Kind | What |
 |---|---|---|
-| `cities.start({ visitor })` | mutation | make or resume a city, returns its id |
-| `cities.view({ city })` | query (world-aware) | everything the map and the numbers need |
-| `cities.here({ city, visitor })` | mutation | presence. A city with nobody watching stops ticking within 60 s |
-| `orders.place({ city, stall, home })` | mutation | a visitor's own order. Pretend money |
-| `storms.breakBridge({ city })` | mutation | visitor may trigger it early |
-| `ask.start({ city, question })` | mutation | opens 8 decision worlds and starts 8 agents. Returns the ask id |
-| `ask.view({ ask })` | query | per agent: name, ink index, state, last action in words, dreams lived, best stats, rank |
-| `ask.trace({ dream })` | query | the recorded evening of one dream, for replay |
+| `cities.start({ visitor, fresh? })` | mutation | make a city, or come back to the one whose evening is still going. Returns its id. It opens at minute 104, with those hours already simulated |
+| `cities.view({ city, visitor? })` | query (world-aware) | everything the map and the numbers need. `owner` says if `visitor` started it. Leave `visitor` out and everyone shares one cached answer |
+| `cities.mine({ city, visitor })` | query | the same `owner` on its own: a yes or no instead of 50 KB |
+| `cities.here({ city, visitor })` | mutation | presence, every 20 s. Returns the server's time. With nobody watching the evening pauses within 60 s. Up to 60 market minutes are caught up on return, after a longer absence it goes on where it stopped |
+| `orders.place({ city, visitor, stall, home })` | mutation | a visitor's own order, in any city they can see. Pretend money |
+| `storms.breakBridge({ city, visitor })` | mutation | the owner may trigger it early |
+| `levers.*({ city, visitor, ... })` | mutation (world-aware) | every lever of the simulator, `hireFerry` to `openPopup`. The agents' tools are these same functions |
+| `ask.start({ city, visitor, question })` | mutation | opens 8 decision worlds and starts 8 agents. Returns the ask id. Replaces an ask that is still open |
+| `ask.view({ ask })` | query | `mode`, `note` (what was understood, and what was not), `baseline` and `nothing` (how the evening goes if nobody does anything, and its curve). Per agent: name, index, world, state, last action in words, dreams lived, best stats, plan, trace, rank. An agent's `world` can change while it works |
+| `ask.latest({ city })` | query | the id of the newest ask, for whoever opens a shared link |
+| `ask.trace({ trace })` | query | one recorded evening, for replay |
 | `ask.review({ world })` | query | the diff in plain sentences, the held effects, live clashes |
-| `ask.keep({ world, settle? })` | mutation | merge. Discards the other seven. Stores the prediction |
-| `ask.track({ ask })` | query | prediction against what then really happened |
+| `ask.keep({ world, visitor, settle? })` | mutation | merge. Discards the other seven. Stores the prediction. On a clash it changes nothing and returns `ok: false` with the clashes |
+| `ask.stop({ ask, visitor })` | mutation | throw all eight away |
+| `ask.track({ ask })` | query | prediction against what then really happened. Null until a plan is kept |
+
+The rules live in two kinds of row, `isles` (one per isle) and `dispatch`, so two people changing two isles never clash.
+What a merge cannot know row by row is put right in the same transaction: riders called in twice get their own numbers, a
+kitchen opened twice is one kitchen, and an order the city keeps also keeps its rider.
+
+A dream pulls its levers for real, in a child world. The three hours after that are lived in a query over that world and
+stay in memory: nobody can read the rows of a world that is about to close, and writing them cost most of the traffic.
+What is kept is one packed recording and its numbers. Plans are ranked by dinners fed, coins, and angry or lost customers,
+never by the on time percent alone, which a plan could win by feeding fewer people.
 
 Agents: each gets a different temperament (first: keep every promise, protect the money, look after riders, think local,
 be honest with customers, be bold, do little, copy what works). An agent loop is: look at the world, pull levers in its
@@ -200,7 +217,9 @@ decision world, open a dream, run it, read the result, discard the dream, adjust
 `ask.view` returns `mode: "scripted"` so the screen can say so. Never present scripted agents as AI.
 
 Limits, from the first version: asks per visitor per hour, asks per day overall, model spend per day, cities alive at
-once, all in one `limits.ts`. Convex free plan allows 1 GB of database traffic a month, so measure bytes per session.
+once, all in one `limits.ts`. An ask sets aside the model money for all eight agents at once and they give back what is
+left, so they never wait for each other. Convex free plan allows 1 GB of database traffic a month, so measure bytes per
+session: `node scripts/story.ts --after 300` plays one and adds them up.
 
 ## Honesty
 

@@ -1,9 +1,19 @@
+import { isIn, isSamePlace, type Place } from "./places.js";
 import { chunks, type Env, type RawCtx, type Timeline } from "./timeline.js";
 import { copy, fieldsOf, type Fields, type Row } from "./values.js";
 
+type Rows = ReadonlyMap<string, Row | null>;
+
+/** So many rows of a table can be asked for one by one. After that, one question about the whole table is cheaper. */
+const ONE_BY_ONE = 16;
+
 /** A world: the real tables, seen through everything that is different here. */
 export class World implements Timeline {
-  #tables = new Map<string, Promise<Map<string, Row | null>>>();
+  /** What the component said is different, in a place or, without one, in a whole table. */
+  #answers: { table: string; place?: Place; rows: Rows }[] = [];
+  /** The rows it was asked for one by one, by table. */
+  #single = new Map<string, Map<string, Row | null>>();
+  /** What this function wrote since. */
   #dirty = new Map<string, { table: string; id: string; doc: Row | null; base: Row | null }>();
   #line: Promise<unknown> = Promise.resolve();
 
@@ -20,28 +30,52 @@ export class World implements Timeline {
     return turn;
   }
 
-  /** The rows of a table that differ from reality. One component call per table, then remembered. */
-  changed(table: string) {
-    return this.#inOrder(() => this.#changed(table));
+  /** The rows of a table that differ from reality, or those that matter to one place. A new map every time. */
+  changed(table: string, place?: Place) {
+    return this.#inOrder(async () => {
+      const rows = new Map(await this.#ask(table, place));
+      for (const [id, row] of this.#dirty) if (row.table === table) rows.set(id, row.doc);
+      return rows;
+    });
   }
-  #changed(table: string) {
-    let rows = this.#tables.get(table);
-    if (!rows) {
-      rows = this.raw
-        .runQuery(this.env.component.rows.changes, { world: this.id, table })
-        .then((found) => new Map(found.map(({ id, doc }) => [id, doc as Row | null])));
-      this.#tables.set(table, rows);
-    }
+
+  /** One component call for each place or table, then remembered. */
+  async #ask(table: string, place?: Place): Promise<Rows> {
+    const known = this.#answers.find(
+      (one) => one.table === table && (!one.place || (place && isSamePlace(one.place, place))),
+    );
+    if (known) return known.rows;
+    const rows = await this.#changes(table, place);
+    this.#answers.push({ table, place, rows });
     return rows;
   }
-
-  async #see(table: string, id: string) {
-    const changed = await this.#changed(table);
-    return changed.has(id) ? changed.get(id)! : ((await this.raw.db.get(table, id as never)) as Row | null);
+  async #changes(table: string, only?: Place | { id: string }): Promise<Rows> {
+    const found = await this.raw.runQuery(this.env.component.rows.changes, { world: this.id, table, only });
+    return new Map(found.map(({ id, doc }) => [id, doc]));
   }
 
-  async #put(table: string, id: string, base: Row | null, doc: Row | null) {
-    (await this.#changed(table)).set(id, doc);
+  async #see(table: string, id: string): Promise<Row | null> {
+    const mine = this.#dirty.get(id);
+    if (mine) return mine.doc;
+    let real: Promise<Row | null> | undefined;
+    const through = async (changed: Rows) =>
+      changed.has(id) ? changed.get(id)! : await (real ??= this.raw.db.get(table, id as never) as Promise<Row | null>);
+
+    // What was said about a place is right for the rows that are in it, and only for those.
+    for (const { place, rows } of this.#answers.filter((one) => one.table === table)) {
+      const row = await through(rows);
+      if (!place || (row && isIn(place, row))) return row;
+    }
+    const single = this.#single.get(table) ?? new Map<string, Row | null>();
+    this.#single.set(table, single);
+    if (!single.has(id)) {
+      if (single.size >= ONE_BY_ONE) return await through(await this.#ask(table));
+      single.set(id, await through(await this.#changes(table, { id })));
+    }
+    return single.get(id)!;
+  }
+
+  #put(table: string, id: string, base: Row | null, doc: Row | null) {
     const first = this.#dirty.get(id);
     this.#dirty.set(id, { table, id, base: first ? first.base : base, doc });
     return id;
@@ -63,7 +97,7 @@ export class World implements Timeline {
     if (!row) throw new Error(`Update on nonexistent document ID ${id}`);
     const { _id, _creationTime } = row;
     const checked = await this.#rehearse(table, next(row));
-    await this.#put(table, id, row, { ...checked, _id, _creationTime });
+    this.#put(table, id, row, { ...checked, _id, _creationTime });
   }
 
   get(table: string, id: string) {
@@ -72,7 +106,7 @@ export class World implements Timeline {
   insert(table: string, fields: Fields) {
     return this.#inOrder(async () => {
       const row = await this.#rehearse(table, fields);
-      return await this.#put(table, row._id, null, row);
+      return this.#put(table, row._id, null, row);
     });
   }
   patch(table: string, id: string, fields: Fields) {
@@ -85,24 +119,29 @@ export class World implements Timeline {
     return this.#inOrder(async () => {
       const row = await this.#see(table, id);
       if (!row) throw new Error(`Delete on nonexistent document ID ${id}`);
-      await this.#put(table, id, row, null);
+      this.#put(table, id, row, null);
     });
   }
   /** The row keeps its id: both worlds got it from the same real table. */
   adopt(table: string, row: Row) {
-    return this.#inOrder(() => this.#put(table, row._id, null, row));
+    return this.#inOrder(async () => this.#put(table, row._id, null, row));
   }
 
-  async flush() {
-    await this.#line;
-    const rows = [...this.#dirty.values()];
-    this.#dirty.clear();
-    for (const some of chunks(rows)) {
-      await this.raw.runMutation(this.env.component.rows.write, { world: this.id, rows: some });
-    }
+  flush() {
+    return this.#inOrder(async () => {
+      for (const rows of chunks([...this.#dirty.values()])) {
+        await this.raw.runMutation(this.env.component.rows.write, { world: this.id, rows });
+      }
+      this.#dirty.clear();
+      this.#forget();
+    });
   }
   forget() {
-    this.#tables.clear();
+    void this.#inOrder(async () => this.#forget());
+  }
+  #forget() {
+    this.#answers = [];
+    this.#single.clear();
   }
 }
 

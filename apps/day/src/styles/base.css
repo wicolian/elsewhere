@@ -136,12 +136,24 @@ a:hover {
 .top nav a {
   text-decoration: none;
 }
+.top nav > * {
+  white-space: nowrap;
+}
+@media (max-width: 420px) {
+  .top nav {
+    gap: 14px;
+  }
+  .top nav button ~ a[href="/docs"] {
+    display: none;
+  }
+}
 .top nav a:hover {
   text-decoration: underline;
 }
 
 /* buttons */
 .go {
+  display: inline-block;
   background: var(--ink);
   color: var(--paper-lit);
   font: 400 19px/1.1 var(--sign);

@@ -12,6 +12,7 @@ import { startAsk } from "./ask";
 import { temperOf } from "./crew";
 import { agentsOf, openAsk } from "./desk";
 import { inside } from "./letters";
+import { mailed } from "./mail";
 import { phoneOf } from "./phones";
 import { page, photon, say } from "./photon";
 import { load, rowsOf } from "./rows";
@@ -185,14 +186,25 @@ export const forward = internalMutation({
 /** Seconds between two messages to pass on, so that they arrive in the order they were announced. */
 const APART_MS = 1_200;
 
-/** A day has just been kept from this phone. Returns who has to be told, in the order the messages come. */
-export async function passOn(ctx: MutationCtx, phone: Doc<"phones">): Promise<string[]> {
-  const letters = (await rowsOf(ctx, "letters", phone.day)).filter(({ state }) => state === "held");
-  const people = await rowsOf(ctx, "people", phone.day);
+/** A day has just been kept from this phone. Whoever is not told by mail gets a message to pass on, one text each. */
+export async function passOn(
+  ctx: MutationCtx,
+  phone: Doc<"phones">,
+): Promise<{ mail: string[]; pass: string[] }> {
+  const day = (await ctx.db.get("days", phone.day))!;
+  const [people, all, byMail] = await Promise.all([
+    rowsOf(ctx, "people", day._id),
+    rowsOf(ctx, "letters", day._id),
+    mailed(ctx, day),
+  ]);
+  const held = all.filter(({ state }) => state === "held");
+  const letters = held.filter(({ to }) => !byMail.includes(to));
+  const names = (some: typeof held) =>
+    some.map(({ to }) => inside(people.find(({ key }) => key === to)?.name ?? to));
   for (const [i, { _id }] of letters.entries())
     await ctx.scheduler.runAfter((i + 1) * APART_MS, internal.news.forward, {
       phone: phone._id,
       letter: _id,
     });
-  return letters.map(({ to }) => inside(people.find(({ key }) => key === to)?.name ?? to));
+  return { mail: names(held.filter((letter) => !letters.includes(letter))), pass: names(letters) };
 }

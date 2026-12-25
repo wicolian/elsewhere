@@ -115,7 +115,7 @@ function whatIsLeft(day: Day, shock: Shock, who: Find, what: Find): Shock | null
 }
 
 /** A key nobody has yet, that a model can still make sense of. */
-function free(words: string, taken: { key: string }[]): string {
+export function free(words: string, taken: { key: string }[]): string {
   const base = words.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, KEY_CHARS) || "one";
   let key = base;
   for (let n = 2; taken.some((one) => one.key === key); n++) key = `${base}-${n}`;

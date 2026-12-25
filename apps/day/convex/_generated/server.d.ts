@@ -33,13 +33,17 @@ type Env = {
   readonly AGENT_API_KEY: string | undefined;
   readonly AGENT_BASE_URL: string | undefined;
   readonly AGENT_MODEL: string | undefined;
+  readonly APP_ORIGIN: string | undefined;
   readonly ASSEMBLYAI_API_KEY: string | undefined;
+  readonly COMPOSIO_API_KEY: string | undefined;
+  readonly COMPOSIO_BASE_URL: string | undefined;
+  readonly COMPOSIO_CALENDAR_AUTH: string | undefined;
+  readonly COMPOSIO_GMAIL_AUTH: string | undefined;
   readonly PHOTON_API_KEY: string | undefined;
   readonly PHOTON_BASE_URL: string | undefined;
   readonly PHOTON_CHANNELS: string | undefined;
   readonly PHOTON_PROJECT_ID: string | undefined;
   readonly PHOTON_WEBHOOK_SECRET: string | undefined;
-  readonly SITE_URL: string | undefined;
   readonly WORKOS_CLIENT_ID: string | undefined;
 };
 

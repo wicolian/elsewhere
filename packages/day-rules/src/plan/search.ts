@@ -7,9 +7,11 @@ import { BROKEN, TEMPERS } from "../tempers.ts";
 import type { Temper } from "../tempers.ts";
 import type { Day, Thing } from "../types.ts";
 import { options, put, without } from "./options.ts";
-import { rescue } from "./rescue.ts";
+import { NOTHING, open } from "./lost.ts";
+import type { Lost } from "./lost.ts";
+import { givenUp, rescue } from "./rescue.ts";
 
-/** One way the day could go. */
+/** One way the day could go. `troubles` are the ones that something can still be done about. */
 export type Idea = { id: string; day: Day; troubles: Trouble[]; measure: Measure };
 
 /** How many half-made days stay in the race for every temper. */
@@ -22,19 +24,17 @@ const STILL_BROKEN = 7;
 const idOf = (day: Day) => day.things.map((t) => `${originOf(t.key)},${t.state},${t.start},${t.end},${t.doer},${t.where},${t.with.length}`).sort().join("|");
 const hunch = (temper: Temper, m: Measure) => temper.weigh(m) - m.problems * (BROKEN - STILL_BROKEN);
 
-/** Every finished day the search came across. When there is none, the unfinished days with the fewest problems. */
-export function search(before: Day): Idea[] {
+/** Every finished day the search came across. What is lost may stay broken in it. */
+export function search(before: Day, lost: Lost = NOTHING): Idea[] {
   const seen = new Set<string>();
   const done = new Map<string, Idea>();
-  const unfinished: Idea[] = [];
   const look = (day: Day): Idea | null => {
     const id = idOf(day);
     if (seen.has(id)) return null;
     seen.add(id);
     const found = troubles(day, before);
-    const idea = { id, day, troubles: found, measure: measure(before, day, found) };
-    if (found.length) unfinished.push(idea);
-    else done.set(id, idea);
+    const idea = { id, day, troubles: open(found, lost), measure: measure(before, day, found) };
+    if (!idea.troubles.length) done.set(id, idea);
     return idea;
   };
 
@@ -44,6 +44,7 @@ export function search(before: Day): Idea[] {
     const next: Idea[] = [];
     for (const { day, troubles: [first] } of level) {
       for (const thing of first?.things ?? []) {
+        if (lost.has(originOf(thing.key))) continue;
         for (const rows of options(day, thing, cameFrom(before, thing))) {
           const idea = look(put(day, thing, rows));
           if (idea) next.push(idea);
@@ -53,10 +54,11 @@ export function search(before: Day): Idea[] {
     level = [...new Set(TEMPERS.flatMap((t) => best(next, (i) => hunch(t, i.measure), KEEP)))].filter((i) => i.troubles.length);
   }
 
-  // Nothing sensible works. Try everything, sensible or not.
+  // Nothing sensible works. Try everything, sensible or not. When that fails too, save what can be saved.
   if (!done.size) {
-    const saved = rescue(before);
+    const saved = rescue(before, lost);
     if (saved) look(saved);
+    else if (!lost.size) return search(before, givenUp(before));
   }
 
   // A good day can still get better: look at every thing once more, also the ones that were never broken.
@@ -65,7 +67,7 @@ export function search(before: Day): Idea[] {
     for (let round = 0; idea && round < POLISH; round++) {
       const near: Idea[] = [];
       for (const was of before.things) {
-        if (was.end <= before.minute) continue;
+        if (was.end <= before.minute || lost.has(was.key)) continue;
         const cleared = { ...without(idea.day, (t) => t.key !== was.key && cameFrom(before, t) === was) };
         const base = { ...cleared, things: cleared.things.map((t) => (t.key === was.key ? was : t)) };
         for (const rows of [[was], ...options(base, was)]) {
@@ -78,9 +80,7 @@ export function search(before: Day): Idea[] {
       idea = better;
     }
   }
-  if (done.size) return [...done.values()];
-  const fewest = Math.min(...unfinished.map((i) => i.troubles.length));
-  return unfinished.filter((i) => i.troubles.length === fewest);
+  return [...done.values()];
 }
 
 /** The lowest few, without sorting all of them. The first found wins a draw, so the same day always gives the same plan. */

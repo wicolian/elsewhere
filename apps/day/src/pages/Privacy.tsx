@@ -32,6 +32,18 @@ export function Privacy() {
           The sound goes from your browser straight to a speech service, which sends words back. It does not
           pass through us, and we don't keep it.
         </p>
+        <h2>Your calendar</h2>
+        <p>
+          Only if you connect it. We read the one day you ask for and keep the things in it as part of that
+          day. We write to it only when you press the button, and only to things of your own. What we changed,
+          one button puts back. Google's keys stay with Composio, the service that connects us. We never see
+          them.
+        </p>
+        <h2>Your mail</h2>
+        <p>
+          Only if you connect it. We send the messages of a day you made yours, to the addresses you keep. We
+          don't read your mailbox.
+        </p>
         <h2>This browser</h2>
         <p>
           We store one random token here, so your days open for you and for nobody else. There are no adverts
@@ -39,8 +51,8 @@ export function Privacy() {
         </p>
         <h2>Deleting</h2>
         <p>
-          With an account, <Link href="/days">your days page</Link> deletes all of it in two taps. Without
-          one, delete the day, or wait two days.
+          With an account, <Link href="/days">your days page</Link> deletes all of it in two taps, and
+          disconnects your calendar and your mail. Without one, delete the day, or wait two days.
         </p>
       </main>
       <Footer />

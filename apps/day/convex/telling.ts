@@ -68,10 +68,15 @@ function lines(plans: Offered[], from: number, until: number) {
 const either = (n: number) =>
   n === 1 ? "1" : `${Array.from({ length: n - 1 }, (_, i) => i + 1).join(", ")} or ${n}`;
 
-/** What comes after a day is kept: the messages, one text each, made to be forwarded. */
-export function kept(names: string[]): string {
-  const next = names.length === 1 ? "message" : `${count(names.length).toLowerCase()} messages`;
-  return `Kept. Your day works again.${names.length ? ` Forward the next ${next} to ${list(names)}.` : " Nobody has to know."}`;
+/** After a day is kept. The messages to pass on follow this, one text each. */
+export function kept({ mail, pass }: { mail: string[]; pass: string[] }): string {
+  const next = pass.length === 1 ? "message" : `${count(pass.length).toLowerCase()} messages`;
+  return [
+    "Kept. Your day works again.",
+    ...(mail.length ? [`Your own mail tells ${list(mail)}.`] : []),
+    ...(pass.length ? [`Forward the next ${next} to ${list(pass)}.`] : []),
+    ...(mail.length + pass.length ? [] : ["Nobody has to know."]),
+  ].join(" ");
 }
 
 /** What is still to come today, a line each. */

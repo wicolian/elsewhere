@@ -138,6 +138,6 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const port = Number(process.argv[2] ?? 3422);
   await startPhoton({ port, ...(process.env.PHOTON_HOOK && { hook: process.env.PHOTON_HOOK }) }).ready;
   console.log(`The pretend Photon is here: http://127.0.0.1:${port}\nTell your local Convex, once:`);
-  for (const [name, value] of Object.entries({ ...PRETEND, PHOTON_BASE_URL: `http://127.0.0.1:${port}`, SITE_URL: "http://127.0.0.1:5273" }))
+  for (const [name, value] of Object.entries({ ...PRETEND, PHOTON_BASE_URL: `http://127.0.0.1:${port}`, APP_ORIGIN: "http://127.0.0.1:5273" }))
     console.log(`  npx convex env set ${name} ${value}`);
 }

@@ -1,4 +1,4 @@
-import { kindOf } from "./kinds.ts";
+import { isFixed, isWork } from "./fixed.ts";
 import { news, ASKS } from "./news.ts";
 import { nowIn } from "./now.ts";
 import { cameFrom } from "./parts.ts";
@@ -6,6 +6,7 @@ import { fitsBlock, fitTogether, inThing, isAhead, online, room, travelBetween, 
 import { HOME } from "./types.ts";
 import type { Trouble } from "./problems.ts";
 import type { Day, Minute, Thing } from "./types.ts";
+import { childIn, isErrand, nameOf, personOf } from "./words.ts";
 
 export type Measure = {
   problems: number;
@@ -37,10 +38,14 @@ export type Measure = {
   helped: number;
   /** Minutes the one who helps most gives you. */
   heaviest: number;
+  /** Your things that go to somebody you only have lunch or a call with today. You would ask your dad first. */
+  favours: number;
   /** How often something changes hands in the middle. */
   handovers: number;
   /** Changes to things that were fine. */
   extra: number;
+  /** Things that were fine and still get a new time. */
+  fidgets: number;
   /** What the day gives up. A big thing counts far more than a small one, and dropping counts double. */
   lost: { work: number; home: number };
 };
@@ -48,9 +53,14 @@ export type Measure = {
 const EVENING = 22 * 60;
 const MOST_SLACK = 120;
 
-/** At work, part of a job, or with somebody from work. */
-export const isWork = (day: Day, thing: Thing) =>
-  thing.place === "work" || (kindOf(thing.title)?.job ?? false) || day.people.some((p) => p.side === "work" && p.role !== "you" && inThing(thing, p.key));
+const FAMILY = /\b(?:mum|mom|mummy|mommy|dad|daddy|mother|father|gran|granny|grandma|nan|nana|grandpa|grandad|granddad|wife|husband|partner|girlfriend|boyfriend|fianc[eé]e?|brother|sister|aunt|uncle|cousin|nanny|sitter|babysitter|childminder)$/i;
+/** Family, whoever is around your child, and whoever has something in hand today or comes along to help. */
+const isClose = (day: Day, who: string) =>
+  FAMILY.test(nameOf(day, who)) || day.things.every((t) => !inThing(t, who)) ||
+  day.things.some((t) => t.doer === who || (t.with.includes(who) && (isErrand(t.title) || childIn(day, t) !== undefined)));
+
+/** The exam, the flight, the wedding: there is no other day for it, and nobody gives it up for a dinner. */
+const isOnce = (day: Day, thing: Thing) => thing.weight === 3 && isFixed(day, thing, "time") && isFixed(day, thing, "who");
 
 /** The keys of the things with a problem. Asked for thousands of times about the same day, so it is kept. */
 const brokenIn = new WeakMap<Day, Set<string>>();
@@ -69,7 +79,7 @@ export function measure(before: Day, after: Day, found: Trouble[] = troubles(aft
     if (was) parts.set(was, [...(parts.get(was) ?? []), t]);
   }
 
-  const m = { kept: 0, moved: 0, handed: 0, dropped: 0, later: 0, helped: 0, handovers: 0, extra: 0, keptBig: true, lost: { work: 0, home: 0 } };
+  const m = { kept: 0, moved: 0, handed: 0, dropped: 0, later: 0, helped: 0, favours: 0, handovers: 0, extra: 0, fidgets: 0, keptBig: true, lost: { work: 0, home: 0 } };
   const gives = new Map<string, number>();
   for (const was of before.things) {
     if (was.state !== "on" || !isAhead(after, was)) continue;
@@ -80,15 +90,21 @@ export function measure(before: Day, after: Day, found: Trouble[] = troubles(aft
       m.kept++;
       if (on.every((t) => t.start !== was.start)) m.moved++;
       if (given.length) m.handed++;
-      if (was.doer === "you") for (const t of given) gives.set(t.doer!, (gives.get(t.doer!) ?? 0) + t.end - t.start);
+      if (was.doer === "you") for (const t of given) {
+        gives.set(t.doer!, (gives.get(t.doer!) ?? 0) + t.end - t.start);
+        if (personOf(before, t.doer)?.side === "home" && !isClose(before, t.doer!)) m.favours++;
+      }
       m.handovers += on.length - 1;
     } else {
       const dropped = now.every((t) => t.state === "off");
       m[dropped ? "dropped" : "later"]++;
-      m.lost[isWork(before, was) ? "work" : "home"] += was.weight ** 2 * (dropped ? 2 : 1);
+      m.lost[isWork(before, was) ? "work" : "home"] += was.weight ** 2 * (dropped ? 2 : 1) * (isOnce(before, was) ? 4 : 1);
     }
     if (was.weight === 3 && !on.some((t) => t.doer === was.doer && t.start === was.start && t.where === was.where && t.end >= was.end)) m.keptBig = false;
-    if (now.some((t) => t !== was) && !broken(before).has(was.key)) m.extra++;
+    if (now.some((t) => t !== was) && !broken(before).has(was.key)) {
+      m.extra++;
+      if (on.length && on.every((t) => t.start !== was.start)) m.fidgets++;
+    }
   }
 
   for (const minutes of gives.values()) m.helped += minutes;

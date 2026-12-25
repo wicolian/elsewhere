@@ -1,4 +1,5 @@
 import type { GenericDatabaseWriter, GenericDataModel } from "convex/server";
+import { placesOf } from "./places.js";
 import { chunks, type Env, type RawCtx, type Timeline } from "./timeline.js";
 import { fieldsOf, type Fields, type Row } from "./values.js";
 
@@ -49,7 +50,13 @@ export class Reality implements Timeline {
   async flush() {
     const kept = [...this.#before];
     this.#before.clear();
-    const rows = await Promise.all(kept.map(async ([id, { table, row }]) => ({ table, id, before: await row })));
+    const rows = await Promise.all(
+      kept.map(async ([id, { table, row }]) => {
+        const [before, now] = [await row, await this.get(table, id)];
+        const places = [before, now].flatMap((row) => (row ? placesOf(this.env.schema, table, row) : []));
+        return { table, id, before, places };
+      }),
+    );
     for (const some of chunks(rows)) await this.raw.runMutation(this.env.component.rows.rememberReal, { rows: some });
   }
   forget() {

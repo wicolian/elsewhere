@@ -1,24 +1,30 @@
-import { canBeAtHome, canGoOnline, canHelp, canRebook, SHORTEST, SHORTEST_PART } from "../levers.ts";
+import { canTake, isFixed } from "../fixed.ts";
+import { canBeAtHome, canGoOnline, canRebook, canShorten, comesFirst, otherSide, SHORTEST, SHORTEST_PART } from "../levers.ts";
 import { earliestIn, latestIn } from "../now.ts";
 import { isAhead, troubles } from "../problems.ts";
 import { HOME } from "../types.ts";
 import type { Day, Minute, Thing } from "../types.ts";
-import { busy, free, giveTo, options, put } from "./options.ts";
+import { busy, free, giveTo, hoursOf, options, put } from "./options.ts";
 import type { Outcome } from "./options.ts";
+import { NOTHING, open } from "./lost.ts";
+import type { Lost } from "./lost.ts";
 import { replay } from "./pulls.ts";
 
 /** Enough for any day a person would type in. It keeps a hopeless day from running forever. */
 const MOST_STEPS = 20_000;
+/** When it is already clear that not everything can be saved, a quick look at each half will do. */
+const FEW_STEPS = 1_000;
 
 /**
  * The last resort, when no sensible plan works: clear the day down to what has to happen, find any way to do that,
  * and put back whatever still fits. Returns null when there is no way at all.
  */
-export function rescue(before: Day): Day | null {
-  const must = (t: Thing) => isAhead(before, t) && t.firm.includes("today");
+export function rescue(before: Day, lost: Lost = NOTHING, most = MOST_STEPS): Day | null {
+  const freedom = freedomIn(before);
+  const must = (t: Thing) => hasToHappen(before, t) && !lost.has(t.key);
   const cleared: Day = {
     ...before,
-    things: before.things.map((t) => (!isAhead(before, t) || t.state !== "on" || must(t) ? t : { ...t, state: "off" as const })),
+    things: before.things.map((t) => (!isAhead(before, t) || t.state !== "on" || must(t) || lost.has(t.key) ? t : { ...t, state: "off" as const })),
   };
   // What can only happen one way goes first. Whatever can be split among people goes last, around the rest.
   const waiting = before.things.filter(must).sort((a, b) => freedom(a) - freedom(b));
@@ -27,15 +33,16 @@ export function rescue(before: Day): Day | null {
   let steps = 0;
   const settle = (day: Day, left: Thing[]): Day | null => {
     const [thing, ...rest] = left;
-    if (!thing) return works(before, cleared, day);
+    if (!thing) return works(before, cleared, day, lost);
     // Several things that can move may only fit in another order, so each of them gets a turn at going first.
     const next = freedom(thing) === 1 ? left.filter((t) => freedom(t) === 1) : [thing];
     for (const turn of next) {
       const others = turn === thing ? rest : left.filter((t) => t !== turn);
       for (const rows of ways(day, turn)) {
-        if (++steps > MOST_STEPS) return null;
-        const placed = put({ ...day, things: [...day.things, turn] }, turn, rows);
-        if (troubles(placed).length) continue;
+        if (++steps > most) return null;
+        const placed = place(day, turn, rows);
+        // A full day only gets fuller. What has no room now will not have any later.
+        if (open(troubles(placed), lost).length || !others.every((t) => hasRoom(placed, t, lost))) continue;
         const done = settle(placed, others);
         if (done) return done;
       }
@@ -43,60 +50,88 @@ export function rescue(before: Day): Day | null {
     return null;
   };
   const settled = settle(base, waiting);
-  return settled && putBack(before, settled);
+  return settled && putBack(before, settled, lost);
+}
+
+/** Not everything that has to happen can happen. What to give up, so that the rest does: as few things as possible, the small ones first. */
+export function givenUp(before: Day): Lost {
+  const alone = { ...before, things: before.things.filter((t) => !isAhead(before, t)) };
+  const must = before.things.filter((t) => hasToHappen(before, t)).sort((a, b) => a.weight - b.weight);
+  const lost = new Set(must.filter((t) => !hasRoom(alone, t, NOTHING)).map((t) => t.key));
+  while (!rescue(before, lost, FEW_STEPS)) {
+    const left = must.filter((t) => !lost.has(t.key));
+    const next = left.find((t) => rescue(before, new Set([...lost, t.key]), FEW_STEPS)) ?? left[0];
+    if (!next) break;
+    lost.add(next.key);
+  }
+  return lost;
+}
+
+const hasToHappen = (day: Day, thing: Thing) => isAhead(day, thing) && thing.firm.includes("today");
+
+const place = (day: Day, thing: Thing, rows: Outcome) => put({ ...day, things: [...day.things, thing] }, thing, rows);
+function hasRoom(day: Day, thing: Thing, lost: Lost): boolean {
+  for (const rows of ways(day, thing)) if (!open(troubles(place(day, thing, rows)), lost).length) return true;
+  return false;
 }
 
 /** 0: its time is fixed and one person does all of it. 1: it can move. 2: people can share it. */
-const freedom = (t: Thing) => (!t.firm.includes("time") || canRebook(t) ? 1 : !t.firm.includes("who") && t.end - t.start >= 2 * SHORTEST_PART ? 2 : 0);
+const freedomIn = (day: Day) => (t: Thing) => (!isFixed(day, t, "time") || canRebook(t) ? 1 : !isFixed(day, t, "who") && t.end - t.start >= 2 * SHORTEST_PART ? 2 : 0);
 
 /** The levers have the last word on whether a day can be reached. */
-function works(before: Day, cleared: Day, found: Day): Day | null {
+function works(before: Day, cleared: Day, found: Day, lost: Lost): Day | null {
   const inOrder = [...cleared.things.map((t) => found.things.find((f) => f.key === t.key)!), ...found.things.filter((f) => !cleared.things.some((t) => t.key === f.key))];
   const made = replay(before, { ...found, things: inOrder });
-  return made && !troubles(made.day, before).length ? made.day : null;
+  return made && !open(troubles(made.day, before), lost).length ? made.day : null;
 }
 
 /** Every way to do a thing that has to happen, when only the things in `day` are in the way. */
 function* ways(day: Day, given: Thing): Generator<Outcome> {
   if (given.state !== "on" && given.start < day.minute) return;
-  const thing: Thing = { ...given, state: "on" };
+  const thing: Thing = { ...given, state: "on" }, freedom = freedomIn(day)(thing);
   const places = [thing];
   if (canGoOnline(thing) && thing.place !== "online") places.push({ ...thing, place: "online", where: "Online", stuck: null });
   if (canBeAtHome(day, thing) && thing.where !== HOME)
     places.push({ ...thing, place: "home", where: HOME, stuck: null, with: thing.with.filter((p) => day.people.find((x) => x.key === p)?.role !== "desk") });
   // Two adults at one thing is one more than it needs.
-  const spare = thing.firm.includes("who") ? [] : adults(day, thing).filter((p) => thing.with.includes(p));
-  if (spare.length) places.push(...places.map((at) => ({ ...at, with: at.with.filter((p) => !spare.includes(p)) })));
+  const spare = withoutSpare(day, thing);
+  if (spare !== thing) places.push(...places.map((at) => ({ ...at, with: at.with.filter((p) => spare.with.includes(p)) })));
 
   for (const at of places) {
-    const doers = thing.firm.includes("who") ? [thing.doer] : adults(day, thing);
-    for (const who of doers) {
+    for (const who of [thing.doer, ...adults(day, thing)]) {
       const given = who === null || who === thing.doer ? at : giveTo(at, who);
       yield [given];
-      if (freedom(thing) !== 1) continue;
-      for (const minutes of lengths(given)) {
+      if (freedom !== 1) continue;
+      for (const minutes of lengths(day, given)) {
         if (at.stuck === null && given.start + minutes > day.minute) yield [{ ...given, end: given.start + minutes }];
         for (const start of starts(day, given)) yield [{ ...given, start, end: start + minutes, stuck: null }];
       }
     }
     // Taking turns does not open a closed place, and it is no help to somebody who has to be there all the time.
-    if (freedom(thing) === 2 && at.stuck === null && at.with.every((p) => free(busy(day, p, at), at))) yield* relays(day, at);
+    if (freedom === 2 && at.stuck === null && at.with.every((p) => free(busy(day, p, at), at))) yield* relays(day, at);
   }
 }
-const adults = (day: Day, thing: Thing): string[] =>
-  day.people.filter(canHelp).map((p) => p.key).sort((a, b) => Number(b === thing.doer) - Number(a === thing.doer));
-const lengths = (t: Thing) => (t.firm.includes("time") || t.end - t.start <= SHORTEST ? [t.end - t.start] : [t.end - t.start, SHORTEST]);
+function withoutSpare(day: Day, thing: Thing): Thing {
+  const one = adults(day, thing).find((p) => thing.with.includes(p));
+  return one === undefined ? thing : withoutSpare(day, { ...thing, with: thing.with.filter((p) => p !== one) });
+}
+/** Everybody who could do it instead of whoever has it. */
+const adults = (day: Day, thing: Thing): string[] => day.people.filter((p) => p.key !== thing.doer && canTake(day, thing, p.key)).map((p) => p.key);
+const lengths = (day: Day, t: Thing) => (!canShorten(day, t) || t.end - t.start <= SHORTEST ? [t.end - t.start] : [t.end - t.start, SHORTEST]);
 
 /** If a thing fits anywhere, it also fits right at the start of a gap: now, or when something else ends. */
 function starts(day: Day, thing: Thing): Minute[] {
-  const earliest = Math.max(day.minute, Math.min(earliestIn(day), thing.start));
+  const earliest = Math.max(day.minute, Math.min(earliestIn(day), thing.start)), [opens, closes] = hoursOf(day, thing);
+  // Near the time it had, and when people do such a thing. The pharmacy at 7 in the morning is the last idea.
+  const oddness = (m: Minute) => Math.abs(m - thing.start) + (m < opens || m > closes ? 24 * 60 : 0);
   const ends = [thing.start, ...day.things.filter((t) => t.state === "on").map((t) => t.end), ...day.blocks.map((b) => b.until)].flatMap((m) => [m, m + day.travel]);
-  return [...new Set([earliest, ...ends])].filter((m) => m >= earliest && m <= latestIn(day) && (thing.stuck === null || !canRebook(thing) || m > thing.start)).sort((a, b) => a - b);
+  return [...new Set([earliest, ...ends])].filter((m) => m >= earliest && m <= latestIn(day) && (thing.stuck === null || !canRebook(thing) || m > thing.start) && !otherSide(day, thing, m) && !comesFirst(day, thing, m))
+    .sort((a, b) => oddness(a) - oddness(b));
 }
 
 /** Adults take turns until the thing is over. A turn that led nowhere is not tried twice. */
 function* relays(day: Day, thing: Thing): Generator<Outcome> {
-  const team = adults(day, thing).map((who) => {
+  const team = [...(thing.doer === null ? [] : [thing.doer]), ...adults(day, thing)].map((who) => {
     const theirs = who === thing.doer ? thing : giveTo(thing, who);
     return { theirs, spans: busy(day, who, theirs) };
   });
@@ -130,7 +165,7 @@ function* relays(day: Day, thing: Thing): Generator<Outcome> {
 }
 
 /** Bring back what was cleared, the big things first: as it was, or else in the first way that works. */
-function putBack(before: Day, saved: Day): Day {
+function putBack(before: Day, saved: Day, lost: Lost): Day {
   let day = saved;
   for (const was of [...before.things].sort((a, b) => b.weight - a.weight)) {
     const now = day.things.find((t) => t.key === was.key)!;
@@ -138,7 +173,7 @@ function putBack(before: Day, saved: Day): Day {
     const base = { ...day, things: day.things.map((t) => (t === now ? was : t)) };
     for (const rows of [[was], ...options(base, was)]) {
       const tried = put(base, was, rows);
-      if (!troubles(tried, before).length) { day = tried; break; }
+      if (!open(troubles(tried, before), lost).length) { day = tried; break; }
     }
   }
   return day;

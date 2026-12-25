@@ -1,13 +1,16 @@
 import { cameFrom } from "../parts.ts";
+import { troubles } from "../problems.ts";
 import { TEMPERS } from "../tempers.ts";
 import type { TemperKey } from "../tempers.ts";
 import type { Day } from "../types.ts";
 import { replay } from "./pulls.ts";
 import type { Plan } from "./pulls.ts";
-import { rescue } from "./rescue.ts";
+import { givenUp, rescue } from "./rescue.ts";
 import { search } from "./search.ts";
 
 const ROUNDS = 3;
+/** With fewer things than this there may not be eight sensible ways to go. */
+const SHORT_DAY = 6;
 
 /** The eight plans for a day are made together, because each has to differ from the others. A day never changes, so keep them. */
 const made = new WeakMap<Day, Map<TemperKey, Plan>>();
@@ -22,7 +25,7 @@ export function plan(day: Day, temper: TemperKey): Plan {
 type Choice = { plan: Plan; ends: string[]; costs: number[] };
 
 function eight(before: Day): Map<TemperKey, Plan> {
-  let ideas = search(before).map((idea) => ({ day: idea.day, ends: endings(before, idea.day), costs: TEMPERS.map((t) => t.weigh(idea.measure)) }));
+  let ideas = search(before).map((idea) => ({ day: idea.day, problems: idea.measure.problems, ends: endings(before, idea.day), costs: TEMPERS.map((t) => t.weigh(idea.measure)) }));
   const picks: Choice[] = [];
   // Everybody picks in turn, away from what the others have. Then everybody may think again, now that all eight are known.
   for (let round = 0; round < ROUNDS; round++) {
@@ -31,12 +34,14 @@ function eight(before: Day): Map<TemperKey, Plan> {
       while (ideas.length) {
         const idea = cheapest(ideas, i, others);
         const plan = replay(before, idea.day);
-        if (plan) { picks[i] = { ...idea, plan }; break; }
+        // The levers have the last word, also on whether it still works when they made it.
+        if (plan && troubles(plan.day, before).length <= idea.problems) { picks[i] = { ...idea, plan }; break; }
         ideas = ideas.filter((other) => other !== idea);
       }
     }
   }
-  const saved = picks.length ? null : rescue(before);
+  // The levers could not reach any of these ideas. What the last resort finds, they can.
+  const saved = picks.length ? null : (rescue(before) ?? rescue(before, givenUp(before)));
   const last = (saved && replay(before, saved)) ?? { pulls: [], day: before };
   return new Map(TEMPERS.map((t, i) => [t.key, picks[i]?.plan ?? last]));
 }
@@ -46,7 +51,12 @@ function cheapest<T extends { ends: string[]; costs: number[] }>(ideas: T[], tem
   let found = ideas[0]!;
   for (const idea of ideas) {
     let cost = idea.costs[temper]!;
-    for (const ends of others) if (cost < lowest) cost += tooClose(idea.ends, ends);
+    // On a short day two people may well want the same, and that is better than a silly change to look different.
+    if (idea.ends.length < SHORT_DAY) {
+      const close = others.map((ends) => tooClose(idea.ends, ends)), most = Math.max(0, ...close);
+      cost += most + (close.reduce((sum, c) => sum + c, 0) - most) / 3;
+    }
+    else for (const ends of others) if (cost < lowest) cost += tooClose(idea.ends, ends);
     if (cost < lowest) [found, lowest] = [idea, cost];
   }
   return found;
@@ -60,9 +70,9 @@ function endings(before: Day, after: Day): string[] {
       .map((t) => (t.state === "on" ? `${t.start} ${t.doer} ${t.where}` : "not today")).sort().join());
 }
 
-/** What it costs a plan to look like one that another temper already has. */
+/** What it costs a plan to look like one that another temper already has. A short day has only so many ways to go, so there it costs less. */
 function tooClose(a: string[], b: string[]): number {
   let differ = 0;
   for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) differ++;
-  return [500, 8, 1.5][differ] ?? 0;
+  return [a.length < SHORT_DAY ? 6 + 4 ** (a.length - 4) : 500, Math.max(2, Math.min(8, 2 * (a.length - 3))), 1.5][differ] ?? 0;
 }

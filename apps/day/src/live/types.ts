@@ -1,4 +1,5 @@
 import type { Change, Day } from "day-rules";
+import type { Brought, Due } from "./calendar";
 
 export type Letter = {
   /** key of the person it goes to */
@@ -7,6 +8,8 @@ export type Letter = {
   asks: boolean;
   text: string;
   state: "held" | "sent" | "yes" | "no";
+  /** how far your own mail got with it. null: it is yours to pass on */
+  mail: "sending" | "sent" | "unsure" | "failed" | null;
   /** what they wrote back */
   note: string | null;
   /** the page where they answer */
@@ -38,6 +41,28 @@ export type Owning = {
   /** a link for somebody who may look at it, or nobody any more */
   share(on: boolean): Promise<string | null>;
   forget(): Promise<void>;
+  /** null when this day has nothing to do with a calendar */
+  calendar: OwnCalendar | null;
+  /** null when messages can't go out by mail here */
+  mail: OwnMail | null;
+};
+
+export type OwnCalendar = {
+  due: Due;
+  /** how this day came out of the calendar. Only right after it did */
+  brought: Brought | null;
+  /** Both say what could not be done, in sentences. */
+  write(): Promise<string[]>;
+  putBack(): Promise<string[]>;
+  /** read it again: what is new comes along */
+  again(): Promise<void>;
+};
+
+export type OwnMail = {
+  connected: boolean;
+  /** the messages of the plan you keep leave by themselves */
+  on: boolean;
+  set(on: boolean): void;
 };
 
 export type Plan = {

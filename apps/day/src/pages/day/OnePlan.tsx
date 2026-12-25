@@ -7,6 +7,7 @@ import { usePress } from "../../ui/Paper";
 import { Pins, thingPins } from "../../ui/Pins";
 import { TownPrint } from "../../ui/TownPrint";
 import { Change } from "./Change";
+import { WhoSends } from "./Mail";
 import { Walk } from "./Walk";
 import { MADE_BY, messages } from "./words";
 
@@ -17,6 +18,7 @@ type Props = { app: DayApp; real: Day; plan: Plan; back(): void };
 
 /** Inside one copy: walk through it, change it, read what it would send, and make it real. */
 export function OnePlan({ app, real, plan, back }: Props) {
+  const { sample, mine } = app.state!;
   const day = app.usePlanDay(plan.key) ?? real;
   const clashes = app.useClashes(plan.key);
   const ink = COPY_INKS[app.plans!.indexOf(plan) % COPY_INKS.length]!;
@@ -84,6 +86,7 @@ export function OnePlan({ app, real, plan, back }: Props) {
         {plan.letters.length > 0 && (
           <>
             <h2>Who hears about it</h2>
+            {app.owning?.mail && <WhoSends mail={app.owning.mail} />}
             <ul className="letters">
               {plan.letters.map((letter) => (
                 <Words
@@ -115,11 +118,14 @@ export function OnePlan({ app, real, plan, back }: Props) {
             type="button"
             className="go"
             onClick={keep}
-            disabled={keeping || open || found.length > 0 || !app.state!.mine}
+            disabled={keeping || open || found.length > 0 || !mine}
           >
             {keeping ? "Making it real" : "Make this my day"}
           </button>
-          <p>{messages(plan.letters.length, app.state!.sample !== null)} Until then this is only a copy.</p>
+          <p>
+            {messages(plan.letters.length, sample !== null || (app.owning?.mail?.on ?? false))} Until then
+            this is only a copy.
+          </p>
         </div>
       </div>
     </div>

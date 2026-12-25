@@ -4,7 +4,10 @@ import react from "@vitejs/plugin-react";
 import rehypeSlug from "rehype-slug";
 import remarkGfm from "remark-gfm";
 import { defineConfig } from "vite";
-import { twoInks } from "./src/docs/inks";
+import { plainText } from "./src/docs/build/plain.ts";
+import { nameOfSample, samples } from "./src/docs/build/samples.ts";
+import { sections } from "./src/docs/build/sections.ts";
+import { twoInks } from "./src/docs/inks.ts";
 
 export default defineConfig({
   plugins: [
@@ -12,15 +15,23 @@ export default defineConfig({
     {
       enforce: "pre",
       ...mdx({
-        remarkPlugins: [remarkGfm],
+        include: /\.mdx$/, // a README is read as text
+        remarkPlugins: [remarkGfm, samples],
         rehypePlugins: [
           rehypeSlug,
-          [rehypeShiki, { theme: twoInks, langs: ["ts", "tsx", "sh", "json", "diff"] }],
+          sections,
+          [
+            rehypeShiki,
+            { theme: twoInks, langs: ["ts", "tsx", "sh", "diff"], parseMetaString: nameOfSample },
+          ],
         ],
       }),
     },
     react({ include: /\.(mdx|tsx?)$/ }),
+    plainText(),
   ],
+  // Hex names always hold a digit, and only then does the host keep a file in the browser for good.
+  build: { rolldownOptions: { output: { hashCharacters: "hex" } } },
   server: {
     host: "127.0.0.1",
     fs: { deny: [".env", ".env.*", "*.{crt,pem}", "**/.git/**", "**/.convex/**"] },

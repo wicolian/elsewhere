@@ -1,0 +1,40 @@
+import { EngineNumbers } from "../figures/EngineNumbers";
+import { PlannerNumbers } from "../figures/PlannerNumbers";
+
+# What we measured
+
+Every number on this page was printed by a script in this repository. You can run it and get your own.
+
+## What a world costs
+
+A pink bar has a world in it. A blue one is your app without any.
+
+<EngineNumbers />
+
+Three things to take from this:
+
+- **Opening does not depend on how much you have.** With 10 rows in the table it reads and writes the same two documents as with 10,010.
+- **Reading in a world is close to reading in reality.** It pays for the rows that differ, and not for the rows that are there.
+- **You pay a little on every real write**, and a little more while a world is open. That is the price of nobody having to copy anything.
+
+## What these numbers do not say
+
+They come from a local Convex, on a shared server with 8 cores and more work than cores at the time. Each time is the middle of 30 runs, or of 5 for the refresh and the merge, and it includes the trip over HTTP. So compare them with each other, and not with your deployment.
+
+They say nothing about many people at once, and nothing about the slowest run. We have not measured a cloud deployment.
+
+## Is it also right?
+
+Speed is worth nothing if a world shows the wrong row. The same script makes random writes and reads, in reality and in worlds inside worlds. It compares every answer with a plain copy of the data, and prints the seed, so a failure can be repeated.
+
+## Run it yourself
+
+```sh
+pnpm install
+cd packages/elsewhere
+pnpm test          # in memory, with fixed seeds
+npx convex dev     # a real Convex on your machine
+pnpm prove         # in another terminal: prints the table above
+```
+
+<PlannerNumbers />

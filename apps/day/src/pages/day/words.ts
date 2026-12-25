@@ -13,11 +13,11 @@ export function people(day: Day, { letters }: Plan): string {
   return asks ? `Asks ${asks}.` : `Asks nobody. Tells ${tells}.`;
 }
 
-/** On a sample day the app sends and answers. On your own day you pass each message on yourself. */
-export const messages = (n: number, sample: boolean) =>
+/** On a sample day the app sends and answers. On your own day your mail does, or you pass each message on yourself. */
+export const messages = (n: number, sends: boolean) =>
   n === 0
     ? "Nobody has to be told."
-    : `${sample ? "Sends" : "Gets you"} ${n} ${n === 1 ? "message" : "messages"}${sample ? "" : " ready to send"}.`;
+    : `${sends ? "Sends" : "Gets you"} ${n} ${n === 1 ? "message" : "messages"}${sends ? "" : " ready to send"}.`;
 
 const LOUD: Change["kind"][] = ["handed", "split", "online", "home", "moved", "later", "dropped"];
 

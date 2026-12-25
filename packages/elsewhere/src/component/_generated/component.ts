@@ -103,7 +103,11 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
       changes: FunctionReference<
         "query",
         "internal",
-        { table: string; world: string },
+        {
+          only?: { id: string } | { field: string; value?: any };
+          table: string;
+          world: string;
+        },
         Array<{ doc: any; id: string }>,
         Name
       >;
@@ -133,7 +137,14 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
       rememberReal: FunctionReference<
         "mutation",
         "internal",
-        { rows: Array<{ before: any; id: string; table: string }> },
+        {
+          rows: Array<{
+            before: any;
+            id: string;
+            places: Array<{ field: string; value?: any }>;
+            table: string;
+          }>;
+        },
         null,
         Name
       >;
@@ -202,6 +213,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "internal",
         {
           clock?: number;
+          filedBy: Array<string>;
           from: string | null;
           kind: "decision" | "dream";
           meta: any;
@@ -214,7 +226,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
       refresh: FunctionReference<
         "mutation",
         "internal",
-        { id: string },
+        { filedBy: Array<string>; id: string },
         null,
         Name
       >;

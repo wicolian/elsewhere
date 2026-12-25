@@ -1,0 +1,499 @@
+/* the docs: a road of pages on the left, the words in the middle, the parts of the page on the right */
+.docs {
+  --measure: 700px;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+.docs .top {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: var(--paper);
+  box-shadow: 0 1px 0 var(--rule);
+}
+.skip {
+  position: absolute;
+  left: var(--edge);
+  top: -60px;
+  z-index: 6;
+  padding: 10px 14px;
+  background: var(--ink);
+  color: var(--paper-lit);
+}
+.skip:focus {
+  top: 8px;
+}
+.desk {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 232px minmax(0, var(--measure)) 200px;
+  justify-content: space-between;
+  align-items: start;
+  gap: 0 clamp(28px, 4vw, 72px);
+  width: min(1320px, 100%);
+  margin-inline: auto;
+  padding: 0 var(--edge);
+}
+.desk main {
+  padding: 46px 0 80px;
+  outline: none;
+}
+
+/* the road of pages. Where you are, a road of its own leaves it, as in the mark */
+.pages,
+.on-this-page {
+  position: sticky;
+  top: 60px;
+  max-height: calc(100vh - 60px);
+  overflow-y: auto;
+  padding: 52px 0 40px;
+  scrollbar-width: thin;
+}
+.docs nav section {
+  position: relative;
+  padding: 0 0 26px 30px;
+}
+.docs nav section::before {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 0;
+  bottom: 0;
+  width: 5px;
+  background: var(--ink);
+}
+.docs nav section:first-child::before {
+  border-radius: 3px 3px 0 0;
+}
+.docs nav section:last-child::before {
+  border-radius: 0 0 3px 3px;
+}
+.docs nav section:last-child {
+  padding-bottom: 6px;
+}
+.docs nav h2 {
+  font: 400 15px/1.3 var(--sign);
+  letter-spacing: 0;
+  margin-bottom: 5px;
+}
+.docs nav section a {
+  position: relative;
+  display: block;
+  padding: 5px 0 6px;
+  font-size: 16px;
+  line-height: 1.35;
+  color: var(--ink-2);
+  text-decoration: none;
+}
+.docs nav section a:hover {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--pink);
+}
+.docs nav section a[aria-current] {
+  color: var(--ink);
+  font-weight: 700;
+}
+.docs nav section a[aria-current]::before {
+  content: "";
+  position: absolute;
+  left: -27px;
+  bottom: 50%;
+  width: 17px;
+  height: 20px;
+  margin-bottom: -4px;
+  border: solid var(--pink-lit);
+  border-width: 0 0 5px 5px;
+  border-bottom-left-radius: 13px;
+}
+.on-this-page {
+  font-size: 14px;
+}
+.on-this-page a {
+  display: block;
+  padding: 4px 0 4px 12px;
+  line-height: 1.35;
+  color: var(--ink-2);
+  text-decoration: none;
+  box-shadow: inset 2px 0 0 var(--rule);
+}
+.on-this-page a:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+.on-this-page a[aria-current] {
+  color: var(--ink);
+  box-shadow: inset 2px 0 0 var(--pink);
+}
+
+/* the words */
+.desk main h1 {
+  font-size: clamp(33px, 4.4vw, 58px);
+  line-height: 1.06;
+  margin-bottom: 22px;
+}
+.desk main > h1 + p {
+  font-size: clamp(19px, 1.6vw, 22px);
+  line-height: 1.5;
+}
+.desk main h2 {
+  font-size: clamp(24px, 2.2vw, 30px);
+  margin: 56px 0 14px;
+}
+.desk main h3 {
+  font-size: 19px;
+  margin: 34px 0 8px;
+}
+.desk main :is(h2, h3) {
+  scroll-margin-top: 84px;
+}
+.desk main :is(h2, h3) a {
+  text-decoration: none;
+}
+.desk main :is(h2, h3) a:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 3px;
+  text-decoration-color: var(--pink);
+}
+.desk main > p,
+.desk main > :is(ul, ol):not([class]) > li {
+  font-size: 18px;
+  line-height: 1.62;
+  text-wrap: pretty;
+}
+.desk main > p + p,
+.desk main > p + :is(ul, ol),
+.desk main > :is(ul, ol) + p {
+  margin-top: 16px;
+}
+.desk main > :is(ul, ol):not([class]) > li {
+  padding-left: 24px;
+  position: relative;
+}
+.desk main > :is(ul, ol):not([class]) > li + li {
+  margin-top: 8px;
+}
+.desk main > ul:not([class]) > li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.72em;
+  width: 12px;
+  height: 4px;
+  background: var(--pink-lit);
+}
+.desk main > ol:not([class]) {
+  counter-reset: step;
+}
+.desk main > ol:not([class]) > li {
+  counter-increment: step;
+  padding-left: 40px;
+}
+.desk main > ol:not([class]) > li::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  top: 0;
+  font: 400 19px/1.5 var(--sign);
+  color: var(--pink);
+}
+.docs a.go {
+  display: inline-block;
+  margin-top: 20px;
+}
+
+/* code */
+.docs :not(pre) > code {
+  font: 400 0.86em/1 var(--mono);
+  padding: 0.14em 0.34em 0.16em;
+  background: var(--paper-lit);
+  border-radius: 3px;
+  overflow-wrap: anywhere;
+}
+.code {
+  position: relative;
+  margin: 20px 0 24px;
+  background: var(--paper-lit);
+  border-radius: 4px;
+}
+.code figcaption {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+  padding: 10px 18px 0;
+  font-size: 14px;
+  color: var(--ink-3);
+}
+.code figcaption span {
+  overflow-wrap: anywhere;
+}
+.code figcaption button {
+  padding: 4px 6px;
+  margin: -4px -6px;
+  color: var(--ink-2);
+  text-decoration: underline;
+  text-decoration-color: var(--rule);
+  text-underline-offset: 4px;
+}
+.code figcaption button:hover {
+  color: var(--ink);
+  text-decoration-color: var(--pink);
+}
+.code pre {
+  overflow-x: auto;
+  padding: 8px 18px 18px;
+  font: 400 14px/1.62 var(--mono);
+  tab-size: 2;
+}
+/* without a file name there is only the button, next to the first line where there is room */
+.code .bare {
+  justify-content: flex-end;
+}
+@media (min-width: 861px) {
+  .code .bare {
+    position: absolute;
+    right: 0;
+  }
+  .code .bare + pre {
+    padding-top: 14px;
+  }
+}
+
+/* tables */
+.table {
+  overflow-x: auto;
+  margin: 20px 0 24px;
+}
+.table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 16px;
+  line-height: 1.45;
+}
+.table th {
+  text-align: left;
+  font-weight: 700;
+}
+.table :is(th, td) {
+  padding: 10px 20px 11px 0;
+  vertical-align: top;
+  border-bottom: 1px solid var(--rule);
+}
+.docs .table code {
+  overflow-wrap: normal;
+}
+.table thead:not(:has(:not(:empty, tr))) th {
+  padding: 0;
+}
+.table thead th {
+  border-bottom: 2px solid var(--ink);
+  white-space: nowrap;
+}
+.table :is(th, td):last-child {
+  padding-right: 0;
+}
+.table [align="right"],
+.table [style*="right"] {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* on to the next page */
+.onward {
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+  margin-top: 72px;
+  padding-top: 22px;
+  border-top: 5px solid var(--ink);
+}
+.onward a {
+  font: 400 19px/1.25 var(--sign);
+  text-decoration: none;
+}
+.onward a:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 3px;
+}
+.onward span {
+  display: block;
+  font: 400 15px/1.5 var(--text);
+  color: var(--ink-2);
+}
+.onward [rel="next"] {
+  margin-left: auto;
+  text-align: right;
+}
+
+/* find and menu */
+.docs .top button {
+  color: var(--ink);
+}
+.open-find kbd {
+  display: inline-block;
+  min-width: 21px;
+  margin-left: 4px;
+  padding: 0 6px 1px;
+  font: 400 13px/20px var(--mono);
+  text-align: center;
+  background: var(--paper-lit);
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px var(--rule);
+}
+.docs :is(.open-find, .open-menu) {
+  padding-block: 5px;
+}
+.docs :is(.open-find, .open-menu):hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.open-menu {
+  display: none;
+}
+.docs dialog {
+  border: 0;
+  padding: 0;
+  color: var(--ink);
+  background: var(--paper);
+}
+.docs dialog::backdrop {
+  background: rgba(29, 42, 120, 0.42);
+}
+.find {
+  width: min(660px, calc(100vw - 24px));
+  max-height: min(620px, calc(100dvh - 24px));
+  margin: min(12vh, 110px) auto auto;
+  border-radius: 4px;
+  overflow: hidden;
+}
+.find[open] {
+  display: flex;
+  flex-direction: column;
+}
+.asked {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 8px 20px 8px 0;
+  border-bottom: 3px solid var(--ink);
+}
+.asked input {
+  flex: 1;
+  min-width: 0;
+  padding: 12px 0 13px 20px;
+  font-size: 20px;
+  background: none;
+  border: 0;
+  outline: none;
+}
+.asked input::placeholder {
+  color: var(--ink-3);
+  opacity: 1;
+}
+.find ul {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.find li {
+  padding: 11px 20px 13px;
+  cursor: pointer;
+}
+.find li + li {
+  box-shadow: 0 -1px 0 var(--rule);
+}
+.find li[aria-selected="true"] {
+  background: var(--paper-lit);
+  box-shadow: inset 5px 0 0 var(--pink-lit);
+}
+.find li b {
+  font: 400 17px/1.3 var(--sign);
+}
+.find li span {
+  margin-left: 10px;
+  font-size: 14px;
+  color: var(--ink-3);
+}
+.find li p {
+  font-size: 15px;
+  color: var(--ink-2);
+}
+.find mark {
+  color: inherit;
+  background: var(--yellow);
+}
+.find .none {
+  padding: 14px 20px 16px;
+  font-size: 15px;
+  color: var(--ink-2);
+}
+.find .none:empty {
+  display: none;
+}
+
+@media (max-width: 1180px) {
+  .desk {
+    grid-template-columns: 220px minmax(0, var(--measure));
+    justify-content: start;
+  }
+  .on-this-page {
+    display: none;
+  }
+}
+@media (max-width: 860px) {
+  .desk {
+    display: block;
+  }
+  .desk main {
+    max-width: var(--measure);
+    margin-inline: auto;
+    padding: 28px 0 56px;
+  }
+  .desk > .pages,
+  .docs .top nav > a,
+  .open-find kbd {
+    display: none;
+  }
+  .open-menu {
+    display: block;
+  }
+  .docs .top button {
+    padding: 10px 6px;
+    margin: 0 -6px;
+    font-size: 16px;
+  }
+  .desk main :is(h2, h3) {
+    scroll-margin-top: 70px;
+  }
+  .menu {
+    width: min(340px, 86vw);
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    margin: 0 0 0 auto;
+  }
+  .docs .top .menu nav {
+    display: block;
+    padding: 4px 24px 40px;
+  }
+  .menu nav section a {
+    padding: 9px 0 10px;
+    font-size: 18px;
+  }
+  .menu nav section a[aria-current]::before {
+    margin-bottom: -3px;
+  }
+  .docs .top .shut {
+    display: block;
+    margin: 0 0 0 auto;
+    padding: 14px var(--edge);
+    text-decoration: underline;
+    text-decoration-color: var(--rule);
+    text-underline-offset: 4px;
+  }
+  .find {
+    margin-top: 12px;
+  }
+  .onward {
+    margin-top: 56px;
+  }
+}

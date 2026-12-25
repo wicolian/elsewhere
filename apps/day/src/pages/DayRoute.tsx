@@ -6,6 +6,7 @@ import { useHistoryState } from "wouter/use-browser-location";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import { server } from "../live/account";
+import type { Brought } from "../live/calendar";
 import { sentence, useLiveDay } from "../live/day";
 import { useLocalDay } from "../live/local";
 import type { DayState } from "../live/types";
@@ -35,6 +36,8 @@ export function DayRoute() {
 
 /** What the page where you type hands over: your words, and the day your browser already made of them. */
 export type Built = { said: string; meanwhile: Day };
+/** Everything a page before this one can hand over. A calendar says what stayed behind, and who was in it. */
+export type Arrival = Partial<Built> & { brought?: Brought };
 
 type Wanted = { broke: string | null; open: string | null; sample: Sample };
 
@@ -69,7 +72,7 @@ function OnServer({ id, share, ...first }: Wanted & { id: string | undefined; sh
   }, [id, sample, start, shock, solve, go]);
 
   // The words and the town are there at once. The day behind them follows a moment later.
-  const built = useHistoryState<Built | null>();
+  const built = useHistoryState<Arrival | null>();
   const meanwhile = useMemo((): DayState | undefined => {
     const blank = { id: "", mine: true, letters: [], unsure: [], shared: false };
     if (id) return built?.meanwhile && { ...blank, day: built.meanwhile, sample: null, reading: true };
@@ -82,9 +85,10 @@ function OnServer({ id, share, ...first }: Wanted & { id: string | undefined; sh
     tell: setProblem,
     restart: () => go(app.state?.sample ? "/demo" : "/new"),
     rephrase: built?.said
-      ? () => go("/new", { state: { said: built.said, instead: id! } satisfies Given })
+      ? () => go("/new", { state: { said: built.said!, instead: id! } satisfies Given })
       : null,
     ...(meanwhile ? { meanwhile } : {}),
+    brought: built?.brought ?? null,
   });
   const other = (key: string) => {
     setSample(SAMPLES.find((one) => one.key === key)!);

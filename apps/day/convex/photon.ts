@@ -8,6 +8,7 @@ import { env } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import { BURST_MS } from "./limits";
 import type { channel } from "./schema";
+import { origins } from "./services";
 
 export type Channel = Infer<typeof channel>;
 const CHANNELS = ["whatsapp", "imessage"] as const;
@@ -15,13 +16,14 @@ export const APP: Record<Channel, string> = { whatsapp: "WhatsApp", imessage: "i
 
 /** The apps a day can be texted from here. None until everything is set. */
 export function channels(): Channel[] {
-  if (!env.PHOTON_PROJECT_ID || !env.PHOTON_API_KEY || !env.PHOTON_WEBHOOK_SECRET || !env.SITE_URL) return [];
+  if (!env.PHOTON_PROJECT_ID || !env.PHOTON_API_KEY || !env.PHOTON_WEBHOOK_SECRET || !env.APP_ORIGIN)
+    return [];
   const wanted = env.PHOTON_CHANNELS?.split(",").map((one) => one.trim());
   return CHANNELS.filter((one) => !wanted || wanted.includes(one));
 }
 
 /** A page of the site, for a link in a text. */
-export const page = (path: string) => `${env.SITE_URL?.replace(/\/+$/, "")}${path}`;
+export const page = (path: string) => `${origins()[0]}${path}`;
 
 const { inbound, outbox, pipeline } = components.photon;
 /** The component keeps every message as it came, number and all. So ours comes first, and hands on nothing but the id. */

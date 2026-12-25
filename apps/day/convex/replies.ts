@@ -67,14 +67,14 @@ async function take(ctx: Ctx, letter: Doc<"letters">, answer: "yes" | "no", note
   for (const thing of things) {
     // Only if it is still theirs: you may have changed your mind while they were thinking.
     if (!letter.about.includes(thing.key) || thing.state !== "on" || (thing.doer !== letter.to && !thing.with.includes(letter.to))) continue;
-    const why = `${name} said no to ${thing.title}.`;
+    const why = `${name} said no.`;
     // A business has no day of its own to block. It just does not work out.
     if (role === "desk") await ctx.db.patch("things", thing._id, { stuck: why });
     else {
       const key = `no-${letter.to}-${thing.key}-${blocks.length}`;
       await ctx.db.insert("blocks", { day: letter.day, key, who: letter.to, from: thing.start, until: thing.end, where: null, why });
     }
-    await ctx.db.patch("days", letter.day, { wrong: why });
+    await ctx.db.patch("days", letter.day, { wrong: letter.ifNo?.find((one) => one.thing === thing.key)?.says ?? why });
     await remember(ctx, letter.day, name, thing.title);
   }
   await tellPlans(ctx, letter.day);

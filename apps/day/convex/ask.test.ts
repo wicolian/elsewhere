@@ -157,4 +157,36 @@ describe("letters and answers", () => {
     const { agents } = await a.plans(day);
     expect(agents.some(({ problems, state }) => state === "done" && !problems.length)).toBe(true);
   });
+
+  test("a no says what they can't do, once, and the letters after it do not tell on them", async () => {
+    const day = await a.t.mutation(api.days.start, { visitor: ME, sample: "parent" }), mine = { day, visitor: ME };
+    await a.t.mutation(api.levers.atHome, { ...mine, thing: "dinner" });
+    await a.pass(500);
+    const token = (await lettersOf(day)).find(({ to }) => to === "jo")!.token!;
+    await a.t.mutation(api.replies.answer, { token, answer: "no" });
+    const { day: now } = await a.view(day);
+    expect(now.wrong).toBe("Jo can't do the birthday dinner at home.");
+    expect(problems(now).map(({ says }) => says)).toEqual([expect.stringMatching(/^Jo said no, so /)]);
+
+    await a.t.mutation(api.levers.later, { ...mine, thing: "lunch" });
+    await a.t.mutation(api.levers.later, { ...mine, thing: "dinner" });
+    const last = (who: string) => lettersOf(day).then((all) => all.filter(({ to }) => to === who).at(-1)!.text);
+    expect(await last("dad")).toMatch(/^Hi Dad\. One of my plans fell through\. /);
+    expect(await last("dad")).not.toMatch(/Jo/);
+    expect(await last("jo")).toMatch(/^Hi Jo\. Thank you for telling me\. /);
+  });
+
+  // Saying "Dad can't look after Leo" would make the next plan look foolish when it asks Dad to do it in the evening.
+  test("a no to something long says from when until when, and a no to something short does not", async () => {
+    const day = await a.brokenDay(), mine = { day, visitor: ME };
+    const wrongAfterNo = async (thing: string) => {
+      await a.t.mutation(api.levers.hand, { ...mine, thing, to: "dad" });
+      await a.pass(500);
+      const { token } = (await lettersOf(day)).findLast(({ to, state }) => to === "dad" && state === "sent")!;
+      await a.t.mutation(api.replies.answer, { token: token!, answer: "no" });
+      return (await a.view(day)).day.wrong;
+    };
+    expect(await wrongAfterNo("care")).toMatch(/^Dad can't look after Leo from .+ to 6 pm\.$/);
+    expect(await wrongAfterNo("pickup")).toBe("Dad can't pick up Leo.");
+  });
 });

@@ -1,9 +1,16 @@
-import { atThing, clock, doThing, nameOf, nameThing, noStop, upper } from "./words.ts";
+import { canTake } from "./fixed.ts";
+import { cameFrom } from "./parts.ts";
+import { atThing, clock, doThing, nameOf, nameThing, noStop, personOf, upper } from "./words.ts";
 import { HOME } from "./types.ts";
 import type { Block, Day, Minute, Person, Problem, Thing } from "./types.ts";
 
 /** A problem before anybody has put it in words. The planner looks at thousands of these. */
-export type Trouble = { kind: Problem["kind"]; things: Thing[]; block?: Block; who: string | null; at: Minute };
+export type Trouble = {
+  kind: Problem["kind"]; things: Thing[]; who: string | null; at: Minute;
+  block?: Block;
+  /** Who should do it, when somebody else does and can't. */
+  whose?: string;
+};
 
 const same = (a: string, b: string) => a === b || a.trim().toLowerCase() === b.trim().toLowerCase();
 export const online = (thing: Thing) => thing.place === "online";
@@ -23,10 +30,18 @@ export const isAhead = (day: Day, thing: Thing) => thing.end > day.minute;
 export function troubles(day: Day, before?: Day): Trouble[] {
   const found: Trouble[] = [];
   const people = new Map(day.people.map((p) => [p.key, p]));
-  const add = (kind: Problem["kind"], things: Thing[], who: string | null, at: Minute, block?: Block) =>
-    found.push({ kind, things, who, at: Math.max(at, day.minute), ...(block ? { block } : {}) });
+  const add = (kind: Problem["kind"], things: Thing[], who: string | null, at: Minute, more: Pick<Trouble, "block" | "whose"> = {}) =>
+    found.push({ kind, things, who, at: Math.max(at, day.minute), ...more });
 
-  if (before) for (const thing of movedIntoThePast(day, before)) add("past", [thing], thing.doer, thing.start);
+  if (before) {
+    const old = rowsOf(before);
+    for (const thing of day.things) {
+      if (thing.state !== "on" || old.get(thing.key) === thing) continue;
+      if (thing.start < day.minute && old.get(thing.key)?.start !== thing.start) add("past", [thing], thing.doer, thing.start);
+      const whose = givenAway(before, thing, old.get(thing.key) ?? cameFrom(before, thing));
+      if (whose !== null && isAhead(day, thing)) add("nobody", [thing], thing.doer, thing.start, { whose });
+    }
+  }
 
   const ahead: Thing[] = [];
   for (const thing of day.things) {
@@ -46,9 +61,9 @@ export function troubles(day: Day, before?: Day): Trouble[] {
     for (const thing of ahead) {
       if (!inThing(thing, block.who) || fitsBlock(thing, block)) continue;
       const time = { start: block.from, end: block.until };
-      if (overlap(thing, time)) add("blocked", [thing], block.who, Math.max(thing.start, block.from), block);
+      if (overlap(thing, time)) add("blocked", [thing], block.who, Math.max(thing.start, block.from), { block });
       else if (block.where !== null && !online(thing) && room(thing, time) < day.travel)
-        add("travel", [thing], block.who, Math.max(thing.start, block.from), block);
+        add("travel", [thing], block.who, Math.max(thing.start, block.from), { block });
     }
   }
 
@@ -79,19 +94,26 @@ function inBoth(a: Thing, b: Thing, people: Map<string, Person>): string | null 
   return first;
 }
 
-function movedIntoThePast(day: Day, before: Day): Thing[] {
-  const old = new Map(before.things.map((t) => [t.key, t]));
-  return day.things.filter((t) => {
-    const was = old.get(t.key);
-    return t.state === "on" && t.start < day.minute && was?.start !== t.start;
-  });
+/** The planner compares thousands of days with the same one. */
+const rows = new WeakMap<Day, Map<string, Thing>>();
+function rowsOf(day: Day): Map<string, Thing> {
+  let found = rows.get(day);
+  if (!found) rows.set(day, (found = new Map(day.things.map((t) => [t.key, t]))));
+  return found;
+}
+
+/** Whose thing it was, when it went to somebody who can't do it: your teeth, or Priya's side of a call with Priya. */
+function givenAway(before: Day, thing: Thing, was: Thing | undefined): string | null {
+  if (!was || was.doer === null || thing.doer === null || was.doer === thing.doer) return null;
+  const role = personOf(before, thing.doer)?.role;
+  return role === undefined || role === "child" || canTake(before, was, thing.doer) ? null : was.doer;
 }
 
 /** What still does not work in this day, one plain sentence each. An empty list means the day works. */
 export const problems = (day: Day, before?: Day): Problem[] =>
   troubles(day, before).map((t) => ({ kind: t.kind, things: t.things.map((x) => x.key), who: t.who, at: t.at, says: upper(say(day, t)) }));
 
-function say(day: Day, { kind, things, who, block }: Trouble): string {
+function say(day: Day, { kind, things, who, block, whose }: Trouble): string {
   const [a, b] = things as [Thing, Thing | undefined];
   const name = nameOf(day, who);
   switch (kind) {
@@ -111,6 +133,7 @@ function say(day: Day, { kind, things, who, block }: Trouble): string {
     case "past": return `${nameThing(a)} can't start at ${clock(a.start)}, because it is already ${clock(day.minute)}.`;
     case "nobody": {
       if (a.state !== "on") return doThing(a) ? `somebody still has to ${doThing(a)} today.` : `${nameThing(a)} still has to happen today.`;
+      if (whose !== undefined) return `${name} can't ${doThing(a) ?? `be ${atThing(day, a, whose)}`} for ${nameOf(day, whose)}.`;
       if (who) return `${name} is a child and can't be in charge of ${nameThing(a)}.`;
       return doThing(a) ? `nobody is there to ${doThing(a)} at ${clock(a.start)}.` : `nobody is down for ${nameThing(a)} at ${clock(a.start)}.`;
     }

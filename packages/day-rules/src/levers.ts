@@ -1,13 +1,14 @@
 // The small zod: this file is in every backend function, and the whole of zod is six times as big as the rest of it.
 import * as z from "zod/mini";
 import { changes } from "./changes.ts";
+import { canTake, isFixed, isOnTheirSide } from "./fixed.ts";
 import { kindOf } from "./kinds.ts";
 import { earliestIn, latestIn } from "./now.ts";
 import { newPartKey, originOf } from "./parts.ts";
 import { fitsBlock, inThing, isAhead } from "./problems.ts";
 import { HOME, PLACE_KINDS } from "./types.ts";
 import type { Day, Person, PlaceKind, Thing } from "./types.ts";
-import { agree, atThing, clock, doThing, list, nameOf, nameThing, personOf, upper } from "./words.ts";
+import { agree, atThing, clock, doThing, isErrand, list, nameOf, nameThing, personOf, upper } from "./words.ts";
 
 /** A sentence for whoever pulled the lever. Nothing changed. */
 export class LeverError extends Error { override name = "LeverError"; }
@@ -17,15 +18,19 @@ const refuse = (sentence: string): never => { throw new LeverError(upper(sentenc
 export const SHORTEST_PART = 15;
 export const SHORTEST = 10;
 const LATEST = 36 * 60;
-const NEVER_ONLINE: ReadonlySet<PlaceKind> = new Set(["home", "airport", "station", "pool", "park", "party", "salon", "garage", "hotel", "shop", "food"]);
+const CAN_GO_ONLINE: ReadonlySet<PlaceKind> = new Set(["online", "work", "school", "clinic", "cafe", "stage", "worship"]);
+/** Somebody else decides how long you are in the chair. */
+const TAKES_WHAT_IT_TAKES: ReadonlySet<PlaceKind> = new Set(["clinic", "salon", "garage"]);
 const CAN_BE_AT_HOME: ReadonlySet<PlaceKind> = new Set(["food", "cafe", "party"]);
 
 export const canHelp = (person: Person | undefined) => person?.role === "you" || person?.role === "adult";
 export const canRebook = (thing: Thing) => thing.stuck !== null && (thing.place === "airport" || thing.place === "station");
 /** The place and the name both count: a "dentist" at a place we know nothing about still needs your teeth there. */
 export const canGoOnline = (thing: Thing) =>
-  !thing.firm.includes("place") && !thing.light && !NEVER_ONLINE.has(thing.place) && !NEVER_ONLINE.has(kindOf(thing.title)?.place ?? thing.place);
-export const canBeAtHome = (day: Day, thing: Thing) => !thing.firm.includes("place") && CAN_BE_AT_HOME.has(thing.place) && !awayAt(day, thing);
+  !thing.firm.includes("place") && !thing.light && !isErrand(thing.title) && CAN_GO_ONLINE.has(thing.place) && CAN_GO_ONLINE.has(kindOf(thing.title)?.place ?? thing.place);
+export const canBeAtHome = (day: Day, thing: Thing) =>
+  !thing.firm.includes("place") && CAN_BE_AT_HOME.has(thing.place) && !(kindOf(thing.title)?.job ?? false) && !awayAt(day, thing);
+export const canShorten = (day: Day, thing: Thing) => !isFixed(day, thing, "time") && !TAKES_WHAT_IT_TAKES.has(thing.place);
 
 /** Flights and trains of whoever does this thing. After one they are in another city, after two they are back. */
 const trips = (day: Day, thing: Thing) =>
@@ -40,6 +45,16 @@ export function otherSide(day: Day, thing: Thing, start: number): Thing | undefi
   if (thing.place === "online" || day.blocks.some((b) => b.who === thing.doer && !fitsBlock(thing, b) && b.from < thing.end && b.until > thing.start)) return undefined;
   const crossed = trips(day, thing).filter((t) => t.start > Math.min(thing.start, start) && t.start <= Math.max(thing.start, start));
   return crossed.length % 2 ? crossed[0] : undefined;
+}
+
+const LEADS_TO: readonly [RegExp, RegExp][] = [
+  [/\b(?:pack(?:ing)?|check.?in)\b/i, /\b(?:flight|fly|plane|train|ferry|coach)\b/i],
+  [/\b(?:revis\w+|study\w*|practi[sc]e for)\b/i, /\b(?:exam|finals|test)\b/i],
+];
+/** What this has to come before, when a new time puts it after: nobody packs when the plane is gone. */
+export function comesFirst(day: Day, thing: Thing, start = Infinity): Thing | undefined {
+  const next = LEADS_TO.find(([first]) => first.test(thing.title))?.[1];
+  return next && day.things.find((t) => t !== thing && t.state === "on" && next.test(t.title) && thing.start < t.start && start >= t.start);
 }
 
 const aThing = z.string().check(z.describe("The key of the thing."));
@@ -74,8 +89,12 @@ function helper(day: Day, thing: Thing, to: string): string {
   const person = personOf(day, to) ?? refuse(`There is nobody called "${to}". Use one of these: ${day.people.map((p) => p.key).join(", ")}.`);
   if (person.role === "child") refuse(`${person.name} is a child and can't be in charge of ${nameThing(thing)}. Ask an adult.`);
   if (person.role === "desk") refuse(`${person.name} is a business and can't take over ${nameThing(thing)}. Ask somebody you know.`);
-  if (thing.firm.includes("who")) refuse(`Nobody can ${doThing(thing) ?? `be ${atThing(day, thing, thing.doer ?? "you")}`} for ${nameOf(day, thing.doer)}. Move it, or leave it for another day.`);
+  if (isFixed(day, thing, "who")) refuse(`Nobody can ${doThing(thing) ?? `be ${atThing(day, thing, thing.doer ?? "you")}`} for ${nameOf(day, thing.doer)}. Move it, or leave it for another day.`);
   if (thing.doer === to) refuse(`${nameOf(day, to)} already ${to === "you" ? "have" : "has"} ${nameThing(thing)}.`);
+  if (person.role === "adult" && !isOnTheirSide(day, thing, person))
+    refuse(person.side === "work" ? `${person.name} is somebody from work and can't ${doThing(thing) ?? `do ${nameThing(thing)}`} for ${nameOf(day, thing.doer)}. Ask family or a friend.`
+      : `${nameThing(thing)} ${agree(thing, "is")} part of a job, so ${person.name} can't do it for ${nameOf(day, thing.doer)}. Ask somebody from work, or move it.`);
+  if (!canTake(day, thing, to)) refuse(`${nameThing(thing)} is about ${person.name}, so ${person.name} can't do it for ${nameOf(day, thing.doer)}. Ask somebody else.`);
   return to;
 }
 /** Somebody is waiting for it, so it cannot simply go away. */
@@ -93,7 +112,7 @@ const move = lever({
     const thing = open(day, key);
     // Nobody can move a flight. But when it is cancelled you can take a later one.
     const rebook = canRebook(thing);
-    if (thing.firm.includes("time") && !rebook) refuse(`The time of ${nameThing(thing)} is fixed. Hand it over, or leave it for another day.`);
+    if (isFixed(day, thing, "time") && !rebook) refuse(`The time of ${nameThing(thing)} is fixed. Hand it over, or leave it for another day.`);
     if (rebook && start <= thing.start) refuse(`${nameThing(thing)} can only be swapped for a later one.`);
     if (start === thing.start) refuse(`${nameThing(thing)} ${agree(thing, "is")} already at ${clock(start)}.`);
     if (start < day.minute) refuse(`${nameThing(thing)} can't move to ${clock(start)}, because it is already ${clock(day.minute)}. Pick a later time.`);
@@ -101,6 +120,8 @@ const move = lever({
     if (start > latestIn(day)) refuse(`${clock(start)} is too late to start. Pick ${clock(latestIn(day))} or earlier.`);
     const trip = otherSide(day, thing, start);
     if (trip) refuse(`${clock(start)} is on the other side of ${nameThing(trip)}, and ${nameThing(thing)} ${agree(thing, "is")} not there. Pick a time ${start < thing.start ? "after" : "before"} it.`);
+    const next = comesFirst(day, thing, start);
+    if (next) refuse(`${nameThing(thing)} ${agree(thing, "comes")} before ${nameThing(next)}. Pick a time before ${clock(next.start)}.`);
     return replace(day, thing, { ...thing, start, end: start + thing.end - thing.start, stuck: null });
   },
 });
@@ -111,7 +132,8 @@ const shorten = lever({
   args: z.strictObject({ thing: aThing, minutes: aNumber(SHORTEST, LATEST, "How long it takes now, in minutes.") }),
   act(day, { thing: key, minutes }) {
     const thing = open(day, key);
-    if (thing.firm.includes("time")) refuse(`The time of ${nameThing(thing)} is fixed. You can't leave early.`);
+    if (isFixed(day, thing, "time")) refuse(`The time of ${nameThing(thing)} is fixed. You can't leave early.`);
+    if (!canShorten(day, thing)) refuse(`${nameThing(thing)} ${agree(thing, "takes")} the time that is planned. Move it, or leave it for another day.`);
     if (minutes >= thing.end - thing.start) refuse(`${nameThing(thing)} takes ${thing.end - thing.start} minutes. Pick something shorter.`);
     if (thing.start + minutes <= day.minute) refuse(`It is already ${clock(day.minute)}. ${upper(nameThing(thing))} can't have ended before now.`);
     return replace(day, thing, { ...thing, end: thing.start + minutes });
@@ -158,7 +180,8 @@ const later = lever({
   says: "Leave a thing for another day. The people in it get asked for a new day. You don't pick one, because you can't know if they are free.",
   args: z.strictObject({ thing: aThing }),
   act: (day, { thing: key }) => {
-    const thing = letGo(day, key);
+    const thing = letGo(day, key), next = comesFirst(day, thing);
+    if (next) refuse(`${nameThing(next)} ${agree(next, "is")} today, so there is no point in ${nameThing(thing)} another day. Drop it, or pick a time before ${clock(next.start)}.`);
     return replace(day, thing, { ...thing, state: "later" });
   },
 });

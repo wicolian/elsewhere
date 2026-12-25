@@ -1,5 +1,8 @@
+import { isNamedIn } from "./fixed.ts";
 import { nightEnds, nowIn } from "./now.ts";
-import type { Day, Shock } from "./types.ts";
+import { HOME } from "./types.ts";
+import type { Day, Shock, Thing } from "./types.ts";
+import { childIn, isLift } from "./words.ts";
 
 /**
  * Fold a shock into the day. A shock told late starts late: nothing it brings begins in the past, or in the night before the day.
@@ -26,6 +29,23 @@ export function applyShock(day: Day, shock: Shock): Day {
         return { ...t, ...(to ? { start: to.start, end: to.end, firm: [...new Set([...t.firm, "time" as const])] } : {}), ...(why === undefined ? {} : { stuck: why }) };
       }),
       ...shock.add.map(shift),
-    ],
+    ].map((t) => (moves.has(t.key) ? t : withoutThem(day, shock, atHomeInstead(day, shock, t)))),
   };
+}
+
+/** A child who is ill at home is not at school, so nobody brings or fetches them. */
+function atHomeInstead(day: Day, { blocks }: Shock, thing: Thing): Thing {
+  if (thing.place !== "school" || thing.state !== "on" || !(isLift(thing.title) || /\b(?:run|drop.?off|pick.?up)\b/i.test(thing.title))) return thing;
+  const child = childIn(day, thing);
+  if (!child || !blocks.some((b) => b.who === child.key && b.where === HOME && b.from <= thing.start && b.until >= thing.end)) return thing;
+  const what = /\b(?:drop|take|bring|run)\b/i.test(thing.title) ? "school run" : "pick-up";
+  return { ...thing, state: "off", firm: thing.firm.filter((f) => f !== "today"), stuck: `${child.name} stays home, so there is no ${what}.` };
+}
+
+/** When Sam can't come, nobody waits for Sam at the station. */
+function withoutThem(day: Day, { blocks }: Shock, thing: Thing): Thing {
+  if (thing.state !== "on" || !isLift(thing.title)) return thing;
+  const missing = day.people.find((p) =>
+    p.role !== "you" && thing.with.includes(p.key) && isNamedIn(thing, p) && blocks.some((b) => b.who === p.key && b.where === null && b.from <= thing.start && b.until >= thing.end));
+  return missing ? { ...thing, state: "off", firm: thing.firm.filter((f) => f !== "today"), stuck: `${missing.name} is not coming, so there is nobody to ${/^(?:drop|take|bring|drive)/i.test(thing.title) ? "bring" : "pick up"}.` } : thing;
 }

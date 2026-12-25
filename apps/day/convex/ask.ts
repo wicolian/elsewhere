@@ -68,7 +68,7 @@ function recordingOf(row: Doc<"days">, now: Day) {
 
 /** The plans of a day that are open right now, for a screen that has just been opened. */
 export const current = query({
-  args: { day: v.id("days"), ...key },
+  args: { day: v.string(), ...key },
   returns: v.union(v.id("asks"), v.null()),
   handler: async (ctx, { day: id, ...who }) => (await openAsk(ctx, (await enter(ctx, id, who, "see")).day._id))?._id ?? null,
 });

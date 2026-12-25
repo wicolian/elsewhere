@@ -7,7 +7,7 @@ import { enter, key, refuse } from "./access";
 import type { Who } from "./access";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
-import { env, internalMutation, internalQuery, mutation } from "./_generated/server";
+import { env, internalMutation, internalQuery, mutation, query } from "./_generated/server";
 import { tellDay } from "./brief";
 import { openAsk, stopAsk } from "./desk";
 import { atMost, limiter, READ_MS, SPEND_PER_READING } from "./limits";
@@ -19,6 +19,9 @@ import { found } from "./schema";
 import { TEXT_CHARS } from "./sizes";
 
 type What = Doc<"readings">["what"];
+
+/** Whether a model helps out where the rules understand nothing. Without one there is no point in sending such words. */
+export const helped = query({ args: {}, returns: v.boolean(), handler: async () => !!env.AGENT_MODEL });
 
 // elsewhere-ignore: the plans of this day are closed first, and people's words must not live on in one
 export const day = mutation({

@@ -8,10 +8,11 @@ import type { MutationCtx } from "./_generated/server";
 import { openAsk, stopAsk } from "./desk";
 import { DAY_LIFE_MS } from "./limits";
 import { endPhones } from "./phones";
+import { cutOff } from "./services";
 
 const BATCH = 200;
 /** Everything that hangs on a day. A new table goes in here, and the test that counts rows fails until it does. A phone has a line to hand back first. */
-const TABLES = ["people", "things", "blocks", "letters", "visits", "agents", "asks", "replies", "readings"] as const;
+const TABLES = ["people", "things", "blocks", "letters", "visits", "agents", "asks", "replies", "readings", "events"] as const;
 
 /** Clears away what belonged to a day that is gone, a batch at a time. */
 // elsewhere-ignore: what is deleted here must not live on in the memory of somebody's plan
@@ -46,6 +47,11 @@ export const close = internalMutation({
     for (const { _id } of days) await drop(ctx, _id);
     const people = await ctx.db.query("contacts").withIndex("by_account", (q) => q.eq("account", args.account).lte("_creationTime", args.before)).take(BATCH);
     for (const { _id } of people) await ctx.db.delete("contacts", _id);
+    const service = await ctx.db.query("services").withIndex("by_account", (q) => q.eq("account", args.account).lte("_creationTime", args.before)).unique();
+    if (service) {
+      await cutOff(ctx, service.calendar, service.mail);
+      await ctx.db.delete("services", service._id);
+    }
     if (days.length || people.length) await ctx.scheduler.runAfter(0, internal.sweep.close, args);
   },
 });

@@ -36,7 +36,9 @@ export const accountOf = async (ctx: Pick<QueryCtx, "auth">): Promise<string | n
 export type Entered = { day: Doc<"days">; owner: boolean };
 
 /** The day, if this caller may see or change it. In a copy, the row is the copy's and the rights are those of now. */
-export async function enter(ctx: Ctx, id: Id<"days">, who: Who, to: "see" | "change"): Promise<Entered> {
+export async function enter(ctx: Ctx, given: string, who: Who, to: "see" | "change"): Promise<Entered> {
+  // It may come out of an address somebody typed.
+  const id = ctx.db.normalizeId("days", given) ?? refuse(GONE);
   const day = await ctx.db.get("days", id);
   if (who === CREW) return { day: day ?? refuse(GONE), owner: true };
   if (PHONE in who) return { day: day && who[PHONE] === id ? day : refuse(GONE), owner: true };
@@ -49,6 +51,13 @@ export async function enter(ctx: Ctx, id: Id<"days">, who: Who, to: "see" | "cha
   if (!owner && !guest) refuse(GONE);
   if (!owner && to === "change") refuse("Only the person whose day this is can change it.");
   return { day, owner };
+}
+
+/** The day, if the account that is signed in keeps it, and null for everybody else. For screens that may be there before the day is. */
+export async function kept(ctx: Pick<QueryCtx, "db" | "auth">, given: string): Promise<Doc<"days"> | null> {
+  const id = ctx.db.normalizeId("days", given), account = await accountOf(ctx);
+  const day = id && account !== null ? await ctx.db.get("days", id) : null;
+  return day?.account === account ? day : null;
 }
 
 /** The real row, asked for from inside a copy. A copy only ever answers for the day it is a copy of. */

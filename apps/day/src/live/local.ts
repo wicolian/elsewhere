@@ -157,7 +157,7 @@ function arrive(room: Room, sample: Sample, broke: string | null, solved: boolea
 const lettersOf = (real: Day, copy: Copy): Letter[] =>
   letters(real, copy.day).map(({ to, asks, text }) => ({
     ...{ to, asks, text: copy.words[to] ?? text },
-    ...{ state: "held", note: null, link: null, reach: null },
+    ...{ state: "held", note: null, link: null, reach: null, mail: null },
   }));
 
 function rank(real: Day, copies: Record<string, Copy>): Plan[] {

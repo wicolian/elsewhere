@@ -41,6 +41,18 @@ export const setLoad = mutation({
   },
 });
 
+/** The busiest courier of a zone hands one order to the quietest. */
+export const balance = mutation({
+  args: { zone: v.number() },
+  handler: async (ctx, { zone }) => {
+    const couriers = await ctx.db.query("couriers").withIndex("by_zone", (q) => q.eq("zone", zone)).collect();
+    const [quietest, busiest] = [couriers.at(0), couriers.at(-1)];
+    if (!quietest || !busiest || quietest === busiest) return;
+    await ctx.db.patch(quietest._id, { load: quietest.load + 1 });
+    await ctx.db.patch(busiest._id, { load: busiest.load - 1 });
+  },
+});
+
 export const rename = mutation({
   args: { courier: v.id("couriers"), name: v.string() },
   handler: async (ctx, { courier, name }) => {

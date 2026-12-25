@@ -1,0 +1,55 @@
+import { clock, read, type Day, type Thing } from "day-rules";
+import { useMemo, useState } from "react";
+import { EXAMPLES } from "../../pages/new/examples";
+
+const EIGHT = 8 * 60;
+
+/** The reader of the app, in the docs: change the words and see what it makes of them. */
+export function Reader() {
+  const [text, setText] = useState(EXAMPLES[0]!.says);
+  const { day, shock, unsure } = useMemo(() => read(text, { minute: EIGHT }), [text]);
+  return (
+    <div className="reader">
+      <label>
+        <span>Change the words</span>
+        <textarea
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+          rows={4}
+          spellCheck={false}
+        />
+      </label>
+      <div className="made" aria-live="polite">
+        <ul>
+          {day.things.map((thing) => (
+            <li key={thing.key}>
+              <b>
+                {clock(thing.start)} to {clock(thing.end)}
+              </b>
+              <span>
+                {thing.title}
+                {company(day, thing)}
+              </span>
+            </li>
+          ))}
+        </ul>
+        {!day.things.length && !shock && !unsure.length && (
+          <p>Type what is on, like "lunch with Sam at 1".</p>
+        )}
+        {shock && <p className="trouble">What went wrong: {shock.says}</p>}
+        {unsure.map(({ from, says }) => (
+          <p key={from}>{says}</p>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Who else is in it, when the title does not say so already. */
+function company(day: Day, thing: Thing) {
+  const names = day.people
+    .filter(({ key, role }) => thing.with.includes(key) && role !== "desk")
+    .map(({ name }) => name)
+    .filter((name) => !thing.title.includes(name));
+  return names.length ? `, with ${names.join(" and ")}` : "";
+}

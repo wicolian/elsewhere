@@ -30,14 +30,16 @@ export function People() {
       </p>
       <ul>
         {people.map((person) => (
-          <li key={person.id}>
+          <li key={person.id} className={open === person.id ? "open" : undefined}>
             {open === person.id ? (
               <PersonForm person={person} close={close} tell={setProblem} />
             ) : (
               <>
                 <b>{person.name}</b>
                 <span>{list([person.phone, person.email].flatMap((one) => one ?? []))}</span>
-                {person.saidNo.length > 0 && <span>Said no to {list(person.saidNo.slice(0, 3))}.</span>}
+                {person.saidNo.length > 0 && (
+                  <span className="no">Said no: {person.saidNo.slice(0, 3).join(", ")}</span>
+                )}
                 <div className="acts">
                   <button type="button" className="quiet" onClick={() => setOpen(person.id)}>
                     Change

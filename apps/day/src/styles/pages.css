@@ -124,13 +124,16 @@
   color: var(--ink-2);
   max-width: 36em;
 }
-.days ol {
+.days ol,
+.account .days > p {
   margin: 0 0 26px;
+}
+.days ol {
   border-top: 2px solid var(--ink);
 }
 .days li a {
   display: grid;
-  grid-template-columns: 15em 1fr;
+  grid-template-columns: 17em 1fr;
   gap: 4px 24px;
   padding: 16px 4px 17px;
   border-bottom: 1.5px solid var(--rule);
@@ -156,9 +159,16 @@
 .people li:last-child {
   border: 0;
 }
-.people li:has(form),
+.people li.open,
 .people li:last-child {
   display: block;
+}
+.services li:last-child {
+  display: grid;
+}
+.people .no {
+  grid-column: 2;
+  color: var(--ink-2);
 }
 .people .acts {
   display: flex;
@@ -206,6 +216,9 @@
   .people li,
   .people form {
     grid-template-columns: 1fr;
+  }
+  .people .no {
+    grid-column: 1;
   }
   .people .acts {
     grid-column: 1;

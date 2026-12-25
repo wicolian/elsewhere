@@ -57,7 +57,7 @@ export const forks = v.array(
   v.object({ scope, epoch: v.number(), filedBy: v.optional(v.array(v.string())) }),
 );
 
-/** A row of the app, null, or where its pieces are. */
+/** A row of the app, null, a list, or where its pieces are. */
 const kept = v.any();
 
 /** One place in a table: all rows with this value in this field. A row without the field has no value. */
@@ -82,6 +82,11 @@ export default defineSchema({
     ttl: v.number(),
     clock: v.number(),
     meta: v.any(),
+    /**
+     * Set if it is noted what its functions look at. A query cannot do that, so it tells the function that called it, and
+     * nobody else: anyone can call a query, but only who runs in the world knows this key.
+     */
+    readsKey: v.optional(v.string()),
     /** When it was merged or discarded. This row says what became of it for a week, and then goes too. */
     closedAt: v.optional(v.number()),
     ...looking,
@@ -136,6 +141,9 @@ export default defineSchema({
   })
     .index("by_doc", ["world", "docId"])
     .index("by_table", ["world", "table"]),
+
+  /** What each function of a world looked at, or a refresh made outdated, for a world that checks this when it merges. */
+  reads: defineTable({ world: v.id("worlds"), reads: kept }).index("by_world", ["world"]),
 
   /** Parts of rows that are too big to lie next to anything. See `big.ts`. */
   pieces: defineTable({ bytes: v.bytes() }),

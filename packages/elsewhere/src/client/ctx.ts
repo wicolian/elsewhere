@@ -10,6 +10,7 @@ import { callIn, unaware } from "../signed.js";
 import { dbOf } from "./db.js";
 import { storageOf } from "./files.js";
 import { keepInside, unguarded } from "./outside.js";
+import { noteReads, type Read, type ReadLog } from "./reads.js";
 import { Reality } from "./reality.js";
 import { SESSION, settle, type AnyCtx, type Session } from "./session.js";
 import type { Env, Timeline } from "./timeline.js";
@@ -23,13 +24,14 @@ type Kind = "query" | "mutation" | "action";
 
 const DAY = 24 * 60 * 60 * 1000;
 
-/** Run a handler in reality or in a world. */
+/** Run a handler in reality or in a world. What it looks at is noted in `reads`. */
 export async function runIn<T>(
   kind: Kind,
   given: AnyCtx,
   env: Env,
   world: WorldInfo | null,
   handler: (ctx: object) => Promise<T>,
+  reads?: ReadLog,
 ): Promise<T> {
   // Only an action can reach the outside, and in a world it must not.
   const isInside = kind === "action" && world !== null;
@@ -47,14 +49,17 @@ export async function runIn<T>(
   const leaks: Error[] = [];
   const ctx = {
     ...raw,
-    ...(world ? inWorld(raw, env, world, timeline, leaks) : inReality(raw, timeline)),
-    ...(timeline && { db: dbOf(timeline, raw, env) }),
+    ...(world ? inWorld(raw, env, world, timeline, leaks, reads) : inReality(raw, timeline)),
+    ...(timeline && { db: dbOf(timeline, raw, env, reads) }),
     ...(kind !== "action" && { real: readsOf(raw.db as object as Args) }),
     [SESSION]: { raw, timeline, world } satisfies Session,
   };
   const result = await (isInside ? keepInside(env.allow.fetch, () => handler(ctx)) : handler(ctx));
   if (leaks[0]) throw leaks[0];
-  if (kind === "mutation") await timeline?.flush();
+  if (kind === "mutation") {
+    await timeline?.flush();
+    if (world && reads) await noteReads(raw, env, world.id, reads.inShort);
+  }
   return result;
 }
 
@@ -74,7 +79,14 @@ function inReality(raw: AnyCtx, timeline: Timeline | null) {
 
 type Effect = { label: string; payload: Args; run: AnyFunction };
 
-function inWorld(raw: AnyCtx, env: Env, world: WorldInfo, timeline: Timeline | null, leaks: Error[]) {
+function inWorld(
+  raw: AnyCtx,
+  env: Env,
+  world: WorldInfo,
+  timeline: Timeline | null,
+  leaks: Error[],
+  reads?: ReadLog,
+) {
   const { component, labels } = env;
   const hold = async (
     what: { kind: string; label: string; ticket?: string; name?: string; state?: "due"; at?: number },
@@ -116,6 +128,12 @@ function inWorld(raw: AnyCtx, env: Env, world: WorldInfo, timeline: Timeline | n
     return ticket;
   };
 
+  /** Shows a query that it can tell us what it looked at. */
+  const myKey = async () => {
+    const key = world.checkReads && (await raw.runQuery(component.reads.key, { world: world.id }));
+    return key ? { key } : {};
+  };
+
   /** The functions we call run in the same world, unless they are told otherwise. */
   const alongside = (name: "runQuery" | "runMutation" | "runAction") => {
     const run = settled(timeline, raw[name] as Run);
@@ -123,7 +141,7 @@ function inWorld(raw: AnyCtx, env: Env, world: WorldInfo, timeline: Timeline | n
       if (!isComponent(target)) {
         await mustBeAWorld(args.world);
         return callIn(
-          world.id,
+          { calledFrom: world.id, ...(name === "runQuery" && (await myKey())) },
           args,
           (args) => run(target, args, ...rest),
           (acted) => {
@@ -131,6 +149,9 @@ function inWorld(raw: AnyCtx, env: Env, world: WorldInfo, timeline: Timeline | n
             if (acted) leaks.push(error);
             return error;
           },
+          // An action can stop at any time, so it does not wait for its end.
+          async (seen) =>
+            timeline ? reads?.add(seen as Read[]) : noteReads(raw, env, world.id, seen as Read[]),
         );
       }
       if (name === "runQuery") return run(target, args, ...rest);

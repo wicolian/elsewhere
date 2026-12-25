@@ -16,6 +16,8 @@ export type WorldInfo = {
   expiresAt: number;
   clock: number;
   meta: Value;
+  /** A merge also asks about what the world only looked at, if that has changed. */
+  checkReads?: boolean;
 };
 
 /** One row a world added, changed or removed. Check `table`, and TypeScript knows the fields of `doc`. */
@@ -65,8 +67,15 @@ export type Clash = {
   /**
    * `already-ran`: the world cancelled a real job, and it has run since. `answered-differently`: another component gave
    * the world an answer that it would not give any more. Only the merge can find that out, and `preview` cannot.
+   * `read-changed`: a function looked at this row in the world, and it is different now. Any answer lets it pass.
    */
-  why: "both-changed" | "removed-in-reality" | "removed-in-world" | "already-ran" | "answered-differently";
+  why:
+    | "both-changed"
+    | "removed-in-reality"
+    | "removed-in-world"
+    | "already-ran"
+    | "answered-differently"
+    | "read-changed";
 };
 /** What a person was shown of a clash. */
 export type Seen = Pick<Clash, "key" | "reality" | "world">;

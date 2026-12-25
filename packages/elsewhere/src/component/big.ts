@@ -9,7 +9,7 @@ import type { MutationCtx, QueryCtx } from "./_generated/server.js";
 const BIG = 400_000;
 const PIECE = 900_000;
 
-/** What we keep is a row of the app or null, and every row has an `_id`. So this is neither. */
+/** What we keep is null, a list, or a row of the app, and every row has an `_id`. So this is none of them. */
 type InPieces = { pieces: Id<"pieces">[] };
 const isInPieces = (kept: unknown): kept is InPieces =>
   typeof kept === "object" && kept !== null && !("_id" in kept) && "pieces" in kept;

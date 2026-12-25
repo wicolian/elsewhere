@@ -8,7 +8,7 @@ import type { FunctionArgs, FunctionReference, FunctionReturnType } from "convex
 import { compareValues, type Value } from "convex/values";
 import { api } from "./convex/_generated/api.js";
 
-type Item = FunctionReturnType<typeof api.lab.byId> & {};
+export type Item = FunctionReturnType<typeof api.lab.byId> & {};
 type Plan = FunctionArgs<typeof api.lab.read>;
 type Timeline = { world?: string; parent?: Timeline; rows: Map<string, Item>; base: Map<string, Item> };
 
@@ -28,11 +28,8 @@ const at = (row: Item, path: string) =>
   path.split(".").reduce((v: any, step) => v?.[step], row) as Value | undefined;
 const equal = (a: unknown, b: unknown) => compareValues(a as Value | undefined, b as Value | undefined) === 0;
 
-/** `tidy` lets cleaning up happen where it does not happen by itself, as in tests. */
-export async function check(
-  client: Client,
-  { seed, steps, tidy }: { seed: number; steps: number; tidy?: () => Promise<void> },
-) {
+/** Random choices, rows and queries. With the same seed they are the same again, so a failure can be played again. */
+export function dice(seed: number) {
   const random = mulberry(seed);
   const below = (n: number) => Math.floor(random() * n);
   const pick = <T>(from: readonly T[]) => from[below(from.length)]!;
@@ -42,6 +39,31 @@ export async function check(
     b: maybe(0.2) ? null : pick(["x", "y", "é", "z"]),
     deep: { c: below(5) },
   });
+
+  function plan(): Omit<Plan, "get"> {
+    const index = pick(Object.keys(FIELDS) as Plan["index"][]);
+    const bounds: Plan["bounds"] = [];
+    for (const field of FIELDS[index]) {
+      const value = () =>
+        field === "b" ? pick(["x", "y", null]) : field === "a" && maybe(0.2) ? undefined : below(5);
+      if (maybe(0.4)) bounds.push({ op: "eq", field, value: value() });
+      else {
+        if (maybe(0.5)) bounds.push({ op: pick(["gt", "gte"]), field, value: value() });
+        if (maybe(0.5)) bounds.push({ op: pick(["lt", "lte"]), field, value: value() });
+        break;
+      }
+    }
+    return { index, bounds, order: pick(["asc", "desc"]), below: maybe(0.3) ? below(6) : null };
+  }
+  return { random, below, pick, maybe, item, plan };
+}
+
+/** `tidy` lets cleaning up happen where it does not happen by itself, as in tests. */
+export async function check(
+  client: Client,
+  { seed, steps, tidy }: { seed: number; steps: number; tidy?: () => Promise<void> },
+) {
+  const { random, below, pick, maybe, item, plan } = dice(seed);
   const seen = { writes: 0, reads: 0, pages: 0, worlds: 0, merges: 0, clashes: 0, refreshes: 0 };
 
   function expect(what: string, plan: unknown, got: Item[], want: Item[]) {
@@ -77,22 +99,6 @@ export async function check(
     for (const row of added) next.set(row!._id, row!);
     line.rows = next;
     seen.writes += writes.length;
-  }
-
-  function plan(): Omit<Plan, "get"> {
-    const index = pick(Object.keys(FIELDS) as Plan["index"][]);
-    const bounds: Plan["bounds"] = [];
-    for (const field of FIELDS[index]) {
-      const value = () =>
-        field === "b" ? pick(["x", "y", null]) : field === "a" && maybe(0.2) ? undefined : below(5);
-      if (maybe(0.4)) bounds.push({ op: "eq", field, value: value() });
-      else {
-        if (maybe(0.5)) bounds.push({ op: pick(["gt", "gte"]), field, value: value() });
-        if (maybe(0.5)) bounds.push({ op: pick(["lt", "lte"]), field, value: value() });
-        break;
-      }
-    }
-    return { index, bounds, order: pick(["asc", "desc"]), below: maybe(0.3) ? below(6) : null };
   }
 
   /** Every random choice is made before the first await, so reads can run side by side and still be played again. */
@@ -276,7 +282,7 @@ export async function check(
   return seen;
 }
 
-/** A small random number generator with a seed, so a failure can be played again. */
+/** A small random number generator with a seed. */
 function mulberry(seed: number) {
   return () => {
     seed = (seed + 0x6d2b79f5) | 0;

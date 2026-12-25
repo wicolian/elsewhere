@@ -3,6 +3,8 @@ import type { GenericId } from "convex/values";
 import { ElsewhereError } from "../errors.js";
 import { newIds, rewrite } from "../ids.js";
 import { deleteFile, dropFiles } from "./files.js";
+import { readerOf } from "./now.js";
+import { brokenReads, handOnReads, readClashes, suspectsOf } from "./reads.js";
 import { findWorld, parentOf, type AnyCtx } from "./session.js";
 import { undecided, weigh, type Choose, type OwnRow } from "./three-way.js";
 import type { Env, Timeline } from "./timeline.js";
@@ -12,40 +14,10 @@ import { fieldsOf, same, type Fields, type Row } from "./values.js";
 type Held = FunctionReturnType<Env["component"]["held"]["list"]>[number];
 const isCall = ({ answer }: Held) => answer !== undefined;
 
-/**
- * So many real rows can be read and changed one by one. Each is a question of its own, and Convex lets a function ask
- * 4,096. A stretch of a table is one question, and so is everything we do to the rows in it.
- */
-const ONE_BY_ONE = 3500;
-
-/** What a row is now where the world came from. Of the tables with very many, we read the stretch these rows are in. */
-async function readerOf(ctx: AnyCtx, world: WorldInfo, target: Timeline, rows: OwnRow[]) {
-  const read = (row: OwnRow) => target.get(row.table, row.id);
-  const real = rows.filter(({ base }) => base);
-  let left = real.length;
-  if (world.parent || left <= ONE_BY_ONE) return read;
-
-  const tables = new Map<string, string[]>();
-  for (const { table, id } of real) {
-    if (!tables.has(table)) tables.set(table, []);
-    tables.get(table)!.push(id);
-  }
-  const found = new Map<string, Row>();
-  for (const [table, ids] of [...tables].sort(([, a], [, b]) => b.length - a.length)) {
-    if (left <= ONE_BY_ONE) break;
-    left -= ids.length;
-    ids.sort();
-    const stretch = ctx.db
-      .query(table)
-      .withIndex("by_id", (q) => q.gte("_id", ids[0] as never).lte("_id", ids.at(-1) as never));
-    for await (const row of stretch as AsyncIterable<Row>) found.set(row._id, row);
-  }
-  return async (row: OwnRow) => found.get(row.id) ?? (await read(row));
-}
-
 async function weighAll(ctx: AnyCtx, env: Env, world: WorldInfo, target: Timeline, choose: Choose) {
   const rows = (await ctx.runQuery(env.component.rows.own, { world: world.id })).flat() as OwnRow[];
-  const nowOf = await readerOf(ctx, world, target, rows);
+  const suspects = await suspectsOf(ctx, env, world);
+  const nowOf = await readerOf(ctx, world, target, [...rows.filter(({ base }) => base), ...suspects]);
   // What goes out for real. Merging into another world, it goes on waiting there.
   const held = world.parent ? [] : await ctx.runQuery(env.component.held.list, { world: world.id });
   const weighed = await Promise.all(
@@ -54,13 +26,14 @@ async function weighAll(ctx: AnyCtx, env: Env, world: WorldInfo, target: Timelin
       return { ...row, now, ...weigh(env.schema, row, now, choose) };
     }),
   );
+  const others = [
+    ...readClashes(env.schema, await brokenReads(suspects, nowOf), rows),
+    ...(await ranAlready(ctx, held)),
+  ];
   return {
     held,
     steps: weighed.filter((one) => one.step !== null),
-    clashes: [
-      ...weighed.flatMap((one) => one.clashes),
-      ...(await ranAlready(ctx, held)).filter((clash) => !choose(clash)),
-    ],
+    clashes: [...weighed.flatMap((one) => one.clashes), ...others.filter((clash) => !choose(clash))],
   };
 }
 
@@ -101,6 +74,7 @@ export async function merge(ctx: AnyCtx, env: Env, id: string, choose: Choose): 
     clashes.push(...(await answeredDifferently(ctx, env, world)).filter((clash) => !choose(clash)));
   if (clashes.length > 0) return { ok: false, clashes };
 
+  if (world.parent && world.checkReads) await handOnReads(ctx, env, world);
   // Close it first. If no other world is open, nobody needs to know what the rows were before this.
   const moved = world.parent
     ? await ctx.runMutation(component.held.move, { from: id, to: world.parent })

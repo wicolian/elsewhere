@@ -29,6 +29,9 @@ export function createWorlds<DataModel extends GenericDataModel>(env: Env) {
     /**
      * Open a world. It costs a few small writes, however big the app is. From inside a world, it opens from that world.
      * Nobody has to remember to close it: after `ttl` milliseconds, a day unless you say otherwise, it is discarded.
+     *
+     * With `checkReads` the world remembers what its functions look at, and the merge asks about anything there that
+     * has changed since, not only about what both sides wrote. That costs one more small write for each function.
      */
     async open(
       ctx: CanRun,
@@ -39,6 +42,7 @@ export function createWorlds<DataModel extends GenericDataModel>(env: Env) {
         meta = null,
         clock,
         ttl = DAY,
+        checkReads,
       }: {
         name: string;
         kind?: "decision" | "dream";
@@ -46,6 +50,7 @@ export function createWorlds<DataModel extends GenericDataModel>(env: Env) {
         meta?: Value;
         clock?: number;
         ttl?: number;
+        checkReads?: boolean;
       },
     ): Promise<WorldId> {
       const { raw, world } = await sessionOf(ctx);
@@ -57,6 +62,7 @@ export function createWorlds<DataModel extends GenericDataModel>(env: Env) {
         meta,
         clock,
         ttl,
+        checkReads,
         filedBy: filedBy(env.schema),
       });
       if (litter) await dropFiles(raw, env);

@@ -175,6 +175,29 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         Name
       >;
     };
+    reads: {
+      key: FunctionReference<
+        "query",
+        "internal",
+        { world: string },
+        string | null,
+        Name
+      >;
+      list: FunctionReference<
+        "query",
+        "internal",
+        { world: string },
+        Array<Array<any>>,
+        Name
+      >;
+      note: FunctionReference<
+        "mutation",
+        "internal",
+        { reads: Array<any>; world: string },
+        null,
+        Name
+      >;
+    };
     rows: {
       changes: FunctionReference<
         "query",
@@ -266,6 +289,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         { id: string },
         {
           asOf: number;
+          checkReads?: boolean;
           clock: number;
           expiresAt: number;
           id: string;
@@ -288,6 +312,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         },
         Array<{
           asOf: number;
+          checkReads?: boolean;
           clock: number;
           expiresAt: number;
           id: string;
@@ -304,6 +329,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "mutation",
         "internal",
         {
+          checkReads?: boolean;
           clock?: number;
           filedBy: Array<string>;
           from: string | null;

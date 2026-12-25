@@ -12,6 +12,7 @@ export const open = mutation({
     from: v.optional(v.string()),
     clock: v.optional(v.number()),
     ttl: v.optional(v.number()),
+    checkReads: v.optional(v.boolean()),
   },
   handler: (ctx, args) => worlds.open(ctx, args),
 });

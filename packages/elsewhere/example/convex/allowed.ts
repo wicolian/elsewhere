@@ -1,6 +1,6 @@
 import { v } from "convex/values";
 import { createElsewhere } from "convex-elsewhere";
-import { components } from "./_generated/api";
+import { api, components } from "./_generated/api";
 import schema from "./schema";
 
 // The same builders, for functions that may do in a world what it refuses otherwise.
@@ -32,6 +32,15 @@ export const search = query({
     });
     if (page) return await found.paginate(page);
     return { page: await found.collect(), isDone: true, continueCursor: "" };
+  },
+});
+
+/** Looks around and then acts, as an AI does. */
+export const imitate = action({
+  args: { text: v.string(), zone: v.number() },
+  handler: async (ctx, { text, zone }): Promise<void> => {
+    const { page } = await ctx.runQuery(api.allowed.search, { text, zone });
+    await ctx.runMutation(api.menus.add, { zone, text: `Like ${page[0]?.text}` });
   },
 });
 

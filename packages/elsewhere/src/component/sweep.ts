@@ -60,6 +60,14 @@ async function* garbage(ctx: MutationCtx, scope: Scope): AsyncGenerator<() => Pr
       await ctx.db.delete("overlay", _id);
     };
   }
+  for await (const { _id, reads } of ctx.db
+    .query("reads")
+    .withIndex("by_world", (q) => q.eq("world", scope))) {
+    yield async () => {
+      await drop(ctx, reads);
+      await ctx.db.delete("reads", _id);
+    };
+  }
   for await (const { _id } of ctx.db.query("held").withIndex("by_world", (q) => q.eq("world", scope))) {
     yield () => ctx.db.delete("held", _id);
   }

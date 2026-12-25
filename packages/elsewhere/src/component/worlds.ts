@@ -18,20 +18,14 @@ const world = v.object({
   expiresAt: v.number(),
   clock: v.number(),
   meta: v.any(),
+  checkReads: v.optional(v.boolean()),
 });
 
-const shown = ({ _id: id, name, kind, parent, state, openedAt, asOf, ttl, clock, meta }: Doc<"worlds">) => ({
-  id,
-  name,
-  kind,
-  parent,
-  state,
-  openedAt,
-  asOf,
-  expiresAt: asOf + ttl,
-  clock,
-  meta,
-});
+const shown = (world: Doc<"worlds">) => {
+  const { _id: id, name, kind, parent, state, openedAt, asOf, ttl, clock, meta } = world;
+  const shown = { id, name, kind, parent, state, openedAt, asOf, expiresAt: asOf + ttl, clock, meta };
+  return world.readsKey ? { ...shown, checkReads: true } : shown;
+};
 
 /**
  * Leave from a scope as it is now. No row is copied. A new epoch begins only if something was kept in this one, so
@@ -65,28 +59,27 @@ export const open = mutation({
     meta: v.any(),
     clock: v.optional(v.number()),
     ttl: v.number(),
+    checkReads: v.optional(v.boolean()),
     filedBy: v.array(v.string()),
   },
   returns: v.object({ id: v.id("worlds"), litter }),
-  handler: async (ctx, { name, kind, from, meta, clock, ttl, filedBy }) => {
+  handler: async (ctx, { from, clock, checkReads, filedBy, ...given }) => {
     const parent = from && (await openWorld(ctx, from));
     const now = Date.now();
     const id = await ctx.db.insert("worlds", {
-      name,
-      kind,
-      meta,
-      ttl,
+      ...given,
       state: "open",
       parent: from,
       forks: await leave(ctx, parent, filedBy),
       openedAt: now,
       asOf: now,
       clock: clock ?? parent?.clock ?? now,
+      ...((checkReads ?? parent?.readsKey) && { readsKey: crypto.randomUUID() }),
       epoch: 0,
       watched: false,
     });
     if (from) await inheritJobs(ctx, from, id);
-    if (ttl < Infinity) await ctx.scheduler.runAfter(ttl, internal.worlds.expire, { id });
+    if (given.ttl < Infinity) await ctx.scheduler.runAfter(given.ttl, internal.worlds.expire, { id });
     return { id, litter: await anyUnwanted(ctx) };
   },
 });

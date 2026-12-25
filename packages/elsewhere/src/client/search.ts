@@ -6,8 +6,9 @@ import { badCursor, RowStream } from "./stream.js";
 import { fieldAt, same, type Row } from "./values.js";
 import type { Value } from "convex/values";
 
-type Filter = { field: string; value: Value | undefined };
-type Asked = { index: string; field: string; text: string; filters: Filter[] };
+type Filter = { field: string; value?: Value | undefined };
+/** What a search asked for. */
+export type Asked = { index: string; field: string; text: string; filters: Filter[] };
 
 /** Notes down what `q => q.search("text", "soup").eq("zone", 1)` asks for. */
 export class SearchRecorder {
@@ -39,6 +40,15 @@ function fit(text: Value | undefined, asked: string[]): number {
     found.length + words.filter((at) => asked.some((word, n) => fits(word, n)(at))).length / words.length / 2
   );
 }
+
+/** Whether a row can be in what this search finds, and how well it fits if it is. */
+export const fitOf = ({ field, text, filters }: Omit<Asked, "index">) => {
+  const asked = wordsOf(text);
+  return (row: Row): number =>
+    filters.every(({ field, value }) => same(fieldAt(row, field), value))
+      ? fit(fieldAt(row, field), asked)
+      : 0;
+};
 
 /**
  * Text search in a world. The real rows come in the order Convex gives them, without those the world sees differently.
@@ -76,15 +86,14 @@ export class WorldSearch extends RowStream {
 
   async *#all(): AsyncGenerator<Row> {
     const { index, field, text, filters } = this.asked;
-    const { db, schema, table } = this.source;
+    const { db, schema, table, reads } = this.source;
+    reads?.search(table, this.asked);
     const changed = await this.source.changed(placeAmong(schema, table, filters));
-    const asked = wordsOf(text);
-    const fitOf = (row: Row) => fit(fieldAt(row, field), asked);
+    const fitsHow = fitOf(this.asked);
 
     const ours = [...changed.values()]
       .filter((row): row is Row => row !== null)
-      .filter((row) => filters.every(({ field, value }) => same(fieldAt(row, field), value)))
-      .map((row) => ({ row, fit: fitOf(row) }))
+      .map((row) => ({ row, fit: fitsHow(row) }))
       .filter(({ fit }) => fit > 0)
       .sort((a, b) => b.fit - a.fit || b.row._creationTime - a.row._creationTime);
     let i = 0;
@@ -96,7 +105,7 @@ export class WorldSearch extends RowStream {
       );
     for await (const row of real as AsyncIterable<Row>) {
       if (changed.has(row._id)) continue;
-      const theirs = fitOf(row);
+      const theirs = fitsHow(row);
       while (i < ours.length && ours[i]!.fit > theirs) yield copy(ours[i++]!.row);
       yield row;
     }

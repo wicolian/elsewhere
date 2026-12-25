@@ -1,6 +1,7 @@
 import { ElsewhereError } from "../errors.js";
 import type { Place } from "./places.js";
 import { WorldQuery } from "./query.js";
+import type { ReadLog } from "./reads.js";
 import type { AnyCtx } from "./session.js";
 import { systemOf } from "./system.js";
 import type { Env, Timeline } from "./timeline.js";
@@ -8,7 +9,7 @@ import type { Fields } from "./values.js";
 import { World } from "./world.js";
 
 /** Dress a timeline up as `ctx.db`. */
-export function dbOf(timeline: Timeline, ctx: AnyCtx, env: Env): object {
+export function dbOf(timeline: Timeline, ctx: AnyCtx, env: Env, reads?: ReadLog): object {
   const { schema } = env;
   const raw = ctx.db;
   /** `patch(id, value)` is the older way to write `patch("table", id, value)`. The id knows its table. */
@@ -42,6 +43,7 @@ export function dbOf(timeline: Timeline, ctx: AnyCtx, env: Env): object {
     system: systemOf(ctx, env, timeline.id),
     get: withTable((table, id) => {
       timeline.saw(id);
+      reads?.row(table, id);
       return timeline.get(table, id);
     }, 2),
     query: (table: string) => {
@@ -49,7 +51,7 @@ export function dbOf(timeline: Timeline, ctx: AnyCtx, env: Env): object {
         throw new ElsewhereError("UNKNOWN_TABLE", `The schema has no table "${table}".`);
       const changed = (place?: Place) => timeline.changed(table, place);
       const saw = (id: string) => timeline.saw(id);
-      return new WorldQuery({ db: raw, schema, table, changed, saw, search: env.allow.search });
+      return new WorldQuery({ db: raw, schema, table, changed, saw, search: env.allow.search, reads });
     },
     ...writes,
   };

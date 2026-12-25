@@ -1,6 +1,7 @@
 import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
-import { internal } from "./_generated/api";
+import { api, internal } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
 import { internalAction, internalMutation, mutation, query } from "./elsewhere";
 
 // Ordinary app code. Nothing here knows about worlds, and all of it runs in one.
@@ -73,6 +74,16 @@ export const balance = mutation({
     if (!quietest || !busiest || quietest === busiest) return;
     await ctx.db.patch(quietest._id, { load: quietest.load + 1 });
     await ctx.db.patch(busiest._id, { load: busiest.load - 1 });
+  },
+});
+
+/** Give an order to the quietest courier of a zone. It looks at couriers, and changes only the order. */
+export const assign = mutation({
+  args: { order: v.id("orders"), zone: v.number() },
+  handler: async (ctx, { order, zone }): Promise<Id<"couriers"> | null> => {
+    const [quietest] = await ctx.runQuery(api.shop.quietest, { zone, count: 1 });
+    await ctx.db.patch(order, { courier: quietest?._id ?? null });
+    return quietest?._id ?? null;
   },
 });
 

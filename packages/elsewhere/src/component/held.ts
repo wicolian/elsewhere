@@ -163,7 +163,7 @@ export const attempt = internalMutation({
   handler: async (ctx, { id }) => {
     const { world, run, payload, label } = (await ctx.db.get("held", id))!;
     const call = (args: object) => ctx.runMutation(run as FunctionHandle<"mutation">, args);
-    await callIn(world, payload, call, () => unaware(label));
+    await callIn({ calledFrom: world }, payload, call, () => unaware(label));
     return null;
   },
 });

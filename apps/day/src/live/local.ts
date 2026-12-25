@@ -7,19 +7,21 @@ import {
   measure,
   plan as makePlan,
   pull,
+  toTell,
   type Day,
   type TemperKey,
   type Sample,
 } from "day-rules";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { HELD } from "./held";
-import type { DayApp, Letter, Plan } from "./types";
+import type { DayApp, Letter, Plan, Yours } from "./types";
 import { understand } from "./understand";
 
 type Copy = { day: Day; doing: string | null; words: Record<string, string> };
 type Room = {
   real: Day;
   letters: Letter[];
+  yours: Yours[];
   copies: Record<string, Copy> | null;
 };
 
@@ -33,7 +35,7 @@ const BEAT = 420;
  * pictures we look at while building.
  */
 export function useLocalDay({ sample = SAMPLES[0]!, broke = null, solved = false }: Arrival = {}): DayApp {
-  const fresh = (): Room => ({ real: sample.day, letters: [], copies: null });
+  const fresh = (): Room => ({ real: sample.day, letters: [], yours: [], copies: null });
   const [room, setRoom] = useState(() => arrive(fresh(), sample, broke, solved));
   const timers = useRef(new Set<ReturnType<typeof setTimeout>>());
   const later = (ms: number, act: () => void) => void timers.current.add(setTimeout(act, ms));
@@ -61,6 +63,7 @@ export function useLocalDay({ sample = SAMPLES[0]!, broke = null, solved = false
       unsure: [],
       shared: false,
       from: null,
+      yours: room.yours,
     },
     owning: null,
     plans,
@@ -105,6 +108,7 @@ export function useLocalDay({ sample = SAMPLES[0]!, broke = null, solved = false
         real: copy.day,
         copies: null,
         letters: held.map((letter) => ({ ...letter, state: "sent" })),
+        yours: toTell(room.real, copy.day).map((one) => ({ ...one, done: false })),
       });
       held.forEach((letter, i) => {
         if (!letter.asks) return;
@@ -131,6 +135,11 @@ export function useLocalDay({ sample = SAMPLES[0]!, broke = null, solved = false
       }
     },
     write: (key, to, text) => change(key, (copy) => ({ ...copy, words: { ...copy.words, [to]: text } })),
+    told: (one, done) =>
+      setRoom((now) => ({
+        ...now,
+        yours: now.yours.map((other) => (other === one ? { ...other, done } : other)),
+      })),
     restart() {
       quiet();
       setRoom(fresh());

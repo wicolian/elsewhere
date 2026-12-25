@@ -59,6 +59,7 @@ export function useLiveDay({ id, meanwhile, share, restart, rephrase, brought, t
             unsure: seen.unsure,
             shared: seen.shared,
             from: seen.from,
+            yours: seen.yours,
           }
         : meanwhile,
     [seen, id, meanwhile],
@@ -141,6 +142,10 @@ export function useLiveDay({ id, meanwhile, share, restart, rephrase, brought, t
         orTell(() =>
           convex.mutation(api.letters.write, { day: id, to, text, ...who, world: worldOf(plan) } as never),
         )
+      ),
+    told: ({ who: person, thing }, done) =>
+      void (
+        id && orTell(() => convex.mutation(api.days.told, { day: id, ...who, who: person, thing, done }))
       ),
     restart,
   };

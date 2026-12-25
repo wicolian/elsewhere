@@ -74,7 +74,7 @@ function OnServer({ id, share, ...first }: Wanted & { id: string | undefined; sh
   // The words and the town are there at once. The day behind them follows a moment later.
   const built = useHistoryState<Arrival | null>();
   const meanwhile = useMemo((): DayState | undefined => {
-    const blank = { id: "", mine: true, letters: [], unsure: [], shared: false, from: null };
+    const blank = { id: "", mine: true, letters: [], unsure: [], shared: false, from: null, yours: [] };
     if (id) return built?.meanwhile && { ...blank, day: built.meanwhile, sample: null, reading: true };
     const { key, name, says, day } = sample;
     return { ...blank, day, sample: { key, name, says, shocks: [] }, reading: false };

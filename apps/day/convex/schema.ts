@@ -70,6 +70,8 @@ export default defineSchema({
     byMail: v.optional(v.boolean()),
     /** The name its owner signs the messages with. */
     from: v.optional(v.string()),
+    /** Whoever waits for you in a kept plan and is not in the day, so they get no letter. You tell them yourself. */
+    yours: v.optional(v.array(v.object({ who: v.string(), thing: v.string(), says: v.string(), done: v.boolean() }))),
   }).index("by_visitor", ["visitor"]).index("by_account", ["account"]),
   people: defineTable({ day, key: v.string(), name: v.string(), role, side: words("home", "work"), ink: v.number() }).index("by_day", ["day"]),
   things: defineTable({

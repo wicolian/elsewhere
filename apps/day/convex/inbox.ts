@@ -238,6 +238,6 @@ export const keep = internalMutation({
     const result = await keepPlan(ctx, world, asPhone(phone), {});
     if (!result.ok) return refuse(`${result.clashes[0]!.says}, so that one does not fit any more.`);
     await ctx.db.patch("phones", id, { waits: null, lead: null, offer: null });
-    return kept(await passOn(ctx, phone));
+    return kept({ ...(await passOn(ctx, phone)), yours: result.yours });
   },
 });

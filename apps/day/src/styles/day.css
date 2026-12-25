@@ -304,6 +304,11 @@ ol.eight {
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+.copy .but {
+  font-size: 15px;
+  line-height: 1.35;
+  font-weight: 700;
+}
 .copy .ask {
   color: var(--ink-2);
   font-size: 14px;
@@ -332,6 +337,11 @@ ol.eight {
 .title p {
   color: var(--ink-2);
   margin-top: 4px;
+}
+/* where a plan falls short of its own name */
+.title .but {
+  color: var(--ink);
+  font-weight: 700;
 }
 .one .look {
   grid-area: look;
@@ -689,6 +699,9 @@ p.sends {
   .copy .what {
     font-size: 13.5px;
     -webkit-line-clamp: 4;
+  }
+  .copy .but {
+    font-size: 13.5px;
   }
   .copy .ask {
     font-size: 13px;

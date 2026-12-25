@@ -1,5 +1,5 @@
 // "Give me eight days that still work." An ask opens a copy of the day for each agent and merges the one you keep.
-import { applyShock, plan, problems, SAMPLES, TEMPERS } from "day-rules";
+import { applyShock, plan, problems, SAMPLES, TEMPERS, toTell } from "day-rules";
 import type { Day } from "day-rules";
 import { v } from "convex/values";
 import { enter, key, newToken, refuse } from "./access";
@@ -127,13 +127,19 @@ export const keep = mutation({
 export async function keepPlan(ctx: MutationCtx, world: string, who: Who, settle: Record<string, "reality" | "world">) {
   const { agent, ask, day } = await planOf(ctx, world, who, "change");
   if (agent.state !== "done") refuse("This plan is not finished yet.");
+  const before = await load(ctx, day);
   const merged = await worlds.merge(ctx, world, { settle });
   if (!merged.ok) return { ok: false as const, clashes: await tell(ctx, merged.clashes) };
   // The day may have moved on since the copy was made. Refusing here undoes the merge, letters and all.
-  const wrong = problems(await load(ctx, day)).map(({ says }) => says).filter((says) => !agent.outcome!.problems.includes(says));
+  const after = await load(ctx, day);
+  const wrong = problems(after).map(({ says }) => says).filter((says) => !agent.outcome!.problems.includes(says));
   if (wrong.length) refuse(`This plan does not work any more. ${wrong[0]}`);
   await closeAsk(ctx, ask, world);
-  return { ok: true as const, changed: merged.added + merged.changed + merged.removed, sent: agent.outcome!.letters.length };
+  const yours = toTell(before, after);
+  // What they have not heard yet from an earlier plan still counts, unless this one changed the same thing again.
+  const older = (day.yours ?? []).filter((one) => !one.done && !yours.some(({ who, thing }) => who === one.who && thing === one.thing));
+  await ctx.db.patch("days", day._id, { yours: [...older, ...yours.map((one) => ({ ...one, done: false }))] });
+  return { ok: true as const, changed: merged.added + merged.changed + merged.removed, sent: agent.outcome!.letters.length, yours: yours.map(({ says }) => says) };
 }
 
 /** Whoever is still thinking has had its time. The rules finish the job. */

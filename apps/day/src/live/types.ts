@@ -1,4 +1,4 @@
-import type { Change, Day } from "day-rules";
+import type { Change, Day, ToTell } from "day-rules";
 import type { Id } from "../../convex/_generated/dataModel";
 import type { Channel } from "../../convex/photon";
 import type { Brought, Due } from "./calendar";
@@ -42,7 +42,11 @@ export type DayState = {
   shared: boolean;
   /** the name your messages are signed with. null until you give one */
   from: string | null;
+  /** people who are not in the day, and still have to hear about the plan you kept */
+  yours: Yours[];
 };
+
+export type Yours = ToTell & { done: boolean };
 
 /** What you can do with a day of your own. */
 export type Owning = {
@@ -135,5 +139,7 @@ export type DayApp = {
   /** pull one lever, in reality or in a plan's copy. Says why not when it cannot be done */
   pull(plan: string | null, name: string, args: Record<string, unknown>): Promise<string | null>;
   write(plan: string, to: string, text: string): void;
+  /** you have told them, or not yet after all */
+  told(one: Yours, done: boolean): void;
   restart(): void;
 };

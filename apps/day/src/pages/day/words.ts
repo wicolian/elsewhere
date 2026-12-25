@@ -1,4 +1,4 @@
-import { list, nameOf, type Day } from "day-rules";
+import { list, nameOf, type Day, type ToTell } from "day-rules";
 import { apart } from "../../../convex/telling";
 import type { Letter, Plan } from "../../live/types";
 
@@ -7,13 +7,14 @@ export { count } from "../../../convex/telling";
 /** "The dentist" in the middle of a sentence. */
 export const inside = (name: string) => name.replace(/^The /, "the ");
 
-/** "Asks Dad and Jo.", or who only gets told when nobody has to say yes. */
-export function people(day: Day, { letters }: Plan): string {
+/** "Asks Dad and Jo. You tell the client.", or who only gets told when nobody has to say yes. */
+export function people(day: Day, { letters }: Plan, yours: ToTell[]): string {
   const names = (asks: boolean) =>
     list(letters.filter((letter) => letter.asks === asks).map((letter) => inside(nameOf(day, letter.to))));
   const [asks, tells] = [names(true), names(false)];
-  if (!asks && !tells) return "Nobody has to know.";
-  return asks ? `Asks ${asks}.` : `Asks nobody. Tells ${tells}.`;
+  const you = yours.length ? ` You tell ${list([...new Set(yours.map(({ who }) => who))])}.` : "";
+  if (!asks && !tells && !you) return "Nobody has to know.";
+  return `${asks ? `Asks ${asks}.` : `Asks nobody.${tells && ` Tells ${tells}.`}`}${you}`;
 }
 
 /** Our mail could not bring it, or we can't tell. So it comes back to you. */
@@ -24,9 +25,11 @@ export const isYours = ({ state, mail, passed }: Letter) =>
   state === "sent" && !passed && (mail === null || isStuck(mail));
 
 /** On a sample day the app sends and answers. On your own day your mail does, or you pass each message on yourself. */
-export const messages = (n: number, sends: boolean) =>
+export const messages = (n: number, sends: boolean, yours: number) =>
   n === 0
-    ? "Nobody has to be told."
+    ? yours
+      ? "No message goes out."
+      : "Nobody has to be told."
     : `${sends ? "Sends" : "Gets you"} ${n} ${n === 1 ? "message" : "messages"}${sends ? "" : " ready to send"}.`;
 
 const SHOWN = 2;

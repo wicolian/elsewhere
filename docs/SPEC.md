@@ -2,9 +2,10 @@
 
 **Your day just fell apart. Here are eight that still work.**
 
-Say what is on today and what went wrong. Your day is a little paper town along a road, morning to night. Eight AIs each
-fix the whole day in their own live copy of it. Walk into one, change it by hand, pick it. Only then does anything move
-and only then is anybody told. The people it needs answer from a link, and the road changes while you look.
+Say what is on today and what went wrong. Your day is a little paper town along a road, morning to night. Eight
+planners each fix the whole day in their own live copy of it: AIs when a model is on, plain rules when not. Walk into
+one, change it by hand, pick it. Only then does anything move and only then is anybody told. The people it needs
+answer from a link, and the road changes while you look.
 
 Under it is a Convex component, also called Elsewhere, that gives a running Convex app living copies of itself, called
 worlds. Any Convex app can use it. The day is the app we built to prove it on something people need.

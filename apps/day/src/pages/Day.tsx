@@ -50,7 +50,7 @@ export function DayPage({ app, other }: Props) {
       ? "eight"
       : found.length
         ? "broken"
-        : state.letters.length || tellsCalendar(app)
+        : isKept(state) || tellsCalendar(app)
           ? "kept"
           : "whole";
   return (
@@ -75,6 +75,8 @@ export function DayPage({ app, other }: Props) {
   );
 }
 
+/** You picked a plan, and somebody has to hear about it. */
+const isKept = ({ letters, yours }: DayState) => letters.length + yours.length > 0;
 /** A plan that asks nobody can still be news to your calendar. */
 const tellsCalendar = ({ owning }: DayApp) => !!owning?.calendar && hasNews(owning.calendar.due);
 
@@ -107,7 +109,7 @@ function Today({ app, found, other, solve }: TodayProps) {
             <p>{troubles(trouble.size, day.wrong !== null)}</p>
             <Wrote state={app.state!} />
           </>
-        ) : letters.length ? (
+        ) : isKept(app.state!) ? (
           <Kept state={app.state!} />
         ) : tellsCalendar(app) ? (
           <>
@@ -147,7 +149,7 @@ function Today({ app, found, other, solve }: TodayProps) {
         <Guest />
       ) : found.length ? (
         <Broken app={app} found={found} solve={solve} />
-      ) : letters.length || tellsCalendar(app) ? (
+      ) : isKept(app.state!) || tellsCalendar(app) ? (
         <Answers app={app} />
       ) : (
         <WhatHappened app={app} />
@@ -175,10 +177,10 @@ function Wrote({ state: { day, letters } }: { state: DayState }) {
 }
 
 /** The day works again, and how far the messages have got. */
-function Kept({ state: { sample, letters } }: { state: DayState }) {
+function Kept({ state: { sample, letters, yours } }: { state: DayState }) {
   const asked = letters.filter(({ asks }) => asks);
   const isWaiting = asked.some(({ state }) => state === "held" || state === "sent");
-  const isYourTurn = !sample && letters.some(isYours);
+  const isYourTurn = yours.some(({ done }) => !done) || (!sample && letters.some(isYours));
   if (!isWaiting)
     return (
       <>
@@ -195,7 +197,7 @@ function Kept({ state: { sample, letters } }: { state: DayState }) {
       <p>
         {sample
           ? "The messages are out. This day is made up, so the app answers for everybody."
-          : isYourTurn
+          : letters.some(isYours)
             ? "Send each message on. The answers land here."
             : "Your messages are out. The answers land here."}
       </p>

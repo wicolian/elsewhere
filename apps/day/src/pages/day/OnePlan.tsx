@@ -1,4 +1,4 @@
-import { nameOf, problems, type Day } from "day-rules";
+import { nameOf, problems, promise, toTell, type Day, type TemperKey } from "day-rules";
 import { useMemo, useState } from "react";
 import { useAccount } from "../../live/account";
 import { keepName, lastName } from "../../live/name";
@@ -33,6 +33,8 @@ export function OnePlan({ app, real, plan, back }: Props) {
   const press = usePress();
 
   const found = useMemo(() => problems(day), [day]);
+  const misses = useMemo(() => promise(plan.key as TemperKey, real, day), [plan.key, real, day]);
+  const yours = useMemo(() => toTell(real, day), [real, day]);
   const view = useMemo(() => viewOf(day, { real, you, found }), [day, real, you, found]);
   const trouble = new Set(found.flatMap((problem) => problem.things));
   const open = clashes.some((clash) => !settled[clash.key]);
@@ -59,6 +61,7 @@ export function OnePlan({ app, real, plan, back }: Props) {
         </button>
         <h1>{plan.name}</h1>
         <p>{plan.says}</p>
+        {misses && <p className="but">{misses}</p>}
       </header>
       <div className="look">
         <TownPrint
@@ -119,6 +122,16 @@ export function OnePlan({ app, real, plan, back }: Props) {
             </ul>
           </>
         )}
+        {yours.length > 0 && (
+          <>
+            <h2>{plan.letters.length ? "And you tell them yourself" : "Who hears about it from you"}</h2>
+            <ul className="changes">
+              {yours.map(({ says }) => (
+                <li key={says}>{says}</li>
+              ))}
+            </ul>
+          </>
+        )}
         <p className="by">{MADE_BY[plan.by]}</p>
         <div className="commit">
           {found.length > 0 && (
@@ -143,8 +156,8 @@ export function OnePlan({ app, real, plan, back }: Props) {
             {keeping ? "Making it real" : "Make this my day"}
           </button>
           <p>
-            {messages(plan.letters.length, sample !== null || (app.owning?.mail?.on ?? false))} Until then
-            this is only a copy.
+            {messages(plan.letters.length, sample !== null || (app.owning?.mail?.on ?? false), yours.length)}{" "}
+            Until then this is only a copy.
           </p>
         </div>
       </div>

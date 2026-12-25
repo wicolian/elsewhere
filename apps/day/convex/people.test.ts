@@ -117,3 +117,20 @@ test("something can come up after a yes", async () => {
   expect(letters[0]).toMatchObject({ state: "no", partly: false });
   expect(problems(now).flatMap(({ things }) => things)).toContain("meet-the-plumber");
 });
+
+test("a plumber gets no letter, so the owner has to tell them, and a guest never sees that list", async () => {
+  const day = await annsDay();
+  const seen = async (as: Pick<App["t"], "query">, more = {}) => (await as.query(api.days.view, { day, ...more })).yours;
+  const plan = (await annsPlans(day)).find(({ changes }) => changes.some(({ thing, kind }) => thing === "meet-the-plumber" && kind === "moved"))!;
+  expect(await seen(ann)).toEqual([]);
+  await ann.mutation(api.ask.keep, { world: plan.world });
+
+  const [one, ...more] = await seen(ann);
+  expect(one).toMatchObject({ who: "the plumber", thing: "meet-the-plumber", done: false });
+  expect(more).toEqual([]);
+  const share = (await ann.mutation(api.days.share, { day }))!;
+  expect(await seen(a.t, { share })).toEqual([]);
+
+  await ann.mutation(api.days.told, { day, who: one!.who, thing: one!.thing, done: true });
+  expect(await seen(ann)).toEqual([{ ...one, done: true }]);
+});

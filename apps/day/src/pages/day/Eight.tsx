@@ -1,4 +1,4 @@
-import { type Day } from "day-rules";
+import { promise, toTell, type Day, type TemperKey } from "day-rules";
 import { useMemo } from "react";
 import { InCopy } from "../../live/day";
 import type { DayApp, Plan } from "../../live/types";
@@ -64,9 +64,14 @@ function Copy({ app, real, plan, place, best, open }: CopyProps) {
   const day = app.usePlanDay(plan.key) ?? real;
   const view = useMemo(() => viewOf(day, { real }), [day, real]);
   const ink = COPY_INKS[place % COPY_INKS.length]!;
+  const isThere = plan.doing === null && !plan.failed;
+  const misses = useMemo(
+    () => (isThere ? promise(plan.key as TemperKey, real, day) : null),
+    [isThere, plan.key, real, day],
+  );
   return (
     <li className="copy" style={{ "--copy": ink } as React.CSSProperties}>
-      <button type="button" onClick={() => open(plan.key)} disabled={plan.doing !== null || plan.failed}>
+      <button type="button" onClick={() => open(plan.key)} disabled={!isThere}>
         <TownPrint
           id={plan.key}
           view={view}
@@ -82,10 +87,11 @@ function Copy({ app, real, plan, place, best, open }: CopyProps) {
           <b>{plan.name}</b>
           {best && <em>A good place to start</em>}
         </span>
+        {misses && <span className="but">{misses}</span>}
         <span className="what">
           {plan.failed ? "No day that works this way." : (plan.doing ?? gist(plan, app.plans ?? []))}
         </span>
-        {plan.doing === null && !plan.failed && <span className="ask">{people(real, plan)}</span>}
+        {isThere && <span className="ask">{people(real, plan, toTell(real, day))}</span>}
       </button>
     </li>
   );

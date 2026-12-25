@@ -82,6 +82,7 @@ export const view = query({
       /** Whether the messages of a plan you keep leave by themselves. */
       byMail: owner && row.byMail === true,
       from: owner ? (row.from ?? null) : null,
+      yours: owner ? (row.yours ?? []) : [],
       letters: await Promise.all(letters.map(async ({ _id, to, asks, about, text, state, note, at, mail, cant, passed = false }) => ({
         id: _id, to, asks, about, text, state, note, at, passed,
         /** They said no to a part of it, so the rest is a yes. */
@@ -141,6 +142,18 @@ export const sign = mutation({
     const from = name.trim();
     if (from.length > NAME_CHARS) refuse("That name is too long.");
     if (from !== (day.from ?? "")) await ctx.db.patch("days", day._id, { from: from || undefined });
+    return null;
+  },
+});
+
+/** You have told somebody who is not in the day, or not yet after all. */
+// elsewhere-ignore: only what is real can be told
+export const told = mutation({
+  args: { day: v.id("days"), ...key, who: v.string(), thing: v.string(), done: v.boolean() },
+  returns: v.null(),
+  handler: async (ctx, { day: id, who, thing, done, ...given }) => {
+    const { day } = await enter(ctx, id, given, "change");
+    await ctx.db.patch("days", day._id, { yours: (day.yours ?? []).map((one) => (one.who === who && one.thing === thing ? { ...one, done } : one)) });
     return null;
   },
 });

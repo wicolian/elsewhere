@@ -2,14 +2,14 @@
 
 - **Project:** Elsewhere
 - **Event:** Build Break
-- **What it does:** When one thing breaks your day, eight AI agents each mend the whole day in a live copy of the database, and only the copy you keep becomes real and sends its messages.
+- **What it does:** When one thing breaks your day, eight planners each mend the whole day in a live copy of the database, and only the copy you keep becomes real and sends its messages.
 - **Live app:** https://adept-wombat-789.convex.site
 - **Repo:** none
 - **Frontend:** Convex static hosting
 - **Convex deployment:** https://adept-wombat-789.convex.cloud
-- **Components:** convex-elsewhere, @convex-dev/rate-limiter, @convex-dev/static-hosting
-- **Partner stack:** convex, workos, composio, mastra, assemblyai
-- **Convex features:** schema, indexes, queries, mutations, actions, internal functions, realtime queries, scheduled functions, crons, custom JWT auth, a component of our own
+- **Components:** convex-elsewhere, @convex-dev/rate-limiter, @photon-ai/convex, @convex-dev/static-hosting
+- **Partner stack:** convex, workos, photon, composio, mastra, assemblyai, sentry
+- **Convex features:** schema, indexes, queries, mutations, actions, internal functions, realtime queries, scheduled functions, HTTP actions, crons, custom JWT auth, a component of our own
 - **Auth:** WorkOS
 - **AI models:** none
 - **Started:** 2026-12-25T15:05:24Z
@@ -19,9 +19,14 @@
 
 - **Convex:** the whole backend, the site itself, and our own component that opens, compares and merges live copies of a database (`packages/elsewhere/src`, `apps/day/convex/crew.ts`, `apps/day/convex/ask.ts`, `apps/day/convex/convex.config.ts`)
 - **WorkOS:** AuthKit sign-in in the browser, its tokens checked by Convex (`apps/day/convex/auth.config.ts`, `apps/day/src/live/account.tsx`)
+- **Photon:** break your day from WhatsApp or iMessage, get the first three days that work, and keep one with a number (`apps/day/convex/photon.ts`, `apps/day/convex/inbox.ts`, `apps/day/convex/http.ts`)
 - **Composio:** reads one day of your Google Calendar, writes the new day back when you press the button, and sends your messages from your own Gmail (`apps/day/convex/composio.ts`, `apps/day/convex/calendar.ts`, `apps/day/convex/mail.ts`)
 - **Mastra:** each of the eight is a Mastra agent with ten tools, and every tool works inside that agent's copy (`apps/day/convex/think.ts`)
 - **AssemblyAI:** say your day out loud, streamed from the browser with a token that lasts a minute (`apps/day/convex/voice.ts`)
+- **Sentry:** errors in the browser and in the functions, without anybody's words in them (`apps/day/convex/report.ts`, `apps/day/src/site/watch.ts`)
+
+The live site runs without keys for WorkOS, Photon, Composio, Mastra's model, AssemblyAI and Sentry so far.
+The page only shows what is switched on.
 
 ## Log
 

@@ -117,7 +117,7 @@ function stands(letter: Letter, sample: boolean): string {
 
 /** Everybody who has to hear about the new day, and your calendar with them. */
 export function Answers({ app }: { app: DayApp }) {
-  const { day, letters, sample, mine } = app.state!;
+  const { day, letters, sample, mine, yours } = app.state!;
   const calendar = app.owning?.calendar;
   return (
     <section className="dock answers" aria-label="Messages">
@@ -132,6 +132,24 @@ export function Answers({ app }: { app: DayApp }) {
             </p>
             {app.owning && letter.state === "sent" && (!letter.mail || isStuck(letter.mail)) && (
               <PassOn name={nameOf(day, letter.to)} letter={letter} sent={() => app.owning!.passOn(letter)} />
+            )}
+          </li>
+        ))}
+        {yours.map((one) => (
+          <li key={one.who + one.thing} className={one.done ? "told" : "sent"}>
+            <b>{one.who[0]!.toUpperCase() + one.who.slice(1)}</b>
+            <span className="stand">{one.done ? "Told" : "Yours to tell"}</span>
+            <p>{one.says}</p>
+            {mine && (
+              <span className="ways-on">
+                <button
+                  type="button"
+                  className={one.done ? "quiet" : "go small"}
+                  onClick={() => app.told(one, !one.done)}
+                >
+                  {one.done ? "Not yet" : "I told them"}
+                </button>
+              </span>
             )}
           </li>
         ))}

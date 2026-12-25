@@ -1,7 +1,8 @@
 import { canTake, isFixed } from "../fixed.ts";
-import { canBeAtHome, canGoOnline, canRebook, canShorten, canSplit, comesFirst, isOffToday, otherSide, SHORTEST, SHORTEST_PART } from "../levers.ts";
+import { canBeAtHome, canGoOnline, canShorten, canSplit, comesFirst, isOffToday, otherSide, SHORTEST, SHORTEST_PART } from "../levers.ts";
 import { earliestIn, latestIn } from "../now.ts";
 import { isAhead, troubles } from "../problems.ts";
+import { canRebook, nextOne } from "../rebook.ts";
 import { HOME } from "../types.ts";
 import type { Day, Minute, Thing } from "../types.ts";
 import { busy, free, giveTo, hoursOf, options, put } from "./options.ts";
@@ -131,9 +132,10 @@ function starts(day: Day, thing: Thing, others: Minute[]): Minute[] {
   if (isOffToday(thing)) return [];
   const earliest = Math.max(day.minute, Math.min(earliestIn(day), thing.start)), [opens, closes] = hoursOf(day, thing);
   // Near the time it had, and when people do such a thing. The pharmacy at 7 in the morning is the last idea.
-  const oddness = (m: Minute) => Math.abs(m - thing.start) + (m < opens || m > closes ? 24 * 60 : 0);
-  const ends = [thing.start, ...others, ...day.things.filter((t) => t.state === "on").map((t) => t.end), ...day.blocks.map((b) => b.until)].flatMap((m) => [m, m + day.travel]);
-  return [...new Set([earliest, ...ends])].filter((m) => m >= earliest && m <= latestIn(day) && (thing.stuck === null || (canRebook(thing) ? m > thing.start : m !== thing.start)) && !otherSide(day, thing, m) && !comesFirst(day, thing, m))
+  const wish = canRebook(thing) ? nextOne(thing).usual : thing.start;
+  const oddness = (m: Minute) => Math.abs(m - wish) + (m < opens || m > closes ? 24 * 60 : 0);
+  const ends = [thing.start, ...(canRebook(thing) ? [nextOne(thing).usual, nextOne(thing).least] : []), ...others, ...day.things.filter((t) => t.state === "on").map((t) => t.end), ...day.blocks.map((b) => b.until)].flatMap((m) => [m, m + day.travel]);
+  return [...new Set([earliest, ...ends])].filter((m) => m >= earliest && m <= latestIn(day) && (thing.stuck === null || (canRebook(thing) ? m >= nextOne(thing).least : m !== thing.start)) && !otherSide(day, thing, m) && !comesFirst(day, thing, m))
     .sort((a, b) => oddness(a) - oddness(b));
 }
 

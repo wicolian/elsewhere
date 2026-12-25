@@ -64,7 +64,7 @@ export const JOBS: Record<string, Idea[]> = {
     idea("Budget meeting", "work", "Office", [45, 60], 9, 16, { ...JOB, with: ["boss"], weight: 2 }),
     idea("Call with a customer", "online", "Online", 30, 9, 17, JOB),
     idea("Demo for the team", "work", "Office", 45, 10, 17, { ...JOB, with: ["mate"] }),
-    idea("Finish the report", "work", "Office", [60, 90], 9, 16, { ...JOB, weight: 2 }),
+    idea("Finish the report", "work", "Office", [60, 90], 9, 16, { ...JOB, home: true, weight: 2 }),
     idea("Job interview with a student", "work", "Office", 45, 10, 16, { ...JOB, with: ["mate"] }),
   ],
   "teaches": [

@@ -2,9 +2,10 @@
 import * as z from "zod/mini";
 import { changes } from "./changes.ts";
 import { canTake, isFixed, isOnTheirSide } from "./fixed.ts";
-import { kindOf } from "./kinds.ts";
+import { isDeskWork, kindOf } from "./kinds.ts";
 import { earliestIn, latestIn } from "./now.ts";
 import { newPartKey, originOf } from "./parts.ts";
+import { canRebook, nextOne } from "./rebook.ts";
 import { forChild } from "./school-run.ts";
 import { fitsBlock, inThing, isAhead } from "./problems.ts";
 import { HOME, PLACE_KINDS } from "./types.ts";
@@ -25,19 +26,17 @@ const TAKES_WHAT_IT_TAKES: ReadonlySet<PlaceKind> = new Set(["clinic", "salon", 
 const CAN_BE_AT_HOME: ReadonlySet<PlaceKind> = new Set(["food", "cafe", "party"]);
 
 export const canHelp = (person: Person | undefined) => person?.role === "you" || person?.role === "adult";
-export const canRebook = (thing: Thing) => thing.stuck !== null && (thing.place === "airport" || thing.place === "station");
 /** Closed today is closed all day. But a restaurant that said no to 7 may say yes to 8, and there are more flights. */
 export const isOffToday = (thing: Thing) =>
   thing.stuck !== null && !canRebook(thing) && /\b(?:cancell?ed|called off|closed|shut|flooded|burn(?:ed|t) down|sold out|out of order)\b(?!.*\buntil\b)/i.test(thing.stuck);
-/** There is nobody to call when you revise. A study group is another matter. */
-const NOBODY_THERE = /^(?:revis(?:e|ing|ion)|study(?:ing)?|homework|essay)\b(?! (?:group|session|with))/i;
 /** The place and the name both count: a "dentist" at a place we know nothing about still needs your teeth there. */
 export const canGoOnline = (day: Day, thing: Thing) =>
-  !isFixed(day, thing, "place") && !thing.light && !isErrand(thing.title) && !NOBODY_THERE.test(thing.title) && CAN_GO_ONLINE.has(thing.place) && CAN_GO_ONLINE.has(kindOf(thing.title)?.place ?? thing.place);
+  !isFixed(day, thing, "place") && !thing.light && !isErrand(thing.title) && !isDeskWork(thing.title) && CAN_GO_ONLINE.has(thing.place) && CAN_GO_ONLINE.has(kindOf(thing.title)?.place ?? thing.place);
 /** Nobody has the whole team over for lunch because the plumber is late. */
 const WITH_A_CROWD = /\b(?:team|staff|office|company|client|customer|rehearsal|wedding|charity|class|leaving|networking)\b/i;
 export const canBeAtHome = (day: Day, thing: Thing) =>
-  !isFixed(day, thing, "place") && CAN_BE_AT_HOME.has(thing.place) && !WITH_A_CROWD.test(thing.title) && !(kindOf(thing.title)?.job ?? false) && !awayAt(day, thing);
+  !isFixed(day, thing, "place") && !awayAt(day, thing) &&
+  (isDeskWork(thing.title) || (CAN_BE_AT_HOME.has(thing.place) && !WITH_A_CROWD.test(thing.title) && !(kindOf(thing.title)?.job ?? false)));
 /** Nobody fetches half a child. */
 export const canSplit = (day: Day, thing: Thing) => forChild(day, thing) !== "run";
 export const canShorten = (day: Day, thing: Thing) => !isFixed(day, thing, "time") && !TAKES_WHAT_IT_TAKES.has(thing.place);
@@ -128,11 +127,11 @@ const move = lever({
   args: z.strictObject({ thing: aThing, start: aMinute("The new start.") }),
   act(day, { thing: key, start }) {
     const thing = open(day, key);
-    // Nobody can move a flight. But when it is cancelled you can take a later one.
+    // Nobody can move a flight. But when it is cancelled you can look for a later one.
     const rebook = canRebook(thing);
     if (isFixed(day, thing, "time") && !rebook) refuse(`The time of ${nameThing(thing)} is fixed. Hand it over, or leave it for another day.`);
     if (isOffToday(thing)) refuse(`${noStop(thing.stuck!)}, so another time today does not help. Leave it for another day, or do it somewhere else.`);
-    if (rebook && start <= thing.start) refuse(`${nameThing(thing)} can only be swapped for a later one.`);
+    if (rebook && start < nextOne(thing).least) refuse(`${nameThing(thing)} can only be swapped for a later one. Pick ${clock(nextOne(thing).least)} or later, and look for one that really leaves then.`);
     if (start === thing.start) refuse(`${nameThing(thing)} ${agree(thing, "is")} already at ${clock(start)}.`);
     if (start < day.minute) refuse(`${nameThing(thing)} can't move to ${clock(start)}, because it is already ${clock(day.minute)}. Pick a later time.`);
     if (start < earliestIn(day)) refuse(`${clock(start)} is the middle of the night. Pick ${clock(earliestIn(day))} or later.`);
@@ -220,14 +219,14 @@ const goOnline = lever({
 
 const atHome = lever({
   name: "atHome", title: "Have it at home",
-  says: "Have a meal, a coffee or a party at your home instead of going out.",
+  says: "Have a meal, a coffee or a party at your home instead of going out, or do there what you do alone at a desk.",
   args: z.strictObject({ thing: aThing }),
   act(day, { thing: key }) {
     const thing = open(day, key);
     if (thing.where === HOME) refuse(`${nameThing(thing)} ${agree(thing, "is")} at home already.`);
     const trip = awayAt(day, thing);
     if (trip) refuse(`${whoIn(day, thing.doer)} can't be home at ${clock(thing.start)}, because of ${nameThing(trip)}. Move it, or leave it for another day.`);
-    if (!canBeAtHome(day, thing)) refuse(`${nameThing(thing)} can't happen at home. Only a meal, a coffee or a party can.`);
+    if (!canBeAtHome(day, thing)) refuse(`${nameThing(thing)} can't happen at home. Only a meal, a coffee, a party or work at a desk can.`);
     // The restaurant is not coming along.
     const guests = thing.with.filter((p) => personOf(day, p)?.role !== "desk");
     return replace(day, thing, { ...thing, place: "home", where: HOME, with: guests, stuck: null });

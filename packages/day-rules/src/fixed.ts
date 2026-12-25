@@ -15,10 +15,14 @@ export function isFixed(day: Day, thing: Thing, what: Firm): boolean {
   if (what === "today" && thing.state === "off" && thing.stuck !== null) return false;
   // Trains, exams, the dentist and whoever plans the shifts all have a clock and a door of their own.
   if (kindOf(thing.title)?.firm.includes(what)) return true;
+  if (what === "time" && TIMETABLE.test(thing.title)) return true;
   // And so has the school. A child is waiting there.
   const child = forChild(day, thing);
   return what === "time" ? child !== null || isArrival(thing) : child === "run" || (what === "today" && child === "minding");
 }
+
+/** A yoga class starts when it starts, and the others are there. Yoga alone can wait. */
+const TIMETABLE = /\b(?:class(?:es)?|lessons?|course|tournament|game)\b/i;
 
 /** Whoever gets off a train is there when the train is. */
 const isArrival = (thing: Thing) => (thing.place === "station" || thing.place === "airport") && isLift(thing.title) && thing.with.length > 0;

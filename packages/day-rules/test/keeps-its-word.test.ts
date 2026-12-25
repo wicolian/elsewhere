@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyShock, letters, measure, plan, problems, promise, pull, read, SAMPLES, TEMPERS, toTell } from "../src/index.ts";
+import { applyShock, changes, clock, letters, measure, plan, problems, promise, pull, read, SAMPLES, TEMPERS, toTell } from "../src/index.ts";
 import type { Day, TemperKey, Thing } from "../src/index.ts";
 import { madeUp } from "../made-up/day.ts";
 
@@ -103,4 +103,29 @@ describe("the words other people receive", () => {
     const { says } = pull(day, "hand", { thing: find(day, /baby/).key, to: "dad" });
     expect(says).toMatch(/^Dad takes the baby to the doctor/);
   });
+});
+
+it("a cancelled flight is a task for you, and never five minutes later", () => {
+  const day = broken("10am call with investors, 2pm flight to Berlin. The flight got cancelled.");
+  const flight = day.things.find((t) => t.title.startsWith("Flight"))!;
+  expect(() => pull(day, "move", { thing: flight.key, start: flight.start + 30 })).toThrow("Pick 3 pm or later, and look for one that really leaves then.");
+  const after = plan(day, "keep").day, now = after.things.find((t) => t.key === flight.key)!;
+  expect(now.start - flight.start).toBeGreaterThanOrEqual(120);
+  expect(toTell(day, after)).toEqual([{ who: "the airline", thing: flight.key, says: `Look for a later flight to Berlin. This plan needs one at about ${clock(now.start)}.` }]);
+});
+
+it("nobody else is in your deep work, and the office hours are more than one", () => {
+  const day = broken("9 to 11 deep work, 1 to 2 office hours, 3pm faculty meeting. I woke up with a migraine.");
+  const later = day.things.reduce((d, t) => pull(d, "later", { thing: t.key }).day, day);
+  expect(toTell(day, later).map((t) => t.says)).toEqual(["Tell your students that the office hours have to wait for another day.", "Tell the others in the faculty meeting that it has to wait for another day."]);
+});
+
+it("asks Mum the way you would, and whoever takes over does not come along with themselves", () => {
+  const day = broken("3pm pick up Leo with my wife, 4:30 take Mum to the hospital. I woke up with a migraine.");
+  const [fetch, hospital] = day.things, wife = day.people.find((p) => p.name === "Your wife")!;
+  const after = pull(pull(day, "hand", { thing: fetch!.key, to: wife.key }).day, "later", { thing: hospital!.key }).day;
+  expect(changes(day, after).map((c) => c.says)).toEqual(["Your wife picks up Leo instead of you.", "Taking Mum to the hospital waits for another day."]);
+  const said = Object.fromEntries(letters(day, after).map((l) => [l.to, l.text]));
+  expect(said[wife.key]).toContain("Could you pick up Leo at 3 pm?");
+  expect(said.mum).toContain("Can I take you to the hospital another day?");
 });

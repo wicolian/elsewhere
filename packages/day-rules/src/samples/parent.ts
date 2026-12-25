@@ -30,17 +30,17 @@ export const PARENT: Sample = {
       thing({ key: "dinner", title: "Birthday dinner for Jo", place: "food", where: "Luigi's", from: "19:00", to: "21:00", with: ["jo", "leo", "restaurant"], weight: 2, firm: ["who"] }),
     ],
     blocks: [
-      block("jo-class", "jo", "8:30", "12:30", null, "Jo is teaching until 12:30."),
-      block("dad-physio", "dad", "8:30", "10:45", null, "Dad is at physio until 10:45."),
+      block("jo-class", "jo", "8:30", "12:30", "Jo's school", "Jo is teaching until 12:30."),
+      block("dad-physio", "dad", "8:30", "10:30", "Physio", "Dad is at physio until 10:30."),
     ],
   },
   shocks: [
     shock("fever", "School just called. Leo has a fever.", {
-      move: [move("pickup", "9:20", "9:35")],
+      move: [move("pickup", "9:30", "9:45")],
       add: [
-        thing({ key: "care", title: "Look after Leo", place: "home", where: HOME, from: "9:55", to: "18:00", with: ["leo"], weight: 2, firm: ["time", "place", "today"], light: true }),
+        thing({ key: "care", title: "Look after Leo", place: "home", where: HOME, from: "10:20", to: "18:00", with: ["leo"], weight: 2, firm: ["time", "place", "today"], light: true }),
       ],
-      blocks: [block("leo-ill", "leo", "9:55", "24:00", HOME, "Leo has a fever.")],
+      blocks: [block("leo-ill", "leo", "10:20", "24:00", HOME, "Leo has a fever.")],
     }),
     shock("car", "The car won't start.", { travel: 50 }),
     shock("pitch", "The 11:30 pitch moved to 3.", { move: [move("pitch", "15:00", "16:00")] }),

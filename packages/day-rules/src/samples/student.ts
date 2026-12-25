@@ -16,7 +16,7 @@ export const STUDENT: Sample = {
       person("omar", "Omar", "adult", "home", 1),
       person("kit", "Kit", "adult", "home", 2),
       person("lena", "Lena", "adult", "work", 3),
-      person("rafa", "Rafa", "adult", "work", 4),
+      person("rafa", "Rafa", "desk", "work", 4),
       person("mum", "Mum", "adult", "home", 5),
       person("exams", "The exams office", "desk", "home", 6),
       person("agent", "The letting agent", "desk", "home", 7),
@@ -32,7 +32,7 @@ export const STUDENT: Sample = {
     blocks: [],
   },
   shocks: [
-    shock("exam", "The exam moved to 2.", { move: [move("exam", "14:00", "16:00")] }),
+    shock("exam", "The exam moved to 5.", { move: [move("exam", "17:00", "19:00")] }),
     shock("strike", "The buses are on strike. You have to walk everywhere.", { travel: 60 }),
     shock("sick", "You have food poisoning.", { blocks: [block("you-ill", "you", "7:50", "24:00", HOME, "You have food poisoning.")] }),
     shock("shift", "Rafa needs you at the cafe from 9.", { move: [move("shift", "9:00", "13:30")] }),

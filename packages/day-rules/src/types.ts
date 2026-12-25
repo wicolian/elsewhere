@@ -10,7 +10,7 @@ export type PlaceKind = (typeof PLACE_KINDS)[number];
 export type Person = {
   key: string;
   name: string;
-  /** desk: a business, not somebody you know. */
+  /** desk: a business or a customer. You can ask them for another day, but they don't do your things for you. */
   role: "you" | "adult" | "child" | "desk";
   /** Who to ask for what. Your dad does not give your pitch, and a colleague does not fetch your child. */
   side: "home" | "work";

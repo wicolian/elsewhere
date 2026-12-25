@@ -10,7 +10,7 @@ import type { Doc, Id } from "../_generated/dataModel";
 import { internalMutation } from "../_generated/server";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { startAsk } from "../ask";
-import { agentsOf, openAsk, temperOf } from "../desk";
+import { agentsOf, openAsk, readingOf, temperOf } from "../desk";
 import { mailed } from "../google/mail";
 import { phoneOf, stillTalking } from "./phones";
 import { page, photon, say } from "./photon";
@@ -63,10 +63,7 @@ export const read = internalMutation({
     const phone = await linked(ctx, id);
     const row = phone && (await ctx.db.get("days", phone.day));
     if (!row || phone.waits !== "reading") return null;
-    const reading = await ctx.db
-      .query("readings")
-      .withIndex("by_day", (q) => q.eq("day", row._id))
-      .first();
+    const reading = await readingOf(ctx, row._id);
     if (reading?.text) return null; // There is more to read already, and news of that will come.
     const note = reading?.unsure.join(" ") ?? "";
     const day = await load(ctx, row);

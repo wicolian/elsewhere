@@ -12,7 +12,7 @@ import { query } from "./elsewhere";
 import { atMostForAll } from "./limits";
 import { load, rowsOf, save } from "./rows";
 import { NAME_CHARS } from "./sizes";
-import { contactsIn } from "./desk";
+import { contactsIn, readingOf } from "./desk";
 import { drop } from "./sweep";
 
 const HOUR = 3_600_000;
@@ -90,13 +90,7 @@ export const view = query({
     const { day: row, owner } = await enter(ctx, id, who, "see");
     const letters = (await rowsOf(ctx, "letters", row._id)).filter(({ state }) => state !== "unneeded");
     const sample = SAMPLES.find((one) => one.key === row.sample);
-    const words =
-      owner && !ctx.world
-        ? await ctx.db
-            .query("readings")
-            .withIndex("by_day", (q) => q.eq("day", row._id))
-            .first()
-        : null;
+    const words = owner && !ctx.world ? await readingOf(ctx, row._id) : null;
     const kept = owner && !ctx.world ? await contactsIn(ctx, row) : [];
     const reach = new Map(
       kept.flatMap(({ key, contact: { phone, email } }) =>

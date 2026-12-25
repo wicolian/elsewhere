@@ -1,5 +1,6 @@
 import type { Day } from "day-rules";
 import { byRules, hear, takeIn } from "../../convex/words/check";
+import type { Found } from "../../convex/words/check";
 import type { Mark } from "../pages/new/Words";
 
 export type Understood = {
@@ -35,6 +36,18 @@ export function understand(text: string, before: Day): Understood {
     notes: [
       ...reading.unsure.map(({ says, kind }) => ({ says, guess: kind === "guessed" })),
       ...unsure.map((says) => ({ says, guess: false })),
+      ...helpers(found).map((says) => ({ says, guess: false })),
     ],
   };
+}
+
+/** Whoever is in no thing of the day was named because they can help. Without a word about it nobody knows we heard that. */
+function helpers({ people, things, busy, shock }: Found): string[] {
+  const needed = [...things, ...(shock?.add ?? [])].flatMap(({ doer, with: others }) => [doer, ...others]);
+  const isHelper = ({ key, role }: Found["people"][number]) =>
+    role === "adult" && !needed.includes(key) && !shock?.blocks.some(({ who }) => who === key);
+  return people.filter(isHelper).map(({ key, name }) => {
+    const hours = busy.find(({ who }) => who === key)?.blocks.map(({ why }) => why) ?? [];
+    return hours.join(" ") || `${name} can help.`;
+  });
 }

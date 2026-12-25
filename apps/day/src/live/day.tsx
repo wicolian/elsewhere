@@ -6,7 +6,7 @@ import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import { asked, ready } from "../site/watch";
 import type { Brought } from "./calendar";
-import { planFrom, stateFrom } from "./fromServer";
+import { plansFrom, stateFrom } from "./fromServer";
 import { useOwning } from "./owning";
 import { attempt, orTell, type Tell } from "./problem";
 import type { DayApp, DayState, Plan } from "./types";
@@ -93,7 +93,7 @@ export function useLiveDay({ id, meanwhile, share, restart, rephrase, brought, t
 function usePlans(mine: { day: Id<"days"> } | "skip", who: { visitor: string; share?: string }) {
   const ask = useQuery(api.ask.current, mine);
   const work = useQuery(api.ask.view, ask ? { ask, ...who } : "skip");
-  const plans = useMemo(() => (ask && work?.agents.length ? work.agents.map(planFrom) : null), [ask, work]);
+  const plans = useMemo(() => (ask && work?.agents.length ? plansFrom(work) : null), [ask, work]);
   const isReady = plans?.every(({ doing }) => doing === null) ?? false;
   useEffect(() => {
     if (isReady) ready();

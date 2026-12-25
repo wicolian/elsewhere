@@ -4,7 +4,8 @@ import { HELD } from "./held";
 import type { DayState, Letter, Plan } from "./types";
 
 type Seen = typeof api.days.view._returnType;
-type Agent = (typeof api.ask.view._returnType)["agents"][number];
+type Work = typeof api.ask.view._returnType;
+type Agent = Work["agents"][number];
 
 export const stateFrom = (id: string, seen: Seen): DayState => ({
   id,
@@ -25,7 +26,10 @@ function letterFrom({ token, state, about, at, ...letter }: Seen["letters"][numb
   return [{ ...letter, link, state: state === "sending" ? "sent" : state }];
 }
 
-export const planFrom = ({
+export const plansFrom = ({ agents, earlier }: Work): Plan[] =>
+  agents.map((agent) => ({ ...planFrom(agent), earlier: agent.mode === "replay" ? earlier : null }));
+
+const planFrom = ({
   key,
   name,
   says,
@@ -36,7 +40,7 @@ export const planFrom = ({
   doing,
   rank,
   ...result
-}: Agent): Plan => ({
+}: Agent): Omit<Plan, "earlier"> => ({
   ...{ key, name, says, world, rank, changes: result.changes as Plan["changes"], problems: result.problems },
   doing: state === "working" ? doing : null,
   shape: state === "done" ? result.shape : null,

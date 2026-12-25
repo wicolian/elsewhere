@@ -9,7 +9,7 @@ import { newToken } from "./access";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, internalQuery as rawQuery } from "./_generated/server";
-import { tellDay, tellOthers } from "./brief";
+import { tellDay, tellOthers, tellPulled } from "./brief";
 import { bestFirst, partTwins } from "./compare";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { agentsOf, contactsIn, isOpen, saidNoToday, temperOf, toPlan } from "./desk";
@@ -135,12 +135,14 @@ export const tryLevers = internalMutation({
       return { says: pulls.map(() => "Nobody is waiting for this plan any more. Stop."), works: true };
     const { told, outcome, doing } = await pullFor(ctx, agent, pulls, false, await noes(ctx, agent.day));
     await ctx.db.patch("agents", agent._id, { outcome, doing });
-    const left = outcome?.problems ?? [];
-    const works = outcome !== null && left.length === 0;
-    const now = works
-      ? "No problems left. The day works."
-      : `Problems left after all of this: ${left.join(" ") || "the same as before."}`;
-    return { says: told.map(({ says }, i) => (i === told.length - 1 ? `${says} ${now}` : says)), works };
+    const left = outcome && outcome.problems;
+    return {
+      says: tellPulled(
+        told.map(({ says }) => says),
+        left,
+      ),
+      works: left?.length === 0,
+    };
   },
 });
 

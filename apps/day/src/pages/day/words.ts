@@ -60,8 +60,15 @@ export function gist(plan: Plan, plans: Plan[]): string {
   return [...says, ...(rest > 0 ? [`And ${rest} more.`] : [])].join(" ");
 }
 
-export const MADE_BY: Record<Plan["by"], string> = {
-  ai: "An AI made this one.",
-  helped: "An AI started this one and plain rules finished it.",
-  rules: "Plain rules made this one, without an AI.",
-};
+/** Who made a plan. A run that was recorded is never passed off as one that happened just now. */
+export function madeBy({ by, earlier }: Pick<Plan, "by" | "earlier">): string {
+  if (by === "rules") return "Plain rules made this one, without an AI.";
+  const who = earlier ? earlier.model : "An AI",
+    when = earlier ? ` on ${dateOf(earlier.on)}, and you see that run again` : "";
+  return by === "ai"
+    ? `${who} made this one${when}.`
+    : `${who} started this one${when}. Plain rules finished it just now.`;
+}
+/** "2026-12-26" as "26 December". */
+const dateOf = (on: string) =>
+  new Date(`${on}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" });

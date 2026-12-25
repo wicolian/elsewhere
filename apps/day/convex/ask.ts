@@ -83,6 +83,13 @@ export async function startAsk(ctx: MutationCtx, id: Id<"days">, who: Who): Prom
   return ask;
 }
 
+/** Whether a model is switched on here, and which one did the sample days earlier. */
+export const planners = query({
+  args: {},
+  returns: v.object({ live: v.boolean(), earlier: v.union(v.string(), v.null()) }),
+  handler: async () => ({ live: !!env.AGENT_MODEL, earlier: RECORDINGS[0]?.model ?? null }),
+});
+
 /** What a model did with this very day before: a sample with one thing gone wrong, and nothing touched since. */
 function recordingOf(row: Doc<"days">, now: Day) {
   const [shock, ...more] = row.shocks;
@@ -94,10 +101,10 @@ function recordingOf(row: Doc<"days">, now: Day) {
     shapeOf(now) === shapeOf(fresh) &&
     now.travel === fresh.travel &&
     now.blocks.length === fresh.blocks.length;
-  return isFresh
-    ? RECORDINGS.find((one) => one.sample === sample.key && one.shock === shock)?.pulls
-    : undefined;
+  return isFresh ? recordedFor(row)?.pulls : undefined;
 }
+const recordedFor = ({ sample, shocks }: Doc<"days">) =>
+  RECORDINGS.find((one) => one.sample === sample && one.shock === shocks[0]);
 
 /** The plans of a day that are open right now, for a screen that has just been opened. */
 export const current = query({
@@ -111,10 +118,14 @@ export const view = query({
   args: { ask: v.id("asks"), ...key },
   handler: async (ctx, { ask: id, ...who }) => {
     const ask = (await ctx.db.get("asks", id)) ?? refuse(OVER);
-    await enter(ctx, ask.day, who, "see");
+    const { day } = await enter(ctx, ask.day, who, "see");
     const agents = isOpen(ask) || ask.kept ? await agentsOf(ctx, ask._id) : [];
+    const isPlayed = agents.some(({ mode }) => mode === "replay");
+    const { model, on } = (isPlayed && recordedFor(day)) || { model: null, on: null };
     return {
       day: ask.day,
+      /** The model whose earlier run is played here, and when that was. */
+      earlier: model && on ? { model, on } : null,
       state: ask.state,
       kept: ask.kept,
       startedAt: ask.startedAt,

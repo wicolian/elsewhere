@@ -11,7 +11,7 @@ import { TownPrint } from "../../ui/TownPrint";
 import { Change } from "./Change";
 import { WhoSends } from "./Mail";
 import { Walk } from "./Walk";
-import { agree, count, daysOf, MADE_BY, messages } from "./words";
+import { agree, count, daysOf, madeBy, messages } from "./words";
 
 /** How long full colour takes to run over the whole picture when a plan becomes real. */
 const FLOOD = 1300;
@@ -137,7 +137,7 @@ export function OnePlan({ app, real, plan, back }: Props) {
           </>
         )}
         <p className="by">
-          {MADE_BY[plan.by]} {!found.length && "The checker found nothing wrong with it."}
+          {madeBy(plan)} {!found.length && "The checker found nothing wrong with it."}
         </p>
         <div className="commit">
           {found.length > 0 && (

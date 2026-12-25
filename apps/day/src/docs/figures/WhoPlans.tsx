@@ -3,9 +3,10 @@ import { api } from "../../../convex/_generated/api";
 
 /** Who plans on this very site at this moment. It is asked for, because a page would soon be wrong about it. */
 export function WhoPlans() {
-  const hasModel = useQuery(api.words.read.helped);
-  if (hasModel === undefined) return null;
-  return hasModel
-    ? "On this site a model is switched on right now, so all eight are AI agents."
+  const planners = useQuery(api.ask.planners);
+  if (!planners) return null;
+  if (planners.live) return "On this site a model is switched on right now, so all eight are AI agents.";
+  return planners.earlier
+    ? `On this site no model is switched on right now. For the sample days you see plans that ${planners.earlier} made earlier, played again in new worlds, and for a day of your own plain rules make all eight.`
     : "On this site no model is switched on right now, so plain rules make all eight.";
 }

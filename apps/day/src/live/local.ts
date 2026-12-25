@@ -185,6 +185,7 @@ function rank(real: Day, copies: Record<string, Copy>): Plan[] {
     ...{
       rank: done ? order.indexOf(one) + 1 : null,
       by: "rules",
+      earlier: null,
       world: null,
       failed: false,
       problems: one.left,

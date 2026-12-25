@@ -113,6 +113,8 @@ export type Plan = {
   shape: string | null;
   /** who made it: a model, a model that the rules had to help, or the rules alone */
   by: "ai" | "helped" | "rules";
+  /** a run of a model from an earlier day, played again. Which model that was, and when */
+  earlier: { model: string; on: string } | null;
   /** what does not work in it, or not yet. A plan that is ready with something in here could not save the whole day */
   problems: string[];
   changes: Change[];

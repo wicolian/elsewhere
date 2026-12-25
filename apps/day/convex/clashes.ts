@@ -1,6 +1,6 @@
 // The plan and the real day changed the same thing. Said the way a person would, with what each side says.
 import type { Clash } from "convex-elsewhere";
-import { clock } from "day-rules";
+import { clock, nameThing } from "day-rules";
 
 const STATE = { on: "still on", off: "dropped", later: "left for another day" };
 const FIELDS: Record<string, { what: string; show: (value: never) => string }> = {
@@ -16,7 +16,7 @@ const FIELDS: Record<string, { what: string; show: (value: never) => string }> =
   },
   place: { what: "The place of", show: (place: string) => place },
   where: { what: "The place of", show: (where: string) => where },
-  state: { what: "Whether to do", show: (state: keyof typeof STATE) => STATE[state] },
+  state: { what: "What becomes of", show: (state: keyof typeof STATE) => STATE[state] },
   stuck: { what: "What stands in the way of", show: (why: string | null) => why ?? "nothing" },
 };
 
@@ -29,13 +29,13 @@ export function tellClash({ key, field, why, reality, world }: Clash, row: unkno
   if (why !== "both-changed" || !told)
     return {
       key,
-      says: `${title ?? name ?? "Something in this plan"} changed on the real day as well`,
+      says: `${title ?? name ?? "Something in this plan"} has changed in your day too. Which one counts?`,
       reality: why === "removed-in-reality" ? "gone" : "as it is now",
       world: why === "removed-in-world" ? "gone" : "as in the plan",
     };
   return {
     key,
-    says: `${told.what} ${title ?? "something"} changed on the real day as well`,
+    says: `${told.what} ${title ? nameThing({ title }) : "something"} has changed in your day too. Which one counts?`,
     reality: told.show(reality as never),
     world: told.show(world as never),
   };

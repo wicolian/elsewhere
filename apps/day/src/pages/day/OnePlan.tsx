@@ -192,7 +192,7 @@ function Settle({ clash, choice, choose }: SettleProps) {
       <legend>{clash.says}</legend>
       {(["reality", "world"] as const).map((side) => (
         <button key={side} type="button" aria-pressed={choice === side} onClick={() => choose(side)}>
-          {side === "reality" ? "Today says" : "This copy says"} {clash[side]}
+          {side === "reality" ? "In your day:" : "In this plan:"} {clash[side]}
         </button>
       ))}
     </fieldset>

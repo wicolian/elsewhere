@@ -48,7 +48,7 @@ export const start = mutation({
 
 /** Everything on the screen about one day, for real or in a plan. */
 export const view = query({
-  args: { day: v.id("days"), ...key },
+  args: { day: v.string(), ...key },
   handler: async (ctx, { day: id, ...who }) => {
     const { day: row, owner } = await enter(ctx, id, who, "see");
     const letters = (await rowsOf(ctx, "letters", row._id)).filter(({ state }) => state !== "unneeded");
@@ -86,7 +86,7 @@ export const view = query({
 /** Somebody has the day open. Tells the screen what time it is here. */
 // elsewhere-ignore: the desk is about plans, so none of it is ever inside one
 export const here = mutation({
-  args: { day: v.id("days"), ...key },
+  args: { day: v.string(), ...key },
   returns: v.number(),
   handler: async (ctx, { day: id, ...who }) => {
     const { day, owner } = await enter(ctx, id, who, "see");

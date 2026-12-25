@@ -67,6 +67,8 @@ export default defineSchema({
     /** The words the rules wrote. While these stay the same, words of your own are left alone. */
     drafted: v.string(),
     state: letterState, note: maybe, at: v.number(),
+    /** What a no to each thing in it means, in a sentence. */
+    ifNo: v.optional(v.array(v.object({ thing: v.string(), says: v.string() }))),
   }).index("by_day", ["day", "to"]),
 
   // ---- the desk ----

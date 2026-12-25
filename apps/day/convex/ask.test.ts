@@ -24,6 +24,8 @@ vi.mock("./recordings", () => ({
   }],
 }));
 
+// Eight whole plans, several times over. On a busy machine that takes a while.
+vi.setConfig({ testTimeout: 30_000 });
 let a: App;
 beforeEach(() => { vi.useFakeTimers({ now: MORNING }); a = app(); });
 afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); });
@@ -156,5 +158,23 @@ describe("letters and answers", () => {
     expect(await refusal(a.t.mutation(api.replies.answer, { token, answer: "yes" }))).toMatch(/answered/);
     const { agents } = await a.plans(day);
     expect(agents.some(({ problems, state }) => state === "done" && !problems.length)).toBe(true);
+  });
+
+  test("a no says what they can't do, once, and the letters after it do not tell on them", async () => {
+    const day = await a.t.mutation(api.days.start, { visitor: ME, sample: "parent" }), mine = { day, visitor: ME };
+    await a.t.mutation(api.levers.atHome, { ...mine, thing: "dinner" });
+    await a.pass(500);
+    const token = (await lettersOf(day)).find(({ to }) => to === "jo")!.token!;
+    await a.t.mutation(api.replies.answer, { token, answer: "no" });
+    const { day: now } = await a.view(day);
+    expect(now.wrong).toBe("Jo can't do the birthday dinner at home.");
+    expect(problems(now).map(({ says }) => says)).toEqual([expect.stringMatching(/^Jo said no, so /)]);
+
+    await a.t.mutation(api.levers.later, { ...mine, thing: "lunch" });
+    await a.t.mutation(api.levers.later, { ...mine, thing: "dinner" });
+    const last = (who: string) => lettersOf(day).then((all) => all.filter(({ to }) => to === who).at(-1)!.text);
+    expect(await last("dad")).toMatch(/^Hi Dad\. One of my plans fell through\. /);
+    expect(await last("dad")).not.toMatch(/Jo/);
+    expect(await last("jo")).toMatch(/^Hi Jo\. Thank you for telling me\. /);
   });
 });

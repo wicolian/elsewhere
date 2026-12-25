@@ -27,6 +27,13 @@ describe("who may see and change a day", () => {
     expect((await a.view(day)).day.things).toHaveLength(1);
   });
 
+  test("an address that was never a day gets the same answer as a day that is gone", async () => {
+    const day = "jn7notaday", who = { visitor: ME };
+    expect(await refusal(a.t.query(api.days.view, { day, ...who }))).toBe(GONE);
+    expect(await refusal(a.t.mutation(api.days.here, { day, ...who }))).toBe(GONE);
+    expect(await refusal(a.t.query(api.ask.current, { day, ...who }))).toBe(GONE);
+  });
+
   test("a link lets people look, not touch, until you take it back", async () => {
     const day = await a.ownDay();
     const share = (await a.t.mutation(api.days.share, { day, visitor: ME }))!;

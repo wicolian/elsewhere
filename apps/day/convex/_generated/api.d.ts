@@ -19,6 +19,7 @@ import type * as days from "../days.js";
 import type * as desk from "../desk.js";
 import type * as elsewhere from "../elsewhere.js";
 import type * as hear from "../hear.js";
+import type * as ifNo from "../ifNo.js";
 import type * as letters from "../letters.js";
 import type * as levers from "../levers.js";
 import type * as limits from "../limits.js";
@@ -51,6 +52,7 @@ declare const fullApi: ApiFromModules<{
   desk: typeof desk;
   elsewhere: typeof elsewhere;
   hear: typeof hear;
+  ifNo: typeof ifNo;
   letters: typeof letters;
   levers: typeof levers;
   limits: typeof limits;

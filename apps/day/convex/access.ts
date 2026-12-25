@@ -29,7 +29,9 @@ export const accountOf = async (ctx: Pick<QueryCtx, "auth">): Promise<string | n
 export type Entered = { day: Doc<"days">; owner: boolean };
 
 /** The day, if this caller may see or change it. In a copy, the row is the copy's and the rights are those of now. */
-export async function enter(ctx: Ctx, id: Id<"days">, who: Key | typeof CREW, to: "see" | "change"): Promise<Entered> {
+export async function enter(ctx: Ctx, given: string, who: Key | typeof CREW, to: "see" | "change"): Promise<Entered> {
+  // It may come out of an address somebody typed.
+  const id = ctx.db.normalizeId("days", given) ?? refuse(GONE);
   const day = await ctx.db.get("days", id);
   if (who === CREW) return { day: day ?? refuse(GONE), owner: true };
   const real = ctx.world ? await ctx.runQuery(internal.access.asItIs, { day: id, world: ctx.world.id }) : day;

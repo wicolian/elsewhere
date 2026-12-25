@@ -8,6 +8,7 @@ import { enter, key, newToken, refuse } from "./access";
 import { internal } from "./_generated/api";
 import type { DataModel, Doc } from "./_generated/dataModel";
 import { internalMutation, mutation } from "./elsewhere";
+import { FELL_THROUGH, ifNo, kindly } from "./ifNo";
 import { LETTER_CHARS } from "./sizes";
 import { rowsOf } from "./rows";
 
@@ -15,12 +16,17 @@ export type Ctx = MutationCtx<DataModel>;
 
 /** Make the letters say what is true now. For real they go at once, in a copy they wait. */
 export async function retell(ctx: Ctx, { _id: day, midnight }: Doc<"days">, before: Day, after: Day) {
-  const wanted = draft(before, after).map((letter) => (after.minute < 0 ? { ...letter, text: dated(letter.text, midnight) } : letter));
+  const all = await rowsOf(ctx, "letters", day);
+  const noes = all.filter(({ state, ifNo }) => state === "no" && ifNo?.some(({ says }) => says === after.wrong)).map(({ to }) => to);
+  const wanted = draft(before, noes.length ? { ...after, wrong: FELL_THROUGH } : after).map((letter) => {
+    const text = kindly(letter.text, noes.includes(letter.to));
+    return { ...letter, text: after.minute < 0 ? dated(text, midnight) : text };
+  });
   const said: { to: string; asks: boolean; text: string }[] = [];
-  const held = ctx.world ? (await rowsOf(ctx, "letters", day)).filter(({ state }) => state === "held" || state === "unneeded") : [];
+  const held = ctx.world ? all.filter(({ state }) => state === "held" || state === "unneeded") : [];
   for (const { to, asks, about, text } of wanted) {
     const mine = held.find((letter) => letter.to === to);
-    const says = { asks, about, drafted: text, at: ctx.now() };
+    const says = { asks, about, drafted: text, at: ctx.now(), ifNo: ifNo(before, after, to, about) };
     if (mine) {
       // Your own words stay, as long as they are still about the same thing.
       const words = mine.drafted === text ? mine.text : text;

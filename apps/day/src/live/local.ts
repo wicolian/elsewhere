@@ -21,15 +21,19 @@ import type { DayApp, Letter, Plan, Yours } from "./types";
 import { understand } from "./understand";
 
 type Copy = { day: Day; doing: string | null; words: Record<string, string> };
+/** `about`: the things it asks somebody for. */
+type Sent = Letter & { about: string[] };
 type Room = {
   real: Day;
-  letters: Letter[];
+  letters: Sent[];
   yours: Yours[];
   copies: Record<string, Copy> | null;
 };
 
 type Arrival = { sample?: Sample; broke?: string | null; solved?: boolean };
 
+/** How long somebody waits for you to answer in their place. */
+const PATIENCE = 45_000;
 /** How long one lever takes to pull in the browser version, so you can follow what happens. */
 const BEAT = 420;
 
@@ -107,25 +111,28 @@ export function useLocalDay({ sample = SAMPLES[0]!, broke = null, solved = false
       const copy = room.copies?.[key];
       if (!copy) return false;
       const held = lettersOf(room.real, copy);
+      // One of them waits for you to answer in their place, as on the server. The others answer by themselves.
+      const yours = held.find(
+        ({ to, asks }) => asks && copy.day.people.some(({ key, role }) => key === to && role === "adult"),
+      );
       setRoom({
         real: copy.day,
         copies: null,
-        letters: held.map((letter) => ({ ...letter, state: "sent" })),
+        letters: held.map((letter) => ({
+          ...{ ...letter, state: "sent" },
+          waits: letter === yours ? Date.now() + PATIENCE : null,
+        })),
         yours: toTell(room.real, copy.day).map((one) => ({ ...one, done: false })),
       });
       held.forEach((letter, i) => {
         if (!letter.asks) return;
-        later(2600 + i * 1400, () =>
-          setRoom((now) => ({
-            ...now,
-            letters: now.letters.map((one) =>
-              one.to === letter.to ? { ...one, state: "yes", note: "Of course. On it." } : one,
-            ),
-          })),
+        later(letter === yours ? PATIENCE : 2600 + i * 1400, () =>
+          setRoom((now) => answered(now, letter.to, "yes", "Of course. On it.")),
         );
       });
       return true;
     },
+    answerFor: ({ to }, answer, note) => setRoom((now) => answered(now, to, answer, note)),
     async pull(key, name, args) {
       try {
         const day = key ? room.copies?.[key]?.day : room.real;
@@ -164,11 +171,34 @@ function arrive(room: Room, sample: Sample, broke: string | null, solved: boolea
   return { ...room, real, copies: Object.fromEntries(TEMPERS.map(({ key }) => [key, finished(key)])) };
 }
 
-const lettersOf = (real: Day, copy: Copy): Letter[] =>
-  letters(real, copy.day).map(({ to, asks, text }) => ({
+const lettersOf = (real: Day, copy: Copy): Sent[] =>
+  letters(real, copy.day).map(({ to, asks, about, text }) => ({
     ...HELD,
-    ...{ to, asks, text: copy.words[to] ?? text },
+    ...{ to, asks, about, text: copy.words[to] ?? text },
   }));
+
+/** An answer is a new fact: after a no they are not free for what they were asked for, and the day is broken again. */
+function answered(now: Room, to: string, answer: "yes" | "no", note?: string): Room {
+  const letter = now.letters.find((one) => one.to === to && one.state === "sent");
+  if (!letter) return now;
+  const all = now.letters.map((one) =>
+    one === letter ? { ...one, state: answer, note: note ?? null, waits: null } : one,
+  );
+  if (answer === "yes") return { ...now, letters: all };
+  const why = `${now.real.people.find(({ key }) => key === to)?.name ?? "They"} said no.`;
+  const lost = now.real.things.filter(
+    ({ key, state, doer, with: others }) =>
+      letter.about.includes(key) && state === "on" && (doer === to || others.includes(to)),
+  );
+  const blocks = lost.map(({ key, start, end }) => ({
+    ...{ key: `no-${to}-${key}-${now.real.blocks.length}` },
+    ...{ who: to, from: start, until: end, where: null, why },
+  }));
+  return {
+    ...{ ...now, letters: all, copies: null },
+    real: { ...now.real, wrong: why, blocks: [...now.real.blocks, ...blocks] },
+  };
+}
 
 function rank(real: Day, copies: Record<string, Copy>): Plan[] {
   const all = TEMPERS.map((temper) => {

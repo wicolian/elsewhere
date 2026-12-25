@@ -1,6 +1,6 @@
-import { useQuery } from "convex/react";
+import { useMutation, useQuery } from "convex/react";
 import { clock, inside } from "day-rules";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "wouter";
 import { api } from "../../convex/_generated/api";
 import { useTitle } from "../site/title";
@@ -17,6 +17,12 @@ type Letter = typeof api.replies.view._returnType;
 export function Reply() {
   const { token = "" } = useParams<{ token: string }>();
   const letter = useQuery(api.replies.view, { token });
+  const open = useMutation(api.replies.open);
+  const isPlayed = letter?.sample && letter.asks && letter.state === "sent";
+  // The app answers for made-up people. Not while somebody is reading what they were asked.
+  useEffect(() => {
+    if (isPlayed) void open({ token }).catch(() => {});
+  }, [isPlayed, open, token]);
   useTitle(letter ? `A message for ${letter.to}` : "A message");
   return (
     <div className="page reply">

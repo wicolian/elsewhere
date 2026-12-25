@@ -356,6 +356,32 @@ describe("letters and answers", () => {
     expect(await last("jo")).toMatch(/^Hi Jo\. Thank you for telling me\. /);
   });
 
+  test("on a sample day one person waits for you to answer in their place, longer with their page open, and says no without you", async () => {
+    const keptDay = async () => {
+      const day = await a.brokenDay();
+      await keep(bestOf(await a.plans(day)).world);
+      await a.pass(12_000);
+      const waiting = (await lettersOf(day)).filter(({ asks, state }) => asks && state === "sent");
+      expect(waiting).toHaveLength(1);
+      return { day, token: waiting[0]!.token!, who: waiting[0]!.to };
+    };
+    const stateOf = async ({ day, who }: { day: Id<"days">; who: string }) =>
+      (await lettersOf(day)).findLast(({ to }) => to === who)!.state;
+
+    const said = await keptDay();
+    await a.t.mutation(api.replies.answer, { token: said.token, answer: "yes" });
+    await a.pass(60_000, 5_000);
+    expect(await stateOf(said)).toBe("yes");
+    expect((await lettersOf(said.day)).some(({ state }) => state === "no")).toBe(false);
+
+    const opened = await keptDay();
+    await a.t.mutation(api.replies.open, { token: opened.token });
+    await a.pass(120_000, 5_000);
+    expect(await stateOf(opened)).toBe("sent");
+    await a.pass(90_000, 5_000);
+    expect(await stateOf(opened)).toBe("no");
+  });
+
   // Saying "Dad can't look after Leo" would make the next plan look foolish when it asks Dad to do it in the evening.
   test("a no to something long says from when until when, and a no to something short does not", async () => {
     const day = await a.brokenDay(),

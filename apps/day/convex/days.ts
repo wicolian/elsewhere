@@ -115,25 +115,29 @@ export const view = query({
       from: owner ? (row.from ?? null) : null,
       yours: owner ? (row.yours ?? []) : [],
       letters: await Promise.all(
-        letters.map(async ({ _id, to, asks, about, text, state, note, at, mail, cant, passed = false }) => ({
-          id: _id,
-          to,
-          asks,
-          about,
-          text,
-          state,
-          note,
-          at,
-          passed,
-          /** They said no to a part of it, so the rest is a yes. */
-          partly: state === "no" && cant !== undefined,
-          /** How far your own mail has got with it. Null: it did not go by mail. Whether anybody has read it, nobody knows. */
-          mail: owner && !ctx.world && mail ? (mail === "queued" ? ("sending" as const) : mail) : null,
-          /** The link this person answers with. Only the owner may pass it on. */
-          token: owner && !ctx.world ? await tokenOf(_id) : null,
-          /** How to get it to them, when this is somebody the account keeps. */
-          reach: reach.get(to) ?? null,
-        })),
+        letters.map(
+          async ({ _id, to, asks, about, text, state, note, at, mail, cant, waits, passed = false }) => ({
+            id: _id,
+            to,
+            asks,
+            about,
+            text,
+            state,
+            note,
+            at,
+            passed,
+            /** They said no to a part of it, so the rest is a yes. */
+            partly: state === "no" && cant !== undefined,
+            /** How far your own mail has got with it. Null: it did not go by mail. Whether anybody has read it, nobody knows. */
+            mail: owner && !ctx.world && mail ? (mail === "queued" ? ("sending" as const) : mail) : null,
+            /** On a sample day: until when you may answer for them. */
+            waits: owner && !ctx.world && state === "sent" ? (waits ?? null) : null,
+            /** The link this person answers with. Only the owner may pass it on. */
+            token: owner && !ctx.world ? await tokenOf(_id) : null,
+            /** How to get it to them, when this is somebody the account keeps. */
+            reach: reach.get(to) ?? null,
+          }),
+        ),
       ),
     };
 

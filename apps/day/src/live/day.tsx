@@ -87,6 +87,13 @@ export function useLiveDay({ id, meanwhile, share, restart, rephrase, brought, t
       act((day) => convex.mutation(api.letters.write, { ...day, to, text, world: worldOf(plan) } as never)),
     told: ({ who: person, thing }, done) =>
       act((day) => convex.mutation(api.days.told, { ...day, who: person, thing, done })),
+    answerFor({ id: letter }, answer, note) {
+      const token = seen?.letters.find((one) => one.id === letter)?.token;
+      if (token)
+        void orTell(tell, () =>
+          convex.mutation(api.replies.answer, { token, answer, ...(note ? { note } : {}) }),
+        );
+    },
   };
 
   /** The day as it is where this is asked: for real, or in the copy around it. */

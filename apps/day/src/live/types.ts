@@ -20,6 +20,8 @@ export type Letter = {
   mail: "sending" | "sent" | "unsure" | "failed" | null;
   /** what they wrote back */
   note: string | null;
+  /** on a sample day: until when you may answer for them, before the app does. null: they answer themselves */
+  waits: number | null;
   /** the page where they answer */
   link: string | null;
   /** how to get it to them, for somebody you keep in your account */
@@ -145,5 +147,7 @@ export type DayApp = {
   write(plan: string, to: string, text: string): void;
   /** you have told them, or not yet after all */
   told(one: Yours, done: boolean): void;
+  /** on a sample day, say yes or no in the place of whoever was asked */
+  answerFor(letter: Letter, answer: "yes" | "no", note?: string): void;
   restart(): void;
 };

@@ -39,7 +39,7 @@ export function Eight({ app, real, plans, open, back, help }: EightProps) {
             ? `Each is a live copy of your day, being fixed right now. ${ready} of ${plans.length} are ready.`
             : work
               ? "Open the one that feels right. Nothing has changed yet, and nobody has been told."
-              : "These come closest. Is there somebody who is not in it yet?"}
+              : `${nearest(days.map(({ plan }) => plan))} Is there somebody who is not in it yet?`}
         </p>
         <button type="button" className="quiet" onClick={back}>
           Back to the broken day
@@ -58,7 +58,7 @@ export function Eight({ app, real, plans, open, back, help }: EightProps) {
               app={app}
               real={real}
               plan={plan}
-              also={agree(same)}
+              also={plan.changes.length ? agree(same) : null}
               others={days.map((day) => day.plan)}
               place={plans.indexOf(plan)}
               open={open}
@@ -69,6 +69,12 @@ export function Eight({ app, real, plans, open, back, help }: EightProps) {
       </ol>
     </>
   );
+}
+
+/** Not one of them works. Say how far they got, or what is in the way when they got nowhere. */
+function nearest(plans: Plan[]): string {
+  if (plans.length > 1) return "These come closest.";
+  return plans[0]!.changes.length ? "This comes closest." : (plans[0]!.problems[0] ?? "");
 }
 
 type CopyProps = {

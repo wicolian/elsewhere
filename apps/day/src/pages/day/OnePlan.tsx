@@ -96,6 +96,7 @@ export function OnePlan({ app, real, plan, back }: Props) {
           {plan.changes.map((change) => (
             <li key={change.says}>{change.says}</li>
           ))}
+          {!plan.changes.length && <li>Nothing yet. Tap a stop to change it yourself.</li>}
         </ul>
         {plan.letters.length > 0 && (
           <>

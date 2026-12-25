@@ -33,39 +33,63 @@ export async function byOwnMail(ctx: Ctx, day: Doc<"days">, { _id: letter, to }:
 
 export const send = internalAction({
   args: { letter: v.id("letters") },
-  handler: (ctx, { letter }) => watched("mail.send", async () => {
-    const mail = await ctx.runMutation(internal.mail.claim, { letter });
-    if (!mail) return;
-    const answer = await sendMail(mail.link, mail);
-    const isSent = answer.is === "answer" && answer.status >= 200 && answer.status < 300;
-    await ctx.runMutation(internal.mail.done, { letter, mail: isSent ? "sent" : answer.is === "unknown" ? "unsure" : "failed" });
-    if (answer.is === "lost") await ctx.runMutation(internal.services.lost, { service: mail.service, what: "mail", id: mail.link.id });
-  }),
+  handler: (ctx, { letter }) =>
+    watched("mail.send", async () => {
+      const mail = await ctx.runMutation(internal.mail.claim, { letter });
+      if (!mail) return;
+      const answer = await sendMail(mail.link, mail);
+      const isSent = answer.is === "answer" && answer.status >= 200 && answer.status < 300;
+      await ctx.runMutation(internal.mail.done, {
+        letter,
+        mail: isSent ? "sent" : answer.is === "unknown" ? "unsure" : "failed",
+      });
+      if (answer.is === "lost")
+        await ctx.runMutation(internal.services.lost, {
+          service: mail.service,
+          what: "mail",
+          id: mail.link.id,
+        });
+    }),
 });
 
 /** Whoever gets this letter from here is the only one who ever sends it. */
 // elsewhere-ignore: a mail is outside of every plan
 export const claim = internalMutation({
   args: { letter: v.id("letters") },
-  returns: v.union(v.null(), v.object({ service: v.id("services"), link, to: v.string(), subject: v.string(), text: v.string() })),
+  returns: v.union(
+    v.null(),
+    v.object({ service: v.id("services"), link, to: v.string(), subject: v.string(), text: v.string() }),
+  ),
   handler: async (ctx, { letter: id }) => {
-    const letter = await ctx.db.get("letters", id), day = letter && (await ctx.db.get("days", letter.day));
+    const letter = await ctx.db.get("letters", id),
+      day = letter && (await ctx.db.get("days", letter.day));
     if (!day || letter.mail !== "queued") return null;
     const mail = letter.state === "sent" ? await written(ctx, day, letter) : null;
-    await ctx.db.patch("letters", id, { mail: mail ? "sending" : letter.state === "sent" ? "failed" : undefined });
+    await ctx.db.patch("letters", id, {
+      mail: mail ? "sending" : letter.state === "sent" ? "failed" : undefined,
+    });
     return mail;
   },
 });
 
 async function written(ctx: MutationCtx, day: Doc<"days">, letter: Doc<"letters">) {
-  const service = day.account === null ? null : await serviceOf(ctx, day.account), way = linkOf(service, "mail");
+  const service = day.account === null ? null : await serviceOf(ctx, day.account),
+    way = linkOf(service, "mail");
   const to = (await contactsIn(ctx, day)).find(({ key }) => key === letter.to)?.contact.email;
-  const reply = await ctx.db.query("replies").withIndex("by_letter", (q) => q.eq("letter", letter._id)).unique();
+  const reply = await ctx.db
+    .query("replies")
+    .withIndex("by_letter", (q) => q.eq("letter", letter._id))
+    .unique();
   if (!service || !way || !to || !reply) return null;
-  for (const [name, key] of [["mailPerAccount", day.account!], ["mailPerDay", undefined]] as const)
+  for (const [name, key] of [
+    ["mailPerAccount", day.account!],
+    ["mailPerDay", undefined],
+  ] as const)
     if (!(await limiter.limit(ctx, name, key === undefined ? {} : { key })).ok) return null;
   return {
-    service: service._id, link: way, to,
+    service: service._id,
+    link: way,
+    to,
     subject: `${letter.asks ? "A question about" : "A change on"} ${dateIn(day.midnight)}`,
     text: `${letter.text}\n\n${letter.asks ? "Say yes or no here" : "See it here"}: ${origins()[0]}/r/${reply.token}\n`,
   };
@@ -85,6 +109,7 @@ export const late = internalMutation({
   args: { letter: v.id("letters") },
   handler: async (ctx, { letter: id }) => {
     const mail = (await ctx.db.get("letters", id))?.mail;
-    if (mail === "queued" || mail === "sending") await ctx.db.patch("letters", id, { mail: mail === "queued" ? "failed" : "unsure" });
+    if (mail === "queued" || mail === "sending")
+      await ctx.db.patch("letters", id, { mail: mail === "queued" ? "failed" : "unsure" });
   },
 });

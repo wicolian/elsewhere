@@ -11,7 +11,14 @@ import type { found } from "./schema";
 export type Found = Infer<typeof found>;
 export type Read = { day: Day; unsure: string[]; changed: boolean };
 
-const NAME_CHARS = 40, KEY_CHARS = 60, WHY_CHARS = 160, INKS = 7, LATEST = 36 * 60, MORNING = 6 * 60, NOT_SURE = 5, FARTHEST = 240;
+const NAME_CHARS = 40,
+  KEY_CHARS = 60,
+  WHY_CHARS = 160,
+  INKS = 7,
+  LATEST = 36 * 60,
+  MORNING = 6 * 60,
+  NOT_SURE = 5,
+  FARTHEST = 240;
 const line = (text: string, most: number) => text.replace(/\s+/g, " ").trim().slice(0, most);
 const isMinute = (at: number) => Number.isInteger(at) && at >= 0 && at <= LATEST;
 const isSpan = (from: number, until: number) => isMinute(from) && isMinute(until) && from < until;
@@ -24,11 +31,22 @@ export function hear(before: Day, text: string): Reading {
 }
 
 /** What the rules read in it, and the keys of the things whose time was a guess that could as well have been another. */
-export function byRules(before: Day, { day, shock, pieces, unsure }: Reading): { found: Found; guessed: string[] } {
-  const isNew = (all: { key: string }[]) => ({ key }: { key: string }) => !all.some((one) => one.key === key);
+export function byRules(
+  before: Day,
+  { day, shock, pieces, unsure }: Reading,
+): { found: Found; guessed: string[] } {
+  const isNew =
+    (all: { key: string }[]) =>
+    ({ key }: { key: string }) =>
+      !all.some((one) => one.key === key);
   const asked = new Set(unsure.filter(({ kind }) => kind === "guessed").map(({ from }) => from));
   return {
-    found: { people: day.people.filter(isNew(before.people)), things: day.things.filter(isNew(before.things)), shock, unsure: unsure.map(({ says }) => says) },
+    found: {
+      people: day.people.filter(isNew(before.people)),
+      things: day.things.filter(isNew(before.things)),
+      shock,
+      unsure: unsure.map(({ says }) => says),
+    },
     guessed: pieces.flatMap(({ from, thing }) => (thing !== null && asked.has(from) ? [thing] : [])),
   };
 }
@@ -43,48 +61,74 @@ export function takeIn(before: Day, { people, things, shock, unsure }: Found): R
     const same = all.find((one) => one.name.toLowerCase() === name.toLowerCase());
     if (same) known.set(key, same.key);
     if (same || !name || role === "you") continue;
-    if (all.length >= PEOPLE) { left.push(`There is no room for ${name}. A day holds ${PEOPLE} people at most.`); continue; }
+    if (all.length >= PEOPLE) {
+      left.push(`There is no room for ${name}. A day holds ${PEOPLE} people at most.`);
+      continue;
+    }
     const own = free(key || name, all);
     known.set(key, own);
     all.push({ key: own, name, role, side, ink: ((all.length - 1) % INKS) + 1 });
   }
   const who = (key: string | null) => (key === null ? null : (known.get(key) ?? null));
 
-  const fresh: Thing[] = [], names = new Map(before.things.map(({ key }) => [key, key]));
-  const accept = (all: Found["things"]) => all.flatMap((thing): Thing[] => {
-    const title = line(thing.title, TITLE_CHARS), { start, end, place } = thing;
-    if (!title) return [];
-    if (!isSpan(start, end)) return left.push(`When is "${title}"?`), [];
-    if (before.things.length + fresh.length >= THINGS) return left.push(`There is no room for "${title}". A day holds ${THINGS} things at most.`), [];
-    const doer = thing.doer === null ? null : (who(thing.doer) ?? "you");
-    const key = free(thing.key || title, [...before.things, ...fresh]);
-    const own: Thing = {
-      key, title, place, start, end, doer, light: thing.light, weight: thing.weight, firm: [...new Set(thing.firm)], state: "on", stuck: null,
-      where: place === "home" ? HOME : place === "online" ? "Online" : line(thing.where, TITLE_CHARS) || title,
-      with: [...new Set(thing.with.map(who))].filter((one): one is string => one !== null && one !== doer),
-    };
-    names.set(thing.key, key);
-    fresh.push(own);
-    return [own];
-  });
+  const fresh: Thing[] = [],
+    names = new Map(before.things.map(({ key }) => [key, key]));
+  const accept = (all: Found["things"]) =>
+    all.flatMap((thing): Thing[] => {
+      const title = line(thing.title, TITLE_CHARS),
+        { start, end, place } = thing;
+      if (!title) return [];
+      if (!isSpan(start, end)) return (left.push(`When is "${title}"?`), []);
+      if (before.things.length + fresh.length >= THINGS)
+        return (left.push(`There is no room for "${title}". A day holds ${THINGS} things at most.`), []);
+      const doer = thing.doer === null ? null : (who(thing.doer) ?? "you");
+      const key = free(thing.key || title, [...before.things, ...fresh]);
+      const own: Thing = {
+        key,
+        title,
+        place,
+        start,
+        end,
+        doer,
+        light: thing.light,
+        weight: thing.weight,
+        firm: [...new Set(thing.firm)],
+        state: "on",
+        stuck: null,
+        where:
+          place === "home" ? HOME : place === "online" ? "Online" : line(thing.where, TITLE_CHARS) || title,
+        with: [...new Set(thing.with.map(who))].filter((one): one is string => one !== null && one !== doer),
+      };
+      names.set(thing.key, key);
+      fresh.push(own);
+      return [own];
+    });
   const day: Day = { ...before, people: all, things: [...before.things, ...accept(things)] };
-  const trouble = shock && whatIsLeft(day, { ...shock, add: accept(shock.add) }, who, (key) => names.get(key) ?? null);
+  const trouble =
+    shock && whatIsLeft(day, { ...shock, add: accept(shock.add) }, who, (key) => names.get(key) ?? null);
   return {
     day: trouble ? applyShock(day, trouble) : day,
     unsure: [...left, ...unsure.map((one) => line(one, WHY_CHARS))].slice(0, NOT_SURE),
-    changed: day.things.length > before.things.length || all.length > before.people.length || trouble !== null,
+    changed:
+      day.things.length > before.things.length || all.length > before.people.length || trouble !== null,
   };
 }
 
 /** What the rules were sure of stays as it is. A model adds what they left out, and settles the times they had to guess. */
 export function together({ found: sure, guessed }: ReturnType<typeof byRules>, more: Found): Found {
-  const isSame = (a: Found["things"][number], b: Found["things"][number]) => a.key === b.key || a.title.toLowerCase() === b.title.toLowerCase();
-  const isKnown = (one: Found["things"][number]) => sure.things.some((known) => isSame(known, one) || (known.start === one.start && !guessed.includes(known.key)));
+  const isSame = (a: Found["things"][number], b: Found["things"][number]) =>
+    a.key === b.key || a.title.toLowerCase() === b.title.toLowerCase();
+  const isKnown = (one: Found["things"][number]) =>
+    sure.things.some(
+      (known) => isSame(known, one) || (known.start === one.start && !guessed.includes(known.key)),
+    );
   return {
     people: [...sure.people, ...more.people],
     things: [
       ...sure.things.map((known) => {
-        const better = guessed.includes(known.key) ? more.things.find((one) => isSame(known, one) && isSpan(one.start, one.end)) : undefined;
+        const better = guessed.includes(known.key)
+          ? more.things.find((one) => isSame(known, one) && isSpan(one.start, one.end))
+          : undefined;
         return better ? { ...known, start: better.start, end: better.end } : known;
       }),
       ...more.things.filter((one) => !isKnown(one)),
@@ -102,21 +146,44 @@ function whatIsLeft(day: Day, shock: Shock, who: Find, what: Find): Shock | null
     const key = who(block.who);
     if (key === null || !isSpan(block.from, block.until)) return [];
     const why = line(block.why, WHY_CHARS) || `${nameOf(day, key)} can't.`;
-    const own = { ...block, who: key, key: free(block.key || "told", taken), where: block.where && line(block.where, TITLE_CHARS), why };
+    const own = {
+      ...block,
+      who: key,
+      key: free(block.key || "told", taken),
+      where: block.where && line(block.where, TITLE_CHARS),
+      why,
+    };
     taken.push(own);
     return [own];
   });
-  const about = <T extends { thing: string }>(all: T[]) => all.flatMap((one) => (what(one.thing) === null ? [] : [{ ...one, thing: what(one.thing)! }]));
+  const about = <T extends { thing: string }>(all: T[]) =>
+    all.flatMap((one) => (what(one.thing) === null ? [] : [{ ...one, thing: what(one.thing)! }]));
   const move = about(shock.move).filter(({ start, end }) => isSpan(start, end));
-  const stuck = about(shock.stuck).map(({ thing, why }) => ({ thing, why: line(why, WHY_CHARS) || "It can't happen." }));
-  const travel = shock.travel !== null && shock.travel >= 0 && shock.travel <= FARTHEST ? Math.round(shock.travel) : null;
+  const stuck = about(shock.stuck).map(({ thing, why }) => ({
+    thing,
+    why: line(why, WHY_CHARS) || "It can't happen.",
+  }));
+  const travel =
+    shock.travel !== null && shock.travel >= 0 && shock.travel <= FARTHEST ? Math.round(shock.travel) : null;
   if (!blocks.length && !move.length && !stuck.length && !shock.add.length && travel === null) return null;
-  return { says: line(shock.says, WHY_CHARS) || "My day just changed.", blocks, add: shock.add, move, stuck, travel };
+  return {
+    says: line(shock.says, WHY_CHARS) || "My day just changed.",
+    blocks,
+    add: shock.add,
+    move,
+    stuck,
+    travel,
+  };
 }
 
 /** A key nobody has yet, that a model can still make sense of. */
 export function free(words: string, taken: { key: string }[]): string {
-  const base = words.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, KEY_CHARS) || "one";
+  const base =
+    words
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "")
+      .slice(0, KEY_CHARS) || "one";
   let key = base;
   for (let n = 2; taken.some((one) => one.key === key); n++) key = `${base}-${n}`;
   return key;

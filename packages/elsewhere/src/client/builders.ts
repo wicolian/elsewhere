@@ -52,7 +52,12 @@ type WithWorld<Args extends DefaultFunctionArgs> = [Args] extends [Record<string
     ? Args
     : Args & { world?: WorldId };
 
-type Registered<Type, Visibility extends FunctionVisibility, Args extends DefaultFunctionArgs, Returns> = Type extends "query"
+type Registered<
+  Type,
+  Visibility extends FunctionVisibility,
+  Args extends DefaultFunctionArgs,
+  Returns,
+> = Type extends "query"
   ? RegisteredQuery<Visibility, Args, Returns>
   : Type extends "mutation"
     ? RegisteredMutation<Visibility, Args, Returns>
@@ -60,11 +65,16 @@ type Registered<Type, Visibility extends FunctionVisibility, Args extends Defaul
 
 type AnyArgs = PropertyValidators | Validator<any, "required", any> | void;
 
-export type Builder<Type extends "query" | "mutation" | "action", Ctx, Visibility extends FunctionVisibility> = <
+export type Builder<
+  Type extends "query" | "mutation" | "action",
+  Ctx,
+  Visibility extends FunctionVisibility,
+> = <
   ArgsValidator extends AnyArgs,
   ReturnsValidator extends AnyArgs,
   ReturnValue extends ReturnValueForOptionalValidator<ReturnsValidator> = any,
-  OneOrZeroArgs extends ArgsArrayForOptionalValidator<ArgsValidator> = DefaultArgsForOptionalValidator<ArgsValidator>,
+  OneOrZeroArgs extends ArgsArrayForOptionalValidator<ArgsValidator> =
+    DefaultArgsForOptionalValidator<ArgsValidator>,
 >(
   definition:
     | {

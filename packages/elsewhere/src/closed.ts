@@ -18,8 +18,14 @@ export const closedAnswer = (args: Record<string, unknown>) =>
   "paginationOpts" in args ? { page: [CLOSED], isDone: true, continueCursor: "" } : CLOSED;
 
 export const isClosed = (answer: unknown): boolean =>
-  typeof answer === "object" && answer !== null && (answer as Partial<typeof CLOSED>).elsewhere === CLOSED.elsewhere;
+  typeof answer === "object" &&
+  answer !== null &&
+  (answer as Partial<typeof CLOSED>).elsewhere === CLOSED.elsewhere;
 
 /** A query that checks what it returns must be allowed to return this too. */
 export const orClosed = (returns: PropertyValidators | Validator<any, "required", any>) =>
-  v.union("isConvexValidator" in returns ? (returns as Validator<any, "required", any>) : v.object(returns), closed, closedPage);
+  v.union(
+    "isConvexValidator" in returns ? (returns as Validator<any, "required", any>) : v.object(returns),
+    closed,
+    closedPage,
+  );

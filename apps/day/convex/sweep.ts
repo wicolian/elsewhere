@@ -12,7 +12,18 @@ import { cutOff } from "./services";
 
 const BATCH = 200;
 /** Everything that hangs on a day. A new table goes in here, and the test that counts rows fails until it does. A phone has a line to hand back first. */
-const TABLES = ["people", "things", "blocks", "letters", "visits", "agents", "asks", "replies", "readings", "events"] as const;
+const TABLES = [
+  "people",
+  "things",
+  "blocks",
+  "letters",
+  "visits",
+  "agents",
+  "asks",
+  "replies",
+  "readings",
+  "events",
+] as const;
 
 /** Clears away what belonged to a day that is gone, a batch at a time. */
 // elsewhere-ignore: what is deleted here must not live on in the memory of somebody's plan
@@ -21,7 +32,10 @@ export const wipe = internalMutation({
   handler: async (ctx, { day }) => {
     let left = BATCH;
     for (const table of TABLES) {
-      const rows = await ctx.db.query(table).withIndex("by_day", (q) => q.eq("day", day)).take(left);
+      const rows = await ctx.db
+        .query(table)
+        .withIndex("by_day", (q) => q.eq("day", day))
+        .take(left);
       for (const { _id } of rows) await ctx.db.delete(_id);
       left -= rows.length;
       if (left === 0) return void (await ctx.scheduler.runAfter(0, internal.sweep.wipe, { day }));
@@ -43,11 +57,20 @@ export async function drop(ctx: MutationCtx, day: Id<"days">) {
 export const close = internalMutation({
   args: { account: v.string(), before: v.number() },
   handler: async (ctx, args) => {
-    const days = await ctx.db.query("days").withIndex("by_account", (q) => q.eq("account", args.account).lte("_creationTime", args.before)).take(10);
+    const days = await ctx.db
+      .query("days")
+      .withIndex("by_account", (q) => q.eq("account", args.account).lte("_creationTime", args.before))
+      .take(10);
     for (const { _id } of days) await drop(ctx, _id);
-    const people = await ctx.db.query("contacts").withIndex("by_account", (q) => q.eq("account", args.account).lte("_creationTime", args.before)).take(BATCH);
+    const people = await ctx.db
+      .query("contacts")
+      .withIndex("by_account", (q) => q.eq("account", args.account).lte("_creationTime", args.before))
+      .take(BATCH);
     for (const { _id } of people) await ctx.db.delete("contacts", _id);
-    const service = await ctx.db.query("services").withIndex("by_account", (q) => q.eq("account", args.account).lte("_creationTime", args.before)).unique();
+    const service = await ctx.db
+      .query("services")
+      .withIndex("by_account", (q) => q.eq("account", args.account).lte("_creationTime", args.before))
+      .unique();
     if (service) {
       await cutOff(ctx, service.calendar, service.mail);
       await ctx.db.delete("services", service._id);
@@ -61,7 +84,10 @@ export const close = internalMutation({
 export const run = internalMutation({
   args: {},
   handler: async (ctx) => {
-    const visit = await ctx.db.query("visits").withIndex("by_at", (q) => q.lt("at", Date.now() - DAY_LIFE_MS)).first();
+    const visit = await ctx.db
+      .query("visits")
+      .withIndex("by_at", (q) => q.lt("at", Date.now() - DAY_LIFE_MS))
+      .first();
     if (!visit) return;
     await drop(ctx, visit.day);
     await ctx.db.delete("visits", visit._id);

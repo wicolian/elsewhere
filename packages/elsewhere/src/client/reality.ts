@@ -57,7 +57,8 @@ export class Reality implements Timeline {
         return { table, id, before, places };
       }),
     );
-    for (const some of chunks(rows)) await this.raw.runMutation(this.env.component.rows.rememberReal, { rows: some });
+    for (const some of chunks(rows))
+      await this.raw.runMutation(this.env.component.rows.rememberReal, { rows: some });
   }
   forget() {
     this.#watched = undefined;

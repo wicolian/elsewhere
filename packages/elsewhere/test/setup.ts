@@ -32,6 +32,8 @@ export function start() {
     tidy: () => letPass(3, 1),
     /** Look into the component's own tables. */
     inside: <T>(look: (ctx: Inside) => Promise<T>): Promise<T> =>
-      (t as unknown as { runInComponent: (path: string, look: (ctx: Inside) => Promise<T>) => Promise<T> }).runInComponent("elsewhere", look),
+      (
+        t as unknown as { runInComponent: (path: string, look: (ctx: Inside) => Promise<T>) => Promise<T> }
+      ).runInComponent("elsewhere", look),
   };
 }

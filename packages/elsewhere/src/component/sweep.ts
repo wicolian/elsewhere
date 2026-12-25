@@ -24,10 +24,16 @@ export const run = internalMutation({
     let left = BATCH - dead.length;
 
     if (scope !== "reality" && (await ctx.db.get("worlds", scope))?.state !== "open") {
-      const rows = await ctx.db.query("overlay").withIndex("by_table", (q) => q.eq("world", scope)).take(left);
+      const rows = await ctx.db
+        .query("overlay")
+        .withIndex("by_table", (q) => q.eq("world", scope))
+        .take(left);
       for (const row of rows) await ctx.db.delete("overlay", row._id);
       left -= rows.length;
-      const held = await ctx.db.query("held").withIndex("by_world", (q) => q.eq("world", scope)).take(left);
+      const held = await ctx.db
+        .query("held")
+        .withIndex("by_world", (q) => q.eq("world", scope))
+        .take(left);
       for (const row of held) await ctx.db.delete("held", row._id);
       left -= held.length;
     }
@@ -42,7 +48,9 @@ async function oldestEpochInUse(ctx: QueryCtx, scope: Scope) {
   const below: Scope[] = [scope];
   for (const above of below) {
     const parent: Id<"worlds"> | null = above === "reality" ? null : above;
-    const worlds = ctx.db.query("worlds").withIndex("by_parent_state", (q) => q.eq("parent", parent).eq("state", "open"));
+    const worlds = ctx.db
+      .query("worlds")
+      .withIndex("by_parent_state", (q) => q.eq("parent", parent).eq("state", "open"));
     for await (const { _id, forks } of worlds) {
       oldest = Math.min(oldest, forks.find((fork) => fork.scope === scope)!.epoch);
       below.push(_id);

@@ -10,20 +10,40 @@ export type IfNo = { thing: string; says: string }[];
 
 export function ifNo(before: Day, after: Day, to: string, about: string[]): IfNo {
   const person = after.people.find(({ key }) => key === to);
-  return after.things.filter(({ key, state }) => state === "on" && about.includes(key)).map((now) => {
-    const name = person?.name ?? "They", was = before.things.find(({ key }) => key === now.key);
-    const thing = { title: without(now.title, name) };
-    // Somebody who can't look after Leo until 3:30 may well do it later. For a quick thing the hour does not matter.
-    const isNew = !was || (was.doer !== to && now.doer === to), lasts = now.light || now.end - now.start >= LONG;
-    const spot = isNew ? (now.doer === to && lasts ? `from ${clock(now.start)} to ${clock(now.end)}` : null)
-      : was.where !== now.where ? (now.place === "home" ? "at home" : now.place === "online" ? "online" : `at ${now.where}`)
-      : was.start !== now.start ? `at ${clock(now.start)}` : null;
-    // A business is asked about a time or a place, and it has only the one thing with you.
-    if (person?.role === "desk") return { thing: now.key, says: `${name} ${spot ? `can't do it ${spot}` : "said no"}.` };
-    const act = doThing(thing);
-    if (act) return { thing: now.key, says: `${name} can't ${[act, spot].filter(Boolean).join(" ")}.` };
-    return { thing: now.key, says: spot ? `${name} can't do ${nameThing(thing)} ${spot}.` : `${name} said no to ${nameThing(thing)}.` };
-  });
+  return after.things
+    .filter(({ key, state }) => state === "on" && about.includes(key))
+    .map((now) => {
+      const name = person?.name ?? "They",
+        was = before.things.find(({ key }) => key === now.key);
+      const thing = { title: without(now.title, name) };
+      // Somebody who can't look after Leo until 3:30 may well do it later. For a quick thing the hour does not matter.
+      const isNew = !was || (was.doer !== to && now.doer === to),
+        lasts = now.light || now.end - now.start >= LONG;
+      const spot = isNew
+        ? now.doer === to && lasts
+          ? `from ${clock(now.start)} to ${clock(now.end)}`
+          : null
+        : was.where !== now.where
+          ? now.place === "home"
+            ? "at home"
+            : now.place === "online"
+              ? "online"
+              : `at ${now.where}`
+          : was.start !== now.start
+            ? `at ${clock(now.start)}`
+            : null;
+      // A business is asked about a time or a place, and it has only the one thing with you.
+      if (person?.role === "desk")
+        return { thing: now.key, says: `${name} ${spot ? `can't do it ${spot}` : "said no"}.` };
+      const act = doThing(thing);
+      if (act) return { thing: now.key, says: `${name} can't ${[act, spot].filter(Boolean).join(" ")}.` };
+      return {
+        thing: now.key,
+        says: spot
+          ? `${name} can't do ${nameThing(thing)} ${spot}.`
+          : `${name} said no to ${nameThing(thing)}.`,
+      };
+    });
 }
 
 /** The reason the next letters give to everybody else. Who said no is nobody else's business. */

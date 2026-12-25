@@ -59,7 +59,9 @@ export class World implements Timeline {
     if (mine) return mine.doc;
     let real: Promise<Row | null> | undefined;
     const through = async (changed: Rows) =>
-      changed.has(id) ? changed.get(id)! : await (real ??= this.raw.db.get(table, id as never) as Promise<Row | null>);
+      changed.has(id)
+        ? changed.get(id)!
+        : await (real ??= this.raw.db.get(table, id as never) as Promise<Row | null>);
 
     // What was said about a place is right for the rows that are in it, and only for those.
     for (const { place, rows } of this.#answers.filter((one) => one.table === table)) {
@@ -110,7 +112,9 @@ export class World implements Timeline {
     });
   }
   patch(table: string, id: string, fields: Fields) {
-    return this.#inOrder(() => this.#change(table, id, (row) => ({ ...fieldsOf(row), ...withoutSystem(fields) })));
+    return this.#inOrder(() =>
+      this.#change(table, id, (row) => ({ ...fieldsOf(row), ...withoutSystem(fields) })),
+    );
   }
   replace(table: string, id: string, fields: Fields) {
     return this.#inOrder(() => this.#change(table, id, () => withoutSystem(fields)));

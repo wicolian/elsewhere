@@ -15,18 +15,21 @@ function isTrue(operand: Operand, row: Row): boolean {
   if (typeof value !== "boolean") throw new Error(`Cannot use ${show(value)} as a boolean in a filter.`);
   return value;
 }
-const show = (value: Value | undefined) => (value === undefined ? "a missing field" : JSON.stringify(convexToJson(value)));
+const show = (value: Value | undefined) =>
+  value === undefined ? "a missing field" : JSON.stringify(convexToJson(value));
 
 const compare = (holds: (order: number) => boolean) => (a: Operand, b: Operand) =>
   new Expression((row) => holds(compareValues(read(a, row), read(b, row))));
 
-const math = (float: (a: number, b: number) => number, int: (a: bigint, b: bigint) => bigint) => (a: Operand, b: Operand) =>
-  new Expression((row) => {
-    const [x, y] = [read(a, row), read(b, row)];
-    if (typeof x === "number" && typeof y === "number") return float(x, y);
-    if (typeof x === "bigint" && typeof y === "bigint") return int(x, y);
-    throw new Error("A filter can only do arithmetic on two numbers of the same type.");
-  });
+const math =
+  (float: (a: number, b: number) => number, int: (a: bigint, b: bigint) => bigint) =>
+  (a: Operand, b: Operand) =>
+    new Expression((row) => {
+      const [x, y] = [read(a, row), read(b, row)];
+      if (typeof x === "number" && typeof y === "number") return float(x, y);
+      if (typeof x === "bigint" && typeof y === "bigint") return int(x, y);
+      throw new Error("A filter can only do arithmetic on two numbers of the same type.");
+    });
 
 /** The same operators as Convex's own `FilterBuilder`. */
 const builder = {
@@ -39,11 +42,26 @@ const builder = {
   gt: compare((order) => order > 0),
   gte: compare((order) => order >= 0),
 
-  add: math((a, b) => a + b, (a, b) => a + b),
-  sub: math((a, b) => a - b, (a, b) => a - b),
-  mul: math((a, b) => a * b, (a, b) => a * b),
-  div: math((a, b) => a / b, (a, b) => a / b),
-  mod: math((a, b) => a % b, (a, b) => a % b),
+  add: math(
+    (a, b) => a + b,
+    (a, b) => a + b,
+  ),
+  sub: math(
+    (a, b) => a - b,
+    (a, b) => a - b,
+  ),
+  mul: math(
+    (a, b) => a * b,
+    (a, b) => a * b,
+  ),
+  div: math(
+    (a, b) => a / b,
+    (a, b) => a / b,
+  ),
+  mod: math(
+    (a, b) => a % b,
+    (a, b) => a % b,
+  ),
   neg: (a: Operand) =>
     new Expression((row) => {
       const x = read(a, row);

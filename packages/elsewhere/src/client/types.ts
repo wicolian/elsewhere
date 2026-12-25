@@ -33,13 +33,18 @@ export type Change<DataModel extends GenericDataModel = GenericDataModel> = {
 }[TableNamesInDataModel<DataModel>];
 
 /** Only the fields that differ. A field that was or is missing shows as null. */
-type ChangedFields<Doc> = string extends FieldOf<Doc>
-  ? Record<string, FromTo<Value>> // no schema given, so any field
-  : { [Field in Exclude<FieldOf<Doc>, "_id" | "_creationTime">]?: FromTo<ValueOf<Doc, Field>> };
+type ChangedFields<Doc> =
+  string extends FieldOf<Doc>
+    ? Record<string, FromTo<Value>> // no schema given, so any field
+    : { [Field in Exclude<FieldOf<Doc>, "_id" | "_creationTime">]?: FromTo<ValueOf<Doc, Field>> };
 type FromTo<T> = { from: T | null; to: T | null };
 // A table can be a union of shapes. These two look into each of them.
 type FieldOf<Doc> = Doc extends unknown ? keyof Doc : never;
-type ValueOf<Doc, Field> = Doc extends unknown ? (Field extends keyof Doc ? Exclude<Doc[Field], undefined> : never) : never;
+type ValueOf<Doc, Field> = Doc extends unknown
+  ? Field extends keyof Doc
+    ? Exclude<Doc[Field], undefined>
+    : never
+  : never;
 
 /** `table/id/field`, or `table/id` when the whole row is in question. */
 export type ClashKey = string;

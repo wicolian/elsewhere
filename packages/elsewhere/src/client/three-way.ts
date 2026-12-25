@@ -21,11 +21,24 @@ export function differences(from: Row | null, to: Row | null): Difference[] {
 }
 
 /** Compare what a row was at the fork, what it is `now` where the world came from, and what the world made of it. */
-export function weigh({ table, id, doc, base }: OwnRow, now: Row | null, settle: Settle): { step: Step | null; clashes: Clash[] } {
+export function weigh(
+  { table, id, doc, base }: OwnRow,
+  now: Row | null,
+  settle: Settle,
+): { step: Step | null; clashes: Clash[] } {
   const row = `${table}/${id}`;
   /** The two sides want different things for the whole row: whoever was chosen wins, and until then it is a clash. */
   const disagree = (why: Clash["why"], step: Step) => {
-    const clash: Clash = { key: row, table, id, why, field: null, base: base as Value, reality: now as Value, world: doc as Value };
+    const clash: Clash = {
+      key: row,
+      table,
+      id,
+      why,
+      field: null,
+      base: base as Value,
+      reality: now as Value,
+      world: doc as Value,
+    };
     if (settle[row] === undefined) return { step: null, clashes: [clash] };
     return { step: settle[row] === "world" ? step : null, clashes: [] };
   };

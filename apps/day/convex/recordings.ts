@@ -5,9 +5,11 @@ import type { TemperKey } from "day-rules";
 import type { Pull } from "./crew";
 
 export type Recording = {
-  sample: string; shock: string;
+  sample: string;
+  shock: string;
   /** Which model it was, and on what day. */
-  model: string; on: string;
+  model: string;
+  on: string;
   pulls: Partial<Record<TemperKey, Pull[]>>;
 };
 

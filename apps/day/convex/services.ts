@@ -16,11 +16,17 @@ export const link = v.object({ id: v.string(), user: v.string() });
 /** Somebody who has not come back from Google by now is not coming. */
 const PATIENCE_MS = 30 * MINUTE;
 /** How long we wait for a connection to come to life once somebody is back, and how often we try to delete one. */
-const LOOKS = 10, LOOK_MS = 1_000, CUTS = 8;
+const LOOKS = 10,
+  LOOK_MS = 1_000,
+  CUTS = 8;
 
-export const signedIn = async (ctx: Pick<QueryCtx, "auth">) => (await accountOf(ctx)) ?? refuse("Sign in first.");
+export const signedIn = async (ctx: Pick<QueryCtx, "auth">) =>
+  (await accountOf(ctx)) ?? refuse("Sign in first.");
 export const serviceOf = (ctx: Pick<QueryCtx, "db">, account: string) =>
-  ctx.db.query("services").withIndex("by_account", (q) => q.eq("account", account)).unique();
+  ctx.db
+    .query("services")
+    .withIndex("by_account", (q) => q.eq("account", account))
+    .unique();
 /** The connection, if it can be used. */
 export const linkOf = (service: Doc<"services"> | null, which: What): Link | null => {
   const one = service?.[which];
@@ -32,13 +38,22 @@ export const countCall = async (ctx: MutationCtx, account: string) => {
 };
 
 /** Where this site lives. The first one is where links in mails point to. */
-export const origins = () => (env.APP_ORIGIN ?? "http://localhost:5273").split(",").map((one) => one.trim().replace(/\/+$/, "")).filter(Boolean);
+export const origins = () =>
+  (env.APP_ORIGIN ?? "http://localhost:5273")
+    .split(",")
+    .map((one) => one.trim().replace(/\/+$/, ""))
+    .filter(Boolean);
 
 /** Google sends somebody here afterwards, so it can only be a page of ours. */
 function wayBack(back: string): URL {
   let url: URL;
-  try { url = new URL(back); } catch { return refuse("That is not a page to come back to."); }
-  if (!origins().includes(url.origin) || url.username || url.password) refuse("You can only come back to a page of this site.");
+  try {
+    url = new URL(back);
+  } catch {
+    return refuse("That is not a page to come back to.");
+  }
+  if (!origins().includes(url.origin) || url.username || url.password)
+    refuse("You can only come back to a page of this site.");
   return url;
 }
 
@@ -76,10 +91,20 @@ export const started = internalMutation({
   handler: async (ctx, { what: which, id, proof }) => {
     const service = await serviceOf(ctx, await signedIn(ctx));
     // The account was closed in the meantime, or another window was faster.
-    if (!service || service[which]?.state === "connected") return void (await ctx.scheduler.runAfter(0, internal.services.cut, { id, revoke: false, tries: 0 }));
-    if (service[which]) await ctx.scheduler.runAfter(0, internal.services.cut, { id: service[which].id, revoke: false, tries: 0 });
+    if (!service || service[which]?.state === "connected")
+      return void (await ctx.scheduler.runAfter(0, internal.services.cut, { id, revoke: false, tries: 0 }));
+    if (service[which])
+      await ctx.scheduler.runAfter(0, internal.services.cut, {
+        id: service[which].id,
+        revoke: false,
+        tries: 0,
+      });
     await ctx.db.patch("services", service._id, { [which]: { id, state: "waiting", proof } });
-    await ctx.scheduler.runAfter(PATIENCE_MS, internal.services.tooLate, { service: service._id, what: which, id });
+    await ctx.scheduler.runAfter(PATIENCE_MS, internal.services.tooLate, {
+      service: service._id,
+      what: which,
+      id,
+    });
   },
 });
 
@@ -87,7 +112,8 @@ export const started = internalMutation({
 export const tooLate = internalMutation({
   args: { service: v.id("services"), what, id: v.string() },
   handler: async (ctx, { service: row, what: which, id }) => {
-    const service = await ctx.db.get("services", row), one = service?.[which];
+    const service = await ctx.db.get("services", row),
+      one = service?.[which];
     if (service && one?.id === id && one.state === "waiting") await letGo(ctx, service, which);
   },
 });
@@ -98,7 +124,13 @@ export const attempt = internalQuery({
   handler: async (ctx, { proof }): Promise<{ what: What; link: Link; isOpen: boolean } | null> => {
     const service = await serviceOf(ctx, await signedIn(ctx));
     const which = (["calendar", "mail"] as const).find((one) => service?.[one]?.proof === proof);
-    return service && which ? { what: which, link: { id: service[which]!.id, user: service.user }, isOpen: service[which]!.state === "connected" } : null;
+    return service && which
+      ? {
+          what: which,
+          link: { id: service[which]!.id, user: service.user },
+          isOpen: service[which]!.state === "connected",
+        }
+      : null;
   },
 });
 
@@ -113,8 +145,13 @@ export async function arrived(ctx: ActionCtx, proof: string): Promise<What> {
   for (let look = 0; look < LOOKS; look++) {
     const state = await stateOf(found.link);
     if (state === "open" || state === "shut") {
-      const isKept: boolean = await ctx.runMutation(internal.services.settled, { proof, isOpen: state === "open" });
-      return state === "open" && isKept ? found.what : refuse("Google did not let us in. Nothing is connected. You can try again.");
+      const isKept: boolean = await ctx.runMutation(internal.services.settled, {
+        proof,
+        isOpen: state === "open",
+      });
+      return state === "open" && isKept
+        ? found.what
+        : refuse("Google did not let us in. Nothing is connected. You can try again.");
     }
     await new Promise((done) => setTimeout(done, LOOK_MS));
   }
@@ -129,7 +166,8 @@ export const settled = internalMutation({
     const service = await serviceOf(ctx, await signedIn(ctx));
     const which = (["calendar", "mail"] as const).find((one) => service?.[one]?.proof === proof);
     if (!service || !which) return false;
-    if (isOpen) await ctx.db.patch("services", service._id, { [which]: { ...service[which]!, state: "connected" } });
+    if (isOpen)
+      await ctx.db.patch("services", service._id, { [which]: { ...service[which]!, state: "connected" } });
     else await letGo(ctx, service, which);
     return true;
   },
@@ -137,7 +175,8 @@ export const settled = internalMutation({
 
 /** Let go of one. It cannot be used from this moment on, and it is deleted at Composio right after. */
 export async function letGo(ctx: MutationCtx, service: Doc<"services">, which: What) {
-  const one = service[which], other = service[which === "calendar" ? "mail" : "calendar"];
+  const one = service[which],
+    other = service[which === "calendar" ? "mail" : "calendar"];
   if (!one) return;
   await ctx.db.patch("services", service._id, { [which]: null });
   // Google takes a permission back for the whole app at once, so the other one would stop as well.
@@ -146,14 +185,20 @@ export async function letGo(ctx: MutationCtx, service: Doc<"services">, which: W
 
 /** Delete all of these at Composio. The last one takes the permission at Google with it. */
 export async function cutOff(ctx: Pick<MutationCtx, "scheduler">, ...all: ({ id: string } | null)[]) {
-  for (const one of all) if (one) await ctx.scheduler.runAfter(0, internal.services.cut, { id: one.id, revoke: true, tries: 0 });
+  for (const one of all)
+    if (one) await ctx.scheduler.runAfter(0, internal.services.cut, { id: one.id, revoke: true, tries: 0 });
 }
 
 export const cut = internalAction({
   args: { id: v.string(), revoke: v.boolean(), tries: v.number() },
   handler: async (ctx, { id, revoke, tries }) => {
     if (await remove(id, revoke)) return;
-    if (tries < CUTS) await ctx.scheduler.runAfter(MINUTE * 2 ** tries, internal.services.cut, { id, revoke, tries: tries + 1 });
+    if (tries < CUTS)
+      await ctx.scheduler.runAfter(MINUTE * 2 ** tries, internal.services.cut, {
+        id,
+        revoke,
+        tries: tries + 1,
+      });
     else {
       console.error("A connection could not be deleted at Composio.");
       await report("services.cut", "still_connected");

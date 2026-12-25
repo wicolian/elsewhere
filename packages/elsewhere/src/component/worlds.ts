@@ -20,7 +20,16 @@ const world = v.object({
 });
 
 const shown = ({ _id: id, name, kind, parent, state, openedAt, asOf, ttl, clock, meta }: Doc<"worlds">) => ({
-  id, name, kind, parent, state, openedAt, asOf, expiresAt: asOf + ttl, clock, meta,
+  id,
+  name,
+  kind,
+  parent,
+  state,
+  openedAt,
+  asOf,
+  expiresAt: asOf + ttl,
+  clock,
+  meta,
 });
 
 /** Leave from a scope as it is now. That starts a new epoch there. No row is copied. */
@@ -34,8 +43,8 @@ async function leave(
   const counts = { epoch: (from?.epoch ?? 0) + 1, open: (from?.open ?? 0) + opened };
   if (from) await ctx.db.patch(from._id, counts);
   else await ctx.db.insert("reality", counts);
-  return parent ?
-      [{ scope: parent._id, epoch: counts.epoch }, ...parent.forks]
+  return parent
+    ? [{ scope: parent._id, epoch: counts.epoch }, ...parent.forks]
     : [{ scope: "reality", epoch: counts.epoch, filedBy }];
 }
 
@@ -54,7 +63,10 @@ export const open = mutation({
     const parent = from && (await openWorld(ctx, from));
     const now = Date.now();
     const id = await ctx.db.insert("worlds", {
-      name, kind, meta, ttl,
+      name,
+      kind,
+      meta,
+      ttl,
       state: "open",
       parent: from,
       forks: await leave(ctx, parent, 1, filedBy),
@@ -105,10 +117,13 @@ export const list = query({
   handler: async (ctx, { parent, state, limit = 100 }) => {
     const worlds = ctx.db.query("worlds");
     const found =
-      parent !== undefined && state ? worlds.withIndex("by_parent_state", (q) => q.eq("parent", parent).eq("state", state))
-      : parent !== undefined ? worlds.withIndex("by_parent", (q) => q.eq("parent", parent))
-      : state ? worlds.withIndex("by_state", (q) => q.eq("state", state))
-      : worlds;
+      parent !== undefined && state
+        ? worlds.withIndex("by_parent_state", (q) => q.eq("parent", parent).eq("state", state))
+        : parent !== undefined
+          ? worlds.withIndex("by_parent", (q) => q.eq("parent", parent))
+          : state
+            ? worlds.withIndex("by_state", (q) => q.eq("state", state))
+            : worlds;
     return (await found.order("desc").take(limit)).map(shown);
   },
 });
@@ -152,7 +167,9 @@ async function closeWorld(ctx: MutationCtx, id: Id<"worlds">, state: "merged" | 
   const world = await ctx.db.get("worlds", id);
   if (world?.state !== "open") return;
   await closeAll(ctx, id, state);
-  const parent = world.parent ? await ctx.db.get("worlds", world.parent) : await ctx.db.query("reality").first();
+  const parent = world.parent
+    ? await ctx.db.get("worlds", world.parent)
+    : await ctx.db.query("reality").first();
   await ctx.db.patch(parent!._id, { open: parent!.open - 1 });
   // Every scope above may have kept history for this world alone.
   for (const { scope } of world.forks) await ctx.scheduler.runAfter(0, internal.sweep.run, { scope });
@@ -161,6 +178,8 @@ async function closeWorld(ctx: MutationCtx, id: Id<"worlds">, state: "merged" | 
 async function closeAll(ctx: MutationCtx, id: Id<"worlds">, state: "merged" | "discarded") {
   await ctx.db.patch("worlds", id, { state, open: 0 });
   await ctx.scheduler.runAfter(0, internal.sweep.run, { scope: id });
-  const children = ctx.db.query("worlds").withIndex("by_parent_state", (q) => q.eq("parent", id).eq("state", "open"));
+  const children = ctx.db
+    .query("worlds")
+    .withIndex("by_parent_state", (q) => q.eq("parent", id).eq("state", "open"));
   for (const child of await children.collect()) await closeAll(ctx, child._id, "discarded");
 }

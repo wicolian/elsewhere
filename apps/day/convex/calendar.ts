@@ -14,7 +14,17 @@ import { begin, checkMidnight, EMPTY } from "./days";
 import { openAsk, stopAsk } from "./desk";
 import { bringIn, isEvent, isSame, slotOf, tellByHand, tellSlot, wanted, whoseIs } from "./events";
 import type { Event, Slot } from "./events";
-import { arrived as back, connect as open, countCall, letGo, link as linked, linkOf, serviceOf, signedIn, what } from "./services";
+import {
+  arrived as back,
+  connect as open,
+  countCall,
+  letGo,
+  link as linked,
+  linkOf,
+  serviceOf,
+  signedIn,
+  what,
+} from "./services";
 import { PEOPLE_KEPT } from "./sizes";
 import { watched } from "./report";
 import { load, rowsOf, save } from "./rows";
@@ -33,36 +43,46 @@ const HANDS = 4;
 
 /** What can be connected here at all. */
 export const on = query({
-  args: {}, returns: v.object({ calendar: v.boolean(), mail: v.boolean() }),
+  args: {},
+  returns: v.object({ calendar: v.boolean(), mail: v.boolean() }),
   handler: async () => ({ calendar: isOn("calendar"), mail: isOn("mail") }),
 });
 
 const state_ = v.union(v.literal("none"), v.literal("waiting"), v.literal("connected"));
 /** What this account has connected. Null when nobody is signed in. */
 export const state = query({
-  args: {}, returns: v.union(v.null(), v.object({ calendar: state_, mail: state_ })),
+  args: {},
+  returns: v.union(v.null(), v.object({ calendar: state_, mail: state_ })),
   handler: async (ctx) => {
     const account = await accountOf(ctx);
     if (account === null) return null;
     const service = await serviceOf(ctx, account);
-    return { calendar: service?.calendar?.state ?? "none" as const, mail: service?.mail?.state ?? "none" as const };
+    return {
+      calendar: service?.calendar?.state ?? ("none" as const),
+      mail: service?.mail?.state ?? ("none" as const),
+    };
   },
 });
 
 /** The address of Google's page. Afterwards the browser is at `back`, with `arrived` in the address. */
 export const connect = action({
-  args: { what, back: v.string() }, returns: v.object({ url: v.string() }),
-  handler: (ctx, { what: which, back: page }): Promise<{ url: string }> => watched("calendar.connect", async () => ({ url: await open(ctx, which, page) })),
+  args: { what, back: v.string() },
+  returns: v.object({ url: v.string() }),
+  handler: (ctx, { what: which, back: page }): Promise<{ url: string }> =>
+    watched("calendar.connect", async () => ({ url: await open(ctx, which, page) })),
 });
 /** Call it once with the `arrived` from the address. Before that, nothing is connected. */
 export const arrived = action({
-  args: { proof: v.string() }, returns: what,
-  handler: (ctx, { proof }): Promise<Infer<typeof what>> => watched("calendar.arrived", () => back(ctx, proof)),
+  args: { proof: v.string() },
+  returns: what,
+  handler: (ctx, { proof }): Promise<Infer<typeof what>> =>
+    watched("calendar.arrived", () => back(ctx, proof)),
 });
 
 // elsewhere-ignore: what somebody has connected is no part of a day
 export const disconnect = mutation({
-  args: { what }, returns: v.null(),
+  args: { what },
+  returns: v.null(),
   handler: async (ctx, { what: which }) => {
     const service = await serviceOf(ctx, await signedIn(ctx));
     if (service) await letGo(ctx, service, which);
@@ -79,20 +99,29 @@ type Brought = { day: Id<"days">; added: number; left: string[]; offers: { name:
 export const bring = action({
   args: { ...whichDay, zone: v.string() },
   returns: v.object({
-    day: v.id("days"), added: v.number(),
+    day: v.id("days"),
+    added: v.number(),
     /** What did not come along, in sentences. */
     left: v.array(v.string()),
     /** People of these events that the account does not keep yet. Written down nowhere, only said here once. */
     offers: v.array(v.object({ name: v.string(), email: v.string() })),
   }),
-  handler: (ctx, args): Promise<Brought> => watched("calendar.bring", async () => {
-    const ready = await ctx.runMutation(internal.calendar.ready, args);
-    const answer = await listEvents(ready.link, ready.from, ready.until);
-    await stopIfLost(ctx, ready, answer);
-    const items = answer.is === "answer" && answer.status === 200 ? (answer.data as { items?: unknown } | null)?.items ?? [] : null;
-    if (!Array.isArray(items)) return refuse(NO_ANSWER);
-    return await ctx.runMutation(internal.calendar.take, { ...args, midnight: ready.midnight, events: items.filter(isEvent) });
-  }),
+  handler: (ctx, args): Promise<Brought> =>
+    watched("calendar.bring", async () => {
+      const ready = await ctx.runMutation(internal.calendar.ready, args);
+      const answer = await listEvents(ready.link, ready.from, ready.until);
+      await stopIfLost(ctx, ready, answer);
+      const items =
+        answer.is === "answer" && answer.status === 200
+          ? ((answer.data as { items?: unknown } | null)?.items ?? [])
+          : null;
+      if (!Array.isArray(items)) return refuse(NO_ANSWER);
+      return await ctx.runMutation(internal.calendar.take, {
+        ...args,
+        midnight: ready.midnight,
+        events: items.filter(isEvent),
+      });
+    }),
 });
 
 /** Whether this may be asked for at all, and from when until when. */
@@ -106,9 +135,16 @@ export const ready = internalMutation({
     if (row && row.account !== account) refuse("Your calendar can only come into a day of your own.");
     const local = new LocalDay(row?.midnight ?? midnight ?? refuse("Say which day."), zone);
     checkMidnight(local.midnight, Date.now());
-    if (row && Math.abs(row.midnight - local.midnight) > 60 * 60_000) refuse("This day was begun in another time zone. Bring your calendar into a new one.");
+    if (row && Math.abs(row.midnight - local.midnight) > 60 * 60_000)
+      refuse("This day was begun in another time zone. Bring your calendar into a new one.");
     await countCall(ctx, account);
-    return { service: service._id, link, midnight: local.midnight, from: local.at(0), until: local.at(24 * 60) };
+    return {
+      service: service._id,
+      link,
+      midnight: local.midnight,
+      from: local.at(0),
+      until: local.at(24 * 60),
+    };
   },
 });
 
@@ -116,16 +152,30 @@ export const ready = internalMutation({
 export const take = internalMutation({
   args: { day: v.optional(v.id("days")), midnight: v.number(), zone: v.string(), events: v.array(v.any()) },
   handler: async (ctx, { day: id, midnight, zone, events }): Promise<Brought> => {
-    const account = await signedIn(ctx), local = new LocalDay(midnight, zone);
-    const row = id ? (await enter(ctx, id, {}, "change")).day : ((await sameDay(ctx, account, midnight)) ?? (await begin(ctx, { visitor: null, account, sample: null, midnight }, EMPTY)));
+    const account = await signedIn(ctx),
+      local = new LocalDay(midnight, zone);
+    const row = id
+      ? (await enter(ctx, id, {}, "change")).day
+      : ((await sameDay(ctx, account, midnight)) ??
+        (await begin(ctx, { visitor: null, account, sample: null, midnight }, EMPTY)));
     // Plans for the day as it was a minute ago are of no use to anybody.
     const ask = await openAsk(ctx, row._id);
     if (ask) await stopAsk(ctx, ask);
     const before = await load(ctx, row);
     const [known, contacts] = await Promise.all([
-      eventsOf(ctx, row._id), ctx.db.query("contacts").withIndex("by_account", (q) => q.eq("account", account)).take(PEOPLE_KEPT),
+      eventsOf(ctx, row._id),
+      ctx.db
+        .query("contacts")
+        .withIndex("by_account", (q) => q.eq("account", account))
+        .take(PEOPLE_KEPT),
     ]);
-    const { day, rows, left, offers } = bringIn(before, events as Event[], local, contacts, new Set(known.map(({ event }) => event)));
+    const { day, rows, left, offers } = bringIn(
+      before,
+      events as Event[],
+      local,
+      contacts,
+      new Set(known.map(({ event }) => event)),
+    );
     // On the day the clocks change, a browser counts from the wrong end of the night.
     if (!before.things.length && row.midnight !== midnight) await ctx.db.patch("days", row._id, { midnight });
     await save(ctx, row, before, day);
@@ -134,23 +184,46 @@ export const take = internalMutation({
   },
 });
 
-const eventsOf = (ctx: Pick<QueryCtx, "db">, day: Id<"days">) => ctx.db.query("events").withIndex("by_day", (q) => q.eq("day", day)).collect();
+const eventsOf = (ctx: Pick<QueryCtx, "db">, day: Id<"days">) =>
+  ctx.db
+    .query("events")
+    .withIndex("by_day", (q) => q.eq("day", day))
+    .collect();
 /** The day this calendar has filled before. Two of them would both want to write to it. */
-async function sameDay(ctx: Pick<QueryCtx, "db">, account: string, midnight: number): Promise<Doc<"days"> | null> {
-  const days = await ctx.db.query("days").withIndex("by_account", (q) => q.eq("account", account)).order("desc").take(50);
+async function sameDay(
+  ctx: Pick<QueryCtx, "db">,
+  account: string,
+  midnight: number,
+): Promise<Doc<"days"> | null> {
+  const days = await ctx.db
+    .query("days")
+    .withIndex("by_account", (q) => q.eq("account", account))
+    .order("desc")
+    .take(50);
   for (const day of days.filter((one) => one.midnight === midnight))
-    if (await ctx.db.query("events").withIndex("by_day", (q) => q.eq("day", day._id)).first()) return day;
+    if (
+      await ctx.db
+        .query("events")
+        .withIndex("by_day", (q) => q.eq("day", day._id))
+        .first()
+    )
+      return day;
   return null;
 }
 
 /** Who is asking, and the calendar they have connected. */
 async function connected(ctx: QueryCtx | MutationCtx) {
-  const account = await signedIn(ctx), service = await serviceOf(ctx, account);
+  const account = await signedIn(ctx),
+    service = await serviceOf(ctx, account);
   const link = linkOf(service, "calendar");
   return service && link ? { account, service, link } : refuse(NOT_CONNECTED);
 }
 
-async function stopIfLost(ctx: ActionCtx, { service, link }: { service: Id<"services">; link: Link }, answer: Answer) {
+async function stopIfLost(
+  ctx: ActionCtx,
+  { service, link }: { service: Id<"services">; link: Link },
+  answer: Answer,
+) {
   if (answer.is !== "lost") return;
   await ctx.runMutation(internal.services.lost, { service, what: "calendar", id: link.id });
   refuse(LET_GO);
@@ -164,25 +237,32 @@ type Says = { thing: string; says: string };
 /** What the calendar does not know yet. Nothing is written before you say so. Null when the account does not keep this day. */
 export const due = query({
   args: { day: v.string() },
-  returns: v.union(v.null(), v.object({
-    connected: v.boolean(), writing: v.boolean(),
-    /** What `write` would do. */
-    changes: saying,
-    /** Not yet: somebody has to say yes first. */
-    waiting: saying,
-    /** What you have to do yourself, because other people see it or somebody changed it. */
-    byHand: saying,
-    /** How many events are not as they were before us. `putBack` is for those. */
-    written: v.number(),
-  })),
+  returns: v.union(
+    v.null(),
+    v.object({
+      connected: v.boolean(),
+      writing: v.boolean(),
+      /** What `write` would do. */
+      changes: saying,
+      /** Not yet: somebody has to say yes first. */
+      waiting: saying,
+      /** What you have to do yourself, because other people see it or somebody changed it. */
+      byHand: saying,
+      /** How many events are not as they were before us. `putBack` is for those. */
+      written: v.number(),
+    }),
+  ),
   handler: async (ctx, { day: id }) => {
     const row = await kept(ctx, id);
     if (!row) return null;
     const service = await serviceOf(ctx, row.account!);
     const { changes, waiting, byHand, rows } = await compare(ctx, row);
     return {
-      connected: linkOf(service, "calendar") !== null, writing: isWriting(service),
-      changes: changes.map(({ thing, says }) => ({ thing, says })), waiting, byHand,
+      connected: linkOf(service, "calendar") !== null,
+      writing: isWriting(service),
+      changes: changes.map(({ thing, says }) => ({ thing, says })),
+      waiting,
+      byHand,
       written: rows.filter(isTouched).length,
     };
   },
@@ -194,24 +274,45 @@ const isTouched = ({ was, now }: Doc<"events">) => !isSame(was, now);
 
 /** The day next to the calendar, as far as we know it. */
 async function compare(ctx: Pick<QueryCtx, "db">, row: Doc<"days">) {
-  const [day, rows, letters] = await Promise.all([load(ctx, row), eventsOf(ctx, row._id), rowsOf(ctx, "letters", row._id)]);
-  const changes: Pending[] = [], waiting: Says[] = [], byHand: Says[] = [];
+  const [day, rows, letters] = await Promise.all([
+    load(ctx, row),
+    eventsOf(ctx, row._id),
+    rowsOf(ctx, "letters", row._id),
+  ]);
+  const changes: Pending[] = [],
+    waiting: Says[] = [],
+    byHand: Says[] = [];
   /** Things we may look at in the calendar, to see whether their owner has done it by hand. */
   const toCheck: Pending[] = [];
   for (const one of rows.sort((a, b) => a.from - b.from)) {
-    const thing = day.things.find(({ key }) => key === one.thing), title = thing?.title ?? one.was.title;
-    const local = new LocalDay(row.midnight, one.zone), want = wanted(one, thing, day.people, local);
+    const thing = day.things.find(({ key }) => key === one.thing),
+      title = thing?.title ?? one.was.title;
+    const local = new LocalDay(row.midnight, one.zone),
+      want = wanted(one, thing, day.people, local);
     const tell = (all: Says[], says: string) => void all.push({ thing: one.thing, says });
-    if (thing?.state === "on" && thing.where !== one.where) tell(byHand, `${title} is ${thing.place === "online" ? "online" : thing.place === "home" ? "at home" : `at ${thing.where}`} now. Change the place in your calendar yourself.`);
+    if (thing?.state === "on" && thing.where !== one.where)
+      tell(
+        byHand,
+        `${title} is ${thing.place === "online" ? "online" : thing.place === "home" ? "at home" : `at ${thing.where}`} now. Change the place in your calendar yourself.`,
+      );
     if (isSame(one.now, want)) continue;
     const answer = thing && waitsFor(day, letters, thing);
-    if (answer) { tell(waiting, answer); continue; }
+    if (answer) {
+      tell(waiting, answer);
+      continue;
+    }
     if (one.whose !== "yours") {
       const says = tellByHand(one, title, thing, day.people, want, local);
       tell(byHand, says);
       toCheck.push({ thing: one.thing, says, row: one, want });
     } else if (one.note) tell(byHand, one.note);
-    else changes.push({ thing: one.thing, says: tellSlot(title, one.was.title, one.now, want, local), row: one, want });
+    else
+      changes.push({
+        thing: one.thing,
+        says: tellSlot(title, one.was.title, one.now, want, local),
+        row: one,
+        want,
+      });
   }
   return { changes, waiting, byHand, toCheck, rows };
 }
@@ -220,7 +321,12 @@ async function compare(ctx: Pick<QueryCtx, "db">, row: Doc<"days">) {
 function waitsFor(day: Day, letters: Doc<"letters">[], thing: Day["things"][number]): string | null {
   for (const { key, name } of day.people) {
     if (thing.doer !== key && !thing.with.includes(key)) continue;
-    const last = letters.filter(({ to, asks, about, state }) => to === key && asks && about.includes(thing.key) && ["sending", "sent", "yes", "no"].includes(state)).at(-1);
+    const last = letters
+      .filter(
+        ({ to, asks, about, state }) =>
+          to === key && asks && about.includes(thing.key) && ["sending", "sent", "yes", "no"].includes(state),
+      )
+      .at(-1);
     if (last?.state === "no") return `${name} said no, so ${thing.title} stays as it is in your calendar.`;
     if (last && last.state !== "yes") return `${name} has not said yes to ${thing.title} yet.`;
   }
@@ -232,38 +338,60 @@ type Written = Infer<typeof written>;
 
 /** Put what `due` says into the calendar. Returns what could not be done, in sentences. Pressing it twice does it once. */
 export const write = action({
-  args: { day: v.id("days") }, returns: written,
+  args: { day: v.id("days") },
+  returns: written,
   handler: (ctx, { day }): Promise<Written> => watched("calendar.write", () => goThrough(ctx, day, false)),
 });
 /** Everything we wrote goes back to what it was before. */
 export const putBack = action({
-  args: { day: v.id("days") }, returns: written,
+  args: { day: v.id("days") },
+  returns: written,
   handler: (ctx, { day }): Promise<Written> => watched("calendar.putBack", () => goThrough(ctx, day, true)),
 });
 
-type Job = { row: Id<"events">; event: string; etag: string; title: string; whose: Doc<"events">["whose"]; intent: Slot | null; want: Slot; isOurs: boolean };
+type Job = {
+  row: Id<"events">;
+  event: string;
+  etag: string;
+  title: string;
+  whose: Doc<"events">["whose"];
+  intent: Slot | null;
+  want: Slot;
+  isOurs: boolean;
+};
 type Done = "written" | "known" | "lost" | { says: string };
 
 async function goThrough(ctx: ActionCtx, day: Id<"days">, isBack: boolean): Promise<Written> {
   const work = await ctx.runMutation(internal.calendar.lock, { day, isBack });
   // Somebody pressed twice. The first one is at it.
   if (!work) return { written: 0, left: [] };
-  const queue = [...work.jobs], done: Done[] = [];
+  const queue = [...work.jobs],
+    done: Done[] = [];
   try {
-    await Promise.all(Array.from({ length: HANDS }, async () => {
-      for (let job = queue.shift(); job; job = queue.shift()) {
-        const result = await settle(ctx, work, job);
-        done.push(result);
-        if (result === "lost") queue.length = 0;
-      }
-    }));
+    await Promise.all(
+      Array.from({ length: HANDS }, async () => {
+        for (let job = queue.shift(); job; job = queue.shift()) {
+          const result = await settle(ctx, work, job);
+          done.push(result);
+          if (result === "lost") queue.length = 0;
+        }
+      }),
+    );
   } finally {
     await ctx.runMutation(internal.calendar.unlock, { service: work.service, lease: work.lease });
   }
-  if (done.includes("lost")) await ctx.runMutation(internal.services.lost, { service: work.service, what: "calendar", id: work.link.id });
+  if (done.includes("lost"))
+    await ctx.runMutation(internal.services.lost, {
+      service: work.service,
+      what: "calendar",
+      id: work.link.id,
+    });
   return {
     written: done.filter((one) => one === "written").length,
-    left: [...done.flatMap((one) => (typeof one === "object" ? [one.says] : [])), ...(done.includes("lost") ? [LET_GO] : [])],
+    left: [
+      ...done.flatMap((one) => (typeof one === "object" ? [one.says] : [])),
+      ...(done.includes("lost") ? [LET_GO] : []),
+    ],
   };
 }
 
@@ -289,18 +417,29 @@ async function settle(ctx: ActionCtx, { link }: { link: Link }, job: Job): Promi
   if (live.etag !== known) {
     // The last time we may have written this and never heard back. Then it was us.
     if (job.intent && isSame(now, job.intent)) known = live.etag;
-    else if (!job.isOurs && isSame(now, want)) return (await ctx.runMutation(internal.calendar.byOwner, { row, now, etag: live.etag })), "known";
+    else if (!job.isOurs && isSame(now, want))
+      return (await ctx.runMutation(internal.calendar.byOwner, { row, now, etag: live.etag }), "known");
     else return job.isOurs ? leave(changed) : "known";
   }
   if (!job.isOurs) return "known";
-  if (isSame(now, want)) return (await ctx.runMutation(internal.calendar.wrote, { row, now, etag: known })), "written";
+  if (isSame(now, want))
+    return (await ctx.runMutation(internal.calendar.wrote, { row, now, etag: known }), "written");
   const whose = whoseIs(live);
-  if (whose !== "yours") return (await ctx.runMutation(internal.calendar.joined, { row, whose })), { says: `Other people are in ${title} now. Change it in your calendar yourself.` };
+  if (whose !== "yours")
+    return (
+      await ctx.runMutation(internal.calendar.joined, { row, whose }),
+      { says: `Other people are in ${title} now. Change it in your calendar yourself.` }
+    );
 
   // From here on it may have happened, whatever we hear.
   if (!(await ctx.runMutation(internal.calendar.intend, { row, now, etag: known, want }))) return "known";
   const { start, end, title: summary, free } = want;
-  const answer = await patchEvent(link, id, known, { start, end, summary, transparency: free ? "transparent" : "opaque" });
+  const answer = await patchEvent(link, id, known, {
+    start,
+    end,
+    summary,
+    transparency: free ? "transparent" : "opaque",
+  });
   if (answer.is === "lost") return "lost";
   if (answer.is === "answer" && answer.status === 412) return leave(changed);
   if (answer.is === "answer" && (answer.status === 404 || answer.status === 410)) return leave(gone);
@@ -308,7 +447,8 @@ async function settle(ctx: ActionCtx, { link }: { link: Link }, job: Job): Promi
     await ctx.runMutation(internal.calendar.wrote, { row, now: slotOf(answer.data), etag: answer.data.etag });
     return "written";
   }
-  if (answer.is === "answer" && answer.status === 400) return { says: `Your calendar does not take this change to ${title}. Make it there yourself.` };
+  if (answer.is === "answer" && answer.status === 400)
+    return { says: `Your calendar does not take this change to ${title}. Make it there yourself.` };
   return busy;
 }
 
@@ -316,28 +456,57 @@ async function settle(ctx: ActionCtx, { link }: { link: Link }, job: Job): Promi
 // elsewhere-ignore: the desk is about plans, so none of it is ever inside one
 export const lock = internalMutation({
   args: { day: v.id("days"), isBack: v.boolean() },
-  returns: v.union(v.null(), v.object({
-    service: v.id("services"), lease: v.string(), link: linked,
-    jobs: v.array(v.object({
-      row: v.id("events"), event: v.string(), etag: v.string(), title: v.string(), whose: v.string(), intent: v.union(v.null(), slot), want: slot, isOurs: v.boolean(),
-    })),
-  })),
-  handler: async (ctx, { day: id, isBack }): Promise<{ service: Id<"services">; lease: string; link: Link; jobs: Job[] } | null> => {
+  returns: v.union(
+    v.null(),
+    v.object({
+      service: v.id("services"),
+      lease: v.string(),
+      link: linked,
+      jobs: v.array(
+        v.object({
+          row: v.id("events"),
+          event: v.string(),
+          etag: v.string(),
+          title: v.string(),
+          whose: v.string(),
+          intent: v.union(v.null(), slot),
+          want: slot,
+          isOurs: v.boolean(),
+        }),
+      ),
+    }),
+  ),
+  handler: async (
+    ctx,
+    { day: id, isBack },
+  ): Promise<{ service: Id<"services">; lease: string; link: Link; jobs: Job[] } | null> => {
     const { day } = await enter(ctx, id, {}, "change");
     const { account, service, link } = await connected(ctx);
     if (day.account !== account) refuse("There is no calendar behind this day.");
     if (isWriting(service)) return null;
     await countCall(ctx, account);
     const { changes, toCheck, rows } = await compare(ctx, day);
-    const asJob = (row: Doc<"events">, want: Slot, title: string, isOurs: boolean): Job =>
-      ({ row: row._id, event: row.event, etag: row.etag, title, whose: row.whose, intent: row.want, want, isOurs });
+    const asJob = (row: Doc<"events">, want: Slot, title: string, isOurs: boolean): Job => ({
+      row: row._id,
+      event: row.event,
+      etag: row.etag,
+      title,
+      whose: row.whose,
+      intent: row.want,
+      want,
+      isOurs,
+    });
     const things = new Map((await rowsOf(ctx, "things", day._id)).map(({ key, title }) => [key, title]));
     const titleOf = (row: Doc<"events">) => things.get(row.thing) ?? row.was.title;
     const jobs = isBack
       ? rows.filter((row) => isTouched(row) || row.want).map((row) => asJob(row, row.was, titleOf(row), true))
-      : [...changes.map(({ row, want }) => asJob(row, want, titleOf(row), true)), ...toCheck.map(({ row, want }) => asJob(row, want, titleOf(row), false))];
+      : [
+          ...changes.map(({ row, want }) => asJob(row, want, titleOf(row), true)),
+          ...toCheck.map(({ row, want }) => asJob(row, want, titleOf(row), false)),
+        ];
     const lease = newToken();
-    if (jobs.length) await ctx.db.patch("services", service._id, { writing: { lease, until: Date.now() + WRITE_MS } });
+    if (jobs.length)
+      await ctx.db.patch("services", service._id, { writing: { lease, until: Date.now() + WRITE_MS } });
     return { service: service._id, lease, link, jobs };
   },
 });
@@ -346,14 +515,16 @@ export const lock = internalMutation({
 export const unlock = internalMutation({
   args: { service: v.id("services"), lease: v.string() },
   handler: async (ctx, { service, lease }) => {
-    if ((await ctx.db.get("services", service))?.writing?.lease === lease) await ctx.db.patch("services", service, { writing: null });
+    if ((await ctx.db.get("services", service))?.writing?.lease === lease)
+      await ctx.db.patch("services", service, { writing: null });
   },
 });
 
 /** False when the day has been deleted in the meantime. Then the calendar stays as it is. */
 // elsewhere-ignore: the desk is about plans, so none of it is ever inside one
 export const intend = internalMutation({
-  args: { row: v.id("events"), now: slot, etag: v.string(), want: slot }, returns: v.boolean(),
+  args: { row: v.id("events"), now: slot, etag: v.string(), want: slot },
+  returns: v.boolean(),
   handler: async (ctx, { row, ...known }) => {
     if (!(await ctx.db.get("events", row))) return false;
     await ctx.db.patch("events", row, { ...known, note: null });
@@ -364,7 +535,8 @@ export const intend = internalMutation({
 export const wrote = internalMutation({
   args: { row: v.id("events"), now: slot, etag: v.string() },
   handler: async (ctx, { row, ...known }) => {
-    if (await ctx.db.get("events", row)) await ctx.db.patch("events", row, { ...known, want: null, note: null });
+    if (await ctx.db.get("events", row))
+      await ctx.db.patch("events", row, { ...known, want: null, note: null });
   },
 });
 // elsewhere-ignore: the desk is about plans, so none of it is ever inside one
@@ -389,6 +561,7 @@ export const byOwner = internalMutation({
   handler: async (ctx, { row, now, etag }) => {
     const one = await ctx.db.get("events", row);
     const thing = one && (await rowsOf(ctx, "things", one.day)).find(({ key }) => key === one.thing);
-    if (thing) await ctx.db.patch("events", row, { was: now, now, etag, from: thing.start, until: thing.end });
+    if (thing)
+      await ctx.db.patch("events", row, { was: now, now, etag, from: thing.start, until: thing.end });
   },
 });

@@ -6,7 +6,12 @@ import type { Env } from "./timeline.js";
 const JOBS_AT_ONCE = 50;
 
 /** Run the jobs due by `to`, in clock order, each at its own moment on the world's clock. */
-export async function advance(ctx: AnyCtx, { component }: Env, world: string, to: number): Promise<{ ran: number; done: boolean }> {
+export async function advance(
+  ctx: AnyCtx,
+  { component }: Env,
+  world: string,
+  to: number,
+): Promise<{ ran: number; done: boolean }> {
   let ran = 0;
   while (ran < JOBS_AT_ONCE && !(await halfFull(ctx))) {
     const job = await ctx.runMutation(component.held.next, { world, to });

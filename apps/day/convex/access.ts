@@ -18,7 +18,8 @@ export const CREW = Symbol("an agent at work for the owner");
 const PHONE = Symbol("a linked phone");
 /** A phone that has shown its code. It is the owner of the one day it is linked to, and a stranger to all others. */
 export type Phone = { [PHONE]: Id<"days"> };
-export const asPhone = ({ state, day }: Doc<"phones">): Phone => (state === "linked" ? { [PHONE]: day } : refuse(GONE));
+export const asPhone = ({ state, day }: Doc<"phones">): Phone =>
+  state === "linked" ? { [PHONE]: day } : refuse(GONE);
 
 export type Who = Key | Phone | typeof CREW;
 
@@ -45,9 +46,14 @@ export async function enter(ctx: Ctx, given: string, who: Who, to: "see" | "chan
   const real = ctx.world ? await ctx.runQuery(internal.access.asItIs, { day: id, world: ctx.world.id }) : day;
   // A private day and a day that never was get the same answer.
   if (!day || !real) refuse(GONE);
-  const owner = real.account === null ? !!who.visitor && who.visitor === real.visitor : (await accountOf(ctx)) === real.account;
-  const guest = real.sample !== null || (real.share !== null && who.share === real.share)
-    || (!owner && !!who.share && (await ctx.runQuery(internal.access.texted, { day: id, look: who.share })));
+  const owner =
+    real.account === null
+      ? !!who.visitor && who.visitor === real.visitor
+      : (await accountOf(ctx)) === real.account;
+  const guest =
+    real.sample !== null ||
+    (real.share !== null && who.share === real.share) ||
+    (!owner && !!who.share && (await ctx.runQuery(internal.access.texted, { day: id, look: who.share })));
   if (!owner && !guest) refuse(GONE);
   if (!owner && to === "change") refuse("Only the person whose day this is can change it.");
   return { day, owner };
@@ -55,7 +61,8 @@ export async function enter(ctx: Ctx, given: string, who: Who, to: "see" | "chan
 
 /** The day, if the account that is signed in keeps it, and null for everybody else. For screens that may be there before the day is. */
 export async function kept(ctx: Pick<QueryCtx, "db" | "auth">, given: string): Promise<Doc<"days"> | null> {
-  const id = ctx.db.normalizeId("days", given), account = await accountOf(ctx);
+  const id = ctx.db.normalizeId("days", given),
+    account = await accountOf(ctx);
   const day = id && account !== null ? await ctx.db.get("days", id) : null;
   return day?.account === account ? day : null;
 }
@@ -73,7 +80,12 @@ export const asItIs = internalQuery({
 export const texted = internalQuery({
   args: { day: v.id("days"), look: v.string() },
   handler: async (ctx, { day, look }): Promise<boolean> =>
-    (await ctx.db.query("phones").withIndex("by_day", (q) => q.eq("day", day)).collect()).some((phone) => phone.state === "linked" && phone.look === look),
+    (
+      await ctx.db
+        .query("phones")
+        .withIndex("by_day", (q) => q.eq("day", day))
+        .collect()
+    ).some((phone) => phone.state === "linked" && phone.look === look),
 });
 
 /** A token has to be long enough that nobody guesses it. */

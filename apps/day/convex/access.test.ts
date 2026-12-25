@@ -8,11 +8,22 @@ import { app, HOUR, ME, MORNING, refusal, STRANGER } from "./test.setup";
 import type { App } from "./test.setup";
 
 let a: App;
-beforeEach(() => { vi.useFakeTimers({ now: MORNING }); a = app(); });
+beforeEach(() => {
+  vi.useFakeTimers({ now: MORNING });
+  a = app();
+});
 afterEach(() => vi.useRealTimers());
 
-const ANN = { tokenIdentifier: "workos|ann", subject: "ann", name: "Ann" }, BEN = { tokenIdentifier: "workos|ben", subject: "ben" };
-const change = (day: Id<"days">, who: object) => ({ day, title: "Buy milk", place: "shop" as const, start: 700, minutes: 15, ...who });
+const ANN = { tokenIdentifier: "workos|ann", subject: "ann", name: "Ann" },
+  BEN = { tokenIdentifier: "workos|ben", subject: "ben" };
+const change = (day: Id<"days">, who: object) => ({
+  day,
+  title: "Buy milk",
+  place: "shop" as const,
+  start: 700,
+  minutes: 15,
+  ...who,
+});
 
 describe("who may see and change a day", () => {
   test("your own day answers to you, and tells a stranger no more than a day that never was", async () => {
@@ -28,7 +39,8 @@ describe("who may see and change a day", () => {
   });
 
   test("an address that was never a day gets the same answer as a day that is gone", async () => {
-    const day = "jn7notaday", who = { visitor: ME };
+    const day = "jn7notaday",
+      who = { visitor: ME };
     expect(await refusal(a.t.query(api.days.view, { day, ...who }))).toBe(GONE);
     expect(await refusal(a.t.mutation(api.days.here, { day, ...who }))).toBe(GONE);
     expect(await refusal(a.t.query(api.ask.current, { day, ...who }))).toBe(GONE);
@@ -46,16 +58,23 @@ describe("who may see and change a day", () => {
   test("anybody can look at a sample day, and only whoever opened it can change it", async () => {
     const day = await a.brokenDay();
     expect((await a.view(day, {})).owner).toBe(false);
-    expect(await refusal(a.t.mutation(api.levers.drop, { day, thing: "lunch", visitor: STRANGER }))).toMatch(/Only the person/);
+    expect(await refusal(a.t.mutation(api.levers.drop, { day, thing: "lunch", visitor: STRANGER }))).toMatch(
+      /Only the person/,
+    );
   });
 
   test("a plan only answers for the day it is a copy of", async () => {
-    const day = await a.brokenDay(), other = await a.ownDay(a.t, STRANGER);
+    const day = await a.brokenDay(),
+      other = await a.ownDay(a.t, STRANGER);
     const { agents } = await a.plans(day);
     const world = agents[0]!.world;
     expect(await refusal(a.t.query(api.days.view, { day: other, visitor: STRANGER, world }))).toBe(GONE);
-    expect(await refusal(a.t.mutation(api.levers.add, { ...change(other, { visitor: STRANGER }), world }))).toBe(GONE);
-    expect(await refusal(a.t.mutation(api.ask.keep, { world, visitor: STRANGER }))).toMatch(/Only the person/);
+    expect(
+      await refusal(a.t.mutation(api.levers.add, { ...change(other, { visitor: STRANGER }), world })),
+    ).toBe(GONE);
+    expect(await refusal(a.t.mutation(api.ask.keep, { world, visitor: STRANGER }))).toMatch(
+      /Only the person/,
+    );
   });
 
   test("the browser's token and the words of a day never come back out of a view", async () => {
@@ -94,7 +113,14 @@ describe("accounts", () => {
 
   test("a claim holds in plans that were open before it", async () => {
     const day = await a.ownDay();
-    await a.t.mutation(api.levers.add, { day, visitor: ME, title: "Call the garage", place: "home", start: 610, minutes: 30 });
+    await a.t.mutation(api.levers.add, {
+      day,
+      visitor: ME,
+      title: "Call the garage",
+      place: "home",
+      start: 610,
+      minutes: 30,
+    });
     const world = (await a.plans(day)).agents[0]!.world;
     await a.t.withIdentity(ANN).mutation(api.account.claim, { visitor: ME });
     expect(await refusal(a.view(day, { visitor: ME, world }))).toBe(GONE);
@@ -102,12 +128,19 @@ describe("accounts", () => {
   });
 
   test("people are kept for you alone", async () => {
-    const ann = a.t.withIdentity(ANN), ben = a.t.withIdentity(BEN);
-    const id = await ann.mutation(api.account.savePerson, { name: "Dad", role: "adult", phone: "+44 20 7946 0000" });
+    const ann = a.t.withIdentity(ANN),
+      ben = a.t.withIdentity(BEN);
+    const id = await ann.mutation(api.account.savePerson, {
+      name: "Dad",
+      role: "adult",
+      phone: "+44 20 7946 0000",
+    });
     expect(await ann.query(api.account.people, {})).toMatchObject([{ id, name: "Dad", saidNo: [] }]);
     expect(await ben.query(api.account.people, {})).toEqual([]);
     expect(await refusal(ben.mutation(api.account.forgetPerson, { id }))).toMatch(/not on your list/);
-    expect(await refusal(ben.mutation(api.account.savePerson, { id, name: "Mine", role: "adult" }))).toMatch(/not on your list/);
+    expect(await refusal(ben.mutation(api.account.savePerson, { id, name: "Mine", role: "adult" }))).toMatch(
+      /not on your list/,
+    );
   });
 
   test("removing an account leaves not one row of it, and nothing else is touched", async () => {
@@ -116,7 +149,13 @@ describe("accounts", () => {
     const before = await rows();
     for (let i = 0; i < 12; i++) await a.ownDay(ann);
     const { day } = (await ann.query(api.account.days, {}))[0]!;
-    await ann.mutation(api.levers.add, { day, title: "Call the garage", place: "home", start: 610, minutes: 30 });
+    await ann.mutation(api.levers.add, {
+      day,
+      title: "Call the garage",
+      place: "home",
+      start: 610,
+      minutes: 30,
+    });
     await ann.mutation(api.ask.start, { day });
     await a.pass(4_000);
     await ann.mutation(api.account.savePerson, { name: "Dad", role: "adult" });
@@ -159,10 +198,15 @@ describe("how long a day is kept", () => {
   });
 });
 
-const sweep = async () => { await a.t.mutation(internal.sweep.run, {}); await a.pass(2_000); };
+const sweep = async () => {
+  await a.t.mutation(internal.sweep.run, {});
+  await a.pass(2_000);
+};
 /** How many rows every table of the app holds. */
-const rows = () => a.t.run(async (ctx) => {
-  const counts: Record<string, number> = {};
-  for (const table of Object.keys(schema.tables)) counts[table] = (await ctx.db.query(table as "days").collect()).length;
-  return counts;
-});
+const rows = () =>
+  a.t.run(async (ctx) => {
+    const counts: Record<string, number> = {};
+    for (const table of Object.keys(schema.tables))
+      counts[table] = (await ctx.db.query(table as "days").collect()).length;
+    return counts;
+  });

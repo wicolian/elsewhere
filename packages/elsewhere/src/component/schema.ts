@@ -35,7 +35,9 @@ const counts = { epoch: v.number(), open: v.number() };
  *
  * `filedBy` is for the last one, reality: the fields its history is filed by since then, as "table.field".
  */
-export const forks = v.array(v.object({ scope, epoch: v.number(), filedBy: v.optional(v.array(v.string())) }));
+export const forks = v.array(
+  v.object({ scope, epoch: v.number(), filedBy: v.optional(v.array(v.string())) }),
+);
 
 /** One place in a table: all rows with this value in this field. A row without the field has no value. */
 export const place = { field: v.string(), value: v.optional(v.any()) };
@@ -84,7 +86,13 @@ export default defineSchema({
     .index("by_epoch", ["scope", "epoch"]),
 
   /** What a world changed. `doc: null` means removed here, `base: null` means added here. */
-  overlay: defineTable({ world: v.id("worlds"), table: v.string(), docId: v.string(), doc: v.any(), base: v.any() })
+  overlay: defineTable({
+    world: v.id("worlds"),
+    table: v.string(),
+    docId: v.string(),
+    doc: v.any(),
+    base: v.any(),
+  })
     .index("by_doc", ["world", "docId"])
     .index("by_table", ["world", "table"]),
 

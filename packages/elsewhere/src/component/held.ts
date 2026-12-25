@@ -32,7 +32,10 @@ export const list = query({
   returns: v.array(held),
   handler: async (ctx, { world }) => {
     await openWorld(ctx, world);
-    const rows = [...(await inState(ctx, world, "due").collect()), ...(await inState(ctx, world, "held").collect())];
+    const rows = [
+      ...(await inState(ctx, world, "due").collect()),
+      ...(await inState(ctx, world, "held").collect()),
+    ];
     return rows
       .filter((row) => !row.inherited)
       .sort((a, b) => a._creationTime - b._creationTime)
@@ -57,7 +60,9 @@ async function cancelIn(ctx: MutationCtx, world: Id<"worlds">, ticket: string, a
   if (job) await ctx.db.patch("held", job._id, { state: "done" });
   else {
     await ctx.db.insert("held", {
-      world, ticket, at,
+      world,
+      ticket,
+      at,
       kind: "cancel",
       label: "Cancel a scheduled job",
       payload: null,
@@ -121,7 +126,10 @@ export const move = mutation({
     await openWorld(ctx, from);
     await openWorld(ctx, to);
     let moved = 0;
-    for (const row of await ctx.db.query("held").withIndex("by_world", (q) => q.eq("world", from)).collect()) {
+    for (const row of await ctx.db
+      .query("held")
+      .withIndex("by_world", (q) => q.eq("world", from))
+      .collect()) {
       if (row.inherited) {
         const theirs = row.state === "done" && (await withTicket(ctx, to, row.ticket));
         if (theirs) await ctx.db.patch("held", theirs._id, { state: "done" });

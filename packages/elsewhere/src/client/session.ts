@@ -34,7 +34,10 @@ export const findWorld = async (ctx: Pick<RawCtx, "runQuery">, { component }: En
 export function mustBeOpen(world: WorldInfo | null, id: string): WorldInfo {
   if (!world) throw new ElsewhereError("WORLD_NOT_FOUND", `There is no world ${id}.`);
   if (world.state !== "open") {
-    throw new ElsewhereError("WORLD_CLOSED", `The world "${world.name}" is ${world.state}, so it cannot be used.`);
+    throw new ElsewhereError(
+      "WORLD_CLOSED",
+      `The world "${world.name}" is ${world.state}, so it cannot be used.`,
+    );
   }
   return world;
 }

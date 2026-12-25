@@ -19,7 +19,8 @@ export const THINK_MS = 45_000;
 /** How long the rules may take over what a model left, before we go on without that agent. */
 export const RULES_MS = 15_000;
 /** The pace of the rules, so that a person can follow what happens in the eight copies. */
-export const STEP_MS = 300, LEVERS_PER_STEP = 3;
+export const STEP_MS = 300,
+  LEVERS_PER_STEP = 3;
 
 /** The longest anybody can speak in one go. */
 export const SPEECH_SECONDS = 180;
@@ -34,7 +35,8 @@ export const GLANCE_MS = 4_000;
 export const BURST_MS = 1_500;
 
 /** One agent, one ask. */
-export const ROUNDS = 4, TOKENS_PER_REPLY = 900;
+export const ROUNDS = 4,
+  TOKENS_PER_REPLY = 900;
 /** A whole day written down at once. */
 export const TOKENS_PER_READING = 2_000;
 /** Money is counted in millionths of a dollar. The prices are deliberately high, so an unknown model errs on the safe side. */
@@ -69,7 +71,13 @@ const LIMITS = {
 export const limiter = new RateLimiter(components.rateLimiter, LIMITS);
 
 /** Stop with a sentence when this is one too many. It says what to do instead, or else when to come back. */
-export async function atMost(ctx: MutationCtx, name: keyof typeof LIMITS, key: string | undefined, why: string, instead?: string) {
+export async function atMost(
+  ctx: MutationCtx,
+  name: keyof typeof LIMITS,
+  key: string | undefined,
+  why: string,
+  instead?: string,
+) {
   const { ok, retryAfter } = await limiter.limit(ctx, name, key === undefined ? {} : { key });
   if (!ok) refuse(`${why} ${instead ?? `Try again ${after(retryAfter)}.`}`);
 }

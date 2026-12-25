@@ -75,12 +75,7 @@ export const begin = internalMutation({
       day.account ?? day.visitor ?? day._id,
       "That is a lot of phones for one hour.",
     );
-    await atMost(
-      ctx,
-      "pairPerDay",
-      undefined,
-      "Every number we have was given out today.",
-    );
+    await atMost(ctx, "pairPerDay", undefined, "Every number we have was given out today.");
     // The phone that is linked now stays until the new one has shown its code.
     for (const phone of await phonesOf(ctx, day._id))
       if (phone.state === "asking" || phone.state === "waiting") await end(ctx, phone, null);

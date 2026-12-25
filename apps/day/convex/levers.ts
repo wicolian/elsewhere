@@ -20,7 +20,8 @@ type Outcome = Infer<typeof outcome>;
 
 /** A lever of the rules. The only thing they cannot know is how much of a day they have the time to plan. */
 function pullOn(day: Day, name: string, args: Record<string, unknown>) {
-  if (name === "add" && day.things.length >= THINGS) throw new LeverError(`A day holds ${THINGS} things at most.`);
+  if (name === "add" && day.things.length >= THINGS)
+    throw new LeverError(`A day holds ${THINGS} things at most.`);
   return pull(day, name, args);
 }
 
@@ -40,7 +41,9 @@ const sumUp = (before: Day, after: Day): Omit<Outcome, "letters"> => ({
 
 /** The numbers a screen shows. The rules weigh a few more. */
 const inShort = (all: Measure) =>
-  Object.fromEntries(Object.keys(outcome.fields.measure.fields).map((name) => [name, all[name as keyof Measure]])) as Outcome["measure"];
+  Object.fromEntries(
+    Object.keys(outcome.fields.measure.fields).map((name) => [name, all[name as keyof Measure]]),
+  ) as Outcome["measure"];
 
 /**
  * For an agent, in its copy. `crew.ts` has checked its lease. Pulls one lever after another. One that the rules refuse
@@ -48,8 +51,16 @@ const inShort = (all: Measure) =>
  * only says what the copy comes to now.
  */
 export const byCrew = internalMutation({
-  args: { day: v.id("days"), pulls: v.array(pulled), strict: v.boolean(), not: v.array(v.object({ who: v.string(), titles: v.union(v.array(v.string()), v.null()) })) },
-  returns: v.object({ told: v.array(v.object({ says: v.string(), done: v.boolean() })), outcome: v.union(outcome, v.null()) }),
+  args: {
+    day: v.id("days"),
+    pulls: v.array(pulled),
+    strict: v.boolean(),
+    not: v.array(v.object({ who: v.string(), titles: v.union(v.array(v.string()), v.null()) })),
+  },
+  returns: v.object({
+    told: v.array(v.object({ says: v.string(), done: v.boolean() })),
+    outcome: v.union(outcome, v.null()),
+  }),
   handler: async (ctx, { day, pulls, strict, not }) => {
     if (!ctx.world) throw new Error("An agent only works in a copy");
     const { day: row } = await enter(ctx, day, CREW, "change");
@@ -59,7 +70,8 @@ export const byCrew = internalMutation({
     for (const { name, args } of pulls) {
       try {
         const title = after.things.find((one) => one.key === args.thing)?.title;
-        if (title && not.some(({ who, titles }) => who === args.to && (titles?.includes(title) ?? true))) throw new LeverError("They can't take this one. Ask somebody else.");
+        if (title && not.some(({ who, titles }) => who === args.to && (titles?.includes(title) ?? true)))
+          throw new LeverError("They can't take this one. Ask somebody else.");
         const done = pullOn(after, name, args);
         after = done.day;
         told.push({ says: done.says, done: true });
@@ -83,7 +95,8 @@ const lever = <Args extends PropertyValidators>(name: string, args: Args) =>
       const before = await load(ctx, day);
       const { day: after, says } = explained(() => pullOn(before, name, given));
       const outcome = await apply(ctx, day, before, after);
-      if (ctx.world) await ctx.runMutation(internal.crew.noted, { world: ctx.world.id, doing: says, outcome });
+      if (ctx.world)
+        await ctx.runMutation(internal.crew.noted, { world: ctx.world.id, doing: says, outcome });
       else await tellPlans(ctx, day._id);
       return says;
     },
@@ -99,7 +112,8 @@ function explained<T>(doing: () => T): T {
   }
 }
 
-const thing = v.string(), minute = v.number();
+const thing = v.string(),
+  minute = v.number();
 export const move = lever("move", { thing, start: minute });
 export const shorten = lever("shorten", { thing, minutes: v.number() });
 export const hand = lever("hand", { thing, to: v.string() });
@@ -109,7 +123,12 @@ export const later = lever("later", { thing });
 export const goOnline = lever("goOnline", { thing });
 export const atHome = lever("atHome", { thing });
 export const add = lever("add", {
-  title: v.string(), place, where: v.optional(v.string()), start: minute, minutes: v.number(),
-  doer: v.optional(v.string()), with: v.optional(v.array(v.string())),
+  title: v.string(),
+  place,
+  where: v.optional(v.string()),
+  start: minute,
+  minutes: v.number(),
+  doer: v.optional(v.string()),
+  with: v.optional(v.array(v.string())),
 });
 export const restore = lever("restore", { thing });

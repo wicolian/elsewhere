@@ -23,10 +23,13 @@ export async function runIn<T>(
   handler: (ctx: object) => Promise<T>,
 ): Promise<T> {
   const timeline =
-    kind === "action" ? null
-    : world ? new World(raw, env, world.id)
-    : kind === "mutation" ? new Reality(raw, env)
-    : null;
+    kind === "action"
+      ? null
+      : world
+        ? new World(raw, env, world.id)
+        : kind === "mutation"
+          ? new Reality(raw, env)
+          : null;
 
   const ctx = {
     ...raw,
@@ -56,7 +59,11 @@ function inReality(raw: AnyCtx, timeline: Timeline | null) {
 type Effect = { label: string; payload: Args; run: AnyFunction };
 
 function inWorld(raw: AnyCtx, { component, labels }: Env, world: WorldInfo, timeline: Timeline | null) {
-  const hold = async (what: { kind: string; label: string; ticket?: string; state?: "due"; at?: number }, run: AnyFunction, payload: Args = {}) => {
+  const hold = async (
+    what: { kind: string; label: string; ticket?: string; state?: "due"; at?: number },
+    run: AnyFunction,
+    payload: Args = {},
+  ) => {
     await raw.runMutation(component.held.hold, {
       world: world.id,
       ticket: null,
@@ -87,7 +94,10 @@ function inWorld(raw: AnyCtx, { component, labels }: Env, world: WorldInfo, time
     return async (target: AnyFunction, args: Args = {}, ...rest: unknown[]) => {
       if (!isComponent(target)) return run(target, { ...args, world: args.world ?? world.id }, ...rest);
       if (name === "runQuery") return run(target, args, ...rest);
-      throw notHere("Another component would act for real", "Hand the call to ctx.effect, so it happens if this world merges.");
+      throw notHere(
+        "Another component would act for real",
+        "Hand the call to ctx.effect, so it happens if this world merges.",
+      );
     };
   };
 
@@ -135,7 +145,8 @@ const settled =
 
 /** `components.x.y.z`, as opposed to `api.y.z` or `internal.y.z`. */
 const isComponent = (target: AnyFunction) =>
-  typeof target !== "string" && (target as { [path: symbol]: unknown })[Symbol.for("toReferencePath")] !== undefined;
+  typeof target !== "string" &&
+  (target as { [path: symbol]: unknown })[Symbol.for("toReferencePath")] !== undefined;
 
 function nameOf(run: AnyFunction) {
   try {

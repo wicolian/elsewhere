@@ -8,8 +8,19 @@ const jwks = `https://api.workos.com/sso/jwks/${client}`;
 export default {
   providers: client
     ? [
-        { type: "customJwt", issuer: "https://api.workos.com/", algorithm: "RS256", jwks, applicationID: client },
-        { type: "customJwt", issuer: `https://api.workos.com/user_management/${client}`, algorithm: "RS256", jwks },
+        {
+          type: "customJwt",
+          issuer: "https://api.workos.com/",
+          algorithm: "RS256",
+          jwks,
+          applicationID: client,
+        },
+        {
+          type: "customJwt",
+          issuer: `https://api.workos.com/user_management/${client}`,
+          algorithm: "RS256",
+          jwks,
+        },
       ]
     : [],
 } satisfies AuthConfig;

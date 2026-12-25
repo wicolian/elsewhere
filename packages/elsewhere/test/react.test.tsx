@@ -13,13 +13,24 @@ import { start } from "./setup.js";
 /** Every line any screen ever drew, so not even one frame can hide. */
 let drawn: string[] = [];
 beforeEach(() => void (drawn = []));
-const line = (text: string) => (drawn.push(text), <p>{text}</p>);
+const line = (text: string) => (drawn.push(text), (<p>{text}</p>));
 
 // Ordinary screens. They read the answer without asking if there is something wrong with it.
-const Zone = () => line(`zone ${useQuery(api.shop.zone, { zone: 1 })?.map(({ name }) => name).join() ?? "loading"}`);
+const Zone = () =>
+  line(
+    `zone ${
+      useQuery(api.shop.zone, { zone: 1 })
+        ?.map(({ name }) => name)
+        .join() ?? "loading"
+    }`,
+  );
 const Counted = () => line(`counted ${useQuery(api.shop.count, { zone: 1 })?.couriers ?? "loading"}`);
 const Roster = () =>
-  line(`roster ${usePaginatedQuery(api.shop.roster, {}, { initialNumItems: 5 }).results.map(({ name }) => name.toUpperCase()).join()}`);
+  line(
+    `roster ${usePaginatedQuery(api.shop.roster, {}, { initialNumItems: 5 })
+      .results.map(({ name }) => name.toUpperCase())
+      .join()}`,
+  );
 
 async function show(t: ReturnType<typeof start>, screen: ReactNode) {
   const { client, failures, update } = liveClient(t);
@@ -79,5 +90,7 @@ test("asking for a closed world by its plain id is still an error", async () => 
   const t = start();
   const world = await t.mutation(api.worlds.open, { name: "plan" });
   await t.mutation(api.worlds.discard, { id: world });
-  await expect(t.query(api.shop.zone, { zone: 1, world })).rejects.toMatchObject({ data: { code: "WORLD_CLOSED" } });
+  await expect(t.query(api.shop.zone, { zone: 1, world })).rejects.toMatchObject({
+    data: { code: "WORLD_CLOSED" },
+  });
 });

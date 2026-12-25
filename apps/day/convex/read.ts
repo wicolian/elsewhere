@@ -30,21 +30,42 @@ export const day = mutation({
   handler: (ctx, { day: id, text, ...who }) => listen(ctx, id, who, text, "day"),
 });
 
-export async function listen(ctx: MutationCtx, id: Id<"days">, who: Who, given: string, what: What): Promise<null> {
+export async function listen(
+  ctx: MutationCtx,
+  id: Id<"days">,
+  who: Who,
+  given: string,
+  what: What,
+): Promise<null> {
   const { day } = await enter(ctx, id, who, "change");
   const text = given.trim();
   if (!text) refuse("Say something first.");
   if (text.length > TEXT_CHARS) refuse(`Keep it under ${TEXT_CHARS} letters.`);
-  await atMost(ctx, "readPerVisitor", day.account ?? day.visitor ?? day._id, "That is a lot to read for one hour.");
+  await atMost(
+    ctx,
+    "readPerVisitor",
+    day.account ?? day.visitor ?? day._id,
+    "That is a lot to read for one hour.",
+  );
   await atMost(ctx, "readPerDay", undefined, "We have read all we can today.");
   // Plans for the day as it was a minute ago are of no use to anybody.
   const ask = await openAsk(ctx, day._id);
   if (ask) await stopAsk(ctx, ask);
-  for (const old of await ctx.db.query("readings").withIndex("by_day", (q) => q.eq("day", day._id)).collect()) await ctx.db.delete("readings", old._id);
+  for (const old of await ctx.db
+    .query("readings")
+    .withIndex("by_day", (q) => q.eq("day", day._id))
+    .collect())
+    await ctx.db.delete("readings", old._id);
 
   const reading = await ctx.db.insert("readings", { day: day._id, what, text, unsure: [] });
-  const { found: { unsure } } = byRulesOf(await load(ctx, day), text);
-  if (!unsure.length || !env.AGENT_MODEL || !(await limiter.limit(ctx, "modelSpend", { count: SPEND_PER_READING })).ok) {
+  const {
+    found: { unsure },
+  } = byRulesOf(await load(ctx, day), text);
+  if (
+    !unsure.length ||
+    !env.AGENT_MODEL ||
+    !(await limiter.limit(ctx, "modelSpend", { count: SPEND_PER_READING })).ok
+  ) {
     await finish(ctx, reading, null);
     return null;
   }
@@ -79,10 +100,16 @@ async function finish(ctx: MutationCtx, id: Id<"readings">, more: Found | null) 
   const reading = await ctx.db.get("readings", id);
   const row = reading && (await ctx.db.get("days", reading.day));
   if (!row || reading.text === null) return;
-  const before = await load(ctx, row), sure = byRulesOf(before, reading.text);
+  const before = await load(ctx, row),
+    sure = byRulesOf(before, reading.text);
   const { day, unsure, changed } = takeIn(before, more ? together(sure, more) : sure.found);
   await save(ctx, row, before, day);
-  if (!changed && !unsure.length) unsure.push(reading.what === "day" ? "I could not find anything to do in that. Try something like: dentist at 11, lunch with Dad at 1." : "I could not make out what changed. Say who can't do what, or what has a new time.");
+  if (!changed && !unsure.length)
+    unsure.push(
+      reading.what === "day"
+        ? "I could not find anything to do in that. Try something like: dentist at 11, lunch with Dad at 1."
+        : "I could not make out what changed. Say who can't do what, or what has a new time.",
+    );
   if (unsure.length) await ctx.db.patch("readings", id, { text: null, unsure });
   else await ctx.db.delete("readings", id);
   await wake(ctx, row._id, "reading");

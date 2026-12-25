@@ -6,7 +6,10 @@ import schema from "./component/schema.js";
 const modules: Record<string, () => Promise<unknown>> = import.meta.glob("./component/**/*.ts");
 
 /** Make the component known to `convex-test`, so an app's tests can use worlds. */
-export function register(t: Pick<TestConvexRoot<any>, "registerComponent">, name = "elsewhere"): ComponentApi {
+export function register(
+  t: Pick<TestConvexRoot<any>, "registerComponent">,
+  name = "elsewhere",
+): ComponentApi {
   return t.registerComponent<ComponentApi>(name, schema, modules);
 }
 

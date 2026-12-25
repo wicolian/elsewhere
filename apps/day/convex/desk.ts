@@ -8,7 +8,10 @@ import { rowsOf } from "./rows";
 import { PEOPLE_KEPT } from "./sizes";
 
 export const agentsOf = (ctx: Pick<QueryCtx, "db">, ask: Id<"asks">) =>
-  ctx.db.query("agents").withIndex("by_ask", (q) => q.eq("ask", ask)).collect();
+  ctx.db
+    .query("agents")
+    .withIndex("by_ask", (q) => q.eq("ask", ask))
+    .collect();
 
 export const isOpen = (ask: Doc<"asks"> | null) => ask?.state === "working" || ask?.state === "ready";
 
@@ -16,15 +19,21 @@ export const isOpen = (ask: Doc<"asks"> | null) => ask?.state === "working" || a
 export async function contactsIn(ctx: Pick<QueryCtx, "db">, { _id, account }: Doc<"days">) {
   if (account === null) return [];
   const [people, contacts] = await Promise.all([
-    rowsOf(ctx, "people", _id), ctx.db.query("contacts").withIndex("by_account", (q) => q.eq("account", account)).take(PEOPLE_KEPT),
+    rowsOf(ctx, "people", _id),
+    ctx.db
+      .query("contacts")
+      .withIndex("by_account", (q) => q.eq("account", account))
+      .take(PEOPLE_KEPT),
   ]);
   return people.flatMap(({ key, name, role }) => {
-    const contact = role === "you" ? undefined : contacts.find((one) => one.name.toLowerCase() === name.toLowerCase());
+    const contact =
+      role === "you" ? undefined : contacts.find((one) => one.name.toLowerCase() === name.toLowerCase());
     return contact ? [{ key, contact }] : [];
   });
 }
 
-const isIn = ({ state, doer, with: others }: Day["things"][number], who: string) => state === "on" && (doer === who || others.includes(who));
+const isIn = ({ state, doer, with: others }: Day["things"][number], who: string) =>
+  state === "on" && (doer === who || others.includes(who));
 
 /** Whoever said no to something today. An answer always comes to the real day, so that is where it is written down. */
 export const saidNoToday = async (ctx: Pick<QueryCtx, "db">, { _id }: Doc<"days">) =>
@@ -36,23 +45,47 @@ export const saidNoToday = async (ctx: Pick<QueryCtx, "db">, { _id }: Doc<"days"
  */
 export async function toPlan(ctx: Pick<QueryCtx, "db">, row: Doc<"days">, given: Day): Promise<Day> {
   const today = await saidNoToday(ctx, row);
-  const day = today.size ? { ...given, people: given.people.map((one) => (today.has(one.key) ? { ...one, saidNo: true as const } : one)) } : given;
+  const day = today.size
+    ? {
+        ...given,
+        people: given.people.map((one) => (today.has(one.key) ? { ...one, saidNo: true as const } : one)),
+      }
+    : given;
   const blocks = (await contactsIn(ctx, row)).flatMap(({ key, contact }) =>
-    day.things.filter((thing) => contact.saidNo.includes(thing.title) && !day.things.some((other) => isIn(other, key) && other.start < thing.end && thing.start < other.end))
-      .map(({ key: thing, start, end }) => ({ key: `before-${key}-${thing}`, who: key, from: start, until: end, where: null, why: "They said no to this before." })));
+    day.things
+      .filter(
+        (thing) =>
+          contact.saidNo.includes(thing.title) &&
+          !day.things.some((other) => isIn(other, key) && other.start < thing.end && thing.start < other.end),
+      )
+      .map(({ key: thing, start, end }) => ({
+        key: `before-${key}-${thing}`,
+        who: key,
+        from: start,
+        until: end,
+        where: null,
+        why: "They said no to this before.",
+      })),
+  );
   return blocks.length ? { ...day, blocks: [...day.blocks, ...blocks] } : day;
 }
 
 /** The plans a day is waiting for or choosing from right now. */
 export async function openAsk(ctx: Pick<QueryCtx, "db">, day: Id<"days">): Promise<Doc<"asks"> | null> {
-  const last = await ctx.db.query("asks").withIndex("by_day", (q) => q.eq("day", day)).order("desc").first();
+  const last = await ctx.db
+    .query("asks")
+    .withIndex("by_day", (q) => q.eq("day", day))
+    .order("desc")
+    .first();
   return isOpen(last) ? last : null;
 }
 
 /** The real day has just changed. The plans that are open have to know. */
 export async function tellPlans(ctx: Pick<MutationCtx, "db" | "scheduler">, day: Id<"days">) {
   const ask = await openAsk(ctx, day);
-  if (ask) for (const { _id } of await agentsOf(ctx, ask._id)) await ctx.scheduler.runAfter(0, internal.crew.catchUp, { agent: _id });
+  if (ask)
+    for (const { _id } of await agentsOf(ctx, ask._id))
+      await ctx.scheduler.runAfter(0, internal.crew.catchUp, { agent: _id });
 }
 
 /** Throw every plan of this ask away, except one that has just been merged. */

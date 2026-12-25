@@ -52,26 +52,32 @@ export function createElsewhere<Schema extends SchemaDefinition<GenericSchema, b
 
   const env: Env = { component, schema, labels };
 
-  const wrap = (kind: "query" | "mutation" | "action", build: (definition: any) => unknown) => (given: Definition | Handler) => {
-    const definition: Definition = typeof given === "function" ? { handler: given } : given;
-    const { args, returns, handler, ...rest } = definition;
-    if (declaresWorld(args)) {
-      return build({ ...definition, handler: (ctx: AnyCtx, args = {}) => runIn(kind, ctx, env, null, async (ctx) => handler(ctx, args)) });
-    }
-    return build({
-      ...rest,
-      ...(args && { args: withWorld(args, kind) }),
-      ...(returns && { returns: kind === "query" ? orClosed(returns) : returns }),
-      handler: async (ctx: AnyCtx, { world: asked, ...args }: { world?: WorldArgument } = {}) => {
-        const run = (world: WorldInfo | null) => runIn(kind, ctx, env, world, async (ctx) => handler(ctx, args));
-        if (asked === undefined) return run(null);
-        const id = typeof asked === "string" ? asked : asked.onScreen;
-        const world = await ctx.runQuery(component.worlds.get, { id });
-        if (typeof asked === "object" && world?.state !== "open") return closedAnswer(args);
-        return run(mustBeOpen(world, id));
-      },
-    });
-  };
+  const wrap =
+    (kind: "query" | "mutation" | "action", build: (definition: any) => unknown) =>
+    (given: Definition | Handler) => {
+      const definition: Definition = typeof given === "function" ? { handler: given } : given;
+      const { args, returns, handler, ...rest } = definition;
+      if (declaresWorld(args)) {
+        return build({
+          ...definition,
+          handler: (ctx: AnyCtx, args = {}) => runIn(kind, ctx, env, null, async (ctx) => handler(ctx, args)),
+        });
+      }
+      return build({
+        ...rest,
+        ...(args && { args: withWorld(args, kind) }),
+        ...(returns && { returns: kind === "query" ? orClosed(returns) : returns }),
+        handler: async (ctx: AnyCtx, { world: asked, ...args }: { world?: WorldArgument } = {}) => {
+          const run = (world: WorldInfo | null) =>
+            runIn(kind, ctx, env, world, async (ctx) => handler(ctx, args));
+          if (asked === undefined) return run(null);
+          const id = typeof asked === "string" ? asked : asked.onScreen;
+          const world = await ctx.runQuery(component.worlds.get, { id });
+          if (typeof asked === "object" && world?.state !== "open") return closedAnswer(args);
+          return run(mustBeOpen(world, id));
+        },
+      });
+    };
 
   return {
     query: wrap("query", queryGeneric) as unknown as Query<"public">,

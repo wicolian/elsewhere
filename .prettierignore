@@ -1,0 +1,8 @@
+# Made by a tool
+_generated
+pnpm-lock.yaml
+patches
+# What a measurement wrote down
+results
+# Convex's own demo. It only differs from theirs in what it needs for this, so it keeps their layout
+examples/convex-tour-chat

@@ -20,11 +20,12 @@ type Job = FunctionReturnType<typeof internal.crew.briefs>[number];
 
 export const work = internalAction({
   args: { ask: v.id("asks") },
-  handler: (ctx, args) => watched("think.work", async () => {
-    const jobs = await ctx.runQuery(internal.crew.briefs, args);
-    const model = await theModel();
-    await Promise.all(jobs.map((job) => think(ctx, job, model)));
-  }),
+  handler: (ctx, args) =>
+    watched("think.work", async () => {
+      const jobs = await ctx.runQuery(internal.crew.briefs, args);
+      const model = await theModel();
+      await Promise.all(jobs.map((job) => think(ctx, job, model)));
+    }),
 });
 
 /** Something has just gone wrong, so somebody is about to ask. Loading the agents takes longer than their first thought. */
@@ -50,14 +51,19 @@ export async function theModel(): Promise<Model | null> {
 
 /** Nobody keeps what people write about their day. */
 export const privately = ({ providerId }: Model) =>
-  (providerId === "gateway" ? { providerOptions: { gateway: { provider: { zdr: true, data_collection: "deny" } } } } : {});
+  providerId === "gateway"
+    ? { providerOptions: { gateway: { provider: { zdr: true, data_collection: "deny" } } } }
+    : {};
 
 /** One agent. Whatever goes wrong here goes wrong for this agent only, and the rules finish its day. */
 async function think(ctx: ActionCtx, { agent, lease, brief, day }: Job, model: Model | null) {
   const me = { agent, lease };
-  let spent = 0, solved = false, problem: unknown = null;
+  let spent = 0,
+    solved = false,
+    problem: unknown = null;
   // A model pulls several levers in one turn. They go to the copy together, in the order it wrote them.
-  let turn: Pull[] = [], sent: Promise<string[]> | null = null;
+  let turn: Pull[] = [],
+    sent: Promise<string[]> | null = null;
   const pull = async (one: Pull) => {
     const place = turn.push(one) - 1;
     sent ??= new Promise((soon) => setTimeout(soon, 5)).then(async () => {
@@ -71,13 +77,25 @@ async function think(ctx: ActionCtx, { agent, lease, brief, day }: Job, model: M
   };
   try {
     if (!model) throw new Error("There is no model to ask");
-    const tools = Object.fromEntries(LEVERS.map((lever) => [lever.name, createTool({
-      id: lever.name,
-      description: lever.says,
-      inputSchema: lever.args,
-      execute: (args) => pull({ name: lever.name, args: { ...(args as object) } }),
-    })]));
-    const mind = new Agent({ id: `day-${agent}`, name: "Planner", instructions: instructions(brief), model, tools, maxRetries: 2 });
+    const tools = Object.fromEntries(
+      LEVERS.map((lever) => [
+        lever.name,
+        createTool({
+          id: lever.name,
+          description: lever.says,
+          inputSchema: lever.args,
+          execute: (args) => pull({ name: lever.name, args: { ...(args as object) } }),
+        }),
+      ]),
+    );
+    const mind = new Agent({
+      id: `day-${agent}`,
+      name: "Planner",
+      instructions: instructions(brief),
+      model,
+      tools,
+      maxRetries: 2,
+    });
     // Its own log quotes what a provider complains about, and that may quote the day.
     mind.__setLogger(noopLogger);
     const { totalUsage } = await mind.generate(day, {
@@ -88,7 +106,9 @@ async function think(ctx: ActionCtx, { agent, lease, brief, day }: Job, model: M
       abortSignal: AbortSignal.timeout(THINK_MS),
       ...privately(model),
     });
-    spent = ((await totalUsage)?.inputTokens ?? 0) * PRICE_PER_TOKEN.input + ((await totalUsage)?.outputTokens ?? 0) * PRICE_PER_TOKEN.output;
+    spent =
+      ((await totalUsage)?.inputTokens ?? 0) * PRICE_PER_TOKEN.input +
+      ((await totalUsage)?.outputTokens ?? 0) * PRICE_PER_TOKEN.output;
   } catch (error) {
     // The kind of error and nothing else: the message may quote the day.
     console.warn(`An agent goes on by the rules: ${error instanceof Error ? error.name : "unknown error"}`);
@@ -100,7 +120,9 @@ async function think(ctx: ActionCtx, { agent, lease, brief, day }: Job, model: M
   if (problem && model) await report("think.work", problem);
 }
 
-const instructions = (brief: string) => `You repair a day that has just fallen apart, for the person it belongs to.
+const instructions = (
+  brief: string,
+) => `You repair a day that has just fallen apart, for the person it belongs to.
 ${brief}
 
 You work in a private copy of the day. Pull levers with the tools until no problem is left. Every answer tells you what changed and which problems are left.

@@ -25,14 +25,26 @@ export const list = query({
   handler: (ctx, args) => worlds.list(ctx, args),
 });
 /** An argument of your own called `world` means just that: the function runs in reality and is told about a world. */
-export const review = query({ args: { world: v.string() }, handler: (ctx, { world }) => worlds.diff(ctx, world) });
+export const review = query({
+  args: { world: v.string() },
+  handler: (ctx, { world }) => worlds.diff(ctx, world),
+});
 export const preview = query({ args: { id: v.string() }, handler: (ctx, { id }) => worlds.preview(ctx, id) });
 export const merge = mutation({
-  args: { id: v.string(), settle: v.optional(v.record(v.string(), v.union(v.literal("reality"), v.literal("world")))) },
+  args: {
+    id: v.string(),
+    settle: v.optional(v.record(v.string(), v.union(v.literal("reality"), v.literal("world")))),
+  },
   handler: (ctx, { id, settle }) => worlds.merge(ctx, id, { settle }),
 });
-export const refresh = mutation({ args: { id: v.string() }, handler: (ctx, { id }) => worlds.refresh(ctx, id) });
-export const discard = mutation({ args: { id: v.string() }, handler: (ctx, { id }) => worlds.discard(ctx, id) });
+export const refresh = mutation({
+  args: { id: v.string() },
+  handler: (ctx, { id }) => worlds.refresh(ctx, id),
+});
+export const discard = mutation({
+  args: { id: v.string() },
+  handler: (ctx, { id }) => worlds.discard(ctx, id),
+});
 export const setClock = mutation({
   args: { id: v.string(), to: v.number() },
   handler: (ctx, { id, to }) => worlds.setClock(ctx, id, to),

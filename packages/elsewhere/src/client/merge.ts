@@ -9,9 +9,15 @@ import { fieldsOf, rewrite, same, type Fields } from "./values.js";
 async function weighAll(ctx: AnyCtx, env: Env, world: WorldInfo, target: Timeline, settle: Settle) {
   const rows = (await ctx.runQuery(env.component.rows.own, { world: world.id })) as OwnRow[];
   const weighed = await Promise.all(
-    rows.map(async (row) => ({ ...row, ...weigh(row, row.base && (await target.get(row.table, row.id)), settle) })),
+    rows.map(async (row) => ({
+      ...row,
+      ...weigh(row, row.base && (await target.get(row.table, row.id)), settle),
+    })),
   );
-  return { steps: weighed.filter((one) => one.step !== null), clashes: weighed.flatMap((one) => one.clashes) };
+  return {
+    steps: weighed.filter((one) => one.step !== null),
+    clashes: weighed.flatMap((one) => one.clashes),
+  };
 }
 
 export async function preview(ctx: AnyCtx, env: Env, id: string): Promise<{ clashes: Clash[] }> {
@@ -24,7 +30,10 @@ export async function merge(ctx: AnyCtx, env: Env, id: string, settle: Settle): 
   const { component } = env;
   const world = await findWorld(ctx, env, id);
   if (world.kind === "dream") {
-    throw new ElsewhereError("DREAMS_DO_NOT_MERGE", `"${world.name}" is a dream. Do the same in a decision world and merge that.`);
+    throw new ElsewhereError(
+      "DREAMS_DO_NOT_MERGE",
+      `"${world.name}" is a dream. Do the same in a decision world and merge that.`,
+    );
   }
   const target = parentOf(ctx, env, world);
   const { steps, clashes } = await weighAll(ctx, env, world, target, settle);

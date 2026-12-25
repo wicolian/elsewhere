@@ -20,9 +20,12 @@ export type Ctx = MutationCtx<DataModel>;
 /** Make the letters say what is true now. For real they go at once, in a copy they wait. */
 export async function retell(ctx: Ctx, { _id: day, midnight }: Doc<"days">, before: Day, after: Day) {
   const all = await rowsOf(ctx, "letters", day);
-  const noes = all.filter(({ state, ifNo }) => state === "no" && ifNo?.some(({ says }) => says === after.wrong)).map(({ to }) => to);
-  const wanted = draft(before, after, noes.length ? { why: FELL_THROUGH, noes } : {})
-    .map((letter) => (after.minute < 0 ? { ...letter, text: dated(letter.text, midnight) } : letter));
+  const noes = all
+    .filter(({ state, ifNo }) => state === "no" && ifNo?.some(({ says }) => says === after.wrong))
+    .map(({ to }) => to);
+  const wanted = draft(before, after, noes.length ? { why: FELL_THROUGH, noes } : {}).map((letter) =>
+    after.minute < 0 ? { ...letter, text: dated(letter.text, midnight) } : letter,
+  );
   const said: { to: string; asks: boolean; text: string }[] = [];
   const held = ctx.world ? all.filter(({ state }) => state === "held" || state === "unneeded") : [];
   for (const { to, asks, about, text } of wanted) {
@@ -35,26 +38,45 @@ export async function retell(ctx: Ctx, { _id: day, midnight }: Doc<"days">, befo
       said.push({ to, asks, text: words });
       continue;
     }
-    const letter = await ctx.db.insert("letters", { day, to, ...says, text, state: ctx.world ? "held" : "sending", note: null });
+    const letter = await ctx.db.insert("letters", {
+      day,
+      to,
+      ...says,
+      text,
+      state: ctx.world ? "held" : "sending",
+      note: null,
+    });
     const name = after.people.find((person) => person.key === to)?.name ?? to;
-    await ctx.effect("letter", { label: `A message to ${inside(name)}`, payload: { letter }, run: internal.letters.send });
+    await ctx.effect("letter", {
+      label: `A message to ${inside(name)}`,
+      payload: { letter },
+      run: internal.letters.send,
+    });
     said.push({ to, asks, text });
   }
   // The effect cannot be taken back, but a letter nobody needs any more is not sent.
   for (const letter of held)
-    if (letter.state === "held" && !wanted.some(({ to }) => to === letter.to)) await ctx.db.patch("letters", letter._id, { state: "unneeded" });
+    if (letter.state === "held" && !wanted.some(({ to }) => to === letter.to))
+      await ctx.db.patch("letters", letter._id, { state: "unneeded" });
   return said;
 }
 
 const NOON_ANYWHERE = 13 * 3_600_000;
-const dateOf = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+const dateOf = new Intl.DateTimeFormat("en-GB", {
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+  timeZone: "UTC",
+});
 /** "Friday 26 December". Midnight where you are is some other hour in UTC. Thirteen hours on, it is the same date in UTC as well. */
 export const dateIn = (midnight: number) => dateOf.format(midnight + NOON_ANYWHERE).replace(",", "");
 /** The rules write as if the day had begun. The evening before, "today" is the wrong day, and no day at all is a riddle. */
 function dated(text: string, midnight: number): string {
   const on = `This is about ${dateIn(midnight)}.`;
   const [hello, ...rest] = text.split(". ");
-  return [`${hello}. ${on}`, rest.join(". ").replace(/ today(?=[.?,])/g, " that day")].filter(Boolean).join(" ");
+  return [`${hello}. ${on}`, rest.join(". ").replace(/ today(?=[.?,])/g, " that day")]
+    .filter(Boolean)
+    .join(" ");
 }
 
 /** Runs once a letter may really go. */
@@ -66,7 +88,10 @@ export const send = internalMutation({
     const day = letter && (await ctx.db.get("days", letter.day));
     if (!day || (letter.state !== "held" && letter.state !== "sending")) return;
     // An open question about the same thing is not a question any more.
-    for (const older of await ctx.db.query("letters").withIndex("by_day", (q) => q.eq("day", day._id).eq("to", letter.to)).collect())
+    for (const older of await ctx.db
+      .query("letters")
+      .withIndex("by_day", (q) => q.eq("day", day._id).eq("to", letter.to))
+      .collect())
       if (older.state === "sent" && older.about.some((thing) => letter.about.includes(thing)))
         await ctx.db.patch("letters", older._id, { state: "replaced" });
     await ctx.db.insert("replies", { day: day._id, letter: letter._id, token: newToken() });
@@ -85,7 +110,8 @@ export const byMail = plain({
   handler: async (ctx, { day: id, on }) => {
     const { day } = await enter(ctx, id, {}, "change");
     if (day.account === null) refuse("Sign in first.");
-    if (on && !linkOf(await serviceOf(ctx, day.account), "mail")) refuse("Your mail is not connected. Connect it first.");
+    if (on && !linkOf(await serviceOf(ctx, day.account), "mail"))
+      refuse("Your mail is not connected. Connect it first.");
     await ctx.db.patch("days", id, { byMail: on });
     return null;
   },
@@ -100,8 +126,11 @@ export const write = mutation({
     const said = text.trim();
     if (!said) refuse("Write something, or leave the words as they were.");
     if (said.length > LETTER_CHARS) refuse(`Keep it under ${LETTER_CHARS} letters.`);
-    const letter = (await rowsOf(ctx, "letters", day._id)).find((one) => one.to === to && one.state === "held");
-    if (!letter) refuse(ctx.world ? "There is no message to them in this plan." : "That message has already gone out.");
+    const letter = (await rowsOf(ctx, "letters", day._id)).find(
+      (one) => one.to === to && one.state === "held",
+    );
+    if (!letter)
+      refuse(ctx.world ? "There is no message to them in this plan." : "That message has already gone out.");
     await ctx.db.patch("letters", letter._id, { text: said });
     if (ctx.world) await ctx.runMutation(internal.crew.reword, { world: ctx.world.id, to, text: said });
     return null;

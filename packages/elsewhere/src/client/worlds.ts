@@ -14,7 +14,10 @@ import type { Clash, Diff, MergeResult, Settle, WorldId, WorldInfo } from "./typ
 type CanRead = Pick<GenericQueryCtx<any>, "runQuery">;
 type CanRun = Pick<GenericMutationCtx<any>, "runQuery" | "runMutation">;
 type CanReadRows<DataModel extends GenericDataModel> = Pick<GenericQueryCtx<DataModel>, "db" | "runQuery">;
-type CanWriteRows<DataModel extends GenericDataModel> = Pick<GenericMutationCtx<DataModel>, "db" | "runQuery" | "runMutation" | "scheduler">;
+type CanWriteRows<DataModel extends GenericDataModel> = Pick<
+  GenericMutationCtx<DataModel>,
+  "db" | "runQuery" | "runMutation" | "scheduler"
+>;
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -27,7 +30,14 @@ export function createWorlds<DataModel extends GenericDataModel>(env: Env) {
      */
     async open(
       ctx: CanRun,
-      { name, kind = "decision", from, meta = null, clock, ttl = DAY }: {
+      {
+        name,
+        kind = "decision",
+        from,
+        meta = null,
+        clock,
+        ttl = DAY,
+      }: {
         name: string;
         kind?: "decision" | "dream";
         from?: WorldId;
@@ -39,7 +49,13 @@ export function createWorlds<DataModel extends GenericDataModel>(env: Env) {
       const { raw, world } = await sessionOf(ctx);
       const parent = from ?? world?.id ?? null;
       return await raw.runMutation(component.worlds.open, {
-        name, kind, from: parent, meta, clock, ttl, filedBy: filedBy(env.schema),
+        name,
+        kind,
+        from: parent,
+        meta,
+        clock,
+        ttl,
+        filedBy: filedBy(env.schema),
       });
     },
 
@@ -70,7 +86,11 @@ export function createWorlds<DataModel extends GenericDataModel>(env: Env) {
     },
 
     /** Bring a decision back to what it was opened from. All of it, or on a clash nothing at all. */
-    async merge(ctx: CanWriteRows<DataModel>, id: WorldId, { settle = {} }: { settle?: Settle } = {}): Promise<MergeResult> {
+    async merge(
+      ctx: CanWriteRows<DataModel>,
+      id: WorldId,
+      { settle = {} }: { settle?: Settle } = {},
+    ): Promise<MergeResult> {
       const { raw } = await sessionOf(ctx);
       return await merge(raw, env, id, settle);
     },
@@ -106,5 +126,8 @@ export function createWorlds<DataModel extends GenericDataModel>(env: Env) {
 
 function here(world: WorldInfo | null): WorldId {
   if (world) return world.id;
-  throw new ElsewhereError("WORLD_NOT_FOUND", "This runs in reality. Say which world you mean, or call it in one.");
+  throw new ElsewhereError(
+    "WORLD_NOT_FOUND",
+    "This runs in reality. Say which world you mean, or call it in one.",
+  );
 }

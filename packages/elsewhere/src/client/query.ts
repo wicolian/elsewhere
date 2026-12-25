@@ -1,4 +1,9 @@
-import type { GenericDatabaseReader, GenericDataModel, PaginationOptions, PaginationResult } from "convex/server";
+import type {
+  GenericDatabaseReader,
+  GenericDataModel,
+  PaginationOptions,
+  PaginationResult,
+} from "convex/server";
 import { compareValues, convexToJson, jsonToConvex, type JSONValue, type Value } from "convex/values";
 import { ElsewhereError } from "../errors.js";
 import { toRowTest, type FilterPredicate, type RowTest } from "./filter.js";
@@ -106,13 +111,20 @@ export class WorldQuery implements AsyncIterable<Row> {
   async unique() {
     const [row, second] = await this.take(2);
     if (second) {
-      throw new Error(`unique() found more than one row in ${this.source.table}: ${row!._id}, ${second._id}, ...`);
+      throw new Error(
+        `unique() found more than one row in ${this.source.table}: ${row!._id}, ${second._id}, ...`,
+      );
     }
     return row ?? null;
   }
 
   /** Our cursors are index positions, so a page can start at a row that exists only in this world. */
-  async paginate({ numItems, cursor, endCursor, maximumRowsRead = Infinity }: PaginationOptions): Promise<PaginationResult<Row>> {
+  async paginate({
+    numItems,
+    cursor,
+    endCursor,
+    maximumRowsRead = Infinity,
+  }: PaginationOptions): Promise<PaginationResult<Row>> {
     const page: Row[] = [];
     const done = (continueCursor: string): PaginationResult<Row> => ({
       page,
@@ -138,7 +150,10 @@ export class WorldQuery implements AsyncIterable<Row> {
   /** Cursors come back from the browser, so anyone can make one up. It must not lead out of the range we were given. */
   #start(cursor: string): Position {
     const position = parse(cursor);
-    if (position.length !== this.#fields.length + 1 || !this.#inBounds((field) => position[this.#fields.indexOf(field)])) {
+    if (
+      position.length !== this.#fields.length + 1 ||
+      !this.#inBounds((field) => position[this.#fields.indexOf(field)])
+    ) {
       throw new Error("InvalidCursor: this cursor is not from this query.");
     }
     return position;
@@ -187,7 +202,11 @@ export class WorldQuery implements AsyncIterable<Row> {
     for (let i = this.#fields.length - 1; i >= fixed; i--) {
       ranges.push([
         ...this.#fields.slice(0, i).map((field, j): Bound => ({ op: "eq", field, value: after[j] })),
-        { op: i === this.#fields.length - 1 ? `${beyond}e` : beyond, field: this.#fields[i]!, value: after[i] },
+        {
+          op: i === this.#fields.length - 1 ? `${beyond}e` : beyond,
+          field: this.#fields[i]!,
+          value: after[i],
+        },
         ...(i === fixed ? limit : []),
       ]);
     }
@@ -197,7 +216,9 @@ export class WorldQuery implements AsyncIterable<Row> {
   /** `eq` on the first field of an index of the app stays in one place. Anything else can reach the whole table. */
   get #place(): Place | undefined {
     const first = this.plan.bounds[0];
-    return first?.op === "eq" && !first.field.startsWith("_") ? { field: first.field, value: first.value } : undefined;
+    return first?.op === "eq" && !first.field.startsWith("_")
+      ? { field: first.field, value: first.value }
+      : undefined;
   }
   #fieldsMemo?: string[];
   get #fields() {
@@ -222,6 +243,7 @@ export class WorldQuery implements AsyncIterable<Row> {
 const START = "start";
 const END = "end";
 /** A missing field is an empty list, so it stays different from null. */
-const format = (position: Position) => JSON.stringify(position.map((v) => (v === undefined ? [] : [convexToJson(v)])));
+const format = (position: Position) =>
+  JSON.stringify(position.map((v) => (v === undefined ? [] : [convexToJson(v)])));
 const parse = (cursor: string): Position =>
   (JSON.parse(cursor) as JSONValue[][]).map(([v]) => (v === undefined ? undefined : jsonToConvex(v)));

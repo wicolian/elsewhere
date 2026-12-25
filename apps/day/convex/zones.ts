@@ -1,13 +1,22 @@
 // Between a moment and what the clock on the wall says somewhere. The minutes of a day are minutes on that clock, also on
 // the day the clocks change: 3 pm is 900, however long the night was.
-const MINUTE = 60_000, HOUR = 60 * MINUTE, DAY = 24 * HOUR;
+const MINUTE = 60_000,
+  HOUR = 60 * MINUTE,
+  DAY = 24 * HOUR;
 
 const clocks = new Map<string, Intl.DateTimeFormat>();
 function clockIn(zone: string): Intl.DateTimeFormat {
   let clock = clocks.get(zone);
   if (!clock) {
     clock = new Intl.DateTimeFormat("en-US", {
-      timeZone: zone, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", second: "numeric",
+      timeZone: zone,
+      hourCycle: "h23",
+      year: "numeric",
+      month: "numeric",
+      day: "numeric",
+      hour: "numeric",
+      minute: "numeric",
+      second: "numeric",
     });
     clocks.set(zone, clock);
   }
@@ -15,12 +24,20 @@ function clockIn(zone: string): Intl.DateTimeFormat {
 }
 
 export function isZone(zone: string): boolean {
-  try { return !!clockIn(zone); } catch { return false; }
+  try {
+    return !!clockIn(zone);
+  } catch {
+    return false;
+  }
 }
 
 /** The clock on the wall, written down as if it were UTC. */
 function wall(at: number, zone: string): number {
-  const part = Object.fromEntries(clockIn(zone).formatToParts(at).map(({ type, value }) => [type, Number(value)]));
+  const part = Object.fromEntries(
+    clockIn(zone)
+      .formatToParts(at)
+      .map(({ type, value }) => [type, Number(value)]),
+  );
   return Date.UTC(part.year!, part.month! - 1, part.day!, part.hour!, part.minute!, part.second!);
 }
 
@@ -42,7 +59,13 @@ export class LocalDay {
     this.#date = Math.floor(wall(midnight + 12 * HOUR, zone) / DAY) * DAY;
   }
   /** Where a day has to begin for its minutes to be right from the early morning on, whatever the clocks did in the night. */
-  get midnight(): number { return this.at(720) - 12 * HOUR; }
-  at(minute: number): number { return moment(this.#date + minute * MINUTE, this.zone); }
-  minute(at: number): number { return Math.floor((wall(at, this.zone) - this.#date) / MINUTE); }
+  get midnight(): number {
+    return this.at(720) - 12 * HOUR;
+  }
+  at(minute: number): number {
+    return moment(this.#date + minute * MINUTE, this.zone);
+  }
+  minute(at: number): number {
+    return Math.floor((wall(at, this.zone) - this.#date) / MINUTE);
+  }
 }

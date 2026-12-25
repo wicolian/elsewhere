@@ -15,7 +15,9 @@ export const sample = mutation({
   returns: v.string(),
   handler: async (ctx, { day: id, shock: which, ...who }) => {
     const { day } = await enter(ctx, id, who, "change");
-    const shock = SAMPLES.find((one) => one.key === day.sample)?.shocks.find((one) => one.key === which) ?? refuse("That cannot happen on this day.");
+    const shock =
+      SAMPLES.find((one) => one.key === day.sample)?.shocks.find((one) => one.key === which) ??
+      refuse("That cannot happen on this day.");
     if (day.shocks.includes(which)) refuse("That has happened already.");
     // Plans for the day as it was a minute ago are of no use to anybody.
     const ask = await openAsk(ctx, day._id);

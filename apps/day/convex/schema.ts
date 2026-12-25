@@ -4,7 +4,8 @@ import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 import { FIRM, PLACE_KINDS } from "day-rules";
 
-const words = <const Word extends string | number>(...all: Word[]) => v.union(...all.map((one) => v.literal(one)));
+const words = <const Word extends string | number>(...all: Word[]) =>
+  v.union(...all.map((one) => v.literal(one)));
 const day = v.id("days");
 const maybe = v.union(v.string(), v.null());
 
@@ -22,71 +23,151 @@ export const outcome = v.object({
   changes: v.array(v.object({ says: v.string(), thing: v.string(), kind: v.string() })),
   letters: v.array(v.object({ to: v.string(), asks: v.boolean(), text: v.string() })),
   measure: v.object({
-    problems: v.number(), kept: v.number(), moved: v.number(), handed: v.number(), dropped: v.number(), later: v.number(),
-    asks: v.array(v.string()), tells: v.array(v.string()), slack: v.number(), free: v.number(), endsAt: v.number(),
-    keptBig: v.boolean(), juggled: v.number(), trips: v.number(), helped: v.number(), lost: v.object({ work: v.number(), home: v.number() }),
+    problems: v.number(),
+    kept: v.number(),
+    moved: v.number(),
+    handed: v.number(),
+    dropped: v.number(),
+    later: v.number(),
+    asks: v.array(v.string()),
+    tells: v.array(v.string()),
+    slack: v.number(),
+    free: v.number(),
+    endsAt: v.number(),
+    keptBig: v.boolean(),
+    juggled: v.number(),
+    trips: v.number(),
+    helped: v.number(),
+    lost: v.object({ work: v.number(), home: v.number() }),
   }),
   /** Two plans with the same shape are the same day. */
   shape: v.string(),
 });
 const thing = v.object({
-  key: v.string(), title: v.string(), place, where: v.string(), start: v.number(), end: v.number(), doer: maybe, with: v.array(v.string()),
-  weight: words(1, 2, 3), firm: v.array(words(...FIRM)), light: v.boolean(), state: words("on", "off", "later"), stuck: maybe,
+  key: v.string(),
+  title: v.string(),
+  place,
+  where: v.string(),
+  start: v.number(),
+  end: v.number(),
+  doer: maybe,
+  with: v.array(v.string()),
+  weight: words(1, 2, 3),
+  firm: v.array(words(...FIRM)),
+  light: v.boolean(),
+  state: words("on", "off", "later"),
+  stuck: maybe,
 });
 /** What a reader makes of somebody's words, a model or the rules. Nothing in it is believed before `reading.ts` has looked. */
 export const found = v.object({
-  people: v.array(v.object({ key: v.string(), name: v.string(), role, side: words("home", "work"), ink: v.number() })),
+  people: v.array(
+    v.object({ key: v.string(), name: v.string(), role, side: words("home", "work"), ink: v.number() }),
+  ),
   things: v.array(thing),
-  shock: v.union(v.null(), v.object({
-    says: v.string(), add: v.array(thing),
-    blocks: v.array(v.object({ key: v.string(), who: v.string(), from: v.number(), until: v.number(), where: maybe, why: v.string() })),
-    move: v.array(v.object({ thing: v.string(), start: v.number(), end: v.number() })),
-    stuck: v.array(v.object({ thing: v.string(), why: v.string() })),
-    travel: v.union(v.number(), v.null()),
-  })),
+  shock: v.union(
+    v.null(),
+    v.object({
+      says: v.string(),
+      add: v.array(thing),
+      blocks: v.array(
+        v.object({
+          key: v.string(),
+          who: v.string(),
+          from: v.number(),
+          until: v.number(),
+          where: maybe,
+          why: v.string(),
+        }),
+      ),
+      move: v.array(v.object({ thing: v.string(), start: v.number(), end: v.number() })),
+      stuck: v.array(v.object({ thing: v.string(), why: v.string() })),
+      travel: v.union(v.number(), v.null()),
+    }),
+  ),
   unsure: v.array(v.string()),
 });
 /** What a calendar says about an event, as far as we care. Google's own words for the times, so they can go back unchanged. */
 const when = v.object({ dateTime: v.string(), timeZone: maybe });
 export const slot = v.object({ start: when, end: when, title: v.string(), free: v.boolean() });
-const connection = v.union(v.null(), v.object({
-  /** Composio's name for it. The tokens stay there, and never come here. */
-  id: v.string(),
-  state: words("waiting", "connected"),
-  /** Comes back with the person who went to Google. Without it a connection is never used. */
-  proof: v.string(),
-}));
+const connection = v.union(
+  v.null(),
+  v.object({
+    /** Composio's name for it. The tokens stay there, and never come here. */
+    id: v.string(),
+    state: words("waiting", "connected"),
+    /** Comes back with the person who went to Google. Without it a connection is never used. */
+    proof: v.string(),
+  }),
+);
 export const pulled = v.object({ name: v.string(), args: v.record(v.string(), v.any()) });
 
 export default defineSchema({
   days: defineTable({
     /** Who it belongs to: a browser, or an account. Only `access.ts` reads these three. */
-    visitor: maybe, account: maybe, share: maybe,
+    visitor: maybe,
+    account: maybe,
+    share: maybe,
     sample: maybe,
-    midnight: v.number(), travel: v.number(),
+    midnight: v.number(),
+    travel: v.number(),
     /** The last thing that went wrong, in a sentence, and which of a sample's troubles have happened. */
-    wrong: maybe, shocks: v.array(v.string()),
+    wrong: maybe,
+    shocks: v.array(v.string()),
     /** Whether the letters of a kept plan leave by themselves, through the owner's own mail. */
     byMail: v.optional(v.boolean()),
     /** The name its owner signs the messages with. */
     from: v.optional(v.string()),
     /** Whoever waits for you in a kept plan and is not in the day, so they get no letter. You tell them yourself. */
-    yours: v.optional(v.array(v.object({ who: v.string(), thing: v.string(), says: v.string(), done: v.boolean() }))),
-  }).index("by_visitor", ["visitor"]).index("by_account", ["account"]),
-  people: defineTable({ day, key: v.string(), name: v.string(), role, side: words("home", "work"), ink: v.number() }).index("by_day", ["day"]),
+    yours: v.optional(
+      v.array(v.object({ who: v.string(), thing: v.string(), says: v.string(), done: v.boolean() })),
+    ),
+  })
+    .index("by_visitor", ["visitor"])
+    .index("by_account", ["account"]),
+  people: defineTable({
+    day,
+    key: v.string(),
+    name: v.string(),
+    role,
+    side: words("home", "work"),
+    ink: v.number(),
+  }).index("by_day", ["day"]),
   things: defineTable({
-    day, key: v.string(), title: v.string(), place, where: v.string(), start: v.number(), end: v.number(),
-    doer: maybe, with: v.array(v.string()), weight: words(1, 2, 3),
-    firm: v.array(words(...FIRM)), light: v.boolean(), state: words("on", "off", "later"), stuck: maybe,
+    day,
+    key: v.string(),
+    title: v.string(),
+    place,
+    where: v.string(),
+    start: v.number(),
+    end: v.number(),
+    doer: maybe,
+    with: v.array(v.string()),
+    weight: words(1, 2, 3),
+    firm: v.array(words(...FIRM)),
+    light: v.boolean(),
+    state: words("on", "off", "later"),
+    stuck: maybe,
   }).index("by_day", ["day"]),
   blocks: defineTable({
-    day, key: v.string(), who: v.string(), from: v.number(), until: v.number(), where: maybe, why: v.string(),
+    day,
+    key: v.string(),
+    who: v.string(),
+    from: v.number(),
+    until: v.number(),
+    where: maybe,
+    why: v.string(),
   }).index("by_day", ["day"]),
   letters: defineTable({
-    day, to: v.string(), asks: v.boolean(), about: v.array(v.string()), text: v.string(),
+    day,
+    to: v.string(),
+    asks: v.boolean(),
+    about: v.array(v.string()),
+    text: v.string(),
     /** The words the rules wrote. While these stay the same, words of your own are left alone. */
     drafted: v.string(),
-    state: letterState, note: maybe, at: v.number(),
+    state: letterState,
+    note: maybe,
+    at: v.number(),
     /** What a no to each thing in it means, in a sentence. */
     ifNo: v.optional(v.array(v.object({ thing: v.string(), says: v.string() }))),
     /** The things they said no to, when that was not all of it. */
@@ -98,68 +179,126 @@ export default defineSchema({
 
   // ---- the desk ----
   /** The people an account keeps between days. No model ever sees more of them than the name. */
-  contacts: defineTable({ account: v.string(), name: v.string(), role, phone: maybe, email: maybe, saidNo: v.array(v.string()) })
-    .index("by_account", ["account"]),
+  contacts: defineTable({
+    account: v.string(),
+    name: v.string(),
+    role,
+    phone: maybe,
+    email: maybe,
+    saidNo: v.array(v.string()),
+  }).index("by_account", ["account"]),
   /** What an account has connected. `user` is a name we made up, the only one Composio ever hears. */
   services: defineTable({
-    account: v.string(), user: v.string(), calendar: connection, mail: connection,
+    account: v.string(),
+    user: v.string(),
+    calendar: connection,
+    mail: connection,
     /** Somebody is writing to the calendar until then. */
     writing: v.union(v.null(), v.object({ lease: v.string(), until: v.number() })),
   }).index("by_account", ["account"]),
   /** Which event of the calendar a thing came from. */
   events: defineTable({
-    day, thing: v.string(), event: v.string(), etag: v.string(), zone: v.string(),
+    day,
+    thing: v.string(),
+    event: v.string(),
+    etag: v.string(),
+    zone: v.string(),
     /** Who may change it: you alone, you but there are others in it, or somebody else. */
     whose: words("yours", "shared", "theirs"),
     /** The thing as it was when it came in. */
-    from: v.number(), until: v.number(), where: v.string(),
+    from: v.number(),
+    until: v.number(),
+    where: v.string(),
     /** The event as it was then, as it is now as far as we know, and what we were about to make of it. */
-    was: slot, now: slot, want: v.union(v.null(), slot),
+    was: slot,
+    now: slot,
+    want: v.union(v.null(), slot),
     /** Why we left it alone the last time. */
     note: maybe,
   }).index("by_day", ["day", "thing"]),
   visits: defineTable({ day, at: v.number() }).index("by_day", ["day"]).index("by_at", ["at"]),
   asks: defineTable({
-    day, state: words("working", "ready", "kept", "stopped"), kept: maybe, startedAt: v.number(), readyAt: v.union(v.number(), v.null()),
+    day,
+    state: words("working", "ready", "kept", "stopped"),
+    kept: maybe,
+    startedAt: v.number(),
+    readyAt: v.union(v.number(), v.null()),
   }).index("by_day", ["day"]),
   agents: defineTable({
-    day, ask: v.id("asks"), index: v.number(), world: v.string(),
+    day,
+    ask: v.id("asks"),
+    index: v.number(),
+    world: v.string(),
     /** Changes whenever somebody else takes over this agent's job. A late answer with an old lease counts for nothing. */
     lease: v.string(),
     /** Who does the job: a model, the rules, or a model's run from earlier. */
-    mode: words("ai", "rules", "replay"), state: words("working", "done", "failed"), fixedByRules: v.boolean(),
-    doing: v.string(), todo: v.union(v.array(pulled), v.null()),
+    mode: words("ai", "rules", "replay"),
+    state: words("working", "done", "failed"),
+    fixedByRules: v.boolean(),
+    doing: v.string(),
+    todo: v.union(v.array(pulled), v.null()),
     /** How often it planned, and how often it was asked for a different day. */
-    plans: v.number(), again: v.number(),
-    outcome: v.union(outcome, v.null()), rank: v.union(v.number(), v.null()),
-  }).index("by_day", ["day"]).index("by_ask", ["ask", "index"]).index("by_world", ["world"]),
+    plans: v.number(),
+    again: v.number(),
+    outcome: v.union(outcome, v.null()),
+    rank: v.union(v.number(), v.null()),
+  })
+    .index("by_day", ["day"])
+    .index("by_ask", ["ask", "index"])
+    .index("by_world", ["world"]),
   /** Words on their way to becoming a day. They are deleted the moment they have been read. */
   readings: defineTable({
-    day, what: words("day", "trouble"), text: maybe,
+    day,
+    what: words("day", "trouble"),
+    text: maybe,
     /** What could not be made out, in sentences for the person who wrote it. */
     unsure: v.array(v.string()),
   }).index("by_day", ["day"]),
   /** A phone that texts for one day. The number is in this row and nowhere else, and goes the moment the link ends. */
   phones: defineTable({
-    day, channel, number: maybe,
+    day,
+    channel,
+    number: maybe,
     state: words("asking", "waiting", "linked", "ending"),
     /** Words that prove the phone is theirs. They work once. */
     code: maybe,
     /** The number they text, and what Photon calls the loan of it. */
-    line: maybe, assignment: maybe,
+    line: maybe,
+    assignment: maybe,
     /** The conversation, from the first words on. */
     space: maybe,
     /** Opens the day to look at, in the links it gets. */
     look: v.string(),
     /** What it was promised news of, and how that news begins. */
-    waits: v.union(v.literal("reading"), v.id("asks"), v.null()), lead: maybe,
+    waits: v.union(v.literal("reading"), v.id("asks"), v.null()),
+    lead: maybe,
     /** The plans it can choose from by number. A plan with another shape than was told is not the one they chose. */
-    offer: v.union(v.null(), v.object({ ask: v.id("asks"), at: v.number(), plans: v.array(v.object({ world: v.string(), shape: v.string() })) })),
+    offer: v.union(
+      v.null(),
+      v.object({
+        ask: v.id("asks"),
+        at: v.number(),
+        plans: v.array(v.object({ world: v.string(), shape: v.string() })),
+      }),
+    ),
     at: v.number(),
-  }).index("by_day", ["day"]).index("by_number", ["number"]).index("by_code", ["code"]).index("by_space", ["space"])
-    .index("by_assignment", ["assignment"]).index("by_state", ["state", "at"]),
+  })
+    .index("by_day", ["day"])
+    .index("by_number", ["number"])
+    .index("by_code", ["code"])
+    .index("by_space", ["space"])
+    .index("by_assignment", ["assignment"])
+    .index("by_state", ["state", "at"]),
   /** What somebody texted. The words go as soon as they are read. The answer stays until the next one, in case it never went out. */
-  texts: defineTable({ space: v.string(), message: v.string(), at: v.number(), words: maybe, answer: maybe }).index("by_space", ["space", "at"]),
+  texts: defineTable({
+    space: v.string(),
+    message: v.string(),
+    at: v.number(),
+    words: maybe,
+    answer: maybe,
+  }).index("by_space", ["space", "at"]),
   replies: defineTable({ day, letter: v.id("letters"), token: v.string() })
-    .index("by_day", ["day"]).index("by_token", ["token"]).index("by_letter", ["letter"]),
+    .index("by_day", ["day"])
+    .index("by_token", ["token"])
+    .index("by_letter", ["letter"]),
 });

@@ -22,10 +22,13 @@ export function fieldAt(row: Fields, path: string): Value | undefined {
 /** A deep copy with every id in `ids` swapped for its new one, in values and in the keys of records. */
 export function rewrite<T>(value: T, ids: ReadonlyMap<string, string>): T {
   const walk = (at: unknown): unknown =>
-    typeof at === "string" ? (ids.get(at) ?? at)
-    : Array.isArray(at) ? at.map(walk)
-    : isObject(at) ? Object.fromEntries(Object.entries(at).map(([key, inner]) => [ids.get(key) ?? key, walk(inner)]))
-    : at;
+    typeof at === "string"
+      ? (ids.get(at) ?? at)
+      : Array.isArray(at)
+        ? at.map(walk)
+        : isObject(at)
+          ? Object.fromEntries(Object.entries(at).map(([key, inner]) => [ids.get(key) ?? key, walk(inner)]))
+          : at;
   return walk(value) as T;
 }
 
@@ -40,6 +43,7 @@ export function indexFields(schema: AnySchema, table: string, index: string): st
   if (index === "by_id") return ["_id"];
   if (index === "by_creation_time") return ["_creationTime"];
   const found = schema.tables[table]?.[" indexes"]().find((one) => one.indexDescriptor === index);
-  if (!found) throw new ElsewhereError("UNKNOWN_TABLE", `The schema has no index "${index}" on the table "${table}".`);
+  if (!found)
+    throw new ElsewhereError("UNKNOWN_TABLE", `The schema has no index "${index}" on the table "${table}".`);
   return [...found.fields, "_creationTime"];
 }

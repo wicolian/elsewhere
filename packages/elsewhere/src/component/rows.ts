@@ -14,7 +14,9 @@ export const watched = query({
 /** Real rows are different now. Keep what they were, under every place they were in before or are in now. */
 export const rememberReal = mutation({
   args: {
-    rows: v.array(v.object({ table: v.string(), id: v.string(), before: v.any(), places: v.array(v.object(place)) })),
+    rows: v.array(
+      v.object({ table: v.string(), id: v.string(), before: v.any(), places: v.array(v.object(place)) }),
+    ),
   },
   returns: v.null(),
   handler: async (ctx, { rows }) => {
@@ -56,13 +58,19 @@ export const rebase = mutation({
   returns: v.null(),
   handler: async (ctx, { world: id, rows }) => {
     const world = await openWorld(ctx, id);
-    for (const { id, doc, base } of rows) await change(ctx, world, (await ownRow(ctx, world._id, id))!, { doc, base });
+    for (const { id, doc, base } of rows)
+      await change(ctx, world, (await ownRow(ctx, world._id, id))!, { doc, base });
     return null;
   },
 });
 
 /** No row before and no row now means this world has nothing to say about it any more. */
-async function change(ctx: MutationCtx, world: Doc<"worlds">, mine: Doc<"overlay">, to: { doc: unknown; base: unknown }) {
+async function change(
+  ctx: MutationCtx,
+  world: Doc<"worlds">,
+  mine: Doc<"overlay">,
+  to: { doc: unknown; base: unknown },
+) {
   if (world.open > 0) {
     await remember(ctx, world._id, world.epoch, [{ table: mine.table, id: mine.docId, before: mine.doc }]);
   }
@@ -86,14 +94,16 @@ export const changes = query({
   handler: async (ctx, { world, table, only = {} }) => {
     const changedIn = (world: Id<"worlds">) => {
       const overlay = ctx.db.query("overlay");
-      return "id" in only ?
-          overlay.withIndex("by_doc", (q) => q.eq("world", world).eq("docId", only.id))
+      return "id" in only
+        ? overlay.withIndex("by_doc", (q) => q.eq("world", world).eq("docId", only.id))
         : overlay.withIndex("by_table", (q) => q.eq("world", world).eq("table", table));
     };
     const keptSince = ({ scope, epoch, filedBy }: Doc<"worlds">["forks"][number]) => {
       const history = ctx.db.query("history");
       if ("id" in only) {
-        return history.withIndex("by_doc", (q) => q.eq("scope", scope).eq("docId", only.id).gte("epoch", epoch));
+        return history.withIndex("by_doc", (q) =>
+          q.eq("scope", scope).eq("docId", only.id).gte("epoch", epoch),
+        );
       }
       if ("field" in only && filedBy?.includes(`${table}.${only.field}`)) {
         const { field, value } = only;
@@ -101,7 +111,9 @@ export const changes = query({
           q.eq("scope", scope).eq("table", table).eq("field", field).eq("value", value).gte("epoch", epoch),
         );
       }
-      return history.withIndex("by_table", (q) => q.eq("scope", scope).eq("table", table).gte("epoch", epoch));
+      return history.withIndex("by_table", (q) =>
+        q.eq("scope", scope).eq("table", table).gte("epoch", epoch),
+      );
     };
 
     const found = new Map<string, unknown>();
@@ -118,7 +130,8 @@ export const changes = query({
         if (row.before !== undefined) say(row.docId, row.before);
       }
       if (fork.scope === "reality") break;
-      for await (const row of changedIn(fork.scope)) if (!changedSince.has(row.docId)) say(row.docId, row.doc);
+      for await (const row of changedIn(fork.scope))
+        if (!changedSince.has(row.docId)) say(row.docId, row.doc);
     }
     return [...found].map(([id, doc]) => ({ id, doc }));
   },
@@ -130,8 +143,17 @@ export const own = query({
   returns: v.array(v.object({ ...row.fields, madeAt: v.number() })),
   handler: async (ctx, { world }) => {
     await openWorld(ctx, world);
-    const rows = await ctx.db.query("overlay").withIndex("by_table", (q) => q.eq("world", world)).collect();
+    const rows = await ctx.db
+      .query("overlay")
+      .withIndex("by_table", (q) => q.eq("world", world))
+      .collect();
     rows.sort((a, b) => a._creationTime - b._creationTime);
-    return rows.map(({ table, docId, doc, base, _creationTime }) => ({ table, id: docId, doc, base, madeAt: _creationTime }));
+    return rows.map(({ table, docId, doc, base, _creationTime }) => ({
+      table,
+      id: docId,
+      doc,
+      base,
+      madeAt: _creationTime,
+    }));
   },
 });

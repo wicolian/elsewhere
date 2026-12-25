@@ -31,22 +31,46 @@ export async function startAsk(ctx: MutationCtx, id: Id<"days">, who: Who): Prom
   const { day } = await enter(ctx, id, who, "change");
   const now = await load(ctx, day);
   if (!problems(now).length) refuse("Nothing is wrong with this day. Say what happened first.");
-  await atMost(ctx, "askPerVisitor", day.account ?? day.visitor ?? day._id, "That is all the plans for this hour.");
+  await atMost(
+    ctx,
+    "askPerVisitor",
+    day.account ?? day.visitor ?? day._id,
+    "That is all the plans for this hour.",
+  );
   await atMost(ctx, "askPerDay", undefined, "That is all the plans we can make today.");
   const before = await openAsk(ctx, day._id);
   if (before) await stopAsk(ctx, before);
 
   const seen = await toPlan(ctx, day, now);
-  const model = !!env.AGENT_MODEL && (await limiter.limit(ctx, "modelSpend", { count: AGENTS * SPEND_PER_RUN })).ok;
-  const ask = await ctx.db.insert("asks", { day: day._id, state: "working", kept: null, startedAt: Date.now(), readyAt: null });
+  const model =
+    !!env.AGENT_MODEL && (await limiter.limit(ctx, "modelSpend", { count: AGENTS * SPEND_PER_RUN })).ok;
+  const ask = await ctx.db.insert("asks", {
+    day: day._id,
+    state: "working",
+    kept: null,
+    startedAt: Date.now(),
+    readyAt: null,
+  });
   const recorded = model ? undefined : recordingOf(day, now);
   for (const [index, temper] of TEMPERS.slice(0, AGENTS).entries()) {
-    const lease = newToken(), run = recorded?.[temper.key];
+    const lease = newToken(),
+      run = recorded?.[temper.key];
     const agent = await ctx.db.insert("agents", {
-      day: day._id, ask, index, world: await openCopy(ctx, day._id, index), lease, mode: model ? "ai" : run ? "replay" : "rules", state: "working", fixedByRules: false,
+      day: day._id,
+      ask,
+      index,
+      world: await openCopy(ctx, day._id, index),
+      lease,
+      mode: model ? "ai" : run ? "replay" : "rules",
+      state: "working",
+      fixedByRules: false,
       doing: "Reading your day",
       // The rules make all eight in one go, so it is done here once and not by every agent.
-      todo: model ? null : (run ?? plan(seen, temper.key).pulls as Pull[]), plans: 0, again: 0, outcome: null, rank: null,
+      todo: model ? null : (run ?? (plan(seen, temper.key).pulls as Pull[])),
+      plans: 0,
+      again: 0,
+      outcome: null,
+      rank: null,
     });
     // Not all in the same instant: it is easier to follow, and they do not stand in each other's way.
     if (!model) await ctx.scheduler.runAfter(index * 40, internal.crew.step, { agent, lease });
@@ -60,18 +84,25 @@ export async function startAsk(ctx: MutationCtx, id: Id<"days">, who: Who): Prom
 /** What a model did with this very day before: a sample with one thing gone wrong, and nothing touched since. */
 function recordingOf(row: Doc<"days">, now: Day) {
   const [shock, ...more] = row.shocks;
-  const sample = SAMPLES.find(({ key }) => key === row.sample), trouble = sample?.shocks.find(({ key }) => key === shock);
+  const sample = SAMPLES.find(({ key }) => key === row.sample),
+    trouble = sample?.shocks.find(({ key }) => key === shock);
   if (!sample || !trouble || more.length) return undefined;
   const fresh = applyShock(sample.day, trouble);
-  const isFresh = shapeOf(now) === shapeOf(fresh) && now.travel === fresh.travel && now.blocks.length === fresh.blocks.length;
-  return isFresh ? RECORDINGS.find((one) => one.sample === sample.key && one.shock === shock)?.pulls : undefined;
+  const isFresh =
+    shapeOf(now) === shapeOf(fresh) &&
+    now.travel === fresh.travel &&
+    now.blocks.length === fresh.blocks.length;
+  return isFresh
+    ? RECORDINGS.find((one) => one.sample === sample.key && one.shock === shock)?.pulls
+    : undefined;
 }
 
 /** The plans of a day that are open right now, for a screen that has just been opened. */
 export const current = query({
   args: { day: v.string(), ...key },
   returns: v.union(v.id("asks"), v.null()),
-  handler: async (ctx, { day: id, ...who }) => (await openAsk(ctx, (await enter(ctx, id, who, "see")).day._id))?._id ?? null,
+  handler: async (ctx, { day: id, ...who }) =>
+    (await openAsk(ctx, (await enter(ctx, id, who, "see")).day._id))?._id ?? null,
 });
 
 export const view = query({
@@ -81,7 +112,11 @@ export const view = query({
     await enter(ctx, ask.day, who, "see");
     const agents = isOpen(ask) || ask.kept ? await agentsOf(ctx, ask._id) : [];
     return {
-      day: ask.day, state: ask.state, kept: ask.kept, startedAt: ask.startedAt, readyAt: ask.readyAt,
+      day: ask.day,
+      state: ask.state,
+      kept: ask.kept,
+      startedAt: ask.startedAt,
+      readyAt: ask.readyAt,
       agents: agents.map(({ index, world, state, mode, fixedByRules, doing, outcome, rank }) => {
         const { key, name, says } = TEMPERS[index]!;
         const result = outcome ?? { shape: null, problems: [], changes: [], letters: [], measure: null };
@@ -110,7 +145,10 @@ export const review = query({
       name: temperOf(agent).name,
       changes: agent.outcome?.changes ?? [],
       problems: agent.outcome?.problems ?? [],
-      letters: (agent.outcome?.letters ?? []).map((letter) => ({ ...letter, name: people.get(letter.to) ?? letter.to })),
+      letters: (agent.outcome?.letters ?? []).map((letter) => ({
+        ...letter,
+        name: people.get(letter.to) ?? letter.to,
+      })),
       clashes: await tell(ctx, (await worlds.preview(ctx, world)).clashes),
     };
   },
@@ -121,11 +159,20 @@ const tell = (ctx: QueryCtx, clashes: Parameters<typeof tellClash>[0][]) =>
 
 // elsewhere-ignore: the desk is about plans, so none of it is ever inside one
 export const keep = mutation({
-  args: { world: v.string(), ...key, settle: v.optional(v.record(v.string(), v.union(v.literal("reality"), v.literal("world")))) },
+  args: {
+    world: v.string(),
+    ...key,
+    settle: v.optional(v.record(v.string(), v.union(v.literal("reality"), v.literal("world")))),
+  },
   handler: (ctx, { world, settle = {}, ...who }) => keepPlan(ctx, world, who, settle),
 });
 
-export async function keepPlan(ctx: MutationCtx, world: string, who: Who, settle: Record<string, "reality" | "world">) {
+export async function keepPlan(
+  ctx: MutationCtx,
+  world: string,
+  who: Who,
+  settle: Record<string, "reality" | "world">,
+) {
   const { agent, ask, day } = await planOf(ctx, world, who, "change");
   if (agent.state !== "done") refuse("This plan is not finished yet.");
   const before = await load(ctx, day);
@@ -133,14 +180,25 @@ export async function keepPlan(ctx: MutationCtx, world: string, who: Who, settle
   if (!merged.ok) return { ok: false as const, clashes: await tell(ctx, merged.clashes) };
   // The day may have moved on since the copy was made. Refusing here undoes the merge, letters and all.
   const after = await load(ctx, day);
-  const wrong = problems(after).map(({ says }) => says).filter((says) => !agent.outcome!.problems.includes(says));
+  const wrong = problems(after)
+    .map(({ says }) => says)
+    .filter((says) => !agent.outcome!.problems.includes(says));
   if (wrong.length) refuse(`This plan does not work any more. ${wrong[0]}`);
   await closeAsk(ctx, ask, world);
   const yours = toTell(before, after);
   // What they have not heard yet from an earlier plan still counts, unless this one changed the same thing again.
-  const older = (day.yours ?? []).filter((one) => !one.done && !yours.some(({ who, thing }) => who === one.who && thing === one.thing));
-  await ctx.db.patch("days", day._id, { yours: [...older, ...yours.map((one) => ({ ...one, done: false }))] });
-  return { ok: true as const, changed: merged.added + merged.changed + merged.removed, sent: agent.outcome!.letters.length, yours: yours.map(({ says }) => says) };
+  const older = (day.yours ?? []).filter(
+    (one) => !one.done && !yours.some(({ who, thing }) => who === one.who && thing === one.thing),
+  );
+  await ctx.db.patch("days", day._id, {
+    yours: [...older, ...yours.map((one) => ({ ...one, done: false }))],
+  });
+  return {
+    ok: true as const,
+    changed: merged.added + merged.changed + merged.removed,
+    sent: agent.outcome!.letters.length,
+    yours: yours.map(({ says }) => says),
+  };
 }
 
 /** Whoever is still thinking has had its time. The rules finish the job. */

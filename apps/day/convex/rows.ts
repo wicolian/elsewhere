@@ -10,19 +10,33 @@ type Reader = Pick<QueryCtx, "db"> & { now?: () => number };
 type Part = "people" | "things" | "blocks";
 const PARTS = ["people", "things", "blocks"] as const;
 
-export const minuteOf = (row: Pick<Doc<"days">, "midnight">, now: number) => Math.floor((now - row.midnight) / 60_000);
+export const minuteOf = (row: Pick<Doc<"days">, "midnight">, now: number) =>
+  Math.floor((now - row.midnight) / 60_000);
 
 /** Every row of one kind that belongs to a day. */
-export const rowsOf = <T extends Part | "letters">(ctx: Pick<QueryCtx, "db">, table: T, day: Id<"days">): Promise<Doc<T>[]> =>
-  ctx.db.query(table).withIndex("by_day", (q) => q.eq("day" as never, day as never)).collect() as Promise<Doc<T>[]>;
+export const rowsOf = <T extends Part | "letters">(
+  ctx: Pick<QueryCtx, "db">,
+  table: T,
+  day: Id<"days">,
+): Promise<Doc<T>[]> =>
+  ctx.db
+    .query(table)
+    .withIndex("by_day", (q) => q.eq("day" as never, day as never))
+    .collect() as Promise<Doc<T>[]>;
 
 export async function load(ctx: Reader, row: Doc<"days">): Promise<Day> {
   const [people, things, blocks] = await Promise.all([
-    rowsOf(ctx, "people", row._id), rowsOf(ctx, "things", row._id), rowsOf(ctx, "blocks", row._id),
+    rowsOf(ctx, "people", row._id),
+    rowsOf(ctx, "things", row._id),
+    rowsOf(ctx, "blocks", row._id),
   ]);
   return {
-    minute: minuteOf(row, ctx.now?.() ?? Date.now()), travel: row.travel, wrong: row.wrong,
-    people: people.map(bare), things: things.map(bare), blocks: blocks.map(bare),
+    minute: minuteOf(row, ctx.now?.() ?? Date.now()),
+    travel: row.travel,
+    wrong: row.wrong,
+    people: people.map(bare),
+    things: things.map(bare),
+    blocks: blocks.map(bare),
   };
 }
 
@@ -58,14 +72,23 @@ export async function asItWas(ctx: QueryCtx & { world: { id: string } | null }, 
     for (const { op, fields, doc } of mine) {
       const now = doc as unknown as Doc<Part>;
       if (op === "added") rows.delete(now.key);
-      else rows.set(now.key, bare({ ...now, ...Object.fromEntries(Object.entries(fields).map(([field, { from }]) => [field, from])) }));
+      else
+        rows.set(
+          now.key,
+          bare({
+            ...now,
+            ...Object.fromEntries(Object.entries(fields).map(([field, { from }]) => [field, from])),
+          }),
+        );
     }
     before[part] = [...rows.values()] as never;
   }
   return before;
 }
 
-function bare<Row extends { _id: unknown; _creationTime: number; day: Id<"days"> }>(row: Row): Omit<Row, "_id" | "_creationTime" | "day"> {
+function bare<Row extends { _id: unknown; _creationTime: number; day: Id<"days"> }>(
+  row: Row,
+): Omit<Row, "_id" | "_creationTime" | "day"> {
   const { _id, _creationTime, day, ...rest } = row;
   return rest;
 }

@@ -17,7 +17,11 @@ export default defineSchema({
   }).index("by_status", ["status", "placedAt"]),
   /** Every message that really went out. */
   outbox: defineTable({ to: v.string(), text: v.string(), order: v.id("orders") }),
-  items: defineTable({ a: v.optional(v.number()), b: v.union(v.string(), v.null()), deep: v.object({ c: v.number() }) })
+  items: defineTable({
+    a: v.optional(v.number()),
+    b: v.union(v.string(), v.null()),
+    deep: v.object({ c: v.number() }),
+  })
     .index("by_a", ["a"])
     .index("by_a_b", ["a", "b"])
     .index("by_c", ["deep.c", "a"]),

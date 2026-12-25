@@ -25,7 +25,10 @@ export function useQuery<Query extends FunctionReference<"query">>(
   ...[args]: OptionalRestArgsOrSkip<Query>
 ): FunctionReturnType<Query> | undefined {
   const world = useWorld();
-  const answer = useConvexQuery(query as FunctionReference<"query">, args === "skip" ? args : askIn(world, args));
+  const answer = useConvexQuery(
+    query as FunctionReference<"query">,
+    args === "skip" ? args : askIn(world, args),
+  );
   return useAnswer(answer, isClosed(answer));
 }
 
@@ -35,11 +38,17 @@ export function usePaginatedQuery<Query extends PaginatedQueryReference>(
   options: { initialNumItems: number },
 ): UsePaginatedQueryReturnType<Query> {
   const world = useWorld();
-  const answer = useConvexPaginatedQuery(query, args === "skip" ? args : (askIn(world, args) as typeof args), options);
+  const answer = useConvexPaginatedQuery(
+    query,
+    args === "skip" ? args : (askIn(world, args) as typeof args),
+    options,
+  );
   return useAnswer(answer, answer.results.some(isClosed)) ?? { ...answer, results: [] };
 }
 
-export function useMutation<Mutation extends FunctionReference<"mutation">>(mutation: Mutation): ReactMutation<Mutation> {
+export function useMutation<Mutation extends FunctionReference<"mutation">>(
+  mutation: Mutation,
+): ReactMutation<Mutation> {
   const world = useWorld();
   const run = useConvexMutation(mutation);
   return useMemo(() => (world === null ? run : mutationIn(world, run)), [world, run]);

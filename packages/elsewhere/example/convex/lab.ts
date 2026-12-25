@@ -4,7 +4,11 @@ import { mutation, query } from "./elsewhere";
 
 // Plain reads and writes on the `items` table, driven from outside, so a script can compare every world with a model.
 
-const item = { a: v.optional(v.number()), b: v.union(v.string(), v.null()), deep: v.object({ c: v.number() }) };
+const item = {
+  a: v.optional(v.number()),
+  b: v.union(v.string(), v.null()),
+  deep: v.object({ c: v.number() }),
+};
 
 export const write = mutation({
   args: {
@@ -47,16 +51,23 @@ export const read = query({
     below: v.union(v.number(), v.null()),
     get: v.union(
       v.object({ take: v.number() }),
-      v.object({ page: v.number(), cursor: v.union(v.string(), v.null()), endCursor: v.union(v.string(), v.null()) }),
+      v.object({
+        page: v.number(),
+        cursor: v.union(v.string(), v.null()),
+        endCursor: v.union(v.string(), v.null()),
+      }),
     ),
   },
   handler: async (ctx, { index, bounds, order, below, get }) => {
     let rows = ctx.db
       .query("items")
-      .withIndex(index as "by_a", (q) => bounds.reduce((q, { op, field, value }) => (q as any)[op](field, value), q))
+      .withIndex(index as "by_a", (q) =>
+        bounds.reduce((q, { op, field, value }) => (q as any)[op](field, value), q),
+      )
       .order(order);
     if (below !== null) rows = rows.filter((q) => q.lt(q.field("deep.c"), below));
-    if ("page" in get) return await rows.paginate({ numItems: get.page, cursor: get.cursor, endCursor: get.endCursor });
+    if ("page" in get)
+      return await rows.paginate({ numItems: get.page, cursor: get.cursor, endCursor: get.endCursor });
     return { page: await rows.take(get.take), isDone: true, continueCursor: "" };
   },
 });
@@ -69,7 +80,14 @@ export const look = query({
   handler: async (ctx, { a, ids }) => {
     const count: number[] = [];
     for (const one of a) {
-      count.push((await ctx.db.query("items").withIndex("by_a", (q) => q.eq("a", one)).collect()).length);
+      count.push(
+        (
+          await ctx.db
+            .query("items")
+            .withIndex("by_a", (q) => q.eq("a", one))
+            .collect()
+        ).length,
+      );
     }
     return { count, a: await Promise.all(ids.map(async (id) => (await ctx.db.get(id))?.a)) };
   },
@@ -78,17 +96,30 @@ export const look = query({
 /** Things a world cannot do. */
 export const refused = mutation({
   args: {
-    what: v.union(v.literal("file"), v.literal("search"), v.literal("system table"), v.literal("other component")),
+    what: v.union(
+      v.literal("file"),
+      v.literal("search"),
+      v.literal("system table"),
+      v.literal("other component"),
+    ),
   },
   handler: async (ctx, { what }) => {
     if (what === "file") await ctx.storage.generateUploadUrl();
     if (what === "system table") await ctx.db.system.query("_scheduled_functions").first();
-    if (what === "search") await ctx.db.query("couriers").withSearchIndex("by_name", (q) => q.search("name", "ana")).first();
-    if (what === "other component") await ctx.runMutation(components.elsewhere.worlds.close, { id: "", state: "discarded" });
+    if (what === "search")
+      await ctx.db
+        .query("couriers")
+        .withSearchIndex("by_name", (q) => q.search("name", "ana"))
+        .first();
+    if (what === "other component")
+      await ctx.runMutation(components.elsewhere.worlds.close, { id: "", state: "discarded" });
   },
 });
 
-export const fileUrl = query({ args: { file: v.id("_storage") }, handler: (ctx, { file }) => ctx.storage.getUrl(file) });
+export const fileUrl = query({
+  args: { file: v.id("_storage") },
+  handler: (ctx, { file }) => ctx.storage.getUrl(file),
+});
 
 /** Two patches to one row at the same time, then a function called on the way, which must see both. */
 export const together = mutation({

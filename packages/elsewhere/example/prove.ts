@@ -109,7 +109,9 @@ note(`Open a world on ${(ROWS + 10).toLocaleString("en")} rows`, large.open, lar
 const fresh = await open("Fresh");
 const untouched = { ...(await time({ read: () => look(fresh) })), cost: await read(fresh) };
 note("Read `take(10)` in a new world", untouched.read, untouched.cost);
-const inWorld = { ...(await time({ write: () => client.mutation(shop.setLoad, { ...next(), world: fresh }) }, 99)) };
+const inWorld = {
+  ...(await time({ write: () => client.mutation(shop.setLoad, { ...next(), world: fresh }) }, 99)),
+};
 note("Write one row in a world", inWorld.write, await count({ do: "write", ...next(), world: fresh }));
 const changed = { ...(await time({ read: () => look(fresh) })), cost: await read(fresh) };
 note("Read `take(10)` with 100 rows changed there", changed.read, changed.cost);
@@ -117,11 +119,15 @@ await discardAll();
 
 // Worlds that changed different rows, so they all merge.
 const merges = await Promise.all([1, 2, 3, 4, 5, 6].map((n) => open(`Merge ${n}`)));
-for (const world of merges) for (let n = 0; n < 20; n++) await client.mutation(shop.setLoad, { ...next(), world });
+for (const world of merges)
+  for (let n = 0; n < 20; n++) await client.mutation(shop.setLoad, { ...next(), world });
 const last = merges.pop()!;
 const catching = await time({ refresh: () => client.mutation(worlds.refresh, { id: last }) }, merges.length);
 note("Refresh a world with 20 changed rows", catching.refresh, await count({ do: "refresh", id: last }));
-const merging = await time({ merge: () => client.mutation(worlds.merge, { id: merges.pop()! }) }, merges.length);
+const merging = await time(
+  { merge: () => client.mutation(worlds.merge, { id: merges.pop()! }) },
+  merges.length,
+);
 note("Merge a world with 20 changed rows", merging.merge, await count({ do: "merge", id: last }));
 const merged = await client.query(worlds.get, { id: last });
 const onScreen = await client.query(shop.zone, { zone: 1, world: { onScreen: last } } as never);
@@ -141,7 +147,8 @@ const [{ counts }, dreamt] = await Promise.all([
 const texts = async () => (await client.query(shop.outbox, {})).length;
 const quiet = await texts();
 const kept = await client.mutation(worlds.merge, { id: evening });
-for (let n = 0; n < 50 && (await texts()) < quiet + 2; n++) await new Promise((next) => setTimeout(next, 100));
+for (let n = 0; n < 50 && (await texts()) < quiet + 2; n++)
+  await new Promise((next) => setTimeout(next, 100));
 await new Promise((next) => setTimeout(next, 500));
 const sent = (await texts()) - quiet;
 
@@ -149,20 +156,32 @@ const sent = (await texts()) - quiet;
 const beside = await neighbours(client, url);
 
 console.log("The claims");
-claim("opening a world copies no rows: 10 rows or 10,000, it reads and writes the same", same(large.cost, small.cost));
-claim("take(10) in a world does not read the table", untouched.cost.read < 20 && changed.cost.read < 20 + 2 * 100);
+claim(
+  "opening a world copies no rows: 10 rows or 10,000, it reads and writes the same",
+  same(large.cost, small.cost),
+);
+claim(
+  "take(10) in a world does not read the table",
+  untouched.cost.read < 20 && changed.cost.read < 20 + 2 * 100,
+);
 claim(
   `with no world open, a write pays ${closed.writeCost.read - closed.plainCost.read} more document read and writes nothing extra`,
   closed.writeCost.written === closed.plainCost.written,
 );
 claim(`reality changed ${TIMES + 1} rows and the open world still reads the same`, same(before, after));
 claim("after a refresh it reads what reality reads", same(caughtUp, reality) && !same(caughtUp, after));
-claim("a merged world is closed, and a screen that shows it is told so without an error", merged?.state === "merged" && same(onScreen, { elsewhere: "world closed" }));
+claim(
+  "a merged world is closed, and a screen that shows it is told so without an error",
+  merged?.state === "merged" && same(onScreen, { elsewhere: "world closed" }),
+);
 claim(
   "three hours pass in a world at once, and only its own jobs run",
   lived.ran === 2 && lived.done && dreamt.find(({ _id }) => _id === tea)?.status === "done",
 );
-claim("two texts are held, and go out once each when it merges", counts.held === 2 && kept.ok && kept.sent === 2 && sent === 2);
+claim(
+  "two texts are held, and go out once each when it merges",
+  counts.held === 2 && kept.ok && kept.sent === 2 && sent === 2,
+);
 
 claim(
   `${beside.changes} real changes by someone else made my 8 live worlds run again ${beside.reruns.byThem} times, one of my own ${beside.reruns.byMe} times`,
@@ -182,7 +201,9 @@ claim(
   true,
 );
 
-console.log(`\nThe costs (Node ${process.version}, middle of ${TIMES} runs, milliseconds include the HTTP round trip)\n`);
+console.log(
+  `\nThe costs (Node ${process.version}, middle of ${TIMES} runs, milliseconds include the HTTP round trip)\n`,
+);
 console.log("| | ms | documents read | documents written |\n|---|---:|---:|---:|");
 console.log(table.join("\n"));
 console.log(`\nOpening a world on 10 rows took ${small.open.toFixed(1)} ms.`);

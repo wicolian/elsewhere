@@ -18,7 +18,8 @@ const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 export async function neighbours(client: ConvexHttpClient, url: string) {
   const mine = await moveIn(client, 1001);
   const theirs = await moveIn(client, 1002);
-  const change = ({ zone }: Visitor) => client.mutation(shop.hire, { zone, name: "New here", dish: "Dosa" }, atOnce);
+  const change = ({ zone }: Visitor) =>
+    client.mutation(shop.hire, { zone, name: "New here", dish: "Dosa" }, atOnce);
   const log = functionLog(url);
 
   // My eight worlds are on a screen.
@@ -72,7 +73,9 @@ type Entry = { kind: string; identifier: string; cachedResult?: boolean; occInfo
 /** What the dashboard shows as the log. A local deployment keeps the key to it next to its data. */
 function functionLog(url: string) {
   const root = new URL("../.convex/local/", import.meta.url).pathname;
-  const config = readdirSync(root, { recursive: true, encoding: "utf8" }).find((file) => file.endsWith("config.json"))!;
+  const config = readdirSync(root, { recursive: true, encoding: "utf8" }).find((file) =>
+    file.endsWith("config.json"),
+  )!;
   const { adminKey } = JSON.parse(readFileSync(root + config, "utf8")) as { adminKey: string };
   let since = 0;
   return {
@@ -83,8 +86,11 @@ function functionLog(url: string) {
       const answer = await fetch(`${url}/api/stream_function_logs?cursor=${since}`, { headers });
       if (!answer.ok) throw new Error(`The log answered ${answer.status}.`);
       const { entries } = (await answer.json()) as { entries: Entry[] };
-      if (entries.length >= 1000) throw new Error("There is more in the log than one answer holds, so counting it would be wrong.");
-      return entries.filter(({ kind, identifier }) => kind === "Completion" && identifier.replace(".js", "") === name);
+      if (entries.length >= 1000)
+        throw new Error("There is more in the log than one answer holds, so counting it would be wrong.");
+      return entries.filter(
+        ({ kind, identifier }) => kind === "Completion" && identifier.replace(".js", "") === name,
+      );
     },
   };
 }

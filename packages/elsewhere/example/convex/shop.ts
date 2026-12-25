@@ -8,13 +8,19 @@ import { internalAction, internalMutation, mutation, query } from "./elsewhere";
 export const zone = query({
   args: { zone: v.number() },
   handler: (ctx, { zone }) =>
-    ctx.db.query("couriers").withIndex("by_zone", (q) => q.eq("zone", zone)).collect(),
+    ctx.db
+      .query("couriers")
+      .withIndex("by_zone", (q) => q.eq("zone", zone))
+      .collect(),
 });
 
 export const quietest = query({
   args: { zone: v.number(), count: v.number() },
   handler: (ctx, { zone, count }) =>
-    ctx.db.query("couriers").withIndex("by_zone", (q) => q.eq("zone", zone)).take(count),
+    ctx.db
+      .query("couriers")
+      .withIndex("by_zone", (q) => q.eq("zone", zone))
+      .take(count),
 });
 
 /** It says what it returns, and Convex holds it to that. */
@@ -22,7 +28,12 @@ export const count = query({
   args: { zone: v.number() },
   returns: v.object({ couriers: v.number() }),
   handler: async (ctx, { zone }) => ({
-    couriers: (await ctx.db.query("couriers").withIndex("by_zone", (q) => q.eq("zone", zone)).collect()).length,
+    couriers: (
+      await ctx.db
+        .query("couriers")
+        .withIndex("by_zone", (q) => q.eq("zone", zone))
+        .collect()
+    ).length,
   }),
 });
 
@@ -45,7 +56,10 @@ export const setLoad = mutation({
 export const balance = mutation({
   args: { zone: v.number() },
   handler: async (ctx, { zone }) => {
-    const couriers = await ctx.db.query("couriers").withIndex("by_zone", (q) => q.eq("zone", zone)).collect();
+    const couriers = await ctx.db
+      .query("couriers")
+      .withIndex("by_zone", (q) => q.eq("zone", zone))
+      .collect();
     const [quietest, busiest] = [couriers.at(0), couriers.at(-1)];
     if (!quietest || !busiest || quietest === busiest) return;
     await ctx.db.patch(quietest._id, { load: quietest.load + 1 });
@@ -72,7 +86,13 @@ export const hire = mutation({
   args: { name: v.string(), zone: v.number(), dish: v.string() },
   handler: async (ctx, { name, zone, dish }) => {
     const courier = await ctx.db.insert("couriers", { name, zone, load: 1 });
-    const order = await ctx.db.insert("orders", { dish, courier, status: "out", placedAt: ctx.now(), together: [] });
+    const order = await ctx.db.insert("orders", {
+      dish,
+      courier,
+      status: "out",
+      placedAt: ctx.now(),
+      together: [],
+    });
     return { courier, order };
   },
 });
@@ -93,7 +113,13 @@ export const placeTogether = mutation({
 export const place = mutation({
   args: { dish: v.string() },
   handler: async (ctx, { dish }) => {
-    const order = await ctx.db.insert("orders", { dish, courier: null, status: "cooking", placedAt: ctx.now(), together: [] });
+    const order = await ctx.db.insert("orders", {
+      dish,
+      courier: null,
+      status: "cooking",
+      placedAt: ctx.now(),
+      together: [],
+    });
     const reminder = await ctx.scheduler.runAfter(10 * MINUTE, internal.shop.moveOn, { order });
     await ctx.db.patch(order, { reminder });
     return order;

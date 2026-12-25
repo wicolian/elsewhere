@@ -3,7 +3,12 @@ import { getFunctionName, type FunctionReference } from "convex/server";
 import type { start } from "./setup.js";
 
 type Query = FunctionReference<"query">;
-type Watched = { query: Query; args: object; answer?: { value: unknown } | { error: unknown }; listeners: Set<() => void> };
+type Watched = {
+  query: Query;
+  args: object;
+  answer?: { value: unknown } | { error: unknown };
+  listeners: Set<() => void>;
+};
 
 /** Just enough of Convex's browser client for its hooks: when something is written, every query answers again, together. */
 export function liveClient(t: ReturnType<typeof start>) {

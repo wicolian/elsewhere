@@ -24,11 +24,15 @@ const FIELDS = {
   by_creation_time: [],
 } satisfies Record<Plan["index"], string[]>;
 
-const at = (row: Item, path: string) => path.split(".").reduce((v: any, step) => v?.[step], row) as Value | undefined;
+const at = (row: Item, path: string) =>
+  path.split(".").reduce((v: any, step) => v?.[step], row) as Value | undefined;
 const equal = (a: unknown, b: unknown) => compareValues(a as Value | undefined, b as Value | undefined) === 0;
 
 /** `tidy` lets cleaning up happen where it does not happen by itself, as in tests. */
-export async function check(client: Client, { seed, steps, tidy }: { seed: number; steps: number; tidy?: () => Promise<void> }) {
+export async function check(
+  client: Client,
+  { seed, steps, tidy }: { seed: number; steps: number; tidy?: () => Promise<void> },
+) {
   const random = mulberry(seed);
   const below = (n: number) => Math.floor(random() * n);
   const pick = <T>(from: readonly T[]) => from[below(from.length)]!;
@@ -42,7 +46,9 @@ export async function check(client: Client, { seed, steps, tidy }: { seed: numbe
 
   function expect(what: string, plan: unknown, got: Item[], want: Item[]) {
     if (equal(got, want)) return;
-    throw new Error(`seed ${seed}: ${what} differs\n${JSON.stringify(plan)}\ngot  ${JSON.stringify(got)}\nwant ${JSON.stringify(want)}`);
+    throw new Error(
+      `seed ${seed}: ${what} differs\n${JSON.stringify(plan)}\ngot  ${JSON.stringify(got)}\nwant ${JSON.stringify(want)}`,
+    );
   }
 
   async function write(line: Timeline) {
@@ -77,7 +83,8 @@ export async function check(client: Client, { seed, steps, tidy }: { seed: numbe
     const index = pick(Object.keys(FIELDS) as Plan["index"][]);
     const bounds: Plan["bounds"] = [];
     for (const field of FIELDS[index]) {
-      const value = () => (field === "b" ? pick(["x", "y", null]) : field === "a" && maybe(0.2) ? undefined : below(5));
+      const value = () =>
+        field === "b" ? pick(["x", "y", null]) : field === "a" && maybe(0.2) ? undefined : below(5);
       if (maybe(0.4)) bounds.push({ op: "eq", field, value: value() });
       else {
         if (maybe(0.5)) bounds.push({ op: pick(["gt", "gte"]), field, value: value() });
@@ -97,7 +104,9 @@ export async function check(client: Client, { seed, steps, tidy }: { seed: numbe
     const key = (row: Item) => [...FIELDS[asked.index].map((f) => at(row, f)), row._creationTime, row._id];
     const holds = { eq: [0], gt: [1], gte: [0, 1], lt: [-1], lte: [-1, 0] };
     const want = [...line.rows.values()]
-      .filter((row) => asked.bounds.every((b) => holds[b.op].includes(Math.sign(compareValues(at(row, b.field), b.value)))))
+      .filter((row) =>
+        asked.bounds.every((b) => holds[b.op].includes(Math.sign(compareValues(at(row, b.field), b.value)))),
+      )
       .filter((row) => asked.below === null || row.deep.c < asked.below)
       .sort((x, y) => {
         const [a, b] = [key(x), key(y)];
@@ -111,12 +120,18 @@ export async function check(client: Client, { seed, steps, tidy }: { seed: numbe
 
     if (size !== null) {
       const all: Item[] = [];
-      for (let cursor: string | null = null; ; ) {
+      for (let cursor: string | null = null; ;) {
         const get = { page: size, cursor, endCursor: null };
-        const one: FunctionReturnType<typeof api.lab.read> = await client.query(api.lab.read, { ...asked, get, world: line.world });
+        const one: FunctionReturnType<typeof api.lab.read> = await client.query(api.lab.read, {
+          ...asked,
+          get,
+          world: line.world,
+        });
         // The same page asked for by its two ends, as a live paginated query does after its first load.
         const again = await client.query(api.lab.read, {
-          ...asked, get: { ...get, endCursor: one.continueCursor }, world: line.world,
+          ...asked,
+          get: { ...get, endCursor: one.continueCursor },
+          world: line.world,
         });
         expect("a page between two cursors", { ...asked, get }, again.page, one.page);
         all.push(...one.page);
@@ -127,7 +142,13 @@ export async function check(client: Client, { seed, steps, tidy }: { seed: numbe
       expect("pages", { ...asked, size }, all, want);
     }
 
-    if (id) expect("get", id, [await client.query(api.lab.byId, { id, world: line.world })] as Item[], [line.rows.get(id) ?? null] as Item[]);
+    if (id)
+      expect(
+        "get",
+        id,
+        [await client.query(api.lab.byId, { id, world: line.world })] as Item[],
+        [line.rows.get(id) ?? null] as Item[],
+      );
   }
 
   /** Three ways, field by field, on the copies. Returns null on a clash. */
@@ -195,7 +216,13 @@ export async function check(client: Client, { seed, steps, tidy }: { seed: numbe
   };
 
   // Rows left by an earlier run are part of reality too.
-  const start = await client.query(api.lab.read, { index: "by_creation_time", bounds: [], order: "asc", below: null, get: { take: 5000 } });
+  const start = await client.query(api.lab.read, {
+    index: "by_creation_time",
+    bounds: [],
+    order: "asc",
+    below: null,
+    get: { take: 5000 },
+  });
   for (const row of start.page) reality.rows.set(row._id, row);
 
   for (let step = 0; step < steps; step++) {
@@ -210,7 +237,8 @@ export async function check(client: Client, { seed, steps, tidy }: { seed: numbe
       seen.worlds++;
     } else if (line.world && dice < 0.945) {
       // Nothing may change about what a merge would say, and worlds opened from this one must not notice.
-      const clashes = async () => (await client.query(api.worlds.preview, { id: line.world! })).clashes.map(({ key }) => key).sort();
+      const clashes = async () =>
+        (await client.query(api.worlds.preview, { id: line.world! })).clashes.map(({ key }) => key).sort();
       const before = await clashes();
       await client.mutation(api.worlds.refresh, { id: line.world });
       refreshModel(line, line.parent!.rows);
@@ -221,7 +249,8 @@ export async function check(client: Client, { seed, steps, tidy }: { seed: numbe
       const next = mergeModel(line, line.parent!.rows);
       const clashes = (await client.query(api.worlds.preview, { id: line.world })).clashes;
       const result = await client.mutation(api.worlds.merge, { id: line.world });
-      if (result.ok !== (next !== null) || result.ok !== (clashes.length === 0)) throw new Error(`seed ${seed}: merge said ${JSON.stringify(result)}`);
+      if (result.ok !== (next !== null) || result.ok !== (clashes.length === 0))
+        throw new Error(`seed ${seed}: merge said ${JSON.stringify(result)}`);
       if (result.ok) {
         const rows = new Map<string, Item>();
         for (const [old, row] of next!) {
@@ -242,7 +271,8 @@ export async function check(client: Client, { seed, steps, tidy }: { seed: numbe
     }
   }
   await Promise.all(lines.map(read));
-  for (const line of lines) if (line.parent === reality) await client.mutation(api.worlds.discard, { id: line.world! });
+  for (const line of lines)
+    if (line.parent === reality) await client.mutation(api.worlds.discard, { id: line.world! });
   return seen;
 }
 

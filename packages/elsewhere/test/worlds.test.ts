@@ -13,11 +13,15 @@ beforeEach(() => {
 });
 afterEach(() => void vi.useRealTimers());
 
-const open = (name = "plan", more: { kind?: "decision" | "dream"; from?: string; clock?: number; ttl?: number } = {}) =>
-  t.mutation(api.worlds.open, { name, ...more });
-const hire = (name: string, world?: string) => t.mutation(api.shop.hire, { name, zone: 1, dish: "Noodles", world });
+const open = (
+  name = "plan",
+  more: { kind?: "decision" | "dream"; from?: string; clock?: number; ttl?: number } = {},
+) => t.mutation(api.worlds.open, { name, ...more });
+const hire = (name: string, world?: string) =>
+  t.mutation(api.shop.hire, { name, zone: 1, dish: "Noodles", world });
 const zone = (world?: string) => t.query(api.shop.zone, { zone: 1, world });
-const merge = (id: string, settle?: Record<string, "reality" | "world">) => t.mutation(api.worlds.merge, { id, settle });
+const merge = (id: string, settle?: Record<string, "reality" | "world">) =>
+  t.mutation(api.worlds.merge, { id, settle });
 const refresh = (id: string) => t.mutation(api.worlds.refresh, { id });
 const outbox = () => t.query(api.shop.outbox, {});
 
@@ -51,12 +55,18 @@ describe("merging", () => {
     const result = await merge(world);
     expect(result).toEqual({
       ok: false,
-      clashes: [{
-        key: `couriers/${b.courier}/load`,
-        table: "couriers", id: b.courier, field: "load",
-        base: 1, reality: 9, world: 5,
-        why: "both-changed",
-      }],
+      clashes: [
+        {
+          key: `couriers/${b.courier}/load`,
+          table: "couriers",
+          id: b.courier,
+          field: "load",
+          base: 1,
+          reality: 9,
+          world: 5,
+          why: "both-changed",
+        },
+      ],
     });
     await t.settle();
     expect([await zone(), await t.query(api.shop.orders, {})]).toEqual(before);
@@ -66,26 +76,38 @@ describe("merging", () => {
 
   // What each side did to one courier, the clash it makes, and what is left after settling it each way.
   test.each([
-    { ours: "load", theirs: "load", key: "/load", why: "both-changed", world: [{ load: 5 }], reality: [{ load: 9 }] },
+    {
+      ours: "load",
+      theirs: "load",
+      key: "/load",
+      why: "both-changed",
+      world: [{ load: 5 }],
+      reality: [{ load: 9 }],
+    },
     { ours: "load", theirs: "gone", key: "", why: "removed-in-reality", world: [{ load: 5 }], reality: [] },
     { ours: "gone", theirs: "load", key: "", why: "removed-in-world", world: [], reality: [{ load: 9 }] },
-  ] as const)("$why: nothing merges until it is settled, and then it goes the way that was chosen", async (one) => {
-    for (const choice of ["world", "reality"] as const) {
-      t = start();
-      const { courier } = await hire("Ana");
-      const id = await open();
-      const act = (what: "load" | "gone", load: number, world?: string) =>
-        what === "gone" ? t.mutation(api.shop.letGo, { courier, world }) : t.mutation(api.shop.setLoad, { courier, load, world });
-      await act(one.ours, 5, id);
-      await act(one.theirs, 9);
+  ] as const)(
+    "$why: nothing merges until it is settled, and then it goes the way that was chosen",
+    async (one) => {
+      for (const choice of ["world", "reality"] as const) {
+        t = start();
+        const { courier } = await hire("Ana");
+        const id = await open();
+        const act = (what: "load" | "gone", load: number, world?: string) =>
+          what === "gone"
+            ? t.mutation(api.shop.letGo, { courier, world })
+            : t.mutation(api.shop.setLoad, { courier, load, world });
+        await act(one.ours, 5, id);
+        await act(one.theirs, 9);
 
-      const clash = { key: `couriers/${courier}${one.key}`, why: one.why };
-      expect((await t.query(api.worlds.preview, { id })).clashes).toMatchObject([clash]);
-      expect(await merge(id)).toMatchObject({ ok: false, clashes: [clash] });
-      expect(await merge(id, { [clash.key]: choice })).toMatchObject({ ok: true });
-      expect(await zone()).toMatchObject(one[choice]);
-    }
-  });
+        const clash = { key: `couriers/${courier}${one.key}`, why: one.why };
+        expect((await t.query(api.worlds.preview, { id })).clashes).toMatchObject([clash]);
+        expect(await merge(id)).toMatchObject({ ok: false, clashes: [clash] });
+        expect(await merge(id, { [clash.key]: choice })).toMatchObject({ ok: true });
+        expect(await zone()).toMatchObject(one[choice]);
+      }
+    },
+  );
 
   test("different fields of one row are not a clash", async () => {
     const { courier } = await hire("Ana");
@@ -122,7 +144,10 @@ describe("merging", () => {
 
     const { changes, effects, counts } = await t.query(api.worlds.review, { world });
     expect(counts).toEqual({ added: 2, changed: 1, removed: 1, held: 1 });
-    expect(changes.find(({ op }) => op === "changed")).toMatchObject({ id: a.courier, fields: { load: { from: 1, to: 5 } } });
+    expect(changes.find(({ op }) => op === "changed")).toMatchObject({
+      id: a.courier,
+      fields: { load: { from: 1, to: 5 } },
+    });
     expect(changes.find(({ op }) => op === "removed")).toMatchObject({ id: b.courier, doc: { name: "Ben" } });
     expect(effects).toMatchObject([{ kind: "text", label: "Tell Mia their Noodles is cancelled" }]);
   });
@@ -147,13 +172,19 @@ describe("reading a diff", () => {
 
     const { changes, effects } = await t.query(api.worlds.review, { world });
     expect(changes.map(({ id, madeAt }) => [id, Math.round((madeAt - from) / MINUTE)])).toEqual([
-      [b.order, 0], [b.courier, 1], [a.order, 2], [a.courier, 3],
+      [b.order, 0],
+      [b.courier, 1],
+      [a.order, 2],
+      [a.courier, 3],
     ]);
     expect(effects.map(({ label, madeAt }) => [label, Math.round((madeAt - from) / MINUTE)])).toEqual([
-      ["Tell Mia their Noodles is cancelled", 0], ["Tell Ned their Noodles is cancelled", 2],
+      ["Tell Mia their Noodles is cancelled", 0],
+      ["Tell Ned their Noodles is cancelled", 2],
     ]);
     // The table says which row it is, so this line compiles without a cast.
-    expect(changes.flatMap((change) => (change.table === "couriers" ? [change.doc.load] : []))).toEqual([6, 1]);
+    expect(changes.flatMap((change) => (change.table === "couriers" ? [change.doc.load] : []))).toEqual([
+      6, 1,
+    ]);
   });
 
   test("a scheduled job carries the sentence the app gave it, or the name of its function", async () => {
@@ -175,11 +206,18 @@ describe("catching up", () => {
     await t.mutation(api.shop.rename, { courier: a.courier, name: "Anna" });
     await t.mutation(api.shop.setLoad, { courier: b.courier, load: 9 });
     await hire("Cem");
-    expect(await zone(world)).toMatchObject([{ name: "Ana", load: 5 }, { name: "Ben", load: 5 }]);
+    expect(await zone(world)).toMatchObject([
+      { name: "Ana", load: 5 },
+      { name: "Ben", load: 5 },
+    ]);
 
     const clash = { key: `couriers/${b.courier}/load`, base: 1, reality: 9, world: 5 };
     expect(await refresh(world)).toMatchObject({ clashes: [clash] });
-    const caughtUp = [{ name: "Cem", load: 1 }, { name: "Anna", load: 5 }, { name: "Ben", load: 5 }];
+    const caughtUp = [
+      { name: "Cem", load: 1 },
+      { name: "Anna", load: 5 },
+      { name: "Ben", load: 5 },
+    ];
     expect(await zone(world)).toMatchObject(caughtUp);
 
     // Asking twice does not settle it. Only a merge that says so does.
@@ -213,14 +251,24 @@ describe("catching up", () => {
     await t.mutation(api.worlds.setClock, { id: parent, to: clock + 5 * MINUTE });
     const soup = await place("Soup", parent);
     await refresh(child);
-    expect(await t.mutation(api.worlds.advance, { id: child, to: clock + 10 * MINUTE })).toEqual({ ran: 1, done: true });
+    expect(await t.mutation(api.worlds.advance, { id: child, to: clock + 10 * MINUTE })).toEqual({
+      ran: 1,
+      done: true,
+    });
 
     await t.mutation(api.shop.cancel, { order: soup, customer: "Mia", world: parent });
     await place("Rice", parent);
     await refresh(child);
-    expect(await t.mutation(api.worlds.advance, { id: child, to: clock + 16 * MINUTE })).toEqual({ ran: 1, done: true });
+    expect(await t.mutation(api.worlds.advance, { id: child, to: clock + 16 * MINUTE })).toEqual({
+      ran: 1,
+      done: true,
+    });
     const orders = await t.query(api.shop.orders, { world: child } as {});
-    expect(orders.map(({ dish, status }) => [dish, status])).toEqual([["Tea", "out"], ["Soup", "cancelled"], ["Rice", "out"]]);
+    expect(orders.map(({ dish, status }) => [dish, status])).toEqual([
+      ["Tea", "out"],
+      ["Soup", "cancelled"],
+      ["Rice", "out"],
+    ]);
   });
 });
 
@@ -267,10 +315,15 @@ describe("the outside world", () => {
     expect(await outbox()).toHaveLength(1);
   });
 
-  test.each(["file", "search", "system table", "other component"] as const)("a world refuses: %s", async (what) => {
-    const world = await open();
-    await expect(t.mutation(api.lab.refused, { what, world })).rejects.toMatchObject({ data: { code: "NOT_IN_A_WORLD" } });
-  });
+  test.each(["file", "search", "system table", "other component"] as const)(
+    "a world refuses: %s",
+    async (what) => {
+      const world = await open();
+      await expect(t.mutation(api.lab.refused, { what, world })).rejects.toMatchObject({
+        data: { code: "NOT_IN_A_WORLD" },
+      });
+    },
+  );
 });
 
 describe("files", () => {
@@ -290,10 +343,16 @@ describe("time", () => {
     const world = await open("dream", { kind: "dream", clock: 0 });
     await t.mutation(api.shop.place, { dish: "Tea", world });
 
-    expect(await t.mutation(api.worlds.advance, { id: world, to: 15 * MINUTE })).toEqual({ ran: 1, done: true });
+    expect(await t.mutation(api.worlds.advance, { id: world, to: 15 * MINUTE })).toEqual({
+      ran: 1,
+      done: true,
+    });
     expect(await dish(world)).toMatchObject({ status: "out", placedAt: 0 });
     // The second job was made by the first one, at minute 10. If it were made at minute 15 it would not be due yet.
-    expect(await t.mutation(api.worlds.advance, { id: world, to: 20 * MINUTE })).toEqual({ ran: 1, done: true });
+    expect(await t.mutation(api.worlds.advance, { id: world, to: 20 * MINUTE })).toEqual({
+      ran: 1,
+      done: true,
+    });
     expect(await dish(world)).toMatchObject({ status: "done" });
     expect(await t.query(api.worlds.get, { id: world })).toMatchObject({ clock: 20 * MINUTE });
 
@@ -305,7 +364,10 @@ describe("time", () => {
     const decision = await open("decision", { clock: 0 });
     await t.mutation(api.shop.place, { dish: "Tea", world: decision });
     const dream = await open("dream", { kind: "dream", from: decision });
-    expect(await t.mutation(api.worlds.advance, { id: dream, to: 30 * MINUTE })).toEqual({ ran: 2, done: true });
+    expect(await t.mutation(api.worlds.advance, { id: dream, to: 30 * MINUTE })).toEqual({
+      ran: 2,
+      done: true,
+    });
     expect(await dish(dream)).toMatchObject({ status: "done" });
     expect(await dish(decision)).toMatchObject({ status: "cooking" });
     expect((await t.query(api.worlds.review, { world: decision })).counts.held).toBe(1);
@@ -315,7 +377,10 @@ describe("time", () => {
     const { order } = await hire("Ana");
     const world = await open("plan", { clock: 0 });
     await t.mutation(api.shop.remind, { order, customer: "Mia", at: MINUTE, world });
-    expect(await t.mutation(api.worlds.advance, { id: world, to: 2 * MINUTE })).toEqual({ ran: 0, done: true });
+    expect(await t.mutation(api.worlds.advance, { id: world, to: 2 * MINUTE })).toEqual({
+      ran: 0,
+      done: true,
+    });
     await t.settle();
     expect(await outbox()).toEqual([]);
     expect(await merge(world)).toMatchObject({ ok: true, sent: 1 });
@@ -336,7 +401,9 @@ describe("time", () => {
     await t.mutation(api.shop.place, { dish: "Tea", world });
     await merge(world);
     await t.mutation(api.shop.cancel, { order: (await dish())!._id, customer: "Mia" });
-    expect((await jobs()).filter(({ name }) => name.includes("moveOn")).map(({ state }) => state.kind)).not.toContain("pending");
+    expect(
+      (await jobs()).filter(({ name }) => name.includes("moveOn")).map(({ state }) => state.kind),
+    ).not.toContain("pending");
   });
 
   test("cancelling a real job in a world cancels it only at the merge", async () => {
@@ -358,7 +425,11 @@ describe("forgotten worlds", () => {
   };
 
   test("a world is discarded by itself: after a day, or its own ttl, or never", async () => {
-    const [usual, short, kept] = [await open(), await open("short", { ttl: HOUR }), await open("kept", { ttl: Infinity })];
+    const [usual, short, kept] = [
+      await open(),
+      await open("short", { ttl: HOUR }),
+      await open("kept", { ttl: Infinity }),
+    ];
     const states = async () => [await state(usual), await state(short), await state(kept)];
     await later(2);
     expect(await states()).toEqual(["open", "discarded", "open"]);
@@ -381,7 +452,11 @@ describe("forgotten worlds", () => {
   test("the list is newest first, closed worlds and all", async () => {
     const [first, second, third] = [await open("first"), await open("second"), await open("third")];
     await t.mutation(api.worlds.discard, { id: second });
-    expect((await t.query(api.worlds.list, { parent: null })).map(({ id }) => id)).toEqual([third, second, first]);
+    expect((await t.query(api.worlds.list, { parent: null })).map(({ id }) => id)).toEqual([
+      third,
+      second,
+      first,
+    ]);
   });
 });
 
@@ -391,7 +466,8 @@ describe("history by place", () => {
     return (await t.mutation(api.lab.write, { writes: Array(many).fill(insert) })).map((row) => row!._id);
   };
   type Ids = Awaited<ReturnType<typeof add>>;
-  const move = (ids: Ids, a: number) => t.mutation(api.lab.write, { writes: ids.map((id) => ({ op: "patch" as const, id, a })) });
+  const move = (ids: Ids, a: number) =>
+    t.mutation(api.lab.write, { writes: ids.map((id) => ({ op: "patch" as const, id, a })) });
   const look = (a: number[], ids: Ids, world?: string) => t.query(api.lab.look, { a, ids, world });
 
   test("a row that moved on twice is still where a world left it, by index and by id", async () => {
@@ -401,8 +477,13 @@ describe("history by place", () => {
     const second = await open("second");
     await move(ids, 3);
 
-    for (const [world, at] of [[first, 1], [second, 2], [undefined, 3]] as const) {
-      for (const a of [1, 2, 3]) expect(await look([a], ids, world)).toEqual({ count: [a === at ? 1 : 0], a: [at] });
+    for (const [world, at] of [
+      [first, 1],
+      [second, 2],
+      [undefined, 3],
+    ] as const) {
+      for (const a of [1, 2, 3])
+        expect(await look([a], ids, world)).toEqual({ count: [a === at ? 1 : 0], a: [at] });
     }
   });
 
@@ -418,10 +499,15 @@ describe("history by place", () => {
   test("a world that opened before the app had an index can still be read by it", async () => {
     const ids = await add(1);
     const { items } = schema.tables;
-    const before = createElsewhere(components.elsewhere, defineSchema({ items: defineTable(items.validator) }));
+    const before = createElsewhere(
+      components.elsewhere,
+      defineSchema({ items: defineTable(items.validator) }),
+    );
     const move = before.mutation({ args: {}, handler: (ctx) => ctx.db.patch("items", ids[0]!, { a: 2 }) });
     const world = await t.mutation((ctx) => before.worlds.open(ctx, { name: "early" }));
-    await t.mutation((ctx) => (move as unknown as { _handler: (ctx: object, args: object) => Promise<void> })._handler(ctx, {}));
+    await t.mutation((ctx) =>
+      (move as unknown as { _handler: (ctx: object, args: object) => Promise<void> })._handler(ctx, {}),
+    );
 
     expect(await look([1, 2], ids, world)).toEqual({ count: [1, 0], a: [1] });
     expect(await look([1, 2], ids)).toEqual({ count: [0, 1], a: [2] });
@@ -449,17 +535,25 @@ describe("staying small and safe", () => {
     const { courier } = await hire("Ana");
     const world = await open();
     for (const where of [world, undefined]) {
-      expect(await t.mutation(api.lab.together, { courier, world: where })).toMatchObject([{ load: 8, name: "Both" }]);
+      expect(await t.mutation(api.lab.together, { courier, world: where })).toMatchObject([
+        { load: 8, name: "Both" },
+      ]);
     }
   });
 
   test("a made up cursor cannot lead out of the range the app chose", async () => {
-    await t.mutation(api.lab.write, { writes: [1, 2, 3].map((a) => ({ op: "insert" as const, item: { a, b: "x", deep: { c: a } } })) });
+    await t.mutation(api.lab.write, {
+      writes: [1, 2, 3].map((a) => ({ op: "insert" as const, item: { a, b: "x", deep: { c: a } } })),
+    });
     const world = await open();
     const read = (a: number, cursor: string | null) =>
       t.query(api.lab.read, {
-        index: "by_a_b", bounds: [{ op: "eq", field: "a", value: a }], order: "asc", below: null,
-        get: { page: 1, cursor, endCursor: null }, world,
+        index: "by_a_b",
+        bounds: [{ op: "eq", field: "a", value: a }],
+        order: "asc",
+        below: null,
+        get: { page: 1, cursor, endCursor: null },
+        world,
       });
     const theirs = (await read(2, null)).continueCursor;
     await expect(read(1, theirs)).rejects.toThrow("InvalidCursor");

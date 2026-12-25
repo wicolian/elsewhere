@@ -20,17 +20,32 @@ const HOUR = 3_600_000;
 const VISIT_MS = HOUR / 4;
 
 export const EMPTY: Day = {
-  minute: 0, travel: 20, wrong: null, things: [], blocks: [],
+  minute: 0,
+  travel: 20,
+  wrong: null,
+  things: [],
+  blocks: [],
   people: [{ key: "you", name: "You", role: "you", side: "home", ink: 0 }],
 };
 
 export function checkMidnight(midnight: number, now: number) {
-  if (!(midnight >= now - 36 * HOUR && midnight <= now + 8 * 24 * HOUR)) refuse("A day can be today or in the week ahead.");
+  if (!(midnight >= now - 36 * HOUR && midnight <= now + 8 * 24 * HOUR))
+    refuse("A day can be today or in the week ahead.");
 }
 
 /** A new row, and everything in it. */
-export async function begin(ctx: MutationCtx, row: Pick<Doc<"days">, "visitor" | "account" | "sample" | "midnight">, full: Day): Promise<Doc<"days">> {
-  const id = await ctx.db.insert("days", { ...row, share: null, travel: EMPTY.travel, wrong: null, shocks: [] });
+export async function begin(
+  ctx: MutationCtx,
+  row: Pick<Doc<"days">, "visitor" | "account" | "sample" | "midnight">,
+  full: Day,
+): Promise<Doc<"days">> {
+  const id = await ctx.db.insert("days", {
+    ...row,
+    share: null,
+    travel: EMPTY.travel,
+    wrong: null,
+    shocks: [],
+  });
   const day = (await ctx.db.get("days", id))!;
   await save(ctx, day, { ...EMPTY, people: [] }, full);
   return day;
@@ -42,16 +57,25 @@ export const start = mutation({
   returns: v.id("days"),
   handler: async (ctx, args) => {
     checkVisitor(args.visitor);
-    const sample = args.sample === undefined ? null : (SAMPLES.find((one) => one.key === args.sample) ?? refuse("There is no such sample day."));
+    const sample =
+      args.sample === undefined
+        ? null
+        : (SAMPLES.find((one) => one.key === args.sample) ?? refuse("There is no such sample day."));
     await atMost(ctx, "dayPerVisitor", args.visitor, "That is a lot of new days.");
     await atMost(ctx, "dayPerDay", undefined, "That is all the new days we can start today.");
     const now = Date.now();
     // A sample is always at the same minute of the morning when you arrive.
-    const midnight = sample ? now - sample.day.minute * 60_000 : (args.midnight ?? refuse("Say when your day began."));
+    const midnight = sample
+      ? now - sample.day.minute * 60_000
+      : (args.midnight ?? refuse("Say when your day began."));
     checkMidnight(midnight, now);
     // A sample belongs to the browser that opened it, also when somebody is signed in. It is not one of your days.
     const account = sample ? null : await accountOf(ctx);
-    const { _id: day } = await begin(ctx, { visitor: account ? null : args.visitor, account, sample: sample?.key ?? null, midnight }, sample?.day ?? EMPTY);
+    const { _id: day } = await begin(
+      ctx,
+      { visitor: account ? null : args.visitor, account, sample: sample?.key ?? null, midnight },
+      sample?.day ?? EMPTY,
+    );
     if (!account) await ctx.db.insert("visits", { day, at: now });
     return day;
   },
@@ -64,9 +88,19 @@ export const view = query({
     const { day: row, owner } = await enter(ctx, id, who, "see");
     const letters = (await rowsOf(ctx, "letters", row._id)).filter(({ state }) => state !== "unneeded");
     const sample = SAMPLES.find((one) => one.key === row.sample);
-    const words = owner && !ctx.world ? await ctx.db.query("readings").withIndex("by_day", (q) => q.eq("day", row._id)).first() : null;
+    const words =
+      owner && !ctx.world
+        ? await ctx.db
+            .query("readings")
+            .withIndex("by_day", (q) => q.eq("day", row._id))
+            .first()
+        : null;
     const kept = owner && !ctx.world ? await contactsIn(ctx, row) : [];
-    const reach = new Map(kept.flatMap(({ key, contact: { phone, email } }) => (phone || email ? [[key, { phone, email }] as const] : [])));
+    const reach = new Map(
+      kept.flatMap(({ key, contact: { phone, email } }) =>
+        phone || email ? [[key, { phone, email }] as const] : [],
+      ),
+    );
     return {
       day: await load(ctx, row),
       midnight: row.midnight,
@@ -74,7 +108,9 @@ export const view = query({
       owner,
       sample: sample ? { key: sample.key, name: sample.name, says: sample.says } : null,
       /** What can go wrong with this sample, and has not yet. */
-      troubles: (sample?.shocks ?? []).filter((shock) => !row.shocks.includes(shock.key)).map((shock) => ({ key: shock.key, says: shock.says })),
+      troubles: (sample?.shocks ?? [])
+        .filter((shock) => !row.shocks.includes(shock.key))
+        .map((shock) => ({ key: shock.key, says: shock.says })),
       shared: owner && row.share !== null,
       /** Words of yours are being read right now, and what could not be made out of the last ones. */
       reading: words?.text != null,
@@ -83,21 +119,38 @@ export const view = query({
       byMail: owner && row.byMail === true,
       from: owner ? (row.from ?? null) : null,
       yours: owner ? (row.yours ?? []) : [],
-      letters: await Promise.all(letters.map(async ({ _id, to, asks, about, text, state, note, at, mail, cant, passed = false }) => ({
-        id: _id, to, asks, about, text, state, note, at, passed,
-        /** They said no to a part of it, so the rest is a yes. */
-        partly: state === "no" && cant !== undefined,
-        /** How far your own mail has got with it. Null: it did not go by mail. Whether anybody has read it, nobody knows. */
-        mail: owner && !ctx.world && mail ? (mail === "queued" ? "sending" as const : mail) : null,
-        /** The link this person answers with. Only the owner may pass it on. */
-        token: owner && !ctx.world ? await tokenOf(_id) : null,
-        /** How to get it to them, when this is somebody the account keeps. */
-        reach: reach.get(to) ?? null,
-      }))),
+      letters: await Promise.all(
+        letters.map(async ({ _id, to, asks, about, text, state, note, at, mail, cant, passed = false }) => ({
+          id: _id,
+          to,
+          asks,
+          about,
+          text,
+          state,
+          note,
+          at,
+          passed,
+          /** They said no to a part of it, so the rest is a yes. */
+          partly: state === "no" && cant !== undefined,
+          /** How far your own mail has got with it. Null: it did not go by mail. Whether anybody has read it, nobody knows. */
+          mail: owner && !ctx.world && mail ? (mail === "queued" ? ("sending" as const) : mail) : null,
+          /** The link this person answers with. Only the owner may pass it on. */
+          token: owner && !ctx.world ? await tokenOf(_id) : null,
+          /** How to get it to them, when this is somebody the account keeps. */
+          reach: reach.get(to) ?? null,
+        })),
+      ),
     };
 
     async function tokenOf(letter: (typeof letters)[number]["_id"]) {
-      return (await ctx.db.query("replies").withIndex("by_letter", (q) => q.eq("letter", letter)).unique())?.token ?? null;
+      return (
+        (
+          await ctx.db
+            .query("replies")
+            .withIndex("by_letter", (q) => q.eq("letter", letter))
+            .unique()
+        )?.token ?? null
+      );
     }
   },
 });
@@ -116,7 +169,10 @@ export const here = mutation({
 
 /** The owner is about, on the screen or in a text. That is what keeps a day without an account. */
 export async function visited(ctx: Pick<MutationCtx, "db">, day: Id<"days">) {
-  const visit = await ctx.db.query("visits").withIndex("by_day", (q) => q.eq("day", day)).unique();
+  const visit = await ctx.db
+    .query("visits")
+    .withIndex("by_day", (q) => q.eq("day", day))
+    .unique();
   if (visit && visit.at < Date.now() - VISIT_MS) await ctx.db.patch("visits", visit._id, { at: Date.now() });
 }
 
@@ -153,7 +209,11 @@ export const told = mutation({
   returns: v.null(),
   handler: async (ctx, { day: id, who, thing, done, ...given }) => {
     const { day } = await enter(ctx, id, given, "change");
-    await ctx.db.patch("days", day._id, { yours: (day.yours ?? []).map((one) => (one.who === who && one.thing === thing ? { ...one, done } : one)) });
+    await ctx.db.patch("days", day._id, {
+      yours: (day.yours ?? []).map((one) =>
+        one.who === who && one.thing === thing ? { ...one, done } : one,
+      ),
+    });
     return null;
   },
 });

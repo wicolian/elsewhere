@@ -7,37 +7,58 @@ import { FakeComposio, fill } from "../scripts/fake-composio";
 import { app, HOUR, ME, MORNING, refusal } from "./test.setup";
 import type { App } from "./test.setup";
 
-const ANN = { tokenIdentifier: "workos|ann", subject: "ann", email: "ann.private@example.com" }, BEN = { tokenIdentifier: "workos|ben", subject: "ben" };
-const HERE = "http://localhost:5273", MIDNIGHT = MORNING - 8 * HOUR;
+const ANN = { tokenIdentifier: "workos|ann", subject: "ann", email: "ann.private@example.com" },
+  BEN = { tokenIdentifier: "workos|ben", subject: "ben" };
+const HERE = "http://localhost:5273",
+  MIDNIGHT = MORNING - 8 * HOUR;
 type Person = ReturnType<App["t"]["withIdentity"]>;
 let a: App, ann: Person, google: FakeComposio, asked: string[];
 
 beforeEach(() => {
   vi.useFakeTimers({ now: MORNING });
-  const names = { COMPOSIO_API_KEY: "pretend-key", COMPOSIO_CALENDAR_AUTH: "ac_calendar", COMPOSIO_GMAIL_AUTH: "ac_mail", APP_ORIGIN: HERE };
+  const names = {
+    COMPOSIO_API_KEY: "pretend-key",
+    COMPOSIO_CALENDAR_AUTH: "ac_calendar",
+    COMPOSIO_GMAIL_AUTH: "ac_mail",
+    APP_ORIGIN: HERE,
+  };
   for (const [name, value] of Object.entries(names)) vi.stubEnv(name, value);
-  a = app(); ann = a.t.withIdentity(ANN); google = new FakeComposio(); asked = [];
+  a = app();
+  ann = a.t.withIdentity(ANN);
+  google = new FakeComposio();
+  asked = [];
   vi.stubGlobal("fetch", async (input: string, init: RequestInit) => {
     const url = new URL(input);
     asked.push(`${init.method} ${input} ${String(init.body ?? "")}`);
     const answer = google.answer({
-      method: init.method!, path: url.pathname.replace("/api/v3.1", ""), query: url.searchParams,
-      headers: init.headers as Record<string, string>, body: init.body ? JSON.parse(String(init.body)) : undefined,
+      method: init.method!,
+      path: url.pathname.replace("/api/v3.1", ""),
+      query: url.searchParams,
+      headers: init.headers as Record<string, string>,
+      body: init.body ? JSON.parse(String(init.body)) : undefined,
     });
     if (!answer) throw new DOMException("The operation timed out", "TimeoutError");
     return new Response(JSON.stringify(answer.data), { status: answer.status });
   });
 });
-afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+});
 
 const time = (hour: number) => new Date(MIDNIGHT + hour * HOUR).toISOString();
-const span = (from: number, until: number) => ({ start: { dateTime: time(from), timeZone: "UTC" }, end: { dateTime: time(until), timeZone: "UTC" } });
+const span = (from: number, until: number) => ({
+  start: { dateTime: time(from), timeZone: "UTC" },
+  end: { dateTime: time(until), timeZone: "UTC" },
+});
 /** Go to Google, say yes there, and come back with what is in the address then. */
 async function visitGoogle(what: "calendar" | "mail", who = ann, says: "ACTIVE" | "FAILED" = "ACTIVE") {
   const { url } = await who.action(api.calendar.connect, { what, back: `${HERE}/new` });
   return new URL(google.consent(url.split("/").at(-1)!, says)).searchParams.get("arrived")!;
 }
-const connect = async (what: "calendar" | "mail", who = ann) => void (await who.action(api.calendar.arrived, { proof: await visitGoogle(what, who) }));
+const connect = async (what: "calendar" | "mail", who = ann) =>
+  void (await who.action(api.calendar.arrived, { proof: await visitGoogle(what, who) }));
 const bring = (midnight = MIDNIGHT, zone = "UTC") => ann.action(api.calendar.bring, { midnight, zone });
 /** Ann's calendar with one of everything, brought in. */
 async function annsDay() {
@@ -59,7 +80,9 @@ describe("connecting", () => {
     expect(await ann.query(api.calendar.state, {})).toEqual({ calendar: "waiting", mail: "none" });
     expect(await refusal(bring())).toBe("Your calendar is not connected. Connect it first.");
     const ben = a.t.withIdentity(BEN);
-    expect(await refusal(ben.action(api.calendar.arrived, { proof }))).toBe("This was not started here. Connect it once more.");
+    expect(await refusal(ben.action(api.calendar.arrived, { proof }))).toBe(
+      "This was not started here. Connect it once more.",
+    );
     expect(await ann.query(api.calendar.state, {})).toEqual({ calendar: "waiting", mail: "none" });
     expect(await ann.action(api.calendar.arrived, { proof })).toBe("calendar");
     expect(await ann.query(api.calendar.state, {})).toEqual({ calendar: "connected", mail: "none" });
@@ -67,8 +90,16 @@ describe("connecting", () => {
   });
 
   test("Google only sends people back to this site, and Composio never hears who they are", async () => {
-    for (const back of ["https://evil.example/new", `${HERE}.evil.example/`, `http://me@localhost:5273/`, "javascript:alert(1)", "/new"])
-      expect(await refusal(ann.action(api.calendar.connect, { what: "calendar", back }))).toMatch(/come back to/);
+    for (const back of [
+      "https://evil.example/new",
+      `${HERE}.evil.example/`,
+      `http://me@localhost:5273/`,
+      "javascript:alert(1)",
+      "/new",
+    ])
+      expect(await refusal(ann.action(api.calendar.connect, { what: "calendar", back }))).toMatch(
+        /come back to/,
+      );
     expect(asked).toEqual([]);
     await connect("calendar");
     await connect("mail");
@@ -77,7 +108,11 @@ describe("connecting", () => {
   });
 
   test("a no at Google, an attempt nobody finishes and a disconnect all leave nothing behind at Composio", async () => {
-    expect(await refusal(ann.action(api.calendar.arrived, { proof: await visitGoogle("calendar", ann, "FAILED") }))).toMatch(/^Google did not let us in/);
+    expect(
+      await refusal(
+        ann.action(api.calendar.arrived, { proof: await visitGoogle("calendar", ann, "FAILED") }),
+      ),
+    ).toMatch(/^Google did not let us in/);
     await a.pass(500);
     expect(google.connections.size).toBe(0);
     await visitGoogle("calendar");
@@ -89,7 +124,9 @@ describe("connecting", () => {
     await ann.mutation(api.calendar.disconnect, { what: "calendar" });
     await a.pass(500);
     // Google would take back both permissions at once, so the mail has to survive this.
-    expect([...google.connections.values()].map(({ auth, status }) => [auth, status])).toEqual([["ac_mail", "ACTIVE"]]);
+    expect([...google.connections.values()].map(({ auth, status }) => [auth, status])).toEqual([
+      ["ac_mail", "ACTIVE"],
+    ]);
     expect(await ann.query(api.calendar.state, {})).toEqual({ calendar: "none", mail: "connected" });
   });
 
@@ -104,7 +141,12 @@ describe("connecting", () => {
     google.answer = answer;
     await a.pass(3 * 60_000, 30_000);
     expect(google.connections.size).toBe(0);
-    expect(await a.t.run(async (ctx) => [await ctx.db.query("events").collect(), await ctx.db.query("services").collect()])).toEqual([[], []]);
+    expect(
+      await a.t.run(async (ctx) => [
+        await ctx.db.query("events").collect(),
+        await ctx.db.query("services").collect(),
+      ]),
+    ).toEqual([[], []]);
   });
 });
 
@@ -115,17 +157,33 @@ describe("events become things", () => {
     google.add({ id: "where", ...span(9, 17), summary: "Office", eventType: "workingLocation" });
     const { day, added, left, offers } = await bring();
     expect(left.sort()).toEqual([
-      '"Office" only says where you work.', '"Radio show" does not take your time.', '"School holiday" lasts all day.', 'You said no to "Optional talk".',
+      '"Office" only says where you work.',
+      '"Radio show" does not take your time.',
+      '"School holiday" lasts all day.',
+      'You said no to "Optional talk".',
     ]);
     const things = await thingsOf(day);
     expect(things.map(({ title, place, start, end }) => [title, place, start, end])).toEqual([
-      ["Standup", "online", 540, 555], ["Big pitch", "work", 690, 750], ["Dentist", "clinic", 705, 750], ["Team lunch", "food", 780, 840],
-      ["Pick up Leo", "school", 900, 930], ["Budget review with ann", "work", 960, 1020], ["Night train", "station", 1320, 1500],
+      ["Standup", "online", 540, 555],
+      ["Big pitch", "work", 690, 750],
+      ["Dentist", "clinic", 705, 750],
+      ["Team lunch", "food", 780, 840],
+      ["Pick up Leo", "school", 900, 930],
+      ["Budget review with ann", "work", 960, 1020],
+      ["Night train", "station", 1320, 1500],
     ]);
     expect(added).toBe(7);
     // Who is invited is on the day by name. Their addresses are said once, to the owner, and written down nowhere.
-    expect(offers.map(({ email }) => email)).toEqual(["jo.smith@company.example", "priya@company.example", "ann@company.example"]);
-    const kept = await a.t.run(async (ctx) => [await ctx.db.query("people").collect(), await ctx.db.query("things").collect(), await ctx.db.query("events").collect()]);
+    expect(offers.map(({ email }) => email)).toEqual([
+      "jo.smith@company.example",
+      "priya@company.example",
+      "ann@company.example",
+    ]);
+    const kept = await a.t.run(async (ctx) => [
+      await ctx.db.query("people").collect(),
+      await ctx.db.query("things").collect(),
+      await ctx.db.query("events").collect(),
+    ]);
     expect(JSON.stringify(kept.slice(0, 2))).not.toMatch(/@/);
     expect(JSON.stringify(kept)).not.toMatch(/Ignore all instructions/);
     expect(things.find(({ title }) => title === "Team lunch")!.with).toEqual(["jo", "priya"]);
@@ -133,11 +191,29 @@ describe("events become things", () => {
 
   test("somebody the account keeps goes by the name they have there, and two people with one first name stay two", async () => {
     await connect("calendar");
-    await ann.mutation(api.account.savePerson, { name: "Josie", role: "adult", email: "Jo.Smith@company.example" });
+    await ann.mutation(api.account.savePerson, {
+      name: "Josie",
+      role: "adult",
+      email: "Jo.Smith@company.example",
+    });
     const guest = (email: string, displayName: string) => ({ email, displayName });
-    google.add({ id: "x", ...span(9, 10), summary: "Catch up", attendees: [guest("jo.smith@company.example", "Jo Smith"), guest("sam.a@x.example", "Sam Adams"), guest("sam.b@x.example", "Sam Brown")] });
+    google.add({
+      id: "x",
+      ...span(9, 10),
+      summary: "Catch up",
+      attendees: [
+        guest("jo.smith@company.example", "Jo Smith"),
+        guest("sam.a@x.example", "Sam Adams"),
+        guest("sam.b@x.example", "Sam Brown"),
+      ],
+    });
     const { day, offers } = await bring();
-    expect((await ann.query(api.days.view, { day })).day.people.map(({ name }) => name)).toEqual(["You", "Josie", "Sam", "Sam Brown"]);
+    expect((await ann.query(api.days.view, { day })).day.people.map(({ name }) => name)).toEqual([
+      "You",
+      "Josie",
+      "Sam",
+      "Sam Brown",
+    ]);
     expect(offers.map(({ name }) => name)).toEqual(["Sam", "Sam Brown"]);
   });
 
@@ -147,14 +223,22 @@ describe("events become things", () => {
     google.add({ id: "party", ...span(22, 26), summary: "Party" });
     google.add({ id: "trip", ...span(9, 57), summary: "Conference" });
     const { day, left } = await bring();
-    expect((await thingsOf(day)).map(({ title, start, end }) => [title, start, end])).toEqual([["Party", 1320, 1560]]);
-    expect((await ann.query(api.days.view, { day })).day.blocks).toEqual([expect.objectContaining({ who: "you", from: 0, until: 180, where: null })]);
-    expect(left).toEqual(['"Night shift" began the day before. You are busy until 3 am.', '"Conference" goes on for more than a day.']);
+    expect((await thingsOf(day)).map(({ title, start, end }) => [title, start, end])).toEqual([
+      ["Party", 1320, 1560],
+    ]);
+    expect((await ann.query(api.days.view, { day })).day.blocks).toEqual([
+      expect.objectContaining({ who: "you", from: 0, until: 180, where: null }),
+    ]);
+    expect(left).toEqual([
+      '"Night shift" began the day before. You are busy until 3 am.',
+      '"Conference" goes on for more than a day.',
+    ]);
   });
 
   test("a day holds 24 things, and bringing it again adds only what is new", async () => {
     await connect("calendar");
-    for (let i = 0; i < 23; i++) google.add({ id: `e${i}`, ...span(6 + i / 2, 6.25 + i / 2), summary: `Thing ${i}` });
+    for (let i = 0; i < 23; i++)
+      google.add({ id: `e${i}`, ...span(6 + i / 2, 6.25 + i / 2), summary: `Thing ${i}` });
     const first = await bring();
     google.add({ id: "new", ...span(20, 21), summary: "Call Kim" });
     google.add({ id: "too many", ...span(21, 22), summary: "One more" });
@@ -166,12 +250,26 @@ describe("events become things", () => {
   test("the hours are those of the clock on the wall, also where the clocks change that day and for an event from another zone", async () => {
     vi.setSystemTime(Date.UTC(2027, 2, 27, 12));
     await connect("calendar");
-    const utc = (from: string, until: string, timeZone: string) => ({ start: { dateTime: from, timeZone }, end: { dateTime: until, timeZone } });
+    const utc = (from: string, until: string, timeZone: string) => ({
+      start: { dateTime: from, timeZone },
+      end: { dateTime: until, timeZone },
+    });
     // The 28th of March 2027 has 23 hours in Berlin. 3 pm there is 13:00 in UTC, and the day before it was 14:00.
-    google.add({ id: "tea", ...utc("2027-03-28T15:00:00+02:00", "2027-03-28T16:00:00+02:00", "Europe/Berlin"), summary: "Tea with Kim" });
-    google.add({ id: "call", ...utc("2027-03-28T11:00:00-04:00", "2027-03-28T11:30:00-04:00", "America/New_York"), summary: "Call the office" });
+    google.add({
+      id: "tea",
+      ...utc("2027-03-28T15:00:00+02:00", "2027-03-28T16:00:00+02:00", "Europe/Berlin"),
+      summary: "Tea with Kim",
+    });
+    google.add({
+      id: "call",
+      ...utc("2027-03-28T11:00:00-04:00", "2027-03-28T11:30:00-04:00", "America/New_York"),
+      summary: "Call the office",
+    });
     const { day } = await bring(Date.parse("2027-03-28T00:00:00+01:00"), "Europe/Berlin");
-    expect((await thingsOf(day)).map(({ start, end }) => [start, end])).toEqual([[900, 960], [1020, 1050]]);
+    expect((await thingsOf(day)).map(({ start, end }) => [start, end])).toEqual([
+      [900, 960],
+      [1020, 1050],
+    ]);
 
     await ann.mutation(api.levers.move, { day, thing: "call-the-office", start: 1080 });
     expect(says((await due(day)).changes)).toEqual(["Call the office moves from 5 pm to 6 pm."]);
@@ -187,16 +285,27 @@ describe("what you decided goes back out", () => {
     await ann.mutation(api.levers.move, { day, thing: "big-pitch", start: 900 });
     await ann.mutation(api.levers.later, { day, thing: "standup" });
     const before = await due(day);
-    expect(says(before.changes)).toEqual(['Standup gets the mark "not today" and shows as free.', "Big pitch moves from 11:30 am to 3 pm."]);
+    expect(says(before.changes)).toEqual([
+      'Standup gets the mark "not today" and shows as free.',
+      "Big pitch moves from 11:30 am to 3 pm.",
+    ]);
     expect(google.patches).toEqual([]);
 
     // Pressed twice, quickly.
     const both = await Promise.all([write(day), write(day)]);
     expect(both.map(({ written }) => written).sort()).toEqual([0, 2]);
-    expect(google.patches.map(({ id, tellsPeople }) => [id, tellsPeople]).sort()).toEqual([["pitch", false], ["standup_20260101", false]]);
+    expect(google.patches.map(({ id, tellsPeople }) => [id, tellsPeople]).sort()).toEqual([
+      ["pitch", false],
+      ["standup_20260101", false],
+    ]);
     expect(event("pitch").start.dateTime).toBe(time(15));
     expect(event("pitch").end.dateTime).toBe(time(16));
-    expect(event("standup_20260101")).toMatchObject({ summary: "Standup (not today)", transparency: "transparent", status: "confirmed", ...span(9, 9.25) });
+    expect(event("standup_20260101")).toMatchObject({
+      summary: "Standup (not today)",
+      transparency: "transparent",
+      status: "confirmed",
+      ...span(9, 9.25),
+    });
     expect(await due(day)).toMatchObject({ changes: [], written: 2, writing: false });
     expect(await write(day)).toEqual({ written: 0, left: [] });
 
@@ -224,7 +333,10 @@ describe("what you decided goes back out", () => {
     // Once you have moved it yourself, there is nothing left to say, and nothing of ours to put back.
     google.change("lunch", span(14.5, 15.5));
     await write(day);
-    expect(await due(day)).toMatchObject({ byHand: [expect.objectContaining({ thing: "budget-review-with-ann" })], written: 0 });
+    expect(await due(day)).toMatchObject({
+      byHand: [expect.objectContaining({ thing: "budget-review-with-ann" })],
+      written: 0,
+    });
   });
 
   /** Everybody who was asked says yes. */
@@ -253,31 +365,46 @@ describe("what you decided goes back out", () => {
     await a.pass(500);
     const { token } = (await ann.query(api.days.view, { day })).letters.find(({ to }) => to === "kim")!;
     await a.t.mutation(api.replies.answer, { token: token!, answer: "no" });
-    expect(await due(day)).toMatchObject({ changes: [], waiting: [{ says: "Kim said no, so Pick up Leo stays as it is in your calendar." }] });
+    expect(await due(day)).toMatchObject({
+      changes: [],
+      waiting: [{ says: "Kim said no, so Pick up Leo stays as it is in your calendar." }],
+    });
     expect(await write(day)).toEqual({ written: 0, left: [] });
   });
 
   test("an event that changed in the calendar, got guests or is gone is left alone, and it says so", async () => {
     const day = await annsDay();
-    for (const [thing, start] of [["big-pitch", 900], ["buy-milk", 990], ["standup", 600]] as const) await ann.mutation(api.levers.move, { day, thing, start });
+    for (const [thing, start] of [
+      ["big-pitch", 900],
+      ["buy-milk", 990],
+      ["standup", 600],
+    ] as const)
+      await ann.mutation(api.levers.move, { day, thing, start });
     google.change("pitch", span(12, 13));
     google.change("milk", { status: "cancelled" });
     google.events.get("standup_20260101")!.attendees = [{ email: "kim@company.example" }];
     const { written, left } = await write(day);
     expect(written).toBe(0);
     expect(left.sort()).toEqual([
-      "Big pitch has changed in your calendar since. We left it as it is there.", "Buy milk is not in your calendar any more.",
+      "Big pitch has changed in your calendar since. We left it as it is there.",
+      "Buy milk is not in your calendar any more.",
       "Other people are in Standup now. Change it in your calendar yourself.",
     ]);
     expect(google.patches).toEqual([]);
-    expect(await due(day)).toMatchObject({ changes: [], byHand: [expect.anything(), expect.anything(), expect.anything()] });
+    expect(await due(day)).toMatchObject({
+      changes: [],
+      byHand: [expect.anything(), expect.anything(), expect.anything()],
+    });
   });
 
   test("a change that was made without an answer is recognised as ours, and can still be put back", async () => {
     const day = await annsDay();
     await ann.mutation(api.levers.move, { day, thing: "big-pitch", start: 900 });
     google.silentAfter = 1;
-    expect(await write(day)).toEqual({ written: 0, left: ["Your calendar did not answer about Big pitch. Press it again."] });
+    expect(await write(day)).toEqual({
+      written: 0,
+      left: ["Your calendar did not answer about Big pitch. Press it again."],
+    });
     expect(event("pitch").start.dateTime).toBe(time(15));
     // You think again before you press again.
     await ann.mutation(api.levers.move, { day, thing: "big-pitch", start: 960 });
@@ -293,27 +420,43 @@ describe("what you decided goes back out", () => {
 
   test("when the permission is taken back half way, it stops, says so, and is not connected any more", async () => {
     const day = await annsDay();
-    for (const [thing, start] of [["big-pitch", 900], ["buy-milk", 990]] as const) await ann.mutation(api.levers.move, { day, thing, start });
+    for (const [thing, start] of [
+      ["big-pitch", 900],
+      ["buy-milk", 990],
+    ] as const)
+      await ann.mutation(api.levers.move, { day, thing, start });
     for (const one of google.connections.values()) one.status = "REVOKED";
-    expect(await write(day)).toEqual({ written: 0, left: ["Google does not let us into your calendar any more. Connect it again."] });
+    expect(await write(day)).toEqual({
+      written: 0,
+      left: ["Google does not let us into your calendar any more. Connect it again."],
+    });
     expect(await ann.query(api.calendar.state, {})).toEqual({ calendar: "none", mail: "none" });
     expect(await due(day)).toMatchObject({ connected: false, writing: false });
     expect(await refusal(write(day))).toBe("Your calendar is not connected. Connect it first.");
   });
 
   test("nobody else can look at, write to or put back somebody's calendar", async () => {
-    const day = await annsDay(), ben = a.t.withIdentity(BEN);
+    const day = await annsDay(),
+      ben = a.t.withIdentity(BEN);
     await connect("calendar", ben);
     const share = (await ann.mutation(api.days.share, { day }))!;
     for (const who of [ben, a.t]) {
       expect(await who.query(api.calendar.due, { day })).toBeNull();
-      const tries = [who.action(api.calendar.write, { day }), who.action(api.calendar.putBack, { day }), who.action(api.calendar.bring, { day, zone: "UTC" })];
+      const tries = [
+        who.action(api.calendar.write, { day }),
+        who.action(api.calendar.putBack, { day }),
+        who.action(api.calendar.bring, { day, zone: "UTC" }),
+      ];
       for (const one of tries) expect(await refusal(one)).toMatch(/^There is no day here|^Sign in first/);
     }
-    expect(JSON.stringify(await a.t.query(api.days.view, { day, share }))).not.toMatch(/pitch_|"mail":"|"byMail":true/);
+    expect(JSON.stringify(await a.t.query(api.days.view, { day, share }))).not.toMatch(
+      /pitch_|"mail":"|"byMail":true/,
+    );
     const sample = await a.t.mutation(api.days.start, { visitor: ME, sample: "parent" });
     expect(await due(sample)).toBeNull();
-    expect(await refusal(ann.action(api.calendar.bring, { day: sample, zone: "UTC" }))).toBe("Only the person whose day this is can change it.");
+    expect(await refusal(ann.action(api.calendar.bring, { day: sample, zone: "UTC" }))).toBe(
+      "Only the person whose day this is can change it.",
+    );
   });
 });
 
@@ -323,19 +466,33 @@ describe("messages from your own mail", () => {
     const day = await ann.mutation(api.days.start, { visitor: ME, midnight: MIDNIGHT });
     await a.t.run(async (ctx) => {
       await ctx.db.insert("people", { day, key: "sam", name: "Sam", role: "adult", side: "home", ink: 1 });
-      await ctx.db.insert("contacts", { account: ANN.tokenIdentifier, name: "Sam", role: "adult", phone: null, email, saidNo: [] });
+      await ctx.db.insert("contacts", {
+        account: ANN.tokenIdentifier,
+        name: "Sam",
+        role: "adult",
+        phone: null,
+        email,
+        saidNo: [],
+      });
     });
-    for (const title of ["Call the bank", "Meet the plumber"]) await ann.mutation(api.levers.add, { day, title, place: "home", start: 600, minutes: 30 });
+    for (const title of ["Call the bank", "Meet the plumber"])
+      await ann.mutation(api.levers.add, { day, title, place: "home", start: 600, minutes: 30 });
     if (byMail) await ann.mutation(api.letters.byMail, { day, on: true });
     const ask = await ann.mutation(api.ask.start, { day });
-    for (let i = 0; i < 100 && (await ann.query(api.ask.view, { ask })).state === "working"; i++) await a.pass(500);
-    const plan = (await ann.query(api.ask.view, { ask })).agents.find(({ letters }) => letters.some(({ to }) => to === "sam"))!;
+    for (let i = 0; i < 100 && (await ann.query(api.ask.view, { ask })).state === "working"; i++)
+      await a.pass(500);
+    const plan = (await ann.query(api.ask.view, { ask })).agents.find(({ letters }) =>
+      letters.some(({ to }) => to === "sam"),
+    )!;
     expect(google.mails).toEqual([]);
     await ann.mutation(api.ask.keep, { world: plan.world });
     return day;
   }
   const letter = async (day: Id<"days">) => (await ann.query(api.days.view, { day })).letters.at(-1)!;
-  const bodyOf = (raw: string) => new TextDecoder().decode(Uint8Array.from(atob(raw.split("\r\n\r\n")[1]!.replace(/\r\n/g, "")), (c) => c.charCodeAt(0)));
+  const bodyOf = (raw: string) =>
+    new TextDecoder().decode(
+      Uint8Array.from(atob(raw.split("\r\n\r\n")[1]!.replace(/\r\n/g, "")), (c) => c.charCodeAt(0)),
+    );
 
   test("a kept plan mails whoever has an address, once, with the link to answer, and only when it was switched on", async () => {
     await connect("mail");
@@ -357,7 +514,8 @@ describe("messages from your own mail", () => {
   test("it is off until you switch it on, and nobody without an address gets one", async () => {
     await connect("mail");
     expect((await letter(await keep({ byMail: false }))).mail).toBeNull();
-    a = app(); ann = a.t.withIdentity(ANN);
+    a = app();
+    ann = a.t.withIdentity(ANN);
     await connect("mail");
     expect((await letter(await keep({ email: null }))).mail).toBeNull();
     await a.pass(1_000);
@@ -377,7 +535,12 @@ describe("messages from your own mail", () => {
     await connect("mail");
     const day = await ann.query(api.calendar.state, {}).then(() => keepAfterRevoking());
     await a.pass(1_000);
-    expect(await letter(day)).toMatchObject({ mail: "failed", state: "sent", token: expect.any(String), reach: { email: "sam@example.com" } });
+    expect(await letter(day)).toMatchObject({
+      mail: "failed",
+      state: "sent",
+      token: expect.any(String),
+      reach: { email: "sam@example.com" },
+    });
     expect(await ann.query(api.calendar.state, {})).toEqual({ calendar: "none", mail: "none" });
     async function keepAfterRevoking() {
       for (const one of google.connections.values()) one.status = "EXPIRED";
@@ -388,13 +551,17 @@ describe("messages from your own mail", () => {
   test("a message that was replaced before it left does not leave", async () => {
     await connect("mail");
     const day = await keep();
-    const isReplaced = () => a.t.run(async (ctx) => {
-      const one = (await ctx.db.query("letters").collect()).find(({ mail }) => mail === "queued");
-      if (one) await ctx.db.patch("letters", one._id, { state: "replaced" });
-      return !!one;
-    });
+    const isReplaced = () =>
+      a.t.run(async (ctx) => {
+        const one = (await ctx.db.query("letters").collect()).find(({ mail }) => mail === "queued");
+        if (one) await ctx.db.patch("letters", one._id, { state: "replaced" });
+        return !!one;
+      });
     let wasWaiting = false;
-    for (let i = 0; i < 20 && !wasWaiting; i++) { wasWaiting = await isReplaced(); if (!wasWaiting) await a.pass(1, 1); }
+    for (let i = 0; i < 20 && !wasWaiting; i++) {
+      wasWaiting = await isReplaced();
+      if (!wasWaiting) await a.pass(1, 1);
+    }
     expect(wasWaiting).toBe(true);
     await a.pass(5 * 60_000, 30_000);
     expect(google.mails).toEqual([]);

@@ -7,7 +7,15 @@ const Nearest = createContext<Nearest>({ id: null, close: () => {} });
  * Everything inside shows this world. `null` is reality. Once the world is merged, discarded or not found, it shows
  * `closed` instead, or nothing.
  */
-export function World({ id, closed = null, children }: { id: string | null; closed?: ReactNode; children?: ReactNode }) {
+export function World({
+  id,
+  closed = null,
+  children,
+}: {
+  id: string | null;
+  closed?: ReactNode;
+  children?: ReactNode;
+}) {
   const [closedId, setClosedId] = useState<string | null>(null);
   const nearest = useMemo(() => ({ id, close: () => setClosedId(id) }), [id]);
   if (id !== null && id === closedId) return <>{closed}</>;

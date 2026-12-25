@@ -23,4 +23,6 @@ export const placesOf = (schema: AnySchema, table: string, row: Row): Place[] =>
  * the app adds later it still reads the whole table, because nothing older is filed by that one.
  */
 export const filedBy = (schema: AnySchema): string[] =>
-  Object.keys(schema.tables).flatMap((table) => [...leadingFields(schema, table)].map((field) => `${table}.${field}`));
+  Object.keys(schema.tables).flatMap((table) =>
+    [...leadingFields(schema, table)].map((field) => `${table}.${field}`),
+  );

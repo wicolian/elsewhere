@@ -10,7 +10,8 @@ import { worlds } from "./elsewhere";
 export const fill = mutation({
   args: { zone: v.number(), rows: v.number() },
   handler: async (ctx, { zone, rows }) => {
-    for (let n = 0; n < rows; n++) await ctx.db.insert("couriers", { name: `Courier ${n}`, zone, load: n % 100 });
+    for (let n = 0; n < rows; n++)
+      await ctx.db.insert("couriers", { name: `Courier ${n}`, zone, load: n % 100 });
   },
 });
 
@@ -39,7 +40,8 @@ const world = v.optional(v.string());
 /** `shop.quietest`, with a number that only keeps Convex from answering out of its cache. */
 export const look = query({
   args: { nonce: v.number(), zone: v.number(), count: v.number(), world },
-  handler: async (ctx, { nonce: _, ...args }): Promise<number> => (await ctx.runQuery(api.shop.quietest, args)).length,
+  handler: async (ctx, { nonce: _, ...args }): Promise<number> =>
+    (await ctx.runQuery(api.shop.quietest, args)).length,
 });
 
 const load = { courier: v.id("couriers"), load: v.number() };
@@ -61,9 +63,12 @@ export const cost = mutation({
     if (of.do === "open") await worlds.open(ctx, { name: "Counted" });
     if (of.do === "refresh") await worlds.refresh(ctx, of.id);
     if (of.do === "merge") await worlds.merge(ctx, of.id);
-    if (of.do === "read") await ctx.runQuery(api.shop.quietest, { zone: of.zone, count: of.count, world: of.world });
-    if (of.do === "write") await ctx.runMutation(api.shop.setLoad, { courier: of.courier, load: of.load, world: of.world });
-    if (of.do === "plain write") await ctx.runMutation(api.bench.plainSetLoad, { courier: of.courier, load: of.load });
+    if (of.do === "read")
+      await ctx.runQuery(api.shop.quietest, { zone: of.zone, count: of.count, world: of.world });
+    if (of.do === "write")
+      await ctx.runMutation(api.shop.setLoad, { courier: of.courier, load: of.load, world: of.world });
+    if (of.do === "plain write")
+      await ctx.runMutation(api.bench.plainSetLoad, { courier: of.courier, load: of.load });
     const { documentsRead, documentsWritten, databaseQueries } = await ctx.meta.getTransactionMetrics();
     return { read: documentsRead.used, written: documentsWritten.used, queries: databaseQueries.used };
   },

@@ -1,0 +1,100 @@
+import { KIND_WORDS } from "../kinds.ts";
+import { upper } from "../words.ts";
+import { flat, trim } from "./text.ts";
+import type { Span } from "./text.ts";
+
+/** What somebody typed, with the shorthand and the slips written out. Everything after this reads careful English. */
+export type Tidy = {
+  text: string;
+  /** Where a stretch of `text` came from, in the words as they were typed. */
+  typed(span: Span): Span;
+};
+
+/** Short for something, or a slip so common that everybody knows what it means. */
+const SHORT_FOR: Record<string, string> = {
+  // The apostrophe is the first thing to go on a phone.
+  cant: "can't", wont: "won't", dont: "don't", didnt: "didn't", doesnt: "doesn't", isnt: "isn't", arent: "aren't", wasnt: "wasn't", hasnt: "hasn't", havent: "haven't", couldnt: "couldn't", wouldnt: "wouldn't",
+  ive: "I've", im: "I'm", hes: "he's", shes: "she's", its: "it's", theyre: "they're", theyve: "they've", weve: "we've", youre: "you're", theres: "there's", thats: "that's", lets: "let's", oclock: "o'clock",
+  // Texting
+  w: "with", n: "and", b4: "before", abt: "about", pls: "please", plz: "please", thx: "thanks", tmrw: "tomorrow", tmr: "tomorrow", tmw: "tomorrow", tomoz: "tomorrow", "2moro": "tomorrow", tonite: "tonight", "2nite": "tonight", untill: "until", "'til": "until", til: "until",
+  wfh: "work from home", appt: "appointment", appts: "appointments", mtg: "meeting", mtgs: "meetings", bday: "birthday", "b-day": "birthday", hw: "homework", prez: "presentation", sesh: "session", obv: "obviously",
+  dr: "doctor", drs: "doctor", docs: "doctor", doc: "doctor", brekkie: "breakfast", brekky: "breakfast", footy: "football", arvo: "afternoon", dindins: "dinner", telly: "TV",
+  hubby: "husband", hubs: "husband", missus: "wife", bf: "boyfriend", gf: "girlfriend", bestie: "best friend",
+  // More than one letter off
+  tommorow: "tomorrow", tommorrow: "tomorrow", tomorow: "tomorrow", restaraunt: "restaurant", resturant: "restaurant", restraunt: "restaurant", apointmnt: "appointment", diner: "dinner", libary: "library", dentis: "dentist", nersery: "nursery",
+};
+
+/** The words a day is made of, worth a second look when one letter is off. */
+const WORTH_FIXING = ("pick afternoon airport appointment birthday breakfast brunch church coffee collect concert delivery dentist dinner doctor evening flight football grandma groceries " +
+  "haircut homework hospital interview lecture library lunch meeting morning nursery optician pharmacy physio plumber practice prescription presentation rehearsal restaurant school seminar " +
+  "shopping standup station supermarket swimming theatre therapy tomorrow tonight training tutorial until wedding workshop").split(" ");
+/** One letter off as well, and still what they meant to write. */
+const REAL_WORDS = new Set(("branch bunch launch lurch fight concept concern convert melting mourning practise trailing weeding welding stopping shipping deliver delivers footfall skimming stating " +
+  "theater grandpa coffees pack peck pink puck lick kick sick tick lunchtime").split(" "));
+
+/** Two words with one letter missing, too many, wrong, or swapped with its neighbour. */
+function isOneSlip(a: string, b: string): boolean {
+  let from = 0, end = 0;
+  while (from < a.length && a[from] === b[from]) from++;
+  while (end < Math.min(a.length, b.length) - from && a[a.length - 1 - end] === b[b.length - 1 - end]) end++;
+  const x = a.slice(from, a.length - end), y = b.slice(from, b.length - end);
+  return Math.max(x.length, y.length) === 1 || (x.length === 2 && x === `${y[1]}${y[0]}`);
+}
+
+function corrected(low: string): string | undefined {
+  if (low.length < 4 || REAL_WORDS.has(low)) return undefined;
+  // "Meetings" and "cooked" are not slips of the pen.
+  if (WORTH_FIXING.some((word) => low.startsWith(word) || low === word)) return undefined;
+  return WORTH_FIXING.find((word) => word[0] === low[0] && isOneSlip(low, word));
+}
+
+/** One word as they meant it. A capital in the middle of a sentence is a name, and nobody corrects a name. */
+function word(typed: string, isFirst: boolean): string {
+  const low = flat(typed), long = Object.hasOwn(SHORT_FOR, low) ? SHORT_FOR[low]! : undefined;
+  // SHOUTING is not a name either.
+  if (/^\p{Lu}{4,}$/u.test(typed) && KIND_WORDS.has(low)) return isFirst ? upper(low) : low;
+  const isName = /^\p{Lu}/u.test(typed) && !isFirst;
+  const meant = long ?? (isName ? undefined : corrected(low));
+  if (meant === undefined) return typed;
+  return /^\p{Lu}/u.test(typed) ? upper(meant) : meant;
+}
+
+type Fix = readonly [pattern: RegExp, put: (m: RegExpExecArray) => string];
+const HOUR = "one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve";
+
+/** Said while thinking about the next word. */
+const FILLERS = /\b(?:um+|uh+|erm+|er|hmm+|lol|haha+|you know|i mean|basically|literally|actually|obviously|oh yeah|oh yes)\b,?\s*|\blike,\s*|(?<=\b(?:then|so|and|at|is|for|by) )like\s+/gi;
+const FIXES: readonly Fix[] = [
+  [/(?<![\p{L}\p{N}])['’]?[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu, (m) => word(m[0], /(?:^|[.!?:\n•*-]\s*)$/.test(m.input.slice(0, m.index)))],
+  // "Then Countdown lol, supper 6" keeps its comma.
+  [FILLERS, (m) => (/,\s*$/.test(m[0]) && /[\p{L}\p{N}]\s*$/u.test(m.input.slice(0, m.index)) ? ", " : "")],
+  [/\bw\/\s*/gi, () => "with "], [/ & | \+ /g, () => " and "], [/@\s*/g, () => "at "],
+  // "3ish", "one ish", "half 4 ish", "3 or so"
+  [new RegExp(`\\b((?:half |quarter (?:past|to) )?(?:\\d{1,2}(?:[:.]\\d\\d)?(?: ?[ap]\\.?m)?|noon|midday|${HOUR}))(?:[ -]?ish\\b| or so\\b)`, "gi"), (m) => `around ${m[1]}`],
+  [/\b(\d{1,2}) o clock\b/gi, (m) => `${m[1]} o'clock`],
+  // "3p", "0900 hrs", "17h"
+  [/\b(\d{1,2}(?:[:.]\d\d)?)([ap])(?=[\s,.;]|$)/gi, (m) => `${m[1]}${m[2]}m`],
+  [/\b([01]\d|2[0-3])([0-5]\d) ?(?:hrs?|hours|h)\b/gi, (m) => `${m[1]}:${m[2]}`],
+  [/\b(1[3-9]|2[0-3]) ?h\b(?!\d)/gi, (m) => `${m[1]}:00`],
+  // "At 10 30"
+  [/(?<=\b(?:at|by|for|from|until|till|around|about) )(\d{1,2}) ([0-5][05])\b(?! ?(?:min|people|guests))/gi, (m) => `${m[1]}:${m[2]}`],
+];
+
+export function tidy(source: string): Tidy {
+  // One entry a letter: where in the source it came from.
+  let text = source, from = Array.from({ length: source.length + 1 }, (_, i) => i);
+  if (/\p{Lu}{3}/u.test(text) && !/\p{Ll}/u.test(text)) text = flat(text);
+  for (const [pattern, put] of FIXES) {
+    let done = "", places: number[] = [], last = 0;
+    for (const m of text.matchAll(pattern)) {
+      const now = put(m), end = m.index + m[0].length;
+      if (now === m[0]) continue;
+      done += text.slice(last, m.index) + now;
+      places = places.concat(from.slice(last, m.index), Array.from(now, (_, i) => from[Math.min(m.index + i, end - 1)]!));
+      last = end;
+    }
+    text = done + text.slice(last);
+    from = places.concat(from.slice(last));
+  }
+  return { text, typed: ({ from: start, to }) => trim(source, { from: from[start]!, to: from[to]! }) };
+}

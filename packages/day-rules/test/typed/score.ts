@@ -41,7 +41,7 @@ export function score(typed: Typed): Score {
   const asked = unsure.filter((u) => u.kind === "left out").map((u) => typed.text.slice(u.from, u.to));
   const isAsked = (all: string[]) => asked.some((said) => all.some((word) => word.length > 2 && said.toLowerCase().includes(word)));
 
-  const left = [...day.things];
+  const left = whole(reading);
   // The ones with a time first, so "15:00 call" does not take the call at eleven.
   for (const want of typed.stops) {
     const { maybe, when, named } = parse(want);
@@ -53,8 +53,7 @@ export function score(typed: Typed): Score {
     } else if (!maybe) (isAsked(named) ? open : misses).push(`no ${want}`);
     else if (!isAsked(named)) misses.push(`says nothing about ${want}`);
   }
-  // Work that is cut around lunch is still one thing.
-  for (const thing of left) if (!day.things.some((t) => t !== thing && t.title === thing.title && !left.includes(t))) misses.push(`made up ${time(thing.start)} ${thing.title}`);
+  for (const thing of left) misses.push(`made up ${time(thing.start)} ${thing.title}`);
   for (const word of typed.asks ?? []) if (!isAsked([word.toLowerCase()])) misses.push(`does not ask about ${word}`);
 
   const trouble = troubleOf(day, shock);
@@ -66,9 +65,20 @@ export function score(typed: Typed): Score {
     if (!got.length && !maybe) misses.push(`does not see: ${want}`);
   }
   for (const line of extra) misses.push(`made up trouble: ${line}`);
-  for (const { says } of problems(day)) misses.push(`breaks before anything went wrong: ${says}`);
+  if (!typed.clashes) for (const { says } of problems(day)) misses.push(`breaks before anything went wrong: ${says}`);
 
   return { verdict: misses.length ? "wrong" : open.length ? "asked" : "right", misses: [...misses, ...open], reading };
+}
+
+/** Work that is cut around lunch is still one thing. The parts after the first one have no words of their own. */
+function whole({ day, pieces }: Reading): Thing[] {
+  const all: Thing[] = [];
+  for (const thing of day.things) {
+    const first = pieces.some((p) => p.thing === thing.key) ? undefined : all.find((t) => t.title === thing.title);
+    if (first) all[all.indexOf(first)] = { ...first, end: thing.end };
+    else all.push(thing);
+  }
+  return all;
 }
 
 function parse(want: string): { maybe: boolean; when: string; named: string[] } {
@@ -77,6 +87,7 @@ function parse(want: string): { maybe: boolean; when: string; named: string[] } 
 }
 function fits(thing: Thing, when: string): boolean {
   if (when === "~") return true;
+  if (when.startsWith("<")) return thing.end <= minutes(when.slice(1));
   const [start, end] = when.split("-");
   return (!start || thing.start === minutes(start)) && (!end || thing.end === minutes(end));
 }

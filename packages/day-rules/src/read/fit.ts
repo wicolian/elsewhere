@@ -1,0 +1,84 @@
+import { kindOf } from "../kinds.ts";
+import { fitTogether, room, travelBetween, troubles } from "../problems.ts";
+import { HOME } from "../types.ts";
+import type { Day, Minute, Thing } from "../types.ts";
+import { isAction } from "../words.ts";
+
+// The day somebody types is the day they had planned, so it works until they say what went wrong. Whatever we had to guess,
+// how long a thing takes and how long the way there is, gives way to the times they wrote. Only their own times can clash.
+
+/** A thing on its way into the day, and which of its times nobody said. */
+export type Row = { thing: Thing; guessed: { start: boolean; end: boolean } };
+
+const SHORTEST = 5, WORTH_IT = 30, HALF_A_DAY = 4 * 60, TWO_HOURS = 2 * 60;
+const ALL_DAY = /\b(?:work|office|shift|school|uni|college|conference|offsite|studio|study|revision|training day)\b/i;
+
+/** Work from 9 to 5 with a lunch and a meeting in it: the other things happen inside of it. */
+const isAround = ({ thing }: Row, other: Thing) => {
+  const minutes = thing.end - thing.start, kind = kindOf(thing.title);
+  return other !== thing && other.doer === thing.doer && kind?.weight !== 3 && !thing.with.length &&
+    (minutes >= HALF_A_DAY || (minutes >= TWO_HOURS && ALL_DAY.test(thing.title))) &&
+    other.start >= thing.start && other.start < thing.end && other.end - other.start <= minutes / 2;
+};
+
+/** The rows and the travel time with which the day works, as far as that is up to us. */
+export function fitted(rows: readonly Row[], day: Day, keyFor: (title: string, taken: readonly Thing[]) => string): { things: Thing[]; travel: Minute } {
+  const others = (row: Row) => [...day.things, ...all.map((r) => r.thing)].filter((t) => t !== row.thing && t.state === "on");
+  let all = rows.map((row) => ({ ...row }));
+  for (const row of all) if (row.guessed.start) row.thing = beginsLater(row.thing, others(row), day.travel);
+  // The shorter things first: a meeting ends in time for the next one, and only then work goes around it.
+  for (const row of [...all].sort((a, b) => length(a.thing) - length(b.thing))) if (row.guessed.end) row.thing = endsInTime(row, others(row), day.travel);
+  all = all.flatMap((row) => goesAround(row, others(row).filter((t) => isAround(row, t)), day.travel));
+
+  const things: Thing[] = [];
+  for (const { thing } of all) {
+    const isPart = things.some((t) => t.key === thing.key);
+    things.push(isPart ? { ...thing, key: keyFor(thing.title, [...day.things, ...rows.map((r) => r.thing), ...things]) } : thing);
+  }
+  return { things, travel: travelFor({ ...day, things: [...day.things, ...things] }) };
+}
+
+const length = (thing: Thing) => thing.end - thing.start;
+
+/** "Return the books before 2" can begin when the thing before it is over. */
+function beginsLater(thing: Thing, others: readonly Thing[], travel: Minute): Thing {
+  const before = others.filter((t) => t.doer === thing.doer && !t.light && t.end <= thing.end && t.end + travelBetween({ travel }, t, thing) > thing.start).sort((a, b) => b.end - a.end)[0];
+  return before ? { ...thing, start: Math.min(before.end + travelBetween({ travel }, before, thing), thing.end - SHORTEST) } : thing;
+}
+
+function endsInTime(row: Row, others: readonly Thing[], travel: Minute): Thing {
+  const { thing } = row;
+  const next = others
+    .filter((t) => t.doer === thing.doer && t.start > thing.start && !fitTogether(thing, t) && !(isAround(row, t) && fitTogether({ ...thing, light: true }, t)))
+    .sort((a, b) => a.start - b.start)[0];
+  return next ? { ...thing, end: Math.min(thing.end, Math.max(next.start - travelBetween({ travel }, thing, next), thing.start + SHORTEST)) } : thing;
+}
+
+/** A stand-up fits into a day at the office. For the dentist you leave, and come back. */
+function goesAround(row: Row, inside: readonly Thing[], travel: Minute): Row[] {
+  const { thing } = row;
+  if (!inside.length || thing.light) return [row];
+  const away = inside.filter((t) => !fitTogether({ ...thing, light: true }, t)).sort((a, b) => a.start - b.start);
+  const parts: { start: Minute; end: Minute }[] = [];
+  let start = thing.start;
+  for (const t of away) {
+    const there = travelBetween({ travel }, thing, t);
+    parts.push({ start, end: t.start - there });
+    start = Math.max(start, t.end + there);
+  }
+  parts.push({ start, end: thing.end });
+  const worth = parts.filter((p) => p.end - p.start >= WORTH_IT);
+  if (!worth.length) return [row];
+  return worth.map((part) => ({ ...row, thing: { ...thing, ...part, light: inside.some((t) => !away.includes(t) && t.start < part.end && t.end > part.start) } }));
+}
+
+/** On a day at home a meeting is a call. */
+export const fromHome = (thing: Thing, all: readonly Thing[]): Thing =>
+  thing.place === "work" && !isAction(thing.title) && all.some((t) => t !== thing && t.where === HOME && kindOf(t.title)?.words.includes("work") && t.start <= thing.start && t.end >= thing.end) ? { ...thing, place: "online", where: "Online" } : thing;
+
+/** Nobody said how long the way is, so it is never longer than the time they gave themselves. After bad news it is what it is. */
+function travelFor(day: Day): Minute {
+  if (day.wrong !== null) return day.travel;
+  const short = troubles({ ...day, blocks: [] }).filter((t) => t.kind === "travel").map(({ things: [a, b] }) => room(a!, b!));
+  return Math.max(0, Math.min(day.travel, ...short));
+}

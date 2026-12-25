@@ -7,7 +7,7 @@ const PARTS: Record<PartOfDay, [number, number]> = { morning: [4 * 60, NOON], af
 /** When people do things we know nothing about. */
 const ANY_HOURS: [number, number] = [7.5 * 60, 21.5 * 60];
 
-export type Timed = { time: Time; kind: Kind | null; part: PartOfDay | null; minutes: number };
+export type Timed = { time: Time; kind: Kind | null; part: PartOfDay | null; minutes: number; /** They write 14:20 for the afternoon, so 9:15 is in the morning. */ is24?: boolean };
 export type Settled = { start: number; end: number | null; /** The other time it could just as well be. */ other: number | null };
 
 /** "3" is 3 am or 3 pm. */
@@ -22,11 +22,15 @@ const endAfter = (start: number, end: Clock) => [end.minute, end.minute + NOON, 
 export function settle(items: readonly Timed[], now: number): Settled[] {
   const choices = items.map((item) => candidates(item.time.start));
   const alone = (i: number, at: number) => {
-    const { time, kind, part, minutes } = items[i]!;
+    const { time, kind, part, minutes, is24 } = items[i]!;
     const start = time.role === "until" || time.role === "by" ? at - minutes : at;
     const [from, to] = kind?.hours ?? ANY_HOURS;
     let cost = Math.max(0, from - start, start - to) / 60;
     if (part && (at < PARTS[part][0] || at > PARTS[part][1])) cost += 10;
+    if (is24 && time.start.digital && !time.start.sure && at >= NOON) cost += 2;
+    // Hardly anybody works from 9 in the evening to 5 in the morning.
+    const until = time.end && endAfter(at, time.end);
+    if (until && until > 24 * 60 && !time.start.sure) cost += 2;
     if ((time.end ? (endAfter(at, time.end) ?? at) : at + (time.role === "at" ? minutes : 0)) <= now) cost += 1.25;
     return cost;
   };

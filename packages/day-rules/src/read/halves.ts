@@ -4,6 +4,8 @@ import type { Clock, Time } from "./times.ts";
 const NOON = 12 * 60;
 export type PartOfDay = "morning" | "afternoon" | "evening";
 const PARTS: Record<PartOfDay, [number, number]> = { morning: [4 * 60, NOON], afternoon: [NOON, 18 * 60], evening: [17 * 60, 24 * 60] };
+/** The hours of it in which people plan things. */
+export const PLANNED_IN: Record<PartOfDay, readonly [from: number, to: number]> = { morning: [7 * 60, NOON], afternoon: [NOON, 18 * 60], evening: [18 * 60, 22 * 60] };
 /** When people do things we know nothing about. */
 const ANY_HOURS: [number, number] = [7.5 * 60, 21.5 * 60];
 
@@ -26,7 +28,8 @@ export function settle(items: readonly Timed[], now: number): Settled[] {
     const start = time.role === "until" || time.role === "by" ? at - minutes : at;
     const [from, to] = kind?.hours ?? ANY_HOURS;
     let cost = Math.max(0, from - start, start - to) / 60;
-    if (part && (at < PARTS[part][0] || at > PARTS[part][1])) cost += 10;
+    // Whoever says "morning" in the afternoon is not talking about today's.
+    if (part && PARTS[part][1] > now && (at < PARTS[part][0] || at > PARTS[part][1])) cost += 10;
     if (is24 && time.start.digital && !time.start.sure && at >= NOON) cost += 2;
     // Hardly anybody works from 9 in the evening to 5 in the morning.
     const until = time.end && endAfter(at, time.end);

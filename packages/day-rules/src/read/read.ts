@@ -6,6 +6,7 @@ import { withoutBrackets } from "./brackets.ts";
 import { fitted, fromHome } from "./fit.ts";
 import { Helpers } from "./helpers.ts";
 import { nearIn } from "./near.ts";
+import { isSameTime, toldAgain } from "./new-times.ts";
 import { People } from "./people.ts";
 import { clauses, piecesIn } from "./pieces.ts";
 import type { Piece } from "./pieces.ts";
@@ -55,13 +56,18 @@ export function read(text: string, { minute, day: about }: { minute: Minute; day
   const all = [...goesOn(low, told.flatMap((c) => splitWrong(low, c))), ...added].sort(inOrder);
   const saidIn = (c: Span) => (added.includes(c) ? asItsOwn(inside(whole, c)) : inside(source, c));
   const isWrong = (c: Span) => added.includes(c) || soundsWrong(inside(low, c));
-  const drafts: Draft[] = [];
+  const drafts: Draft[] = [], news = new Map<Span, Draft | Thing>();
   const take = (piece: Piece) => {
+    // "My shift starts at 11 now" gives the shift from before a new time.
+    const again = toldAgain(low, piece, [...before.things.map((t) => ({ title: t.title, minute: t.start, of: t as Draft | Thing })), ...drafts.flatMap((d) => (d.piece.time ? [{ title: d.thing.title, minute: d.piece.time.start.minute, of: d }] : []))]);
+    if (again && !isSameTime(piece.time!, again.minute)) news.set({ from: piece.from, to: piece.to }, again.of);
+    if (again) return;
     const draft = draftOf(piece, people, drafts.at(-1));
     if (draft) drafts.push(draft);
     else if (!isTalk(inside(low, piece)) && !isTalk(piece.words) && !IS_OVER.test(inside(low, piece))) ask(piece, "left out", `What should I do with "${quoted(piece)}"? I left it out.`);
   };
   for (const piece of piecesIn(source, all.filter((c) => !isWrong(c)))) take(piece);
+  all.push(...news.keys());
   // "Exam at 1.30, lunch, then the exam": they come back to what they told us already.
   for (const again of drafts.filter((d) => !d.piece.time && drafts.some((o) => o.piece.time && o.thing.title.toLowerCase() === d.thing.title.toLowerCase()))) drafts.splice(drafts.indexOf(again), 1);
 
@@ -72,12 +78,12 @@ export function read(text: string, { minute, day: about }: { minute: Minute; day
 
   // "My boss wants me in at 12" moves the shift they told us about. When they told us about none, it is one.
   const hasJob = [...before.things, ...drafts.map((d) => d.thing)].some((t) => t.doer === "you" && isJob(t));
-  const wrong = all.filter((c) => isWrong(c) || gone.includes(c as Gone)).filter((c) => {
+  const wrong = all.filter((c) => isWrong(c) || news.has(c) || gone.includes(c as Gone)).filter((c) => {
     const [time] = timesIn(low, c);
     if (hasJob || !time || !CALLED_IN.test(inside(low, c))) return true;
     // It is still to come: "be in at 4", said in the morning, is this afternoon.
     const { start } = time, isAhead = start.sure || start.minute > before.minute;
-    take({ ...c, words: "work", time: isAhead ? time : { ...time, start: { ...start, minute: start.minute + 12 * 60, sure: true } }, minutes: null, part: null, isNext: false });
+    take({ ...c, words: "work", time: isAhead ? time : { ...time, start: { ...start, minute: start.minute + 12 * 60, sure: true } }, minutes: null, part: null, under: null, isNext: false });
     return false;
   });
   drafts.sort((a, b) => a.piece.from - b.piece.from);
@@ -99,9 +105,10 @@ export function read(text: string, { minute, day: about }: { minute: Minute; day
   const blocks = before.blocks.filter((b) => !helpers.has(b.who));
   let day: Day = { ...before, travel, people: people.all, things: standsOut(before.things, things), blocks: [...blocks, ...helpers.blocksWith([...before.things, ...things], blocks)] };
 
+  const aboutWhat = (of: Draft | Thing | undefined) => (of && "piece" in of ? (rows.find((r) => r.draft === of)?.thing.key ?? null) : (of?.key ?? null));
   let shock: Shock | null = null;
   if (wrong.length) {
-    const trouble = wrongWith({ ...day, people: people.all.filter((p) => helpers.has(p.key) || isIn(p.key, before, day, null)) }, wrong.map((c) => aboutIt(saidIn(c), c, all, drafts)), people);
+    const trouble = wrongWith({ ...day, people: people.all.filter((p) => helpers.has(p.key) || isIn(p.key, before, day, null)) }, wrong.map((c) => ({ said: aboutIt(saidIn(c), c, all, drafts), about: aboutWhat(news.get(c)) })), people);
     for (const [i, c] of wrong.entries()) {
       if (trouble.missed.includes(i)) ask(c, "left out", `What does "${quoted(c)}" change in your day?`);
       else pieces.push({ ...typed(c), thing: null, guessed: [] });
@@ -201,7 +208,7 @@ function draftOf(piece: Piece, people: People, last: Draft | undefined): Draft |
   if (along && everybody.length > 1 && everybody.some((p) => p.role === "adult" && p.name.toLowerCase() === along[1]!.toLowerCase())) title = title.slice(0, along.index);
 
   const child = everybody.find((p) => p.role === "child"), { place, where } = placeOf(title, child, last?.thing);
-  const known = kind !== null || near?.near.how === "about" || piece.time !== null || piece.minutes !== null || place !== "other" || doThing({ title }) !== null || everybody.length > 0;
+  const known = kind !== null || near?.near.how === "about" || (piece.under !== null && !SAYS_HOW_IT_IS.test(piece.words)) || piece.time !== null || piece.minutes !== null || place !== "other" || doThing({ title }) !== null || everybody.length > 0;
   if (!known || (!piece.time && (isTalk(title) || isTalk(said)))) return null;
 
   const carer = named.doer.role === "you" ? CARES.exec(title) : null, doer = (carer && people.find(`the ${/respite/i.test(carer[1]!) ? "carer" : carer[1]}`)) || named.doer;
@@ -214,6 +221,8 @@ function draftOf(piece: Piece, people: People, last: Draft | undefined): Draft |
   return { piece, thing, kind, child, near: near && (hasMore || !piece.time) ? near.near : null };
 }
 
+/** "Afternoon: it's going to be hot" */
+const SAYS_HOW_IT_IS = /^\W*(?:it|that|this|there|everything|all)\b/i;
 /** While they are there, somebody else does the caring and you are free. */
 const CARES = /^(?:\S+'s )?(respite|carer|babysitter|sitter|nanny|childminder)(?: carer| care| visit)?$/i;
 /** "Take her to ballet", but not "drop her stuff home". */

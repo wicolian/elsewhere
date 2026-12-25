@@ -63,6 +63,12 @@ export const RIDE_TROUBLE = any(
 );
 /** Enough to know that getting around is the trouble, before anything else was said. */
 const NO_RIDE = any("won't start|broke\\w*|died|dead|flat|stolen|towed|strike|twice|not running|isn't running|aren't running|a mess|chaos|nightmare|on leave|suspended|closed|(?:taken|took|has|got|needs) (?:the|my|our) (?:car|van|bike)");
+const SERVICE = "(?:trains|buses|coaches|trams|ferries|boats|flights|planes|tube|metro|underground|subway|airport|airports)";
+/** "No trains today", "all flights are cancelled", "the tube is down". Not "my train is cancelled", which is only one of them. */
+export const NO_SERVICE = any(
+  `(?:no|zero) (?:more )?(?:${SERVICE}|train|bus|tram|ferry)`, `${SERVICE}(?: is| are|'s|'re| have been| got)(?: all| still| completely)* (?:down|off|out|shut|closed|suspended|grounded|cancell?ed|stopped|not (?:running|going|flying|working))`,
+  `(?:all|every) (?:the |of the )?${SERVICE} (?:down|off|cancell?ed|grounded)`, `${SERVICE} (?:aren't|isn't|won't be|have stopped) (?:running|going|flying|working)`, "(?:train|bus|tram|tube|metro|rail|ferry|airport|air traffic(?: control)?) (?:drivers? )?strikes?",
+);
 const VEHICLE = "(?:car|van|truck|bike|motorbike|moped|scooter)";
 const NO_WHEELS = any(
   "punctured?|(?:flat|burst|blown) (?:tyres?|tires?)|(?:tyres?|tires?) (?:is |are |has |have |just |went |got )*(?:flat|burst|blew|gone|slashed)",
@@ -93,7 +99,7 @@ const HAS_TIME = /\d|\b(?:noon|midday|one|two|three|four|five|six|seven|eight|ni
 /** Does this sound like something went wrong, and not like one more thing to do? */
 export const soundsWrong = (said: string): boolean =>
   [ILL, HURT, OFF_SCHOOL, OVERSLEPT, CALLED_IN, STAY_ON, NOT_FREE, NOT_READY, STOPPED, CANT, HELD, SAYS_WHEN, FETCH_NOW, WEATHER, OVER, NEW_HOURS, IN_REPAIR, MISSED, NOT_STARTED, BROKE].some((sound) => sound.test(said)) ||
-  (RIDE.test(said) && NO_RIDE.test(said)) || isStranded(said) ||
+  (RIDE.test(said) && NO_RIDE.test(said)) || isStranded(said) || NO_SERVICE.test(said) ||
   (LATE.test(said) && /\b(?:running|i'm|is|be|was|been|by)\b/.test(said)) ||
   /\b(?:moved|pushed|pulled|brought forward|bumped|rescheduled|postponed)\b/.test(said) ||
   (/\b(?:instead|changed|switched|shifted)\b/.test(said) && HAS_TIME.test(said)) ||

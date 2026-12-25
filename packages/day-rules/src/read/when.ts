@@ -1,9 +1,10 @@
 import type { Kind } from "../kinds.ts";
-import { travelBetween } from "../problems.ts";
+import { fitTogether, travelBetween } from "../problems.ts";
 import { HOME } from "../types.ts";
 import type { Minute, Person, Thing } from "../types.ts";
 import { agree, clock, doThing, nameThing } from "../words.ts";
-import { settle } from "./halves.ts";
+import { PLANNED_IN, settle } from "./halves.ts";
+import type { PartOfDay } from "./halves.ts";
 import { isCalled } from "./near.ts";
 import type { Near } from "./near.ts";
 import type { Piece } from "./pieces.ts";
@@ -58,9 +59,48 @@ export function whenOf(drafts: readonly Draft[], now: Minute, travel: Minute, be
     const last = i > 0 && found[i - 1] ? { ...drafts[i - 1]!.thing, ...pick(found[i - 1]!) } : null;
     found[i] ??= nearItsTime(draft, last, now, travel, inDay());
   }
+  placeInTheirPart(drafts, found, now, travel, inDay);
   // Lunch without a time is at lunch time, in the gap that the others leave. On its own it is no plan yet.
   if (inDay().length) for (const [i, draft] of drafts.entries()) found[i] ??= atUsualHour(draft, { from: found.slice(0, i).findLast(Boolean)?.end ?? 0, to: found.slice(i + 1).find(Boolean)?.start ?? MIDNIGHT }, now, travel, inDay());
   return found;
+}
+
+const partOf = ({ piece, near }: Draft): PartOfDay | null => (near?.how === "in" ? near.part : piece.under);
+
+/** "Morning: emails, laundry": each in the middle of its share of what is free then. */
+function placeInTheirPart(drafts: readonly Draft[], found: (When | null)[], now: Minute, travel: Minute, inDay: () => Thing[]): void {
+  for (const part of ["morning", "afternoon", "evening"] as const) {
+    const [from, to] = PLANNED_IN[part], all = { from: Math.max(from, now), to }, timed = [...found];
+    /** "Nap, pick up Leo at 3, homework": in the order they were said, unless there is no room for it. */
+    const between = (i: number): Stretch => {
+      const last = timed.slice(0, i).findLast(Boolean), next = timed.slice(i + 1).find(Boolean);
+      const own = { from: last && last.end < to ? Math.max(all.from, last.end) : all.from, to: next && next.start > all.from ? Math.min(to, next.start) : to };
+      return own.to - own.from >= usual(drafts[i]!) ? own : all;
+    };
+    const waiting = drafts.flatMap((draft, i) => (!timed[i] && partOf(draft) === part ? [{ draft, i, within: between(i) }] : []));
+    const others = inDay();
+    for (const { draft, i, within } of waiting) {
+      const sharing = waiting.filter((w) => w.within.from === within.from && w.within.to === within.to);
+      // At work all day, with emails in the morning: that is at work, and not before it.
+      const busy = others.filter((t) => t.doer === draft.thing.doer && !(t.end - t.start >= HALF_A_DAY && fitTogether({ ...t, light: true }, draft.thing)));
+      const free = longestFree(within, busy, (t) => travelBetween({ travel }, t, draft.thing));
+      const share = (free.to - free.from) / sharing.length, minutes = Math.min(usual(draft), share), middle = free.from + (sharing.findIndex((w) => w.i === i) + 0.5) * share;
+      if (minutes < SHORTEST) continue;
+      const start = Math.max(free.from, Math.floor((middle - minutes / 2) / SHORTEST) * SHORTEST);
+      found[i] = { start, end: start + minutes, guessed: ["start", "end"], says: `You only said "${part}" for ${nameThing(draft.thing)}. I put it at ${clock(start)}.` };
+    }
+  }
+}
+type Stretch = { from: Minute; to: Minute };
+function longestFree(within: Stretch, busy: readonly Thing[], way: (t: Thing) => Minute): Stretch {
+  let best: Stretch = { from: within.from, to: within.from }, from = within.from;
+  const upTo = (to: Minute) => { if (to - from > best.to - best.from) best = { from, to }; };
+  for (const t of [...busy].sort((a, b) => a.start - b.start)) {
+    upTo(Math.min(t.start - way(t), within.to));
+    from = Math.max(from, t.end + way(t));
+  }
+  upTo(within.to);
+  return best;
 }
 
 /** When people do these, when they do not say so. */
@@ -145,7 +185,7 @@ function earlier(when: When, others: readonly Thing[], way: (t: Thing) => Minute
 /** "Then lunch", "groceries after work", "gym tonight": a good guess, if it fits. */
 function nearItsTime(draft: Draft, last: Thing | null, now: Minute, travel: Minute, others: readonly Thing[]): When | null {
   const near: Near | null = draft.near ?? (draft.piece.isNext ? { how: "after", what: null } : null);
-  if (!near) return null;
+  if (!near || near.how === "in") return null;
   const minutes = usual(draft), mine = others.filter((t) => t.doer === draft.thing.doer && t.state === "on");
   const way = (t: Thing) => travelBetween({ travel }, t, draft.thing);
   let start: Minute, end: Minute | null = null, right: string;

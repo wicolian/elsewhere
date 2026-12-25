@@ -63,7 +63,7 @@ type Fix = readonly [pattern: RegExp, put: (m: RegExpExecArray) => string];
 const HOUR = "one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve";
 
 /** Said while thinking about the next word. */
-const FILLERS = /\b(?:um+|uh+|erm+|er|hmm+|lol|haha+|you know|i mean|basically|literally|actually|obviously|oh yeah|oh yes)\b,?\s*|\blike,\s*|(?<=\b(?:then|so|and|at|is|for|by) )like\s+/gi;
+const FILLERS = /(?<![\d.!?\n,] ?)\bactually\b,?\s*|\bactually(?=\s*(?:[,.!?\n]|$))|\b(?:um+|uh+|erm+|er|hmm+|lol|haha+|you know|i mean|basically|literally|obviously|oh yeah|oh yes)\b,?\s*|\blike,\s*|(?<=\b(?:then|so|and|at|is|for|by) )like\s+/gi;
 const FIXES: readonly Fix[] = [
   [/\bw\/\s*/gi, () => "with "],
   [/(?<![\p{L}\p{N}])['’]?[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu, (m) => word(m[0], /(?:^|[.!?:\n•*-]\s*)$/.test(m.input.slice(0, m.index)))],

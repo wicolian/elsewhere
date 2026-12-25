@@ -13,6 +13,8 @@ export type Piece = Span & {
   time: Time | null;
   minutes: number | null;
   part: PartOfDay | null;
+  /** "Morning:" stands before it, so that is when it is. */
+  under: PartOfDay | null;
   /** "Then lunch": it comes right after the one before. */
   isNext: boolean;
 };
@@ -86,7 +88,7 @@ function pieceOf(text: string, low: string, span: Span, time: Time | null, part:
     words = `${words.slice(0, Math.max(0, gone.from - span.from))} ${words.slice(Math.max(0, gone.to - span.from))}`;
   const said = inside(low, span), isEnd = time !== null && time.end === null && ENDED.test(words);
   if (isEnd) [words, time] = [words.replace(ENDED, " "), { ...time!, role: "until" }];
-  return { ...span, words: words.replace(/\((?:it|takes?|lasts?|about|around|for|is|[^\p{L}()])*\)/giu, " ").replace(/^([^(]*)\)/, "$1").replace(IS_NEXT, ""), time, minutes: lengths[0]?.minutes ?? null, part: partIn(said) ?? part, isNext: IS_NEXT.test(said) };
+  return { ...span, words: words.replace(/\((?:it|takes?|lasts?|about|around|for|is|[^\p{L}()])*\)/giu, " ").replace(/^([^(]*)\)/, "$1").replace(IS_NEXT, ""), time, minutes: lengths[0]?.minutes ?? null, part: partIn(said) ?? part, under: part, isNext: IS_NEXT.test(said) };
 }
 
 const partIn = (said: string): PartOfDay | null =>

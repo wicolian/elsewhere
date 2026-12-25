@@ -10,14 +10,14 @@ const wordsOf = (...lists: string[]) => lists.flatMap((list) => list.split(", ")
 
 /** Talk that only leads up to a thing: "so today I've got to", "then I need to". Peeled off one after another. */
 const LEADS = wordsOf(
-  "so, and, but, then, also, plus, just, maybe, next, later, finally, afterwards, after that, straight after that, right after that, in between, before that, before this, before then, somewhere in there, in there somewhere, somewhere, at some point, some time, again, quickly, hopefully, sometime, really, still, ok, okay, well, right, please",
+  "so, and, but, then, also, plus, actually, just, maybe, next, later, finally, afterwards, after that, straight after that, right after that, in between, before that, before this, before then, somewhere in there, in there somewhere, somewhere, at some point, some time, again, quickly, hopefully, sometime, really, still, ok, okay, well, right, please",
   "today, tomorrow, tonight, this morning, this afternoon, this evening, in the morning, in the afternoon, in the evening, during the morning, during the afternoon, during the evening, in the, first up, first i, first of all, nothing until, nothing till, nothing before",
   "i'm, i am, i was, i've, i'll, i'd, i, we're, we are, we've, we'll, we, he, she, they, there's, there is, there are, it's, it is, that's, let's",
   "got, gotta, have, had, has, need, needs, want, wants, going, gonna, wanna, will, should, must, to, be, been, get to, get ready for, go, do, doing, is, are, was, were, supposed to, meant to, due to, due, have to, planning to, planning, hoping to, trying to, try to, remember to, don't forget to, don't forget, booked in for, booked in at, booked in, booked, off to, heading to, head to, start, starting",
   "me, a, an, the, at, in, on, of, some, my, our, see, see the, another, coming, with, for",
 );
 const TRAILS = wordsOf(
-  "today, tomorrow, tonight, this morning, this afternoon, this evening, in the morning, in the afternoon, in the evening, near, near there, there, coming, again, please, too, as well, or so, sharp, sometime, some time, first thing, ideally, hopefully, me, late",
+  "today, tomorrow, tonight, this morning, this afternoon, this evening, in the morning, in the afternoon, in the evening, near, near there, there, coming, again, please, too, as well, or so, sharp, actually, sometime, some time, first thing, ideally, hopefully, me, late",
   "at, on, in, from, for, by, around, about, between, and, then, with, is, are, was, start, starts, i, so, because, before that, after that, before, after, afterwards, until, till, the, a, to, my, our",
 );
 const longestFirst = (all: string[]) => [...all].sort((a, b) => b.length - a.length).map(literal).join("|");
@@ -59,7 +59,7 @@ const RELATION = /\b(?:my|our) (?=(?:mum|mom|mummy|mommy|dad|daddy|grandma|grann
 const BASE: Record<string, string> = { picks: "pick", picking: "pick", takes: "take", taking: "take", drops: "drop", dropping: "drop", collects: "collect", collecting: "collect", fetches: "fetch", fetching: "fetch", gets: "get", getting: "get", brings: "bring", bringing: "bring", walks: "walk", walking: "walk", "looks after": "look after", "looking after": "look after", babysits: "babysit", babysitting: "babysit" };
 /** What you are doing is a thing to do: "picking up my niece", "cooking dinner". A swimming lesson is not. */
 const DOING: Record<string, string> = { ...BASE, cooking: "cook", making: "make", visiting: "visit", meeting: "meet", interviewing: "interview", feeding: "feed", returning: "return", buying: "buy", finishing: "finish", writing: "write", helping: "help", tidying: "tidy", cleaning: "clean" };
-const IS_DOING = new RegExp(`^(${Object.keys(DOING).filter((w) => /ing\b/.test(w)).join("|")}) (?!with|at|in|on|for|and|lesson|class|practice|party)(?=\\S)`, "i");
+const IS_DOING = new RegExp(`^(${Object.keys(DOING).filter((w) => /ing\b/.test(w)).join("|")}) (?!with|at|in|on|for|and|lesson|class|practice|party|prep|notes|room|agenda)(?=\\S)`, "i");
 /** Nobody is at "the teach". As a noun it reads well in every sentence. A swim, a run and a walk do so already. */
 const AS_NOUN: Record<string, string> = {
   teach: "teaching", coach: "coaching", present: "presentation", perform: "performance", rehearse: "rehearsal", write: "writing", read: "reading", edit: "editing", code: "coding", record: "recording", paint: "painting", draw: "drawing",
@@ -145,6 +145,8 @@ function named(said: string, people: People): Named | null {
     if (lift && !new RegExp(`^(?:${FETCH}|going|go)\\b`, "i").test(rest) && people.find(lift.groups!.who!, { child: true })?.role === "child") rest = after("take", rest);
   }
   strip();
+  // "Dinner's at 8", but not "dinner at Mum's"
+  if (/^\S+'s$/.test(rest) && kindOf(rest.slice(0, -2))) rest = rest.slice(0, -2);
   if (doer.role === "you" && !isAction(rest)) rest = TO_FETCH.test(rest) ? after("pick up", rest) : rest;
   rest = rest.replace(IS_DOING, (verb) => `${DOING[verb.trim().toLowerCase()]!} `);
   if (!isAction(rest)) rest = rest.replace(BARE_VERB, (verb) => AS_NOUN[verb.toLowerCase()]!).replace(TRAIN_WITH, "training ");

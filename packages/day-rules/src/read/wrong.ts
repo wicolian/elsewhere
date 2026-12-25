@@ -8,22 +8,25 @@ import { agree, clock, nameThing, toYou, upper } from "../words.ts";
 import { settle } from "./halves.ts";
 import type { People } from "./people.ts";
 import {
-  ANOTHER_DAY, CALLED_IN, CANT, FETCH_NOW, HELD, HURT, ILL, IN_REPAIR, IS_OVER, isStranded, LATE, MISSED, MOVED, NOT_FREE, NOT_READY, NOT_STARTED, NOT_THERE, OFF_SCHOOL, ON_THE_WAY, OVER, OVERSLEPT, RIDE, RIDE_TROUBLE, SCHOOL, SOONER_LATER, STAY_ON, STOPPED, WEATHER,
+  ANOTHER_DAY, CALLED_IN, CANT, FETCH_NOW, HELD, HURT, ILL, IN_REPAIR, IS_OVER, isStranded, LATE, MISSED, MOVED, NO_SERVICE, NOT_FREE, NOT_READY, NOT_STARTED, NOT_THERE, OFF_SCHOOL, ON_THE_WAY, OVER, OVERSLEPT, RIDE, RIDE_TROUBLE, SCHOOL, SOONER_LATER, STAY_ON, STOPPED, WEATHER,
 } from "./sounds.ts";
 import { lengthsIn, timesIn } from "./times.ts";
-import type { Time } from "./times.ts";
+import type { Clock, Time } from "./times.ts";
 
 export type Trouble = { shock: Shock; /** Said, and not understood. */ missed: number[]; /** Said, understood, and still a bit of a guess. */ guessed: { clause: number; says: string }[] };
 
 /** How much bad news does, except keep somebody away. */
 const othersIn = ({ add, move, stuck, travel }: Shock) => add.length + move.length + stuck.length + (travel ?? 0);
 
+/** A sentence, and the thing it gives a new time to when we know that already. */
+export type News = { said: string; about: string | null };
+
 /** Turn "the 11 got moved to 3" into what it does to a day. In `day.people` are only those who have a part in it. */
-export function wrongWith(day: Day, clauses: readonly string[], people: People): Trouble {
+export function wrongWith(day: Day, clauses: readonly News[], people: People): Trouble {
   const shock: Shock = { says: "", blocks: [], add: [], move: [], stuck: [], travel: null };
   const missed: number[] = [], guessed: Trouble["guessed"] = [], heard: string[] = [];
-  for (const [i, said] of clauses.entries()) {
-    const reader = new Reader(day, shock, people, said, (says) => guessed.push({ clause: i, says }));
+  for (const [i, news] of clauses.entries()) {
+    const reader = new Reader(day, shock, people, news, (says) => guessed.push({ clause: i, says }));
     const had = shock.blocks.length, others = othersIn(shock);
     let isHeard = reader.read();
     const strangers = shock.blocks.slice(had).filter((b) => !day.people.some((p) => p.key === b.who));
@@ -48,7 +51,7 @@ const LEFT_OUT: readonly (readonly [RegExp, string])[] = [
 ];
 
 function sentenceOf(said: string): string {
-  let rest = toYou(said.replace(/^\s*(?:(?:and|but|so|now|then|because|sorry|unfortunately|also)\s+)+/i, "")).replace(/[\s,.;!]+$/, "");
+  let rest = toYou(said.replace(/^\s*(?:(?:and|but|so|now|then|because|sorry|unfortunately|also|actually|oh|ah|well)\s+)+/i, "")).replace(/[\s,.;!]+$/, "");
   for (const [pattern, put] of LEFT_OUT) if (pattern.test(rest)) { rest = put + rest.charAt(0).toLowerCase() + rest.slice(1); break; }
   return `${upper(rest)}.`;
 }
@@ -59,6 +62,12 @@ const TEACHES: readonly (readonly [RegExp, RegExp])[] = [
   [/\b(?:prof|professor|lecturer|tutor)\b/, /\b(?:lecture|class|seminar|tutorial|tutoring|lab)\b/i],
 ];
 const SITTER = /\b(?:babysitter|sitter|nanny|childminder|au pair)\b/;
+/** What goes for everybody, or for nobody. */
+const SERVICES: readonly { said: RegExp; title: RegExp; place: Thing["place"] | null }[] = [
+  { said: /\b(?:trains?|rail\w*)\b/, title: /\b(?:trains?|rail)\b/i, place: "station" }, { said: /\b(?:bus|buses|coach|coaches)\b/, title: /\b(?:bus|coach)\b/i, place: null },
+  { said: /\b(?:tubes?|metro|underground|subway)\b/, title: /\b(?:tube|metro|underground|subway)\b/i, place: null }, { said: /\btrams?\b/, title: /\btram\b/i, place: null },
+  { said: /\b(?:ferry|ferries|boats?)\b/, title: /\b(?:ferry|boat)\b/i, place: null }, { said: /\b(?:flights?|planes?|air|airports?)\b/, title: /\b(?:flight|plane|fly)\b/i, place: "airport" },
+];
 /** Work that somebody can call you in for, or keep you at. */
 export const isJob = (t: Pick<Thing, "title" | "place" | "start" | "end">) => /\b(?:work|shift|office)\b/i.test(t.title) || (t.place === "work" && t.end - t.start >= 4 * 60);
 const VISITOR = /\b(?:engineer|plumber|electrician|man|guy|delivery|repair|handyman|builder|van)\b/i;
@@ -66,6 +75,9 @@ const TWO_HOURS = 2 * 60;
 const MIDNIGHT = 24 * 60, NOON = 12 * 60, EVENING = 18 * 60;
 /** What a ride takes at least when nobody has said how long it takes on a good day. */
 const RIDE_MINUTES = 20;
+const IS_SENTENCE = /(?:'s|'re|\b(?:is|are|will|got|has|have|starts?|begins?|moved|changed))\b/;
+/** Nothing gets moved to an hour before this one. */
+const EARLIEST = 6 * 60;
 
 class Reader {
   /** The sentence as we say it back. */
@@ -77,9 +89,11 @@ class Reader {
   readonly #shock: Shock;
   readonly #people: People;
   readonly #said: string;
+  readonly #about: Thing | null;
   readonly #guess: (says: string) => void;
-  constructor(day: Day, shock: Shock, people: People, said: string, guess: (says: string) => void) {
+  constructor(day: Day, shock: Shock, people: People, { said, about }: News, guess: (says: string) => void) {
     [this.#day, this.#shock, this.#people, this.#said, this.#guess] = [day, shock, people, said, guess];
+    this.#about = day.things.find((t) => t.key === about) ?? null;
     this.why = sentenceOf(said);
     this.#low = said.toLowerCase().replace(/[’‘]/g, "'");
     this.#now = nowIn(day);
@@ -89,6 +103,7 @@ class Reader {
   /** The first way to understand it wins, the most telling one first. */
   read(): boolean {
     const low = this.#low, hasTime = this.#times.length > 0;
+    if (this.#about && hasTime) return this.#hasNewTime(this.#about);
     if (IS_OVER.test(low) && !LATE.test(low)) return true;
     if (OVERSLEPT.test(low)) return this.#overslept();
     if (NOT_STARTED.test(low) && this.#notStarted()) return true;
@@ -107,6 +122,7 @@ class Reader {
     if (MOVED.test(low) && hasTime && this.#move()) return true;
     if (MISSED.test(low)) return this.#missed();
     if (IN_REPAIR.test(low)) return this.#notReady();
+    if (NO_SERVICE.test(low)) return this.#noService();
     if (isStranded(low) || (RIDE.test(low) && RIDE_TROUBLE.test(low) && !/\bflight\b/.test(low))) return this.#slower();
     if (SITTER.test(low) && (CANT.test(low) || STOPPED.test(low))) return this.#noSitter();
     if ((CANT.test(low) || NOT_THERE.test(low)) && this.#away()) return true;
@@ -151,7 +167,7 @@ class Reader {
   #calledIn(): boolean {
     const job = this.#jobs()[0], to = this.#times.at(-1)!;
     if (!job) return false;
-    const start = this.#settled(to, this.#now, job);
+    const start = this.#nearest(to, job);
     this.#shock.move.push({ thing: job.key, start, end: job.end > start ? job.end : start + job.end - job.start });
     return true;
   }
@@ -256,15 +272,22 @@ class Reader {
     return true;
   }
 
+  #hasNewTime(thing: Thing): boolean {
+    this.#move();
+    // "Actually gym at 7" is no sentence to put into a letter.
+    if (!IS_SENTENCE.test(this.#low)) this.why = `${upper(nameThing(thing))} ${agree(thing, "is")} at ${clock(this.#shock.move.at(-1)!.start)} now.`;
+    return true;
+  }
+
   #move(): boolean {
     const to = this.#times.at(-1)!;
     const isSchool = SCHOOL.test(this.#low) && /\b(?:finish|clos|let|end)/.test(this.#low);
-    const thing = isSchool ? this.#day.things.find((t) => t.place === "school" && t.with.some((p) => this.#people.all.some((x) => x.key === p && x.role === "child"))) : this.#thing(this.#called ?? (this.#times.length > 1 ? this.#times[0]!.start.minute : null), { people: true });
+    const thing = this.#about ?? (isSchool ? this.#day.things.find((t) => t.place === "school" && t.with.some((p) => this.#people.all.some((x) => x.key === p && x.role === "child"))) : this.#thing(this.#called ?? (this.#times.length > 1 ? this.#times[0]!.start.minute : null), { people: true }));
     if (!thing) return false;
-    const start = this.#settled(to, thing.start, thing);
+    const start = this.#nearest(to, thing);
     const long = thing.end - thing.start, isWindow = thing.where === HOME && thing.with.length < 2 && long > TWO_HOURS && VISITOR.test(thing.title);
     // "Between 8 and 12" was when he could come. He does not stay for four hours.
-    const end = to.end ? Math.max(start + 10, this.#settled({ ...to, start: to.end }, start)) : start + (isWindow ? TWO_HOURS : long);
+    const end = to.end ? firstAfter(start, to.end) : start + (isWindow ? TWO_HOURS : long);
     this.#shock.move.push({ thing: thing.key, start, end });
     return true;
   }
@@ -328,9 +351,20 @@ class Reader {
     const ride = length ? length : /\bthree times|triple\b/.test(low) ? travel * 3 : /\btwice|double|traffic|slow|mess|chaos\b/.test(low) ? travel * 2 : Math.max(travel * 2.5, travel + 30);
     this.#shock.travel = Math.max(this.#shock.travel ?? 0, Math.ceil(ride / 5) * 5);
     // A strike does not only slow you down. The train itself is off.
-    if (/\b(?:trains?|bus|buses|tram|ferry)\b/.test(low) && !/\b(?:slow|mess|chaos|delays?|delayed)\b/.test(low))
-      for (const t of this.#day.things) if (t.state === "on" && t.place === "station" && isAhead(this.#day, t)) this.#stuck(t);
+    if (!/\b(?:slow|mess|chaos|delays?|delayed)\b/.test(low)) this.#allOff();
     return true;
+  }
+
+  /** "No trains today", "the airport is closed": every one of them is off, and the ways in town take longer. */
+  #noService(): boolean {
+    return /\b(?:flights?|planes?|air|airports?|ferry|ferries|boats?)\b/.test(this.#low) ? this.#allOff() : this.#slower();
+  }
+  #allOff(): boolean {
+    const off = SERVICES.filter(({ said }) => said.test(this.#low)), isBy = (t: Thing) => SERVICES.find(({ title }) => title.test(t.title));
+    // "Trip to Leeds" from the station is by train, when nothing else is said.
+    const all = this.#day.things.filter((t) => t.state === "on" && isAhead(this.#day, t) && off.some((service) => (isBy(t) ? isBy(t) === service : service.place === t.place)));
+    for (const t of all) this.#stuck(t);
+    return all.length > 0;
   }
 
   /** Rob is late, not you. What you do with him alone starts when he is there. The others start without him. */
@@ -367,6 +401,13 @@ class Reader {
     const [found] = settle([{ time: { ...time, role: "at", end: null }, kind: thing ? kindOf(thing.title) : null, part: null, minutes: 30 }], Math.min(near, this.#now));
     const at = found!.start;
     return at < this.#now + least && at + NOON < MIDNIGHT && !time.start.sure ? at + NOON : at;
+  }
+
+  /** "At 11 now", about a shift that was at two: of the two elevens the one that is nearer to it, and still to come. */
+  #nearest(time: Time, thing: Thing): Minute {
+    const { minute, sure } = time.start, far = (at: Minute) => Math.abs(at - thing.start);
+    const all = sure || minute >= NOON ? [] : [minute, minute + NOON].filter((at) => at > this.#now && at >= EARLIEST);
+    return all.sort((a, b) => far(a) - far(b))[0] ?? this.#settled(time, thing.start, thing);
   }
 
   #somebody = (): Person => this.#named() ?? this.#people.you;
@@ -411,6 +452,9 @@ class Reader {
     return best;
   }
 }
+
+/** "12 to 8" is over at eight in the evening. */
+const firstAfter = (start: Minute, { minute, sure }: Clock): Minute => [minute, minute + NOON, minute + MIDNIGHT].find((m) => m > start && !(sure && m === minute + NOON))!;
 
 const FILLING = new Set("the and with got has was for just now today been cancelled canceled moved can't from make this that until till not won't ready have they their your said says".split(" "));
 /** "Jo is stuck at work": a name, when what follows is what people do. */

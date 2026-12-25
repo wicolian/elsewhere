@@ -44,15 +44,18 @@ const AFTER_NAME =
   /^(?:\s*$|\s*[^\p{L}\s]|'s?\b|\s+(?:and|from|at|to|up|off|after|before|with|in|on|for|by|then|home|first|when|who|over|round|about|again|early|later|today|tonight|tomorrow)\b)/iu;
 
 const NAME = "[A-Za-zÀ-ÖØ-öø-ÿ][A-Za-zÀ-ÖØ-öø-ÿ'-]*";
-const WITH = new RegExp(`\\b(?:with|w/|and|for)\\s+((?:(?:my|our|the|old|new)\\s+)*${NAME})`, "gi");
+/** Whoever you call "Mr Patel" does not do your school run. */
+const FORMAL = /^(?:mr|mrs|ms|miss|prof|professor|doctor)$/i;
+const FULL_NAME = `(?:(?:mr|mrs|ms|miss|prof|professor|doctor)\\s+)?${NAME}`;
+const WITH = new RegExp(`\\b(?:with|w/|and|for)\\s+((?:(?:my|our|the|old|new)\\s+)*${FULL_NAME})`, "gi");
 /** Whoever a verb is about: "pick up Leo", "meeting Lena", "call mum". */
 export const FETCH =
   "pick(?:s|ing)? up|pick(?:s|ing)?|collect(?:s|ing)?|fetch(?:es|ing)?|drop(?:s|ping)?(?: off)?|get(?:s|ting)?|bring(?:s|ing)?|tak(?:es?|ing)|walk(?:s|ing)?";
 const VERB = new RegExp(
-  `\\b(?:${FETCH}|look(?:s|ing)? after|babysit(?:s|ting)?|meet(?:ing)?|interview(?:ing)?|call|ring|phone|facetime|see|visit)\\s+((?:(?:my|our|the)\\s+)*${NAME})`,
+  `\\b(?:${FETCH}|look(?:s|ing)? after|babysit(?:s|ting)?|meet(?:ing)?|interview(?:ing)?|call|ring|phone|facetime|see|visit)\\s+((?:(?:my|our|the)\\s+)*${FULL_NAME})`,
   "gi",
 );
-const OWNER = new RegExp(`(?<!at )\\b(${NAME})'s?\\s+(?!evening|meeting|play)`, "g");
+const OWNER = new RegExp(`(?<!at |\\bSt )\\b(${NAME})'s?\\s+(?!evening|meeting|play)`, "g");
 /** What they are to you, with a name after it. */
 const RELATIVE =
   /\b(?:(?:my|our) )?(son|daughter|niece|nephew|baby|toddler|aunt|auntie|uncle|cousin|sister|brother|friend|mate|husband|wife|partner|girlfriend|boyfriend|neighbour|neighbor) (?=(\p{Lu}[\p{L}'-]+))/gu;
@@ -88,6 +91,15 @@ export class People {
     if (/^(?:me|i|myself|i'm|i'll|i've)$/.test(low)) return this.you;
     if (NO_NAME.has(low) || low.length < 2) return null;
 
+    const formal = words.length > 1 && FORMAL.test(words.at(-2)!) ? upper(words.at(-2)!.toLowerCase()) : null;
+    if (formal) {
+      if (!/^\p{Lu}/u.test(word)) return null;
+      const name = `${formal} ${word}`;
+      return (
+        this.all.find((p) => p.name === name) ??
+        this.#add(name, formal === "Doctor" ? "desk" : "adult", "work")
+      );
+    }
     const known = this.all.find((p) => [low, `your ${low}`, `the ${low}`].includes(p.name.toLowerCase()));
     if (known) {
       if (given.child && known.role === "adult" && !CALLED.test(low) && !FAMILY.test(low))

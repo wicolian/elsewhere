@@ -87,3 +87,17 @@ it.each(["dad looks after Leo from 4 to 6", "Dad is looking after Leo from 4 to 
     expect(day.people.find((p) => p.key === "leo")?.role).toBe("child");
   },
 );
+
+it.each([
+  ["Dentist at 3 with Ada, work 9 to 1", ["Ada child home"]],
+  ["Ada's dentist at 3, work 9 to 1", ["Ada child home"]],
+  ["Playground with Ada at 4, work 9 to 1", ["Ada child home"]],
+  ["Doctor at 10 with my husband Raj, work 1 to 5", ["Raj adult home"]],
+  ["Appointment with Dr. Shah at 3, call Mrs. Jones at 9", ["Doctor Shah desk work", "Mrs Jones adult work"]],
+  ["Drop Leo at St. Mary's at 8:30 am", ["Leo child home"]],
+])("nobody asks a child or Mrs Jones to do the school run: %s", (text, people) => {
+  const { day, unsure } = read(text, { minute: 420 });
+  const named = day.people.filter((p) => p.role !== "you" && !p.name.startsWith("The "));
+  expect(named.map((p) => `${p.name} ${p.role} ${p.side}`)).toEqual(people);
+  expect(unsure).toEqual([]);
+});

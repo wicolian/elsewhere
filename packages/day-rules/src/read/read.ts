@@ -399,6 +399,14 @@ function aboutIt(said: string, clause: Span, all: readonly Span[], drafts: reado
     : said;
 }
 
+/** You go to the dentist or the playground with your child. Nobody takes a friend along, and "my husband Raj" says who he is. */
+const FOR_A_CHILD =
+  "(?:dentist|orthodontist|hygienist|doctor|gp|pa?ediatrician|optician|speech therap(?:y|ist)|vaccination|jab|check-?up|playground|soft play|play ?date|(?:toddler|baby) (?:group|class)|bath ?time|bed ?time)";
+const WITH_YOUR_CHILD = new RegExp(
+  `\\b${FOR_A_CHILD}s? (?:.* )?(?:with|for) (?!(?:my|your|our|the)\\b)\\p{L}|^\\p{L}+'s ${FOR_A_CHILD}\\b`,
+  "iu",
+);
+
 function draftOf(piece: Piece, people: People, last: Draft | undefined): Draft | null {
   const near = nearIn(piece.words),
     hasMore = near !== null && /\p{L}{2}/u.test(near.rest),
@@ -424,8 +432,11 @@ function draftOf(piece: Piece, people: People, last: Draft | undefined): Draft |
   }
   // Whoever has to be brought somewhere is a child, unless they arrive at a station.
   const isRide = !/\b(?:station|airport)\b/i.test(title) && isTrip;
+  const isChilds = WITH_YOUR_CHILD.test(title);
   const everybody = others.map((p) =>
-    isRide && p.role === "adult" && p !== named.doer ? (people.find(p.name, { child: true }) ?? p) : p,
+    (isRide || isChilds) && p.role === "adult" && p !== named.doer
+      ? (people.find(p.name, { child: true }) ?? p)
+      : p,
   );
   for (const p of people.all)
     if (
@@ -462,7 +473,14 @@ function draftOf(piece: Piece, people: People, last: Draft | undefined): Draft |
     doer = (carer && people.find(`the ${/respite/i.test(carer[1]!) ? "carer" : carer[1]}`)) || named.doer;
   const desk = deskOf(title),
     guests = everybody.filter((p) => p !== doer);
-  const all = [...new Set([...guests, ...(desk && doer.role === "you" ? [people.desk(desk, "home")] : [])])];
+  const all = [
+    ...new Set([
+      ...guests,
+      ...(desk && doer.role === "you" && !guests.some((p) => p.role === "desk")
+        ? [people.desk(desk, "home")]
+        : []),
+    ]),
+  ];
   const thing: Thing = {
     key: "",
     title,

@@ -154,6 +154,8 @@ const HOUR = "one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve";
 const FILLERS =
   /(?<![\d.!?\n,] ?)\bactually\b,?\s*|\bactually(?=\s*(?:[,.!?\n]|$))|\b(?:um+|uh+|erm+|er|hmm+|lol|haha+|you know|i mean|basically|literally|obviously|oh yeah|oh yes)\b,?\s*|\blike,\s*|(?<=\b(?:then|so|and|at|is|for|by) )like\s+/gi;
 const FIXES: readonly Fix[] = [
+  // The dot in "Dr. Shah" ends no sentence.
+  [/\b(dr|mr|mrs|ms|prof|st)\.(?= ?\p{Lu})/giu, (m) => m[1]!],
   [/\bw\/\s*/gi, () => "with "],
   [
     /(?<![\p{L}\p{N}])['’]?[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu,

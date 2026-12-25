@@ -9,10 +9,10 @@ import type { MutationCtx } from "./_generated/server";
 import { BURST_MS } from "./limits";
 import type { channel } from "./schema";
 import { origins } from "./services";
+import { APP } from "./telling";
 
 export type Channel = Infer<typeof channel>;
 const CHANNELS = ["whatsapp", "imessage"] as const;
-export const APP: Record<Channel, string> = { whatsapp: "WhatsApp", imessage: "iMessage" };
 
 /** The apps a day can be texted from here. None until everything is set. */
 export function channels(): Channel[] {

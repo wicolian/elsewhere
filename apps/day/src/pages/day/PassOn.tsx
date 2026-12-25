@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { WRITES } from "../../live/apps";
 import type { Letter } from "../../live/types";
 import { inside } from "./words";
 
@@ -15,19 +16,22 @@ export function PassOn({ name, letter }: { name: string; letter: Letter }) {
     await navigator.clipboard.writeText(words);
     setCopied(true);
   };
-  const body = encodeURIComponent(words);
   return (
     <span className="ways-on">
       {phone && (
         <>
-          <a href={`sms:${phone}?&body=${body}`}>Text {inside(name)}</a>
-          <a href={`https://wa.me/${phone.replace(/\D/g, "")}?text=${body}`} target="_blank" rel="noreferrer">
+          <a href={WRITES.imessage(phone, words)}>Text {inside(name)}</a>
+          <a href={WRITES.whatsapp(phone, words)} target="_blank" rel="noreferrer">
             WhatsApp
           </a>
         </>
       )}
       {email && (
-        <a href={`mailto:${email}?subject=${encodeURIComponent("A change of plan")}&body=${body}`}>Email</a>
+        <a
+          href={`mailto:${email}?subject=${encodeURIComponent("A change of plan")}&body=${encodeURIComponent(words)}`}
+        >
+          Email
+        </a>
       )}
       <button type="button" className="quiet" onClick={() => void elsewhere()}>
         {copied

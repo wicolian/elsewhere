@@ -1,7 +1,10 @@
 // What a phone gets to read. Every text is plain words, short enough to read at a red light, and says only what the rules
-// or the agents have really done. The page uses the first two as well, so that both call a day by the same words.
+// or the agents have really done. The page shares the first few, so that both call a day by the same words.
 import { clock, list, nameOf, problems } from "day-rules";
 import type { Change, Day } from "day-rules";
+import type { Channel } from "./photon";
+
+export const APP: Record<Channel, string> = { whatsapp: "WhatsApp", imessage: "iMessage" };
 
 const NUMBERS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"];
 /** A number at the start of a sentence. */

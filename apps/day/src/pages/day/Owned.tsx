@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useAccount } from "../../live/account";
 import type { DayState, Owning } from "../../live/types";
+import { TextIt } from "./TextIt";
 
 type Props = { owning: Owning; state: DayState };
 
@@ -10,6 +11,8 @@ export function Owned({ owning, state }: Props) {
   const account = useAccount();
   const [here] = useLocation();
   const [sure, setSure] = useState(false);
+  const [texting, setTexting] = useState(false);
+  const { phone } = owning;
   if (sure)
     return (
       <p className="owned">
@@ -22,8 +25,15 @@ export function Owned({ owning, state }: Props) {
         </button>
       </p>
     );
+  if (phone && (texting || phone.link?.state === "waiting"))
+    return <TextIt phone={phone} close={() => setTexting(false)} />;
   return (
     <p className="owned">
+      {phone && (
+        <button type="button" className="quiet" onClick={() => setTexting(true)}>
+          {phone.link ? "Linked to your phone" : "Text it from your phone"}
+        </button>
+      )}
       {owning.rephrase && !state.letters.length && (
         <button type="button" className="quiet" onClick={owning.rephrase}>
           Change what I said

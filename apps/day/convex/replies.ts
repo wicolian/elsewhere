@@ -1,0 +1,113 @@
+// What a person gets from a letter: a page about their part of the day, and a way to say yes or no. The link is all they
+// need, and all it opens.
+import { v } from "convex/values";
+import { onlyForReal, refuse } from "./access";
+import { internal } from "./_generated/api";
+import type { Doc, Id } from "./_generated/dataModel";
+import type { QueryCtx } from "./_generated/server";
+import { internalMutation, mutation, query } from "./elsewhere";
+import type { Ctx } from "./letters";
+import { atMost, NOTE_CHARS, PEOPLE_KEPT } from "./limits";
+import { rowsOf } from "./rows";
+
+const OLD_LINK = "This link is old. Ask whoever sent it for a new one.";
+
+async function letterOf(ctx: Pick<QueryCtx, "db">, token: string) {
+  const reply = await ctx.db.query("replies").withIndex("by_token", (q) => q.eq("token", token)).unique();
+  const letter = reply && (await ctx.db.get("letters", reply.letter));
+  const day = letter && (await ctx.db.get("days", letter.day));
+  return day ? { letter, day } : refuse(OLD_LINK);
+}
+
+export const view = query({
+  args: { token: v.string() },
+  handler: async (ctx, { token }) => {
+    onlyForReal(ctx);
+    const { letter, day } = await letterOf(ctx, token);
+    const [people, things] = await Promise.all([rowsOf(ctx, "people", day._id), rowsOf(ctx, "things", day._id)]);
+    return {
+      to: people.find(({ key }) => key === letter.to)?.name ?? "",
+      text: letter.text, asks: letter.asks, state: letter.state, note: letter.note,
+      midnight: day.midnight, sample: day.sample !== null,
+      // Only what the letter is about, and of that only what this person needs to know.
+      things: things.filter(({ key }) => letter.about.includes(key))
+        .map(({ title, place, where, start, end, state, doer }) => ({ title, place, where, start, end, state, yours: doer === letter.to })),
+    };
+  },
+});
+
+export const answer = mutation({
+  args: { token: v.string(), answer: v.union(v.literal("yes"), v.literal("no")), note: v.optional(v.string()) },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    onlyForReal(ctx);
+    const { letter } = await letterOf(ctx, args.token);
+    await atMost(ctx, "answerPerLetter", letter._id, "That was quick. Wait a moment and try again.");
+    const note = args.note?.trim() || null;
+    if (note && note.length > NOTE_CHARS) refuse(`Keep the note under ${NOTE_CHARS} letters.`);
+    if (letter.state === args.answer) return null;
+    if (letter.state === "replaced") refuse("This has changed since. There is a newer message for you.");
+    if (letter.state !== "sent") refuse("You have answered this already.");
+    await take(ctx, letter, args.answer, note);
+    return null;
+  },
+});
+
+/** An answer is a new fact. After a no, this person cannot do these things, and the day has to be put right again. */
+async function take(ctx: Ctx, letter: Doc<"letters">, answer: "yes" | "no", note: string | null) {
+  await ctx.db.patch("letters", letter._id, { state: answer, note });
+  if (answer === "yes" || !letter.asks) return;
+  const [people, things, blocks] = await Promise.all([
+    rowsOf(ctx, "people", letter.day), rowsOf(ctx, "things", letter.day), rowsOf(ctx, "blocks", letter.day),
+  ]);
+  const { name, role } = people.find(({ key }) => key === letter.to) ?? { name: "They", role: "adult" };
+  for (const thing of things) {
+    // Only if it is still theirs: you may have changed your mind while they were thinking.
+    if (!letter.about.includes(thing.key) || thing.state !== "on" || (thing.doer !== letter.to && !thing.with.includes(letter.to))) continue;
+    const why = `${name} said no to ${thing.title}.`;
+    // A business has no day of its own to block. It just does not work out.
+    if (role === "desk") await ctx.db.patch("things", thing._id, { stuck: why });
+    else {
+      const key = `no-${letter.to}-${thing.key}-${blocks.length}`;
+      await ctx.db.insert("blocks", { day: letter.day, key, who: letter.to, from: thing.start, until: thing.end, where: null, why });
+    }
+    await ctx.db.patch("days", letter.day, { wrong: why });
+    await remember(ctx, letter.day, name, thing.title);
+  }
+}
+
+/** Somebody with an account does not have to ask the same person the same thing twice. */
+async function remember(ctx: Ctx, id: Id<"days">, name: string, title: string) {
+  const account = (await ctx.db.get("days", id))?.account;
+  if (!account) return;
+  const known = (await ctx.db.query("contacts").withIndex("by_account", (q) => q.eq("account", account)).take(PEOPLE_KEPT))
+    .find((one) => one.name.toLowerCase() === name.toLowerCase());
+  if (known && !known.saidNo.includes(title)) await ctx.db.patch("contacts", known._id, { saidNo: [title, ...known.saidNo].slice(0, 20) });
+}
+
+/**
+ * On a sample day the app plays the people, and the page says so. They answer within seconds. Once a day the first
+ * grown-up who is asked for something says no, because that is what a day is like.
+ */
+export const play = internalMutation({
+  args: { letter: v.id("letters") },
+  handler: async (ctx, args) => {
+    const letter = await ctx.db.get("letters", args.letter);
+    if (!letter?.asks) return;
+    const all = await rowsOf(ctx, "letters", letter.day);
+    const waiting = all.filter((one) => one.asks && one.state === "sent");
+    await ctx.scheduler.runAfter(1_500 + 1_200 * waiting.length, internal.replies.playAnswer, args);
+  },
+});
+export const playAnswer = internalMutation({
+  args: { letter: v.id("letters") },
+  handler: async (ctx, args) => {
+    const letter = await ctx.db.get("letters", args.letter);
+    if (letter?.state !== "sent") return;
+    const all = await rowsOf(ctx, "letters", letter.day);
+    const person = (await rowsOf(ctx, "people", letter.day)).find(({ key }) => key === letter.to);
+    const refused = all.some(({ state }) => state === "no");
+    const busy = !refused && person?.role === "adult" && all.filter(({ asks }) => asks).length > 1;
+    await take(ctx, letter, busy ? "no" : "yes", busy ? "Sorry, I am stuck here until later." : null);
+  },
+});

@@ -1,0 +1,65 @@
+// The one door. Whoever wants to see or change a day comes through `enter`, and nothing else compares tokens.
+import { ConvexError, v } from "convex/values";
+import { internal } from "./_generated/api";
+import type { Doc, Id } from "./_generated/dataModel";
+import { internalQuery } from "./_generated/server";
+import type { QueryCtx } from "./_generated/server";
+import { worlds } from "./elsewhere";
+
+export type Ctx = Pick<QueryCtx, "db" | "runQuery" | "auth"> & { world?: { id: string } | null };
+
+/** What a caller can show: the token this browser keeps, or the token in a link the owner made. */
+export type Key = { visitor?: string | undefined; share?: string | undefined };
+export const key = { visitor: v.optional(v.string()), share: v.optional(v.string()) };
+
+/** An agent at work for the owner. A symbol cannot come in over the wire, so no caller can claim to be one. */
+export const CREW = Symbol("an agent at work for the owner");
+
+/** Stop with a sentence the screen can show as it is. */
+export function refuse(sentence: string): never {
+  throw new ConvexError(sentence);
+}
+
+export const GONE = "There is no day here. The link is old, or the day belongs to somebody else.";
+
+/** The account that is signed in, or null. */
+export const accountOf = async (ctx: Pick<QueryCtx, "auth">): Promise<string | null> =>
+  (await ctx.auth.getUserIdentity())?.tokenIdentifier ?? null;
+
+export type Entered = { day: Doc<"days">; owner: boolean };
+
+/** The day, if this caller may see or change it. In a copy, the row is the copy's and the rights are those of now. */
+export async function enter(ctx: Ctx, id: Id<"days">, who: Key | typeof CREW, to: "see" | "change"): Promise<Entered> {
+  const day = await ctx.db.get("days", id);
+  const real = ctx.world ? await ctx.runQuery(internal.access.asItIs, { day: id, world: ctx.world.id }) : day;
+  // A private day and a day that never was get the same answer.
+  if (!day || !real) refuse(GONE);
+  if (who === CREW) return { day, owner: true };
+  const owner = real.account === null ? !!who.visitor && who.visitor === real.visitor : (await accountOf(ctx)) === real.account;
+  const guest = real.sample !== null || (real.share !== null && who.share === real.share);
+  if (!owner && !guest) refuse(GONE);
+  if (!owner && to === "change") refuse("Only the person whose day this is can change it.");
+  return { day, owner };
+}
+
+/** The real row, asked for from inside a copy. A copy only ever answers for the day it is a copy of. */
+export const asItIs = internalQuery({
+  args: { day: v.id("days"), world: v.string() },
+  handler: async (ctx, { day, world }): Promise<Doc<"days"> | null> => {
+    const copy = await worlds.get(ctx, world);
+    return (copy?.meta as { day?: string } | null)?.day === day ? await ctx.db.get("days", day) : null;
+  },
+});
+
+/** A token has to be long enough that nobody guesses it. */
+export function checkVisitor(visitor: string) {
+  if (visitor.length < 16 || visitor.length > 64) refuse("That visitor token is not valid.");
+}
+
+/** For what only makes sense for real: answering a letter, signing in. */
+export function onlyForReal(ctx: { world: object | null }) {
+  if (ctx.world) refuse("That only works on the real day, not on a plan.");
+}
+
+/** A link nobody can guess. */
+export const newToken = () => crypto.randomUUID().replaceAll("-", "");

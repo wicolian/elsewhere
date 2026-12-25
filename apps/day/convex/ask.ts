@@ -1,0 +1,139 @@
+// "Give me eight days that still work." An ask opens a copy of the day for each agent and merges the one you keep.
+import { problems, TEMPERS } from "day-rules";
+import { v } from "convex/values";
+import { enter, key, newToken, refuse } from "./access";
+import { internal } from "./_generated/api";
+import type { Doc, Id } from "./_generated/dataModel";
+import { internalMutation, mutation, query } from "./_generated/server";
+import type { QueryCtx } from "./_generated/server";
+import { agentIn, handToRules, openCopy, temperOf } from "./crew";
+import { agentsOf, closeAsk, isOpen, openAsk, stopAsk } from "./desk";
+import { worlds } from "./elsewhere";
+import { AGENTS, ASK_LIFE_MS, atMost, THINK_MS } from "./limits";
+import { tellClash } from "./clashes";
+import { load } from "./rows";
+
+const OVER = "These plans are no longer open. Ask for eight new ones.";
+
+export const start = mutation({
+  args: { day: v.id("days"), ...key },
+  returns: v.id("asks"),
+  handler: async (ctx, { day: id, ...who }) => {
+    const { day } = await enter(ctx, id, who, "change");
+    if (!problems(await load(ctx, day)).length) refuse("Nothing is wrong with this day. Say what happened first.");
+    await atMost(ctx, "askPerVisitor", day.account ?? day.visitor ?? day._id, "That is all the plans for this hour. Try again later.");
+    await atMost(ctx, "askPerDay", undefined, "The agents have made all the plans they can today. Try again tomorrow.");
+    const before = await openAsk(ctx, day._id);
+    if (before) await stopAsk(ctx, before);
+
+    const ask = await ctx.db.insert("asks", { day: day._id, state: "working", kept: null, startedAt: Date.now(), readyAt: null });
+    for (const index of TEMPERS.slice(0, AGENTS).keys()) {
+      const lease = newToken();
+      const agent = await ctx.db.insert("agents", {
+        day: day._id, ask, index, world: await openCopy(ctx, day._id, index), lease, mode: "rules", state: "working", fixedByRules: false,
+        doing: "Reading your day", todo: null, plans: 0, again: 0, outcome: null, rank: null,
+      });
+      // Not all in the same instant: it is easier to follow, and they do not stand in each other's way.
+      await ctx.scheduler.runAfter(index * 40, internal.crew.step, { agent, lease });
+    }
+    await ctx.scheduler.runAfter(THINK_MS, internal.ask.hurry, { ask });
+    await ctx.scheduler.runAfter(ASK_LIFE_MS, internal.ask.expire, { ask });
+    return ask;
+  },
+});
+
+/** The plans of a day that are open right now, for a screen that has just been opened. */
+export const current = query({
+  args: { day: v.id("days"), ...key },
+  returns: v.union(v.id("asks"), v.null()),
+  handler: async (ctx, { day: id, ...who }) => (await openAsk(ctx, (await enter(ctx, id, who, "see")).day._id))?._id ?? null,
+});
+
+export const view = query({
+  args: { ask: v.id("asks"), ...key },
+  handler: async (ctx, { ask: id, ...who }) => {
+    const ask = (await ctx.db.get("asks", id)) ?? refuse(OVER);
+    await enter(ctx, ask.day, who, "see");
+    const agents = isOpen(ask) || ask.kept ? await agentsOf(ctx, ask._id) : [];
+    return {
+      day: ask.day, state: ask.state, kept: ask.kept, startedAt: ask.startedAt, readyAt: ask.readyAt,
+      agents: agents.map(({ index, world, state, mode, fixedByRules, doing, outcome, rank }) => {
+        const { key, name, says } = TEMPERS[index]!;
+        const { shape: _, ...result } = outcome ?? { shape: null, problems: [], changes: [], letters: [], measure: null };
+        return { key, name, says, world, state, mode, fixedByRules, doing, rank, ...result };
+      }),
+    };
+  },
+});
+
+/** The plan, its ask and its day, for somebody who may see it. Every plan of an ask that is over is gone. */
+async function planOf(ctx: QueryCtx, world: string, who: { visitor?: string; share?: string }, to: "see" | "change") {
+  const agent = (await agentIn(ctx, world)) ?? refuse(OVER);
+  const { day } = await enter(ctx, agent.day, who, to);
+  const ask = await ctx.db.get("asks", agent.ask);
+  if (!isOpen(ask)) refuse(OVER);
+  return { agent, ask, day };
+}
+
+/** What keeping this plan would do, and what stands in the way right now. */
+export const review = query({
+  args: { world: v.string(), ...key },
+  handler: async (ctx, { world, ...who }) => {
+    const { agent, day } = await planOf(ctx, world, who, "see");
+    const people = new Map((await load(ctx, day)).people.map((person) => [person.key, person.name]));
+    return {
+      name: temperOf(agent).name,
+      changes: agent.outcome?.changes ?? [],
+      problems: agent.outcome?.problems ?? [],
+      letters: (agent.outcome?.letters ?? []).map((letter) => ({ ...letter, name: people.get(letter.to) ?? letter.to })),
+      clashes: await tell(ctx, (await worlds.preview(ctx, world)).clashes),
+    };
+  },
+});
+
+const tell = (ctx: QueryCtx, clashes: Parameters<typeof tellClash>[0][]) =>
+  Promise.all(clashes.map(async (clash) => tellClash(clash, await ctx.db.get(clash.id as Id<"things">))));
+
+export const keep = mutation({
+  args: { world: v.string(), ...key, settle: v.optional(v.record(v.string(), v.union(v.literal("reality"), v.literal("world")))) },
+  handler: async (ctx, { world, settle = {}, ...who }) => {
+    const { agent, ask, day } = await planOf(ctx, world, who, "change");
+    if (agent.state !== "done") refuse("This plan is not finished yet.");
+    const merged = await worlds.merge(ctx, world, { settle });
+    if (!merged.ok) return { ok: false as const, clashes: await tell(ctx, merged.clashes) };
+    // The day may have moved on since the copy was made. Refusing here undoes the merge, letters and all.
+    const wrong = problems(await load(ctx, day)).map(({ says }) => says).filter((says) => !agent.outcome!.problems.includes(says));
+    if (wrong.length) refuse(`This plan does not work any more. ${wrong[0]}`);
+    await closeAsk(ctx, ask, world);
+    return { ok: true as const, changed: merged.added + merged.changed + merged.removed, sent: agent.outcome!.letters.length };
+  },
+});
+
+export const stop = mutation({
+  args: { ask: v.id("asks"), ...key },
+  returns: v.null(),
+  handler: async (ctx, { ask: id, ...who }) => {
+    const ask = (await ctx.db.get("asks", id)) ?? refuse(OVER);
+    await enter(ctx, ask.day, who, "change");
+    if (isOpen(ask)) await stopAsk(ctx, ask);
+    return null;
+  },
+});
+
+/** Whoever is still thinking has had its time. The rules finish the job. */
+export const hurry = internalMutation({
+  args: { ask: v.id("asks") },
+  handler: async (ctx, { ask }) => {
+    if ((await ctx.db.get("asks", ask))?.state !== "working") return;
+    const slow: Doc<"agents">[] = (await agentsOf(ctx, ask)).filter(({ state }) => state === "working");
+    for (const agent of slow) await handToRules(ctx, agent);
+  },
+});
+
+export const expire = internalMutation({
+  args: { ask: v.id("asks") },
+  handler: async (ctx, args) => {
+    const ask = await ctx.db.get("asks", args.ask);
+    if (isOpen(ask)) await stopAsk(ctx, ask);
+  },
+});

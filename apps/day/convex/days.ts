@@ -1,0 +1,108 @@
+// A day: make one, look at it, be there, give out a link, delete it.
+// Only `view` works inside a plan. The others use Convex's own builders: no plan has to remember how things were before a
+// day began, and what is deleted should not live on in the memory of one.
+import { SAMPLES } from "day-rules";
+import type { Day } from "day-rules";
+import { v } from "convex/values";
+import { accountOf, checkVisitor, enter, key, newToken, refuse } from "./access";
+import { mutation } from "./_generated/server";
+import { query } from "./elsewhere";
+import { atMost } from "./limits";
+import { load, rowsOf, save } from "./rows";
+import { drop } from "./sweep";
+
+const HOUR = 3_600_000;
+/** A visit is written down once in a while, not with every ping. */
+const VISIT_MS = HOUR / 4;
+
+const EMPTY: Day = {
+  minute: 0, travel: 20, wrong: null, things: [], blocks: [],
+  people: [{ key: "you", name: "You", role: "you", side: "home", ink: 0 }],
+};
+
+export const start = mutation({
+  args: { visitor: v.string(), sample: v.optional(v.string()), midnight: v.optional(v.number()) },
+  returns: v.id("days"),
+  handler: async (ctx, args) => {
+    checkVisitor(args.visitor);
+    const sample = args.sample === undefined ? null : (SAMPLES.find((one) => one.key === args.sample) ?? refuse("There is no such sample day."));
+    await atMost(ctx, "dayPerVisitor", args.visitor, "That is a lot of new days. Try again in an hour.");
+    await atMost(ctx, "dayPerDay", undefined, "Too many people are starting days right now. Try again tomorrow.");
+    const now = Date.now();
+    // A sample is always at the same minute of the morning when you arrive.
+    const midnight = sample ? now - sample.day.minute * 60_000 : (args.midnight ?? refuse("Say when your day began."));
+    if (midnight < now - 36 * HOUR || midnight > now + 8 * 24 * HOUR) refuse("A day can be today or in the week ahead.");
+    // A sample belongs to the browser that opened it, also when somebody is signed in. It is not one of your days.
+    const account = sample ? null : await accountOf(ctx);
+    const day = await ctx.db.insert("days", {
+      visitor: account ? null : args.visitor, account, share: null,
+      sample: sample?.key ?? null, midnight, travel: EMPTY.travel, wrong: null, shocks: [],
+    });
+    await save(ctx, (await ctx.db.get("days", day))!, { ...EMPTY, people: [] }, sample?.day ?? EMPTY);
+    if (!account) await ctx.db.insert("visits", { day, at: now });
+    return day;
+  },
+});
+
+/** Everything on the screen about one day, for real or in a plan. */
+export const view = query({
+  args: { day: v.id("days"), ...key },
+  handler: async (ctx, { day: id, ...who }) => {
+    const { day: row, owner } = await enter(ctx, id, who, "see");
+    const letters = (await rowsOf(ctx, "letters", row._id)).filter(({ state }) => state !== "unneeded");
+    const sample = SAMPLES.find((one) => one.key === row.sample);
+    return {
+      day: await load(ctx, row),
+      midnight: row.midnight,
+      now: ctx.now(),
+      owner,
+      sample: sample ? { key: sample.key, name: sample.name, says: sample.says } : null,
+      /** What can go wrong with this sample, and has not yet. */
+      troubles: (sample?.shocks ?? []).filter((shock) => !row.shocks.includes(shock.key)).map((shock) => ({ key: shock.key, says: shock.says })),
+      shared: owner && row.share !== null,
+      letters: await Promise.all(letters.map(async ({ _id, to, asks, about, text, state, note, at }) => ({
+        id: _id, to, asks, about, text, state, note, at,
+        /** The link this person answers with. Only the owner may pass it on. */
+        token: owner && !ctx.world ? await tokenOf(_id) : null,
+      }))),
+    };
+
+    async function tokenOf(letter: (typeof letters)[number]["_id"]) {
+      return (await ctx.db.query("replies").withIndex("by_letter", (q) => q.eq("letter", letter)).unique())?.token ?? null;
+    }
+  },
+});
+
+/** Somebody has the day open. Tells the screen what time it is here. */
+export const here = mutation({
+  args: { day: v.id("days"), ...key },
+  returns: v.number(),
+  handler: async (ctx, { day: id, ...who }) => {
+    const { day, owner } = await enter(ctx, id, who, "see");
+    const now = Date.now();
+    const visit = owner && (await ctx.db.query("visits").withIndex("by_day", (q) => q.eq("day", day._id)).unique());
+    if (visit && visit.at < now - VISIT_MS) await ctx.db.patch("visits", visit._id, { at: now });
+    return now;
+  },
+});
+
+export const share = mutation({
+  args: { day: v.id("days"), ...key, on: v.optional(v.boolean()) },
+  returns: v.union(v.string(), v.null()),
+  handler: async (ctx, { day: id, on = true, ...who }) => {
+    const { day } = await enter(ctx, id, who, "change");
+    const link = on ? (day.share ?? newToken()) : null;
+    if (link !== day.share) await ctx.db.patch("days", day._id, { share: link });
+    return link;
+  },
+});
+
+export const forget = mutation({
+  args: { day: v.id("days"), ...key },
+  returns: v.null(),
+  handler: async (ctx, { day: id, ...who }) => {
+    const { day } = await enter(ctx, id, who, "change");
+    await drop(ctx, day._id);
+    return null;
+  },
+});

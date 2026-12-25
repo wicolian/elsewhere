@@ -1,0 +1,59 @@
+// Uses Convex's own builders on purpose: what is deleted here should not live on in the memory of somebody else's plan.
+// Nothing here is kept for longer than somebody wants it. A day without an account goes 48 hours after the last visit.
+import { v } from "convex/values";
+import { internal } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
+import { internalMutation } from "./_generated/server";
+import type { MutationCtx } from "./_generated/server";
+import { openAsk, stopAsk } from "./desk";
+import { DAY_LIFE_MS } from "./limits";
+
+const BATCH = 200;
+/** Everything that hangs on a day. A new table goes in here, and the test that counts rows fails until it does. */
+const TABLES = ["people", "things", "blocks", "letters", "visits", "agents", "asks", "replies"] as const;
+
+/** Clears away what belonged to a day that is gone, a batch at a time. */
+export const wipe = internalMutation({
+  args: { day: v.id("days") },
+  handler: async (ctx, { day }) => {
+    let left = BATCH;
+    for (const table of TABLES) {
+      const rows = await ctx.db.query(table).withIndex("by_day", (q) => q.eq("day", day)).take(left);
+      for (const { _id } of rows) await ctx.db.delete(_id);
+      left -= rows.length;
+      if (left === 0) return void (await ctx.scheduler.runAfter(0, internal.sweep.wipe, { day }));
+    }
+  },
+});
+
+/** Delete a day now. No link opens it from here on, and what belonged to it follows in batches. */
+export async function drop(ctx: MutationCtx, day: Id<"days">) {
+  const ask = await openAsk(ctx, day);
+  if (ask) await stopAsk(ctx, ask);
+  if (await ctx.db.get("days", day)) await ctx.db.delete("days", day);
+  await ctx.scheduler.runAfter(0, internal.sweep.wipe, { day });
+}
+
+/** An account is closed. Whatever it makes after that moment is a new start, and stays. */
+export const close = internalMutation({
+  args: { account: v.string(), before: v.number() },
+  handler: async (ctx, args) => {
+    const days = await ctx.db.query("days").withIndex("by_account", (q) => q.eq("account", args.account).lte("_creationTime", args.before)).take(10);
+    for (const { _id } of days) await drop(ctx, _id);
+    const people = await ctx.db.query("contacts").withIndex("by_account", (q) => q.eq("account", args.account).lte("_creationTime", args.before)).take(BATCH);
+    for (const { _id } of people) await ctx.db.delete("contacts", _id);
+    if (days.length || people.length) await ctx.scheduler.runAfter(0, internal.sweep.close, args);
+  },
+});
+
+/** Runs every hour. */
+export const run = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const visit = await ctx.db.query("visits").withIndex("by_at", (q) => q.lt("at", Date.now() - DAY_LIFE_MS)).first();
+    if (!visit) return;
+    await drop(ctx, visit.day);
+    await ctx.db.delete("visits", visit._id);
+    await ctx.scheduler.runAfter(0, internal.sweep.run, {});
+  },
+});

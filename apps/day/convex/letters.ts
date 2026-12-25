@@ -1,6 +1,6 @@
 // Letters are the only thing that leaves a day. In a plan they are held: one for each person, written again after every
 // change. When the plan is kept they go out, and each one gets a link to answer with.
-import { letters as draft } from "day-rules";
+import { inside, letters as draft } from "day-rules";
 import type { Day } from "day-rules";
 import type { MutationCtx } from "convex-elsewhere";
 import { v } from "convex/values";
@@ -9,7 +9,7 @@ import { internal } from "./_generated/api";
 import type { DataModel, Doc } from "./_generated/dataModel";
 import { mutation as plain } from "./_generated/server";
 import { internalMutation, mutation } from "./elsewhere";
-import { FELL_THROUGH, ifNo, kindly } from "./ifNo";
+import { FELL_THROUGH, ifNo } from "./ifNo";
 import { LETTER_CHARS } from "./sizes";
 import { byOwnMail } from "./mail";
 import { rowsOf } from "./rows";
@@ -21,10 +21,8 @@ export type Ctx = MutationCtx<DataModel>;
 export async function retell(ctx: Ctx, { _id: day, midnight }: Doc<"days">, before: Day, after: Day) {
   const all = await rowsOf(ctx, "letters", day);
   const noes = all.filter(({ state, ifNo }) => state === "no" && ifNo?.some(({ says }) => says === after.wrong)).map(({ to }) => to);
-  const wanted = draft(before, noes.length ? { ...after, wrong: FELL_THROUGH } : after).map((letter) => {
-    const text = kindly(letter.text, noes.includes(letter.to));
-    return { ...letter, text: after.minute < 0 ? dated(text, midnight) : text };
-  });
+  const wanted = draft(before, after, noes.length ? { why: FELL_THROUGH, noes } : {})
+    .map((letter) => (after.minute < 0 ? { ...letter, text: dated(letter.text, midnight) } : letter));
   const said: { to: string; asks: boolean; text: string }[] = [];
   const held = ctx.world ? all.filter(({ state }) => state === "held" || state === "unneeded") : [];
   for (const { to, asks, about, text } of wanted) {
@@ -58,9 +56,6 @@ function dated(text: string, midnight: number): string {
   const [hello, ...rest] = text.split(". ");
   return [`${hello}. ${on}`, rest.join(". ").replace(/ today(?=[.?,])/g, " that day")].filter(Boolean).join(" ");
 }
-
-/** "The dentist" is "the dentist" in the middle of a sentence. */
-export const inside = (name: string) => name.replace(/^The /, "the ").replace(/^You$/, "you");
 
 /** Runs once a letter may really go. */
 export const send = internalMutation({

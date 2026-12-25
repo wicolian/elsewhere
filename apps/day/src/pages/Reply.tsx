@@ -1,5 +1,5 @@
 import { useQuery } from "convex/react";
-import { clock } from "day-rules";
+import { clock, inside } from "day-rules";
 import { useMemo, useState } from "react";
 import { Link, useParams } from "wouter";
 import { api } from "../../convex/_generated/api";
@@ -57,7 +57,7 @@ function Message({ letter, token }: { letter: Letter; token: string }) {
     <>
       <div className="letter">
         <h1>
-          For {to}
+          For {inside(to)}
           {!sample && <>, from {from ?? "whoever sent you this link"}</>}
         </h1>
         <p className="said">{text}</p>

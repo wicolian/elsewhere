@@ -1,7 +1,7 @@
 // What a phone hears without having asked: what became of its words, the days it can choose from, what somebody answered,
 // and the messages to pass on. All of it follows from what happens to the day, wherever it happens. Somebody can text the
 // trouble, keep a plan on the page, and still hear in the chat that Jo said yes.
-import { problems } from "day-rules";
+import { inside, problems } from "day-rules";
 import { ConvexError, v } from "convex/values";
 import { asPhone } from "./access";
 import { internal } from "./_generated/api";
@@ -11,7 +11,6 @@ import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { startAsk } from "./ask";
 import { temperOf } from "./crew";
 import { agentsOf, openAsk } from "./desk";
-import { inside } from "./letters";
 import { mailed } from "./mail";
 import { phoneOf, stillTalking } from "./phones";
 import { page, photon, say } from "./photon";

@@ -1,7 +1,7 @@
+import { inside } from "day-rules";
 import { useState } from "react";
 import { WRITES } from "../../live/apps";
 import type { Letter } from "../../live/types";
-import { inside } from "./words";
 
 type Props = { name: string; letter: Letter; /** it is on its way to them */ sent(): void };
 

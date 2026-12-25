@@ -120,6 +120,11 @@ function Today({ app, found, other, solve }: TodayProps) {
                 : "Nobody else has to hear about it."}
             </p>
           </>
+        ) : day.wrong ? (
+          <>
+            <h1>{day.wrong}</h1>
+            <p>Your day works all the same, and nobody has to hear about it.</p>
+          </>
         ) : (
           <>
             <h1>A full day, and it just about works.</h1>

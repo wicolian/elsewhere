@@ -1,9 +1,7 @@
 // What it means when somebody says no, in a sentence for the person whose day it is. It is worked out when the question is
 // asked, because only then the day before and the day after it are both there.
-import { clock } from "day-rules";
+import { clock, doThing, nameThing, without } from "day-rules";
 import type { Day } from "day-rules";
-// The rules' own way of naming a thing. `day-rules` does not hand these two out yet.
-import { doThing, nameThing, without } from "../../../packages/day-rules/src/words";
 
 /** From here on the rules say from when until when, and not just when. */
 const LONG = 90;
@@ -28,7 +26,5 @@ export function ifNo(before: Day, after: Day, to: string, about: string[]): IfNo
   });
 }
 
-/** What the next letters say instead. Who said no is nobody else's business. */
+/** The reason the next letters give to everybody else. Who said no is nobody else's business. */
 export const FELL_THROUGH = "One of your plans fell through.";
-const TO_OTHERS = "One of my plans fell through.", TO_THEM = "Thank you for telling me.";
-export const kindly = (text: string, saidNo: boolean) => (saidNo ? text.replace(TO_OTHERS, TO_THEM) : text);

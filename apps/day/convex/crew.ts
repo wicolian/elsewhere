@@ -1,6 +1,6 @@
 // The eight at work. Each has a copy of the day and a lease on its job. This file is about the job. What a lever does to
 // the copy is in `levers.ts`, and `ask.ts` is what a person sees of it all.
-import { plan, problems, TEMPERS } from "day-rules";
+import { plan, problems, promise, TEMPERS } from "day-rules";
 import type { Day } from "day-rules";
 import { v } from "convex/values";
 import type { Infer } from "convex/values";
@@ -219,19 +219,22 @@ export const ready = internalMutation({
     const taken = new Set<string>();
     const twins = agents.filter(({ outcome }) => outcome && (taken.has(outcome.shape) || !taken.add(outcome.shape)));
     // One `Day` for all of them: the rules make their eight plans once for each day they are handed.
-    const row = twins.length ? await ctx.db.get("days", ask.day) : null, real = row && (await toPlan(ctx, row, await load(ctx, row)));
+    const row = (await ctx.db.get("days", ask.day))!, real = await toPlan(ctx, row, await load(ctx, row));
     let different = false, thinking = false;
     for (const twin of twins) {
       if (twin.again === 0 && twin.mode === "ai" && (await limiter.limit(ctx, "modelSpend", { count: SPEND_PER_RUN })).ok) {
         await startOver(ctx, twin, { mode: "ai", todo: null });
         different = thinking = true;
-      } else if (twin.again < 2) different = (await differ(ctx, twin, real!, taken)) || different;
+      } else if (twin.again < 2) different = (await differ(ctx, twin, real, taken)) || different;
     }
     if (thinking) await ctx.scheduler.runAfter(0, internal.think.work, args);
     if (different) return;
 
-    const order = agents.filter(({ state, outcome }) => state === "done" && outcome)
-      .sort((a, b) => +b.outcome!.measure.keptBig - +a.outcome!.measure.keptBig || worth(b) - worth(a) || a.index - b.index);
+    const done = agents.filter(({ state, outcome }) => state === "done" && outcome);
+    const inCopies = await Promise.all(done.map(({ world }) => ctx.runQuery(internal.crew.dayIn, { world, day: ask.day }) as Promise<Day>));
+    const keepsWord = new Map(done.map((agent, i) => [agent, promise(temperOf(agent).key, real, inCopies[i]!) === null]));
+    const order = done.sort((a, b) => +b.outcome!.measure.keptBig - +a.outcome!.measure.keptBig
+      || +keepsWord.get(b)! - +keepsWord.get(a)! || worth(b) - worth(a) || a.index - b.index);
     for (const [place, { _id }] of order.entries()) await ctx.db.patch("agents", _id, { rank: place + 1 });
     await ctx.db.patch("asks", ask._id, { state: "ready", readyAt: Date.now() });
     await wake(ctx, ask.day, ask._id);

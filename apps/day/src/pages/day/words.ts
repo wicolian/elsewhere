@@ -1,11 +1,8 @@
-import { list, nameOf, type Day, type ToTell } from "day-rules";
+import { inside, list, nameOf, type Day, type ToTell } from "day-rules";
 import { apart } from "../../../convex/telling";
 import type { Letter, Plan } from "../../live/types";
 
 export { count } from "../../../convex/telling";
-
-/** "The dentist" in the middle of a sentence. */
-export const inside = (name: string) => name.replace(/^The /, "the ");
 
 /** "Asks Dad and Jo. You tell the client.", or who only gets told when nobody has to say yes. */
 export function people(day: Day, { letters }: Plan, yours: ToTell[]): string {

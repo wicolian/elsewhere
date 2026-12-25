@@ -6,6 +6,7 @@ import {
   letters,
   measure,
   plan as makePlan,
+  promise,
   pull,
   toTell,
   type Day,
@@ -171,10 +172,10 @@ function rank(real: Day, copies: Record<string, Copy>): Plan[] {
   const all = TEMPERS.map((temper) => {
     const copy = copies[temper.key]!;
     const m = measure(real, copy.day);
-    return { temper, copy, m, score: temper.weigh(m) };
+    return { temper, copy, score: general(m) + (promise(temper.key, real, copy.day) ? 0 : KEEPS_ITS_WORD) };
   });
   const done = all.every(({ copy }) => copy.doing === null);
-  const order = [...all].sort((a, b) => general(b.m) - general(a.m));
+  const order = [...all].sort((a, b) => b.score - a.score);
   return all.map((one) => ({
     ...{ key: one.temper.key, name: one.temper.name, says: one.temper.says, doing: one.copy.doing },
     ...{ rank: done ? order.indexOf(one) + 1 : null, by: "rules", world: null, failed: false, problems: [] },
@@ -182,6 +183,8 @@ function rank(real: Day, copies: Record<string, Copy>): Plan[] {
   }));
 }
 
+/** A plan that does what its name says comes before one that does not quite. */
+const KEEPS_ITS_WORD = 3;
 /** Which plan most people would look at first: keeps the most, asks the least. */
 const general = (m: ReturnType<typeof measure>) =>
   m.kept * 3 +

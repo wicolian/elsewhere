@@ -121,9 +121,11 @@ test("something can come up after a yes", async () => {
 test("a plumber gets no letter, so the owner has to tell them, and a guest never sees that list", async () => {
   const day = await annsDay();
   const seen = async (as: Pick<App["t"], "query">, more = {}) => (await as.query(api.days.view, { day, ...more })).yours;
-  const plan = (await annsPlans(day)).find(({ changes }) => changes.some(({ thing, kind }) => thing === "meet-the-plumber" && kind === "moved"))!;
+  const { world } = (await annsPlans(day))[0]!;
+  await ann.mutation(api.levers.move, { day, world, thing: "meet-the-plumber", start: 900 } as never);
+  await a.pass(500);
   expect(await seen(ann)).toEqual([]);
-  await ann.mutation(api.ask.keep, { world: plan.world });
+  await ann.mutation(api.ask.keep, { world });
 
   const [one, ...more] = await seen(ann);
   expect(one).toMatchObject({ who: "the plumber", thing: "meet-the-plumber", done: false });

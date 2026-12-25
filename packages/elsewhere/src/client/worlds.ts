@@ -3,6 +3,7 @@ import type { Value } from "convex/values";
 import { ElsewhereError } from "../errors.js";
 import { advance } from "./advance.js";
 import { diff } from "./diff.js";
+import { dropFiles } from "./files.js";
 import { merge, preview } from "./merge.js";
 import { filedBy } from "./places.js";
 import { refresh } from "./refresh.js";
@@ -17,7 +18,7 @@ type CanRun = Pick<GenericMutationCtx<any>, "runQuery" | "runMutation">;
 type CanReadRows<DataModel extends GenericDataModel> = Pick<GenericQueryCtx<DataModel>, "db" | "runQuery">;
 type CanWriteRows<DataModel extends GenericDataModel> = Pick<
   GenericMutationCtx<DataModel>,
-  "db" | "runQuery" | "runMutation" | "scheduler"
+  "db" | "runQuery" | "runMutation" | "scheduler" | "storage"
 >;
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -28,6 +29,9 @@ export function createWorlds<DataModel extends GenericDataModel>(env: Env) {
     /**
      * Open a world. It costs a few small writes, however big the app is. From inside a world, it opens from that world.
      * Nobody has to remember to close it: after `ttl` milliseconds, a day unless you say otherwise, it is discarded.
+     *
+     * With `checkReads` the world remembers what its functions look at, and the merge asks about anything there that
+     * has changed since, not only about what both sides wrote. That costs one more small write for each function.
      */
     async open(
       ctx: CanRun,
@@ -38,6 +42,7 @@ export function createWorlds<DataModel extends GenericDataModel>(env: Env) {
         meta = null,
         clock,
         ttl = DAY,
+        checkReads,
       }: {
         name: string;
         kind?: "decision" | "dream";
@@ -45,19 +50,23 @@ export function createWorlds<DataModel extends GenericDataModel>(env: Env) {
         meta?: Value;
         clock?: number;
         ttl?: number;
+        checkReads?: boolean;
       },
     ): Promise<WorldId> {
       const { raw, world } = await sessionOf(ctx);
       const parent = from ?? world?.id ?? null;
-      return await raw.runMutation(component.worlds.open, {
+      const { id, litter } = await raw.runMutation(component.worlds.open, {
         name,
         kind,
         from: parent,
         meta,
         clock,
         ttl,
+        checkReads,
         filedBy: filedBy(env.schema),
       });
+      if (litter) await dropFiles(raw, env);
+      return id;
     },
 
     async get(ctx: CanRead, id: WorldId): Promise<WorldInfo | null> {
@@ -113,7 +122,8 @@ export function createWorlds<DataModel extends GenericDataModel>(env: Env) {
     /** Throw a world away, with every world opened from it. */
     async discard(ctx: CanRun, id: WorldId): Promise<void> {
       const { raw } = await sessionOf(ctx);
-      await raw.runMutation(component.worlds.close, { id, state: "discarded" });
+      const { litter } = await raw.runMutation(component.worlds.close, { id, state: "discarded" });
+      if (litter) await dropFiles(raw, env);
     },
 
     /** Move the world's clock without running anything. */

@@ -10,6 +10,7 @@ type Change = (row: Fields | null) => Fields | null;
 export class Reality implements Timeline {
   readonly #db: GenericDatabaseWriter<GenericDataModel>;
   #watched?: Promise<boolean>;
+  #known = new Map<string, Row | null>();
   #changed = new Map<string, { table: string; before: Promise<Row | null>; changes: Change[] }>();
 
   constructor(
@@ -43,12 +44,19 @@ export class Reality implements Timeline {
     return this.insert(table, fieldsOf(row));
   }
   saw() {}
+  knows(id: string, row: Row | null) {
+    this.#known.set(id, row);
+  }
 
+  async #before(table: string, id: string) {
+    const known = this.#known.get(id);
+    return known === undefined ? await this.get(table, id) : known;
+  }
   async #remember(table: string, id: string, change: Change, was?: Promise<null>) {
     this.#watched ??= this.raw.runQuery(this.env.component.rows.watched, {});
     if (!(await this.#watched)) return;
     let row = this.#changed.get(id);
-    if (!row) this.#changed.set(id, (row = { table, before: was ?? this.get(table, id), changes: [] }));
+    if (!row) this.#changed.set(id, (row = { table, before: was ?? this.#before(table, id), changes: [] }));
     row.changes.push(change);
     await row.before;
   }

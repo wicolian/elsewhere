@@ -1,17 +1,17 @@
-import type { GenericDatabaseReader, GenericDataModel } from "convex/server";
-import { ElsewhereError, refuse } from "../errors.js";
+import { ElsewhereError } from "../errors.js";
 import type { Place } from "./places.js";
 import { WorldQuery } from "./query.js";
-import type { Timeline } from "./timeline.js";
-import type { AnySchema, Fields } from "./values.js";
+import type { ReadLog } from "./reads.js";
+import type { AnyCtx } from "./session.js";
+import { systemOf } from "./system.js";
+import type { Env, Timeline } from "./timeline.js";
+import type { Fields } from "./values.js";
 import { World } from "./world.js";
 
 /** Dress a timeline up as `ctx.db`. */
-export function dbOf(
-  timeline: Timeline,
-  raw: GenericDatabaseReader<GenericDataModel>,
-  schema: AnySchema,
-): object {
+export function dbOf(timeline: Timeline, ctx: AnyCtx, env: Env, reads?: ReadLog): object {
+  const { schema } = env;
+  const raw = ctx.db;
   /** `patch(id, value)` is the older way to write `patch("table", id, value)`. The id knows its table. */
   const withTable =
     <Rest extends unknown[], T>(
@@ -40,19 +40,18 @@ export function dbOf(
   return {
     normalizeId: raw.normalizeId,
     ...("vars" in raw && { vars: raw.vars }),
-    system: refuse(
-      "System tables describe the real deployment",
-      "Keep what you need in a table of your own.",
-    ),
+    system: systemOf(ctx, env, timeline.id),
     get: withTable((table, id) => {
       timeline.saw(id);
+      reads?.row(table, id);
       return timeline.get(table, id);
     }, 2),
     query: (table: string) => {
       if (!schema.tables[table])
         throw new ElsewhereError("UNKNOWN_TABLE", `The schema has no table "${table}".`);
       const changed = (place?: Place) => timeline.changed(table, place);
-      return new WorldQuery({ db: raw, schema, table, changed, saw: (id) => timeline.saw(id) });
+      const saw = (id: string) => timeline.saw(id);
+      return new WorldQuery({ db: raw, schema, table, changed, saw, search: env.allow.search, reads });
     },
     ...writes,
   };

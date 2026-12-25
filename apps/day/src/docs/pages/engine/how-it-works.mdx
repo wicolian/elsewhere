@@ -22,6 +22,8 @@ History has numbered stretches, called epochs. A world remembers the epoch it le
 
 With ten rows or with ten thousand, that is at most two documents read and two written: the epoch, and the row of the world itself. What `filedBy` is for comes [further down](#neighbours-do-not-meet).
 
+A real write that runs at the very moment of a new epoch starts over. So if you want several worlds, open them in one mutation.
+
 ## The past is kept only when somebody looks
 
 Nothing was copied, so something has to remember what the rows were. Your writes do. While a world is open, the first write to a row in each epoch saves the row as it was. Later ones in the same epoch find it there and leave it alone. In the source this is `remember`, in `packages/elsewhere/src/component/scope.ts`.
@@ -42,7 +44,9 @@ There is nothing to declare. The places come from the indexes you have, each by 
 
 A world that asks for `q.eq("day", today)` then looks at what changed in that day, and nowhere else. With `ctx.db.get(id)` it looks at that one row. Whatever others do elsewhere in the table, its queries do not run again and its mutations do not start over. [We counted](/docs/numbers#two-people-at-once).
 
-A query that does not begin with `eq` on such a field looks at everything that changed in the table since the world left. So does a world that is older than the index: `filedBy` is the list of fields that history was filed by when it opened.
+A query that does not begin with `eq` on such a field looks at everything that changed in the table since the world left. So give a busy table an index that begins with whose rows they are. A mutation that changes 200 rows or more at once makes every world look, and a world that is older than an index cannot use it for this: `filedBy` is the list of fields that history was filed by when it opened.
+
+Inside one world it is simpler. There a function that queries a table starts over when another one writes to that table meanwhile.
 
 ## Reading
 
@@ -60,9 +64,11 @@ What the past must not decide, you can ask reality directly. `ctx.real` has your
 
 A world inserts a new row for real, takes its id and deletes it again, in one transaction. Nobody can see it in between. So the id fits everywhere an id fits, and your schema has checked the row. A bad row fails in the world, and not at the merge.
 
+A scheduled job gets its id in the same way, so the Convex dashboard shows a cancelled one for each.
+
 ## Merging compares three versions
 
-What the row was when the world left, what it is now, and what the world made of it. Each field is decided alone:
+What the row was when the world left, what it is now, and what the world made of it. Each field is decided alone, and so is each part of an object inside it. Lists stay whole.
 
 | It was | Reality says | The world says | The merge                |
 | ------ | ------------ | -------------- | ------------------------ |
@@ -81,6 +87,8 @@ On a clash nothing is written, and you get a list with all three versions. You s
 
 ```
 
+This is about what both sides wrote. A world can also remember [what it only read](/docs/engine/api#what-a-world-only-read). Then its merge asks about that too, like Convex does when two mutations run at once.
+
 ## All of it, or nothing
 
 The rest is one mutation. New rows go in first, so that others can point at their new ids. Then the messages and jobs the world was holding are scheduled. Then the changes, and then the world closes.
@@ -89,7 +97,7 @@ Convex commits a mutation completely or not at all, and scheduling is part of it
 
 ## A world inside a world
 
-You can open a world from a world. It has its own list of epochs, one for each step up to reality. That is why a refresh of one world moves no other: it gets a new list, and everybody else keeps theirs.
+You can open a world from a world. It has its own list of epochs, one for each step up to reality. So a refresh of one world moves no other: it gets a new list, and everybody else keeps theirs.
 
 When the inner world merges, its changes land in the outer one, and so do the messages it was holding. They wait there for the next merge.
 
@@ -99,7 +107,7 @@ When a world closes, every query that shows it runs again at that moment. If the
 
 ## What if a function was never switched over?
 
-It knows nothing of worlds, so called from one it would work on the real rows, and nobody would notice. That is why our builders sign their answers. When a function you call from a world comes back without a signature, the whole mutation is undone and says which function it was, even if your code catches the error. As a scheduled job, such a function waits for the merge.
+It knows nothing of worlds, so called from one it would work on the real rows, and nobody would notice. That is why our builders sign their answers. When a function you call from a world comes back without a signature, the whole mutation is undone and says which function it was, even if your code catches the error. An action has no undo, so there the error comes after the fact. As a scheduled job, such a function waits for the merge.
 
 ## Cleaning up
 

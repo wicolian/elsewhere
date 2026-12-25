@@ -11,16 +11,31 @@ export const held = {
   kind: v.string(),
   label: v.string(),
   payload: v.any(),
-  /** A function handle. `null` asks to cancel the job in `ticket`, which was scheduled before this world opened. */
+  /**
+   * A function handle. `null` is about something that was there before this world opened, and asks the merge to end it:
+   * to delete the file in `ticket` if the kind is "file", and to cancel the job in it otherwise.
+   */
   run: v.union(v.string(), v.null()),
+  /** A job has the name of its function, as Convex writes it. */
+  name: v.optional(v.string()),
   at: v.number(),
-  /** The job id the app was given. Effects have none. */
+  /** The job id the app was given, or a file to delete. Effects have none. */
   ticket: v.union(v.string(), v.null()),
   /**
    * `due`: a job that runs when the world's clock reaches `at`. `held`: waits for the merge.
    * `done`: it ran or was cancelled here. Kept, because the merge must do the same to the parent's copy of the job.
    */
   state: v.union(v.literal("due"), v.literal("held"), v.literal("done")),
+  /** How a job that is done went, in the words of Convex's own table of jobs. */
+  ended: v.optional(
+    v.union(
+      v.object({ kind: v.literal("success") }),
+      v.object({ kind: v.literal("canceled") }),
+      v.object({ kind: v.literal("failed"), error: v.string() }),
+    ),
+  ),
+  /** For a call to another component: what it answered here. The app may have counted on that. */
+  answer: v.optional(v.any()),
   /** A copy of a job that was already pending in the parent. */
   inherited: v.boolean(),
 };
@@ -42,7 +57,7 @@ export const forks = v.array(
   v.object({ scope, epoch: v.number(), filedBy: v.optional(v.array(v.string())) }),
 );
 
-/** A row of the app, null, or where its pieces are. */
+/** A row of the app, null, a list, or where its pieces are. */
 const kept = v.any();
 
 /** One place in a table: all rows with this value in this field. A row without the field has no value. */
@@ -67,6 +82,11 @@ export default defineSchema({
     ttl: v.number(),
     clock: v.number(),
     meta: v.any(),
+    /**
+     * Set if it is noted what its functions look at. A query cannot do that, so it tells the function that called it, and
+     * nobody else: anyone can call a query, but only who runs in the world knows this key.
+     */
+    readsKey: v.optional(v.string()),
     /** When it was merged or discarded. This row says what became of it for a week, and then goes too. */
     closedAt: v.optional(v.number()),
     ...looking,
@@ -122,6 +142,9 @@ export default defineSchema({
     .index("by_doc", ["world", "docId"])
     .index("by_table", ["world", "table"]),
 
+  /** What each function of a world looked at, or a refresh made outdated, for a world that checks this when it merges. */
+  reads: defineTable({ world: v.id("worlds"), reads: kept }).index("by_world", ["world"]),
+
   /** Parts of rows that are too big to lie next to anything. See `big.ts`. */
   pieces: defineTable({ bytes: v.bytes() }),
 
@@ -130,4 +153,13 @@ export default defineSchema({
     .index("by_world", ["world"])
     .index("by_state", ["world", "state", "at"])
     .index("by_ticket", ["world", "ticket"]),
+
+  /**
+   * Files that were stored in a world. They are real from the start, so when nobody keeps the world, somebody has to
+   * throw them away. No world means just that. Only the app can, so they wait here until it opens or closes a world.
+   */
+  files: defineTable({ world: v.union(v.id("worlds"), v.null()), file: v.string() }).index("by_world", [
+    "world",
+    "file",
+  ]),
 });

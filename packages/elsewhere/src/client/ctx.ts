@@ -5,13 +5,17 @@ import {
   type FunctionReference,
 } from "convex/server";
 import type { Value } from "convex/values";
-import { notHere, refuse } from "../errors.js";
+import { notHere } from "../errors.js";
 import { callIn, unaware } from "../signed.js";
 import { dbOf } from "./db.js";
+import { storageOf } from "./files.js";
+import { keepInside, unguarded } from "./outside.js";
+import { noteReads, type Read, type ReadLog } from "./reads.js";
 import { Reality } from "./reality.js";
 import { SESSION, settle, type AnyCtx, type Session } from "./session.js";
 import type { Env, Timeline } from "./timeline.js";
 import type { WorldInfo } from "./types.js";
+import { vectorSearchOf } from "./vector-search.js";
 import { World } from "./world.js";
 
 type AnyFunction = FunctionReference<any, any>;
@@ -20,14 +24,18 @@ type Kind = "query" | "mutation" | "action";
 
 const DAY = 24 * 60 * 60 * 1000;
 
-/** Run a handler in reality or in a world. */
+/** Run a handler in reality or in a world. What it looks at is noted in `reads`. */
 export async function runIn<T>(
   kind: Kind,
-  raw: AnyCtx,
+  given: AnyCtx,
   env: Env,
   world: WorldInfo | null,
   handler: (ctx: object) => Promise<T>,
+  reads?: ReadLog,
 ): Promise<T> {
+  // Only an action can reach the outside, and in a world it must not.
+  const isInside = kind === "action" && world !== null;
+  const raw = isInside ? unguarded(given) : given;
   const timeline =
     kind === "action"
       ? null
@@ -41,14 +49,17 @@ export async function runIn<T>(
   const leaks: Error[] = [];
   const ctx = {
     ...raw,
-    ...(world ? inWorld(raw, env, world, timeline, leaks) : inReality(raw, timeline)),
-    ...(timeline && { db: dbOf(timeline, raw.db, env.schema) }),
+    ...(world ? inWorld(raw, env, world, timeline, leaks, reads) : inReality(raw, timeline)),
+    ...(timeline && { db: dbOf(timeline, raw, env, reads) }),
     ...(kind !== "action" && { real: readsOf(raw.db as object as Args) }),
     [SESSION]: { raw, timeline, world } satisfies Session,
   };
-  const result = await handler(ctx);
+  const result = await (isInside ? keepInside(env.allow.fetch, () => handler(ctx)) : handler(ctx));
   if (leaks[0]) throw leaks[0];
-  if (kind === "mutation") await timeline?.flush();
+  if (kind === "mutation") {
+    await timeline?.flush();
+    if (world && reads) await noteReads(raw, env, world.id, reads.inShort);
+  }
   return result;
 }
 
@@ -70,13 +81,15 @@ type Effect = { label: string; payload: Args; run: AnyFunction };
 
 function inWorld(
   raw: AnyCtx,
-  { component, labels }: Env,
+  env: Env,
   world: WorldInfo,
   timeline: Timeline | null,
   leaks: Error[],
+  reads?: ReadLog,
 ) {
+  const { component, labels } = env;
   const hold = async (
-    what: { kind: string; label: string; ticket?: string; state?: "due"; at?: number },
+    what: { kind: string; label: string; ticket?: string; name?: string; state?: "due"; at?: number },
     run: AnyFunction,
     payload: Args = {},
   ) => {
@@ -88,9 +101,12 @@ function inWorld(
       inherited: false,
       ...what,
       payload,
-      run: await createFunctionHandle(run),
+      run: await handleOf(run),
     });
   };
+
+  const labelOf = (run: AnyFunction, payload: Args = {}, does: "Run" | "Call") =>
+    labels[nameOf(run)]?.(payload as Record<string, Value>) ?? `${does} ${nameOf(run)}`;
 
   const runAt = async (time: number | Date, run: AnyFunction, payload?: Args) => {
     // Schedule for real and cancel, to get an id the app can keep in a `v.id("_scheduled_functions")` field. An action
@@ -99,16 +115,23 @@ function inWorld(
       ? await raw.scheduler.runAfter(DAY, run, payload ?? {})
       : await raw.scheduler.runAfter(
           DAY,
-          (await createFunctionHandle(component.held.nothing)) as FunctionHandle<"mutation">,
+          (await handleOf(component.held.nothing)) as FunctionHandle<"mutation">,
           {},
         );
     await raw.scheduler.cancel(ticket);
     // Another component knows nothing of worlds, so a job there must wait for the merge.
     const state = isComponent(run) ? {} : ({ state: "due" } as const);
-    const name = nameOf(run);
-    const label = labels[name]?.((payload ?? {}) as Record<string, Value>) ?? `Run ${name}`;
-    await hold({ kind: "job", label, ticket, at: Number(time), ...state }, run, payload);
+    // The list of jobs would call it by the name of the function that does nothing.
+    const alias = timeline ? undefined : nameOf(run).replace(":", ".js:");
+    const label = labelOf(run, payload, "Run");
+    await hold({ kind: "job", label, ticket, name: alias, at: Number(time), ...state }, run, payload);
     return ticket;
+  };
+
+  /** Shows a query that it can tell us what it looked at. */
+  const myKey = async () => {
+    const key = world.checkReads && (await raw.runQuery(component.reads.key, { world: world.id }));
+    return key ? { key } : {};
   };
 
   /** The functions we call run in the same world, unless they are told otherwise. */
@@ -118,7 +141,7 @@ function inWorld(
       if (!isComponent(target)) {
         await mustBeAWorld(args.world);
         return callIn(
-          world.id,
+          { calledFrom: world.id, ...(name === "runQuery" && (await myKey())) },
           args,
           (args) => run(target, args, ...rest),
           (acted) => {
@@ -126,11 +149,19 @@ function inWorld(
             if (acted) leaks.push(error);
             return error;
           },
+          // An action can stop at any time, so it does not wait for its end.
+          async (seen) =>
+            timeline ? reads?.add(seen as Read[]) : noteReads(raw, env, world.id, seen as Read[]),
         );
       }
       if (name === "runQuery") return run(target, args, ...rest);
+      if (name === "runMutation" && componentOf(target) !== componentOf(component.held.hold)) {
+        const label = labelOf(target, args, "Call");
+        const call = { world: world.id, run: await handleOf(target), payload: args, label };
+        return run(component.calls.call, call);
+      }
       throw notHere(
-        "Another component would act for real",
+        `${nameOf(target)} would act for real`,
         "Hand the call to ctx.effect, so it happens if this world merges.",
       );
     };
@@ -158,24 +189,18 @@ function inWorld(
       runAt,
       runAfter: (delay: number, run: AnyFunction, payload?: Args) => runAt(world.clock + delay, run, payload),
       cancel: async (ticket: string) => {
-        await raw.runMutation(component.held.cancel, { world: world.id, ticket });
+        await raw.runMutation(component.held.end, { world: world.id, ticket, kind: "cancel" });
       },
     },
-    storage: refuse(
-      "Files are shared by every world",
-      "Store and delete files in reality, and keep only their ids in rows.",
-      looksOf(raw.storage as object as Args),
-    ),
-    vectorSearch: () => {
-      throw notHere("Vector search only knows the real rows", "Read the rows with an index instead.");
-    },
+    storage: storageOf(raw, env, world.id),
+    ...("vectorSearch" in raw && { vectorSearch: vectorSearchOf(raw, env, world.id) }),
   };
 }
 
+const handleOf = unguarded((run: AnyFunction): Promise<string> => createFunctionHandle(run));
+
 type Run = (target: AnyFunction, ...rest: any[]) => Promise<unknown>;
 
-/** Looking at a file changes nothing. Which of these there are depends on the kind of function. */
-const looksOf = ({ getUrl, getMetadata, get }: Args) => ({ getUrl, getMetadata, get });
 const readsOf = ({ get, query, normalizeId, system }: Args) => ({ get, query, normalizeId, system });
 
 /** What we call can see what we wrote, and we can see what it wrote. */
@@ -190,12 +215,21 @@ const settled =
     }
   };
 
-/** `components.x.y.z`, as opposed to `api.y.z` or `internal.y.z`. */
-const isComponent = (target: AnyFunction) =>
-  typeof target !== "string" &&
-  (target as { [path: symbol]: unknown })[Symbol.for("toReferencePath")] !== undefined;
+/** For `components.x.y.z` it is "x/y/z", and for `api.y.z` or `internal.y.z` there is none. */
+const pathOf = (target: AnyFunction): string | undefined =>
+  typeof target === "string"
+    ? undefined
+    : (target as { [path: symbol]: string | undefined })[Symbol.for("toReferencePath")]?.replace(
+        /^_reference\/childComponent\//,
+        "",
+      );
+const isComponent = (target: AnyFunction) => pathOf(target) !== undefined;
+const componentOf = (target: AnyFunction) => pathOf(target)?.split("/")[0];
 
+/** "shop:place", or "tally.marks.add" in a component. */
 function nameOf(run: AnyFunction) {
+  const path = pathOf(run);
+  if (path) return path.replaceAll("/", ".");
   try {
     return getFunctionName(run);
   } catch {

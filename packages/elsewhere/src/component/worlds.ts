@@ -2,6 +2,7 @@ import { v, type Infer } from "convex/values";
 import { internal } from "./_generated/api.js";
 import type { Doc, Id } from "./_generated/dataModel.js";
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server.js";
+import { anyUnwanted, letGoOfFiles } from "./files.js";
 import { inheritJobs } from "./held.js";
 import { kind, state, type forks } from "./schema.js";
 import { openWorld } from "./scope.js";
@@ -17,20 +18,14 @@ const world = v.object({
   expiresAt: v.number(),
   clock: v.number(),
   meta: v.any(),
+  checkReads: v.optional(v.boolean()),
 });
 
-const shown = ({ _id: id, name, kind, parent, state, openedAt, asOf, ttl, clock, meta }: Doc<"worlds">) => ({
-  id,
-  name,
-  kind,
-  parent,
-  state,
-  openedAt,
-  asOf,
-  expiresAt: asOf + ttl,
-  clock,
-  meta,
-});
+const shown = (world: Doc<"worlds">) => {
+  const { _id: id, name, kind, parent, state, openedAt, asOf, ttl, clock, meta } = world;
+  const shown = { id, name, kind, parent, state, openedAt, asOf, expiresAt: asOf + ttl, clock, meta };
+  return world.readsKey ? { ...shown, checkReads: true } : shown;
+};
 
 /**
  * Leave from a scope as it is now. No row is copied. A new epoch begins only if something was kept in this one, so
@@ -53,6 +48,9 @@ async function leave(
   return parent ? [{ scope, epoch }, ...parent.forks] : [{ scope, epoch, filedBy }];
 }
 
+/** `litter`: there are files to throw away, and only the caller can. */
+const litter = v.boolean();
+
 export const open = mutation({
   args: {
     name: v.string(),
@@ -61,29 +59,28 @@ export const open = mutation({
     meta: v.any(),
     clock: v.optional(v.number()),
     ttl: v.number(),
+    checkReads: v.optional(v.boolean()),
     filedBy: v.array(v.string()),
   },
-  returns: v.id("worlds"),
-  handler: async (ctx, { name, kind, from, meta, clock, ttl, filedBy }) => {
+  returns: v.object({ id: v.id("worlds"), litter }),
+  handler: async (ctx, { from, clock, checkReads, filedBy, ...given }) => {
     const parent = from && (await openWorld(ctx, from));
     const now = Date.now();
     const id = await ctx.db.insert("worlds", {
-      name,
-      kind,
-      meta,
-      ttl,
+      ...given,
       state: "open",
       parent: from,
       forks: await leave(ctx, parent, filedBy),
       openedAt: now,
       asOf: now,
       clock: clock ?? parent?.clock ?? now,
+      ...((checkReads ?? parent?.readsKey) && { readsKey: crypto.randomUUID() }),
       epoch: 0,
       watched: false,
     });
     if (from) await inheritJobs(ctx, from, id);
-    if (ttl < Infinity) await ctx.scheduler.runAfter(ttl, internal.worlds.expire, { id });
-    return id;
+    if (given.ttl < Infinity) await ctx.scheduler.runAfter(given.ttl, internal.worlds.expire, { id });
+    return { id, litter: await anyUnwanted(ctx) };
   },
 });
 
@@ -146,10 +143,10 @@ export const setClock = mutation({
 /** Close a world and everything opened from it. Closing twice is fine. */
 export const close = mutation({
   args: { id: v.id("worlds"), state: v.union(v.literal("merged"), v.literal("discarded")) },
-  returns: v.null(),
+  returns: v.object({ litter }),
   handler: async (ctx, { id, state }) => {
     await closeWorld(ctx, id, state);
-    return null;
+    return { litter: await anyUnwanted(ctx) };
   },
 });
 
@@ -182,6 +179,7 @@ async function closeWorld(ctx: MutationCtx, id: Id<"worlds">, state: "merged" | 
 
 async function closeAll(ctx: MutationCtx, id: Id<"worlds">, state: "merged" | "discarded") {
   await ctx.db.patch("worlds", id, { state, watched: false, closedAt: Date.now() });
+  await letGoOfFiles(ctx, id, state);
   await ctx.scheduler.runAfter(0, internal.sweep.run, { scope: id });
   for (const child of await openFrom(ctx, id).collect()) await closeAll(ctx, child._id, "discarded");
 }

@@ -73,6 +73,18 @@ export const read = query({
   },
 });
 
+/** Look at some rows and at one more, and write what was seen into another. */
+export const decide = mutation({
+  args: { seen: v.any(), id: v.id("items"), into: v.id("items") },
+  handler: async (ctx, { seen, id, into }) => {
+    const { page } = await ctx.runQuery(api.lab.read, seen);
+    const one = await ctx.db.get(id);
+    const row = (await ctx.db.get(into))!;
+    const rows = [...page, one].map((row) => [row?.a ?? null, row?.deep.c ?? null]);
+    await ctx.db.patch(into, { a: page.length % 4, b: JSON.stringify(rows), deep: { c: row.deep.c + 1 } });
+  },
+});
+
 export const byId = query({ args: { id: v.id("items") }, handler: (ctx, { id }) => ctx.db.get(id) });
 
 /** In one function: how many items there are with each of these `a`, and what `a` each of these items has. */

@@ -23,11 +23,44 @@ import type { FunctionReference } from "convex/server";
  */
 export type ComponentApi<Name extends string | undefined = string | undefined> =
   {
-    held: {
-      cancel: FunctionReference<
+    calls: {
+      answeredDifferently: FunctionReference<
         "mutation",
         "internal",
-        { ticket: string; world: string },
+        { world: string },
+        Array<{ id: string; label: string; now: any; was: any }>,
+        Name
+      >;
+      call: FunctionReference<
+        "mutation",
+        "internal",
+        { label: string; payload: any; run: string; world: string },
+        any,
+        Name
+      >;
+    };
+    files: {
+      forget: FunctionReference<
+        "mutation",
+        "internal",
+        { files: Array<string> },
+        null,
+        Name
+      >;
+      stored: FunctionReference<
+        "mutation",
+        "internal",
+        { file: string; world: string },
+        null,
+        Name
+      >;
+      unwanted: FunctionReference<"query", "internal", {}, Array<string>, Name>;
+    };
+    held: {
+      end: FunctionReference<
+        "mutation",
+        "internal",
+        { kind: "cancel" | "file"; ticket: string; world: string },
         null,
         Name
       >;
@@ -35,10 +68,16 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "mutation",
         "internal",
         {
+          answer?: any;
           at: number;
+          ended?:
+            | { kind: "success" }
+            | { kind: "canceled" }
+            | { error: string; kind: "failed" };
           inherited: boolean;
           kind: string;
           label: string;
+          name?: string;
           payload: any;
           run: string | null;
           state: "due" | "held" | "done";
@@ -48,17 +87,47 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         null,
         Name
       >;
-      list: FunctionReference<
+      known: FunctionReference<
         "query",
         "internal",
-        { world: string },
+        { ticket?: string; world: string },
         Array<{
+          answer?: any;
           at: number;
+          ended?:
+            | { kind: "success" }
+            | { kind: "canceled" }
+            | { error: string; kind: "failed" };
           id: string;
           inherited: boolean;
           kind: string;
           label: string;
           madeAt: number;
+          name?: string;
+          payload: any;
+          run: string | null;
+          state: "due" | "held" | "done";
+          ticket: string | null;
+        }>,
+        Name
+      >;
+      list: FunctionReference<
+        "query",
+        "internal",
+        { world: string },
+        Array<{
+          answer?: any;
+          at: number;
+          ended?:
+            | { kind: "success" }
+            | { kind: "canceled" }
+            | { error: string; kind: "failed" };
+          id: string;
+          inherited: boolean;
+          kind: string;
+          label: string;
+          madeAt: number;
+          name?: string;
           payload: any;
           run: string | null;
           state: "due" | "held" | "done";
@@ -78,12 +147,18 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "internal",
         { to: number; world: string },
         {
+          answer?: any;
           at: number;
+          ended?:
+            | { kind: "success" }
+            | { kind: "canceled" }
+            | { error: string; kind: "failed" };
           id: string;
           inherited: boolean;
           kind: string;
           label: string;
           madeAt: number;
+          name?: string;
           payload: any;
           run: string | null;
           state: "due" | "held" | "done";
@@ -100,30 +175,56 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         Name
       >;
     };
+    reads: {
+      key: FunctionReference<
+        "query",
+        "internal",
+        { world: string },
+        string | null,
+        Name
+      >;
+      list: FunctionReference<
+        "query",
+        "internal",
+        { world: string },
+        Array<Array<any>>,
+        Name
+      >;
+      note: FunctionReference<
+        "mutation",
+        "internal",
+        { reads: Array<any>; world: string },
+        null,
+        Name
+      >;
+    };
     rows: {
       changes: FunctionReference<
         "query",
         "internal",
         {
-          only?: { id: string } | { field: string; value?: any };
+          asFound?: boolean;
+          only?: { ids: Array<string> } | { field: string; value?: any };
           table: string;
           world: string;
         },
-        Array<{ doc: any; id: string }>,
+        Array<Array<{ doc: any; id: string }>>,
         Name
       >;
       own: FunctionReference<
         "query",
         "internal",
         { world: string },
-        Array<{
-          base: any;
-          doc: any;
-          id: string;
-          madeAt: number;
-          read: boolean;
-          table: string;
-        }>,
+        Array<
+          Array<{
+            base: any;
+            doc: any;
+            id: string;
+            madeAt: number;
+            read: boolean;
+            table: string;
+          }>
+        >,
         Name
       >;
       rebase: FunctionReference<
@@ -179,7 +280,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "mutation",
         "internal",
         { id: string; state: "merged" | "discarded" },
-        null,
+        { litter: boolean },
         Name
       >;
       get: FunctionReference<
@@ -188,6 +289,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         { id: string },
         {
           asOf: number;
+          checkReads?: boolean;
           clock: number;
           expiresAt: number;
           id: string;
@@ -210,6 +312,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         },
         Array<{
           asOf: number;
+          checkReads?: boolean;
           clock: number;
           expiresAt: number;
           id: string;
@@ -226,6 +329,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "mutation",
         "internal",
         {
+          checkReads?: boolean;
           clock?: number;
           filedBy: Array<string>;
           from: string | null;
@@ -234,7 +338,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           name: string;
           ttl: number;
         },
-        string,
+        { id: string; litter: boolean },
         Name
       >;
       refresh: FunctionReference<

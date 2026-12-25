@@ -32,14 +32,18 @@ export const findWorld = async (ctx: Pick<RawCtx, "runQuery">, { component }: En
   mustBeOpen(await ctx.runQuery(component.worlds.get, { id }), id);
 
 export function mustBeOpen(world: WorldInfo | null, id: string): WorldInfo {
-  if (!world) throw new ElsewhereError("WORLD_NOT_FOUND", `There is no world ${id}.`);
-  if (world.state !== "open") {
-    throw new ElsewhereError(
-      "WORLD_CLOSED",
-      `The world "${world.name}" is ${world.state}, so it cannot be used.`,
-    );
-  }
-  return world;
+  const error = whyNotOpen(world, id);
+  if (error) throw error;
+  return world!;
+}
+
+export function whyNotOpen(world: WorldInfo | null, id: string): ElsewhereError | null {
+  if (!world) return new ElsewhereError("WORLD_NOT_FOUND", `There is no world ${id}.`);
+  if (world.state === "open") return null;
+  return new ElsewhereError(
+    "WORLD_CLOSED",
+    `The world "${world.name}" is ${world.state}, so it cannot be used.`,
+  );
 }
 
 /** What a world was opened from, which is also where it merges to. */

@@ -1,6 +1,7 @@
 import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
-import { internal } from "./_generated/api";
+import { api, internal } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
 import { internalAction, internalMutation, mutation, query } from "./elsewhere";
 
 // Ordinary app code. Nothing here knows about worlds, and all of it runs in one.
@@ -76,6 +77,16 @@ export const balance = mutation({
   },
 });
 
+/** Give an order to the quietest courier of a zone. It looks at couriers, and changes only the order. */
+export const assign = mutation({
+  args: { order: v.id("orders"), zone: v.number() },
+  handler: async (ctx, { order, zone }): Promise<Id<"couriers"> | null> => {
+    const [quietest] = await ctx.runQuery(api.shop.quietest, { zone, count: 1 });
+    await ctx.db.patch(order, { courier: quietest?._id ?? null });
+    return quietest?._id ?? null;
+  },
+});
+
 export const rename = mutation({
   args: { courier: v.id("couriers"), name: v.string() },
   handler: async (ctx, { courier, name }) => {
@@ -132,6 +143,15 @@ export const place = mutation({
     const reminder = await ctx.scheduler.runAfter(10 * MINUTE, internal.shop.moveOn, { order });
     await ctx.db.patch(order, { reminder });
     return order;
+  },
+});
+
+/** How the next step of an order stands, or null if there is none. */
+export const reminder = query({
+  args: { order: v.id("orders") },
+  handler: async (ctx, { order }) => {
+    const job = (await ctx.db.get(order))?.reminder;
+    return job ? ((await ctx.db.system.get("_scheduled_functions", job))?.state.kind ?? null) : null;
   },
 });
 

@@ -3,7 +3,7 @@ import type { Doc, Id } from "./_generated/dataModel.js";
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server.js";
 import { drop, keep, whole } from "./big.js";
 import { place } from "./schema.js";
-import { openWorld, remember } from "./scope.js";
+import { ANY_ROW, openWorld, remember } from "./scope.js";
 
 /** Is any world open that was opened from reality? If not, real writes have nothing to remember. */
 export const watched = query({
@@ -89,9 +89,17 @@ async function change(
 /** So many rows of one place are looked up one by one. For more, going through what changed in the table is cheaper. */
 const ONE_BY_ONE = 500;
 
+/** Convex lets a list have 8,192 things in it. In a list of lists there is room for all that one function can read. */
+const IN_ONE_LIST = 1000;
+const inLists = <T>(all: T[]): T[][] =>
+  Array.from({ length: Math.ceil(all.length / IN_ONE_LIST) }, (_, n) =>
+    all.slice(n * IN_ONE_LIST, (n + 1) * IN_ONE_LIST),
+  );
+
 /**
  * The rows of a table that a world sees differently from reality right now: all of them, or only those that matter to
- * one place or one id. Walks from the world up to reality. The nearest scope that says something about a row wins.
+ * one place or have one of these ids. Walks from the world up to reality. The nearest scope that says something about a
+ * row wins. `asFound` leaves out what the world did itself, so these are the rows as it found them.
  *
  * What this reads is what can make the caller run again, so it reads no more than it was asked for.
  */
@@ -99,21 +107,26 @@ export const changes = query({
   args: {
     world: v.id("worlds"),
     table: v.string(),
-    only: v.optional(v.union(v.object({ id: v.string() }), v.object(place))),
+    only: v.optional(v.union(v.object({ ids: v.array(v.string()) }), v.object(place))),
+    asFound: v.optional(v.boolean()),
   },
-  returns: v.array(v.object({ id: v.string(), doc: v.any() })),
-  handler: async (ctx, { world, table, only = {} }) => {
-    const changedIn = (world: Id<"worlds">) => {
-      const overlay = ctx.db.query("overlay");
-      return "id" in only
-        ? overlay.withIndex("by_doc", (q) => q.eq("world", world).eq("docId", only.id))
-        : overlay.withIndex("by_table", (q) => q.eq("world", world).eq("table", table));
-    };
+  returns: v.array(v.array(v.object({ id: v.string(), doc: v.any() }))),
+  handler: async (ctx, { world, table, only = {}, asFound = false }) => {
+    async function* changedIn(world: Id<"worlds">): AsyncGenerator<Doc<"overlay">> {
+      if (!("ids" in only)) {
+        yield* ctx.db.query("overlay").withIndex("by_table", (q) => q.eq("world", world).eq("table", table));
+      } else {
+        for (const id of only.ids) {
+          const row = await ownRow(ctx, world, id);
+          if (row) yield row;
+        }
+      }
+    }
 
     const found = new Map<string, Value>();
     const say = (id: string, kept: Value) => void (found.has(id) || found.set(id, kept));
     const { forks } = await openWorld(ctx, world);
-    for await (const row of changedIn(world)) say(row.docId, row.doc);
+    if (!asFound) for await (const row of changedIn(world)) say(row.docId, row.doc);
 
     for (const fork of forks) {
       const changedSince = new Set<string>();
@@ -127,18 +140,20 @@ export const changes = query({
       for await (const row of changedIn(fork.scope))
         if (!changedSince.has(row.docId)) say(row.docId, row.doc);
     }
-    return await Promise.all([...found].map(async ([id, kept]) => ({ id, doc: await whole(ctx, kept) })));
+    return inLists(
+      await Promise.all([...found].map(async ([id, kept]) => ({ id, doc: await whole(ctx, kept) }))),
+    );
   },
 });
 
-type Only = { id?: string; field?: string; value?: Value };
+type Only = { ids?: string[]; field?: string; value?: Value };
 
 /** What a scope kept since a world left it, oldest first for each row. */
 async function* keptSince(
   ctx: QueryCtx,
   { scope, epoch, filedBy }: Doc<"worlds">["forks"][number],
   table: string,
-  { id, field, value }: Only,
+  { ids: asked, field, value }: Only,
 ): AsyncGenerator<Doc<"history">> {
   const firstOf = (id: string) =>
     ctx.db
@@ -150,9 +165,11 @@ async function* keptSince(
       .query("history")
       .withIndex("by_table", (q) => q.eq("scope", scope).eq("table", table).gte("epoch", epoch));
 
-  if (id !== undefined) {
-    const first = await firstOf(id);
-    if (first) yield first;
+  if (asked) {
+    for (const id of asked) {
+      const first = await firstOf(id);
+      if (first) yield first;
+    }
   } else if (field === undefined || !filedBy?.includes(`${table}.${field}`)) yield* all();
   else {
     const ids = new Set<string>();
@@ -169,7 +186,8 @@ async function* keptSince(
         );
       for await (const { docId } of filed) ids.add(docId);
     }
-    if (ids.size > ONE_BY_ONE) {
+    if (ids.has(ANY_ROW)) yield* all();
+    else if (ids.size > ONE_BY_ONE) {
       for await (const row of all()) if (ids.has(row.docId)) yield row;
     } else for (const id of ids) yield (await firstOf(id))!;
   }
@@ -178,7 +196,7 @@ async function* keptSince(
 /** What a world itself changed, oldest first. */
 export const own = query({
   args: { world: v.id("worlds") },
-  returns: v.array(v.object({ ...row.fields, madeAt: v.number() })),
+  returns: v.array(v.array(v.object({ ...row.fields, madeAt: v.number() }))),
   handler: async (ctx, { world }) => {
     await openWorld(ctx, world);
     const rows = await ctx.db
@@ -186,15 +204,17 @@ export const own = query({
       .withIndex("by_table", (q) => q.eq("world", world))
       .collect();
     rows.sort((a, b) => a._creationTime - b._creationTime);
-    return await Promise.all(
-      rows.map(async ({ table, docId, doc, base, read, _creationTime }) => ({
-        table,
-        id: docId,
-        doc: await whole(ctx, doc),
-        base: await whole(ctx, base),
-        read,
-        madeAt: _creationTime,
-      })),
+    return inLists(
+      await Promise.all(
+        rows.map(async ({ table, docId, doc, base, read, _creationTime }) => ({
+          table,
+          id: docId,
+          doc: await whole(ctx, doc),
+          base: await whole(ctx, base),
+          read,
+          madeAt: _creationTime,
+        })),
+      ),
     );
   },
 });

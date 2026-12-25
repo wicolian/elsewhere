@@ -1,18 +1,24 @@
+import { copy } from "../ids.js";
 import { isIn, isSamePlace, type Place } from "./places.js";
 import { chunks, type Env, type RawCtx, type Timeline } from "./timeline.js";
-import { copy, fieldsOf, type Fields, type Row } from "./values.js";
+import { fieldsOf, type Fields, type Row } from "./values.js";
 
 type Rows = ReadonlyMap<string, Row | null>;
 
-/** So many rows of a table can be asked for one by one. After that, one question about the whole table is cheaper. */
-const ONE_BY_ONE = 16;
+/** So often a function can ask for rows of a table by their ids, and for so many. After that it asks for all of them. */
+const ASKS = 16;
+const IDS = 500;
+
+const NOTHING: Rows = new Map();
 
 /** A world: the real tables, seen through everything that is different here. */
 export class World implements Timeline {
   /** What the component said is different, in a place or, without one, in a whole table. */
   #answers: { table: string; place?: Place; rows: Rows }[] = [];
-  /** The rows it was asked for one by one, by table. */
-  #single = new Map<string, Map<string, Row | null>>();
+  /** What it said about single rows, by table. Undefined is a row as it is in reality. */
+  #byId = new Map<string, { asks: number; rows: Map<string, Row | null | undefined> }>();
+  /** Ids that the app is about to look at. What it asks for at once is one question. */
+  #wanted = new Map<string, Set<string>>();
   /** What this function wrote since. */
   #dirty = new Map<string, { table: string; id: string; doc: Row | null; base: Row | null; read: boolean }>();
   /** The rows the app looked at in this function. */
@@ -51,9 +57,9 @@ export class World implements Timeline {
     this.#answers.push({ table, place, rows });
     return rows;
   }
-  async #changes(table: string, only?: Place | { id: string }): Promise<Rows> {
+  async #changes(table: string, only?: Place | { ids: string[] }): Promise<Rows> {
     const found = await this.raw.runQuery(this.env.component.rows.changes, { world: this.id, table, only });
-    return new Map(found.map(({ id, doc }) => [id, doc]));
+    return new Map(found.flat().map(({ id, doc }) => [id, doc]));
   }
 
   async #see(table: string, id: string): Promise<Row | null> {
@@ -70,13 +76,18 @@ export class World implements Timeline {
       const row = await through(rows);
       if (!place || (row && isIn(place, row))) return row;
     }
-    const single = this.#single.get(table) ?? new Map<string, Row | null>();
-    this.#single.set(table, single);
-    if (!single.has(id)) {
-      if (single.size >= ONE_BY_ONE) return await through(await this.#ask(table));
-      single.set(id, await through(await this.#changes(table, { id })));
+    const asked = this.#byId.get(table) ?? { asks: 0, rows: new Map<string, Row | null | undefined>() };
+    this.#byId.set(table, asked);
+    if (!asked.rows.has(id)) {
+      const ids = [...new Set(this.#wanted.get(table)).add(id)].filter((one) => !asked.rows.has(one));
+      this.#wanted.delete(table);
+      if (++asked.asks > ASKS || asked.rows.size + ids.length > IDS)
+        return await through(await this.#ask(table));
+      const changed = await this.#changes(table, { ids });
+      for (const one of ids) asked.rows.set(one, changed.get(one));
     }
-    return single.get(id)!;
+    const row = asked.rows.get(id);
+    return row === undefined ? await through(NOTHING) : row;
   }
 
   #put(table: string, id: string, base: Row | null, doc: Row | null) {
@@ -106,6 +117,8 @@ export class World implements Timeline {
   }
 
   get(table: string, id: string) {
+    const wanted = this.#wanted.get(table) ?? new Set();
+    this.#wanted.set(table, wanted.add(id));
     return this.#inOrder(async () => copy(await this.#see(table, id)));
   }
   insert(table: string, fields: Fields) {
@@ -136,6 +149,7 @@ export class World implements Timeline {
   saw(id: string) {
     this.#saw.add(id);
   }
+  knows() {} // it asks about many rows at once anyway
 
   flush() {
     return this.#inOrder(async () => {
@@ -151,7 +165,7 @@ export class World implements Timeline {
   }
   #forget() {
     this.#answers = [];
-    this.#single.clear();
+    this.#byId.clear();
   }
 }
 

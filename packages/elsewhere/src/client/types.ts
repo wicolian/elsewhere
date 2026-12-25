@@ -16,6 +16,8 @@ export type WorldInfo = {
   expiresAt: number;
   clock: number;
   meta: Value;
+  /** A merge also asks about what the world only looked at, if that has changed. */
+  checkReads?: boolean;
 };
 
 /** One row a world added, changed or removed. Check `table`, and TypeScript knows the fields of `doc`. */
@@ -46,7 +48,7 @@ type ValueOf<Doc, Field> = Doc extends unknown
     : never
   : never;
 
-/** `table/id/field`, or `table/id` when the whole row is in question. */
+/** `table/id/field`, `table/id/field.part` inside an object, or `table/id` when the whole row is in question. */
 export type ClashKey = string;
 /** Whose value it will be. `both` is for a number, and adds up what either side did to it: from 10 to 9 twice is 8. */
 export type Choice = "reality" | "world" | "both";
@@ -57,12 +59,23 @@ export type Clash = {
   key: ClashKey;
   table: string;
   id: string;
+  /** With a dot where it is only a part of an object: `prices.tea`. */
   field: string | null;
   base: Value;
   reality: Value;
   world: Value;
-  /** `already-ran`: the world cancelled a real job, and it has run since. */
-  why: "both-changed" | "removed-in-reality" | "removed-in-world" | "already-ran";
+  /**
+   * `already-ran`: the world cancelled a real job, and it has run since. `answered-differently`: another component gave
+   * the world an answer that it would not give any more. Only the merge can find that out, and `preview` cannot.
+   * `read-changed`: a function looked at this row in the world, and it is different now. Any answer lets it pass.
+   */
+  why:
+    | "both-changed"
+    | "removed-in-reality"
+    | "removed-in-world"
+    | "already-ran"
+    | "answered-differently"
+    | "read-changed";
 };
 /** What a person was shown of a clash. */
 export type Seen = Pick<Clash, "key" | "reality" | "world">;

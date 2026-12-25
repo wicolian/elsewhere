@@ -7,6 +7,7 @@
  * It empties the example's tables first. Times are whole round trips over HTTP, so an empty query is there to compare with.
  */
 import { ConvexHttpClient } from "convex/browser";
+import { again } from "./again.ts";
 import { check } from "./check.ts";
 import { api } from "./convex/_generated/api.js";
 import { neighbours } from "./neighbours.ts";
@@ -199,6 +200,12 @@ claim(
   `${seen.reads} random reads across ${seen.worlds} worlds match plain copies of the data ` +
     `(seed ${seed}, ${seen.writes} writes, ${seen.refreshes} refreshes, ${seen.merges} merges, ${seen.clashes} clashes)`,
   true,
+);
+const redone = await again(client, { seed, rounds: 8 });
+claim(
+  `with checkReads, ${redone.merged} merges left what running everything again would have left, and ` +
+    `${redone.asked} had something to ask (seed ${seed})`,
+  redone.merged > 0,
 );
 
 console.log(

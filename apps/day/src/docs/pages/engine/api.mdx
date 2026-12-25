@@ -10,13 +10,27 @@ Call it once, in a file of its own:
 
 ```
 
-It takes the component and your schema. It returns six builders, which replace those of `_generated/server`, and `worlds`.
+It takes the component and your schema. It returns seven builders, which replace those of `_generated/server`, and `worlds`. A third argument is optional, and has two parts.
 
-A third argument is optional. `labels` gives your scheduled jobs a sentence that people can read, by the name of the function:
+### labels
+
+Gives your scheduled jobs a sentence that people can read, by the name of the function:
 
 ```ts sample=convex/labels.ts show=labels
 
 ```
+
+### allow
+
+These three stop with an error in a world until you say how you want them:
+
+```ts sample=convex/allow.ts show=allow
+
+```
+
+- `fetch` is asked about every call that an action of a world makes, also by a library and in both runtimes. What it does not let through stops the action. It does not see what goes over a connection that was open before, like one to a database.
+- `search` lets `withSearchIndex` find the world's rows among the real ones. Their place in the list is our own estimate: more of your words first, then a text with little else in it.
+- `jobs` lets `ctx.db.system.query` list scheduled functions. The world's own jobs are among them, and those of everybody else are shown as they are now.
 
 ## The world argument
 
@@ -29,18 +43,35 @@ Every function you build takes one more argument, `world`. Leave it out, and the
 
 ```
 
+- An `httpAction` takes it from the address, as `?world=`:
+
+```ts sample=convex/http.ts
+
+```
+
 ## What is on ctx
 
-|                                             | In reality                         | In a world                                                              |
-| ------------------------------------------- | ---------------------------------- | ----------------------------------------------------------------------- |
-| `ctx.db`                                    | your tables                        | your tables as they were when the world opened, with its changes on top |
-| `ctx.now()`                                 | the real time                      | the world's own time                                                    |
-| `ctx.world`                                 | `null`                             | what [`worlds.get`](#get) returns                                       |
-| `ctx.effect(kind, { label, payload, run })` | schedules `run` with `payload` now | held, and scheduled once if the world merges                            |
-| `ctx.scheduler`                             | as always                          | held, and [`worlds.advance`](#advance) runs it on the world's clock     |
-| `ctx.real`                                  | your tables, to read only          | your tables as they are right now, to read only                         |
+|                                             | In reality                         | In a world                                                                                                        |
+| ------------------------------------------- | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `ctx.db`                                    | your tables                        | your tables as they were when the world opened, with its changes on top                                           |
+| `ctx.now()`                                 | the real time                      | the world's own time                                                                                              |
+| `ctx.world`                                 | `null`                             | what [`worlds.get`](#get) returns                                                                                 |
+| `ctx.effect(kind, { label, payload, run })` | schedules `run` with `payload` now | held, and scheduled once if the world merges                                                                      |
+| `ctx.scheduler`                             | as always                          | held, and [`worlds.advance`](#advance) runs it on the world's clock                                               |
+| `ctx.real`                                  | your tables, to read only          | your tables as they are right now, to read only                                                                   |
+| `ctx.storage`                               | as always                          | a new file goes away with the world, and deleting one waits for the merge                                         |
+| `ctx.vectorSearch`                          | as always                          | finds the world's rows too, by the same measure                                                                   |
+| a mutation of another component             | as always                          | answers as if it had run, and runs when the world merges. If it would answer differently by then, that is a clash |
 
-Use `ctx.now()` where you would use `Date.now()`, and `ctx.effect` for everything you cannot take back. Use `ctx.real` for what must not be old: who may do this, and what is left of a budget. Actions have no database, so they do not have it either.
+Use `ctx.now()` where you would use `Date.now()`, and `ctx.effect` for everything you cannot take back.
+
+A world id is an argument like any other that a client can send, and the rows in a world are as old as the world. So let a check ask `ctx.real` for what must not be old: who may do this, and what is left of a budget. Actions have no database, so they do not have it either.
+
+```ts sample=convex/reference.ts show=real
+
+```
+
+A pagination cursor in a world has the index values of the last row in it. Do not page over an index with a secret in it.
 
 A helper that is given `ctx` gets its type from the package. There is a `QueryCtx`, a `MutationCtx` and an `ActionCtx`:
 
@@ -71,14 +102,15 @@ These are plain helpers and nothing public. Call them in your own functions, and
 
 ```
 
-| Option  |                           |                                                                                                               |
-| ------- | ------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `name`  | string                    | What people call it.                                                                                          |
-| `kind`  | `"decision"` or `"dream"` | A dream can never merge. The default is a decision.                                                           |
-| `from`  | a world id                | Opens it from another world. Inside a world, the default is that world.                                       |
-| `meta`  | any Convex value          | Yours. We only hand it back.                                                                                  |
-| `clock` | milliseconds              | What time it is in there. The default is now, or the time in the world it is opened from.                     |
-| `ttl`   | milliseconds              | It is thrown away this long after it opened or was last refreshed. The default is a day. `Infinity` keeps it. |
+| Option       |                           |                                                                                                               |
+| ------------ | ------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `name`       | string                    | What people call it.                                                                                          |
+| `kind`       | `"decision"` or `"dream"` | A dream can never merge. The default is a decision.                                                           |
+| `from`       | a world id                | Opens it from another world. Inside a world, the default is that world.                                       |
+| `meta`       | any Convex value          | Yours. We only hand it back.                                                                                  |
+| `clock`      | milliseconds              | What time it is in there. The default is now, or the time in the world it is opened from.                     |
+| `ttl`        | milliseconds              | It is thrown away this long after it opened or was last refreshed. The default is a day. `Infinity` keeps it. |
+| `checkReads` | `true`                    | [Its merge also asks about what it only read](#what-a-world-only-read).                                       |
 
 Returns the id, a string. A dream opened from a plan lets you see how the plan turns out:
 
@@ -92,7 +124,7 @@ Returns the id, a string. A dream opened from a plan lets you see how the plan t
 
 ```
 
-Returns this, or `null` if there never was such a world. A closed one is still there, with its `state`:
+Returns this, or `null` if there never was such a world. A closed one is still there for a week, with its `state`:
 
 ```ts engine=src/client/types.ts show=WorldInfo
 
@@ -155,7 +187,19 @@ Every row and every held effect, or nothing at all. `settle` answers clashes by 
 
 ```
 
-Rows made in a world get new ids when they merge. References to them are rewritten in every merged row and held effect, and `ids` says which became which.
+Rows made in a world get new ids when they merge. References to them are rewritten in every merged row and held effect, also inside longer texts, and `ids` says which became which.
+
+### What a world only read
+
+There are two admins. A world takes one away because there is a second, and meanwhile reality takes the second. They changed different rows, so nothing clashes and nobody is left. Open the world like this, and it does clash:
+
+```ts sample=convex/reference.ts show=check-reads
+
+```
+
+The world then remembers what its mutations and actions look at, with what their queries look at for them: rows, and stretches of an index. If any of it is different at the merge, that is a clash with `why: "read-changed"`. With no such clash, the result is what you get if everything runs again at that moment, on the rows of today.
+
+It is off unless you ask, because each function in the world has a little more to write, and because most plans survive a change to something they looked at. It does not cover vector search, `ctx.db.system`, `ctx.real` and other components, or what a person saw on the screen before deciding.
 
 ### discard
 
@@ -179,7 +223,7 @@ Moves the clock and runs nothing.
 
 ```
 
-Lets time pass. Jobs that are due by `to` run in order, each at its own moment on the world's clock. A mutation runs in the world. An action reaches outside, so it is held for the merge, and so is a mutation that cannot run in a world. A job that throws has failed, as in reality, and time goes on.
+Lets time pass. Jobs that are due by `to` run in order, each at its own moment on the world's clock. A mutation runs in the world. An action reaches outside, so it is held for the merge, and so is a mutation that cannot run in a world. What reality had scheduled before the world opened does not run in it. A job that throws has failed, as in reality, and time goes on.
 
 It runs up to 50 jobs in one call, and returns `{ ran, done }`. While `done` is false there is more, so call it again from a new transaction.
 
@@ -213,7 +257,13 @@ Every error we throw is a `ConvexError`, so its code reaches the browser:
 
 ## In a test
 
-`register` from `convex-elsewhere/test` makes the component known to `convex-test`. [Your first world](/docs/engine#try-it-in-a-test) has a whole test.
+`register` from `convex-elsewhere/test` makes the component known to `convex-test`. [Your first world](/docs/engine#try-it-in-a-test) has a whole test. If yours runs every timer there is, a day passes and the open worlds are thrown away: give them a `ttl` of `Infinity`.
+
+`plainMutations` looks at your functions as they are when they run, and names those that write behind the back of your open worlds. That includes functions that a library made:
+
+```ts sample=convex/around.test.ts
+
+```
 
 ## On the command line
 
@@ -221,4 +271,6 @@ Every error we throw is a `ConvexError`, so its code reaches the browser:
 npx convex-elsewhere check
 ```
 
-Lists the functions that write behind the back of your open worlds, with their lines. [It reads text](/docs/engine/limits#the-check-reads-text), so it does not see everything. It looks where your `convex.json` says the functions are, or in the folder you name. It exits with 0 when there are none, with 1 when it found some, and with 2 when it could not look.
+Finds the same functions without running anything, with their lines. It reads text and does not know types, so where a function hands its whole `ctx` to other code, it lists that function too. If one is meant to be like this, say why above it: `// elsewhere-ignore: it only writes to its own table`. For a whole file, say it once: `// elsewhere-ignore-file: a mail is never inside a world`.
+
+It looks where your `convex.json` says the functions are, or in the folder you name. It exits with 0 when there are none, with 1 when it found some, and with 2 when it could not look.

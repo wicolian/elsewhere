@@ -165,6 +165,11 @@ export const DAYS: readonly Typed[] = [
     stops: ["11:00 brunch with Kim", "14:00 matinee", "18:00 feed the cats", "20:00 poker"], wrong: ["kim | brunch off", "?theo"] },
   { who: "bad speller", text: "dentsit 10, luch with sam 12.30, meetign with boss 2, pcik up kids 3.30, diner at 7",
     stops: ["10:00 dentist", "12:30 lunch with Sam", "14:00 meeting with your boss", "15:30 pick up the kids", "19:00 dinner"] },
+  // Words left out on a list have to be back in the title, because it will stand in a sentence.
+  { who: "short words, family", text: "take kids to school 8.30am, lunch with neighbour 12, son's football 3, daughter's recital 5, feed cat 7pm",
+    stops: ["8:30 take the kids to school", "12:00 lunch with your neighbour", "15:00 your son's football", "17:00 your daughter's recital", "19:00 feed the cat"] },
+  { who: "short words, errands", text: "gp 9, mot 11, get car from garage 1, 1:1 with manager 3, boss's birthday 5",
+    stops: ["9:00 gp", "11:00 mot", "13:00 get the car", "15:00 1:1 with your manager", "17:00 your boss's birthday"] },
 ];
 
 /** What a second reader found, each with a few more of the same kind. Written down before the reader saw them. */

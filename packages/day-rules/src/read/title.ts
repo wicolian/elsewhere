@@ -49,6 +49,11 @@ const SAID_AS: readonly (readonly [RegExp, string])[] = [
   [/^(?:(?:i've |i |have |had |got )*(?:a |an )?)?with (?=\p{L})/iu, "meeting with "],
 ];
 
+/** "Son's football" is your son's, and "take kids to school" is about the ones they have. */
+const RELATED = "(?:(?:grand|step)?(?:son|daughter)|husband|wife|partner|boyfriend|girlfriend|sister|brother|niece|nephew|flatmate|roommate|boss|manager|neighbou?r)";
+const YOURS = new RegExp(`(^|\\b(?:with|for|to|from|visit|call|meet) )(${RELATED})(?='s \\p{L}|$)`, "giu");
+const THE_ONES = /^((?:pick up|take|drop|drop off|bring|collect|get|walk|feed) )(?=(?:kids?|children|baby|twins|boys|girls|dog|cat|car)\b(?!'))/i;
+const withOwner = (title: string) => title.replace(YOURS, (_, before: string, who: string) => `${before}your ${who.toLowerCase()}`).replace(THE_ONES, "$1the ");
 /** Short for longer words, so they are written in capitals. */
 const WRITTEN: readonly (readonly [RegExp, string])[] = ["GP", "TV", "MOT", "MRI", "PTA", "PE", "U3A", "HR", "ATM"].map((word) => [new RegExp(`\\b${word}\\b`, "gi"), word] as const);
 
@@ -153,6 +158,7 @@ function named(said: string, people: People): Named | null {
   const own = OWN_THING.exec(rest);
   if (own && !kindOf(own.groups!.who!) && people.find(own.groups!.who!)) rest = rest.replace(own.groups!.who!, `${upper(own.groups!.who!)}'s`);
   rest = withNames(rest.replace(RELATION, "").replace(/\bmy\b/gi, "your").replace(/\bmyself\b/gi, "yourself"), people);
+  rest = withOwner(rest);
   for (const [pattern, as] of WRITTEN) rest = rest.replace(pattern, as);
   return isTitle(rest) ? { title: upper(short(rest)), doer } : null;
 }

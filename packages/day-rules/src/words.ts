@@ -103,6 +103,8 @@ const ofWhom = (word: string) => word.replace(/s?['’]s?$/, "");
 /** Lower case at the start, unless the word looks like a name. */
 const soften = (title: string) => {
   const first = title.split(/\s+/)[0]!, low = first.toLowerCase();
+  // The GP and the MOT are written like that everywhere.
+  if (/^[A-Z]{2,3}$/.test(first)) return title;
   return isCommon(low) || isCommon(ofWhom(low)) ? low + title.slice(first.length) : title;
 };
 const withArticle = (title: string) => {

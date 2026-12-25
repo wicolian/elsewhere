@@ -76,6 +76,7 @@ export class People {
     if (CALLED.test(low)) return this.#add(upper(low), "adult", "home");
     if (FAMILY.test(low) && own) return this.#add(`Your ${low}`, "adult", "home");
     if (FAMILY.test(low) && /sitter|nanny|childminder/.test(low)) return this.#add(`The ${low}`, "adult", "home");
+    if (FAMILY.test(low) && !NAMES_TOO.test(word)) return this.#add(`Your ${low}`, "adult", "home");
     // "The girls" are your friends as often as your daughters. "My girls" are not.
     if (CHILD.test(low)) return /^(?:boys?|girls?)$/.test(low) && !/^(?:my|our)$/i.test(words[0]!) ? null : this.#add(ONE_CHILD.test(low) ? `Your ${low}` : `The ${low}`, "child", "home");
     if (COLLEAGUE.test(low)) return this.#add(`Your ${low}`, "adult", "work");

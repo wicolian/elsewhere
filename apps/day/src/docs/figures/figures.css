@@ -315,10 +315,6 @@
 .measured .has-world i {
   background: var(--pink-lit);
 }
-.planned p {
-  font-size: 18px;
-  line-height: 1.62;
-}
 
 @media (max-width: 640px) {
   .idea,

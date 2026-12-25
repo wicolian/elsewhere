@@ -4,7 +4,9 @@ import react from "@vitejs/plugin-react";
 import rehypeSlug from "rehype-slug";
 import remarkGfm from "remark-gfm";
 import { defineConfig } from "vite";
+import { engineToInstall } from "./build/engine.ts";
 import { head } from "./build/head.ts";
+import { fillPages } from "./src/docs/build/known.ts";
 import { plainText } from "./src/docs/build/plain.ts";
 import { nameOfSample, samples } from "./src/docs/build/samples.ts";
 import { sections } from "./src/docs/build/sections.ts";
@@ -12,6 +14,7 @@ import { twoInks } from "./src/docs/inks.ts";
 
 export default defineConfig({
   plugins: [
+    fillPages(),
     // Code is coloured while the site is built, so no page carries a highlighter.
     {
       enforce: "pre",
@@ -30,6 +33,7 @@ export default defineConfig({
     },
     react({ include: /\.(mdx|tsx?)$/ }),
     plainText(),
+    engineToInstall(),
     head(),
   ],
   // Hex names always hold a digit, and only then does the host keep a file in the browser for good.

@@ -1,5 +1,6 @@
 import { Fragment } from "react";
 import type { Section } from "../build/sections";
+import { REPOSITORY } from "../site";
 
 /** One file for each thing that was measured, written by a script in packages/day-rules. */
 type Result = {
@@ -19,8 +20,8 @@ const RESULTS = Object.entries(
   }),
 );
 
-/** Most files come from the same command, and once is enough to say it. */
-const COMMANDS = [...new Set(RESULTS.map(([, { command }]) => command))];
+/** Most files come from the same command, and once is enough to say it. Without the code nobody can run it. */
+const COMMANDS = REPOSITORY ? [...new Set(RESULTS.map(([, { command }]) => command))] : [];
 
 const ID = "how-good-are-the-plans";
 const TITLE = "How good are the plans?";

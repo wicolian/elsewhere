@@ -26,7 +26,9 @@ With ten rows or with ten thousand, that is two documents read and two written: 
 
 Nothing was copied, so something has to remember what the rows were. Your writes do. While a world is open, the first write to a row in each epoch saves the row as it was. Later ones in the same epoch find it there and leave it alone. In the source this is `remember`, in `packages/elsewhere/src/component/scope.ts`.
 
-With no world open, a write reads one small row and saves nothing. And a real write only reads the counter. It never changes it, so two of your mutations do not get in each other's way because of us.
+With no world open, a write reads one row of ours and saves nothing. That is not free: one row took %ms Write one row, no world open% ms, and %ms Write one row, plain Convex% in plain Convex. With a world open it took %ms Write one row, one world open%. [What we measured](/docs/numbers) has the rest.
+
+A real write only reads the counter. It never changes it, so two of your mutations do not get in each other's way because of us.
 
 ## Neighbours do not meet
 
@@ -50,7 +52,7 @@ For each row, a world takes the first of these that there is:
 2. The first version in history since the world left, if reality changed the row.
 3. The row in your table.
 
-A query does not go through all your rows for that. It mixes two sorted streams. One is your own index, read lazily, as always. The other is the short list of rows that differ in this world, in the place you asked for, sorted by the same index. So `take(10)` on a big table reads about ten rows, and order, bounds, filters and pages work as you know them.
+A query does not go through all your rows for that. It mixes two sorted streams. One is your own index, read lazily, as always. The other is the short list of rows that differ in this world, in the place you asked for, sorted by the same index. So `take(10)` on a table with 10,010 rows reads twelve documents, your ten and two of ours. Order, bounds, filters and pages work as you know them.
 
 ## New rows have real ids
 
@@ -95,4 +97,4 @@ In the background a job deletes the rows of the closed world, and the history th
 
 ## How we know it is right
 
-A script writes and reads at random, in reality and in worlds inside worlds. It refreshes and merges them, and compares every answer with a plain copy of the data. The tests run it with fixed seeds. `pnpm prove` runs it on a real Convex, with another seed each time. [What we measured](/docs/numbers) has the rest.
+A script writes and reads at random, in reality and in worlds inside worlds. It refreshes and merges them, and compares every answer with a plain copy of the data. The tests run it in memory with fixed seeds. Another run goes against a real Convex, with a new seed each time. [What we measured](/docs/numbers) has the rest.

@@ -2,23 +2,38 @@ import { Fork } from "../../figures/Fork";
 
 # Your first world
 
+```sh
+npm install convex-elsewhere@%engine%
+```
+
+That is the whole engine, packed and served by this site. The same address works with pnpm, yarn and bun after `add`. npm follows, and then the name alone will do.
+
 A world is a living copy of your running app. It starts with every row you have and copies none of them. Your own queries and mutations run in it, and your users see nothing. When you like what happened there, you merge it back in one transaction.
 
 <Fork />
 
-You can have a first world in about five minutes. You need a Convex app with a schema, and TypeScript 5.0 or later.
+You need a Convex app with a schema, `convex` 1.50 or later, and TypeScript 5.0 or later. The files on this page are whole, so you can also follow it from an empty folder.
+
+## From an empty folder
+
+If you have an app, go on to [the component](#add-the-component). If not, this makes one. Convex runs on your own machine. When it asks, choose "Start without an account" and say yes to the rest.
+
+```sh
+npm create vite@latest kitchen -- --template react-ts --no-interactive
+cd kitchen
+npm install convex convex-elsewhere@%engine%
+npx convex dev
+```
+
+The last command keeps running and takes in every file you save. Start with the tables. This is a kitchen that delivers:
+
+```ts sample=convex/schema.ts
+
+```
 
 ## Add the component
 
-Elsewhere is a [Convex component](https://docs.convex.dev/components). It is not on npm yet. In this repository it is a workspace package, so an app here depends on it like this:
-
-```diff
-  "dependencies": {
-+   "convex-elsewhere": "workspace:*"
-  }
-```
-
-Tell Convex about it:
+Elsewhere is a [Convex component](https://docs.convex.dev/components). Tell Convex about it:
 
 ```ts sample=convex/convex.config.ts
 
@@ -49,29 +64,78 @@ npx convex-elsewhere check
 
 ## Open one, look, and merge
 
-Say your app hands orders to couriers. This is an ordinary function of it. It knows nothing about worlds:
+The kitchen hands orders to couriers. These are ordinary functions, and they know nothing about worlds:
 
-```ts sample=convex/shop.ts show=setLoad
+```ts sample=convex/shop.ts
 
 ```
 
-Here is a plan that tries it in a world, a query that says what the plan changed, and the two ways it can end:
+Here is a plan that tries one of them in a world, a query that says what the plan changed, and the two ways it can end:
 
 ```ts sample=convex/plans.ts
 
 ```
 
-`tryIt` leaves Ana's real load alone. Ask `api.shop.couriers` and she still carries nine orders. Ask the same query with `world` and she carries none. After `keep` she carries none for real.
-
 The functions on `worlds` are plain helpers and nothing public. Your app decides who may open, merge or throw away.
+
+Now run it, in a second terminal. Hire Ana, who carries nine orders, and open a plan that gives her a break:
+
+```sh
+COURIER=$(npx convex run shop:hire '{ "name": "Ana", "zone": "north", "load": 9 }' | tr -d '"')
+WORLD=$(npx convex run plans:tryIt '{ "courier": "'$COURIER'" }' | tr -d '"')
+```
+
+Ask the same query twice, once in reality and once in the world. Then ask what the plan changed:
+
+```sh
+npx convex run shop:couriers '{ "zone": "north" }'
+npx convex run shop:couriers '{ "zone": "north", "world": "'$WORLD'" }'
+npx convex run plans:review '{ "world": "'$WORLD'" }'
+```
+
+For your users Ana still carries nine. In the plan she carries none, and `load` went from 9 to 0.
+
+## When both sides changed something
+
+Reality does not wait. While the plan is open, somebody else brings Ana's load down to three. Then you try to keep the plan:
+
+```sh
+npx convex run shop:setLoad '{ "courier": "'$COURIER'", "load": 3 }'
+npx convex run plans:keep '{ "id": "'$WORLD'" }'
+```
+
+The answer is `ok: false` and a clash. It says what the field was, what reality says and what the world says, and nothing was written. To ask before you merge, and to answer a clash, you need one more file:
+
+```ts sample=convex/settle.ts
+
+```
+
+Each clash has a `key`: the table, the row and the field. Say which side is right, and the merge goes through:
+
+```sh
+npx convex run settle:clashes '{ "id": "'$WORLD'" }'
+npx convex run settle:keep '{ "id": "'$WORLD'", "settle": { "couriers/'$COURIER'/load": "world" } }'
+npx convex run shop:couriers '{ "zone": "north" }'
+```
+
+Now she carries none for real. Two changes to different fields of one row are no clash, and merge without a question.
 
 ## Try it in a test
 
-The component works with [`convex-test`](https://docs.convex.dev/testing/convex-test). Register it, and worlds work in memory. This test runs with the tests of this site:
+The component works with [`convex-test`](https://docs.convex.dev/testing/convex-test), so worlds also work in memory. `register` makes it known there. This test runs with the tests of this site:
 
 ```ts sample=convex/plans.test.ts
 
 ```
+
+```sh
+npm install --save-dev vitest convex-test @edge-runtime/vm
+npx vitest run
+```
+
+## Newer builds
+
+The address always has the newest build of version 0.1.0, and your lockfile remembers the one you got. If a clean install says that the checksum is wrong, we have packed a newer one. Run the install line again.
 
 ## Where to go from here
 

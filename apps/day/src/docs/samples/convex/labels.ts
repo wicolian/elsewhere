@@ -4,6 +4,6 @@ import schema from "./schema";
 
 // #region labels
 export const { query, mutation, worlds } = createElsewhere(components.elsewhere, schema, {
-  labels: { "shop:sendText": ({ to, text }) => `Text ${to}: ${text}` },
+  labels: { "orders:sendText": ({ to, text }) => `Text ${to}: ${text}` },
 });
 // #endregion

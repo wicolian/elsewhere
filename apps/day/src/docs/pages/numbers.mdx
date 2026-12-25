@@ -3,7 +3,9 @@ import { PlannerNumbers } from "../figures/PlannerNumbers";
 
 # What we measured
 
-Every number on this page was printed by a script in this repository. You can run it and get your own.
+A script printed every number on this page.
+
+<WithCode>It is in [the code](%code%), so you can run it and get your own.</WithCode>
 
 ## What a world costs
 
@@ -14,8 +16,8 @@ A pink bar has a world in it. A blue one is your app without any.
 Three things to take from this:
 
 - **Opening does not depend on how much you have.** With 10 rows in the table it reads and writes the same two documents as with 10,010.
-- **A world pays for what differs, and not for what is there.** In a new one, `take(10)` reads two documents more than in reality. A write looks at the one row it is about: ours was made in a world that had already changed 100 others.
-- **You pay a little on every real write**, and a little more while a world is open. Then the old row is saved once for each index with another first field. Our table has one such index. That is the price of nobody having to copy anything.
+- **A world pays for what differs, and not for what is there.** In a new one, `take(10)` reads two documents more than in reality and took %ms Read `take(10)` in a new world% ms instead of %ms Read `take(10)` in reality%. With 100 changed rows in the way it took %ms Read `take(10)` with 100 rows changed there%. A write looks at the one row it is about: ours was made in a world that had already changed 100 others.
+- **You pay on every real write.** In plain Convex one row took %ms Write one row, plain Convex% ms. With the component and no open world it took %ms Write one row, no world open%, and with one open world %ms Write one row, one world open%. An open world costs more because the old row is saved, once for each index with another first field. Our table has one such index. That is the price of nobody having to copy anything.
 
 ## Two people at once
 
@@ -28,22 +30,32 @@ Worlds would be of no use to a busy app if each write of one person disturbed al
 
 ## What these numbers do not say
 
-They come from a local Convex, on a shared server with 8 cores and more work than cores at the time. Each time is the middle of 30 runs, or of 5 for the refresh and the merge, and it includes the trip over HTTP. So compare them with each other, and not with your deployment.
+They were measured on one machine: a local Convex, on a shared server with 8 cores and more work than cores at the time. Each time is the middle of 30 runs, or of 5 for the refresh and the merge, and it includes the trip over HTTP. So compare them with each other, and not with your deployment. The site you are reading runs in Convex's cloud, and there every question opens eight worlds.
 
-They say nothing about more than two people at once, and nothing about the slowest run. This site runs in Convex's cloud, but we have not measured there.
+They say nothing about more than two people at once, and nothing about the slowest run.
 
 ## Is it also right?
 
 Speed is worth nothing if a world shows the wrong row. The same script makes random writes and reads, in reality and in worlds inside worlds. It compares every answer with a plain copy of the data, and prints the seed, so a failure can be repeated.
 
+<WithCode>
 ## Run it yourself
+
+The tests run in memory, with fixed seeds. Then comes a real Convex on your machine:
 
 ```sh
 pnpm install
 cd packages/elsewhere
-pnpm test          # in memory, with fixed seeds
-npx convex dev     # a real Convex on your machine
-pnpm prove         # in another terminal: prints all of the above
+pnpm test
+npx convex dev
 ```
+
+In a second terminal in the same folder, this prints all of the above:
+
+```sh
+pnpm prove
+```
+
+</WithCode>
 
 <PlannerNumbers />

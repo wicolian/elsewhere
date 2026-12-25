@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import type { Plugin } from "vite";
 import { LIST } from "../list.ts";
+import { known } from "./known.ts";
 import { fill, nameOfSample } from "./samples.ts";
 
 const FILE = "docs/llms.txt";
@@ -28,7 +29,7 @@ export function plainText(): Plugin {
 async function text() {
   const pages = LIST["For your app"].map(async ([path, , file]) => {
     const written = await readFile(new URL(`../pages/${file}.mdx`, import.meta.url), "utf8");
-    const words = written
+    const words = (await known(written))
       .replace(/^(import .+\n)+\n/, "")
       .replace(/^<\w+ \/>$/gm, `(There is a figure at ${path})`);
     return (await withSamples(words)).trim();

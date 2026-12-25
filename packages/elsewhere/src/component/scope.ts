@@ -1,10 +1,12 @@
-import { compareValues, type Infer, type ObjectType } from "convex/values";
+import { compareValues, type Infer, type ObjectType, type Value } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel.js";
 import type { MutationCtx, QueryCtx } from "./_generated/server.js";
 import type { place, scope } from "./schema.js";
 import { ElsewhereError } from "../errors.js";
+import { keep } from "./big.js";
 
 export type Scope = Infer<typeof scope>;
+type Place = Partial<ObjectType<typeof place>>;
 
 export async function openWorld(ctx: QueryCtx, id: Id<"worlds">): Promise<Doc<"worlds">> {
   const world = await ctx.db.get("worlds", id);
@@ -18,24 +20,39 @@ export async function openWorld(ctx: QueryCtx, id: Id<"worlds">): Promise<Doc<"w
   return world;
 }
 
-/** Keep what each row was, once per epoch for each of its places, for the worlds that opened before this write. */
+/**
+ * From this many rows at once we no longer look whether a row was kept in this epoch already, and file it in no place.
+ * Convex lets a mutation ask 4,096 things and write 16,000 rows, and a bulk job of the app needs those for itself.
+ * Keeping a row twice is harmless: the first time counts.
+ */
+const BULK = 200;
+
+/** Keep what each row was, for the worlds that opened before this write. */
 export async function remember(
   ctx: MutationCtx,
   scope: Scope,
   epoch: number,
-  rows: { table: string; id: string; before?: unknown; places?: ObjectType<typeof place>[] }[],
+  rows: { table: string; id: string; before?: Value; places?: Place[] }[],
 ) {
-  for (const { table, id, before, places = [] } of rows) {
-    const kept = await ctx.db
-      .query("history")
-      .withIndex("by_doc", (q) => q.eq("scope", scope).eq("docId", id).eq("epoch", epoch))
-      .collect();
+  const inBulk = rows.length >= BULK;
+  for (const { table, id: docId, before, places = [] } of rows) {
+    const row = { scope, table, docId, epoch };
+    const filed: Place[] = inBulk
+      ? []
+      : await ctx.db
+          .query("filed")
+          .withIndex("by_doc", (q) => q.eq("scope", scope).eq("docId", docId).eq("epoch", epoch))
+          .collect();
+    if (filed.length === 0) {
+      await ctx.db.insert("history", {
+        ...row,
+        ...(before !== undefined && { before: await keep(ctx, before) }),
+      });
+    }
     // What it was does not change within an epoch, but it can still come to a new place.
-    const row = { scope, table, docId: id, epoch, before: kept.length > 0 ? kept[0]!.before : before };
-    const filed: Partial<ObjectType<typeof place>>[] = kept;
-    for (const { field, value } of places.length > 0 ? places : [{}]) {
+    for (const { field, value } of inBulk || places.length === 0 ? [{}] : places) {
       if (filed.some((one) => one.field === field && compareValues(one.value, value) === 0)) continue;
-      await ctx.db.insert("history", { ...row, field, value });
+      await ctx.db.insert("filed", { ...row, field, value });
       filed.push({ field, value });
     }
   }

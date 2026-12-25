@@ -11,6 +11,7 @@ import {
 } from "convex/server";
 import type { ComponentApi } from "../component/_generated/component.js";
 import { closedAnswer, orClosed } from "../closed.js";
+import { orSigned, sign } from "../signed.js";
 import type { ActionCtx, Builder, MutationCtx, QueryCtx } from "./builders.js";
 import { runIn } from "./ctx.js";
 import { mustBeOpen, type AnyCtx } from "./session.js";
@@ -24,11 +25,13 @@ export type { ActionCtx, MutationCtx, QueryCtx } from "./builders.js";
 export type { Labels } from "./timeline.js";
 export type {
   Change,
+  Choice,
   Clash,
   ClashKey,
   Diff,
   HeldEffect,
   MergeResult,
+  Seen,
   Settle,
   WorldId,
   WorldInfo as World,
@@ -66,15 +69,18 @@ export function createElsewhere<Schema extends SchemaDefinition<GenericSchema, b
       return build({
         ...rest,
         ...(args && { args: withWorld(args, kind) }),
-        ...(returns && { returns: kind === "query" ? orClosed(returns) : returns }),
+        ...(returns && { returns: orSigned(kind === "query" ? orClosed(returns) : returns) }),
         handler: async (ctx: AnyCtx, { world: asked, ...args }: { world?: WorldArgument } = {}) => {
           const run = (world: WorldInfo | null) =>
             runIn(kind, ctx, env, world, async (ctx) => handler(ctx, args));
           if (asked === undefined) return run(null);
-          const id = typeof asked === "string" ? asked : asked.onScreen;
+          const byScreen = typeof asked === "object" && "onScreen" in asked;
+          const byWorld = typeof asked === "object" && "calledFrom" in asked;
+          const id = byScreen ? asked.onScreen : byWorld ? asked.calledFrom : asked;
           const world = await ctx.runQuery(component.worlds.get, { id });
-          if (typeof asked === "object" && world?.state !== "open") return closedAnswer(args);
-          return run(mustBeOpen(world, id));
+          if (byScreen && world?.state !== "open") return closedAnswer(args);
+          const answer = await run(mustBeOpen(world, id));
+          return byWorld ? sign(answer) : answer;
         },
       });
     };

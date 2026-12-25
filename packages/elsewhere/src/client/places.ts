@@ -1,5 +1,5 @@
 import type { Value } from "convex/values";
-import { fieldAt, same, type AnySchema, type Row } from "./values.js";
+import { fieldAt, same, type AnySchema, type Fields, type Row } from "./values.js";
 
 /**
  * All rows of a table with one value in one field, like everything of one day.
@@ -15,7 +15,7 @@ export const isSamePlace = (a: Place, b: Place) => a.field === b.field && same(a
 const leadingFields = (schema: AnySchema, table: string) =>
   new Set(schema.tables[table]?.[" indexes"]().map(({ fields }) => fields[0]!));
 
-export const placesOf = (schema: AnySchema, table: string, row: Row): Place[] =>
+export const placesOf = (schema: AnySchema, table: string, row: Fields): Place[] =>
   [...leadingFields(schema, table)].map((field) => ({ field, value: fieldAt(row, field) }));
 
 /**

@@ -96,7 +96,7 @@ const lever = <Args extends PropertyValidators>(name: string, args: Args) =>
     handler: async (ctx, told) => {
       const { day: id, visitor, share, ...given } = told as Told;
       const { day } = await enter(ctx, id, { visitor, share }, "change");
-      await ctx.runMutation(internal.crew.slowDown, { day: day._id });
+      await ctx.runMutation(internal.crew.slowDown, { day: day._id, world: ctx.world?.id });
       const before = await load(ctx, day);
       const { day: after, says } = explained(() => pullOn(before, name, given));
       const outcome = await apply(ctx, day, before, after);

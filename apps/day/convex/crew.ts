@@ -190,8 +190,8 @@ export const agentIn = (ctx: Pick<QueryCtx, "db">, world: string) =>
     .unique();
 
 /**
- * Your own levers have a limit too, for real and in a plan. A copy cannot count, so it asks here. The engine adds `world` to
- * what a copy calls. The limit is on the day, whichever copy of it you change.
+ * Your own levers have a limit too, for real and in a plan. A copy cannot count, so it asks here, and names itself to be let
+ * out. The limit is on the day, whichever copy of it you change.
  */
 export const slowDown = internalMutation({
   args: { day: v.id("days"), world: v.optional(v.string()) },

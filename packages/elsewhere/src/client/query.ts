@@ -44,6 +44,8 @@ export type Source = {
    * in that place here or in reality. A row that is in neither may come along, in any shape: it is out of range anyway.
    */
   changed: (place?: Place) => Promise<ReadonlyMap<string, Row | null>>;
+  /** Told of every row the app gets to see. */
+  saw: (id: string) => void;
 };
 
 type Plan = { index: string; bounds: Bound[]; order: Order; tests: RowTest[] };
@@ -90,7 +92,11 @@ export class WorldQuery implements AsyncIterable<Row> {
   // Running it
 
   async *[Symbol.asyncIterator](): AsyncGenerator<Row> {
-    for await (const row of this.#rows()) if (this.#passes(row)) yield row;
+    for await (const row of this.#rows()) {
+      if (!this.#passes(row)) continue;
+      this.source.saw(row._id);
+      yield row;
+    }
   }
   next() {
     return (this.#iterator ??= this[Symbol.asyncIterator]()).next();
@@ -118,29 +124,40 @@ export class WorldQuery implements AsyncIterable<Row> {
     return row ?? null;
   }
 
-  /** Our cursors are index positions, so a page can start at a row that exists only in this world. */
+  /**
+   * Our cursors are index positions, so a page can start at a row that exists only in this world.
+   *
+   * On a screen a page runs again whenever its rows change, and then it must still end where the next one begins. For
+   * real rows Convex remembers that end. It cannot for ours, so we ask the screen to split every new page: the halves
+   * come back with an `endCursor`, and those stay where they are.
+   */
   async paginate({
     numItems,
     cursor,
     endCursor,
     maximumRowsRead = Infinity,
   }: PaginationOptions): Promise<PaginationResult<Row>> {
+    if (numItems === 0 && !endCursor && cursor !== END)
+      return { page: [], isDone: false, continueCursor: cursor ?? START };
     const page: Row[] = [];
     const done = (continueCursor: string): PaginationResult<Row> => ({
       page,
       isDone: continueCursor === END,
       continueCursor,
-      splitCursor: page.length > 1 ? this.#cursor(page[(page.length - 1) >> 1]!) : null,
+      splitCursor: page.length > 1 ? this.#cursor(page[(page.length - 1) >> 1]!) : continueCursor,
+      pageStatus: endCursor || continueCursor === END ? null : "SplitRecommended",
     });
     if (cursor === END) return done(END);
-    if (numItems === 0 && !endCursor) return done(cursor ?? START);
 
     const end = endCursor && endCursor !== END ? parse(endCursor) : null;
     let read = 0;
     for await (const row of this.#rows(cursor && cursor !== START ? this.#start(cursor) : undefined)) {
       if (end && this.#compare(this.#position(row), end) > 0) return done(endCursor!);
-      if (this.#passes(row)) page.push(row);
       read++;
+      if (this.#passes(row)) {
+        this.source.saw(row._id);
+        page.push(row);
+      }
       // With an end cursor the page is everything up to it, however long that is.
       if (!endCursor && (page.length >= numItems || read >= maximumRowsRead)) return done(this.#cursor(row));
     }

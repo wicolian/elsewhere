@@ -101,6 +101,28 @@ describe("eight plans", () => {
     for (const { world } of seen.agents) expect(await refusal(keep(world))).toMatch(/no longer open/);
   });
 
+  test("nobody is asked which one counts when you moved something to the time the plan has too", async () => {
+    const day = await a.brokenDay();
+    const { agents } = await a.plans(day);
+    const startOf = async (world?: string) =>
+      new Map((await a.view(day, { world, visitor: ME })).day.things.map(({ key, start }) => [key, start]));
+    const real = await startOf();
+    const [plan, thing, start] = await (async () => {
+      for (const { world } of agents)
+        for (const [thing, start] of await startOf(world))
+          if (real.has(thing) && real.get(thing) !== start) return [world, thing, start] as const;
+      throw new Error("No plan moves anything");
+    })();
+    // Only the row, without telling the plans, as if the answer was not in yet.
+    await a.t.run(async (ctx) => {
+      const rows = await ctx.db.query("things").collect();
+      const { _id } = rows.find((row) => row.day === day && row.key === thing)!;
+      await ctx.db.patch(_id, { start });
+    });
+    const { clashes } = await a.t.query(api.ask.review, { world: plan, visitor: ME });
+    expect(clashes).toEqual([]);
+  });
+
   test("your own change in the meantime is a clash to settle, not something a plan runs over", async () => {
     const day = await a.brokenDay();
     const { agents } = await a.plans(day);

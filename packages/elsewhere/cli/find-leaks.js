@@ -11,11 +11,13 @@ import { blank } from "./blank.js";
 const BUILDERS = ["mutation", "internalMutation", "mutationGeneric", "internalMutationGeneric"];
 const PLAIN = /(?:_generated\/server|^convex\/server)(?:\.js|\.ts)?$/;
 
-const WRITES = /\bdb\s*\.\s*(?:insert|patch|replace|delete)\s*\(/;
-/** `ctx`, `ctx.db` or `db` given to something else: `save(ctx, row)`, `{ ...ctx }`, `const db = ctx.db`. */
-const HANDS_OVER = /(?:[(,=:]|\.\.\.)\s*(?:ctx\s*\.\s*db|ctx|db)\s*(?=[,;)}\n])/;
+/** The first parameter of a handler: `(ctx, args) =>`, `({ db }) =>`, `c =>`, `function (ctx)` or `handler(ctx) {`. */
+const FIRST = "\\(\\s*(\\{[^}]*\\}|[\\w$]*)[^()]*\\)";
+const HANDLER = new RegExp(
+  `(?:\\bfunction\\s*\\w*|\\bhandler)\\s*${FIRST}|${FIRST}\\s*(?::[^=]*)?=>|([\\w$]+)\\s*=>`,
+);
 /** Our own helpers may have it. They keep the history themselves. */
-const OURS = /\bworlds\s*\.\s*\w+\(\s*ctx\b/g;
+const OURS = /\bworlds\s*\.\s*\w+\(\s*\w+/g;
 /** Above one function, or once for a file in which nothing is ever inside a world. */
 const IGNORE = /\/\/\s*elsewhere-ignore(?![-\w])/;
 const IGNORE_FILE = /^\/\/\s*elsewhere-ignore-file\b/m;
@@ -23,17 +25,24 @@ const IGNORE_FILE = /^\/\/\s*elsewhere-ignore-file\b/m;
 /** @param {string} folder @returns {{ files: number, leaks: Leak[] }} */
 export function findLeaks(folder) {
   const files = [...sourceFiles(folder)];
-  return { files: files.length, leaks: files.flatMap((file) => leaksIn(readFileSync(file, "utf8")).map((leak) => ({ file, ...leak }))) };
+  return {
+    files: files.length,
+    leaks: files.flatMap((file) => leaksIn(readFileSync(file, "utf8")).map((leak) => ({ file, ...leak }))),
+  };
 }
 
 /** @param {string} folder @returns {Generator<string>} */
 function* sourceFiles(folder) {
-  for (const entry of readdirSync(folder, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+  for (const entry of readdirSync(folder, { withFileTypes: true }).sort((a, b) =>
+    a.name.localeCompare(b.name),
+  )) {
     const path = join(folder, entry.name);
     if (entry.isDirectory()) {
       // A folder with a config of its own is another component. It writes to its own tables, not the app's.
-      if (!["_generated", "node_modules"].includes(entry.name) && !existsSync(join(path, "convex.config.ts"))) yield* sourceFiles(path);
-    } else if (/\.[cm]?[jt]sx?$/.test(entry.name) && !/\.(?:test|spec|d)\.[cm]?[jt]sx?$/.test(entry.name)) yield path;
+      if (!["_generated", "node_modules"].includes(entry.name) && !existsSync(join(path, "convex.config.ts")))
+        yield* sourceFiles(path);
+    } else if (/\.[cm]?[jt]sx?$/.test(entry.name) && !/\.(?:test|spec|d)\.[cm]?[jt]sx?$/.test(entry.name))
+      yield path;
   }
 }
 
@@ -44,12 +53,15 @@ export function leaksIn(source) {
   const lines = source.split("\n");
   const leaks = [];
   for (const { name, from } of plainBuilders(source, code)) {
-    for (const use of code.matchAll(new RegExp(`(?<![\\w$.])${name.replace(/[$.]/g, "\\$&")}(?![\\w$])`, "g"))) {
+    for (const use of code.matchAll(
+      new RegExp(`(?<![\\w$.])${name.replace(/[$.]/g, "\\$&")}(?![\\w$])`, "g"),
+    )) {
       const at = use.index;
       if (at < from) continue; // the import itself
       const why = whatIsWrong(code, at + name.length);
       const line = source.slice(0, at).split("\n").length;
-      if (why && !lines.slice(Math.max(0, line - 2), line).some((text) => IGNORE.test(text))) leaks.push({ line, why });
+      if (why && !lines.slice(Math.max(0, line - 2), line).some((text) => IGNORE.test(text)))
+        leaks.push({ line, why });
     }
   }
   return leaks.sort((a, b) => a.line - b.line);
@@ -77,12 +89,24 @@ function whatIsWrong(code, after) {
   const open = /^\s*(?:<[^(]*>)?\s*\(/.exec(code.slice(after));
   if (!open) return "passes on Convex's own mutation builder";
   const body = code.slice(after + open[0].length, closing(code, after + open[0].length));
-  if (WRITES.test(body)) return "writes with Convex's own builder";
-  const handler = /=>|\bfunction\b|\bhandler\s*\(/.exec(body);
+  const handler = HANDLER.exec(body);
+  const { ctx, db } = namesIn(handler?.[1] ?? handler?.[2] ?? handler?.[3]);
+  // What is inside quotes is blank by now, so `db["insert"]` cannot be told from `db["query"]`. Both count.
+  if (new RegExp(`\\b${db}\\s*(?:\\.\\s*(?:insert|patch|replace|delete)\\s*\\(|\\[)`).test(body))
+    return "writes with Convex's own builder";
   if (!handler) return "has its handler somewhere else, so it may write";
-  // Leave out the handler's own parameters, `(ctx, args) =>`.
-  const inside = body.replace(/\([^()]*\)\s*(?::[^=]*)?=>/g, "").replace(/\b(?:function|handler)\s*\([^)]*\)/g, "").replace(OURS, "");
-  return HANDS_OVER.test(inside) ? "hands ctx to other code, which may write" : null;
+  // Given to something else: `save(ctx, row)`, `save({ ctx })`, `{ ...ctx }`, `const db = ctx.db`.
+  const handsOver = new RegExp(
+    `(?:[({,=:]|\\.\\.\\.)\\s*(?:${ctx}\\s*\\.\\s*db|${ctx}|${db})\\s*(?=[,;)}\\n])(?!\\s*\\.)`,
+  );
+  const inside = body.slice(handler.index + handler[0].length).replaceAll(OURS, "");
+  return handsOver.test(inside) ? "hands ctx to other code, which may write" : null;
+}
+
+/** What a handler calls its `ctx` and its `db`. @param {string | undefined} first its first parameter */
+function namesIn(first = "") {
+  const db = /[{,]\s*db\s*:\s*(\w+)/.exec(first)?.[1] ?? "db";
+  return { ctx: /^\w+$/.test(first) ? first : "ctx", db };
 }
 
 /** The position of the bracket that closes the one just before `at`. @param {string} code @param {number} at */

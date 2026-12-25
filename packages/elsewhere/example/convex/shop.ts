@@ -52,6 +52,15 @@ export const setLoad = mutation({
   },
 });
 
+/** One more order for this courier. It counts on from what is there. */
+export const addLoad = mutation({
+  args: { courier: v.id("couriers") },
+  handler: async (ctx, { courier }) => {
+    const { load } = (await ctx.db.get(courier))!;
+    await ctx.db.patch(courier, { load: load + 1 });
+  },
+});
+
 /** The busiest courier of a zone hands one order to the quietest. */
 export const balance = mutation({
   args: { zone: v.number() },

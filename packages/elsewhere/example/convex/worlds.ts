@@ -33,9 +33,13 @@ export const preview = query({ args: { id: v.string() }, handler: (ctx, { id }) 
 export const merge = mutation({
   args: {
     id: v.string(),
-    settle: v.optional(v.record(v.string(), v.union(v.literal("reality"), v.literal("world")))),
+    settle: v.optional(
+      v.record(v.string(), v.union(v.literal("reality"), v.literal("world"), v.literal("both"))),
+    ),
+    /** The clashes as they were on the screen. */
+    seen: v.optional(v.array(v.object({ key: v.string(), reality: v.any(), world: v.any() }))),
   },
-  handler: (ctx, { id, settle }) => worlds.merge(ctx, id, { settle }),
+  handler: (ctx, { id, settle, seen }) => worlds.merge(ctx, id, { settle, seen }),
 });
 export const refresh = mutation({
   args: { id: v.string() },

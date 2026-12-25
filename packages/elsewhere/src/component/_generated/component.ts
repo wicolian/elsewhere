@@ -91,11 +91,12 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         } | null,
         Name
       >;
-      putBack: FunctionReference<
+      nothing: FunctionReference<"mutation", "internal", {}, null, Name>;
+      run: FunctionReference<
         "mutation",
         "internal",
         { id: string },
-        null,
+        boolean,
         Name
       >;
     };
@@ -120,6 +121,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           doc: any;
           id: string;
           madeAt: number;
+          read: boolean;
           table: string;
         }>,
         Name
@@ -128,7 +130,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "mutation",
         "internal",
         {
-          rows: Array<{ base: any; doc: any; id: string; table: string }>;
+          rows: Array<{
+            base: any;
+            doc: any;
+            id: string;
+            read: boolean;
+            table: string;
+          }>;
           world: string;
         },
         null,
@@ -153,7 +161,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "mutation",
         "internal",
         {
-          rows: Array<{ base: any; doc: any; id: string; table: string }>;
+          rows: Array<{
+            base: any;
+            doc: any;
+            id: string;
+            read: boolean;
+            table: string;
+          }>;
           world: string;
         },
         null,

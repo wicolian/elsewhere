@@ -7,6 +7,7 @@ import type {
   FunctionReference,
   FunctionVisibility,
   GenericActionCtx,
+  GenericDatabaseReader,
   GenericDataModel,
   GenericMutationCtx,
   GenericQueryCtx,
@@ -26,6 +27,13 @@ type InAnyWorld = {
   /** The world this call runs in, or null in reality. */
   world: WorldInfo | null;
 };
+type WithReal<DataModel extends GenericDataModel> = InAnyWorld & {
+  /**
+   * The real rows as they are now, to read only. A world shows everything as it was when it opened, and what must not be
+   * old or made up belongs here: who may do this, and what is left of a budget.
+   */
+  real: GenericDatabaseReader<DataModel>;
+};
 type Schedulable = FunctionReference<"mutation" | "action", "public" | "internal">;
 type WithEffect = InAnyWorld & {
   /**
@@ -39,8 +47,10 @@ type WithEffect = InAnyWorld & {
   ) => Promise<void>;
 };
 
-export type QueryCtx<DataModel extends GenericDataModel> = GenericQueryCtx<DataModel> & InAnyWorld;
-export type MutationCtx<DataModel extends GenericDataModel> = GenericMutationCtx<DataModel> & WithEffect;
+export type QueryCtx<DataModel extends GenericDataModel> = GenericQueryCtx<DataModel> & WithReal<DataModel>;
+export type MutationCtx<DataModel extends GenericDataModel> = GenericMutationCtx<DataModel> &
+  WithReal<DataModel> &
+  WithEffect;
 export type ActionCtx<DataModel extends GenericDataModel> = GenericActionCtx<DataModel> & WithEffect;
 
 // The builders: Convex's own, plus the ctx above and the optional `world` argument

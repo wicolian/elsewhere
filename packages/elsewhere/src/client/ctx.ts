@@ -1,6 +1,12 @@
-import { createFunctionHandle, getFunctionName, type FunctionReference } from "convex/server";
+import {
+  createFunctionHandle,
+  getFunctionName,
+  type FunctionHandle,
+  type FunctionReference,
+} from "convex/server";
 import type { Value } from "convex/values";
 import { notHere, refuse } from "../errors.js";
+import { callIn, unaware } from "../signed.js";
 import { dbOf } from "./db.js";
 import { Reality } from "./reality.js";
 import { SESSION, settle, type AnyCtx, type Session } from "./session.js";
@@ -31,13 +37,17 @@ export async function runIn<T>(
           ? new Reality(raw, env)
           : null;
 
+  /** What went wrong and must not be forgotten, even if the app catches the error. */
+  const leaks: Error[] = [];
   const ctx = {
     ...raw,
-    ...(world ? inWorld(raw, env, world, timeline) : inReality(raw, timeline)),
+    ...(world ? inWorld(raw, env, world, timeline, leaks) : inReality(raw, timeline)),
     ...(timeline && { db: dbOf(timeline, raw.db, env.schema) }),
+    ...(kind !== "action" && { real: readsOf(raw.db as object as Args) }),
     [SESSION]: { raw, timeline, world } satisfies Session,
   };
   const result = await handler(ctx);
+  if (leaks[0]) throw leaks[0];
   if (kind === "mutation") await timeline?.flush();
   return result;
 }
@@ -58,7 +68,13 @@ function inReality(raw: AnyCtx, timeline: Timeline | null) {
 
 type Effect = { label: string; payload: Args; run: AnyFunction };
 
-function inWorld(raw: AnyCtx, { component, labels }: Env, world: WorldInfo, timeline: Timeline | null) {
+function inWorld(
+  raw: AnyCtx,
+  { component, labels }: Env,
+  world: WorldInfo,
+  timeline: Timeline | null,
+  leaks: Error[],
+) {
   const hold = async (
     what: { kind: string; label: string; ticket?: string; state?: "due"; at?: number },
     run: AnyFunction,
@@ -77,8 +93,15 @@ function inWorld(raw: AnyCtx, { component, labels }: Env, world: WorldInfo, time
   };
 
   const runAt = async (time: number | Date, run: AnyFunction, payload?: Args) => {
-    // Schedule for real and cancel, to get an id the app can keep in a `v.id("_scheduled_functions")` field.
-    const ticket = await raw.scheduler.runAfter(DAY, run, payload ?? {});
+    // Schedule for real and cancel, to get an id the app can keep in a `v.id("_scheduled_functions")` field. An action
+    // can stop between the two, so what it schedules is a function that does nothing.
+    const ticket = timeline
+      ? await raw.scheduler.runAfter(DAY, run, payload ?? {})
+      : await raw.scheduler.runAfter(
+          DAY,
+          (await createFunctionHandle(component.held.nothing)) as FunctionHandle<"mutation">,
+          {},
+        );
     await raw.scheduler.cancel(ticket);
     // Another component knows nothing of worlds, so a job there must wait for the merge.
     const state = isComponent(run) ? {} : ({ state: "due" } as const);
@@ -92,13 +115,36 @@ function inWorld(raw: AnyCtx, { component, labels }: Env, world: WorldInfo, time
   const alongside = (name: "runQuery" | "runMutation" | "runAction") => {
     const run = settled(timeline, raw[name] as Run);
     return async (target: AnyFunction, args: Args = {}, ...rest: unknown[]) => {
-      if (!isComponent(target)) return run(target, { ...args, world: args.world ?? world.id }, ...rest);
+      if (!isComponent(target)) {
+        await mustBeAWorld(args.world);
+        return callIn(
+          world.id,
+          args,
+          (args) => run(target, args, ...rest),
+          (acted) => {
+            const error = unaware(nameOf(target));
+            if (acted) leaks.push(error);
+            return error;
+          },
+        );
+      }
       if (name === "runQuery") return run(target, args, ...rest);
       throw notHere(
         "Another component would act for real",
         "Hand the call to ctx.effect, so it happens if this world merges.",
       );
     };
+  };
+
+  /** A `world` the app passes on itself. If it means something else there, like a level, the function is not for here. */
+  const mustBeAWorld = async (id: unknown) => {
+    if (typeof id !== "string" || id === world.id) return;
+    if (!(await raw.runQuery(component.worlds.get, { id }))) {
+      throw notHere(
+        `"${id}" is no world, and a function with a \`world\` argument of its own works on the real rows`,
+        "Give that argument another name.",
+      );
+    }
   };
 
   return {
@@ -118,7 +164,7 @@ function inWorld(raw: AnyCtx, { component, labels }: Env, world: WorldInfo, time
     storage: refuse(
       "Files are shared by every world",
       "Store and delete files in reality, and keep only their ids in rows.",
-      readsOf(raw.storage as object as Args),
+      looksOf(raw.storage as object as Args),
     ),
     vectorSearch: () => {
       throw notHere("Vector search only knows the real rows", "Read the rows with an index instead.");
@@ -129,7 +175,8 @@ function inWorld(raw: AnyCtx, { component, labels }: Env, world: WorldInfo, time
 type Run = (target: AnyFunction, ...rest: any[]) => Promise<unknown>;
 
 /** Looking at a file changes nothing. Which of these there are depends on the kind of function. */
-const readsOf = ({ getUrl, getMetadata, get }: Args) => ({ getUrl, getMetadata, get });
+const looksOf = ({ getUrl, getMetadata, get }: Args) => ({ getUrl, getMetadata, get });
+const readsOf = ({ get, query, normalizeId, system }: Args) => ({ get, query, normalizeId, system });
 
 /** What we call can see what we wrote, and we can see what it wrote. */
 const settled =

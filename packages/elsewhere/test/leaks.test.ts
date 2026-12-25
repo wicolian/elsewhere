@@ -42,6 +42,30 @@ describe("a function is a leak when it", () => {
       "handler somewhere else",
     ],
     ["wraps the builder", `${plain}export const mine = customMutation(mutation, rules);`, 2, "passes on"],
+    [
+      "names the method in brackets",
+      `${plain}export const a = mutation(async (ctx) => { await ctx.db["insert"]("t", {}); });`,
+      2,
+      "writes with",
+    ],
+    [
+      "calls db something else",
+      `${plain}export const a = mutation(async ({ db: tables }) => { await tables.insert("t", {}); });`,
+      2,
+      "writes with",
+    ],
+    [
+      "calls ctx something else",
+      `${plain}export const a = mutation(async (c, args) => { await save(c, args); });`,
+      2,
+      "hands ctx",
+    ],
+    [
+      "gives ctx to a helper inside an object",
+      `${plain}export const a = mutation(async (ctx) => { await save({ ctx, row }); });`,
+      2,
+      "hands ctx",
+    ],
     ["hands the builder on", `export { mutation } from "./_generated/server";`, 1, "passes on"],
   ])("%s", (_, source, line, why) => {
     expect(leaksIn(source)).toEqual([{ line, why: expect.stringContaining(why) }]);

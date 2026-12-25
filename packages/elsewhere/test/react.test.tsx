@@ -94,3 +94,27 @@ test("asking for a closed world by its plain id is still an error", async () => 
     data: { code: "WORLD_CLOSED" },
   });
 });
+
+test("a list that grows above the pages already on the screen loses no row", async () => {
+  const t = start();
+  const world = await t.mutation(api.worlds.open, { name: "plan" });
+  const hire = (name: string) => t.mutation(api.shop.hire, { name, zone: 1, dish: "Tea", world });
+  for (const name of ["Ana", "Ben", "Cem"]) await hire(name);
+  const Pages = () => {
+    const { results, loadMore } = usePaginatedQuery(api.shop.roster, {}, { initialNumItems: 2 });
+    return <button onClick={() => loadMore(2)}>{results.map(({ name }) => name).join()}</button>;
+  };
+  const { page, update } = await show(
+    t,
+    <World id={world}>
+      <Pages />
+    </World>,
+  );
+  expect(page.textContent).toBe("Cem,Ben");
+  await act(() => page.querySelector("button")!.click());
+  await update();
+  expect(page.textContent).toBe("Cem,Ben,Ana");
+  await hire("Dee");
+  await update();
+  expect(page.textContent).toBe("Dee,Cem,Ben,Ana");
+});

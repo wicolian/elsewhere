@@ -7,8 +7,9 @@ import { merge, preview } from "./merge.js";
 import { filedBy } from "./places.js";
 import { refresh } from "./refresh.js";
 import { sessionOf } from "./session.js";
+import { answers } from "./three-way.js";
 import type { Env } from "./timeline.js";
-import type { Clash, Diff, MergeResult, Settle, WorldId, WorldInfo } from "./types.js";
+import type { Clash, Diff, MergeResult, Seen, Settle, WorldId, WorldInfo } from "./types.js";
 
 /** Each function asks only for what it uses, so most of them also work in an action. */
 type CanRead = Pick<GenericQueryCtx<any>, "runQuery">;
@@ -85,14 +86,19 @@ export function createWorlds<DataModel extends GenericDataModel>(env: Env) {
       return await preview(raw, env, id ?? here(world));
     },
 
-    /** Bring a decision back to what it was opened from. All of it, or on a clash nothing at all. */
+    /**
+     * Bring a decision back to what it was opened from. All of it, or on a clash nothing at all.
+     *
+     * `settle` answers clashes by their key. Give the clashes that were on the screen as `seen`, and an answer only
+     * counts while both sides are still what the person saw.
+     */
     async merge(
       ctx: CanWriteRows<DataModel>,
       id: WorldId,
-      { settle = {} }: { settle?: Settle } = {},
+      { settle = {}, seen }: { settle?: Settle; seen?: Seen[] } = {},
     ): Promise<MergeResult> {
       const { raw } = await sessionOf(ctx);
-      return await merge(raw, env, id, settle);
+      return await merge(raw, env, id, answers(settle, seen));
     },
 
     /**

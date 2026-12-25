@@ -6,7 +6,9 @@ import { findLeaks } from "./find-leaks.js";
 const [command, folder = functionsFolder()] = process.argv.slice(2);
 
 if (command !== "check") {
-  console.log("Usage: npx convex-elsewhere check [folder]\n\nLists every function that writes behind the back of your open worlds.");
+  console.log(
+    "Usage: npx convex-elsewhere check [folder]\n\nLists every function that writes behind the back of your open worlds.",
+  );
   process.exit(command === undefined || command === "--help" ? 0 : 2);
 }
 if (!existsSync(folder)) {

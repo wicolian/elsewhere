@@ -1,4 +1,3 @@
-
 /**
  * The same code with spaces in place of comments and of what is inside strings, so a search only finds real code. Every
  * character stays where it was, and so does every line.
@@ -11,11 +10,13 @@ export function blank(source) {
   const templates = [];
   let i = 0;
   const keep = (n = 1) => void ((out += source.slice(i, i + n)), (i += n));
-  const hide = (/** @type {number} */ to) => void ((out += source.slice(i, to).replace(/[^\n]/g, " ")), (i = to));
+  const hide = (/** @type {number} */ to) =>
+    void ((out += source.slice(i, to).replace(/[^\n]/g, " ")), (i = to));
   /** Where a string that ends with `quote` ends. */
   const endOf = (/** @type {string} */ quote) => {
     let at = i;
-    while (at < source.length && source[at] !== quote && !(quote === "`" && source.startsWith("${", at))) at += source[at] === "\\" ? 2 : 1;
+    while (at < source.length && source[at] !== quote && !(quote === "`" && source.startsWith("${", at)))
+      at += source[at] === "\\" ? 2 : 1;
     return Math.min(at, source.length);
   };
   const template = () => {

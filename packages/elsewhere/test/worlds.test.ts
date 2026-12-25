@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { defineSchema, defineTable } from "convex/server";
 import { api, components } from "../example/convex/_generated/api.js";
 import schema from "../example/convex/schema.js";
-import { createElsewhere } from "../src/client/index.js";
+import { createElsewhere, type Choice, type Seen } from "../src/client/index.js";
 import { internal } from "../src/component/_generated/api.js";
 import { MINUTE, start } from "./setup.js";
 
@@ -21,8 +21,8 @@ const open = (
 const hire = (name: string, world?: string) =>
   t.mutation(api.shop.hire, { name, zone: 1, dish: "Noodles", world });
 const zone = (world?: string) => t.query(api.shop.zone, { zone: 1, world });
-const merge = (id: string, settle?: Record<string, "reality" | "world">) =>
-  t.mutation(api.worlds.merge, { id, settle });
+const merge = (id: string, settle?: Record<string, Choice>, seen?: Seen[]) =>
+  t.mutation(api.worlds.merge, { id, settle, seen });
 const refresh = (id: string) => t.mutation(api.worlds.refresh, { id });
 const outbox = () => t.query(api.shop.outbox, {});
 
@@ -117,6 +117,43 @@ describe("merging", () => {
     await t.mutation(api.shop.rename, { courier, name: "Anna" });
     expect(await merge(world)).toMatchObject({ ok: true, changed: 1 });
     expect(await zone()).toMatchObject([{ name: "Anna", load: 5 }]);
+  });
+
+  test("a number both sides counted on from is a clash, even when they come to the same, and can be added up", async () => {
+    const { courier } = await hire("Ana");
+    const world = await open();
+    await t.mutation(api.shop.addLoad, { courier, world });
+    await t.mutation(api.shop.addLoad, { courier });
+    const key = `couriers/${courier}/load`;
+    expect(await merge(world)).toMatchObject({ clashes: [{ key, base: 1, reality: 2, world: 2 }] });
+    expect(await merge(world, { [key]: "both" })).toMatchObject({ ok: true });
+    expect(await zone()).toMatchObject([{ load: 3 }]);
+  });
+
+  test("an answer to a clash is good for the two values that were on the screen, and for no other", async () => {
+    const { courier } = await hire("Ana");
+    const world = await open();
+    await t.mutation(api.shop.setLoad, { courier, load: 5, world });
+    await t.mutation(api.shop.setLoad, { courier, load: 9 });
+    const clash = { key: `couriers/${courier}/load`, reality: 9, world: 5 };
+    await t.mutation(api.shop.setLoad, { courier, load: 0 });
+    const answer = { [clash.key]: "world" } as const;
+    expect(await merge(world, answer, [clash])).toMatchObject({ clashes: [{ reality: 0, world: 5 }] });
+    expect(await merge(world, answer, [{ ...clash, reality: 0 }])).toMatchObject({ ok: true });
+  });
+
+  test("a real job that a world cancelled but that ran in the meantime is a clash", async () => {
+    const order = await t.mutation(api.shop.place, { dish: "Tea" });
+    const world = await open();
+    await t.mutation(api.shop.cancel, { order, customer: "Mia", world });
+    await t.settle();
+    const { clashes } = await t.query(api.worlds.preview, { id: world });
+    const ran = clashes.find(({ why }) => why === "already-ran")!;
+    expect(ran).toMatchObject({ table: "_scheduled_functions", reality: "success", world: "canceled" });
+    const others = Object.fromEntries(clashes.map(({ key }) => [key, "world"] as const));
+    delete others[ran.key];
+    expect(await merge(world, others)).toMatchObject({ ok: false, clashes: [ran] });
+    expect(await merge(world, { ...others, [ran.key]: "reality" })).toMatchObject({ ok: true });
   });
 
   test("a merge does not leak into worlds that opened earlier", async () => {
@@ -325,6 +362,42 @@ describe("the outside world", () => {
       });
     },
   );
+
+  test.each(["now", "caught"] as const)(
+    "a function made with Convex's own builder is undone when a world calls it: %s",
+    async (how) => {
+      const world = await open();
+      await expect(t.mutation(api.lab.callForgotten, { how, world })).rejects.toMatchObject({
+        data: { code: "NOT_IN_A_WORLD" },
+      });
+      expect(await t.run((ctx) => ctx.db.query("items").collect())).toEqual([]);
+    },
+  );
+
+  test("as a job it waits for the merge, and does not stop the jobs behind it", async () => {
+    const items = () => t.run((ctx) => ctx.db.query("items").collect());
+    const world = await open("plan", { clock: 0 });
+    await t.mutation(api.lab.callForgotten, { how: "later", world });
+    await t.mutation(api.shop.place, { dish: "Tea", world });
+    expect(await t.mutation(api.worlds.advance, { id: world, to: 10 * MINUTE })).toEqual({
+      ran: 1,
+      done: true,
+    });
+    await t.settle();
+    expect(await items()).toEqual([]);
+    await merge(world);
+    await t.settle();
+    expect(await items()).toHaveLength(1);
+  });
+
+  test("a world can ask what is real right now, for what must not be old", async () => {
+    const { courier } = await hire("Ana");
+    const world = await open();
+    await t.mutation(api.shop.setLoad, { courier, load: 5, world });
+    await t.mutation(api.shop.setLoad, { courier, load: 9 });
+    expect(await t.query(api.lab.loads, { courier, world })).toEqual({ here: 5, real: 9 });
+    expect(await t.query(api.lab.loads, { courier })).toEqual({ here: 9, real: 9 });
+  });
 });
 
 describe("files", () => {
@@ -542,6 +615,40 @@ describe("staying small and safe", () => {
     expect(await history()).toEqual([]);
     await t.mutation(api.shop.setLoad, { courier, load: 5 });
     expect(await history()).toEqual([]);
+  });
+
+  test("a row near Convex's limit of 1 MB can change on both sides, and leaves nothing behind", async () => {
+    const { courier } = await hire("A".repeat(900_000));
+    const world = await open();
+    await t.mutation(api.shop.setLoad, { courier, load: 5, world });
+    await t.mutation(api.shop.rename, { courier, name: "B".repeat(900_000) });
+    expect((await zone(world)).map(({ name, load }) => [name.length, name[0], load])).toEqual([
+      [900_000, "A", 5],
+    ]);
+    expect(await merge(world)).toMatchObject({ ok: true });
+    expect((await zone()).map(({ name, load }) => [name.length, name[0], load])).toEqual([[900_000, "B", 5]]);
+    await t.settle();
+    const left = await t.inside(async (ctx) =>
+      Promise.all((["history", "overlay", "pieces"] as const).map((table) => ctx.db.query(table).first())),
+    );
+    expect(left).toEqual([null, null, null]);
+  });
+
+  test("hundreds of rows changed by one function are still where a world left them", async () => {
+    const [first] = await t.mutation(api.lab.write, {
+      writes: Array.from({ length: 300 }, () => ({
+        op: "insert" as const,
+        item: { a: 1, b: "x", deep: { c: 1 } },
+      })),
+    });
+    const world = await open();
+    const all = await t.run((ctx) => ctx.db.query("items").collect());
+    await t.mutation(api.lab.write, {
+      writes: all.map(({ _id }) => ({ op: "patch" as const, id: _id, a: 2 })),
+    });
+    const look = { a: [1, 2], ids: [first!._id] };
+    expect(await t.query(api.lab.look, look)).toEqual({ count: [0, 300], a: [2] });
+    expect(await t.query(api.lab.look, { ...look, world })).toEqual({ count: [300, 0], a: [1] });
   });
 
   test("writes made side by side both land, and a called function sees them", async () => {

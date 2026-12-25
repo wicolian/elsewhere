@@ -1,5 +1,6 @@
 import type { GenericDatabaseReader, GenericDataModel } from "convex/server";
 import { ElsewhereError, refuse } from "../errors.js";
+import type { Place } from "./places.js";
 import { WorldQuery } from "./query.js";
 import type { Timeline } from "./timeline.js";
 import type { AnySchema, Fields } from "./values.js";
@@ -43,11 +44,15 @@ export function dbOf(
       "System tables describe the real deployment",
       "Keep what you need in a table of your own.",
     ),
-    get: withTable((table, id) => timeline.get(table, id), 2),
+    get: withTable((table, id) => {
+      timeline.saw(id);
+      return timeline.get(table, id);
+    }, 2),
     query: (table: string) => {
       if (!schema.tables[table])
         throw new ElsewhereError("UNKNOWN_TABLE", `The schema has no table "${table}".`);
-      return new WorldQuery({ db: raw, schema, table, changed: (place) => timeline.changed(table, place) });
+      const changed = (place?: Place) => timeline.changed(table, place);
+      return new WorldQuery({ db: raw, schema, table, changed, saw: (id) => timeline.saw(id) });
     },
     ...writes,
   };

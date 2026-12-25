@@ -1,5 +1,6 @@
 import { v } from "convex/values";
-import { api, components } from "./_generated/api";
+import { api, components, internal } from "./_generated/api";
+import { internalMutation as plainMutation } from "./_generated/server";
 import { mutation, query } from "./elsewhere";
 
 // Plain reads and writes on the `items` table, driven from outside, so a script can compare every world with a model.
@@ -114,6 +115,31 @@ export const refused = mutation({
     if (what === "other component")
       await ctx.runMutation(components.elsewhere.worlds.close, { id: "", state: "discarded" });
   },
+});
+
+/** Somebody forgot to switch this one over. */
+// elsewhere-ignore: the checks need one that goes around the worlds
+export const forgotten = plainMutation(async (ctx) => {
+  await ctx.db.insert("items", { b: "for real", deep: { c: 0 } });
+});
+
+export const callForgotten = mutation({
+  args: { how: v.union(v.literal("now"), v.literal("caught"), v.literal("later")) },
+  handler: async (ctx, { how }) => {
+    const { forgotten } = internal.lab;
+    if (how === "later") await ctx.scheduler.runAfter(1000, forgotten, {});
+    else
+      await ctx.runMutation(forgotten, {}).catch((error: unknown) => how === "now" && Promise.reject(error));
+  },
+});
+
+/** The load of a courier in this world, and what it really is right now. */
+export const loads = query({
+  args: { courier: v.id("couriers") },
+  handler: async (ctx, { courier }) => ({
+    here: (await ctx.db.get(courier))?.load,
+    real: (await ctx.real.get(courier))?.load,
+  }),
 });
 
 export const fileUrl = query({

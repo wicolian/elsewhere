@@ -20,6 +20,12 @@ const FIELDS: Record<string, { what: string; show: (value: never) => string }> =
   stuck: { what: "What stands in the way of", show: (why: string | null) => why ?? "nothing" },
 };
 
+/**
+ * Elsewhere asks about every number that both sides changed, because two people who take one from ten leave eight. Here a
+ * number is a time, and when both sides moved something to three o'clock there is nothing to ask.
+ */
+export const sameTime = ({ reality, world }: Clash) => reality === world;
+
 export type ToldClash = { key: string; says: string; reality: string; world: string };
 
 /** `row` is the real row, when there still is one. */

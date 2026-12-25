@@ -14,7 +14,9 @@ export class World implements Timeline {
   /** The rows it was asked for one by one, by table. */
   #single = new Map<string, Map<string, Row | null>>();
   /** What this function wrote since. */
-  #dirty = new Map<string, { table: string; id: string; doc: Row | null; base: Row | null }>();
+  #dirty = new Map<string, { table: string; id: string; doc: Row | null; base: Row | null; read: boolean }>();
+  /** The rows the app looked at in this function. */
+  #saw = new Set<string>();
   #line: Promise<unknown> = Promise.resolve();
 
   constructor(
@@ -79,7 +81,8 @@ export class World implements Timeline {
 
   #put(table: string, id: string, base: Row | null, doc: Row | null) {
     const first = this.#dirty.get(id);
-    this.#dirty.set(id, { table, id, base: first ? first.base : base, doc });
+    const read = this.#saw.has(id) || (first?.read ?? false);
+    this.#dirty.set(id, { table, id, base: first ? first.base : base, doc, read });
     return id;
   }
 
@@ -129,6 +132,9 @@ export class World implements Timeline {
   /** The row keeps its id: both worlds got it from the same real table. */
   adopt(table: string, row: Row) {
     return this.#inOrder(async () => this.#put(table, row._id, null, row));
+  }
+  saw(id: string) {
+    this.#saw.add(id);
   }
 
   flush() {

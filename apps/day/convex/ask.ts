@@ -14,7 +14,7 @@ import { agentIn, finish, handToRules } from "./crew";
 import { agentsOf, closeAsk, isOpen, openAsk, openCopy, stopAsk, temperOf, toPlan } from "./desk";
 import { worlds } from "./elsewhere";
 import { AGENTS, ASK_LIFE_MS, atMostForAll, limiter, RULES_MS, SPEND_PER_RUN, THINK_MS } from "./limits";
-import { tellClash } from "./clashes";
+import { sameTime, tellClash } from "./clashes";
 import { RECORDINGS } from "./recordings";
 import { load } from "./rows";
 import { shapeOf } from "./same";
@@ -162,7 +162,10 @@ export const review = query({
         ...letter,
         name: people.get(letter.to) ?? letter.to,
       })),
-      clashes: await tell(ctx, (await worlds.preview(ctx, world)).clashes),
+      clashes: await tell(
+        ctx,
+        (await worlds.preview(ctx, world)).clashes.filter((clash) => !sameTime(clash)),
+      ),
     };
   },
 });
@@ -188,7 +191,9 @@ export async function keepPlan(
   const { agent, ask, day } = await planOf(ctx, world, who, "change");
   if (agent.state !== "done") refuse("This plan is not finished yet.");
   const before = await load(ctx, day);
-  const merged = await worlds.merge(ctx, world, { settle });
+  const merged = await worlds.merge(ctx, world, {
+    settle: (clash) => settle[clash.key] ?? (sameTime(clash) ? "world" : undefined),
+  });
   if (!merged.ok) return { ok: false as const, clashes: await tell(ctx, merged.clashes) };
   // The day may have moved on since the copy was made. Refusing here undoes the merge, letters and all.
   const after = await load(ctx, day);

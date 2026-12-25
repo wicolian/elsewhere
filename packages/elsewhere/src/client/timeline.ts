@@ -1,6 +1,6 @@
 import type { GenericDataModel, GenericMutationCtx } from "convex/server";
 import type { ComponentApi } from "../component/_generated/component.js";
-import type { Value } from "convex/values";
+import { getConvexSize, type Value } from "convex/values";
 import type { AnySchema, Fields, Row } from "./values.js";
 
 export type RawCtx = Pick<GenericMutationCtx<GenericDataModel>, "db" | "runQuery" | "runMutation">;
@@ -21,11 +21,26 @@ export interface Timeline {
   remove(table: string, id: string): Promise<void>;
   /** Take in a row from a world that merges here. Returns the id it has from now on. */
   adopt(table: string, row: Row): Promise<string>;
+  /** The app has seen this row, so a number it writes there next may be counted on from the old one. */
+  saw(id: string): void;
   flush(): Promise<void>;
   forget(): void;
 }
 
+const ROWS_AT_ONCE = 500;
+const BYTES_AT_ONCE = 4_000_000;
+
 /** What differs is sent to the component in parts, so a long list stays inside the limits of one call. */
-export function* chunks<T>(rows: T[], size = 500) {
-  for (let i = 0; i < rows.length; i += size) yield rows.slice(i, i + size);
+export function* chunks<T extends object>(rows: T[]): Generator<T[]> {
+  let [some, bytes]: [T[], number] = [[], 0];
+  for (const row of rows) {
+    const size = getConvexSize(row as Value);
+    if (some.length === ROWS_AT_ONCE || (some.length > 0 && bytes + size > BYTES_AT_ONCE)) {
+      yield some;
+      [some, bytes] = [[], 0];
+    }
+    some.push(row);
+    bytes += size;
+  }
+  if (some.length > 0) yield some;
 }

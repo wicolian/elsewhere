@@ -25,8 +25,11 @@ export const held = {
   inherited: v.boolean(),
 };
 
-/** Every scope counts the worlds that leave from it. `epoch` goes up each time one does, `open` is how many are still open. */
-const counts = { epoch: v.number(), open: v.number() };
+/**
+ * What a scope knows about the worlds opened from it. `watched`: at least one is open, so writes must keep what was
+ * there. `epoch`: which stretch of history they keep it in. A new one begins when a world leaves after something was kept.
+ */
+const looking = { epoch: v.number(), watched: v.boolean() };
 
 /**
  * Where a world leaves the scope it was opened from, where that one left the next, and so on up to reality. A world
@@ -39,12 +42,18 @@ export const forks = v.array(
   v.object({ scope, epoch: v.number(), filedBy: v.optional(v.array(v.string())) }),
 );
 
+/** A row of the app, null, or where its pieces are. */
+const kept = v.any();
+
 /** One place in a table: all rows with this value in this field. A row without the field has no value. */
 export const place = { field: v.string(), value: v.optional(v.any()) };
 
 export default defineSchema({
-  /** One row: the counts of reality. Real mutations only read it, so they never conflict with each other over it. */
-  reality: defineTable(counts),
+  /**
+   * One row. Real mutations only read it, so they never conflict with each other over it, and opening a world leaves it
+   * alone when it can.
+   */
+  reality: defineTable(looking),
 
   worlds: defineTable({
     name: v.string(),
@@ -60,7 +69,7 @@ export default defineSchema({
     meta: v.any(),
     /** When it was merged or discarded. This row says what became of it for a week, and then goes too. */
     closedAt: v.optional(v.number()),
-    ...counts,
+    ...looking,
   })
     .index("by_parent", ["parent"])
     .index("by_parent_state", ["parent", "state"])
@@ -70,34 +79,51 @@ export default defineSchema({
   /**
    * Copy on write. The first time a row changes in an epoch, what it was before is kept here.
    * `before: null` means there was no row. No `before` at all means this world had not touched the row.
-   *
-   * Everybody writes to reality, so its history is filed by place, once for each place the row was in or came to. A world
-   * that reads one place then looks at nothing else, and what happens elsewhere in the table does not concern it.
    */
   history: defineTable({
     scope,
     table: v.string(),
     docId: v.string(),
     epoch: v.number(),
-    before: v.optional(v.any()),
+    before: v.optional(kept),
+  })
+    .index("by_doc", ["scope", "docId", "epoch"])
+    .index("by_table", ["scope", "table", "epoch"])
+    .index("by_epoch", ["scope", "epoch"]),
+
+  /**
+   * Where to look in that history, a small row for each place the changed row was in or came to. Everybody writes to
+   * reality, and a world that reads one place looks at nothing else: what happens elsewhere in the table does not
+   * concern it. Without a field it can be anywhere, and every world that reads the table has to look.
+   */
+  filed: defineTable({
+    scope,
+    table: v.string(),
+    docId: v.string(),
+    epoch: v.number(),
     field: v.optional(place.field),
     value: place.value,
   })
     .index("by_doc", ["scope", "docId", "epoch"])
-    .index("by_table", ["scope", "table", "epoch"])
-    .index("by_place", ["scope", "table", "field", "value", "epoch"])
-    .index("by_epoch", ["scope", "epoch"]),
+    .index("by_place", ["scope", "table", "field", "value", "epoch"]),
 
-  /** What a world changed. `doc: null` means removed here, `base: null` means added here. */
+  /**
+   * What a world changed. `doc: null` means removed here, `base: null` means added here. `read`: the app looked at the
+   * row before it changed it, so a number in it may have been counted on from the old one.
+   */
   overlay: defineTable({
     world: v.id("worlds"),
     table: v.string(),
     docId: v.string(),
-    doc: v.any(),
-    base: v.any(),
+    doc: kept,
+    base: kept,
+    read: v.boolean(),
   })
     .index("by_doc", ["world", "docId"])
     .index("by_table", ["world", "table"]),
+
+  /** Parts of rows that are too big to lie next to anything. See `big.ts`. */
+  pieces: defineTable({ bytes: v.bytes() }),
 
   /** Effects and scheduled jobs made inside a world, waiting for the merge. */
   held: defineTable({ world: v.id("worlds"), ...held })

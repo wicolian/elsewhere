@@ -48,7 +48,10 @@ type ValueOf<Doc, Field> = Doc extends unknown
 
 /** `table/id/field`, or `table/id` when the whole row is in question. */
 export type ClashKey = string;
-export type Settle = Record<ClashKey, "reality" | "world">;
+/** Whose value it will be. `both` is for a number, and adds up what either side did to it: from 10 to 9 twice is 8. */
+export type Choice = "reality" | "world" | "both";
+/** The answer to each clash by its key, or a function that gives them. No answer leaves it a clash. */
+export type Settle = Record<ClashKey, Choice> | ((clash: Clash) => Choice | undefined);
 
 export type Clash = {
   key: ClashKey;
@@ -58,8 +61,11 @@ export type Clash = {
   base: Value;
   reality: Value;
   world: Value;
-  why: "both-changed" | "removed-in-reality" | "removed-in-world";
+  /** `already-ran`: the world cancelled a real job, and it has run since. */
+  why: "both-changed" | "removed-in-reality" | "removed-in-world" | "already-ran";
 };
+/** What a person was shown of a clash. */
+export type Seen = Pick<Clash, "key" | "reality" | "world">;
 
 export type HeldEffect = {
   id: string;

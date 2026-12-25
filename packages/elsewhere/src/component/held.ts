@@ -1,6 +1,10 @@
-import { v } from "convex/values";
+import type { FunctionHandle } from "convex/server";
+import { ConvexError, v } from "convex/values";
+import { internal } from "./_generated/api.js";
 import type { Doc, Id } from "./_generated/dataModel.js";
-import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server.js";
+import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server.js";
+import type { ElsewhereError } from "../errors.js";
+import { callIn, unaware } from "../signed.js";
 import { held as fields } from "./schema.js";
 import { openWorld } from "./scope.js";
 
@@ -90,15 +94,48 @@ export const next = mutation({
   },
 });
 
-/** The job that `next` just handed out cannot run in a world, so it waits for the merge after all. */
-export const putBack = mutation({
+/**
+ * Run the job that `next` just handed out, in its world. As in reality, one that fails has failed: its own writes are
+ * undone and time goes on. One that cannot run in a world waits for the merge after all. Did it run?
+ */
+export const run = mutation({
+  args: { id: v.id("held") },
+  returns: v.boolean(),
+  handler: async (ctx, { id }) => {
+    const job = (await ctx.db.get("held", id))!;
+    try {
+      await ctx.runMutation(internal.held.attempt, { id });
+    } catch (error) {
+      if (cannotRunHere(error)) {
+        await ctx.db.patch("held", id, { state: "held" });
+        return false;
+      }
+      console.error(`${job.label} failed in the world ${job.world}:`, error);
+    }
+    return true;
+  },
+});
+
+/** A transaction of its own, so that a function that turns out to work on the real rows is undone. */
+export const attempt = internalMutation({
   args: { id: v.id("held") },
   returns: v.null(),
   handler: async (ctx, { id }) => {
-    await ctx.db.patch("held", id, { state: "held" });
+    const { world, run, payload, label } = (await ctx.db.get("held", id))!;
+    const call = (args: object) => ctx.runMutation(run as FunctionHandle<"mutation">, args);
+    await callIn(world, payload, call, () => unaware(label));
     return null;
   },
 });
+
+/** An action, which reaches outside, or a function that needs the real rows or files. */
+const cannotRunHere = (error: unknown) =>
+  error instanceof ConvexError
+    ? (error as ElsewhereError).data?.code === "NOT_IN_A_WORLD"
+    : error instanceof Error && /but it is defined as Action|is not a mutation/.test(error.message);
+
+/** What a job in a world is scheduled as in an action, to get a real ticket for it. */
+export const nothing = mutation({ args: {}, returns: v.null(), handler: async () => null });
 
 /**
  * Jobs pending in the parent are pending in a world opened from it, so its clock can run them. Again at a refresh: new

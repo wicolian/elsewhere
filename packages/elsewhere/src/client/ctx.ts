@@ -9,6 +9,7 @@ import { notHere } from "../errors.js";
 import { callIn, unaware } from "../signed.js";
 import { dbOf } from "./db.js";
 import { storageOf } from "./files.js";
+import { keepInside, unguarded } from "./outside.js";
 import { Reality } from "./reality.js";
 import { SESSION, settle, type AnyCtx, type Session } from "./session.js";
 import type { Env, Timeline } from "./timeline.js";
@@ -25,11 +26,14 @@ const DAY = 24 * 60 * 60 * 1000;
 /** Run a handler in reality or in a world. */
 export async function runIn<T>(
   kind: Kind,
-  raw: AnyCtx,
+  given: AnyCtx,
   env: Env,
   world: WorldInfo | null,
   handler: (ctx: object) => Promise<T>,
 ): Promise<T> {
+  // Only an action can reach the outside, and in a world it must not.
+  const isInside = kind === "action" && world !== null;
+  const raw = isInside ? unguarded(given) : given;
   const timeline =
     kind === "action"
       ? null
@@ -48,7 +52,7 @@ export async function runIn<T>(
     ...(kind !== "action" && { real: readsOf(raw.db as object as Args) }),
     [SESSION]: { raw, timeline, world } satisfies Session,
   };
-  const result = await handler(ctx);
+  const result = await (isInside ? keepInside(env.allow.fetch, () => handler(ctx)) : handler(ctx));
   if (leaks[0]) throw leaks[0];
   if (kind === "mutation") await timeline?.flush();
   return result;
@@ -85,7 +89,7 @@ function inWorld(raw: AnyCtx, env: Env, world: WorldInfo, timeline: Timeline | n
       inherited: false,
       ...what,
       payload,
-      run: await createFunctionHandle(run),
+      run: await handleOf(run),
     });
   };
 
@@ -96,7 +100,7 @@ function inWorld(raw: AnyCtx, env: Env, world: WorldInfo, timeline: Timeline | n
       ? await raw.scheduler.runAfter(DAY, run, payload ?? {})
       : await raw.scheduler.runAfter(
           DAY,
-          (await createFunctionHandle(component.held.nothing)) as FunctionHandle<"mutation">,
+          (await handleOf(component.held.nothing)) as FunctionHandle<"mutation">,
           {},
         );
     await raw.scheduler.cancel(ticket);
@@ -164,6 +168,8 @@ function inWorld(raw: AnyCtx, env: Env, world: WorldInfo, timeline: Timeline | n
     ...("vectorSearch" in raw && { vectorSearch: vectorSearchOf(raw, env, world.id) }),
   };
 }
+
+const handleOf = unguarded((run: AnyFunction): Promise<string> => createFunctionHandle(run));
 
 type Run = (target: AnyFunction, ...rest: any[]) => Promise<unknown>;
 

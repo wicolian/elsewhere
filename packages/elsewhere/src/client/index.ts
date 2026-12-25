@@ -14,6 +14,7 @@ import { closedAnswer, orClosed } from "../closed.js";
 import { orSigned, sign } from "../signed.js";
 import type { ActionCtx, Builder, MutationCtx, QueryCtx } from "./builders.js";
 import { runIn } from "./ctx.js";
+import { guard } from "./outside.js";
 import { mustBeOpen, type AnyCtx } from "./session.js";
 import type { Allow, Env, Labels } from "./timeline.js";
 import type { WorldInfo } from "./types.js";
@@ -22,6 +23,7 @@ import { createWorlds } from "./worlds.js";
 
 export { ElsewhereError, type ElsewhereCode } from "../errors.js";
 export type { ActionCtx, MutationCtx, QueryCtx } from "./builders.js";
+export type { Outgoing } from "./outside.js";
 export type { Allow, Labels } from "./timeline.js";
 export type {
   Change,
@@ -55,6 +57,8 @@ export function createElsewhere<Schema extends SchemaDefinition<GenericSchema, b
   type Action<V extends "public" | "internal"> = Builder<"action", ActionCtx<DataModel>, V>;
 
   const env: Env = { component, schema, labels, allow };
+  // Now already, for libraries that take `fetch` with them when they are set up.
+  guard();
 
   const wrap =
     (kind: "query" | "mutation" | "action", build: (definition: any) => unknown) =>

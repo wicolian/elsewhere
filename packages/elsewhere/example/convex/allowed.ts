@@ -5,7 +5,13 @@ import schema from "./schema";
 
 // The same builders, for functions that may do in a world what it refuses otherwise.
 
-const { query } = createElsewhere(components.elsewhere, schema, { allow: { jobs: true, search: true } });
+const { query, action } = createElsewhere(components.elsewhere, schema, {
+  allow: {
+    jobs: true,
+    search: true,
+    fetch: ({ method, url }) => method === "GET" && url.pathname !== "/secret",
+  },
+});
 
 export const jobs = query({
   args: {},
@@ -27,4 +33,9 @@ export const search = query({
     if (page) return await found.paginate(page);
     return { page: await found.collect(), isDone: true, continueCursor: "" };
   },
+});
+
+export const call = action({
+  args: { url: v.string(), method: v.string() },
+  handler: async (_, { url, method }) => await (await fetch(url, { method })).text(),
 });

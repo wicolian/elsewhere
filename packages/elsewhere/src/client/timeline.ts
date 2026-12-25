@@ -1,6 +1,7 @@
 import type { GenericDataModel, GenericMutationCtx } from "convex/server";
 import type { ComponentApi } from "../component/_generated/component.js";
 import { getConvexSize, type Value } from "convex/values";
+import type { Outgoing } from "./outside.js";
 import type { AnySchema, Fields, Row } from "./values.js";
 
 export type RawCtx = Pick<GenericMutationCtx<GenericDataModel>, "db" | "runQuery" | "runMutation">;
@@ -17,6 +18,11 @@ export type Allow = {
    * has and how much else, because Convex keeps its own measure to itself.
    */
   search?: boolean;
+  /**
+   * Which calls to the outside an action may make, like reading ones or those to your own model:
+   * `({ url, method }) => method === "GET" || url.host === "api.openai.com"`. No other leaves a world.
+   */
+  fetch?: (call: Outgoing) => boolean;
 };
 
 /**

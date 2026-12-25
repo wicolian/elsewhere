@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { changes } from "./changes.ts";
 import { kindOf } from "./kinds.ts";
+import { earliestIn, latestIn } from "./now.ts";
 import { newPartKey, originOf } from "./parts.ts";
 import { fitsBlock, inThing, isAhead } from "./problems.ts";
 import { HOME, PLACE_KINDS } from "./types.ts";
@@ -94,6 +95,8 @@ const move = lever({
     if (rebook && start <= thing.start) refuse(`${nameThing(thing)} can only be swapped for a later one.`);
     if (start === thing.start) refuse(`${nameThing(thing)} ${agree(thing, "is")} already at ${clock(start)}.`);
     if (start < day.minute) refuse(`${nameThing(thing)} can't move to ${clock(start)}, because it is already ${clock(day.minute)}. Pick a later time.`);
+    if (start < earliestIn(day)) refuse(`${clock(start)} is the middle of the night. Pick ${clock(earliestIn(day))} or later.`);
+    if (start > latestIn(day)) refuse(`${clock(start)} is too late to start. Pick ${clock(latestIn(day))} or earlier.`);
     const trip = otherSide(day, thing, start);
     if (trip) refuse(`${clock(start)} is on the other side of ${nameThing(trip)}, and ${nameThing(thing)} ${agree(thing, "is")} not there. Pick a time ${start < thing.start ? "after" : "before"} it.`);
     return replace(day, thing, { ...thing, start, end: start + thing.end - thing.start, stuck: null });

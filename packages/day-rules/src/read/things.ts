@@ -16,6 +16,8 @@ const RELATION = /\b(?:my|our) (?=(?:mum|mom|mummy|mommy|dad|daddy|grandma|grann
 
 const BASE: Record<string, string> = { picks: "pick", picking: "pick", takes: "take", taking: "take", drops: "drop", dropping: "drop", collects: "collect", collecting: "collect", fetches: "fetch", fetching: "fetch", gets: "get", getting: "get", brings: "bring", bringing: "bring", walks: "walk", walking: "walk" };
 const SOMEBODY_DOES = new RegExp(`^(?<who>(?:my |our |the )?[a-zà-ÿ][a-zà-ÿ'-]*)(?:'s| is| will| can)? (?<verb>${Object.keys(BASE).join("|")}|pick|take|drop|collect|fetch|get|bring|walk)(?<rest> .+)$`, "i");
+/** "Mum is coming for dinner" is dinner with Mum, at home. */
+const COMING = /^(?<who>(?:my |our )?[\p{L}'-]+)(?: is|'s| are|'re)? (?:coming|comes|visiting|joining)(?: over| round)?(?: for (?<what>.+))?$/iu;
 const TO_PLACE = /^(?<who>.+?) to (?:the )?(?<place>school|nursery|daycare|kindergarten|preschool|swimming|football|ballet|dance|training|practice)\b/i;
 
 /** What the words are about, without the time and the small talk. Null when nothing is left. */
@@ -31,6 +33,9 @@ export function titleOf(said: string, people: People): { title: string; doer: Pe
   let doer = you;
   rest = rest.replace(/^[\s,:.\-]*(?:(?:and|then|so|but|plus|also)\s+)*/i, "");
 
+  const coming = COMING.exec(rest.replace(TRAILING, ""));
+  const guest = coming && people.find(coming.groups!.who!);
+  if (guest && guest.role !== "you") rest = `${coming.groups!.what ?? "Visit"} with ${guest.name} at home`;
   const does = SOMEBODY_DOES.exec(rest);
   const who = does && people.find(does.groups!.who!);
   if (does && who && who.role !== "child") {
@@ -70,13 +75,14 @@ const FETCHING = /^(?:pick|collect|fetch|drop|get|bring)\b/i;
 /** Where it happens. What the person said comes first, then what everybody knows about such a thing. */
 export function placeOf(title: string, child: Person | undefined, last: Thing | undefined): { place: PlaceKind; where: string } {
   const low = title.toLowerCase();
-  const named = /\b(?:at|in) (?:the )?((?:[A-ZÀ-Þ][\p{L}'&]*)(?: [A-ZÀ-Þ][\p{L}'&]*)*)/u.exec(title)?.[1];
+  const named = /\b(?:at|in) (?:the )?((?:[A-ZÀ-Þ][\p{L}'&]*)(?: [A-ZÀ-Þ][\p{L}'&]*)*)/u.exec(title)?.[1]
+    ?? upper(/\bat the ([a-z]+)$/.exec(title)?.[1] ?? "");
   const settled = (place: PlaceKind) => {
     const where = place === "home" || place === "online" ? WHERE[place]
       : named && !kindOf(named) ? named
       : place === "school" && child && !/^(?:The|Your) /.test(child.name) ? `${child.name}'s school`
       : place === "clinic" || place === "stage" ? upper(kindWord(low) ?? WHERE[place]) : WHERE[place];
-    return { place, where };
+    return { place, where: place === "other" && where === WHERE.other ? title : where };
   };
   if (FETCHING.test(low)) {
     const spot = / (?:from|at|to) (.+)$/.exec(low)?.[1];

@@ -1,4 +1,5 @@
 import { canBeAtHome, canGoOnline, canHelp, canRebook, SHORTEST, SHORTEST_PART } from "../levers.ts";
+import { earliestIn, latestIn } from "../now.ts";
 import { isAhead, troubles } from "../problems.ts";
 import { HOME } from "../types.ts";
 import type { Day, Minute, Thing } from "../types.ts";
@@ -88,8 +89,9 @@ const lengths = (t: Thing) => (t.firm.includes("time") || t.end - t.start <= SHO
 
 /** If a thing fits anywhere, it also fits right at the start of a gap: now, or when something else ends. */
 function starts(day: Day, thing: Thing): Minute[] {
+  const earliest = Math.max(day.minute, Math.min(earliestIn(day), thing.start));
   const ends = [thing.start, ...day.things.filter((t) => t.state === "on").map((t) => t.end), ...day.blocks.map((b) => b.until)].flatMap((m) => [m, m + day.travel]);
-  return [...new Set([day.minute, ...ends])].filter((m) => m >= day.minute && (thing.stuck === null || !canRebook(thing) || m > thing.start)).sort((a, b) => a - b);
+  return [...new Set([earliest, ...ends])].filter((m) => m >= earliest && m <= latestIn(day) && (thing.stuck === null || !canRebook(thing) || m > thing.start)).sort((a, b) => a - b);
 }
 
 /** Adults take turns until the thing is over. A turn that led nowhere is not tried twice. */

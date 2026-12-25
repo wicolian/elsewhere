@@ -1,6 +1,7 @@
 export * from "./types.ts";
 export { SAMPLES } from "./samples/index.ts";
 export { applyShock } from "./shock.ts";
+export { nowIn } from "./now.ts";
 export { problems } from "./problems.ts";
 export { clock, list, nameOf } from "./words.ts";
 export { LEVERS, LeverError, pull } from "./levers.ts";

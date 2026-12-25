@@ -1,12 +1,14 @@
+import { nightEnds, nowIn } from "./now.ts";
 import type { Day, Shock } from "./types.ts";
 
 /**
- * Fold a shock into the day. A shock told late starts late: nothing it brings begins in the past.
+ * Fold a shock into the day. A shock told late starts late: nothing it brings begins in the past, or in the night before the day.
  * What somebody else moved has their time now, so you can't move it back.
  */
 export function applyShock(day: Day, shock: Shock): Day {
   const starts = [...shock.add, ...shock.move].map((t) => t.start);
-  const late = starts.length ? Math.max(0, day.minute - Math.min(...starts)) : 0;
+  const first = Math.min(...starts);
+  const late = first < nightEnds(day) ? nowIn(day) - first : 0;
   const shift = <T extends { start: number; end: number }>(t: T): T =>
     late ? { ...t, start: t.start + late, end: Math.max(t.end, t.start + late + Math.min(t.end - t.start, 30)) } : t;
 

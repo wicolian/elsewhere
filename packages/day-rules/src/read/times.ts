@@ -15,18 +15,20 @@ const HOUR_WORD = HOURS.join("|");
 const MINUTE_WORDS: Record<string, number> = {
   "oh five": 5, five: 5, ten: 10, fifteen: 15, quarter: 15, "a quarter": 15, twenty: 20, "twenty five": 25, "twenty-five": 25, thirty: 30, half: 30, "thirty five": 35, forty: 40, "forty five": 45, "forty-five": 45, fifty: 50,
 };
-const HALF_DAY = "(?:\\s?(a\\.?m\\b\\.?|p\\.?m\\b\\.?))";
+/** "am" or "pm", or simply the end of the number. "1pm" has no gap in it. */
+const HALF_DAY = "(?:\\s?(a\\.?m\\b\\.?|p\\.?m\\b\\.?)|\\b)";
 const either = (words: Record<string, number>, but: RegExp) => Object.keys(words).filter((w) => !but.test(w)).sort((a, b) => b.length - a.length).join("|");
 
 // Longest first: "half past two" is not "two", and "14:30" is not "14".
 const CLOCK = new RegExp([
   "\\b(?<noon>noon|midday|midnight)\\b",
-  `\\b(?<past>${either(MINUTE_WORDS, /oh|thirty|forty|fifty|fifteen/)}|\\d{1,2})(?: minutes?)? (?<side>past|after|to|before) (?<pastHour>${HOUR_WORD}|\\d{1,2})\\b${HALF_DAY}?`,
-  `\\bhalf (?<half>${HOUR_WORD}|\\d{1,2})\\b${HALF_DAY}?`,
-  `\\b(?<hour>[01]?\\d|2[0-4])[:.h](?<minute>[0-5]\\d)\\b${HALF_DAY}?`,
-  `\\b(?<compact>[01]\\d[0-5]\\d|2[0-3][0-5]\\d)\\b${HALF_DAY}?`,
-  `\\b(?<word>${HOUR_WORD})(?:[ -](?<wordMinute>${either(MINUTE_WORDS, /quarter|half/)}))?(?: (?<oclock>o'?clock))?\\b${HALF_DAY}?`,
-  `\\b(?<bare>[01]?\\d|2[0-4])(?: ?(?<bareOclock>o'?clock))?\\b${HALF_DAY}?`,
+  // "Ten to four" is 3:50, and "2 to 4" is from two to four.
+  `\\b(?:(?<past>${either(MINUTE_WORDS, /oh|thirty|forty|fifty|fifteen/)})(?: minutes?)? (?<side>past|after|to|before)|(?<pastNumber>\\d{1,2})(?: minutes?)? past) (?<pastHour>${HOUR_WORD}|\\d{1,2})${HALF_DAY}`,
+  `\\bhalf (?<half>${HOUR_WORD}|\\d{1,2})${HALF_DAY}`,
+  `\\b(?<hour>[01]?\\d|2[0-4])[:.h](?<minute>[0-5]\\d)${HALF_DAY}`,
+  `\\b(?<compact>[01]\\d[0-5]\\d|2[0-3][0-5]\\d)${HALF_DAY}`,
+  `\\b(?<word>${HOUR_WORD})(?:[ -](?<wordMinute>${either(MINUTE_WORDS, /quarter|half/)}))?(?: (?<oclock>o'?clock))?${HALF_DAY}`,
+  `\\b(?<bare>[01]?\\d|2[0-4])(?: ?(?<bareOclock>o'?clock))?${HALF_DAY}`,
 ].join("|"), "g");
 
 const LEAD = /(?:^|[\s(])(?<word>from|between|at|by|until|till|til|to|before|after|around|about|for|@|~|starting|starts|from about|at about|at around)\s*$/;
@@ -36,7 +38,7 @@ const JOINED = /^\s*(?:-|to|until|till|til|through)\s*$/;
 const THEN_A_TIME = new RegExp(`^\\s*(?:-|to|until|till|til|through)\\s*(?:\\d|(?:${HOUR_WORD}|noon|midnight)\\b)`);
 
 /** Things with a number in them that are not times. */
-const NAMES = /\b(?:1:1|1-1|1 ?(?:to|on|2) ?1|one (?:to|on) one|24\/7|9\/11|\d+(?:st|nd|rd|th)|(?:room|gate|terminal|platform|flat|number|no|bus|line|level|floor|year|grade|class|week|chapter|part|phase|q|v)\.? \d+)\b/g;
+const NAMES = /\b(?:1:1|1-1|1 ?(?:to|on|2) ?1|one (?:to|on) one|24\/7|9\/11|\d+(?:st|nd|rd|th)|(?:room|gate|terminal|platform|flat|number|line|level|floor|year|grade|chapter|part|phase) \d+)\b(?![:.]\d)/g;
 
 type Found = Span & { clock: Clock; lead: string | null; leadFrom: number; strong: boolean };
 
@@ -93,11 +95,10 @@ function toClock(m: RegExpExecArray): Clock | null {
   const g = m.groups!;
   if (g.noon) return { minute: g.noon === "midnight" ? 24 * 60 : 12 * 60, sure: true, digital: false };
   const half = m.slice(1).find((x) => x !== undefined && /^[ap]\.?m/.test(x))?.[0] as "a" | "p" | undefined;
-  if (g.past) {
-    const hour = hourOf(g.pastHour!), minute = MINUTE_WORDS[g.past] ?? Number(g.past);
+  if (g.pastHour) {
+    const hour = hourOf(g.pastHour), minute = g.past ? MINUTE_WORDS[g.past]! : Number(g.pastNumber);
     const isTo = g.side === "to" || g.side === "before";
-    // "9 to 5" is a day at work, "ten to five" is 4:50.
-    if (hour < 1 || hour > 23 || (/\d/.test(g.past) && (g.side !== "past" || minute > 59))) return null;
+    if (hour < 1 || hour > 23 || minute > 59) return null;
     return onClock(hour, isTo ? -minute : minute, half, false);
   }
   if (g.half) return hourOf(g.half) > 12 ? null : onClock(hourOf(g.half), 30, half, false);

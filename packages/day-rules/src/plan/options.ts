@@ -1,3 +1,4 @@
+import { earliestIn, latestIn } from "../now.ts";
 import { newPartKey } from "../parts.ts";
 import { kindOf } from "../kinds.ts";
 import { canBeAtHome, canGoOnline, canRebook, otherSide, SHORTEST_PART } from "../levers.ts";
@@ -116,8 +117,8 @@ function otherTimes(day: Day, thing: Thing): Thing[] {
   // Somebody else can sit with a sleeping child, so a time during that is worth trying too.
   const coverable = everybody(day, thing).flatMap((who) => busy(without(day, (t) => t.light && !t.firm.includes("who")), who, thing));
   const hours = kindOf(thing.title)?.hours ?? [8 * 60, 20 * 60];
-  const earliest = Math.max(roundUp(day.minute + NOTICE), canRebook(thing) ? thing.start + 60 : 0);
-  const window: Span = { from: Math.max(earliest, Math.min(hours[0], thing.start)), to: Math.max(hours[1], thing.start) + length(thing) };
+  const earliest = Math.max(roundUp(day.minute + NOTICE), earliestIn(day), canRebook(thing) ? thing.start + 60 : 0);
+  const window: Span = { from: Math.max(earliest, Math.min(hours[0], thing.start)), to: Math.min(latestIn(day), Math.max(hours[1], thing.start)) + length(thing) };
   if (has(day, thing, "child")) window.to = Math.min(window.to, Math.max(BEDTIME, thing.end));
 
   const starts = new Set<Minute>();

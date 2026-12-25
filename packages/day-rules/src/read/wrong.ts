@@ -1,6 +1,7 @@
 import { kindOf } from "../kinds.ts";
 import { literal } from "../literal.ts";
-import { isAhead } from "../problems.ts";
+import { nowIn } from "../now.ts";
+import { inThing, isAhead } from "../problems.ts";
 import { HOME } from "../types.ts";
 import type { Block, Day, Minute, Person, Shock, Thing } from "../types.ts";
 import { toYou } from "../words.ts";
@@ -10,8 +11,10 @@ import { lengthsIn, timesIn } from "./times.ts";
 import type { Time } from "./times.ts";
 
 const ILL = /\b(?:sick(?! of)|ill|unwell|fever|flu|temperature|migraine|food poisoning|throwing up|threw up|vomiting|covid|stomach bug|tummy bug|chicken ?pox|in hospital|injured|broke (?:my|his|her) (?:arm|leg|foot|ankle|wrist))\b/;
-const SCHOOL = /\b(?:school|nursery|daycare|kindergarten|preschool|childminder)\b/;
-const FETCH_NOW = /\b(?:wants?|needs?|has to be|have to be|must be|asked|called|rang|phoned|calling|says?|said)\b.*\b(?:pick\w*|collect\w*|fetch\w*|sen[dt]\w*|come|get)\b|\bpick\w* .*\b(?:now|asap|early|right away|immediately)\b|\bschool (?:just )?(?:called|rang|phoned)\b/;
+const SCHOOL_WORD = "\\b(?:school|nursery|daycare|kindergarten|preschool|childminder)\\b";
+const SCHOOL = new RegExp(SCHOOL_WORD);
+/** The school calls and wants something. "I need to pick up Mia from nursery" is only a plan. */
+const FETCH_NOW = new RegExp(`${SCHOOL_WORD}.*\\b(?:wants?|needs?|asked|called|rang|phoned|calling|says?|said)\\b|\\b(?:has|have|must|needs?|wants?) .*\\b(?:pick|collect|fetch)\\w* .*\\b(?:now|asap|right away|immediately)\\b`);
 const LATE = /\b(?:late|behind|delayed|overslept)\b/;
 const MOVED = /\b(?:moved|pushed|pulled|brought|bumped|shifted|changed|switched|rescheduled|postponed|is now|now at|starts?|instead|want|wants|finish\w*|ends?|lets? out|clos(?:es|ing))\b/;
 const SOONER_LATER = /\b(?<way>earlier|early|sooner|forward|later|back|late|delayed|behind)\b/;
@@ -19,13 +22,13 @@ const OVER = /\b(?:runs?|running|goes|going|went|ran) over\b|\boverr?un\w*\b|\bl
 const STOPPED = /\b(?:cancell?ed|cancels|called off|closed|shut|fell through|falls through|flooded|not happening|burned down|out of order|sold out|no longer)\b/;
 const CANT = /\b(?:can't|cannot|can not|won't|couldn't|isn't|is not|not) (?:make|come|coming|do|get|pick|be|able|look|take|going|here)\b|\b(?:bailed|dropped out|pulled out|backed out|unavailable|cancell?ed on)\b/;
 const HELD = /\b(?:stuck|held up|trapped|tied up|stranded)\b/;
-const RIDE = /\b(?:car|van|bike|motorbike|scooter|buse?s?|trains?|tube|metro|underground|subway|trams?|traffic|roads?|motorway|drive|driving|getting (?:around|anywhere)|everything)\b/;
-const RIDE_TROUBLE = /\b(?:won't start|wont start|broke\w*|broken|dead|flat|stolen|towed|strike|not running|no|cancell?ed|jam|jammed|awful|terrible|closed|slow|longer|twice|double|takes?|snow\w*|flood\w*|suspended)\b/;
+const RIDE = /\b(?:car|van|motor|engine|bike|motorbike|scooter|buse?s?|trains?|tube|metro|underground|subway|trams?|traffic|roads?|motorway|drive|driving|getting (?:around|anywhere)|everything)\b/;
+const RIDE_TROUBLE = /\b(?:won't start|wont start|broke\w*|broken|died|dead|flat|stolen|towed|strike|not running|no|cancell?ed|jam|jammed|awful|terrible|closed|slow|longer|twice|double|takes?|snow\w*|flood\w*|suspended)\b/;
 const WEATHER = /\b(?:strike|snow(?:ing|ed)?|storm|blizzard|traffic (?:is|jam))\b/;
 
 /** Does this sound like something went wrong, and not like one more thing to do? */
 export const soundsWrong = (said: string) =>
-  ILL.test(said) || STOPPED.test(said) || CANT.test(said) || HELD.test(said) || (SCHOOL.test(said) && FETCH_NOW.test(said)) || WEATHER.test(said) || (RIDE.test(said) && /won't start|wont start|broke|dead|flat|stolen|towed|strike|twice|not running/.test(said)) ||
+  ILL.test(said) || STOPPED.test(said) || CANT.test(said) || HELD.test(said) || FETCH_NOW.test(said) || WEATHER.test(said) || (RIDE.test(said) && /won't start|wont start|broke|died|dead|flat|stolen|towed|strike|twice|not running/.test(said)) ||
   (LATE.test(said) && /\b(?:running|i'm|is|be|was|been|overslept|by)\b/.test(said)) || OVER.test(said) || /\b(?:moved|pushed|pulled|brought forward|bumped|shifted|rescheduled|postponed)\b/.test(said) ||
   /\b(?:hours?|minutes?|mins?) (?:earlier|early|later|sooner)\b|\bis now (?:at )?\d/.test(said) || (SCHOOL.test(said) && /\b(?:finish\w*|clos\w*|lets out|ends) (?:early )?(?:at )?\b/.test(said));
 
@@ -48,6 +51,7 @@ export function wrongWith(day: Day, clauses: readonly string[], people: People):
 class Reader {
   readonly #low: string;
   readonly #times: Time[];
+  readonly #now: Minute;
   readonly day: Day;
   readonly shock: Shock;
   readonly people: People;
@@ -56,6 +60,7 @@ class Reader {
   constructor(day: Day, shock: Shock, people: People, why: string, said: string) {
     [this.day, this.shock, this.people, this.why, this.said] = [day, shock, people, why, said];
     this.#low = said.toLowerCase().replace(/[’‘]/g, "'");
+    this.#now = nowIn(day);
     this.#times = timesIn(this.#low);
   }
 
@@ -63,7 +68,7 @@ class Reader {
   read(guess: (says: string) => void): boolean {
     const low = this.#low;
     if (ILL.test(low)) return this.#ill();
-    if (SCHOOL.test(low) && FETCH_NOW.test(low) && !this.#times.length) return this.#fetch(this.#child());
+    if (FETCH_NOW.test(low) && !this.#times.length) return this.#fetch(this.#child());
     if (HELD.test(low)) return this.#held(guess);
     if (OVER.test(low) && this.#thing()) return this.#over();
     if (/\b(?:hours?|hrs?|minutes?|mins?|h|m)\b/.test(low) && SOONER_LATER.test(low) && this.#shift()) return true;
@@ -87,16 +92,16 @@ class Reader {
     if (who.role === "child") {
       const pickup = this.#pickup(who);
       // At school when it starts: somebody has to go there first.
-      return pickup || SCHOOL.test(this.#low) ? this.#fetch(who) : this.#careFor(who, this.day.minute);
+      return pickup || SCHOOL.test(this.#low) ? this.#fetch(who) : this.#careFor(who, this.#now);
     }
-    return this.#block(who, this.day.minute, 24 * 60, HOME);
+    return this.#block(who, this.#now, 24 * 60, HOME);
   }
 
   /** School wants the child picked up now, and then somebody has to be at home with it. */
   #fetch(child: Person | null): boolean {
     if (!child) return false;
     if (this.shock.add.some((t) => t.with.includes(child.key))) return true;
-    const { minute, travel } = this.day, pickup = this.#pickup(child);
+    const { travel } = this.day, minute = this.#now, pickup = this.#pickup(child);
     const start = Math.ceil((minute + travel) / 15) * 15, end = start + 15;
     if (pickup) this.shock.move.push({ thing: pickup.key, start, end });
     else {
@@ -116,10 +121,10 @@ class Reader {
 
   #held(guess: (says: string) => void): boolean {
     const who = this.#somebody(), until = this.#times.at(-1);
-    const end = until ? this.#settled(until, this.day.minute + 60) : this.day.minute + (this.#length() ?? 60);
+    const end = until ? this.#settled(until, this.#now + 60) : this.#now + (this.#length() ?? 60);
     if (!until && !this.#length()) guess("You did not say for how long. I took one hour.");
     const where = /\b(?:work|office)\b/.test(this.#low) ? (who.role === "you" ? "Office" : `${who.name}'s work`) : /\bairport\b/.test(this.#low) ? "Airport" : /\bhome\b/.test(this.#low) ? HOME : null;
-    return this.#block(who, this.day.minute, end, where);
+    return this.#block(who, this.#now, end, where);
   }
 
   #over(): boolean {
@@ -155,14 +160,14 @@ class Reader {
     if (!who || who.role === "desk") return false;
     const thing = this.#thing(undefined, true);
     if (who.role === "you") return thing ? this.#stuck(thing) : false;
-    return thing ? this.#block(who, thing.start, thing.end, null) : this.#block(who, this.day.minute, 24 * 60, null);
+    return thing ? this.#block(who, thing.start, thing.end, null) : this.#block(who, this.#now, 24 * 60, null);
   }
 
   #stop(): boolean {
     const thing = this.#thing();
     if (thing) return this.#stuck(thing);
     const who = this.#named();
-    return who !== null && who.role === "adult" && this.#block(who, this.day.minute, 24 * 60, null);
+    return who !== null && who.role === "adult" && this.#block(who, this.#now, 24 * 60, null);
   }
   #stuck(thing: Thing): true {
     this.shock.stuck.push({ thing: thing.key, why: this.why });
@@ -179,17 +184,19 @@ class Reader {
   }
 
   #late(guess: (says: string) => void): boolean {
-    const minutes = this.#length();
-    if (!minutes) guess("You did not say how late. I took half an hour.");
-    return this.#block(this.#somebody(), this.day.minute, this.day.minute + (minutes ?? 30), null);
+    const minutes = this.#length() ?? 30, who = this.#somebody();
+    if (!this.#length()) guess("You did not say how late. I took half an hour.");
+    // Late for the next thing, also when that is still hours away.
+    const next = Math.min(...this.day.things.filter((t) => t.state === "on" && inThing(t, who.key) && t.start >= this.#now).map((t) => t.start));
+    return this.#block(who, this.#now, (next > this.#now + minutes && next < Infinity ? next : this.#now) + minutes, null);
   }
 
   #length = (): number | null => [...lengthsIn(this.#low)][0]?.minutes ?? null;
   /** "3" is the 3 that makes sense: not over yet, and in the hours of such a thing. */
   #settled(time: Time, near: Minute, thing?: Thing): Minute {
-    const [found] = settle([{ time: { ...time, role: "at", end: null }, kind: thing ? kindOf(thing.title) : null, part: null, minutes: 30 }], Math.min(near, this.day.minute));
+    const [found] = settle([{ time: { ...time, role: "at", end: null }, kind: thing ? kindOf(thing.title) : null, part: null, minutes: 30 }], Math.min(near, this.#now));
     const at = found!.start;
-    return at < this.day.minute && at + 720 < 24 * 60 && !time.start.sure ? at + 720 : at;
+    return at < this.#now && at + 720 < 24 * 60 && !time.start.sure ? at + 720 : at;
   }
 
   #somebody = (): Person => this.#named() ?? this.people.all.find((p) => p.role === "you")!;

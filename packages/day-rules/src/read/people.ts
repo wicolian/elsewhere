@@ -19,10 +19,10 @@ const NO_NAME = new Set(("i you he she it we they me him her us them a an the my
   "berlin london paris york tokyo delhi mumbai dubai singapore madrid lisbon rome sydney google zoom teams slack").split(" "));
 
 const NAME = "[A-Za-zÀ-ÖØ-öø-ÿ][A-Za-zÀ-ÖØ-öø-ÿ'-]*";
-const WITH = new RegExp(`\\b(?:with|w/|and|for)\\s+((?:(?:my|our|the|old|new)\\s+)*${NAME})`, "g");
+const WITH = new RegExp(`\\b(?:with|w/|and|for)\\s+((?:(?:my|our|the|old|new)\\s+)*${NAME})`, "gi");
 /** Whoever a verb is about: "pick up Leo", "meeting Lena", "call mum". */
-export const FETCH = "pick(?:ing)? up|pick(?:ing)?|collect(?:ing)?|fetch(?:ing)?|drop(?:ping)?(?: off)?|get(?:ting)?|bring(?:ing)?|tak(?:e|ing)|walk(?:ing)?";
-const VERB = new RegExp(`\\b(?:${FETCH}|meet(?:ing)?|call|ring|phone|facetime|see|visit)\\s+((?:(?:my|our|the)\\s+)*${NAME})`, "g");
+export const FETCH = "pick(?:s|ing)? up|pick(?:s|ing)?|collect(?:s|ing)?|fetch(?:es|ing)?|drop(?:s|ping)?(?: off)?|get(?:s|ting)?|bring(?:s|ing)?|tak(?:es?|ing)|walk(?:s|ing)?";
+const VERB = new RegExp(`\\b(?:${FETCH}|meet(?:ing)?|interview(?:ing)?|call|ring|phone|facetime|see|visit)\\s+((?:(?:my|our|the)\\s+)*${NAME})`, "gi");
 const OWNER = new RegExp(`(?<!at )\\b(${NAME})'s?\\s+(?!evening|meeting|play)`, "g");
 const BRACKETS = new RegExp(`\\((${NAME})\\)`, "g");
 

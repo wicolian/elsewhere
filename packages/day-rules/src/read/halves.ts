@@ -27,7 +27,7 @@ export function settle(items: readonly Timed[], now: number): Settled[] {
     const [from, to] = kind?.hours ?? ANY_HOURS;
     let cost = Math.max(0, from - start, start - to) / 60;
     if (part && (at < PARTS[part][0] || at > PARTS[part][1])) cost += 10;
-    if ((time.end ? (endAfter(at, time.end) ?? at) : at + (time.role === "at" ? minutes : 0)) <= now) cost += 2;
+    if ((time.end ? (endAfter(at, time.end) ?? at) : at + (time.role === "at" ? minutes : 0)) <= now) cost += 1.25;
     return cost;
   };
   const after = (before: number, at: number) => (at < before ? 1.5 : 0);

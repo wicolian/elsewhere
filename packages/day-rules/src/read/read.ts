@@ -29,6 +29,7 @@ export type Guessed = "half" | "start" | "end";
 const MOST = 4000;
 /** Minutes between two places, when nobody said. */
 const TRAVEL = 20;
+const NINE = 9 * 60;
 const SMALL_TALK = /^(?:it|all|that|this|thanks?|thank you|help|please|nothing|quiet one|busy (?:one|day)|crazy day|that's it|so|ok|hi|hello|hey|day|one|my day|today|tomorrow|tonight)?$/i;
 
 /** One thing on its way to becoming a row of the day. */
@@ -91,10 +92,11 @@ function draftOf(piece: Piece, source: string, low: string, people: People, last
   const gone: Span[] = [...(piece.time ? [piece.time] : []), ...lengths].sort(inOrder).reverse();
   for (const g of gone) said = `${said.slice(0, Math.max(0, g.from - piece.from))} ${said.slice(Math.max(0, g.to - piece.from))}`;
 
-  const work = kindOf(said)?.place === "work";
-  const others = people.in(said, work ? "work" : "home");
+  const side = kindOf(said)?.job ? "work" : "home";
+  const met = people.in(said, side);
   const named = titleOf(said, people);
   if (!named) return null;
+  const others = [...new Set([...met, ...people.in(named.title, side)])];
   let { title } = named;
   // "Two meetings, one at 10 and one at 3."
   title = title.replace(/^(?:two|three|four|\d) (\w+?)s,? one$/i, (_, one: string) => upper(one));
@@ -111,7 +113,7 @@ function draftOf(piece: Piece, source: string, low: string, people: People, last
   const everybody = others.map((p) => (isRide && p.role === "adult" && p !== named.doer ? (people.find(p.name, { child: true }) ?? p) : p));
   for (const p of people.all) if (p.role === "child" && !everybody.includes(p) && isLift && title.toLowerCase().includes(p.name.toLowerCase())) everybody.push(p);
 
-  const known = kind !== null || piece.time !== null || doThing({ title }) !== null || everybody.length > 0;
+  const known = kind !== null || piece.time !== null || lengths.length > 0 || placeOf(title, undefined, undefined).place !== "other" || doThing({ title }) !== null || everybody.length > 0;
   if (!known || SMALL_TALK.test(title)) return null;
   return { piece, title, doer: named.doer, child: everybody.find((p) => p.role === "child"), others: everybody.filter((p) => p !== named.doer), kind, minutes: lengths[0]?.minutes ?? null };
 }
@@ -140,7 +142,7 @@ function timed(drafts: Draft[], now: Minute, travel: Minute, before: readonly Th
       const isDone = role === "until" || (role === "by" && doThing({ title }) !== null);
       if (isDone) {
         end = found.start;
-        const from = role === "until" ? Math.max(now, last && last.thing.end < end ? last.thing.end : now) : end - usual(draft);
+        const from = role === "until" ? Math.max(now, last && last.thing.end < end ? last.thing.end : Math.min(NINE, end - usual(draft))) : end - usual(draft);
         start = draft.minutes ? end - draft.minutes : from;
         guessed.push("start");
       } else {
@@ -158,7 +160,7 @@ function timed(drafts: Draft[], now: Minute, travel: Minute, before: readonly Th
       guessed.push("start", "end");
       unsure.push({ ...at(piece), kind: "guessed", says: `You gave no time for ${name}. I put it at ${clock(start)}, right after ${nameThing(last.thing)}.` });
     } else {
-      unsure.push({ ...at(piece), kind: "left out", says: doThing({ title }) ? `When do you want to ${doThing({ title })}? I left it out.` : `When ${agree({ title }, "is")} ${name}? I left ${agree({ title }, "is") === "is" ? "it" : "them"} out.` });
+      unsure.push({ ...at(piece), kind: "left out", says: doThing({ title }) ? `What time do you want to ${doThing({ title })}?` : `What time ${agree({ title }, "is")} ${name}?` });
       continue;
     }
 

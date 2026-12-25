@@ -13,11 +13,13 @@ export type Kind = {
   light: boolean;
   /** Comes round again by itself, so you skip it. Nobody finds a new day for a stand-up. */
   routine: boolean;
+  /** Part of a job. Your mum does not do your stand-up. */
+  job: boolean;
 };
 
-type Extra = Partial<Pick<Kind, "weight" | "firm" | "light" | "routine">>;
+type Extra = Partial<Pick<Kind, "weight" | "firm" | "light" | "routine" | "job">>;
 const kind = (words: string, place: PlaceKind, minutes: number, from: number, to: number, extra: Extra = {}): Kind =>
-  ({ words: words.split(", "), place, minutes, hours: [from * 60, to * 60], weight: 1, firm: [], light: false, routine: false, ...extra });
+  ({ words: words.split(", "), place, minutes, hours: [from * 60, to * 60], weight: 1, firm: [], light: false, routine: false, job: place === "work", ...extra });
 
 const CARE: Firm[] = ["time", "place", "today"];
 const OWN: Firm[] = ["who", "place"];
@@ -33,7 +35,7 @@ export const KINDS: readonly Kind[] = [
   kind("train, coach to, ferry", "station", 120, 5, 22, { weight: 2, firm: TICKET }),
   kind("exam, finals, driving test", "school", 120, 8, 17, { weight: 3, firm: TICKET }),
   kind("wedding, funeral, ceremony, christening", "worship", 120, 10, 18, { weight: 3, firm: TICKET }),
-  kind("stand-up, standup, stand up, daily, scrum", "online", 15, 8, 12, { routine: true }),
+  kind("stand-up, standup, stand up, daily, scrum", "online", 15, 8, 12, { routine: true, job: true }),
   kind("job interview, interview", "work", 60, 8, 18, { weight: 3, firm: ["who"] }),
   kind("pitch, presentation, board meeting, launch, keynote, talk", "work", 60, 8, 18, { weight: 3 }),
   kind("parents evening, parents' evening, parent teacher, school play, sports day, recital", "school", 60, 8, 20, { weight: 2, firm: ["time", "place"] }),
@@ -66,7 +68,9 @@ export const KINDS: readonly Kind[] = [
   kind("picnic, playground, park, playdate, walk, run, jog, bike ride", "park", 60, 6, 20, { routine: true }),
   kind("hotel, check in, check-in", "hotel", 20, 11, 23, { firm: ["place"] }),
   kind("call, zoom, phone, facetime, webinar, video call, ring", "online", 30, 8, 21),
-  kind("meeting, meet, review, 1:1, one on one, one to one, demo, workshop, client, sync, retro, planning, all hands, kick off, kick-off, kickoff, catch up, catch-up, office, brainstorm, offsite, report, deadline, marking, grading, training day", "work", 45, 8, 18),
+  kind("meeting, meet, review, 1:1, 1 to 1, 1 on 1, 1-1, one on one, one to one, demo, workshop, client, sync, retro, planning, all hands, kick off, kick-off, kickoff, catch up, catch-up, office, brainstorm, offsite, report, deadline, marking, grading, training day", "work", 45, 8, 18),
+  kind("wake up, get up, get ready, shower", "home", 20, 5, 11, { routine: true }),
+  kind("bus", "station", 30, 5, 23, { firm: ["place"] }),
   kind("emails, email, admin, paperwork, invoices, inbox", "work", 30, 7, 21, { routine: true }),
   kind("viewing, house viewing, flat viewing", "other", 30, 9, 19, { weight: 2, firm: ["place"] }),
   kind("homework, laundry, clean, cleaning, cook, cooking, bake, nap, bath, bedtime, bed, pack, packing, tidy, garden", "home", 45, 7, 21),

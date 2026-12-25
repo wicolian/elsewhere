@@ -1,4 +1,6 @@
+import { kindOf } from "./kinds.ts";
 import { news, ASKS } from "./news.ts";
+import { nowIn } from "./now.ts";
 import { cameFrom } from "./parts.ts";
 import { fitsBlock, fitTogether, inThing, isAhead, online, room, travelBetween, troubles } from "./problems.ts";
 import { HOME } from "./types.ts";
@@ -46,9 +48,9 @@ export type Measure = {
 const EVENING = 22 * 60;
 const MOST_SLACK = 120;
 
-/** Work, or with somebody from work. */
+/** At work, part of a job, or with somebody from work. */
 export const isWork = (day: Day, thing: Thing) =>
-  thing.place === "work" || day.people.some((p) => p.side === "work" && p.role !== "you" && inThing(thing, p.key));
+  thing.place === "work" || (kindOf(thing.title)?.job ?? false) || day.people.some((p) => p.side === "work" && p.role !== "you" && inThing(thing, p.key));
 
 /** The keys of the things with a problem. Asked for thousands of times about the same day, so it is kept. */
 const brokenIn = new WeakMap<Day, Set<string>>();
@@ -94,12 +96,12 @@ export function measure(before: Day, after: Day, found: Trouble[] = troubles(aft
   const heard = news(before, after);
   const asks = [...new Set(heard.filter((n) => ASKS.has(n.kind)).map((n) => n.who))];
   const tells = [...new Set(heard.map((n) => n.who))].filter((who) => !asks.includes(who));
-  return { problems: found.length, ...m, heaviest, asks, tells, ...yourDay(after) };
+  return { problems: found.length, ...m, heaviest, asks, tells, ...yourDay(after, nowIn(before)) };
 }
 
-function yourDay(day: Day) {
+function yourDay(day: Day, now: Minute) {
   const yours = day.things.filter((t) => t.state === "on" && isAhead(day, t) && inThing(t, "you")).sort((a, b) => a.start - b.start);
-  let slack = MOST_SLACK, busy = 0, work = 0, juggled = 0, reached = day.minute;
+  let slack = MOST_SLACK, busy = 0, work = 0, juggled = 0, reached = now;
   for (const [i, a] of yours.entries()) {
     for (const b of yours.slice(i + 1)) {
       if (b.start >= a.end) slack = Math.min(slack, Math.max(0, room(a, b) - travelBetween(day, a, b)));
@@ -107,14 +109,14 @@ function yourDay(day: Day) {
     }
     for (const block of day.blocks)
       if (block.who === "you" && block.from >= a.end && !fitsBlock(a, block)) slack = Math.min(slack, block.from - a.end);
-    if (isWork(day, a)) work += a.end - Math.max(a.start, day.minute);
+    if (isWork(day, a)) work += a.end - Math.max(a.start, now);
     const start = Math.max(a.start, reached), end = Math.min(a.end, EVENING);
     if (end > start) busy += end - start;
     reached = Math.max(reached, a.end);
   }
   return {
     slack, juggled, work,
-    free: Math.max(0, EVENING - day.minute - busy),
+    free: Math.max(0, EVENING - now - busy),
     endsAt: reached,
     trips: yours.filter((t) => !online(t) && t.where !== HOME).length,
   };

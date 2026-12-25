@@ -9,7 +9,9 @@
     "test": "vitest run",
     "plans": "node scripts/plans.ts",
     "score": "node scripts/score.ts",
-    "numbers": "node scripts/numbers.ts"
+    "numbers": "node scripts/numbers.ts",
+    "questions": "node scripts/questions.ts",
+    "judge": "node scripts/judge.ts"
   },
   "dependencies": { "zod": "^4.6.7" }
 }

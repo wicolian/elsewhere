@@ -45,19 +45,21 @@ const awayAt = (day: Day, thing: Thing): Thing | undefined => {
 };
 /** The trip between the time of a thing and a new time, when that puts it in the wrong city. A thing that is impossible where it stands has no side. */
 export function otherSide(day: Day, thing: Thing, start: number): Thing | undefined {
+  if (comesFirst(day, thing, thing.start)) return undefined;
   if (thing.place === "online" || day.blocks.some((b) => b.who === thing.doer && !fitsBlock(thing, b) && b.from < thing.end && b.until > thing.start)) return undefined;
   const crossed = trips(day, thing).filter((t) => t.start > Math.min(thing.start, start) && t.start <= Math.max(thing.start, start));
   return crossed.length % 2 ? crossed[0] : undefined;
 }
 
-const LEADS_TO: readonly [RegExp, RegExp][] = [
-  [/\b(?:pack(?:ing)?|check.?in)\b/i, /\b(?:flight|fly|plane|train|ferry|coach)\b/i],
-  [/\b(?:revis\w+|study\w*|practi[sc]e for)\b/i, /\b(?:exam|finals|test)\b/i],
-];
+const PACKING = /\b(?:pack(?:ing)?|check.?in)\b/i, TRIP = /\b(?:flight|fly|plane|train|ferry|coach)\b/i;
+const REVISING = /\b(?:revis\w+|study\w*|practi[sc]e for)\b/i, EXAM = /\b(?:exam|finals|test)\b/i;
 /** What this has to come before, when a new time puts it after: nobody packs when the plane is gone. */
 export function comesFirst(day: Day, thing: Thing, start = Infinity): Thing | undefined {
-  const next = LEADS_TO.find(([first]) => first.test(thing.title))?.[1];
-  return next && day.things.find((t) => t !== thing && t.state === "on" && next.test(t.title) && thing.start < t.start && start >= t.start);
+  const next = PACKING.test(thing.title) ? TRIP : REVISING.test(thing.title) ? EXAM : null;
+  if (!next) return undefined;
+  const all = day.things.filter((t) => t.key !== thing.key && t.state === "on" && next.test(t.title));
+  // With one trip in the day, packing is for that trip, also when the trip just moved to an earlier time.
+  return all.find((t) => start >= t.start && (thing.start < t.start || (next === TRIP && all.length === 1)));
 }
 
 const aThing = z.string().check(z.describe("The key of the thing."));

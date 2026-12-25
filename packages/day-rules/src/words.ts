@@ -90,7 +90,7 @@ const IRREGULAR: Record<string, string> = { do: "does", go: "goes" };
 const thirdPerson = (verb: string) =>
   IRREGULAR[verb] ?? (/(s|x|z|ch|sh)$/.test(verb) ? `${verb}es` : /[^aeiou]y$/.test(verb) ? `${verb.slice(0, -1)}ies` : `${verb}s`);
 const gerund = (verb: string) =>
-  /[^e]e$/.test(verb) ? `${verb.slice(0, -1)}ing` : /^[^aeiou]*[aeiou][bdgmnprt]$/.test(verb) ? `${verb}${verb.slice(-1)}ing` : `${verb}ing`;
+  /[^e]e$/.test(verb) ? `${verb.slice(0, -1)}ing` : /^(?:[^aeiou]*[aeiou][bdgmnprt]|babysit)$/.test(verb) ? `${verb}${verb.slice(-1)}ing` : `${verb}ing`;
 const onVerb = (title: string, change: (verb: string) => string) => {
   const [first = "", ...rest] = title.split(/\s+/);
   return [change(first.toLowerCase()), ...rest].join(" ");

@@ -1,8 +1,10 @@
 import { SAMPLES, clock, problems, type Day } from "day-rules";
 import { useMemo, useState } from "react";
+import { Link } from "wouter";
 import { viewOf } from "../../town/view";
 import { Pins, thingPins } from "../../ui/Pins";
 import { TownPrint } from "../../ui/TownPrint";
+import { MEASURED } from "./measured";
 
 const { day: DAY } = SAMPLES[0]!;
 const PITCH = DAY.things.find((thing) => thing.key === "pitch")!;
@@ -56,6 +58,15 @@ export function Checked() {
         </p>
         <p className={found.length ? "verdict no" : "verdict"} role="status">
           {found[0]?.says ?? "This day works. Move the pitch and see."}
+        </p>
+        <p className="tally">
+          <b>
+            {MEASURED.saved} of {MEASURED.possible} days hold
+          </b>
+          When an AI gets stuck, plain rules finish its day. We broke {MEASURED.days.toLocaleString("en-US")}{" "}
+          made-up days to test those rules. Nobody could save {MEASURED.days - MEASURED.possible} of them. On{" "}
+          {MEASURED.saved} of the rest, all eight plans hold. A second checker says so, and it shares no code
+          with the rules. <Link href="/docs/numbers">See how we measured</Link>
         </p>
       </div>
     </section>

@@ -1,15 +1,13 @@
 // Measures the planner and writes what the docs show: node scripts/numbers.ts [how many days] [first seed]
 import { writeFileSync } from "node:fs";
 import { isMainThread, parentPort, Worker, workerData } from "node:worker_threads";
-import { recordOf, smallDay } from "../made-up/record.ts";
+import { FIRST, recordOf, smallDay } from "../made-up/record.ts";
 import type { DayRecord } from "../made-up/record.ts";
 import { TROUBLES } from "../made-up/troubles.ts";
 import { TEMPERS } from "../src/index.ts";
 
 type Work = { worker: number; days: number; first: number };
 type Done = { days: DayRecord[]; small: (ReturnType<typeof smallDay>)[] };
-/** Nobody looked at the days from here on while the rules were written. Seeds below 1,000 were looked at a lot. */
-const FIRST = 10_000;
 const WORKERS = 4;
 const COMMAND = "pnpm --filter day-rules numbers";
 

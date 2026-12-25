@@ -1,4 +1,6 @@
 import type { PaginationOptions, PaginationResult } from "convex/server";
+import { copy } from "../ids.js";
+import type { ReadLog } from "./reads.js";
 import type { RowTest } from "./filter.js";
 import type { Row } from "./values.js";
 
@@ -14,7 +16,14 @@ export abstract class RowStream implements AsyncIterable<Row> {
     protected readonly tests: RowTest[],
     /** Told of every row the app gets to see. */
     private readonly saw: (id: string) => void,
+    private readonly reads?: ReadLog,
   ) {}
+
+  /** A row moved here by the world may be outside the range in both the old and the new real index. */
+  protected ourRow(row: Row) {
+    this.reads?.row(this.name, row._id);
+    return copy(row);
+  }
 
   /** Every row there is to go through, before filters: all, or those after a cursor. */
   protected abstract rows(after?: string): AsyncGenerator<Row>;

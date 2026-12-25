@@ -1,7 +1,6 @@
 import type { GenericDatabaseReader, GenericDataModel } from "convex/server";
 import type { Value } from "convex/values";
 import { notHere } from "../errors.js";
-import { copy } from "../ids.js";
 import { toRowTest, type FilterPredicate, type RowTest } from "./filter.js";
 import type { Place } from "./places.js";
 import {
@@ -65,7 +64,7 @@ export class WorldQuery extends RowStream {
     private readonly source: Source,
     private readonly plan = EVERYTHING,
   ) {
-    super(source.table, plan.tests, source.saw);
+    super(source.table, plan.tests, source.saw, source.reads);
   }
 
   #with(more: Partial<Plan>) {
@@ -141,7 +140,7 @@ export class WorldQuery extends RowStream {
         if (!isNext(position)) continue;
         for (; i < ours.length && compare(range, ours[i]!.position, position) < 0; i++) {
           reached?.(ours[i]!.position);
-          yield copy(ours[i]!.row);
+          yield this.ourRow(ours[i]!.row);
         }
         reached?.(position);
         yield row;
@@ -149,7 +148,7 @@ export class WorldQuery extends RowStream {
     }
     for (; i < ours.length; i++) {
       reached?.(ours[i]!.position);
-      yield copy(ours[i]!.row);
+      yield this.ourRow(ours[i]!.row);
     }
     reached?.("the end");
   }

@@ -139,3 +139,15 @@ test.each([1, 2, 3, 4])(
     expect(seen.asked).toBeGreaterThan(10);
   },
 );
+
+test("a decision remembers a row the world moved into the range it read", async () => {
+  const { t, open, order, ben, load } = await shop();
+  const world = await open();
+  await load(ben, 0, world);
+  expect(await t.mutation(api.shop.assign, { order, zone: 1, world })).toBe(ben);
+  await t.mutation(api.shop.rename, { courier: ben, name: "Benjamin" });
+  expect(await t.mutation(api.worlds.merge, { id: world })).toMatchObject({
+    ok: false,
+    clashes: [{ why: "read-changed", id: ben }],
+  });
+});

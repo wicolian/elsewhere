@@ -1,4 +1,3 @@
-import { copy } from "../ids.js";
 import { toRowTest, type FilterPredicate, type RowTest } from "./filter.js";
 import { placeAmong } from "./places.js";
 import type { Source } from "./query.js";
@@ -64,7 +63,7 @@ export class WorldSearch extends RowStream {
     private readonly asked: Asked,
     tests: RowTest[] = [],
   ) {
-    super(source.table, tests, source.saw);
+    super(source.table, tests, source.saw, source.reads);
   }
 
   filter(predicate: FilterPredicate) {
@@ -106,9 +105,9 @@ export class WorldSearch extends RowStream {
     for await (const row of real as AsyncIterable<Row>) {
       if (changed.has(row._id)) continue;
       const theirs = fitsHow(row);
-      while (i < ours.length && ours[i]!.fit > theirs) yield copy(ours[i++]!.row);
+      while (i < ours.length && ours[i]!.fit > theirs) yield this.ourRow(ours[i++]!.row);
       yield row;
     }
-    while (i < ours.length) yield copy(ours[i++]!.row);
+    while (i < ours.length) yield this.ourRow(ours[i++]!.row);
   }
 }

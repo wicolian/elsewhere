@@ -1,8 +1,12 @@
 import styles from "./shop.module.css";
 
-/** The names of this page's own styles. A name that is not among them is one of the whole site, like `go`. */
+/** Buttons that the whole site has. */
+const SHARED = ["go", "secondary"];
+
+/** The names of this page's own styles, as the build calls them. */
 export const at = (names: string) =>
   names
     .split(" ")
-    .map((name) => styles[name] ?? name)
+    .map((name) => (SHARED.includes(name) ? name : styles[name]))
+    .filter(Boolean)
     .join(" ");

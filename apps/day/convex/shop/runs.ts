@@ -8,7 +8,7 @@ import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { internal } from "../_generated/api";
 import { mutation, worlds } from "../elsewhere";
 import { atMostForAll, limiter, SHOP_LIFE_MS, SHOP_THINK_MS, SPEND_PER_JOB } from "../limits";
-import { all, enter, shopOf, visitor } from "./door";
+import { all, customer, enter, shopOf, visitor } from "./door";
 import { AGENTS, MANNERS } from "./job";
 import { EARLIER } from "./recorded";
 
@@ -120,19 +120,24 @@ export const keep = mutation({
     if (!merged.ok)
       return { ok: false as const, clashes: merged.clashes.length, about: about(merged.clashes) };
     const came = (await all(ctx, "shopOrders", shop._id)).filter(({ _creationTime }) => _creationTime > asOf);
-    // Somebody it removed has ordered in the meantime. Whoever orders is a customer.
-    const stay = (await all(ctx, "shopCustomers", shop._id)).filter(
-      ({ no, removed, into }) =>
-        removed !== null && into === null && came.some(({ customer }) => customer === no),
-    );
-    for (const { _id } of stay) await ctx.db.patch("shopCustomers", _id, { removed: null });
+    // Who ordered in the meantime may be gone now. Whoever orders is a customer, and what somebody who is one with
+    // another customer orders goes to that one.
+    const stay: string[] = [];
+    for (const order of came) {
+      const { _id, name, removed, into } = await customer(ctx, shop._id, order.customer);
+      if (into !== null) await ctx.db.patch("shopOrders", order._id, { customer: into });
+      else if (removed !== null) {
+        await ctx.db.patch("shopCustomers", _id, { removed: null });
+        stay.push(name);
+      }
+    }
     await closeRun(ctx, run, world);
     return {
       ok: true as const,
       changed: merged.added + merged.changed + merged.removed,
       sent: merged.sent,
       came: came.map(({ no }) => no),
-      stay: stay.map(({ name }) => name),
+      stay,
     };
   },
 });

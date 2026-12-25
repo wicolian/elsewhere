@@ -88,7 +88,7 @@ export const order = internalMutation({
     const known = customers.filter(({ removed }) => removed === null);
     const at = Date.now();
     let no: number;
-    if (strangers.length && (!known.length || Math.random() < 0.4)) {
+    if (strangers.length && (!known.length || Math.random() < 0.25)) {
       const [name, town] = pick(strangers);
       no = Math.max(0, ...customers.map((one) => one.no)) + 1;
       const email = `${name.split(" ")[0]!.toLowerCase()}@${town.replace(" ", "").toLowerCase()}.example`;

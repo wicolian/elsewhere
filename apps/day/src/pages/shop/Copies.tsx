@@ -3,11 +3,18 @@ import { at } from "./at";
 import { useQuery, World } from "convex-elsewhere/react";
 import type { FunctionReturnType } from "convex/server";
 import { api } from "../../../convex/_generated/api";
+import { count } from "../../../convex/shop/words";
 import type { Finds, Look } from "./look";
 import { visitor } from "../../live/visitor";
 import { marksOf } from "./deeds";
 
 export type Agent = NonNullable<FunctionReturnType<typeof api.shop.runs.now>>["agents"][number];
+/** What each was told besides your words, while it has done nothing yet. */
+const READING: Record<string, string> = {
+  Careful: "Was told to change as little as it can.",
+  Plain: "Was told nothing but your words.",
+  Thorough: "Was told to do the whole job.",
+};
 type Props = {
   agents: Agent[];
   order: number[];
@@ -37,13 +44,14 @@ function Copy({ agent, order, open, onOpen, onEnter }: Omit<Props, "agents"> & {
         <h2>{agent.name}</h2>
         {agent.state === "working" ? (
           <p className={at("does")} aria-live="polite">
-            {agent.calls.at(-1)?.says ?? "Reading the list"}
+            {agent.calls.at(-1)?.says ?? READING[agent.name] ?? "Reading the list."}
           </p>
         ) : (
           <Found finds={look?.finds ?? []} most={3} />
         )}
+        {agent.state !== "working" && look && <p className={at("tally")}>{tally(look.finds)}</p>}
         <button type="button" className={at("secondary small")} onClick={() => onEnter(agent.world)}>
-          Look inside
+          Look<span className={at("wide")}> inside</span>
         </button>
       </header>
       <ol>
@@ -52,7 +60,7 @@ function Copy({ agent, order, open, onOpen, onEnter }: Omit<Props, "agents"> & {
           const marks = there && look ? marksOf(there, look.deeds, nameOf) : [];
           const [first, ...others] = marks;
           return (
-            <li key={no} className={at(open === no ? "open" : undefined)}>
+            <li key={no} className={at(open === no ? "open" : "")}>
               {rows && !there && <span className={at("none")}>Came in later</span>}
               {first && (
                 <button
@@ -80,6 +88,12 @@ function Copy({ agent, order, open, onOpen, onEnter }: Omit<Props, "agents"> & {
   );
 }
 
+/** Where there is no room for sentences. */
+function tally(finds: Finds): string {
+  const bad = finds.filter(({ bad }) => bad).length;
+  return bad ? count(bad, "warning") : finds.length ? "No warnings" : "No change";
+}
+
 /** What somebody should know before they keep it. The worst comes first. */
 export function Found({
   finds,
@@ -95,7 +109,7 @@ export function Found({
   return (
     <ul className={at("finds")}>
       {shown.map(({ says, who, bad }) => (
-        <li key={says} className={at(bad ? "bad" : undefined)}>
+        <li key={says} className={at(bad ? "bad" : "")}>
           {onPoint ? (
             <button type="button" onClick={() => onPoint(who)} onPointerEnter={() => onPoint(who)}>
               {says}

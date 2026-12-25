@@ -2,8 +2,9 @@ import { at } from "./at";
 import { useState } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
-import { READY } from "../../../convex/shop/job";
+import { MANNERS, READY } from "../../../convex/shop/job";
 import { visitor } from "../../live/visitor";
+import { dayOf } from "./deeds";
 import { sorry } from "./sorry";
 
 export function Ask({ onStart }: { onStart: () => void }) {
@@ -64,10 +65,15 @@ export function Ask({ onStart }: { onStart: () => void }) {
       </div>
       {model && !model.live && model.earlier && (
         <p className={at("note")}>
-          No model is connected here. You see what {model.earlier.model} did on {model.earlier.on}, played
-          again in real copies.
+          No model is connected here. You see what {model.earlier.model} did on {dayOf(model.earlier.on)},
+          played again in real copies.
         </p>
       )}
+      <ol className={at("blanks")} aria-hidden="true">
+        {MANNERS.map(({ name }) => (
+          <li key={name}>{name}</li>
+        ))}
+      </ol>
     </section>
   );
 }

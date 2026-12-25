@@ -55,22 +55,22 @@ export function Person({ one, now }: { one: Listed; now: number }) {
           </blockquote>
         ))}
       </div>
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          does(() => change({ ...me, note }))();
-        }}
-      >
-        <input
-          value={note}
-          maxLength={200}
-          aria-label={`Note about ${one.name}`}
-          placeholder="Add a note"
-          onChange={(event) => setNote(event.target.value)}
-        />
-        {note !== (one.note ?? "") && <button className={at("secondary small")}>Save note</button>}
-      </form>
       <div className={at("acts")}>
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            does(() => change({ ...me, note }))();
+          }}
+        >
+          <input
+            value={note}
+            maxLength={200}
+            aria-label={`Note about ${one.name}`}
+            placeholder="Add a note"
+            onChange={(event) => setNote(event.target.value)}
+          />
+          {note !== (one.note ?? "") && <button className={at("secondary small")}>Save note</button>}
+        </form>
         {one.removed ? (
           one.into === null && (
             <button type="button" className={at("secondary small")} onClick={does(() => putBack(me))}>

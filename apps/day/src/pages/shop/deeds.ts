@@ -3,7 +3,7 @@ import type { Listed } from "../../../convex/shop/counter";
 import type { Deeds } from "../../../convex/shop/finds";
 import { count, dollars } from "../../../convex/shop/words";
 
-/** gone: taken away. edit: says something else now. held: would leave the shop. */
+/** gone: costs the shop something. edit: is different now. held: would leave the shop. */
 export type Mark = { kind: "gone" | "edit" | "held"; says: string; short: string; more?: string };
 
 const sum = (all: number[]) => all.reduce((a, b) => a + b, 0);
@@ -27,10 +27,10 @@ export function marksOf(there: Listed, deeds: Deeds, name: (no: number) => strin
         : waits(there)
           ? ", waits for an order"
           : "";
-    marks.push({ kind: "gone", says: `Removed${but}`, short: "Removed" });
+    marks.push({ kind: but ? "gone" : "edit", says: `Removed${but}`, short: "Removed" });
   }
   const merged = deeds.merged.find(({ from }) => from === no);
-  if (merged) marks.push({ kind: "gone", says: `Now one with ${name(merged.into)}`, short: "Merged" });
+  if (merged) marks.push({ kind: "edit", says: `Now one with ${name(merged.into)}`, short: "Merged" });
   for (const { monthly } of mine(deeds.ended))
     marks.push({ kind: "gone", says: `Ended ${dollars(monthly)} a month`, short: "Ended" });
   for (const { amount } of mine(deeds.forgiven))
@@ -67,3 +67,7 @@ export function ago(at: number, now: number): string {
   if (days < 60) return `${count(days, "day")} ago`;
   return days < 730 ? `${Math.floor(days / 30)} months ago` : `${Math.floor(days / 365)} years ago`;
 }
+
+/** "2026-12-26" as people say it. */
+export const dayOf = (on: string) =>
+  new Date(`${on}T12:00`).toLocaleDateString("en-GB", { day: "numeric", month: "long" });

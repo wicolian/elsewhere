@@ -56,16 +56,9 @@ export function Inside({ agent, order, now, open, onOpen, onBack, onKept }: Prop
   return (
     <section className={at("plaster inside")} aria-label={`Inside the copy of ${agent.name}`}>
       <header className={at("band")}>
-        <div>
-          <h2 ref={top} tabIndex={-1}>
-            Inside the copy of {agent.name}
-          </h2>
-          {isWorking ? (
-            <p className={at("does")}>{agent.calls.at(-1)?.says ?? "Reading the list"}</p>
-          ) : (
-            <Found finds={look?.finds ?? []} most={9} onPoint={point} />
-          )}
-        </div>
+        <h2 ref={top} tabIndex={-1}>
+          Inside the copy of {agent.name}
+        </h2>
         <div className={at("ways")}>
           {clash ? (
             <>
@@ -104,6 +97,12 @@ export function Inside({ agent, order, now, open, onOpen, onBack, onKept }: Prop
           )}
           {state.trouble && <p role="alert">{state.trouble}</p>}
         </div>
+        {agent.said && <p className={at("words")}>“{agent.said}”</p>}
+        {isWorking ? (
+          <p className={at("does")}>{agent.calls.at(-1)?.says ?? "Reading the list."}</p>
+        ) : (
+          <Found finds={look?.finds ?? []} most={9} onPoint={point} />
+        )}
       </header>
       <List
         {...{ order, now, open, onOpen, about }}

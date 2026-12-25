@@ -33,6 +33,7 @@ export function KeptNote({ kept, rows, onNext }: { kept: Kept; rows: Listed[]; o
               </li>
             ))}
           </ul>
+          <p>The copy was made before, and knew nothing of {came.length === 1 ? "it" : "them"}.</p>
           {kept.stay.length > 0 && (
             <p>
               The copy had removed {list(kept.stay)}. {kept.stay.length === 1 ? "That order" : "Those orders"}{" "}

@@ -68,6 +68,20 @@ describe("a dry run", () => {
     expect(after.orders).toHaveLength(last.orders.length + 1);
   });
 
+  test("an order for an entry that the copy put together with another goes to the one that is left", async () => {
+    const [world = ""] = await copies();
+    vi.spyOn(Math, "random").mockReturnValue(0.99);
+    const { shop } = (await a.t.run((ctx) => ctx.db.query("shopVisits").first()))!;
+    const last = (await seen()).at(-1)!;
+    const { no: into, orders } = await one("Edda Vane");
+    await a.t.mutation(api.shop.counter.mergeCustomers, { ...me, world, from: last.no, into });
+    vi.advanceTimersByTime(1_000);
+    await a.t.mutation(internal.shop.visits.order, { shop });
+    await a.t.mutation(api.shop.runs.keep, { ...me, world });
+    expect((await one("Edda Vane")).orders).toHaveLength(orders.length + last.orders.length + 1);
+    expect((await one(last.name)).orders).toEqual([]);
+  });
+
   test("nobody else can look into a copy, change it or keep it", async () => {
     const [world = ""] = await copies();
     await copies(STRANGER);

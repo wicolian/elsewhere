@@ -1,6 +1,6 @@
 // The list of the shop. It is one component: in a <World> it shows a copy, and outside of one it shows the shop itself.
 import { at } from "./at";
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery, useWorld } from "convex-elsewhere/react";
 import { api } from "../../../convex/_generated/api";
 import type { Listed } from "../../../convex/shop/counter";
@@ -25,10 +25,11 @@ type Rows = {
 export function List({ order, now, open, onOpen, marks, about, came = [] }: Rows) {
   const isCopy = useWorld() !== null;
   const rows = useQuery(api.shop.counter.view, { visitor: visitor() });
-  const isFirst = useRef(true);
+  // What was there from the beginning is not new.
+  const [isShown, setShown] = useState(false);
+  const isThere = rows !== undefined;
+  useEffect(() => setShown(isThere), [isThere]);
   if (!rows) return <div className={at("list")} aria-busy="true" />;
-  const wasFirst = isFirst.current;
-  isFirst.current = false;
   return (
     <div className={at(isCopy ? "list copy" : "list")}>
       <div className={at("row titles")} aria-hidden="true">
@@ -49,7 +50,7 @@ export function List({ order, now, open, onOpen, marks, about, came = [] }: Rows
           return (
             <Row
               key={no}
-              {...{ one, now, isNew: !wasFirst, marks: marks?.(one) ?? [], isOpen: open === no }}
+              {...{ one, now, isNew: isShown, marks: marks?.(one) ?? [], isOpen: open === no }}
               isAbout={!!about?.includes(no)}
               hasCome={one.orders.some((order) => came.includes(order.no))}
               onOpen={() => onOpen(open === no ? null : no)}
@@ -73,7 +74,7 @@ type One = {
 };
 
 function Row({ one, now, isNew, isOpen, isAbout, hasCome, marks, onOpen }: One) {
-  const beat = useBeat(JSON.stringify(one), isNew);
+  const beat = useBeat(JSON.stringify(one), one.orders.length, isNew);
   const last = one.orders.toSorted((a, b) => b.at - a.at)[0];
   const owed = owes(one);
   const gone = one.mails.filter(({ state }) => state === "gone").length;
@@ -84,8 +85,8 @@ function Row({ one, now, isNew, isOpen, isAbout, hasCome, marks, onOpen }: One) 
   ];
   const names = ["one", one.removed && "removed", isOpen && "open", isAbout && "about"];
   return (
-    <li className={at(names.filter(Boolean).join(" "))} id={undefined} data-no={one.no}>
-      {beat > 0 && <i key={beat} className={at("beat")} />}
+    <li className={at(names.filter(Boolean).join(" "))} data-no={one.no}>
+      {beat.count > 0 && <i key={beat.count} className={at(beat.isOrder ? "beat bought" : "beat")} />}
       <button type="button" className={at("row")} aria-expanded={isOpen} onClick={onOpen}>
         <span className={at("who")}>
           <span className={at("name")}>
@@ -97,7 +98,9 @@ function Row({ one, now, isNew, isOpen, isAbout, hasCome, marks, onOpen }: One) 
             ))}
           </span>
           <small>
-            {one.removed && one.into === null ? "Not on the list any more" : (one.note ?? one.town)}
+            {one.removed && one.into === null && !marks.length
+              ? "Not on the list any more"
+              : (one.note ?? one.town)}
           </small>
         </span>
         <span className={at("last")}>
@@ -124,9 +127,10 @@ function Row({ one, now, isNew, isOpen, isAbout, hasCome, marks, onOpen }: One) 
   );
 }
 
-/** Counts how often a row has changed on the screen, so that it can light up each time. */
-function useBeat(now: string, isNew: boolean): number {
-  const was = useRef({ now, beat: isNew ? 1 : 0 });
-  if (was.current.now !== now) was.current = { now, beat: was.current.beat + 1 };
-  return was.current.beat;
+/** Counts how often a row has changed on the screen, so that it can light up each time, and why it did. */
+function useBeat(now: string, orders: number, isNew: boolean) {
+  const was = useRef({ now, orders, count: isNew ? 1 : 0, isOrder: isNew });
+  if (was.current.now !== now)
+    was.current = { now, orders, count: was.current.count + 1, isOrder: orders > was.current.orders };
+  return was.current;
 }

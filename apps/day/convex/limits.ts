@@ -45,6 +45,8 @@ export const PRICE_PER_TOKEN = { input: 3, output: 15 };
 /** The most one agent may spend, about ten times what it does. The ask sets this aside for all eight at once, and they give back what is left. */
 export const SPEND_PER_RUN = 0.004 * DOLLAR;
 export const SPEND_PER_DAY = DOLLAR;
+/** The purse holds that much for a busy day, and fills up again this slowly. So a month of models costs three and a half dollars at most. */
+const REFILL_PER_DAY = 0.08 * DOLLAR;
 /** Somebody says something to one planner, and it answers. */
 export const TALK_ROUNDS = 6,
   TALK_MS = 20_000,
@@ -60,7 +62,8 @@ export const SHOP_THINK_MS = 45_000,
   SHOP_ROUNDS = 20,
   SHOP_CALLS = 40;
 export const SPEND_PER_JOB = 0.01 * DOLLAR,
-  SHOP_SPEND_PER_DAY = 0.5 * DOLLAR;
+  SHOP_SPEND_PER_DAY = 0.4 * DOLLAR,
+  SHOP_REFILL_PER_DAY = 0.03 * DOLLAR;
 
 /** An agent from outside (`shop/guest.ts`) is let in for this long, and says so much in one request at most. */
 export const GUEST_LIFE_MS = 30 * MINUTE,
@@ -95,6 +98,15 @@ const forOne = (rate: number, shards = 5) => ({
   kind: "fixed window" as const,
   rate: rate / 5,
   period: DAY,
+  shards,
+});
+
+/** Money: full for a rush, and then it comes back slowly. */
+const aPurse = (capacity: number, rate: number, shards: number) => ({
+  kind: "token bucket" as const,
+  rate,
+  period: DAY,
+  capacity,
   shards,
 });
 
@@ -140,8 +152,8 @@ const LIMITS = {
   callPerGuest: { kind: "token bucket", rate: 60, period: MINUTE, capacity: 30 },
   callPerGuestInAll: { kind: "fixed window", rate: 300, period: HOUR },
   copyPerGuest: { kind: "fixed window", rate: 10, period: HOUR },
-  shopSpend: forAll(SHOP_SPEND_PER_DAY, 4),
-  modelSpend: forAll(SPEND_PER_DAY, 4),
+  shopSpend: aPurse(SHOP_SPEND_PER_DAY, SHOP_REFILL_PER_DAY, 2),
+  modelSpend: aPurse(SPEND_PER_DAY, REFILL_PER_DAY, 4),
   // A run there costs a third of a cent.
   hedraPerDay: forAll(HEDRA_RUNS_PER_DAY, 4),
   filmPerVisitor: { kind: "fixed window", rate: 2, period: DAY },

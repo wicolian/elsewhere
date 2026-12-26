@@ -14,7 +14,7 @@
 - **Auth:** WorkOS
 - **AI models:** openai/gpt-6-luna, through Convex's AI gateway; deepseek-v4.1-flash-1017-fast and hedra-avatar, at Hedra
 - **Started:** 2026-12-25T15:05:24Z
-- **Last updated:** 2026-12-26T17:41:00Z
+- **Last updated:** 2026-12-26T18:12:00Z
 
 ## The part to look at first: live copies of a running database
 
@@ -106,15 +106,13 @@ functions (`apps/day/convex/google/calendar.ts`, `apps/day/convex/google/mail.ts
 ### 2026-12-26 - ecb4423
 
 Text and vector search, files, other components and HTTP actions now work in a world. A second thing to do with it: the dry run, where three agents work on a live shop in copies. One field tells all eight something, such as "not Dad, and home by 5", and every plan is checked against it. Convex features: components, scheduled functions,
-realtime queries, actions, the AI gateway (`packages/elsewhere/src/client`, `apps/day/convex/shop`, `apps/day/convex/crew.ts`,
-`apps/day/convex/words/read.ts`, `packages/day-rules/src/wishes`).
+actions, the AI gateway (`packages/elsewhere/src/client`, `apps/day/convex/shop`, `apps/day/convex/words/read.ts`).
 
 ### 2026-12-26 - 5e26c44
 
 The toys got voices and faces with Hedra: the call from the school, Dad's no, and a film made on the spot for your own
-message. Your own AI can take part in the dry run over MCP. The engine runs in three open source apps we did not write. A team can share one town. Convex features: HTTP actions, crons, scheduled functions, actions, realtime queries
-(`apps/day/convex/agents/film.ts`, `apps/day/convex/shop/guest.ts`, `apps/day/convex/google/sync.ts`, `apps/day/convex/team`,
-`apps/day/convex/compare.ts`, `apps/day/convex/talk`, `examples`).
+message. Your own AI can take part in the dry run over MCP. A team can share one town. Convex features: HTTP actions, crons, scheduled functions, actions
+(`apps/day/convex/agents/film.ts`, `apps/day/convex/shop/guest.ts`, `apps/day/convex/google/sync.ts`, `apps/day/convex/team`).
 
 ### 2026-12-26 - 88cda98
 
@@ -143,3 +141,9 @@ You talk to Dad and he answers in his own voice. Convex features: actions, inter
 One story on the front page: move dinner, talk Dad round, then his phone rings and a whole day falls apart. The eight planners
 got lines of their own, 28 of them on film, and stay who they are when you talk to them. Convex features: realtime queries, actions, file storage (`apps/day/convex/talk/cast.ts`,
 `apps/day/convex/weekend/open.ts`, `apps/day/convex/agents/film.test.ts`).
+
+### 2026-12-26 - 852e643
+
+Your own day comes out right from plain words: shifts, "until 6", "two hours late". One question at a time, and going late is
+a choice next to missing it. Convex features: mutations, realtime queries (`apps/day/convex/words/read.ts`, `apps/day/convex/days.ts`,
+`packages/day-rules/src/read`).

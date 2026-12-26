@@ -14,9 +14,16 @@ export type Understood = {
   notes: { says: string; guess: boolean }[];
   /** everything that went wrong, each in their own words, with what it does */
   troubles: { from: number; to: number; does: string; acts: boolean }[];
+  /** They told us what went wrong, and there is no day yet that it goes wrong with. */
+  needsMore: boolean;
   /** how long things take where they can still say so, by the key of the thing */
   lengths: Record<string, Length>;
 };
+
+/** With this many things or fewer there is probably more to the day. */
+export const FEW = 2;
+/** "Dentist is moved to 1" is a dentist at 1, and still news. */
+const MOVED = /\b(?:moved|rescheduled|pushed|postponed|shifted|brought forward)\b/i;
 
 /** A day with nothing in it but you. */
 export const blank = (midnight: number): Day => ({
@@ -37,8 +44,15 @@ export function understand(text: string, before: Day): Understood {
     reading.troubles.some(({ from, to }) => one.from < to && one.to > from);
   // A trouble that nobody can mend has a tag that says so. That is no question as well.
   const open = reading.unsure.filter((one) => one.kind === "left out" && !isTrouble(one));
+  const n = day.things.length,
+    { troubles } = reading;
+  const isNewsOnly = n
+    ? n <= FEW && (troubles.some(({ acts }) => !acts) || (n === 1 && !troubles.length && MOVED.test(text)))
+    : troubles.length > 0;
   return {
     day,
+    // What they said and nobody understood is asked about first.
+    needsMore: isNewsOnly && !open.length && !unsure.length,
     open: open.length + unsure.length,
     marks: [
       ...reading.pieces.map(({ from, to, thing }): Mark => ({ from, to, is: thing ? "thing" : "wrong" })),

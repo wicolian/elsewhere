@@ -50,9 +50,9 @@ export const isInNews = ({ acts, hits, way }: Hurt, shock: Shock | null): boolea
   (hits.some((key) => keysIn(shock).has(key)) ||
     (way !== null && (shock.travel !== null || !!shock.rides?.length)));
 
-/** The same in one short line. */
+/** The same in one short line. Only for a day with something in it: before that, nobody can say what it does. */
 export function sayHurt({ acts, breaks, adds, way }: Hurt): string {
-  if (!acts) return "No plan can fix this one";
+  if (!acts) return "Heard, but it moves nothing on your day";
   if (breaks.length)
     return `Hits ${breaks.length > 3 ? `${breaks.slice(0, 2).join(", ")} and ${breaks.length - 2} more` : list(breaks)}`;
   if (adds.length)

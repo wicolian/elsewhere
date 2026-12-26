@@ -1,6 +1,7 @@
 import { list, nameOf } from "day-rules";
 import { useState } from "react";
 import type { DayApp, Letter } from "../../live/types";
+import { understand } from "../../live/understand";
 import { Mic } from "../../ui/Mic";
 import { Notice } from "../../ui/Notice";
 import { YourCalendar } from "./Calendar";
@@ -32,7 +33,34 @@ export function WhatHappened({ app }: { app: DayApp }) {
 
 const HINT = "My train is late.";
 
-type TellProps = { app: DayApp; tell?(text: string): void; hint: string; act: string; label?: string };
+/** A day with one or two things in it, and nothing wrong. Before anything can go wrong with it, it needs the rest. */
+export function WhatElse({ app }: { app: DayApp }) {
+  // What went wrong is read as news. "Dinner with Sam at 7" is none.
+  const isNews = (text: string) => understand(text, app.state!.day).troubles.length > 0;
+  return (
+    <section className="dock ask own" aria-labelledby="ask">
+      <h2 id="ask">What else is on that day?</h2>
+      <Tell
+        app={app}
+        tell={(text) => void (isNews(text) ? app.tell(text) : app.add(text))}
+        act="Add it"
+        look="go"
+        label="What else is on that day, or what went wrong"
+        hint="Dinner with Sam at 7"
+      />
+      <p>Something went wrong? Say that here too.</p>
+    </section>
+  );
+}
+
+type TellProps = {
+  app: DayApp;
+  tell?(text: string): void;
+  hint: string;
+  act: string;
+  label?: string;
+  look?: "secondary" | "go";
+};
 
 /** Say in your own words what went wrong, or who could help. */
 export function Tell({
@@ -41,6 +69,7 @@ export function Tell({
   hint,
   act,
   label = "What goes wrong, in your own words",
+  look = "secondary",
 }: TellProps) {
   const [text, setText] = useState("");
   const [problem, warn] = useState<string | null>(null);
@@ -62,7 +91,7 @@ export function Tell({
         maxLength={280}
       />
       {app.hears && <Mic heard={setText} tell={warn} />}
-      <button type="submit" className="secondary" disabled={!text.trim()}>
+      <button type="submit" className={look} disabled={!text.trim()}>
         {act}
       </button>
       <Notice says={problem} close={() => warn(null)} />

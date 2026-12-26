@@ -42,7 +42,7 @@ export const mail = mutation({
       written.push(name);
     }
     const sorry = cannot.length ? ` There is no address for ${list(cannot)}.` : "";
-    return (written.length ? `Wrote to ${list(written)}.` : "Wrote to nobody.") + sorry;
+    return (written.length ? `Wrote a mail for ${list(written)}.` : "Wrote no mail.") + sorry;
   },
 });
 

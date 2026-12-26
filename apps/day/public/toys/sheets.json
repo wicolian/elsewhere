@@ -287,6 +287,30 @@
     "broken": 528,
     "light": 792
   },
+  "person5": {
+    "file": "person5.webp",
+    "width": 264,
+    "height": 1056,
+    "unit": 88,
+    "frame": 264,
+    "anchor": [132, 176],
+    "paint": 0,
+    "plaster": 264,
+    "broken": 528,
+    "light": 792
+  },
+  "person6": {
+    "file": "person6.webp",
+    "width": 264,
+    "height": 1056,
+    "unit": 88,
+    "frame": 264,
+    "anchor": [132, 176],
+    "paint": 0,
+    "plaster": 264,
+    "broken": 528,
+    "light": 792
+  },
   "food": {
     "file": "food.webp",
     "width": 438,

@@ -30,6 +30,8 @@ The renderer uses Three.js 0.188 geometry and linear mesh normals. A 29 degree o
 | [person2](../public/toys/person2.webp) | Jo, rose               | 264 × 1056 |   264 |    132, 176 |     0 |     264 |    528 |   792 |
 | [person3](../public/toys/person3.webp) | Dad, green and glasses | 264 × 1056 |   264 |    132, 176 |     0 |     264 |    528 |   792 |
 | [person4](../public/toys/person4.webp) | Maya, violet           | 264 × 1056 |   264 |    132, 176 |     0 |     264 |    528 |   792 |
+| [person5](../public/toys/person5.webp) | Finn, orange cap       | 264 × 1056 |   264 |    132, 176 |     0 |     264 |    528 |   792 |
+| [person6](../public/toys/person6.webp) | Gia, teal              | 264 × 1056 |   264 |    132, 176 |     0 |     264 |    528 |   792 |
 | [food](../public/toys/food.webp)       | food                   | 438 × 1752 |   438 |    219, 292 |     0 |     438 |    876 |  1314 |
 | [shop](../public/toys/shop.webp)       | shop                   | 438 × 1752 |   438 |    219, 292 |     0 |     438 |    876 |  1314 |
 | [gym](../public/toys/gym.webp)         | gym                    | 438 × 1752 |   438 |    219, 292 |     0 |     438 |    876 |  1314 |

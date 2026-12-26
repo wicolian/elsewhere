@@ -27,9 +27,15 @@ const map = Object.fromEntries(
 map.unknown = "unknown";
 writeFileSync("public/toys/places.json", JSON.stringify(map, null, 2) + "\n");
 const inventory = Object.entries(sprites).map(([name, s]) => {
-  const role = ["You, blue cap", "Leo, yellow cap", "Jo, rose", "Dad, green and glasses", "Maya, violet"][
-    Number(name.replace("person", ""))
-  ];
+  const role = [
+    "You, blue cap",
+    "Leo, yellow cap",
+    "Jo, rose",
+    "Dad, green and glasses",
+    "Maya, violet",
+    "Finn, orange cap",
+    "Gia, teal",
+  ][Number(name.replace("person", ""))];
   return [
     "| [" + name + "](../public/toys/" + s.file + ")",
     role ?? (name === "office" ? "work" : name in map ? name : "scenery"),

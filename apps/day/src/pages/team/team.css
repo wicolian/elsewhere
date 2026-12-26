@@ -1,0 +1,723 @@
+/* One town on the left, what to do about it on the right. On a phone they stand under each other. */
+.team-page {
+  --ink0: #366ce0;
+  --ink1: #f0a800;
+  --ink2: #c8539c;
+  --ink3: #158370;
+  --ink4: #9c56c5;
+  --ink5: #f07f2c;
+  --ink6: #2b9db4;
+  min-height: 100svh;
+}
+.team {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 392px;
+  gap: 40px;
+  align-items: start;
+  max-width: 1480px;
+  margin-inline: auto;
+  padding: 0 clamp(20px, 3vw, 48px) 40px;
+}
+.team-page .top {
+  max-width: 1480px;
+  padding-inline: clamp(20px, 3vw, 48px);
+}
+.team-page .opening {
+  padding: 24vh 24px;
+  text-align: center;
+  color: var(--ink-3);
+}
+.team-town {
+  position: relative;
+  /* Town and hours fit on one screen together. */
+  width: min(100%, max(560px, (100svh - 326px) * 1.43), 900px);
+  justify-self: center;
+}
+
+/* The town. Everything in it is placed in hundredths, so it grows with the page. */
+.one-town {
+  position: relative;
+  aspect-ratio: 1000 / 700;
+  container-type: inline-size;
+  isolation: isolate;
+  user-select: none;
+}
+.one-town .ground {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.one-town .earth {
+  fill: #e9ebe1;
+}
+.one-town .street path {
+  fill: none;
+  stroke: #fbfbf8;
+  stroke-width: 26;
+  stroke-linecap: round;
+}
+.one-town .green {
+  fill: #cfdcb4;
+}
+.one-town .toy,
+.one-town .mate {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+.one-town i {
+  position: absolute;
+  aspect-ratio: 1;
+  background-size: 100% 400%;
+  transform: translate(-50%, -66.667%);
+  pointer-events: none;
+}
+.one-town .toy i {
+  width: calc(26cqw * var(--size));
+}
+.one-town .place {
+  position: absolute;
+  z-index: 101;
+  /* Under the names of whoever stands there. */
+  margin-top: 14px;
+  transform: translate(-50%, 0);
+  padding: 1px 8px;
+  border-radius: 8px;
+  background: #fffc;
+  color: var(--ink-2);
+  font-size: clamp(11px, 1.5cqw, 13px);
+  font-weight: 540;
+  line-height: 1.4;
+  pointer-events: none;
+}
+.one-town .place.bad {
+  background: var(--danger);
+  color: #fff;
+}
+.one-town .mate {
+  opacity: 1;
+  transition:
+    left 0.7s var(--ease),
+    top 0.7s var(--ease);
+}
+.one-town .mate i {
+  width: max(17cqw, 92px);
+}
+/* The part a finger can hit is the toy, which is much smaller than its picture. */
+.one-town .mate::before {
+  content: "";
+  position: absolute;
+  left: -20px;
+  top: -40px;
+  width: 40px;
+  height: 56px;
+  border-radius: 14px;
+}
+.one-town .mate:focus-visible {
+  outline: none;
+}
+.one-town .mate:focus-visible::before,
+.one-town .mate.picked::before {
+  outline: 2px solid var(--focus);
+}
+.one-town .mate b {
+  position: absolute;
+  top: 4px;
+  transform: translateX(-50%);
+  font-size: clamp(11px, 1.6cqw, 13px);
+  white-space: nowrap;
+  font-weight: 630;
+  line-height: 1.2;
+  text-shadow:
+    0 0 3px #fff,
+    0 0 3px #fff,
+    0 0 2px #fff;
+  pointer-events: none;
+}
+.one-town .mate.crowd:not(.picked, :hover, :focus-visible) b {
+  display: none;
+}
+.one-town .mate.bad b {
+  color: var(--danger);
+}
+.one-town .mate.is-out {
+  opacity: 0.8;
+}
+.one-town .dusk {
+  position: absolute;
+  inset: 3% 0.6% 0.8%;
+  z-index: 100;
+  border-radius: 5.6cqw;
+  background: #26306a;
+  mix-blend-mode: multiply;
+  pointer-events: none;
+}
+.town-clock {
+  display: none;
+}
+.cap {
+  display: inline-block;
+  flex: none;
+  width: 28px;
+  height: 20px;
+  vertical-align: -4px;
+}
+.hand-of {
+  position: absolute;
+  z-index: 120;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  transform: translate(-14px, -10px);
+  transition:
+    left 0.7s linear,
+    top 0.7s linear;
+  pointer-events: none;
+}
+.hand-of.left {
+  flex-direction: row-reverse;
+  transform: translate(calc(-100% + 14px), -10px);
+}
+.hand-of small {
+  padding: 2px 8px;
+  border-radius: 8px;
+  background: var(--ink);
+  color: var(--paper-lit);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.mate-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-top: 12px;
+  padding: 8px 16px;
+  border-radius: var(--radius);
+  background: var(--paper-lit);
+  box-shadow: var(--lift);
+  animation: rise 0.2s var(--ease);
+}
+.mate-card p {
+  flex: 1 1 200px;
+}
+.mate-card div {
+  display: flex;
+  gap: 8px;
+}
+.mate-card .secondary {
+  min-height: 44px;
+  padding: 8px 16px;
+  font-size: 15px;
+}
+
+/* The same day as rows of hours, with one hand through all of them. */
+.hours {
+  margin-top: 8px;
+}
+.hours-clock {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.hours-clock time {
+  font-size: 23px;
+  font-weight: 540;
+  letter-spacing: -0.04em;
+}
+.hours-grid {
+  /* One row and the gap under it. */
+  --row: 23.6px;
+  position: relative;
+  display: grid;
+  gap: 4px;
+}
+.hours-row {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  align-items: center;
+  font-size: 14px;
+}
+.hours-row > b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hours-row small {
+  grid-area: 1 / 2;
+  z-index: 1;
+  padding-left: 8px;
+  color: var(--ink-3);
+  font-size: 12px;
+}
+.hours-row ul {
+  grid-area: 1 / 2;
+  position: relative;
+  height: 18px;
+  border-radius: 6px;
+  background: #ecede7;
+}
+.hours-row .bar {
+  position: absolute;
+  inset-block: 0;
+  border-radius: 6px;
+  border: 1px solid var(--paper);
+  background: var(--colour);
+  transition:
+    left 0.5s var(--ease),
+    right 0.5s var(--ease);
+}
+.ink0 {
+  --colour: var(--ink0);
+}
+.ink1 {
+  --colour: var(--ink1);
+}
+.ink2 {
+  --colour: var(--ink2);
+}
+.ink3 {
+  --colour: var(--ink3);
+}
+.ink4 {
+  --colour: var(--ink4);
+}
+.ink5 {
+  --colour: var(--ink5);
+}
+.ink6 {
+  --colour: var(--ink6);
+}
+/* What a plan changes stands out from what stays as it was. */
+.hours-grid:has(.new) .bar.was {
+  opacity: 0.32;
+}
+.hours-row .bar.new {
+  animation: arrive 0.4s var(--ease);
+}
+.hours-row .bar.bad {
+  background: repeating-linear-gradient(-45deg, var(--danger) 0 5px, #d9583a 5px 9px);
+  opacity: 1;
+}
+.hours-row.out {
+  color: var(--ink-3);
+}
+.hours-row.out > b {
+  text-decoration: line-through;
+}
+.hours-row.out .bar:not(.bad) {
+  opacity: 0.2;
+}
+.hours-track {
+  position: relative;
+  height: 32px;
+  margin-left: 56px;
+}
+.hours-track span {
+  position: absolute;
+  top: 6px;
+  transform: translateX(-50%);
+  color: var(--ink-3);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.hours-track .hand {
+  position: absolute;
+  z-index: 2;
+  bottom: 28px;
+  width: 2px;
+  height: calc(var(--rows) * var(--row) + 4px);
+  margin-left: -1px;
+  background: var(--ink);
+  pointer-events: none;
+}
+.hours-track .hand::after {
+  content: "";
+  position: absolute;
+  bottom: -8px;
+  left: -7px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--ink);
+  border: 2px solid var(--paper-lit);
+  box-shadow: var(--lift);
+}
+/* The real slider lies over all the rows, so any of them can be dragged. */
+.hours-track input {
+  position: absolute;
+  z-index: 3;
+  inset: auto -8px 0;
+  width: calc(100% + 16px);
+  height: calc(var(--rows) * var(--row) + 32px);
+  margin: 0;
+  opacity: 0;
+  cursor: ew-resize;
+  touch-action: pan-y;
+}
+.hours-track:has(:focus-visible) .hand::after {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* What to do about it. */
+.team-side {
+  display: grid;
+  gap: 16px;
+  align-content: start;
+}
+.team-side h1 {
+  font-size: clamp(27px, 2.4vw, 36px);
+}
+.team-side .lead {
+  color: var(--ink-2);
+  font-size: 17px;
+  text-wrap: pretty;
+}
+.team-side .hint,
+.own-teams .hint {
+  color: var(--ink-3);
+  font-size: 15px;
+}
+.team-side > .go {
+  width: 100%;
+}
+.team-side .own {
+  justify-self: start;
+  text-decoration: underline;
+}
+.who-is-here {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink-2);
+  font-size: 15px;
+  line-height: 1.2;
+}
+.who-is-here .caps {
+  display: flex;
+}
+.who-is-here .caps .cap + .cap {
+  margin-left: -8px;
+}
+.who-is-here .quiet {
+  margin-left: auto;
+  text-decoration: underline;
+  white-space: nowrap;
+}
+.team-news p {
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: #ecede7;
+  font-size: 15px;
+  animation: rise 0.3s var(--ease);
+}
+.plans {
+  display: grid;
+}
+.plans > li {
+  border-top: 1px solid var(--rule);
+}
+.plans > li > button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 52px;
+  padding: 4px 8px;
+  text-align: left;
+  border-radius: 12px;
+}
+.plans > li > button:not(:disabled):hover,
+.plans > li.open > button {
+  background: #ecede7;
+}
+.plan-name {
+  display: grid;
+  flex: 1;
+  line-height: 1.25;
+}
+.plan-name small {
+  color: var(--ink-3);
+  font-size: 13px;
+}
+.plans > li > button:disabled {
+  opacity: 0.8;
+}
+.plans .working .plan-name small {
+  animation: wait 1.2s ease-in-out infinite alternate;
+}
+@keyframes wait {
+  to {
+    opacity: 0.4;
+  }
+}
+/* One small column for each of the team: what they had, and what comes on top. */
+.loads {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 36px;
+}
+.loads i {
+  display: flex;
+  flex-direction: column-reverse;
+  width: 8px;
+  height: 100%;
+}
+.loads u,
+.loads s {
+  display: block;
+  background: #c3c5bd;
+  transition: height 0.4s var(--ease);
+}
+.loads s {
+  background: var(--ink-2);
+  border-radius: 2px 2px 0 0;
+}
+.loads .most s {
+  background: #e0731f;
+}
+.plan-more {
+  padding: 8px 8px 16px;
+  color: var(--ink-2);
+  font-size: 15px;
+}
+.plan-more ul {
+  margin-top: 8px;
+  display: grid;
+  gap: 4px;
+}
+.plan-more li {
+  padding-left: 16px;
+  position: relative;
+}
+.plan-more li::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 0.6em;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--field);
+}
+.team .keep {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  display: grid;
+  gap: 4px;
+  padding-block: 12px;
+  background: linear-gradient(transparent, var(--paper) 12px);
+}
+.team-asks {
+  display: grid;
+  gap: 16px;
+}
+.team-asks > li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 12px;
+}
+.team-asks .replaced {
+  display: none;
+}
+.team-asks small {
+  color: var(--ink-3);
+  font-size: 14px;
+}
+.team-asks .no small {
+  color: var(--danger);
+}
+.team-asks .yes small {
+  color: #12695a;
+}
+.team-page .face {
+  width: 40px;
+  height: 44px;
+}
+.team-asks .desk {
+  background-size: 130% auto;
+  background-position: 50% 1%;
+  border-radius: 0;
+}
+.team-side .answers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.team-asks .answers {
+  margin-top: 8px;
+}
+.team-asks :is(.go, .secondary) {
+  min-height: 44px;
+  padding: 8px 20px;
+  font-size: 15px;
+}
+
+/* Real teams. */
+.single-choice .own-teams {
+  width: min(100% - var(--edge) * 2, 440px);
+  justify-items: stretch;
+  text-align: left;
+  gap: 24px;
+}
+.own-teams form {
+  display: grid;
+  gap: 16px;
+}
+.own-teams form > label {
+  display: grid;
+  gap: 4px;
+  font-weight: 540;
+}
+.own-teams form input:not([type="radio"]) {
+  font-weight: 450;
+}
+.own-teams > ul a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 56px;
+  border-bottom: 1px solid var(--rule);
+  text-decoration: none;
+}
+.own-teams > ul a:hover b {
+  text-decoration: underline;
+}
+.shows {
+  display: grid;
+  gap: 8px;
+}
+.shows legend {
+  margin-bottom: 8px;
+  font-weight: 540;
+}
+.shows label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 60px;
+  padding: 8px 16px;
+  border-radius: var(--radius);
+  background: var(--paper-lit);
+  box-shadow: var(--lift);
+  cursor: pointer;
+}
+.shows label:has(:checked) {
+  box-shadow: 0 0 0 2px var(--ink);
+}
+.shows input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--ink);
+}
+.shows small {
+  display: block;
+  color: var(--ink-3);
+  font-size: 14px;
+}
+.members li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 60px;
+  border-top: 1px solid var(--rule);
+}
+.members p {
+  flex: 1;
+}
+.members small {
+  color: var(--ink-3);
+}
+.sure {
+  display: flex;
+  gap: 16px;
+  font-size: 15px;
+}
+.sure .danger {
+  color: var(--danger);
+}
+
+@media (max-width: 1099px) {
+  .team {
+    grid-template-columns: minmax(0, 1fr) 340px;
+    gap: 24px;
+  }
+}
+@media (max-width: 899px) {
+  .team {
+    grid-template-columns: minmax(0, 1fr);
+    padding-inline: 16px;
+    gap: 16px;
+  }
+  /* The town, then what to do, then the hours. */
+  .team-town {
+    display: contents;
+  }
+  .team-side {
+    order: 1;
+  }
+  .hours {
+    order: 2;
+  }
+  .one-town {
+    justify-self: center;
+    width: min(100% + 16px, 620px);
+    margin-inline: -8px;
+    aspect-ratio: 1000 / 800;
+  }
+  .town-clock {
+    display: block;
+    position: absolute;
+    z-index: 101;
+    left: 32%;
+    top: 57%;
+    margin-top: 14px;
+    font-size: 13px;
+    font-weight: 630;
+    line-height: 1.5;
+  }
+  .mate-card {
+    margin-top: 0;
+  }
+  /* What a plan does is seen in town, so the town stays while you read them. */
+  .at-plans .one-town {
+    position: sticky;
+    z-index: 130;
+    top: 20px;
+    background: var(--paper);
+    box-shadow: 0 -20px 0 var(--paper);
+  }
+  .team .keep:has(:disabled) {
+    position: static;
+  }
+  .one-town .toy i {
+    width: calc(29cqw * var(--size));
+  }
+  .hours-row ul {
+    height: 14px;
+  }
+  .hours-row {
+    font-size: 13px;
+    grid-template-columns: 48px minmax(0, 1fr);
+  }
+  .hours-track {
+    margin-left: 48px;
+  }
+  .hours-grid {
+    --row: 22.2px;
+  }
+  .hours-track .half {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .team-page *,
+  .team-page *::before {
+    animation: none !important;
+    transition: none !important;
+  }
+}

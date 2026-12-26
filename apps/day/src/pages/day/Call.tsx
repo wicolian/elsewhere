@@ -6,6 +6,7 @@ import { begin } from "../../live/speech/useVoice";
 import { fetchLine, Talk, wordsOf } from "./Talk";
 import { useSlowly } from "./slowly";
 import { count } from "./words";
+import { pickedUp, putDown } from "../home/pitch";
 
 /** Whoever has heard why sees the button count down. Any touch stops it. Everybody else goes on when they want to. */
 const LOOK_S = 14,
@@ -13,7 +14,10 @@ const LOOK_S = 14,
 
 /** Where the call is. The page keeps it, so that it goes on when the browser takes over from a server that has no day. */
 export function useCall(rings: boolean) {
-  const [at, go] = useState<"rings" | "talks" | "breaks" | "over">(rings ? "rings" : "over");
+  const [at, go] = useState<"rings" | "talks" | "breaks" | "over">(() =>
+    !rings ? "over" : pickedUp() ? "talks" : "rings",
+  );
+  useEffect(putDown, []);
   const [isHeard, hear] = useState(false);
   return { at, go, isHeard, hear };
 }

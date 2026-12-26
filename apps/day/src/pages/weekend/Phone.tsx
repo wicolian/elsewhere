@@ -11,7 +11,7 @@ import { usePress, type Idea, type Seen, type Side } from "./side";
 import { brings, howItEnded, inside, upper, whatIf, yours } from "./words";
 
 /** Where to go once this weekend is settled. */
-export type Onward = { href: string; says: string };
+export type Onward = { href: string; says: string; onClick?: () => void };
 type Props = {
   side: Side;
   isFront: boolean;
@@ -135,7 +135,7 @@ export function Phone({ side, isFront, onward, isTheirTurn = false, tell }: Prop
         ))}
         {canUndo && (
           <>
-            <Link className="go" href={onward.href}>
+            <Link className="go" href={onward.href} onClick={onward.onClick}>
               {onward.says}
             </Link>
             <button

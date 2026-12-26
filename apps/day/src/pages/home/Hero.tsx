@@ -66,7 +66,7 @@ export function Hero() {
       </div>
       <Copies />
       <div className="entry">
-        <Link className="go" href={NEXT.href}>
+        <Link className="go" href={NEXT.href} onClick={NEXT.onClick}>
           {NEXT.says}
         </Link>
         <p>{server ? <Planners /> : "Eight planners work in your browser."}</p>

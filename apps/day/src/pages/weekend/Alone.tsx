@@ -149,7 +149,7 @@ export function Alone({ mia, dad, isReady, isSmall, tell }: Props) {
           ) : isReal ? (
             <>
               {isRinging || words !== null ? (
-                <Link className="go" href={NEXT.href}>
+                <Link className="go" href={NEXT.href} onClick={NEXT.onClick}>
                   {NEXT.says}
                 </Link>
               ) : (

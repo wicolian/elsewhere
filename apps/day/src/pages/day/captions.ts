@@ -150,7 +150,7 @@ export function reasons(real: Day, day: Day, plan: Plan): { label: string; says:
   const tells = plan.letters.length - asks.length;
   return [
     { label: "Stays", says: stays.length ? list(some(stays, 3)) : "" },
-    { label: "Changes", says: list(inLine([...some(care, 1), ...some(gives, 4)])) },
+    { label: "Changes", says: list(inLine(some([...care.slice(0, 1), ...gives, ...care.slice(1)], 5))) },
     {
       label: "Asks",
       says: asks.length

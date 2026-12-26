@@ -17,6 +17,8 @@ const LINES = {
   "omar-yes": "Yeah, no problem. I’ve got you.",
   "lena-no": "Oh, I’m sorry. I can’t cover today.",
   "lena-yes": "Sure, I’ll cover for you. Don’t worry.",
+  "mum-no": "Oh, love, I can’t today. I’m sorry.",
+  "mum-yes": "Of course, love. Leave it with me.",
   "kit-no": "Argh, I can’t! Sorry, sorry.",
   "kit-yes": "Yes! No problem at all.",
 } as const;

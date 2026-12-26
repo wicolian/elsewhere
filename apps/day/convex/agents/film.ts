@@ -121,9 +121,10 @@ async function job(model: string, input: object, patience: number): Promise<Made
   while (Date.now() < until) {
     await new Promise((wake) => setTimeout(wake, LOOK_MS));
     // It is paid for by now. One look that gets no answer is no reason to leave it there.
-    const job = await ask<{ status: string; outputs?: Made[] }>(`/jobs/${job_id}`).catch(() => null);
-    if (job?.status === "FAILED") break;
-    const made = job?.status === "COMPLETED" && job.outputs?.[0];
+    const looked = await ask<{ status: string }>(`/jobs/${job_id}/status`).catch(() => null);
+    if (looked?.status === "FAILED") break;
+    if (looked?.status !== "COMPLETED") continue;
+    const made = (await ask<{ outputs: Made[] }>(`/jobs/${job_id}`).catch(() => null))?.outputs[0];
     if (made) return made;
   }
   throw new Error(`${model} did not finish`);

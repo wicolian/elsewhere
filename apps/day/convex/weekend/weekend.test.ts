@@ -69,6 +69,9 @@ describe("with somebody on Dad's phone", () => {
     const on = await drag(MIA, "Dinner", SUNDAY_7);
     expect((await both())[1].ifs).toEqual([]);
     expect((await see(MIA)).ifs[0]!.busy).toBe(null);
+    const dinner = await idOf(MIA, "Dinner");
+    await a.t.mutation(ifs.hold, { seat: MIA, tab: "t", on, held: { thing: dinner, x: 0.5, y: 0.5 } });
+    expect(await a.t.query(api.weekend.see.hands, { seat: DAD })).toEqual([]);
     await answer(MIA, "show");
     // Not even that there is something, before he has it in front of him.
     expect((await see(MIA)).ifs[0]!.busy).toBe(null);

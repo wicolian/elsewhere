@@ -30,6 +30,15 @@ export function Alone({ mia, dad, isSmall, beDad, tell }: Props) {
 
   const own = mine.inWay.find((one) => one.isPrivate) ?? null;
   const isYes = !!idea?.yes.other && !trying;
+  // He says yes a moment before the server knows it. A tap in between waits for that moment, and is not lost.
+  const [tapped, tap] = useState<"real" | "end" | null>(null);
+  useEffect(() => {
+    if (!tapped) return;
+    if (isHeld || !mine.isIf) return tap(null);
+    if (!idea || trying || (tapped === "real" && !isYes)) return;
+    tap(null);
+    void press(() => (tapped === "real" ? mia.act.yes(idea, !!own) : mia.act.end(idea)));
+  });
   const isReal = !mine.isIf && seen.last?.state === "real";
   const isTaking = mine.isIf && !isHeld && (line === "choir" || line === "again") && !isYes;
   const dinner = seen.now.find(({ toy }) => toy === "food");
@@ -67,22 +76,12 @@ export function Alone({ mia, dad, isSmall, beDad, tell }: Props) {
           hand={mia.hand}
         />
         <div className="weekend-does">
-          {idea && isYes ? (
+          {isYes || (line === "works" && mine.isIf && !isHeld) ? (
             <>
-              <button
-                type="button"
-                className="go"
-                disabled={isBusy}
-                onClick={() => press(() => mia.act.yes(idea, !!own))}
-              >
+              <button type="button" className="go" disabled={isBusy} onClick={() => tap("real")}>
                 Make it real
               </button>
-              <button
-                type="button"
-                className="quiet"
-                disabled={isBusy}
-                onClick={() => press(() => mia.act.end(idea))}
-              >
+              <button type="button" className="quiet" disabled={isBusy} onClick={() => tap("end")}>
                 Never mind
               </button>
             </>
@@ -97,12 +96,7 @@ export function Alone({ mia, dad, isSmall, beDad, tell }: Props) {
                 {isTaking ? "Dad has an idea" : "Find me a way"}
               </button>
               {!isTaking && (
-                <button
-                  type="button"
-                  className="quiet"
-                  disabled={isBusy || !idea}
-                  onClick={() => idea && press(() => mia.act.end(idea))}
-                >
+                <button type="button" className="quiet" disabled={isBusy} onClick={() => tap("end")}>
                   Never mind
                 </button>
               )}

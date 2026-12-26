@@ -5,7 +5,7 @@ export const NAMES: Record<Person, string> = { mia: "Mia", dad: "Dad", jo: "Jo" 
 export const DAY = 1440;
 /** The first and the last hour something can begin. */
 export const FIRST = 9,
-  LAST = 20;
+  LAST = 21;
 
 type Span = { at: number; minutes: number; off?: boolean };
 export const meet = (a: Span, b: Span) =>
@@ -13,10 +13,7 @@ export const meet = (a: Span, b: Span) =>
 
 /** On the hour, on one of the two days, while people are awake. */
 export const isHour = (at: number) =>
-  Number.isInteger(at / 60) &&
-  (at >= 0 && at < 2 * DAY) &&
-  (at % DAY) / 60 >= FIRST &&
-  (at % DAY) / 60 <= LAST;
+  Number.isInteger(at / 60) && at >= 0 && at < 2 * DAY && (at % DAY) / 60 >= FIRST && (at % DAY) / 60 <= LAST;
 export const at = (day: 0 | 1, hour: number) => day * DAY + hour * 60;
 export const dayOf = (at: number) => (at >= DAY ? 1 : 0);
 export const hourOf = (at: number) => (at % DAY) / 60;

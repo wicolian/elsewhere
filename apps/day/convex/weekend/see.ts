@@ -31,7 +31,11 @@ export const see = query({
       phones: phones.filter(({ person }) => person === me).length,
       now: real.filter(({ who }) => who.includes(me)).map(told),
       ifs: await Promise.all(ifs.filter(isOpen).map((one) => tellIf(ctx, found, one, real))),
-      last: tellLast(ifs.find(({ closed }) => closed), real, me),
+      last: tellLast(
+        ifs.find(({ closed }) => closed),
+        real,
+        me,
+      ),
     };
   },
 });
@@ -52,7 +56,10 @@ async function tellIf(ctx: QueryCtx, { weekend, me }: Seated, one: If, real: Thi
   const isBusy =
     one.opened &&
     things.some(
-      (thing) => isPrivate(thing) && thing.who[0] === other && moved.some(({ thing: id }) => meet(thing, get(things, id))),
+      (thing) =>
+        isPrivate(thing) &&
+        thing.who[0] === other &&
+        moved.some(({ thing: id }) => meet(thing, get(things, id))),
     );
   return {
     id: one._id,

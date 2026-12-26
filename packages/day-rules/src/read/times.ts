@@ -124,6 +124,8 @@ export function timesIn(text: string, span: Span = { from: 0, to: text.length })
       after = text.slice(m.to, Math.min(span.to, m.to + 24));
     const lead = LEAD.exec(before);
     const g = m.groups!;
+    // "For 15 min" is a length, and no quarter of an afternoon.
+    if (g.bare && !g.bareOclock && /^\s?(?:mins?|minutes?)\b(?!')/.test(after)) continue;
     const strong =
       (time.sure && !g.short) ||
       !(g.bare || g.word || g.short) ||

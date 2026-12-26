@@ -1,7 +1,8 @@
-import type { Day } from "day-rules";
+import { sayHurt, type Day } from "day-rules";
 import { minuteOf } from "../../convex/minute";
 import { byRules, hear, takeIn } from "../../convex/words/check";
 import type { Found } from "../../convex/words/check";
+import { isPicked, type Length } from "../pages/new/edits";
 import type { Mark } from "../pages/new/Words";
 
 export type Understood = {
@@ -11,6 +12,10 @@ export type Understood = {
   open: number;
   /** what was left out, and what was a guess, in the order of the text */
   notes: { says: string; guess: boolean }[];
+  /** everything that went wrong, each in their own words, with what it does */
+  troubles: { from: number; to: number; does: string; acts: boolean }[];
+  /** how long things take where they can still say so, by the key of the thing */
+  lengths: Record<string, Length>;
 };
 
 /** A day with nothing in it but you. */
@@ -28,20 +33,39 @@ export function understand(text: string, before: Day): Understood {
   const reading = hear(before, text);
   const { found } = byRules(before, reading);
   const { day, unsure } = takeIn(before, { ...found, unsure: [] }, text);
+  const isTrouble = (one: { from: number; to: number }) =>
+    reading.troubles.some(({ from, to }) => one.from < to && one.to > from);
+  // A trouble that nobody can mend has a tag that says so. That is no question as well.
+  const open = reading.unsure.filter((one) => one.kind === "left out" && !isTrouble(one));
   return {
     day,
-    open: reading.unsure.filter(({ kind }) => kind === "left out").length + unsure.length,
+    open: open.length + unsure.length,
     marks: [
       ...reading.pieces.map(({ from, to, thing }): Mark => ({ from, to, is: thing ? "thing" : "wrong" })),
-      ...reading.unsure.flatMap(({ from, to, kind }): Mark[] =>
-        kind === "left out" ? [{ from, to, is: "unsure" }] : [],
-      ),
+      ...reading.troubles.map(({ from, to }): Mark => ({ from, to, is: "wrong" })),
+      ...open.map(({ from, to }): Mark => ({ from, to, is: "unsure" })),
     ],
     notes: [
-      ...reading.unsure.map(({ says, kind }) => ({ says, guess: kind === "guessed" })),
+      ...reading.unsure.flatMap((one) =>
+        one.kind === "guessed" || open.includes(one)
+          ? [{ says: one.says, guess: one.kind === "guessed" }]
+          : [],
+      ),
       ...unsure.map((says) => ({ says, guess: false })),
       ...helpers(found).map((says) => ({ says, guess: false })),
     ],
+    troubles: reading.troubles.map(({ from, to, ...hurt }) => ({
+      ...{ from, to, acts: hurt.acts },
+      does: sayHurt(hurt),
+    })),
+    lengths: Object.fromEntries(
+      reading.pieces.flatMap(({ from, to, thing, guessed }) => {
+        const isGuessed = guessed.includes("end");
+        return thing && (isGuessed || isPicked(text.slice(from, to)))
+          ? [[thing, { from, to, guessed: isGuessed }]]
+          : [];
+      }),
+    ),
   };
 }
 

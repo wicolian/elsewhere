@@ -1,0 +1,45 @@
+import { problems } from "../problems.ts";
+import { applyShock } from "../shock.ts";
+import type { Day, Minute, Shock } from "../types.ts";
+import { list, nameThing } from "../words.ts";
+
+/** What one trouble does to the day, by itself. */
+export type Hurt = {
+  /** False: they said it, and no plan can do anything about it. */
+  acts: boolean;
+  /** The things that can't stay as they are, by name. */
+  breaks: string[];
+  /** What has to be done now and was not on the day. */
+  adds: string[];
+  /** How long every way takes now. */
+  way: Minute | null;
+};
+
+export function hurtBy(day: Day, shock: Shock | null): Hurt {
+  if (!shock) return { acts: false, breaks: [], adds: [], way: null };
+  const had = new Set(problems(day).map(({ says }) => says)),
+    after = applyShock(day, shock);
+  const hit = new Set([
+    ...shock.stuck.map(({ thing }) => thing),
+    ...shock.move.map(({ thing }) => thing),
+    ...problems(after)
+      .filter(({ says }) => !had.has(says))
+      .flatMap(({ things }) => things),
+  ]);
+  return {
+    acts: true,
+    breaks: [...new Set(day.things.filter(({ key }) => hit.has(key)).map(nameThing))],
+    adds: shock.add.map(({ title }) => title),
+    way: shock.travel,
+  };
+}
+
+/** The same in one short line. */
+export function sayHurt({ acts, breaks, adds, way }: Hurt): string {
+  if (!acts) return "No plan can fix this one";
+  if (breaks.length)
+    return `Hits ${breaks.length > 3 ? `${breaks.slice(0, 2).join(", ")} and ${breaks.length - 2} more` : list(breaks)}`;
+  if (adds.length)
+    return `New today: ${list(adds.map((title) => title.charAt(0).toLowerCase() + title.slice(1)))}`;
+  return way === null ? "Your day still works" : `Every way takes ${way} minutes now`;
+}

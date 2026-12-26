@@ -65,7 +65,7 @@ const BRACKETS = new RegExp(`\\((${NAME})\\)`, "g");
 const NAMES_TOO = /^(?:Will|May|Rose|Summer|Autumn|June|April|August|Paris|Sydney|London)$/;
 /** What can be free, or come, and is nobody. */
 const NOBODYS =
-  /^(?:parking|entry|admission|wifi|slot|seat|table|space|calendar|diary|schedule|court|pitch|engineer|technician|courier|driver|gardener|builder|handyman|surveyor|cancel|skip|undo|stop|postpone|headache|rain|storm|maybe|perhaps|probably|possibly|too|also|please|though|both|either|anyone|everyone|which|what|who|why|how|else|help|idk|dunno|god|weather|car|bike|traffic|hers|ours|yours|theirs)$/;
+  /^(?:power|electricity|internet|heating|water|gas|signal|network|boiler|system|website|server|machine|printer|lift|parking|entry|admission|wifi|slot|seat|table|space|calendar|diary|schedule|court|pitch|engineer|technician|courier|driver|gardener|builder|handyman|surveyor|cancel|skip|undo|stop|postpone|headache|rain|storm|maybe|perhaps|probably|possibly|too|also|please|though|both|either|anyone|everyone|which|what|who|why|how|else|help|idk|dunno|god|weather|car|bike|traffic|hers|ours|yours|theirs)$/;
 
 /** Collects the people of a day. Whoever is in it already is found again, also as "my dad". */
 export class People {

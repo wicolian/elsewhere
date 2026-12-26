@@ -5,7 +5,8 @@ import type { Day, Minute, Thing } from "../types.ts";
 import { isAction } from "../words.ts";
 
 // The day somebody types is the day they had planned, so it works until they say what went wrong. Whatever we had to guess,
-// how long a thing takes and how long the way there is, gives way to the times they wrote. Only their own times can clash.
+// how long a thing takes and how long the way there is, gives way to the times they wrote, as far as such a thing can. Nobody
+// pitches for ten minutes: then the day shows the clash.
 
 /** A thing on its way into the day, and which of its times nobody said. */
 export type Row = { thing: Thing; guessed: { start: boolean; end: boolean } };
@@ -90,6 +91,11 @@ function beginsLater(thing: Thing, others: readonly Thing[], travel: Minute): Th
     : thing;
 }
 
+/** At 8:45 the reception is a desk, and not a party. Then nobody knows how long it takes. */
+const isTooEarly = ({ title, start }: Thing) => start < (kindOf(title)?.hours[0] ?? 0);
+/** The photos are taken where the wedding was. */
+const isWhereItWas = ({ title }: Thing) => /^(?:the )?(?:group |family )?photos\b/i.test(title);
+
 function endsInTime(row: Row, others: readonly Thing[], travel: Minute): Thing {
   const { thing } = row;
   const next = others
@@ -101,15 +107,14 @@ function endsInTime(row: Row, others: readonly Thing[], travel: Minute): Thing {
         !(isAround(row, t) && fitTogether({ ...thing, light: true }, t)),
     )
     .sort((a, b) => a.start - b.start)[0];
-  return next
-    ? {
-        ...thing,
-        end: Math.min(
-          thing.end,
-          Math.max(next.start - travelBetween({ travel }, thing, next), thing.start + SHORTEST),
-        ),
-      }
-    : thing;
+  if (!next) return thing;
+  const way = isWhereItWas(next) ? 0 : travelBetween({ travel }, thing, next),
+    inTime = Math.max(next.start - way, thing.start + SHORTEST);
+  if (isTooEarly(thing)) return { ...thing, end: Math.min(thing.end, inTime) };
+  // Half a pitch is no pitch. When it takes less than that to be in time, the two clash, and they have to see it.
+  const least = thing.start + Math.ceil(length(thing) / 2);
+  if (next.start - Math.ceil(way / 2) < least) return thing;
+  return { ...thing, end: Math.min(thing.end, Math.max(inTime, least)) };
 }
 
 /** A stand-up fits into a day at the office. For the dentist you leave, and come back. */

@@ -16,8 +16,10 @@ import { Notice } from "../ui/Notice";
 import { midnightOf } from "../ui/when";
 import { EXAMPLES, useTyping } from "./new/examples";
 import { Words } from "./new/Words";
-import { Preview } from "./new/Preview";
+import { without, withLength } from "./new/edits";
+import { Preview, Town } from "./new/Preview";
 import { Prompt } from "./new/Prompt";
+import { Troubles } from "./new/Troubles";
 import "./new/compose.css";
 import type { Built } from "./DayRoute";
 
@@ -45,9 +47,15 @@ export function New() {
 
   const later = picked ?? dayIn(text) ?? (new Date().getHours() >= EVENING ? 1 : 0);
   const midnight = midnightOf(later);
-  const { day, marks, notes, open } = useMemo(() => understand(text, blank(midnight)), [text, midnight]);
+  const { day, marks, notes, open, troubles, lengths } = useMemo(
+    () => understand(text, blank(midnight)),
+    [text, midnight],
+  );
   const calm = useCalm(
-    useMemo(() => ({ day, notes, open }), [day, notes, open]),
+    useMemo(
+      () => ({ text, day, notes, open, troubles, lengths }),
+      [text, day, notes, open, troubles, lengths],
+    ),
     PART.test(text) ? 0 : PAUSE_MS,
   );
 
@@ -94,6 +102,11 @@ export function New() {
     setText(next);
   };
 
+  /** What stands on the screen may be a moment behind the words, and then it points at the wrong ones. */
+  const change = (next: () => string) => {
+    if (calm.text === text) write(next());
+  };
+
   const started = useRef(false);
   useEffect(() => {
     if (!given?.start || started.current) return;
@@ -116,7 +129,7 @@ export function New() {
             {later ? "I mean today" : "I mean tomorrow"}
           </button>
         </div>
-        <Preview day={calm.day} open={calm.open} />
+        <Town day={calm.day} />
         <form
           aria-busy={building}
           onSubmit={(event) => {
@@ -128,6 +141,18 @@ export function New() {
             <Words {...{ text, marks, write, box }} disabled={building} done={() => void build()}>
               <Prompt early={early && !day.things.length} notes={calm.notes} />
             </Words>
+            <Troubles
+              text={calm.text}
+              troubles={calm.troubles}
+              disabled={building}
+              mend={({ from, to }) => {
+                if (calm.text !== text) return;
+                stop();
+                box.current?.focus();
+                box.current?.setSelectionRange(from, to);
+              }}
+              remove={(one) => change(() => without(text, one))}
+            />
             <div className="compose-actions">
               {voice && (
                 <button
@@ -156,6 +181,13 @@ export function New() {
               </button>
             </div>
           </div>
+          <Preview
+            day={calm.day}
+            open={calm.open}
+            lengths={calm.lengths}
+            disabled={building}
+            pick={(length, says) => change(() => withLength(text, length, says))}
+          />
           <div className="compose-examples">
             <span>Try an example</span>
             {EXAMPLES.map(({ name, says }) => (

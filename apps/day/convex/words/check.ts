@@ -4,6 +4,7 @@
 // found goes through here unchanged, down to its keys and colours.
 import {
   applyShock,
+  hasActed,
   HOME,
   idleIn,
   missedIn,
@@ -28,6 +29,7 @@ const NAME_CHARS = 40,
   LATEST = 36 * 60,
   MORNING = 6 * 60,
   NOT_SURE = 5,
+  TROUBLES = 12,
   FARTHEST = 240,
   MOST_EARLY = 180;
 const line = (text: string, most: number) => text.replace(/\s+/g, " ").trim().slice(0, most);
@@ -140,8 +142,9 @@ export function takeIn(before: Day, found: Found, text = ""): Read {
   const after = trouble ? applyShock(day, trouble) : day,
     helps = hours.flatMap((one) => who(one.who) ?? []),
     now = { ...after, people: whoIsOnlyMet(before, after, text, helps) },
+    told = withTroubles(before, now, trouble, text),
     asked = withWishes(
-      now,
+      told,
       wishesOf(found, who, (key) => names.get(key) ?? null),
     );
   if (asked.wishes && asked.wishes.length > WISHES) {
@@ -156,8 +159,22 @@ export function takeIn(before: Day, found: Found, text = ""): Read {
       all.length > before.people.length ||
       busy.length > 0 ||
       trouble !== null ||
-      asked !== now,
+      asked !== told,
   };
+}
+
+/**
+ * Everything they say went wrong stays with the day, one by one, also what nobody can do anything about. The rules find it,
+ * whoever read the rest, and it counts as acted on only when it is in what the day makes of the news.
+ */
+function withTroubles(before: Day, now: Day, shock: Shock | null, text: string): Day {
+  if (!text) return now;
+  const had = before.troubles ?? [];
+  const fresh = hear(before, text)
+    .troubles.map(({ from, to }) => line(text.slice(from, to), WHY_CHARS))
+    .filter((says, i, all) => says && all.indexOf(says) === i && !had.some((one) => one.says === says))
+    .map((says) => ({ says, acts: hasActed(says, shock) }));
+  return fresh.length ? { ...now, troubles: [...had, ...fresh].slice(-TROUBLES) } : now;
 }
 
 /** What the rules were sure of stays as it is. A model adds what they left out, and settles the times they had to guess. */

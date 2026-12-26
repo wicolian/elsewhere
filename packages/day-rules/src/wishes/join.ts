@@ -1,9 +1,9 @@
 import type { Day, Wanted, Wish } from "../types.ts";
-import { agree, clock, doesThing, nameOf, nameThing, upper } from "../words.ts";
+import { agree, clock, doesThing, nameThing, upper, whoIn } from "../words.ts";
 
 /** What they ask of every plan, in a few words, so that it fits on a chip. */
 export function sayWish(day: Day, wish: Wanted): string {
-  if (wish.kind === "spare") return `Not ${nameOf(day, wish.who)}`;
+  if (wish.kind === "spare") return `Not ${whoIn(day, wish.who)}`;
   if (wish.kind === "home") return `Home by ${clock(wish.from)}`;
   if (wish.kind === "drive") return "No driving";
   if (wish.kind === "free")

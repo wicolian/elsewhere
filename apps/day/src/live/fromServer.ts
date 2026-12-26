@@ -68,6 +68,7 @@ const planFrom = ({
   by: mode === "rules" ? (begun ? "helped" : "rules") : mode === "replay" && fixedByRules ? "helped" : "ai",
   mind,
   unkept: result.unkept,
+  unsolved: result.unsolved,
   untrue: state === "done" ? result.untrue : null,
   letters: result.letters.map((letter) => ({ ...HELD, ...letter })),
 });

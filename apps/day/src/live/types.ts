@@ -146,6 +146,8 @@ export type Plan = {
   problems: string[];
   /** what you asked of all eight and this one does not do. `never`: no plan can */
   unkept: Unkept[];
+  /** what you said went wrong and this plan does nothing about, in your own words */
+  unsolved: string[];
   /** why the plan is not what its name says, when no plan can be that today. null when it is */
   untrue: string | null;
   changes: Change[];

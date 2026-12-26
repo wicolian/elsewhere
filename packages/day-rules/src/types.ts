@@ -124,7 +124,11 @@ export type Day = {
   blocks: Block[];
   /** Left out when there is none. */
   wishes?: Wish[];
+  /** Everything they said went wrong, one by one. Left out when nobody typed it. */
+  troubles?: Trouble[];
 };
+/** `says` in their own words. `acts`: false when it changes nothing in the day, so no plan can solve it. */
+export type Trouble = { says: string; acts: boolean };
 
 export type Shock = {
   says: string;

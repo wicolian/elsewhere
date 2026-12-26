@@ -132,7 +132,15 @@ export const current = query({
     (await openAsk(ctx, (await enter(ctx, id, who, "see")).day._id))?._id ?? null,
 });
 
-const NOTHING_YET = { shape: null, problems: [], changes: [], letters: [], measure: null, unkept: [] };
+const NOTHING_YET = {
+  shape: null,
+  problems: [],
+  changes: [],
+  letters: [],
+  measure: null,
+  unkept: [],
+  unsolved: [],
+};
 export const view = query({
   args: { ask: v.id("asks"), ...key },
   handler: async (ctx, { ask: id, ...who }) => {
@@ -152,7 +160,7 @@ export const view = query({
       agents: agents.map((agent) => {
         const { index, world, state, mode, fixedByRules, by, doing, outcome, rank } = agent;
         const { key, name, says } = TEMPERS[index]!;
-        const { unkept = [], ...result } = outcome ?? { ...NOTHING_YET };
+        const { unkept = [], unsolved = [], ...result } = outcome ?? { ...NOTHING_YET };
         return {
           ...{ key, name, says, world, state, mode, fixedByRules, doing, rank, ...result },
           isFirst: ask.first === agent._id,
@@ -165,6 +173,8 @@ export const view = query({
           untrue: lookOf(agent).untrue,
           /** What they asked of every plan and this one does not do. Not for guests: it may be about them. */
           unkept: owner ? unkept : [],
+          /** What went wrong and this plan does nothing about. Not for guests: these are your own words. */
+          unsolved: owner ? unsolved : [],
         };
       }),
     };

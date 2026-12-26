@@ -102,10 +102,10 @@ export const view = query({
       ),
     );
     const day = await load(ctx, row);
-    const { wishes: _, ...rest } = day,
+    const { wishes: _, troubles: __, ...rest } = day,
       forGuests: Day = rest;
     return {
-      /** With `wishes`, what they ask of every plan. Not for guests: "Not Dad" may be read by Dad. */
+      /** With `wishes`, what they ask of every plan. Not for guests: "Not Dad" may be read by Dad. Nor is `troubles`, in their own words. */
       day: owner ? day : forGuests,
       /** Whether eight plans are any use: something does not work, or is not what they asked for. */
       needsPlan: needsPlan(day),

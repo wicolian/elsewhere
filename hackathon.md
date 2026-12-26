@@ -55,7 +55,7 @@ rules alone. What we measured, and how, is at https://elsewhere.kelashik.in/docs
 ## Partner evidence
 
 - **Convex:** the whole backend, the site itself, the AI gateway, and our own component (`packages/elsewhere/src`, `apps/day/convex/agents/copies.ts`, `apps/day/convex/ask.ts`, `apps/day/convex/convex.config.ts`)
-- **Mastra:** each of the eight is a Mastra agent with ten tools, and every tool works inside that agent's copy (`apps/day/convex/agents/planner.ts`). The three agents of the dry run are Mastra agents too (`apps/day/convex/shop/think.ts`), and so is the one that reads a typed day (`apps/day/convex/words/careful.ts`)
+- **Mastra:** each of the eight is a Mastra agent with eleven tools, and every tool works inside that agent's copy (`apps/day/convex/agents/planner.ts`). The three agents of the dry run are Mastra agents too (`apps/day/convex/shop/think.ts`), and so is the one that reads a typed day (`apps/day/convex/words/careful.ts`)
 - **AssemblyAI:** say your day out loud, streamed from the browser with a token that lasts a minute (`apps/day/convex/voice.ts`)
 
 These three run on the live site. The code also has sign-in with WorkOS (`apps/day/convex/auth.config.ts`), texting your day

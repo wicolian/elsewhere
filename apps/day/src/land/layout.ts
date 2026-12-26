@@ -56,6 +56,9 @@ export const moveLand = (a: Land, b: Land, f: number) => ({
   u: lerp(a.u, b.u, f),
   angle: lerp(a.angle, b.angle, f),
 });
+/** How many buildings stand there in red. Whoever says a number says this one. */
+export const redIn = (day: Day) =>
+  arrange({ x: 0, y: 0, w: 1000, u: 64, angle: 0 }, day).stops.filter(({ bad }) => bad).length;
 const heights: Record<string, number> = {
   hotel: 1.54,
   airport: 1.28,
@@ -103,7 +106,7 @@ export function arrange(
       const wide = t.state !== "on" ? 0.65 : kind === "office" && u < 36 ? 1.02 : (widths[kind] ?? 1);
       const ordinary = near >= 75 ? 1 : near >= 55 ? 0.87 : near >= 40 ? 0.76 : 0.61;
       const scale = wide * (vertical ? (kind === "office" ? 0.6 : near >= 75 ? 0.77 : 0.63) : ordinary);
-      const depth = vertical ? -0.114 : near < 55 ? (i % 2 ? 0.156 : -0.39) : -0.082;
+      const depth = vertical ? ALONG : near < 55 ? (i % 2 ? 0.156 : -0.39) : -0.082;
       return {
         t,
         at,
@@ -156,11 +159,10 @@ export function arrange(
 
 /** Keep the true minute as the pivot until adjacent silhouettes touch. */
 function separate(stops: Pin[], w: number, u: number, vertical: boolean) {
+  if (vertical) return standAside(stops, u);
   const room = (w - u) / Math.max(stops.length, 1);
-  const gap = (a: Pin, b: Pin) =>
-    Math.min(room, vertical ? b.height + 0.12 * u : Math.min(0.8 * u, (a.size + b.size) * 0.518));
+  const gap = (a: Pin, b: Pin) => Math.min(room, 0.8 * u, (a.size + b.size) * 0.518);
   for (const [i, p] of stops.entries()) {
-    if (vertical) p.pos += p.height * 0.38;
     const prev = stops[i - 1];
     if (prev) p.pos = Math.max(p.pos, prev.pos + gap(prev, p));
   }
@@ -172,3 +174,21 @@ function separate(stops: Pin[], w: number, u: number, vertical: boolean) {
     a.pos = Math.min(a.pos, b.pos - gap(a, b));
   }
 }
+
+/** Down a phone an hour is only as high as half a building. Every one stands at its hour, and two that would touch stand on either side of the street. */
+function standAside(stops: Pin[], u: number) {
+  let isLeft = true;
+  for (const [i, p] of stops.entries()) {
+    p.pos = p.at + p.height * 0.39;
+    const prev = stops[i - 1];
+    if (!prev || p.pos - prev.pos >= p.height) continue;
+    if (i === 1 || prev.depth === ALONG * u) {
+      prev.depth = ASIDE * u;
+      isLeft = true;
+    }
+    p.depth = (isLeft ? -ASIDE : ASIDE) * u;
+    isLeft = !isLeft;
+  }
+}
+const ALONG = -0.114,
+  ASIDE = 0.4;

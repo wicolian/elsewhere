@@ -1,4 +1,4 @@
-import { clock, list, type Day, type Thing } from "day-rules";
+import { clock, list, nameThing, type Day, type Thing } from "day-rules";
 import { useMemo, useState } from "react";
 import { arrange, bounds } from "../../land";
 import { useTrack } from "../../land/Stage";
@@ -46,6 +46,7 @@ export function Landscape({ id, view, day, real, minute, walk, visitor, move, pi
 
 export function Where({ day, minute }: { day: Day; minute: number }) {
   const places = new Map<string, string[]>();
+  let free = "";
   for (const p of day.people.filter((p) => p.role !== "desk")) {
     const things = day.things.filter(
       (t) =>
@@ -58,18 +59,40 @@ export function Where({ day, minute }: { day: Day; minute: number }) {
     const place =
       (things.find((t) => !t.light) ?? things[0])?.where ?? block?.where ?? (block ? "Busy" : null);
     if (place) places.set(place, [...(places.get(place) ?? []), p.name]);
+    else if (p.role === "you") free = between(day, p.key, minute);
   }
   return (
     <div className="where" aria-live="polite">
-      {!places.size
-        ? "No plans at " + clock(minute)
-        : Array.from(places, ([where, names]) => (
-            <span key={where}>
-              <b>{list(names)}</b> {locationLabel(where)}
-            </span>
-          ))}
+      {free && (
+        <span>
+          <b>You</b> {free}
+        </span>
+      )}
+      {Array.from(places, ([where, names]) => (
+        <span key={where}>
+          <b>{list(names)}</b> {locationLabel(where)}
+        </span>
+      ))}
     </div>
   );
+}
+
+/** You are somewhere at every minute, also when there is nothing you have to do. */
+function between(day: Day, you: string, minute: number): string {
+  const mine = day.things
+    .filter((t) => t.state === "on" && (t.doer === you || t.with.includes(you)))
+    .sort((a, b) => a.start - b.start);
+  const next = mine.find((t) => t.start > minute),
+    last = mine.findLast((t) => t.end <= minute);
+  const isOut = (t?: Thing) => !!t && t.place !== "online" && t.where !== "Home";
+  if (next && isOut(next) && next.where !== last?.where && next.start - minute <= day.travel)
+    return "on the way to " + nameThing(next);
+  if (last && isOut(last) && last.where !== next?.where && minute - last.end < day.travel)
+    return "on the way home";
+  // Between two things at one place nobody goes home first.
+  const place =
+    next && last && next.where === last.where && isOut(next) ? locationLabel(next.where) : "at home";
+  return place + (next ? ", free until " + clock(next.start) : ", free");
 }
 
 export function locationLabel(where: string) {

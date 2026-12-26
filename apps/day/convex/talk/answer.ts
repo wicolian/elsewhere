@@ -78,7 +78,10 @@ export const say = action({
         const spent = bill.spent || (bill.isOpen ? SPEND_PER_TALK : 0);
         // Others give back at the same moment. Without this one today has a cent less, and nobody loses their answer over it.
         await ctx
-          .runMutation(internal.crew.giveBack, { unused: Math.max(0, SPEND_PER_TALK - spent) })
+          .runMutation(internal.purse.giveBack, {
+            purse: "modelSpend",
+            unused: Math.max(0, SPEND_PER_TALK - spent),
+          })
           .catch((error: unknown) => report("talk.say", error));
       }
       const { says, changed, day, offers } = did;

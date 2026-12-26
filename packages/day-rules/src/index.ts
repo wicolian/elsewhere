@@ -61,6 +61,7 @@ export { account, canItMove, loose } from "./told/account.ts";
 export type { Account } from "./told/account.ts";
 export { amiss, around } from "./told/amiss.ts";
 export type { Amiss } from "./told/amiss.ts";
+export { asPlanned } from "./told/as-planned.ts";
 export { choiceIn } from "./told/choice.ts";
 export type { Choice } from "./told/choice.ts";
 export { nobodyMoves } from "./told/nobody-moves.ts";

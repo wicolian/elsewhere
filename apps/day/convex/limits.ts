@@ -88,14 +88,19 @@ const FOR_ALL = {
   talk: 1_000,
   speak: 1_500,
 };
-/** One address gets a fifth of it at most, so nobody can close the place for everybody else. An office is one address too. */
-const forOne = (rate: number) => ({ kind: "fixed window" as const, rate: rate / 5, period: DAY });
 /** Counted in a few places at once. In one place, visitors who arrive in the same second would stand in each other's way. */
 const forAll = (rate: number, shards = 20) => ({ kind: "fixed window" as const, rate, period: DAY, shards });
+/** One address gets a fifth of it at most, so nobody can close the place for everybody else. An office is one address too. */
+const forOne = (rate: number, shards = 5) => ({
+  kind: "fixed window" as const,
+  rate: rate / 5,
+  period: DAY,
+  shards,
+});
 
 const LIMITS = {
   dayPerVisitor: { kind: "fixed window", rate: 60, period: HOUR },
-  dayPerAddress: forOne(FOR_ALL.day),
+  dayPerAddress: forOne(FOR_ALL.day, 1),
   dayPerDay: forAll(FOR_ALL.day),
   askPerVisitor: { kind: "fixed window", rate: 60, period: HOUR },
   askPerAddress: forOne(FOR_ALL.ask),
@@ -108,7 +113,7 @@ const LIMITS = {
   voicePerAddress: forOne(FOR_ALL.voice),
   voicePerDay: forAll(FOR_ALL.voice, 4),
   pairPerVisitor: { kind: "fixed window", rate: 6, period: HOUR },
-  pairPerAddress: forOne(FOR_ALL.pair),
+  pairPerAddress: forOne(FOR_ALL.pair, 1),
   pairPerDay: forAll(FOR_ALL.pair, 4),
   textPerPhone: { kind: "fixed window", rate: 40, period: HOUR },
   strangerPerPhone: { kind: "fixed window", rate: 5, period: HOUR },
@@ -140,7 +145,7 @@ const LIMITS = {
   // A run there costs a third of a cent.
   hedraPerDay: forAll(HEDRA_RUNS_PER_DAY, 4),
   filmPerVisitor: { kind: "fixed window", rate: 2, period: DAY },
-  filmPerAddress: forOne(FOR_ALL.film),
+  filmPerAddress: forOne(FOR_ALL.film, 1),
   filmPerDay: forAll(FOR_ALL.film, 1),
   filmInAll: { kind: "fixed window", rate: FILMS_IN_ALL, period: 60 * DAY, start: FROM_CHRISTMAS },
   talkPerVisitor: { kind: "fixed window", rate: 60, period: HOUR },

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   amiss,
   applyShock,
+  asPlanned,
   canItMove,
   choiceIn,
   LeverError,
@@ -419,4 +420,28 @@ it("a match that moves takes as long as before, unless they say when it ends", (
   expect(moved("The match moved to 10.")).toMatchObject({ start: at(10), end: at(11) });
   expect(moved("The match is 10 to 12:30 now")).toMatchObject({ start: at(10), end: at(12, 30) });
   expect(moved("The match starts at 10 and still ends when it did")).toMatchObject({ end: at(12, 30) });
+});
+
+it("puts a thing back at the hours that were planned when the reader wrote down the new ones", () => {
+  const text = "Work from 9 to 5, dinner with Sam at 7 pm. I have to work late, until 7";
+  const late = news("newTime", "I have to work late, until 7", { things: ["work"], until: "19:00" });
+  const work = thing("Work from 9 to 5, I have to work late, until 7", "Work", {
+    ...{ place: "work", start: "09:00", end: "19:00" },
+  });
+  const dinner = thing("dinner with Sam at 7 pm", "Dinner with Sam", {
+    place: "food",
+    start: "19:00",
+    with: ["Sam"],
+  });
+  const sam = { name: "Sam", role: "adult", side: "home" } as const;
+  const told: Told = { people: [sam], things: [work, dinner], news: [late], questions: [] };
+  const planned = asPlanned(dayOf(""), text, told, false);
+  expect(planned.things[0]).toMatchObject({ said: "Work from 9 to 5", start: "9:00", end: "17:00" });
+  expect(amiss(dayOf(""), text, planned, false)).toEqual([]);
+  expect(titled(after(dayOf(""), hear(dayOf(""), text, planned, false)), /^Work/)).toMatchObject({
+    end: at(19),
+  });
+  // What nobody said twice stays the way it was written down.
+  const right = { ...told, things: [{ ...work, said: "Work from 9 to 5", end: "17:00" }, dinner] };
+  expect(asPlanned(dayOf(""), text, right, false)).toEqual(right);
 });

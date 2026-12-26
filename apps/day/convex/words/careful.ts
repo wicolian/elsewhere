@@ -5,7 +5,7 @@ import { Agent } from "@mastra/core/agent";
 import { noopLogger } from "@mastra/core/logger";
 import { createTool } from "@mastra/core/tools";
 import { v } from "convex/values";
-import { amiss, HOLDS, NEWS, PLACE_KINDS, settle, WISHES, written } from "day-rules";
+import { amiss, asPlanned, HOLDS, NEWS, PLACE_KINDS, settle, WISHES, written } from "day-rules";
 import type { Amiss, Day, Told } from "day-rules";
 import { z } from "zod";
 import { internal } from "../_generated/api";
@@ -37,7 +37,10 @@ export const words = internalAction({
       const { last } = answer;
       const read = last && settle(job.day, job.text, last.told, last.wrong, job.what === "trouble");
       await ctx.runMutation(internal.words.read.carefully, { reading, read });
-      await ctx.runMutation(internal.crew.giveBack, { unused: SPEND_PER_READING - spent });
+      await ctx.runMutation(internal.purse.giveBack, {
+        purse: "modelSpend",
+        unused: SPEND_PER_READING - spent,
+      });
       if (problem && model) await report("hear.careful", problem);
     }),
 });
@@ -67,8 +70,9 @@ export async function ask(
     description: "Write down everything they said.",
     inputSchema: heard,
     execute: async (given) => {
-      const told = given as Told;
-      const wrong = amiss(job.day, job.text, told, job.what === "trouble");
+      const isTrouble = job.what === "trouble",
+        told = asPlanned(job.day, job.text, given as Told, isTrouble),
+        wrong = amiss(job.day, job.text, told, isTrouble);
       // A second answer that is worse than the first is not taken.
       if (!answer.last || wrong.length <= answer.last.wrong.length) answer.last = { told, wrong };
       return wrong.length

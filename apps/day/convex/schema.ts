@@ -20,6 +20,8 @@ export const channel = words("whatsapp", "imessage");
 export const mailState = words("waiting", "queued", "sending", "sent", "unsure", "failed");
 /** The two toys that can ask for you by video. */
 export const toy = words("blue", "pink");
+/** Who pays for a model. Each has a limit of the same name. */
+export const purse = words("modelSpend", "shopSpend");
 export const letterState = words("held", "unneeded", "sending", "sent", "replaced", "yes", "no");
 
 /**
@@ -311,6 +313,8 @@ export default defineSchema({
     .index("by_day", ["day"])
     .index("by_ask", ["ask", "index"])
     .index("by_world", ["world"]),
+  /** Money that was set aside for a model and not spent, until `purse.ts` counts it. */
+  change: defineTable({ purse, amount: v.number() }),
   /** A toy that says a letter out loud, made by Hedra. Only the words it was made of may stand next to it. */
   films: defineTable({
     day,

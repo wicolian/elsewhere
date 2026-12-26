@@ -4,7 +4,7 @@ import { internal } from "../_generated/api";
 import type { Doc } from "../_generated/dataModel";
 import { internalMutation } from "../_generated/server";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
-import { limiter, SHOP_CALLS, SPEND_PER_JOB } from "../limits";
+import { SHOP_CALLS, SPEND_PER_JOB } from "../limits";
 import { EARLIER } from "./recorded";
 import { agentsOf } from "./runs";
 import { called } from "./tables";
@@ -39,7 +39,10 @@ export const done = internalMutation({
   returns: v.null(),
   handler: async (ctx, { world, said, spent }) => {
     // Scheduled, so that it is tried again when all three do this at the same moment.
-    await ctx.scheduler.runAfter(0, internal.shop.crew.giveBack, { unused: SPEND_PER_JOB - spent });
+    await ctx.scheduler.runAfter(0, internal.purse.giveBack, {
+      purse: "shopSpend",
+      unused: SPEND_PER_JOB - spent,
+    });
     const agent = await atWork(ctx, world);
     if (agent && !(await playInstead(ctx, agent, said))) await finish(ctx, agent, { said, spent });
     return null;
@@ -60,13 +63,6 @@ const finish = (ctx: MutationCtx, agent: Doc<"shopAgents">, more: { said: string
     ...more,
     state: agent.calls.length || more.said ? "done" : "failed",
   });
-
-export const giveBack = internalMutation({
-  args: { unused: v.number() },
-  handler: async (ctx, { unused }) => {
-    if (unused >= 1) await limiter.credit(ctx, "shopSpend", { count: Math.floor(unused) });
-  },
-});
 
 export const late = internalMutation({
   args: { run: v.id("shopRuns") },

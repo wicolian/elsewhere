@@ -51,6 +51,7 @@ import type * as phone_pairing from "../phone/pairing.js";
 import type * as phone_phones from "../phone/phones.js";
 import type * as phone_photon from "../phone/photon.js";
 import type * as phone_wording from "../phone/wording.js";
+import type * as purse from "../purse.js";
 import type * as rank from "../rank.js";
 import type * as recordings from "../recordings.js";
 import type * as replies from "../replies.js";
@@ -157,6 +158,7 @@ declare const fullApi: ApiFromModules<{
   "phone/phones": typeof phone_phones;
   "phone/photon": typeof phone_photon;
   "phone/wording": typeof phone_wording;
+  purse: typeof purse;
   rank: typeof rank;
   recordings: typeof recordings;
   replies: typeof replies;

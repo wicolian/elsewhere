@@ -60,7 +60,10 @@ export const words = internalAction({
         problem = error;
       }
       await ctx.runMutation(internal.words.read.done, { reading, more });
-      await ctx.runMutation(internal.crew.giveBack, { unused: SPEND_PER_READING - spent });
+      await ctx.runMutation(internal.purse.giveBack, {
+        purse: "modelSpend",
+        unused: SPEND_PER_READING - spent,
+      });
       if (problem && model) await report("hear.words", problem);
     }),
 });

@@ -3,6 +3,7 @@ import { whereYouAre } from "./here.ts";
 import { isRide } from "./journey.ts";
 import { comesFirst } from "./levers.ts";
 import { nightEnds, nowIn } from "./now.ts";
+import { isJob as canKeepYou } from "./read/clause.ts";
 import { HOME } from "./types.ts";
 import type { Block, Day, Firm, Shock, Thing } from "./types.ts";
 import { childIn, isLift, nameThing, personOf, upper } from "./words.ts";
@@ -55,7 +56,9 @@ export function applyShock(day: Day, shock: Shock): Day {
         };
       }),
       ...shock.add.map(shift),
-    ].map((t) => (moves.has(t.key) ? t : withoutThem(day, shock, atHomeInstead(day, shock, t)))),
+    ]
+      .filter((t) => !isSwallowed(day, moves, t))
+      .map((t) => (moves.has(t.key) ? t : withoutThem(day, shock, atHomeInstead(day, shock, t)))),
   };
   // Every way takes longer now, also the one that begins where you are. Before, we can't know that you are not on your way already.
   const here = after.travel > day.travel ? whereYouAre({ ...after, travel: day.travel }) : null;
@@ -66,10 +69,30 @@ export function applyShock(day: Day, shock: Shock): Day {
   };
 }
 
-/** You are at work and they need you longer. That is the news itself, so walking out is no way round it. */
+/**
+ * They need you at work longer, or at other hours. That is the news itself, so not going is no way round it. Whatever else
+ * belongs to a job stays only when you are in the middle of it: photos that take longer can still be left for tomorrow.
+ */
 function firmOnce(day: Day, was: Thing, to: { end: number }): Firm[] {
-  const hasToStay = isJob(was) && was.doer === "you" && was.start < nowIn(day) && to.end > was.end;
-  return hasToStay ? ["time", "today"] : ["time"];
+  const isKept = canKeepYou(was)
+    ? to.end >= was.end
+    : isJob(was) && was.start < nowIn(day) && to.end > was.end;
+  return was.doer === "you" && isKept ? ["time", "today"] : ["time"];
+}
+
+/** Work had a hole in it for the school run, and now they need you all day: the second half is in there already. */
+function isSwallowed(
+  day: Day,
+  moves: ReadonlyMap<string, { start: number; end: number }>,
+  half: Thing,
+): boolean {
+  if (moves.has(half.key) || !canKeepYou(half)) return false;
+  return day.things.some(({ key, title, doer }) => {
+    const now = moves.get(key);
+    return (
+      !!now && title === half.title && doer === half.doer && now.start <= half.start && now.end >= half.end
+    );
+  });
 }
 
 /** Your train leaves later, and what you wanted to do there in the meantime can't be. When it leaves earlier, the same is true at home. */

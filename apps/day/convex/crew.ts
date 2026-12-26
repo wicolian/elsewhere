@@ -189,7 +189,10 @@ export const thought = internalMutation({
   args: { ...lease, spent: v.number(), by: v.optional(v.string()) },
   handler: async (ctx, { spent, by, ...given }) => {
     // Scheduled, so that it is tried again when all eight do this at the same moment.
-    await ctx.scheduler.runAfter(0, internal.crew.giveBack, { unused: SPEND_PER_RUN - spent });
+    await ctx.scheduler.runAfter(0, internal.purse.giveBack, {
+      purse: "modelSpend",
+      unused: SPEND_PER_RUN - spent,
+    });
     const agent = await atWork(ctx, given);
     if (!agent) return;
     if (by) await ctx.db.patch("agents", agent._id, { by });
@@ -207,14 +210,6 @@ const missesAWish = ({ outcome }: Pick<Doc<"agents">, "outcome">) =>
 export const mayUseHedra = internalMutation({
   args: { runs: v.number() },
   handler: async (ctx, { runs }) => (await limiter.limit(ctx, "hedraPerDay", { count: runs })).ok,
-});
-
-/** What an agent did not spend goes back into the day's budget. */
-export const giveBack = internalMutation({
-  args: { unused: v.number() },
-  handler: async (ctx, { unused }) => {
-    if (unused >= 1) await limiter.credit(ctx, "modelSpend", { count: Math.floor(unused) });
-  },
 });
 
 /** What a lever you pulled yourself in a copy came to. Part of the same transaction, so the desk always tells what is in the copy. */

@@ -13,6 +13,7 @@ import { internalAction } from "../_generated/server";
 import { READ_MS, SPEND_PER_READING, TOKENS_PER_READING } from "../limits";
 import { report, watched } from "../report";
 import { costOf, howWeAsk, theModel } from "../think";
+import { asShown } from "./check";
 
 export const words = internalAction({
   args: { reading: v.id("readings") },
@@ -35,7 +36,11 @@ export const words = internalAction({
         problem = error;
       }
       const { last } = answer;
-      const read = last && settle(job.day, job.text, last.told, last.wrong, job.what === "trouble");
+      const read =
+        last &&
+        (job.what === "day"
+          ? asShown(job.day, job.text, last.told, last.wrong)
+          : settle(job.day, job.text, last.told, last.wrong, true));
       await ctx.runMutation(internal.words.read.carefully, { reading, read });
       await ctx.runMutation(internal.purse.giveBack, {
         purse: "modelSpend",

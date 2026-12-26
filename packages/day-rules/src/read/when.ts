@@ -38,7 +38,7 @@ const NINE = 9 * 60,
   MIDNIGHT = 24 * 60;
 /** What people do by a time is done then. But they are at a place by then, and dinner by 7 is on the table: "at the office by 9". */
 const BEGINS_BY =
-  /\b(?:office|work|school|nursery|church|airport|station|hotel|check-?(?:in|out)|gate|site|court|leaving|arriving|bedtime|breakfast|lunch|dinner)\b/i;
+  /\b(?:(?<!\bpost )office|work|school|nursery|church|airport|station|hotel|check-?(?:in|out)|gate|site|court|leaving|arriving|bedtime|breakfast|lunch|dinner)\b/i;
 const AT_A_PLACE =
   /^\W*(?:(?:i|i've|need|have|got|to|be|get|me|and|then|must|should)\W+)*(?:at|in|there|back|home)\b/i;
 const CHECK_IN = /\bcheck.?in\b/i;

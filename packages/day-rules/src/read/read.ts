@@ -1,5 +1,5 @@
 import { kindOf } from "../kinds.ts";
-import type { Day, Minute, Shock, Thing } from "../types.ts";
+import type { Day, Firm, Minute, Shock, Thing } from "../types.ts";
 import { agree, doThing, isLift, nameThing, upper } from "../words.ts";
 import { withoutBrackets } from "./brackets.ts";
 import { byItsHour, isNewsByHour } from "./by-its-hour.ts";
@@ -274,6 +274,17 @@ function readWith(
       return false;
     });
   drafts.sort((a, b) => a.piece.from - b.piece.from);
+  // "Take Dad to dialysis at 9, collect Dad at 1": nobody sits there with him. And whoever is dropped somewhere is fetched there.
+  for (const [i, brought] of drafts.entries()) {
+    const fetched = drafts.slice(i + 1).find((d) => isBackFrom(brought.thing, d.thing));
+    if (!fetched) continue;
+    if (!brought.piece.minutes && !brought.piece.time?.end)
+      brought.piece = { ...brought.piece, minutes: DROPPING };
+    if (!/ (?:from|at) /i.test(fetched.thing.title) && brought.thing.place !== "home") {
+      const { place, where } = brought.thing;
+      fetched.thing = { ...fetched.thing, place, where };
+    }
+  }
 
   const matters: Draft[] = [],
     open: Remark[] = [];
@@ -417,6 +428,14 @@ function readWith(
   };
 }
 
+const DROPPING = 15,
+  BRINGS_THEM = /^(?:take|bring|drop|drive|walk)\b/i,
+  FETCHES_THEM = /^(?:pick up|collect|fetch|get)\b/i;
+const isBackFrom = (brought: Thing, fetched: Thing) =>
+  BRINGS_THEM.test(brought.title) &&
+  FETCHES_THEM.test(fetched.title) &&
+  brought.with.some((who) => fetched.with.includes(who));
+
 /** What stands around a thing in a list, when it is in none. */
 const PLAIN = { minutes: null, part: null, under: null, isNext: false, opens: false } as const;
 
@@ -505,6 +524,7 @@ function splitWrong(low: string, span: Span, isBad: (said: string) => boolean): 
     if (!/ /.test(inside(low, left).trim()) && !isBad(inside(low, left))) continue;
     if (
       isBad(inside(low, right)) ||
+      (isBad(inside(low, left)) && HAS_A_NEW_HOUR.test(inside(low, right))) ||
       (isBad(inside(low, left)) &&
         (isNewMishap(inside(low, right)) || isStillOn(inside(low, right), timesIn(low, right).length > 0)))
     )
@@ -513,6 +533,9 @@ function splitWrong(low: string, span: Span, isBad: (said: string) => boolean): 
   return [span];
 }
 
+/** "Tess cancelled and the demo is at 2 now" */
+const HAS_A_NEW_HOUR =
+  /^(?!(?:he|she|it|they)\b).*\p{L}(?:'s| is| are) (?:now (?:at )?\d\S*(?: ?[ap]m)?|(?:at )?\d\S*(?: ?[ap]m)? (?:now|instead))$/u;
 /** "Nobody turned up and the tent ripped" are two. */
 function mishapsIn(low: string, span: Span): Span[] {
   for (const m of inside(low, span).matchAll(/\s(?:and|but|so)\s/g)) {
@@ -690,6 +713,8 @@ function draftOf(given: Piece, people: People, last: Draft | undefined): Draft |
         : []),
     ]),
   ];
+  // "Only between 11 and 2": those are their hours, and nobody asks them for others.
+  const isOnly = given.time !== null && /\bonly\b/i.test(given.words);
   const thing: Thing = {
     key: "",
     title,
@@ -703,7 +728,8 @@ function draftOf(given: Piece, people: People, last: Draft | undefined): Draft |
     state: "on",
     stuck: null,
     weight: kind === null && (child || isLift(title)) && guests.length ? 2 : (kind?.weight ?? 1),
-    firm: firmOf(title, place, all),
+    firm: isOnly ? [...new Set<Firm>([...firmOf(title, place, all), "time"])] : firmOf(title, place, all),
+    ...(isOnly ? { sure: true as const } : {}),
   };
   // Nobody waits for the child who is to be brought somewhere.
   const waiting = waits && !child && thing.with.includes(waits.key) ? waits.key : null;
@@ -720,7 +746,8 @@ function draftOf(given: Piece, people: People, last: Draft | undefined): Draft |
 /** "Afternoon: it's going to be hot" */
 const SAYS_HOW_IT_IS = /^\W*(?:it|that|this|there|everything|all)\b/i;
 /** While they are there, somebody else does the caring and you are free. */
-const CARES = /^(?:\S+'s )?(respite|carer|babysitter|sitter|nanny|childminder)(?: carer| care| visit)?$/i;
+const CARES =
+  /^(?:\S+'s )?(respite|carer|babysitter|sitter|nanny|childminder)(?: carer| care| visit)?(?: (?:for|with) .+)?$/i;
 /** "Take her to ballet", but not "drop her stuff home". */
 const OBJECT = /\b(?:them|him|her)\b(?=$| (?:up|off|over|round|from|to|at|home|in|back|for|and)\b)/i;
 /** "Two meetings, one at 10 and one at 3." */

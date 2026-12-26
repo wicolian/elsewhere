@@ -59,6 +59,11 @@ const SAID_AS: readonly (readonly [RegExp, string])[] = [
     /^.*\b(?:dropped|put|added|scheduled|sprung|slotted) (?:in )?(?:a|an|another) (.+?)(?: (?:on|for|in) (?:me|us|my (?:calendar|diary)))?$/i,
     "$1",
   ],
+  // "The sitter has Mila", "Grandma has the kids"
+  [
+    /^((?:the |my |our )?(?:(?:baby)?sitter|nanny|childminder|au pair|mum|mom|dad|grandma|granny|nan|gran|grandpa|grandad|husband|wife|partner|sister|brother|aunt|uncle|neighbou?r))(?:'s got| has got| has| have| is having) ((?:the |my |our )?(?:kids?|children|baby|twins|boys|girls|son|daughter|little one)|\p{Lu}[\p{L}-]+)$/iu,
+    "$1 looks after $2",
+  ],
   // "Emma needs collecting"
   [/^(.+?) needs? (?:to be )?(?:picking up|picked up|collecting|collected|fetching|fetched)$/i, "pick up $1"],
   // Getting a haircut is a haircut. Getting Sam is not Sam.
@@ -189,7 +194,7 @@ const COMING =
   /^(?<who>(?:my |our )?[\p{L}'-]+)(?: is|'s| are|'re| can)? (?:coming|comes|come|visiting|joining|here)(?: over| round)?(?: for (?<what>.+))?$/iu;
 /** "The plumber comes at 2", "photographer arrives 10.30", "Engineer can only come 1-3": a visit goes by the name of who comes. */
 const ARRIVES =
-  /^(?!(?:home|site|school|hospital) visits)(?<who>(?:(?!\b(?:i|we|you|they|he|she|it)\b)[\p{L}'-]+ ){0,3}?[\p{L}'-]+?)(?:'s| is| are| can| should| will)?(?: only| probably)? (?:be here|here|coming|comes|come|arrives?|arriving|turns up|due|visits)(?: over| round| here)?$/iu;
+  /^(?!(?:home|site|school|hospital) visits)(?<who>(?:(?!\b(?:i|we|you|they|he|she|it)\b)[\p{L}'-]+ ){0,3}?[\p{L}'-]+?)(?:'s| is| are| can| should| will)?(?: only| probably)? (?:be here|here|coming|comes|come|arrives?|arriving|turns up|due|visits)(?: over| round| here)?(?: only)?$/iu;
 const TO_PLACE =
   /^(?<who>.+?) to (?:the )?(?<place>school|nursery|daycare|kindergarten|preschool|swimming|football|ballet|dance|training|practice)\b/i;
 /** "Noah judo" is Noah's judo. */

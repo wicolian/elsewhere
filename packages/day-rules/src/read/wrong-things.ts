@@ -63,6 +63,12 @@ const ENDS_THEN = /\b(?:finish\w*|ends?|over|overr[ua]n\w*|lasts?|longer|done|go
   /** "At 4 instead of 11:15": the last hour is the old one. */
   INSTEAD_OF = /\b(?:instead of|rather than)(?: at)? *$/;
 
+/** "The others want to start at 1": it is what they do together, when there is one such thing. */
+const EVERYBODY =
+    /^\s*(?:(?:and|but|so) )?(?:the others|the rest|they|everyone|everybody|the (?:group|team|class))\b/,
+  WITH_OTHERS = /\b(?:group|team|class|club|meeting|band|rehearsal|training|practice|game|match|workshop)\b/i;
+const onlyOne = (all: readonly Thing[]) => (all.length === 1 ? all[0] : undefined);
+
 export function newTime(c: Clause): boolean {
   const to = c.times.findLast(({ from }) => !INSTEAD_OF.test(c.low.slice(0, from))) ?? c.times.at(-1)!;
   const isSchool = SCHOOL.test(c.low) && /\b(?:finish|clos|let|end)/.test(c.low);
@@ -78,7 +84,12 @@ export function newTime(c: Clause): boolean {
       : c.thing(c.called ?? (c.times.length > 1 ? c.times[0]!.start.minute : null), {
           people: true,
         })) ??
-    (ON_DUTY.test(c.low) ? c.jobs()[0] : undefined);
+    (ON_DUTY.test(c.low) ? c.jobs()[0] : undefined) ??
+    (EVERYBODY.test(c.low)
+      ? onlyOne(
+          c.day.things.filter((t) => t.state === "on" && isAhead(c.day, t) && WITH_OTHERS.test(t.title)),
+        )
+      : undefined);
   if (!thing) return false;
   const start = c.nearest(to, thing);
   // "The report is due at 2 now" is by when, and not when you begin with it.
@@ -171,6 +182,24 @@ const keyFor = ({ day, shock }: Clause, key: string) => {
 /** "My prescription is ready after 5", and it is on nobody's list yet. */
 export function readyAt(c: Clause): boolean {
   return getsItBack(c, undefined, fetching(c.day, c.low));
+}
+
+/** "The groomer says he's ready at 11": whoever is there is fetched then. When it could be two, only they know. */
+export function readyThen(c: Clause): boolean {
+  const back = c.day.things.filter(
+      (t) => t.state === "on" && isAhead(c.day, t) && /^(?:pick up|collect|fetch|get)\b/i.test(t.title),
+    ),
+    said = new Set(c.low.match(/\p{L}{3,}/gu)),
+    named = back.filter((t) =>
+      `${t.title} ${t.where}`
+        .toLowerCase()
+        .match(/\p{L}{3,}/gu)!
+        .some((word) => word !== "pick" && said.has(word)),
+    );
+  const [thing, ...more] = named.length ? named : back;
+  if (!thing || more.length) return false;
+  const start = c.nearest(c.times.at(-1)!, thing);
+  return c.reschedule(thing, start, start + thing.end - thing.start);
 }
 
 /** Nobody leaves before the plumber has been, and he comes when he comes. */

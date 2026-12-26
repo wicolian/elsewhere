@@ -26,7 +26,7 @@ import { openAsk } from "../desk";
 import { stopAsk } from "../agents/copies";
 import { atMostForAll, limiter, READ_MS, SPEND_PER_READING } from "../limits";
 import { tellPhone } from "../phone/phones";
-import { byRules, fillIn, hear, hearMissed, stillKept, takeIn, mergeReadings } from "./check";
+import { byRules, hear, hearMissed, mergeReadings, mildest, stillKept, takeIn } from "./check";
 import type { Found, Read } from "./check";
 import { load, save } from "../rows";
 import { found } from "../schema";
@@ -203,8 +203,11 @@ export const carefully = internalMutation({
     const before = await load(ctx, row);
     if (read) {
       const { text, what } = reading,
-        whole = what === "day" ? fillIn(before, read, text) : stillKept(before, read, text),
-        all = hearMissed(before, whole, text);
+        // What the rules know of a day they have just been told is in there already, see `asShown`.
+        all =
+          what === "day"
+            ? read
+            : mildest(before, hearMissed(before, stillKept(before, read, text), text), text);
       await close(ctx, reading, row, before, takeIn(before, all, reading.text), read.questions ?? []);
     } else {
       const taken = takeIn(before, byRulesOf(before, reading.text).found, reading.text);

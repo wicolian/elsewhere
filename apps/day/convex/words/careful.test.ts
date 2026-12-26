@@ -11,6 +11,7 @@ import type { Body } from "../../scripts/fake-model";
 import { answer } from "../../scripts/fake-model";
 import { app, HOUR, ME, MODEL_URL, refusal, STRANGER, switchOnModel } from "../test.setup";
 import type { App } from "../test.setup";
+import { understand } from "../../src/live/understand";
 
 const COURT = "court hearing at 10, statistics exam at 2, dinner with Ana at 7";
 const COURT_READ = {
@@ -323,4 +324,38 @@ test("a date stays a date when the model takes them for a colleague, and what no
     { says: laptop, acts: false },
   ]);
   expect(seen.questions.map(({ says }) => says).join()).not.toMatch(/laptop/);
+});
+
+test("the day you get is the day you saw while you typed, whatever the model makes of the same words", async () => {
+  const text =
+    "9 standup, 10:30 vet with the dog, pick up Nora from school at 3:30, I need to get to my sister's rehearsal dinner by 5. My sitter cancelled";
+  const day = await blank();
+  const shown = understand(text, (await a.view(day)).day).day;
+  const read = {
+    people: [{ name: "Nora", role: "child", side: "home" }],
+    things: [
+      {
+        key: "vet",
+        said: "10:30 vet with the dog",
+        title: "Vet with the dog",
+        place: "clinic",
+        start: "10:30",
+      },
+      {
+        ...{ key: "dinner", said: "I need to get to my sister's rehearsal dinner by 5" },
+        ...{ title: "Rehearsal dinner with sister", place: "food", start: "15:00" },
+      },
+    ],
+    news: [
+      {
+        ...{ what: "minding", said: "My sitter cancelled", why: "Your sitter cancelled." },
+        ...{ with: ["the dog", "Nora"], from: "9:00", until: "21:00" },
+      },
+    ],
+  };
+  const { day: made, choice } = await tell(day, "day", text, read, read);
+  for (const what of ["people", "things", "blocks", "wrong", "troubles"] as const)
+    expect(made[what]).toEqual(shown[what]);
+  expect(startOf({ day: made } as Awaited<ReturnType<App["view"]>>, "Rehearsal dinner")).toBe(17 * 60);
+  expect(choice).toBeNull();
 });

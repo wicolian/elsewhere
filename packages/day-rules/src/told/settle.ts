@@ -154,9 +154,6 @@ export function settle(
 
 export const notUnderstood = (said: string) =>
   `I did not understand "${said.replace(/^["“”]+|[.!?"“”]+$/g, "")}".`;
-/** Who a sentence is about that says that nobody knows what they were going to do. */
-export const idleIn = (says: string) =>
-  /^I don't know what (.+) was going to do in your day\.$/s.exec(says)?.[1] ?? null;
 /** The words that a sentence like that is about. */
 export const missedIn = (says: string) => /^I did not understand "(.+)"\.$/s.exec(says)?.[1] ?? null;
 

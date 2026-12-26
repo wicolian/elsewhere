@@ -31,14 +31,17 @@ import {
   OVER,
   OVERSLEPT,
   READY_AT,
+  READY_THEN,
   RIDE,
   RIDE_TROUBLE,
   SCHOOL,
   SENT_HOME,
   SOONER_LATER,
   STAY_IN,
+  START_NOW,
   STAY_ON,
   STOPPED,
+  THEIR_RIDE,
   THERE_AT,
   WAITING_FOR,
   WEATHER,
@@ -55,6 +58,7 @@ import {
   noSitter,
   overslept,
   SITTER,
+  theirRide,
 } from "./wrong-people.ts";
 import { onlyThen } from "./wrong-hours.ts";
 import {
@@ -71,6 +75,7 @@ import {
   notStarted,
   nowhereUntil,
   readyAt,
+  readyThen,
   runsOver,
   shift,
   slower,
@@ -173,7 +178,7 @@ const CHECKS: readonly Check[] = [
   // Above LATE: in "running late, the dentist hasn't started yet" it is the dentist who is late.
   { when: (c) => c.sounds(NOT_STARTED), does: notStarted, orGoOn },
   // Above MOVED: after "my boss says I start at 7pm" a shift until 2 still ends at 2.
-  { when: (c) => c.sounds(CALLED_IN) && c.hasTime, does: calledIn, orGoOn },
+  { when: (c) => (c.sounds(CALLED_IN) || c.sounds(START_NOW)) && c.hasTime, does: calledIn, orGoOn },
   { when: (c) => c.sounds(STAY_ON), does: stayOn, orGoOn },
   { when: (c) => c.sounds(SENT_HOME) && c.jobs().length, does: (c) => c.stuck(c.jobs().at(-1)!) },
   { when: (c) => c.sounds(LASTS), does: lasts, orGoOn },
@@ -182,6 +187,8 @@ const CHECKS: readonly Check[] = [
   { when: (c) => c.sounds(THERE_AT), does: nowhereUntil },
   // Above NOT_FREE and MOVED: "can't leave the house till the plumber has been, and he is now coming between 3 and 5".
   { when: (c) => c.sounds(WAITING_FOR), does: waitsFor, orGoOn },
+  // Above everything about the ways: in "my brother's car broke down" yours is fine.
+  { when: (c) => c.sounds(THEIR_RIDE), does: theirRide, orGoOn },
   { when: (c) => c.sounds(/\bdriver\b/) && c.sounds(RIDE_TROUBLE), does: slower },
   { when: (c) => c.sounds(HURT), does: hurt },
   { when: (c) => c.sounds(ILL) || (c.sounds(OFF_SCHOOL) && c.child()), does: ill },
@@ -191,6 +198,7 @@ const CHECKS: readonly Check[] = [
   // Above HELD, NOT_FREE and CANT: "the plumber got held up and won't be here till 2" says when he comes.
   { when: (c) => c.sounds(NOT_READY), does: notReady, orGoOn },
   { when: (c) => !c.about && c.hasTime && c.sounds(READY_AT), does: readyAt, orGoOn },
+  { when: (c) => c.hasTime && c.sounds(READY_THEN), does: readyThen, orGoOn },
   // Above the rides, WEATHER and LATE: "Rob is stuck in traffic" makes Rob late, and not your own trips slow.
   { when: (c) => c.sounds(ON_THE_WAY) && !c.hasTime, does: lateGuest, orGoOn },
   { when: (c) => c.sounds(HELD) && (c.named() || !c.sounds(/^\s*(?:he|she|they|it)\b/)), does: held },

@@ -54,6 +54,7 @@ const HEADER = /^\s*(?:(?:in the|this|tomorrow|today)\s+)?(?<part>morning|aftern
 /** "3 calls today: 9.30 with Acme, 11 with Bolt." What follows are calls. */
 const COUNTED =
   /^(?:so )?(?:i |i've |we |there are |there's )?(?:have |got |have got )?(?:a couple of|two|three|four|five|six|\d) (?<what>\w+?)s(?: (?:today|tomorrow|to do|booked|lined up))?$/;
+const ONE_OF_THEM = /^(?:and )?(?:one )?(?:at )?\d[\d:.]*(?: ?[ap]m)? with\b/;
 const GOES_ON = /^(?:with|w\/|at|in|near|on|for)\s(?!between\b|the meantime\b|there\b)/;
 const WITH_A = /^(\s(?:from|at|in) [a-z]+(?: [a-z]+)?) with (?:a|an|one|two|my) /;
 /** "At work for 1, finish at 9" */
@@ -105,7 +106,13 @@ export function piecesIn(text: string, clause: readonly Span[]): Piece[] {
       part = header.groups!.part === "night" ? "evening" : (header.groups!.part as PartOfDay);
       continue;
     }
-    if (counted) {
+    // "9 emails, 10 call" is a list by the hour. "3 calls, 9.30 with Acme" is not.
+    const isCounted =
+      counted &&
+      (/^\D/.test(said) ||
+        / (?:today|tomorrow|to do|booked|lined up)$/.test(said) ||
+        clause.some((one) => one.from > span.from && ONE_OF_THEM.test(inside(low, one))));
+    if (isCounted) {
       what = counted.groups!.what!;
       continue;
     }

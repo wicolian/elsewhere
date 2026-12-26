@@ -53,6 +53,7 @@ async function tellIf(ctx: QueryCtx, { weekend, me }: Seated, one: If, real: Thi
   const { clashes } = await worlds.preview(ctx, one.world);
   const other = one.by === me ? one.to : one.by;
   const isYes = (who: Person) => one.yes.some((yes) => yes.who === who && yes.picture === picture);
+  const mySkip = one.yes.some((yes) => yes.who === me && yes.picture === picture && yes.skip);
   // Only that there is something at that hour, and only once they have the same picture in front of them. Never what it is.
   const isBusy =
     one.opened &&
@@ -71,7 +72,14 @@ async function tellIf(ctx: QueryCtx, { weekend, me }: Seated, one: If, real: Thi
     last: one.last,
     picture,
     moved,
-    things: things.filter(({ who }) => who.includes(me)).map(told),
+    things: things
+      .filter(({ who }) => who.includes(me))
+      .map((thing) => {
+        // What you said you would skip for this.
+        const isGiven =
+          isPrivate(thing) && mySkip && moved.some(({ thing: id }) => meet(thing, get(things, id)));
+        return { ...told(thing), off: thing.off || isGiven };
+      }),
     busy: isBusy ? NAMES[other] : null,
     yes: { me: isYes(me), other: isYes(other) },
     /** Somebody made something else real meanwhile, about the very same thing. */

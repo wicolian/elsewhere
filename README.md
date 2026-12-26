@@ -2,7 +2,7 @@
 
 **Don’t ask. Show them.**
 
-You want to move Saturday’s dinner. Drag it to Sunday, and Dad sees it move in his own weekend, next to the choir you did not know about. He puts it at five. Until you both say yes it is a live copy of the database, and nothing has changed for anybody. **[Drag dinner](https://elsewhere.kelashik.in)**, and Dad answers with a face and a voice.
+You want to move Saturday’s dinner. Drag it to Sunday, and Dad sees it move in his own weekend, next to the choir you did not know about. He puts it at five. Or just talk to him: say “You can sing for us!” and he answers out loud, gives up choir and moves dinner himself. Until you both say yes it is a live copy of the database, and nothing has changed for anybody. **[Drag dinner](https://elsewhere.kelashik.in)**, and Dad answers with a face and a voice.
 
 ## Your day fell apart. Eight ways to fix it.
 
@@ -32,7 +32,7 @@ await worlds.merge(ctx, world); // keep it, in one transaction
 
 ## Try it in three minutes
 
-1. [Show Dad another dinner](https://elsewhere.kelashik.in). Then be Dad yourself, or let somebody next to you be him on their own phone.
+1. [Show Dad another dinner](https://elsewhere.kelashik.in), and talk him out of choir. Then be Dad yourself, or let somebody next to you be him on their own phone.
 2. [Break a sample day](https://elsewhere.kelashik.in/demo?broke=fever&see=eight) and ask for a day that works.
 3. Two planners who disagree each say why. Tap who is right: that one makes your day, and tells you its plan. Each of the eight has a face, filmed with Hedra, and a voice of its own.
 4. Look inside and say what you want different: "Can the dentist be at four?" It changes its own copy, and takes it back with one tap.

@@ -2,7 +2,9 @@
 // there. The sound waits for a tap, because whoever opens a page may sit in a quiet room.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LINES, type Line } from "../../../convex/weekend/lines";
+import type { Voice } from "../../live/speech/useVoice";
 import { fetchFilm, isCalm } from "../day/films";
+import { moveLips } from "../day/lips";
 
 export const DADS_FACE = "/talk/show-hello.webp";
 const fetchLine = (line: Line) => fetchFilm(`/talk/show-${line}.mp4`);
@@ -36,8 +38,19 @@ type Props = {
   next: Line | null;
   /** -1 to 1: where he looks. */
   lean: number;
+  /** What he answers to something you said. Then his mouth moves in the clip of that line, and these are the words. */
+  words: string | null;
+  voice: Voice;
+  /** The sound of those words */
+  aloud(n: number): Promise<ArrayBuffer>;
+  /** You have said something, and he has not answered yet. */
+  isAsked: boolean;
+  /** Goes to the line where you talk to him. Missing where he can't answer. */
+  talk?: () => void;
 };
-export function Dad({ line, n, next, lean }: Props) {
+/** How long he needs for one letter, when nobody hears him. */
+const LETTER_MS = 58;
+export function Dad({ line, n, next, lean, words: own, voice, aloud, isAsked, talk }: Props) {
   const films = useRef<(HTMLVideoElement | null)[]>([null, null]);
   /** Which of the two is on top. The other one gets ready behind it, so he never blinks out between two lines. */
   const [top, bring] = useState<0 | 1 | null>(null);
@@ -47,7 +60,8 @@ export function Dad({ line, n, next, lean }: Props) {
   const [isSpeaking, speak] = useState(false);
   useEffect(() => void loadAhead(), []);
 
-  const play = useCallback(async (line: Line, isWanted: boolean) => {
+  /** `isMute`: only his face, for words that are not in the clip. */
+  const play = useCallback(async (line: Line, isWanted: boolean, isMute = false) => {
     if (isCalm() && !isWanted) return;
     const back = front.current ? 0 : 1,
       node = films.current[back];
@@ -56,7 +70,8 @@ export function Dad({ line, n, next, lean }: Props) {
       const src = await fetchLine(line);
       if (node.src !== src) node.src = src;
       if (node.currentTime) node.currentTime = 0;
-      node.muted = !loud.current;
+      node.muted = isMute || !loud.current;
+      node.loop = isMute;
       await node.play().catch(async () => {
         // This browser wants another tap for sound. He speaks on without.
         node.muted = true;
@@ -70,7 +85,46 @@ export function Dad({ line, n, next, lean }: Props) {
       bring(null); // the picture and the words carry it
     }
   }, []);
-  useEffect(() => void play(line, false), [line, n, play]);
+  const his = useRef({ voice, aloud });
+  useEffect(() => void (his.current = { voice, aloud }));
+  // The words wait a moment for the voice, so that both come together.
+  const [heard, hear] = useState(-1);
+  useEffect(() => {
+    const { voice, aloud } = his.current;
+    if (own === null) {
+      voice.hush();
+      void play(line, false);
+      return;
+    }
+    let gone = false;
+    let still: (() => void) | undefined;
+    const late = setTimeout(() => hear(n), 1600);
+    void voice
+      .say(() => aloud(n))
+      .catch(() => false)
+      .then(async (isOut) => {
+        clearTimeout(late);
+        if (gone) return;
+        hear(n);
+        if (!isOut || isCalm()) return;
+        setLoud((loud.current = true));
+        await play(line, false, true);
+        const node = films.current[front.current];
+        if (gone || !node) return;
+        still = moveLips(node, his.current.voice);
+      });
+    return () => {
+      gone = true;
+      clearTimeout(late);
+      still?.();
+    };
+  }, [line, n, own, play]);
+  const isTalking = own !== null && voice.state === "saying";
+  useEffect(() => {
+    if (own === null || isTalking) return;
+    films.current.forEach((node) => node && node.loop && node.pause());
+    speak(false);
+  }, [own, isTalking]);
   // While something is in the air, the clip for where it is now stands ready behind him.
   useEffect(() => {
     if (!next || isCalm()) return;
@@ -86,6 +140,12 @@ export function Dad({ line, n, next, lean }: Props) {
   const listen = () => {
     loud.current = !isLoud;
     setLoud(!isLoud);
+    if (isLoud) voice.hush();
+    // What he answered is not in any clip.
+    else if (own !== null) {
+      voice.ready();
+      return void voice.say(() => aloud(n)).catch(() => {});
+    }
     if (isLoud) return films.current.forEach((node) => node && (node.muted = true));
     // A phone lets only those speak that were started by a finger, so both start now.
     films.current.forEach((node) => {
@@ -96,7 +156,9 @@ export function Dad({ line, n, next, lean }: Props) {
     films.current[front.current ? 0 : 1]?.pause();
     void play(line, true);
   };
-  const { says, from, until } = LINES[line];
+  const { says, from, until } =
+    own === null ? LINES[line] : { says: own, from: 0, until: own.length * LETTER_MS };
+  const isThinking = isAsked || (own !== null && heard !== n);
   const words = says.split(" ");
   return (
     <section className="dad" aria-label="Dad">
@@ -120,9 +182,10 @@ export function Dad({ line, n, next, lean }: Props) {
         ))}
       </div>
       <div className="dad-words">
-        <p className="dad-says" key={n} aria-live="polite">
-          <span className="unseen">Dad says: {says}</span>
-          {words.map((word, i) => (
+        <p className={"dad-says" + (says.length > 60 ? " long" : "")} key={n} aria-live="polite">
+          <span className="unseen">{isThinking ? "Dad is thinking" : `Dad says: ${says}`}</span>
+          {isThinking && <Dots />}
+          {(isThinking ? [] : words).map((word, i) => (
             <span
               key={i}
               aria-hidden="true"
@@ -132,14 +195,29 @@ export function Dad({ line, n, next, lean }: Props) {
             </span>
           ))}
         </p>
-        <button type="button" className="dad-sound" aria-pressed={isLoud} onClick={listen}>
-          <Speaker isLoud={isLoud} />
-          {isLoud ? "Sound on" : "Hear him"}
-        </button>
+        <div className="dad-taps">
+          <button type="button" className="dad-sound" aria-pressed={isLoud} onClick={listen}>
+            <Speaker isLoud={isLoud} />
+            {isLoud ? "Sound on" : "Hear him"}
+          </button>
+          {talk && (
+            <button type="button" className="dad-sound" onClick={talk}>
+              Talk to him
+            </button>
+          )}
+        </div>
       </div>
     </section>
   );
 }
+
+const Dots = () => (
+  <span className="dad-dots" aria-hidden="true">
+    <i />
+    <i />
+    <i />
+  </span>
+);
 
 const Speaker = ({ isLoud }: { isLoud: boolean }) => (
   <svg

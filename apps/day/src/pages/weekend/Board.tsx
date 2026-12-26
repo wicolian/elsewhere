@@ -1,6 +1,7 @@
 // Two days, and the toys on them. A toy that is held follows the finger directly, without React in between: only when it comes
 // to another hour does the page think again.
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { dayOf } from "../../../convex/weekend/fit";
 import { isCalm } from "../day/films";
 import {
   atOf,
@@ -58,6 +59,11 @@ type Props = {
 };
 
 const FRAMES = ["paint", "plaster", "broken"] as const;
+/** In colour each toy has a small picture of its own, a fifth of the size: that is all the first screen needs. */
+const pictureOf = (toy: string, frame: number) =>
+  frame
+    ? { backgroundImage: `url(/toys/${toy}.webp)`, backgroundPositionY: `${(frame * 100) / 3}%` }
+    : { backgroundImage: `url(/toys/first/${toy}.webp)` };
 const TREES: [toy: string, x: number, size: number][] = [
   ["tree0", 21, 0.86],
   ["tree2", 37, 1],
@@ -282,7 +288,13 @@ export function Board({ toys, isIf, ghosts, source, hand, carrier, wag, holding,
             .filter(Boolean)
             .join(" ")}
           data-look={one.look}
-          style={{ zIndex: one.isMoved ? 4 : 3 }}
+          style={
+            {
+              zIndex: one.isMoved ? 4 : 3,
+              "--hour": shareOf(xOf(one.at, 1000), 1000),
+              "--day": dayOf(one.at),
+            } as object
+          }
           tabIndex={one.isHidden || !holding ? -1 : 0}
           aria-hidden={one.isHidden || undefined}
           aria-label={`${one.name}, ${onAt(one.at)}${one.off ? ", off" : ""}${
@@ -297,14 +309,7 @@ export function Board({ toys, isIf, ghosts, source, hand, carrier, wag, holding,
         >
           <span className="art" aria-hidden="true">
             {FRAMES.map((frame, i) => (
-              <i
-                key={frame}
-                className={frame}
-                style={{
-                  backgroundImage: `url(/toys/${one.toy}.webp)`,
-                  backgroundPositionY: `${(i * 100) / 3}%`,
-                }}
-              />
+              <i key={frame} className={frame} style={pictureOf(one.toy, i)} />
             ))}
           </span>
           {carrier && <img className="carrier" src={carrier} alt="" />}
@@ -356,8 +361,7 @@ function Ground({ look }: { look: "paint" | "plaster" }) {
               style={{
                 left: `${x}%`,
                 scale: String(size),
-                backgroundImage: `url(/toys/${toy}.webp)`,
-                backgroundPositionY: `${(frame * 100) / 3}%`,
+                ...pictureOf(toy, frame),
               }}
             />
           ))}

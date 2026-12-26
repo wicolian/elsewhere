@@ -49,6 +49,8 @@ export const view = query({
       from: day.from ?? null,
       midnight: day.midnight,
       sample: day.sample !== null,
+      /** What is different for them. An old letter does not know, and then it is all of what it is about. */
+      shows: letter.shows ?? null,
       // Only what the letter is about, and of that only what this person needs to know.
       things: things
         .filter(({ key }) => letter.about.includes(key))
@@ -130,6 +132,9 @@ async function take(
     ...(isPart ? { cant: refused.map(({ key }) => key) } : {}),
   });
   await ctx.scheduler.runAfter(0, internal.phone.news.answered, { letter: letter._id });
+  const row = refused.length ? await ctx.db.get("days", letter.day) : null;
+  // Leo is still ill, whoever has said no since.
+  const because = row?.wrongBy ? row.because : (row?.wrong ?? undefined);
   const { name, role } = people.find(({ key }) => key === letter.to) ?? { name: "They", role: "adult" };
   for (const thing of refused) {
     const why = `${name} said no.`;
@@ -151,6 +156,7 @@ async function take(
     await ctx.db.patch("days", letter.day, {
       wrong: letter.ifNo?.find((one) => one.thing === thing.key)?.says ?? why,
       wrongBy: letter._id,
+      because,
     });
     await remember(ctx, letter.day, name, thing.title);
   }

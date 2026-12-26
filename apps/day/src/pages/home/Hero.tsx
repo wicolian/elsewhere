@@ -1,24 +1,20 @@
 import { useQuery } from "convex/react";
-import { TEMPERS } from "day-rules";
 import { useState } from "react";
 import { useLocation } from "wouter";
 import { api } from "../../../convex/_generated/api";
-import { Canvas } from "../../land";
 import { server } from "../../live/account";
 import type { Given } from "../New";
-import { Mugshot } from "../day/Crew";
-import { fallsApart } from "./film";
-import { HEADLINE, PITCH, START } from "./pitch";
+import { Copies } from "./Copies";
+import { DAY, START } from "./pitch";
 
+/** Whoever reads "AI" here gets one: it is only said while a model can be reached. */
 function Planners() {
   const status = useQuery(api.ask.planners);
   return (
     <>
-      {!status || status.live
-        ? PITCH
-        : status.earlier
-          ? "Eight planners can replay a previous AI run."
-          : "Eight planners try it out. Nothing changes until you pick one."}
+      {status?.earlier && !status.live
+        ? "Eight planners can replay a previous AI run."
+        : `Eight ${status?.live ? "AI " : ""}planners. Nothing changes until you pick one.`}
     </>
   );
 }
@@ -32,19 +28,11 @@ export function Hero() {
   }
   return (
     <section className="hero" aria-labelledby="promise">
-      <h2 id="promise">
-        {HEADLINE[0]}
-        <br />
-        {HEADLINE[1]}
-      </h2>
-      <div className="film">
-        <Canvas paint={fallsApart} label="One call from school, and half of the day is red." />
-        <div className="scale" aria-hidden="true">
-          {["8 am", "10", "12 pm", "2", "4", "6", "8", "10 pm"].map((t) => (
-            <span key={t}>{t}</span>
-          ))}
-        </div>
+      <div className="again">
+        <h2 id="promise">{DAY.title}</h2>
+        <p>{DAY.lead}</p>
       </div>
+      <Copies />
       <div className="entry">
         <form
           onSubmit={(e) => {
@@ -76,11 +64,6 @@ export function Hero() {
           )}
           {!server && <button className="go">{START.says}</button>}
         </form>
-        <div className="faces" aria-hidden="true">
-          {TEMPERS.map(({ key }) => (
-            <Mugshot of={key} key={key} />
-          ))}
-        </div>
         <p>{server ? <Planners /> : "Eight planners work in your browser."}</p>
       </div>
     </section>

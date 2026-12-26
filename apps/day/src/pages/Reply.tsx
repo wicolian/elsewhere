@@ -1,13 +1,14 @@
 import { useMutation, useQuery } from "convex/react";
-import { inside, list } from "day-rules";
-import { useEffect, useState } from "react";
+import { inside, list, upper } from "day-rules";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "wouter";
 import { api } from "../../convex/_generated/api";
 import { useTitle } from "../site/title";
 import { faceOf, Film } from "./day/Film";
+import { Changes, TheirStrip, Who, whyIn } from "./day/TheirDay";
 import { Header } from "../ui/Header";
 import { dateOf } from "../ui/when";
-import { actorOf, TheirPart, type Letter } from "./reply/Part";
+import { actorOf, showsOf, type Letter } from "./reply/Part";
 import { YesOrNo } from "./reply/YesOrNo";
 import "./reply/reply.css";
 
@@ -40,8 +41,19 @@ function Message({ letter, token }: { letter: Letter; token: string }) {
   const [changing, setChanging] = useState(false);
   const [cant, select] = useState<string[] | null>(null);
   const actor = actorOf(letter);
+  // Nobody of a real day is known here by more than their name.
+  const ink = actor && actor.role !== "desk" ? actor.ink : undefined;
   const needed = things.filter(({ needsYou }) => needsYou);
   const canAnswer = asks && (state === "sent" || (state === "yes" && changing));
+  const shows = useMemo(() => showsOf(letter), [letter]);
+  const why = whyIn(text);
+  // What they can't do loses its colour again, and all of it when they said no.
+  const lost =
+    state === "no"
+      ? things.filter((one) => !letter.partly || letter.refused.includes(one.title)).map(({ key }) => key)
+      : canAnswer
+        ? (cant ?? [])
+        : [];
   const close = () => {
     select(null);
     setChanging(false);
@@ -49,18 +61,20 @@ function Message({ letter, token }: { letter: Letter; token: string }) {
   return (
     <article className="invitation">
       <div className="address">
-        {actor && actor.role !== "desk" && (
-          <span
-            className="actor"
-            aria-hidden="true"
-            style={{ backgroundImage: "url(/toys/person" + (actor.ink % 5) + ".webp)" }}
-          />
-        )}
+        {ink !== undefined && <Who name={to} ink={ink} />}
         <div>
-          <h1>{sample && asks && state === "sent" ? `Reply as ${inside(to)}` : `For ${inside(to)}`}</h1>
+          <h1>
+            {needed.length || shows.length
+              ? `${inside(to).replace(/^\p{Ll}/u, upper)}’s day`
+              : `For ${inside(to)}`}
+          </h1>
           <p>
             {sample ? (
-              "This is a made-up day."
+              asks && state === "sent" ? (
+                `A made-up day. You are ${inside(to)}.`
+              ) : (
+                "This is a made-up day."
+              )
             ) : (
               <>
                 {from && <>From {from}, </>}
@@ -70,10 +84,15 @@ function Message({ letter, token }: { letter: Letter; token: string }) {
           </p>
         </div>
       </div>
-      <TheirPart letter={letter} cant={canAnswer ? cant : null} />
+      {!!shows.length && (
+        <div className="their-part">
+          {why && <p className="because">“{why}”</p>}
+          <TheirStrip shows={shows} ink={ink} big cant={lost} />
+          {!(canAnswer && cant) && <Changes shows={shows} />}
+        </div>
+      )}
       <div className="message">
         {film?.url && canAnswer && <Film face={faceOf(film.toy)} url={film.url} />}
-        <p className="bubble">{text}</p>
         {canAnswer ? (
           <YesOrNo token={token} things={needed} cant={cant} pick={select} changing={changing} done={close} />
         ) : (
@@ -85,6 +104,7 @@ function Message({ letter, token }: { letter: Letter; token: string }) {
             )}
           </Receipt>
         )}
+        <p className="bubble">{text}</p>
       </div>
     </article>
   );

@@ -18,8 +18,13 @@ export const weekendTables = {
     dad: words("played", "person"),
     /** Jo adds a cake for real, once, while somebody looks at a what if. */
     cake: words("no", "coming", "there"),
-    /** What our Dad said last. `n` counts, so that the same line can come twice. Only his own phone hears of it. */
-    said: v.union(v.null(), v.object({ line, n: v.number() })),
+    /**
+     * What our Dad said last. `n` counts, so that the same line can come twice. With `words` it is no line from a clip, but an
+     * answer to what you said to him. Only his own phone hears of it.
+     */
+    said: v.union(v.null(), v.object({ line, n: v.number(), words: v.optional(v.string()) })),
+    /** The last things you and our Dad said to each other, in your own words. It goes when the weekend goes. */
+    chat: v.optional(v.array(v.object({ by: words("mia", "dad"), says: v.string() }))),
     /** How often dinner was put on top of something of his. */
     refused: v.number(),
     at: v.number(),

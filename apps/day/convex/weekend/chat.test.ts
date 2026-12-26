@@ -1,0 +1,67 @@
+// @vitest-environment edge-runtime
+// A model speaks for Dad. Whatever it comes up with: this is what it can do, and what it gets to know.
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { api, internal } from "../_generated/api";
+import { app, ME, MORNING, refusal } from "../test.setup";
+import type { App } from "../test.setup";
+import { at } from "./fit";
+
+const MIA = "the-phone-of-mia-0123456789",
+  DAD = "the-phone-of-dad-0123456789";
+const { open: door, see: look } = api.weekend,
+  { chat } = internal.weekend;
+
+let a: App;
+beforeEach(async () => {
+  vi.useFakeTimers({ now: MORNING });
+  a = app();
+  await a.t.mutation(door.start, { visitor: ME, mia: MIA, dad: DAD });
+});
+afterEach(() => vi.useRealTimers());
+
+const see = async (seat: string) => (await a.t.query(look.see, { seat }))!;
+const say = (text: string) => a.t.mutation(chat.listen, { seat: MIA, text });
+type Put = { name: string; day: "saturday" | "sunday"; hour: number; skipChoirFor: string };
+/** What the model gives back to `text`. Null: he said it and did it. */
+async function dad(text: string, says: string, ...puts: (Partial<Put> & { hour: number })[]) {
+  const { weekend } = await say(text);
+  return await a.t.mutation(chat.answer, {
+    ...{ weekend, says, isAgain: false },
+    puts: puts.map((put) => ({ name: "Dinner", day: "sunday" as const, skipChoirFor: "", ...put })),
+  });
+}
+
+test("he moves only what they share, only in the copy, and misses choir only for a reason that Mia gave", async () => {
+  expect(await dad("Haircut at five?", "The haircut at five.", { name: "Haircut", hour: 17 })).toMatch(
+    /no Haircut/,
+  );
+  expect(await dad("Choir at five?", "Choir at five.", { name: "Choir", hour: 17 })).toMatch(/yours alone/);
+  expect(await dad("Dinner at seven?", "Sunday at seven.", { hour: 19 })).toMatch(/your choir is then/);
+  // A reason of his own making is none, and asking nicely is none.
+  for (const reason of ["It is her birthday", "please, just once"])
+    expect(await dad("Please, just once?", "Sunday at seven.", { hour: 19, skipChoirFor: reason })).toMatch(
+      /no reason/,
+    );
+  // Sent back, he has neither said nor done anything.
+  expect(await see(DAD)).toMatchObject({ said: null, ifs: [] });
+
+  const why = "Jo turns forty";
+  expect(await dad(`Sunday at seven, ${why}!`, "Seven it is.", { hour: 19, skipChoirFor: why })).toBe(null);
+  const his = await see(DAD),
+    hers = await see(MIA);
+  expect(his.ifs[0]!.things.find(({ name }) => name === "Choir")!.off).toBe(true);
+  expect(hers.ifs[0]!.yes).toEqual({ me: false, other: true });
+  expect(JSON.stringify(hers)).not.toContain("Choir");
+  // Nothing is real before she says so.
+  expect(hers.now.find(({ name }) => name === "Dinner")!.at).toBe(at(0, 19));
+});
+
+test("the model hears nothing of what Mia has alone, and a person on his phone is not spoken for", async () => {
+  expect(JSON.stringify(await say("What suits you?"))).not.toContain("Haircut");
+  const { weekend } = await say("And now?");
+  await a.t.mutation(door.play, { seat: DAD, dad: "person" });
+  expect(await refusal(say("Hello?"))).toMatch(/Talk to them/);
+  // An answer that was on its way when they took over is dropped.
+  await a.t.mutation(chat.answer, { weekend, says: "Five!", puts: [], isAgain: true });
+  expect(JSON.stringify(await see(DAD))).not.toContain("Five!");
+});

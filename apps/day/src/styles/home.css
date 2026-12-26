@@ -15,6 +15,21 @@
   font-weight: 493;
   letter-spacing: -0.061em;
 }
+.again {
+  display: grid;
+  gap: 10px;
+  padding-inline: var(--edge);
+  text-align: center;
+}
+.again p {
+  font-size: 17px;
+  color: var(--ink-3);
+  text-wrap: balance;
+}
+/* What comes later has its height already, so the foot does not jump. */
+.rest-room {
+  height: 3400px;
+}
 .film {
   width: 100%;
   height: clamp(305px, 41svh, 570px);
@@ -25,7 +40,7 @@
   top: 91%;
   width: min(80.96%, 1602px);
   left: 50%;
-  transform: translateX(-50%);
+  transform: translateX(calc(-50% + var(--pan, 0px)));
   display: flex;
   justify-content: space-between;
   gap: 0;
@@ -71,19 +86,49 @@
   margin: 20px 0 0;
   font-size: 15px;
 }
+.copies {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  margin-top: 28px;
+  padding-inline: 12px;
+}
 .faces {
   display: flex;
   justify-content: center;
-  margin-top: 22px;
+}
+.faces button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 52px;
 }
 .faces img {
   width: 40px;
   height: 40px;
-  margin-inline: -4px;
   box-shadow: 0 0 0 3px var(--paper);
+  transition:
+    scale 0.3s var(--ease),
+    filter 0.3s;
 }
-.entry .faces + p {
-  margin-top: 10px;
+/* Whoever's copy it is stands there in colour, like what they change. */
+.faces:has([aria-pressed="true"]) button:not([aria-pressed="true"], :hover) img {
+  filter: grayscale(1) contrast(0.8) brightness(1.12);
+}
+.faces [aria-pressed="true"] img {
+  scale: 1.22;
+}
+.copies p {
+  text-align: center;
+  font-size: 17px;
+  color: var(--ink-2);
+}
+.copies p b {
+  display: block;
+  color: var(--ink);
+}
+.copies p:has(b:only-child) {
+  min-height: 2lh;
 }
 .compose {
   display: flex;
@@ -242,7 +287,6 @@
   .scale {
     top: 89%;
     width: 795px;
-    left: calc(50% + 64px);
   }
   .entry {
     margin-top: 28px;

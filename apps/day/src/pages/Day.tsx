@@ -1,5 +1,5 @@
 import { needsPlan, problems, SAMPLES, type Day } from "day-rules";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { InCopy } from "../live/day";
 import type { DayApp, Plan } from "../live/types";
 import { Stage } from "../land/Stage";
@@ -35,6 +35,14 @@ export function DayPage({ app, other, call }: Props) {
   const [listens, listen] = useState(false);
   /** And whoever has the best plan after a no may tell them too, unless they have pressed stop. */
   const hears = useRef(false);
+  /** Who argued in this round, and who did before it. */
+  const argues = useRef<string[]>([]);
+  const [past, leave] = useState<string[]>([]);
+  const argue = useCallback((keys: string[]) => void (argues.current = [...argues.current, ...keys]), []);
+  const nextRound = () => {
+    leave((before) => [...before, ...argues.current]);
+    argues.current = [];
+  };
   /** The planner they agree with, until the next eight begin. */
   const [sided, side] = useState<string>();
   const [spoken, speak] = useState<Spoken | null>(null);
@@ -52,6 +60,7 @@ export function DayPage({ app, other, call }: Props) {
     if (!asking) {
       ask(true);
       side(undefined);
+      nextRound();
       app.solve();
     }
   };
@@ -112,6 +121,8 @@ export function DayPage({ app, other, call }: Props) {
       blame(null);
       keep(false);
       side(undefined);
+      leave([]);
+      argues.current = [];
       previous.current = state?.id;
     }
     for (const l of state?.letters ?? []) if (l.state === "sent") history.current.add(l.id ?? l.to);
@@ -175,6 +186,8 @@ export function DayPage({ app, other, call }: Props) {
     show(false);
     hear(null);
     side(undefined);
+    leave([]);
+    argues.current = [];
     app.restart();
   };
   const local = { ...app, restart: reset };
@@ -232,12 +245,15 @@ export function DayPage({ app, other, call }: Props) {
             }}
             sided={sided}
             side={side}
+            past={past}
+            argue={argue}
             open={select}
             back={() => look(null)}
             said={asked?.says}
             help={async (text) => {
               again.current = known(day);
               side(undefined);
+              nextRound();
               hear(startingOver(eight, text));
               const isHeard = await app.tell(text);
               if (!isHeard) hear(null);
@@ -246,6 +262,7 @@ export function DayPage({ app, other, call }: Props) {
             takeBack={(wish) => {
               again.current = 0;
               side(undefined);
+              nextRound();
               hear(startingOver(eight));
               app.takeBack(wish);
             }}

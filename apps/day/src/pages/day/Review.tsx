@@ -1,15 +1,18 @@
-import { letters as draft, nameOf, toTell, type Day } from "day-rules";
+import { letters as draft, inside, nameOf, toTell, type Day } from "day-rules";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { shownTo } from "../../../convex/shows";
 import { useAccount } from "../../live/account";
 import { keepName, lastName } from "../../live/name";
 import type { Clash, DayApp, Plan, Settled } from "../../live/types";
 import { Landscape } from "./Landscape";
 import { WhoSends } from "./Mail";
 import { Settle } from "./Settle";
+import { ShownTo } from "./Shown";
 import { inOrder, messages, once } from "./words";
 
 type Props = { app: DayApp; real: Day; day: Day; plan: Plan; clashes: Clash[]; back(): void };
 
+/** Nobody is asked anything here. Each of them is shown their own day with the change in it, and only their yes makes it real. */
 export function Review({ app, real, day, plan, clashes, back }: Props) {
   useLayoutEffect(() => {
     window.scrollTo(0, 0);
@@ -19,8 +22,11 @@ export function Review({ app, real, day, plan, clashes, back }: Props) {
   const { key } = plan;
   // A plan only says who hears what. What each message is about says whose yes it has to wait for.
   const letters = useMemo(() => {
-    const about = new Map(draft(real, day).map((one) => [one.to, one.about]));
-    return plan.letters.map((one) => ({ ...one, about: about.get(one.to) ?? one.about }));
+    const about = new Map(draft(real, day).map((one) => [one.to, one.about])),
+      shows = shownTo(real, day);
+    return plan.letters.map((one) => ({
+      ...{ ...one, about: about.get(one.to) ?? one.about, shows: shows.get(one.to) ?? one.shows },
+    }));
   }, [real, day, plan.letters]);
   const { sample } = app.state!;
   const account = useAccount();
@@ -36,8 +42,6 @@ export function Review({ app, real, day, plan, clashes, back }: Props) {
   const committed = useRef(false);
   const changed = letters.filter((l) => drafts[l.to] !== undefined && drafts[l.to]!.trim() !== l.text);
   const unresolved = clashes.some((c) => !settled[c.key]);
-  const sends = !!sample;
-  const caption = messages(letters.length, sends, yours.length);
 
   async function save() {
     busy(true);
@@ -93,13 +97,15 @@ export function Review({ app, real, day, plan, clashes, back }: Props) {
   return (
     <main className="review">
       <Landscape id={key} day={day} real={real} view="messages" />
-      <h1 tabIndex={-1}>{letters.length ? "Review messages" : "Keep this plan?"}</h1>
+      <h1 tabIndex={-1}>{letters.length ? "Show them" : "Keep this plan?"}</h1>
       <p>
         {sample
-          ? "This is a sample. Nobody real gets a message."
-          : owning?.mail?.on
-            ? "Your mail sends to saved addresses. You pass on the rest."
-            : caption}
+          ? "They are made up. This is what each of them sees."
+          : !letters.length
+            ? messages(0, false, yours.length)
+            : owning?.mail?.on
+              ? "This is what each of them sees. Your mail takes it to saved addresses, you pass on the rest."
+              : "This is what each of them sees. You send them the link."}
       </p>
       {owning?.mail && !!letters.length && <WhoSends mail={owning.mail} />}
       {owning && !!letters.length && (
@@ -121,27 +127,35 @@ export function Review({ app, real, day, plan, clashes, back }: Props) {
         }}
       >
         <fieldset disabled={saving} className="mail">
-          {inOrder(day, letters).map((l) => (
-            <label key={l.to}>
-              <span>
-                {nameOf(day, l.to)}
-                <small>{once(day, letters, l) ?? (l.asks ? "Reply needed" : "For information")}</small>
-              </span>
-              <textarea
-                value={drafts[l.to] ?? l.text}
-                required
-                maxLength={600}
-                rows={2}
-                ref={(a) => {
-                  if (a) {
-                    a.style.height = "auto";
-                    a.style.height = a.scrollHeight + "px";
+          <ul>
+            {inOrder(day, letters).map((l) => {
+              const later = once(day, letters, l);
+              return (
+                <ShownTo
+                  key={l.to}
+                  {...{ day, to: l.to, shows: l.shows }}
+                  stand={later ?? (l.asks ? "Has to say yes" : "Only sees it")}
+                  look={later ? "later" : l.asks ? "asks" : "told"}
+                  words={
+                    <textarea
+                      aria-label={`Message to ${nameOf(day, l.to)}`}
+                      value={drafts[l.to] ?? l.text}
+                      required
+                      maxLength={600}
+                      rows={2}
+                      ref={(a) => {
+                        if (a) {
+                          a.style.height = "auto";
+                          a.style.height = a.scrollHeight + "px";
+                        }
+                      }}
+                      onChange={(e) => set({ ...drafts, [l.to]: e.currentTarget.value })}
+                    />
                   }
-                }}
-                onChange={(e) => set({ ...drafts, [l.to]: e.currentTarget.value })}
-              />
-            </label>
-          ))}
+                />
+              );
+            })}
+          </ul>
         </fieldset>
         {yours.length > 0 && (
           <section>
@@ -183,8 +197,8 @@ export function Review({ app, real, day, plan, clashes, back }: Props) {
               ? "Keeping the plan"
               : plan.doing !== null
                 ? plan.doing
-                : sends && letters.length
-                  ? `Keep and send ${letters.length} sample ${letters.length === 1 ? "message" : "messages"}`
+                : letters.length
+                  ? `Show ${letters.length === 1 ? inside(nameOf(day, letters[0]!.to)) : `${letters.length} people`}`
                   : "Make this my day"}
           </button>
         </div>

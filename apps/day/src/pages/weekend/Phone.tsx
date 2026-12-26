@@ -1,20 +1,29 @@
 // One phone in somebody's hand. It knows one side of the weekend, and it works the same on this screen and on a real phone.
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "wouter";
 import { NAMES } from "../../../convex/weekend/fit";
 import type { Tell } from "../../live/problem";
 import { Board } from "./Board";
-import { DADS_FACE } from "./Dad";
+import { Face, FACES } from "./Face";
 import { overThere, sceneOf, useNews, useSource, useTrying, type Scene } from "./look";
 import { hour, onAt, upon } from "./places";
 import { usePress, type Idea, type Seen, type Side } from "./side";
-import { howItEnded, inside, upper, whatIf, yours } from "./words";
+import { brings, howItEnded, inside, upper, whatIf, yours } from "./words";
 
 /** Where to go once this weekend is settled. */
 export type Onward = { href: string; says: string };
-type Props = { side: Side; isFront: boolean; onward: Onward; tell: Tell };
+type Props = {
+  side: Side;
+  isFront: boolean;
+  onward: Onward;
+  /** The other one is about to show something. */
+  isTheirTurn?: boolean;
+  tell: Tell;
+};
+/** So long after a tap here, whatever moves was moved by that tap. */
+const OURS_MS = 2000;
 
-export function Phone({ side, isFront, onward, tell }: Props) {
+export function Phone({ side, isFront, onward, isTheirTurn = false, tell }: Props) {
   const seen = side.seen!;
   const { ifs, me } = seen;
   const mine = ifs.find(({ by }) => by === me) ?? null,
@@ -32,7 +41,10 @@ export function Phone({ side, isFront, onward, tell }: Props) {
   const { isBusy, press } = usePress(tell);
   const scene = sceneOf(seen, idea, trying ?? overThere(hand), news?.id ?? null);
   const source = useSource(scene);
-  const them = NAMES[me === "mia" ? "dad" : "mia"];
+  const other = me === "mia" ? "dad" : "mia",
+    them = NAMES[other];
+  const tapped = useRef(0);
+  const isOurs = Date.now() - tapped.current < OURS_MS;
 
   // It is only seen once it is really on a screen that somebody has in front of them.
   const isNew = !!idea && idea === theirs && !idea.opened && isFront;
@@ -48,7 +60,7 @@ export function Phone({ side, isFront, onward, tell }: Props) {
     ? ofIdea({ idea, scene, seen, them, isTheirsHeld: hand?.by !== me && !!hand, isTrying: !!trying })
     : scene.isIf
       ? { title: whatIf(scene.moved, seen.now), under: "Nobody sees this yet." }
-      : ofNow(seen, them);
+      : ofNow(seen, them, isTheirTurn);
   const own = scene.inWay.find((one) => one.isPrivate) ?? null;
   const can = idea && !isHeld && !trying ? choicesFor({ idea, scene, side, own: !!own, them }) : [];
   const canUndo = !idea && !scene.isIf && seen.last?.canUndo;
@@ -72,7 +84,10 @@ export function Phone({ side, isFront, onward, tell }: Props) {
                 key={id}
                 type="button"
                 aria-pressed={view === id}
-                onClick={() => choose({ among, view: id })}
+                onClick={() => {
+                  tapped.current = Date.now();
+                  choose({ among, view: id });
+                }}
               >
                 {says}
               </button>
@@ -81,9 +96,15 @@ export function Phone({ side, isFront, onward, tell }: Props) {
         )}
       </header>
       <div className="weekend-says" aria-live="polite">
+        {words.isFromThem && (
+          <p className="weekend-from">
+            <Face who={other} />
+            {them} shows you this:
+          </p>
+        )}
         <h2>{words.title}</h2>
         <p className={news ? "news" : words.isBad ? "bad" : ""}>
-          {news && news.by !== me ? `Jo just added ${yours(news.name)} ${upon(news.at)}.` : words.under}
+          {news && news.by !== me ? brings(news) : words.under}
         </p>
       </div>
       <Board
@@ -92,13 +113,23 @@ export function Phone({ side, isFront, onward, tell }: Props) {
         isIf={scene.isIf}
         ghosts={scene.ghosts}
         source={source}
+        carrier={isOurs ? undefined : FACES[other]}
         hand={hand}
         // With an idea of your own open, the weekend as it is only to look at.
         holding={!idea && mine ? null : holding}
       />
       <div className="weekend-does">
         {can.map(({ says, kind, act }) => (
-          <button key={says} type="button" className={kind} disabled={isBusy} onClick={() => press(act)}>
+          <button
+            key={says}
+            type="button"
+            className={kind}
+            disabled={isBusy}
+            onClick={() => {
+              tapped.current = Date.now();
+              void press(act);
+            }}
+          >
             {says}
           </button>
         ))}
@@ -133,17 +164,11 @@ export function Phone({ side, isFront, onward, tell }: Props) {
   );
 }
 
-export function Face({ who }: { who: Seen["me"] }) {
-  return who === "dad" ? (
-    <img className="weekend-face" src={DADS_FACE} alt="" />
-  ) : (
-    <i className="weekend-face mia" aria-hidden="true" />
-  );
-}
+type Words = { title: ReactNode; under: ReactNode; isBad?: boolean; isFromThem?: boolean };
 
-type Words = { title: ReactNode; under: ReactNode; isBad?: boolean };
-
-function ofNow({ last, me }: Seen, them: string): Words {
+function ofNow({ last, me }: Seen, them: string, isTheirTurn: boolean): Words {
+  if (isTheirTurn)
+    return { title: `${them} is thinking.`, under: `Or drag something, and show it to ${them} first.` };
   if (!last) return { title: "This weekend", under: `Drag something, and show it to ${them}.` };
   return howItEnded(last, me, them);
 }
@@ -156,7 +181,14 @@ type About = {
   isTheirsHeld: boolean;
   isTrying: boolean;
 };
-function ofIdea({ idea, scene, seen, them, isTheirsHeld, isTrying }: About): Words {
+function ofIdea(about: About): Words {
+  const { idea, seen } = about;
+  // Whoever has not answered yet hears first of all that somebody else has moved it, and not the page.
+  // Once it has been moved here, it is not what they showed any more.
+  const isFromThem = idea.by !== seen.me && idea.yes.other && !idea.yes.me && !idea.inWay.length;
+  return { ...whatItSays(about), isFromThem };
+}
+function whatItSays({ idea, scene, seen, them, isTheirsHeld, isTrying }: About): Words {
   const isMine = idea.by === seen.me,
     [clash] = scene.inWay,
     title = whatIf(scene.moved, seen.now);
@@ -164,9 +196,8 @@ function ofIdea({ idea, scene, seen, them, isTheirsHeld, isTrying }: About): Wor
   const now = stuck && seen.now.find(({ id }) => id === stuck);
   if (now)
     return {
-      title: `${upper(inside(now.name))} has moved meanwhile.`,
-      under: `For real, it is ${onAt(now.at)} now. Does this what if still count?`,
-      isBad: true,
+      title: `This what if is old: ${inside(now.name)} is now ${onAt(now.at)}.`,
+      under: null,
     };
   if (clash)
     return {
@@ -182,16 +213,16 @@ function ofIdea({ idea, scene, seen, them, isTheirsHeld, isTrying }: About): Wor
   if (isTrying) return { title, under: "It fits your weekend." };
   // What it is stays theirs.
   if (idea.busy) return { title, under: `${them} has something then.` };
-  if (idea.yes.other && !isMine && !idea.yes.me)
-    return { title, under: `${them} shows you this. It fits your weekend.` };
+  if (idea.yes.other && !isMine && !idea.yes.me) return { title, under: "It fits your weekend." };
   if (idea.yes.other)
-    return { title: `${them} says yes ${yesTo(scene)}.`, under: "One tap, and it is so for everybody." };
+    return { title: `${them} says yes ${yesTo(scene)}.`, under: "One tap, and it is real for you both." };
   if (idea.yes.me)
     return {
       title: isMine ? (idea.opened ? `${them} is looking.` : `Waiting for ${them}.`) : "You said yes.",
       under: isMine ? "If something moves there, it moves here." : `It is real when ${them} says yes, too.`,
     };
-  return { title, under: "It fits your weekend." };
+  // Whoever moves their own idea is for it. So somebody else has moved this one.
+  return { title, under: `${isMine ? `${them} has moved it. ` : ""}It fits your weekend.` };
 }
 const yesTo = ({ moved }: Scene) =>
   moved.length === 1 ? `to ${hour(moved[0]!.at)} ${upon(moved[0]!.at)}` : "to all of it";
@@ -210,6 +241,8 @@ function choicesFor({ idea, scene, side: { act, seen }, own, them }: For): Choic
     act: () => act.end(idea),
   });
   const isTight = scene.inWay.length > 0 || !!idea.busy;
+  // Something else about the same thing is real already. There is one way on: put this one away.
+  if (idea.inWay.length) return [end("Put it away", "go")];
   if (idea.state === "draft")
     return [{ says: `Show ${them}`, kind: "go", act: () => act.show(idea, own) }, end("Never mind")];
   const no = end(isMine ? "Take it back" : "No");
@@ -219,7 +252,6 @@ function choicesFor({ idea, scene, side: { act, seen }, own, them }: For): Choic
     kind: scene.inWay.length ? "secondary" : "go",
     act: () => act.yes(idea, own),
   });
-  if (idea.inWay.length) return [yes("Yes, it still counts"), end("Leave it")];
   const [clash] = scene.inWay;
   const first = clash
     ? yes(own ? `Yes, skip it` : "Yes anyway")

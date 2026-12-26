@@ -129,6 +129,11 @@
 .dad-face video.on {
   opacity: 1;
 }
+.dad-taps {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 14px;
+}
 .dad-sound {
   display: inline-flex;
   align-items: center;
@@ -138,6 +143,7 @@
   font-size: 15px;
   font-weight: 540;
   color: var(--ink-2);
+  white-space: nowrap;
 }
 .dad-sound:hover {
   color: var(--ink);
@@ -151,6 +157,117 @@
 }
 .dad-says > span:not(.unseen) {
   animation: spoken 0.24s both;
+}
+.dad-says.long {
+  font-size: 20px;
+  line-height: 1.25;
+  letter-spacing: -0.025em;
+}
+.dad-dots {
+  display: inline-flex;
+  gap: 6px;
+  padding: 10px 0;
+}
+.dad-dots i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--ink-3);
+  animation: ponder 1s infinite alternate;
+}
+.dad-dots i:nth-child(2) {
+  animation-delay: 0.2s;
+}
+.dad-dots i:nth-child(3) {
+  animation-delay: 0.4s;
+}
+@keyframes ponder {
+  to {
+    opacity: 0.2;
+    transform: translateY(-4px);
+  }
+}
+
+@media (min-width: 860px) {
+  /* However much he says, the two weekends stay side by side. */
+  .dad {
+    height: 196px;
+  }
+  .dad-says.long {
+    font-size: 19px;
+  }
+  /* The line where you talk to him is in sight anyway. */
+  .dad-taps > :nth-child(2) {
+    display: none;
+  }
+  .weekend-phone:not(.dads) > .weekend-does {
+    margin-top: 0;
+  }
+}
+
+/* Talking to him */
+.weekend-say {
+  margin-top: 10px;
+}
+.dads > .weekend-say {
+  margin-top: auto;
+  padding-top: 14px;
+}
+.dads > .weekend-say + .weekend-does {
+  min-height: 0;
+  margin-top: 0;
+  padding-top: 0;
+}
+.weekend-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.weekend-field input {
+  width: 100%;
+  height: 52px;
+  padding: 0 104px 0 18px;
+  border: 1px solid var(--field);
+  border-radius: 26px;
+  background: #fff;
+  font: inherit;
+  font-size: 17px;
+  color: var(--ink);
+}
+.weekend-field input::placeholder {
+  color: var(--ink-3);
+}
+.weekend-field > button {
+  position: absolute;
+  right: 4px;
+}
+.weekend-field > .mic {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+}
+.weekend-ideas {
+  min-height: 44px;
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  margin-top: 2px;
+}
+.weekend-ideas button {
+  min-height: 44px;
+  padding: 0 12px;
+  font-size: 15px;
+  font-weight: 540;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.weekend-ideas button:hover {
+  color: var(--ink);
+}
+.weekend-ideas button:disabled {
+  opacity: 0.45;
 }
 @keyframes spoken {
   from {
@@ -226,7 +343,12 @@
   width: 66px;
   height: 66px;
   margin-left: -33px;
+}
+.weekend-board .plaster .plank i {
   background-size: 100% 400%;
+}
+.weekend-board .paint .plank i {
+  background-size: 100%;
 }
 .weekend-board .ghost {
   position: absolute;
@@ -287,6 +409,9 @@
   background-size: 100% 400%;
   opacity: 0;
   transition: opacity 0.42s;
+}
+.weekend-toy .art .paint {
+  background-size: 100%;
 }
 .weekend-toy .art :is(.paint, .plaster) {
   transition-delay: var(--wait, 0ms);
@@ -408,6 +533,25 @@
   }
 }
 
+/* Drawn while the site was built. It knows no width yet, and fetches only what is in sight. */
+.first .weekend-toy {
+  left: calc(36px + var(--hour) * (100% - 72px));
+  top: calc(var(--day) * 160px + 82px);
+}
+.first :is(.plaster, .broken) {
+  display: none;
+}
+@media (min-width: 860px) {
+  .first .weekend-phone:not(.dads) .dad {
+    display: none;
+  }
+}
+@media (max-width: 859px) {
+  .first .dads {
+    display: none;
+  }
+}
+
 /* Two phones in hand */
 .weekend-who {
   display: flex;
@@ -426,8 +570,20 @@
   border-radius: 50%;
   object-fit: cover;
 }
-.weekend-face.mia {
-  background: #f1dccb url("/toys/person2.webp") -45px -35px / 124px auto no-repeat;
+.weekend-from {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 560;
+  animation: rise 0.32s var(--ease);
+}
+.weekend-says .weekend-from {
+  margin: 0 0 5px;
+  color: var(--ink);
+}
+.weekend-from .weekend-face {
+  width: 26px;
+  height: 26px;
 }
 .weekend-views,
 .weekend-turn {
@@ -455,7 +611,7 @@
   box-shadow: var(--lift);
 }
 .weekend-who + .weekend-says {
-  height: 116px;
+  height: 132px;
   margin-bottom: 8px;
 }
 .weekend-who + .weekend-says h2 {
@@ -573,19 +729,31 @@
   .weekend-page .made {
     display: none;
   }
+  .weekend-page .top {
+    padding-block: 8px 4px;
+  }
+  .weekend-page main {
+    padding-top: 0;
+  }
   .weekend-page h1 {
     font-size: 31px;
   }
+  .weekend-lead {
+    margin-top: 5px;
+    font-size: 16px;
+    line-height: 1.3;
+    text-wrap: balance;
+  }
   .weekend-pair {
     grid-template-columns: minmax(0, 1fr);
-    padding: 12px 8px 0;
+    padding: 10px 8px 0;
   }
   .weekend-phone {
-    padding: 12px 14px 14px;
+    padding: 10px 14px 10px;
     border-radius: 28px;
   }
   .dad {
-    grid-template-columns: 132px minmax(0, 1fr);
+    grid-template-columns: 116px minmax(0, 1fr);
     gap: 14px;
     margin-bottom: 0;
   }
@@ -595,10 +763,16 @@
   .dad-says {
     font-size: 20px;
   }
+  .dad-sound {
+    margin-top: 0;
+  }
+  .dad-says.long {
+    font-size: 17px;
+  }
   .weekend-says {
     display: block;
-    height: 62px;
-    margin: 12px 0 0;
+    height: 56px;
+    margin: 10px 0 0;
   }
   .weekend-says h2 {
     font-size: 21px;
@@ -611,7 +785,7 @@
     margin-inline: -6px;
   }
   .weekend-who + .weekend-says {
-    height: 84px;
+    height: 98px;
     margin: 4px 0;
   }
   .weekend-who + .weekend-says h2 {

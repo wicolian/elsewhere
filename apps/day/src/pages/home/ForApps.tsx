@@ -16,7 +16,7 @@ export function ForApps() {
   }
   return (
     <section className="builders" aria-label="For builders">
-      <h2>For builders: the same copies, in your app.</h2>
+      <h2>Your app can do this, too.</h2>
       <p>Three agents clean up one live shop. Nobody asked for what is red.</p>
       <table className="shop-preview">
         <caption>“{store.job}”</caption>

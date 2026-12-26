@@ -1,0 +1,197 @@
+// "I can't get to the office before 12", "stuck at home until 11", "the gym is shut till nine", "we have to be out of there
+// by four": where somebody can't be, and until when or from when. Everywhere else the day goes on. No plan may put them there
+// in those hours, so this is a block and no new time: what they do about it is for the planners.
+import { isAhead } from "../problems.ts";
+import { HOME } from "../types.ts";
+import type { Minute, Thing } from "../types.ts";
+import { BRINGS, MIDNIGHT, NOON } from "./clause.ts";
+import type { Clause } from "./clause.ts";
+import { namedIn } from "./new-times.ts";
+import type { Time } from "./times.ts";
+
+type Away = {
+  side: "before" | "after";
+  /** The place in their words. Empty: they named none. */
+  place: string;
+  /** leaves: they can't get away from home. here: they are kept where they are. shut: nobody can be there. */
+  how: "gone" | "leaves" | "here" | "shut";
+  /** Without a word for it in the day this may just as well be a plan. */
+  isMaybe?: true;
+};
+
+const HOUR =
+    "(?:(?:at|about|around|gone|past|after|nearly|almost|like|maybe|probably|at least) )*(?:\\d|noon\\b|midday\\b|half\\b|quarter\\b|(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\\b)",
+  START =
+    "(?:^|[,;] ?)(?:(?:and|but|so|because|cos|now|sorry|also|then|ok|oh|ugh|looks like|turns out|i think|i guess) )*",
+  ADVERBS = "(?:(?:really|just|probably|definitely|also|still|even|now|only|sadly|unfortunately) )*",
+  ME = `(?:(?:i|we|i'm|we're|i am|we are|i'll|we'll|i will|we will) )?${ADVERBS}`,
+  NOT =
+    "(?:can't|cannot|can not|won't|couldn't|will not|not|never|unable to)(?: (?:be able to|able to|going to|gonna))?",
+  BE =
+    "(?:be|get|getting|make it|make|making it|arrive|arriving|reach|reaching|come|coming|show up|turn up|go|going|start|do|leave|leaving)",
+  PLACE = "(?<place>(?: (?!before\\b|until\\b|till\\b|after\\b|past\\b|by\\b)[^\\s,]+){0,6}?)",
+  UNTIL = `(?:before|until|till) ${HOUR}`;
+
+/** Those that say it of themselves, the most telling first. */
+const BEFORE = [
+  `${START}${ME}${NOT} ${ADVERBS}(?<does>${BE})${PLACE} ${UNTIL}`,
+  `\\b(?:earliest|soonest)(?: that)? (?:i|we)(?: can|'ll| will| could)?(?: possibly)?(?<does> ${BE})?${PLACE}(?: is|'s| would be| will be)? ${HOUR}`,
+  `${START}(?:i|we)(?: can|'ll| will| could) (?:now )?only ${BE}${PLACE} (?:from|at|by|after|around|about) ${HOUR}`,
+].map((said) => new RegExp(said));
+/** "The garage says 10 at the earliest" */
+const AT_EARLIEST = new RegExp(
+  `${START}(?:(?:the |my )?(?:garage|mechanic|breakdown \\w+|recovery|tow truck|aa|rac)\\b.*? |${ME}(?:${BE})?(?: there| in)? ?)${HOUR}\\S*(?: ?[ap]m)?,? (?:at the )?(?:very )?earliest\\b`,
+);
+/** "I'll get there about 12 instead of 11". By itself that is a plan, and after bad news it is what comes of it. */
+const ARRIVES = new RegExp(
+  `${START}(?:(?:i|we)(?:'ll| will|'m|'re| am| are)? ${ADVERBS}(?:going to |gonna )?)?(?:be|get|getting|arrive|arriving|make it|land|landing|due)(?<place>(?: (?:there|here|in|back|into work|to work|at work|to the office|at the office))?) (?:(?:at|by|for|only|not until|until|till|from|more like|closer to) )*${HOUR}`,
+);
+const HERE = new RegExp(
+    `${START}(?:i'm|i am|we're|we are|i'll be|gonna be|still)(?: still| stuck| probably| gonna be| going to be)* (?:stuck )?here (?:until|till) ${HOUR}`,
+  ),
+  AT_HOME = new RegExp(
+    `${START}(?:i'm|i am|we're|we are|i'll be|we'll be)?(?: ?(?:still|stuck|alone|trapped|kept|needed|home))*(?: at)? home\\b(?: alone)?(?: with [^,]*?)? (?:until|till) ${HOUR}`,
+  ),
+  IS_KEPT = /\b(?:stuck|alone|trapped|kept|needed)\b/;
+const SHUT = new RegExp(
+  `${START}(?:the |my |our |your )?(?<place>[\\p{L}' -]+?)(?:(?:'s| is| are|'re)?(?: \\w+)? (?:closed|shut|locked)(?: up)?(?: again)? (?:until|till)|(?: (?:doesn't|don't|won't|isn't|aren't|not|does not))(?: be)? (?:open|opening|opens)(?: up)?(?: again)? (?:until|till|before)|(?: only|'s only| now) (?:open|opens|opening)(?: up)? (?:at|from|after)) ${HOUR}`,
+  "u",
+);
+const EVERYBODY = "(?:(?:i|we|you|everybody|everyone|they all|all of us) )?";
+const AFTER = [
+  `${START}(?:${ME}${NOT}|(?:nobody|no one) (?:can|may|is allowed to)) (?:stay|be|remain|hang around)${PLACE} (?:after|past|beyond|later than|longer than) ${HOUR}`,
+].map((said) => new RegExp(said));
+const LEAVES = new RegExp(
+    `${START}${EVERYBODY}${ADVERBS}(?:have|has|need|needs|must|got|'ve got|gotta|should)(?: got)?(?: to)? (?<does>leave|be out of|be away from|be gone from|get out of|get away from|vacate|clear out of|be off)${PLACE} (?:by|before|no later than|at) ${HOUR}`,
+  ),
+  IS_OUT = /^(?:be|get|clear)/;
+/** Not a place: "won't be ready until 3". */
+const NO_PLACE =
+  /^(?:ready|done|finished|fixed|open|available|free|able|over|delivered|allowed|the last|the first|to (?:the |my )?bed|up|asleep|working|happy|paid|sure)\b/;
+
+/** "The boiler man is stuck at another job, won't be here til 4": it is somebody else who won't. */
+const IS_THEIRS = /\b(?:he|she|they|he's|she's|they're)\b|^[^,]*\b(?:rang|called|texted|messaged)\b/;
+
+/** What a sentence says about where they can't be. Null: nothing. `low`: in lower case, with plain quotes. */
+export function awayIn(low: string): Away | null {
+  const own = low.search(/[,;] ?(?=(?:[a-z']+ )?(?:can't|cannot|won't|not|stuck|here|home)\b)/);
+  if (own > 0 && IS_THEIRS.test(low.slice(0, own)) && !/^[,;] ?(?:so )?(?:i|we)\b/.test(low.slice(own)))
+    return null;
+  for (const like of BEFORE) {
+    const found = like.exec(low);
+    if (!found) continue;
+    const place = found.groups!.place!.trim();
+    if (NO_PLACE.test(place)) return null;
+    if (!/^\s?leav/.test(found.groups!.does ?? "") && !/^out of the (?:house|flat)/.test(place))
+      return { side: "before", place, how: "gone" };
+    // Out of work comes last: then it is the work that takes longer.
+    return !place || HOUSE.test(place) ? { side: "before", place, how: "leaves" } : null;
+  }
+  if (AT_EARLIEST.test(low)) return { side: "before", place: "", how: "gone" };
+  if (HERE.test(low)) return { side: "before", place: "", how: "here" };
+  if (AT_HOME.test(low) && IS_KEPT.test(low)) return { side: "before", place: "home", how: "leaves" };
+  for (const like of AFTER) {
+    const found = like.exec(low);
+    if (found) return { side: "after", place: found.groups!.place!.trim(), how: "gone" };
+  }
+  const leaves = LEAVES.exec(low)?.groups;
+  if (leaves?.place?.trim() && !/^ for\b/.test(leaves.place))
+    return {
+      ...{ side: "after", place: leaves.place.trim(), how: "gone" },
+      ...(IS_OUT.test(leaves.does!) ? {} : { isMaybe: true }),
+    };
+  const shut = SHUT.exec(low)?.groups?.place;
+  return shut ? { side: "before", place: shut.trim(), how: "shut", isMaybe: true } : null;
+}
+/** Whether a sentence is that kind of news. `agreed`: what the day has. */
+export function isAwayNews(low: string, agreed: readonly { title: string; of: unknown }[]): boolean {
+  const said = awayIn(low);
+  return !!said && (!said.isMaybe || namedIn(said.place, agreed) !== null);
+}
+/** "I'll be there around 12", after they said what went wrong. */
+export const isArrival = (low: string) => ARRIVES.test(low);
+
+const HOUSE = /^(?:out of )?(?:the |my |our )?(?:house|home|flat|apartment|door)$/,
+  SMALL = /^(?:(?:in|into|to|at|on|back|the|my|our|over|up|down|inside|near|for|with|from|of|out|a) )*/,
+  /** No place in particular, so all of them. */
+  ANYWHERE = /^(?:|there|here|in|back|out|over|anywhere|anything|it|that|this|town|on time|today|home)$/,
+  WORK = /^(?:work|office|job|desk|shift|(?:to|in|at)? ?work)$/,
+  INTO_WORK = /^(?:back )?in(?:to work| work)?$/;
+export const isAway = (thing: Thing) => thing.place !== "online" && thing.where !== HOME;
+
+/** The sentence and what it does to the day. False when it names a place that nothing of the day is at. */
+export function notThere(c: Clause): boolean {
+  const said =
+    awayIn(c.low) ?? (isArrival(c.low) ? ({ side: "before", place: "", how: "gone" } as const) : null);
+  const time = c.times.findLast(({ from }) => !INSTEAD_OF.test(c.low.slice(0, from))) ?? c.times.at(-1);
+  if (!said || !time) return false;
+  const ahead = c.day.things.filter((t) => t.state === "on" && isAhead(c.day, t)),
+    out = ahead.filter(isAway);
+  const { you } = c.people,
+    now = Math.max(c.day.minute, 0);
+  // Work that goes on longer is news about the work, and `notOutBefore` knows what to do with it.
+  if (said.how === "leaves" && !said.place && c.jobs().length) return false;
+  if (said.how === "leaves") return c.block(you, now, hourIn(c, time, out, "before"), HOME);
+  if (said.how === "here") {
+    const at = out.filter((t) => t.start <= c.day.minute && t.doer === "you").at(-1);
+    const until = hourIn(c, time, out, "before");
+    return at ? c.block(you, now, until, at.where) : c.block(you, now, until, null, null);
+  }
+  const meant = placesIn(said.place, out);
+  // A call has no place, and an hour that somebody can't do is an hour they can't do.
+  if (!meant || (said.how === "shut" && meant === "all")) return false;
+  const about = meant === "all" ? out : out.filter((t) => meant.includes(t.where)),
+    hour = hourIn(c, time, about, said.side);
+  // The nursery opens later, so that is when you bring them: only the nursery ever had a say in that hour.
+  if (said.how === "shut") {
+    const theirs = about.filter((t) => t.start < hour && BRINGS.test(t.title));
+    for (const t of theirs) c.reschedule(t, hour, hour + t.end - t.start);
+    if (theirs.length) return true;
+  }
+  const [from, until] = said.side === "before" ? [now, hour] : [hour, MIDNIGHT];
+  // A place that is shut is shut for everybody who had to be there.
+  const who =
+    said.how === "shut"
+      ? ["you", ...about.flatMap((t) => [t.doer, ...t.with])].filter((key) => key)
+      : [you.key];
+  for (const place of meant === "all" ? [null] : meant)
+    for (const person of c.people.all.filter(({ key, role }) => role !== "desk" && who.includes(key)))
+      c.block(person, from, until, null, place);
+  return true;
+}
+const INSTEAD_OF = /\b(?:instead of|rather than|not)(?: at)? *$/;
+
+/** Every place of the day they may mean, "all" when they mean no place in particular, and null when it is in none of them. */
+function placesIn(said: string, out: readonly Thing[]): string[] | "all" | null {
+  const bare = said.replace(SMALL, "").trim(),
+    jobs = out.filter(({ place }) => place === "work").map(({ where }) => where);
+  if ((INTO_WORK.test(said) || WORK.test(bare)) && jobs.length) return [...new Set(jobs)];
+  if (ANYWHERE.test(bare)) return "all";
+  const words = wordsIn(bare);
+  const points = out.map((t) => {
+    const own = wordsIn(`${t.title} ${t.where}`);
+    return words.filter((word) => own.some((one) => isSame(one, word))).length;
+  });
+  const most = Math.max(0, ...points);
+  return most ? [...new Set(out.filter((_, i) => points[i] === most).map(({ where }) => where))] : null;
+}
+const wordsIn = (said: string) =>
+  (said.toLowerCase().match(/[\p{L}\p{N}']{3,}/gu) ?? [])
+    .map((word) => word.replace(/'?s$/, ""))
+    .filter((word) => !/^(?:the|and|with|for|from)$/.test(word));
+const isSame = (a: string, b: string) =>
+  a === b || (a.length > 4 && b.length > 4 && (a.startsWith(b) || b.startsWith(a)));
+
+/** "2.30" is the one of the two that is nearer to what they can't be at. */
+function hourIn(
+  c: Clause,
+  { start: { minute, sure } }: Time,
+  about: readonly Thing[],
+  side: Away["side"],
+): Minute {
+  const all = (sure || minute >= NOON ? [minute] : [minute, minute + NOON]).filter((at) => at > c.day.minute),
+    [first = minute] = all;
+  const far = (at: Minute) =>
+    Math.min(...about.map((t) => Math.abs((side === "before" ? t.start : t.end) - at)));
+  return about.length ? (all.toSorted((a, b) => far(a) - far(b))[0] ?? first) : first;
+}

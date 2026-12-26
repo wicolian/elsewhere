@@ -1,4 +1,4 @@
-import { isAhead, inThing, room, wayBetween } from "../problems.ts";
+import { inThing, isAhead, canDoNothing, room, wayBetween } from "../problems.ts";
 import { needsAnswer, news } from "../news.ts";
 import { cameFrom } from "../parts.ts";
 import type { Day, Minute, Person, Thing } from "../types.ts";
@@ -21,7 +21,7 @@ export const mates = (day: Day): Person[] => day.people.filter(({ role }) => rol
 /** Can't come at all today. */
 export const isAway = (day: Day, who: string) =>
   day.blocks.some(
-    (one) => one.who === who && one.where === null && one.from <= day.minute && one.until >= 1440,
+    (one) => one.who === who && canDoNothing(one) && one.from <= day.minute && one.until >= 1440,
   );
 
 export const theirs = (day: Day, who: string): Thing[] =>

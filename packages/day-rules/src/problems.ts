@@ -40,7 +40,11 @@ export const wayBetween = (day: Pick<Day, "travel">, first: Thing, next: Thing) 
 };
 /** Can the person do the thing while the block lasts? */
 export const fitsBlock = (thing: Thing, block: Block) =>
-  block.where !== null && (online(thing) || same(thing.where, block.where));
+  block.not === undefined
+    ? block.where !== null && (online(thing) || same(thing.where, block.where))
+    : online(thing) || (block.not === null ? same(thing.where, HOME) : !same(thing.where, block.not));
+/** Can do nothing at all then, wherever it is. */
+export const canDoNothing = ({ where, not }: Block) => where === null && not === undefined;
 export const inThing = (thing: Thing, who: string) => thing.doer === who || thing.with.includes(who);
 /** In it, and there while it lasts. Vilma waits for the report, and is free to do something else until then. */
 export const isAtIt = (thing: Thing, who: string) => inThing(thing, who) && !isWaitingFor(thing, who);
@@ -118,7 +122,10 @@ export function troubles(day: Day, before?: Day): Trouble[] {
     if (!driver) continue;
     const way = wayTo(day, thing);
     const block = day.blocks.find(
-      (b) => b.who === driver.key && overlap(way, { start: b.from, end: b.until }),
+      (b) =>
+        b.who === driver.key &&
+        overlap(way, { start: b.from, end: b.until }) &&
+        (typeof b.not !== "string" || same(thing.where, b.not)),
     );
     if (block) add("blocked", [thing], driver.key, way.start, { block });
     for (const other of ahead)

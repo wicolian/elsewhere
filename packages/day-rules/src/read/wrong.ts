@@ -21,6 +21,7 @@ import {
   isStranded,
   LASTS,
   LATE,
+  LATE_BY_RIDE,
   MISSED,
   MOVED,
   NEVER_CAME,
@@ -59,6 +60,7 @@ import {
   WANTS_ME,
   WEATHER,
 } from "./sounds.ts";
+import { isArrival, awayIn, notThere } from "./wrong-places.ts";
 import {
   away,
   fetch,
@@ -98,6 +100,7 @@ import {
   seesUs,
   shift,
   slower,
+  lateByRide,
   stayIn,
   stayOn,
   waitsFor,
@@ -183,6 +186,13 @@ const HAS_LENGTH = /\b(?:hours?|hrs?|minutes?|mins?|h|m)\b/;
  * to stand above the other. No sentence in `test/` tells the rest of the order apart.
  */
 const CHECKS: readonly Check[] = [
+  // Above every other hour: "I can't get to the office before 12" is about where they are, and moves nothing by itself.
+  { when: (c) => c.hasTime && awayIn(c.low), does: notThere, orGoOn },
+  {
+    when: (c) => c.hasTime && !c.about && isArrival(c.low) && c.sounds(/\binstead\b/),
+    does: notThere,
+    orGoOn,
+  },
   // Above every other hour: in "the client can't do 2, only 4" the last one counts, and "after 4" is no hour yet.
   { when: (c) => c.hasTime && c.sounds(ONLY_WHEN), does: onlyThen, orGoOn },
   { when: (c) => c.hasTime && c.sounds(ONLY_LEFT), does: onlyLeft },
@@ -219,6 +229,8 @@ const CHECKS: readonly Check[] = [
   { when: (c) => c.sounds(THEIR_RIDE), does: theirRide, orGoOn },
   // Above the rides: a strike of teachers stops no bus.
   { when: (c) => c.sounds(NO_SCHOOL) && c.child(), does: (c) => careFor(c, c.child()!, c.now), orGoOn },
+  // Above everything that makes the ways longer: they say how late they are, and that is all there is to it.
+  { when: (c) => c.length() && !c.about && c.sounds(LATE_BY_RIDE), does: lateByRide, orGoOn },
   { when: (c) => c.sounds(ON_THE_ROAD), does: slower },
   { when: (c) => c.sounds(/\bdriver\b/) && c.sounds(RIDE_TROUBLE), does: slower },
   { when: (c) => c.sounds(HURT), does: hurt },

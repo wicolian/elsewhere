@@ -20,6 +20,7 @@ import {
 } from "./sounds.ts";
 import type { Clock } from "./times.ts";
 import { whichRides } from "./which-ride.ts";
+import { isAway } from "./wrong-places.ts";
 import { careFor, late, newThing } from "./wrong-people.ts";
 
 /** What goes for everybody, or for nobody. */
@@ -42,12 +43,16 @@ const TWO_HOURS = 2 * 60;
 const IS_SENTENCE = /(?:'s|'re|\b(?:is|are|will|got|has|have|starts?|begins?|moved|changed))\b/;
 
 /** "An hour earlier", "delayed by 40 minutes". Without a thing it is you who runs late. */
+const LATE_FOR = /\blate (?:for|to|at)\b/;
 export function shift(c: Clause): boolean {
   const minutes = c.length(),
     isYou = /^\s*(?:(?:and|but|so|now|because) )*(?:i|i'm|i've|we|running)\b/.test(c.low),
     thing = c.about ?? c.thing(undefined, { people: !isYou });
   if (!minutes || !thing) return false;
   const by = /earl|soon|forward/.test(SOONER_LATER.exec(c.low)!.groups!.way!) ? -minutes : minutes;
+  // The food bank does not open later because you are late for it.
+  if (by > 0 && isYou && isAway(thing) && LATE_FOR.test(c.low))
+    return c.block(c.people.you, Math.max(c.day.minute, 0), thing.start + by, null, thing.where);
   c.reschedule(thing, thing.start + by, thing.end + by);
   // Until the carer is there, it is you who can't leave.
   if (by > 0 && thing.doer !== "you" && thing.where === HOME && isAhead(c.day, thing))
@@ -430,6 +435,12 @@ export function stayOn(c: Clause): boolean {
   const end = said <= job.end && until && !until.start.sure && said + NOON <= MIDNIGHT ? said + NOON : said;
   if (end <= job.end) return false;
   return c.reschedule(job, job.start, end);
+}
+
+/** "My train is cancelled and I will be two hours late", "my bus is delayed by 40 minutes": then the ways are as long as ever. */
+export function lateByRide(c: Clause): boolean {
+  allOff(c);
+  return late(c);
 }
 
 export function slower(c: Clause): boolean {

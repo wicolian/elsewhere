@@ -14,6 +14,7 @@ const TALK: readonly RegExp[] = [
   // Hello, thanks, and thinking aloud
   "hi|hello|hey|hiya|good morning|morning|ok|okay|so|right|well|anyway|thanks?|thank you|cheers|sorry|yes|no|yeah|nope|sure|absolutely|definitely|please|help|please help|help me|can you help(?: me)?|any ideas|what now|what do i do|what should i do|(?:(?:i|we) )?(?:need|could use) (?:some |a bit of )?(?:help|someone|somebody|a hand)(?: to help)?(?: (?:with|from) .+)?|(?:not sure|don't know|no idea) what to do|(?:i )?(?:don't know|dunno|have no idea)|not sure|i'm not sure|no idea|no clue",
   "ugh+|argh+|oh no|oh god|omg|typical|of course|great|brilliant|perfect|lovely|just my luck|what a (?:day|morning|week|mess|nightmare)|(?:i )?can't believe (?:it|this)|wish me luck|fingers crossed|not (?:at |by )?\\d[\\d ]*(?:am|pm)?|as (?:usual|always)|for once|long story",
+  "(?:that|it|this) changes nothing",
   "(?:which|that|it|this)(?:'s| is| was| will be) (?:so |really |very |a bit |just |quite )?(?:annoying|fun|fine|ok|okay|good|great|nice|a pain|important|a big deal|the big one|the main thing|not ideal|typical)",
   "(?:i'm |i am |feeling )?(?:so |very |really |already |a bit )*(?:tired|exhausted|knackered|stressed|nervous|excited|panicking|hungry)(?: already| today)?",
   // What there is no more of

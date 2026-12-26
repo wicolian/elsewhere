@@ -100,7 +100,7 @@ export function differing(real: Day, pick: Day, day: Day): Set<string> {
 }
 
 export const itStays = (t: Thing, day: Day) =>
-  `${upper(nameThing(t))} stays at ${clock(t.start)}${byWay(day, t)}`;
+  `${upper(nameThing(t))} ${agree(t, "stays")} at ${clock(t.start)}${byWay(day, t)}`;
 /** ", by taxi". Without a car nothing is saved until they know how they get there. */
 const byWay = (day: Day, t: Thing) => {
   const way = wayThere(day, t);

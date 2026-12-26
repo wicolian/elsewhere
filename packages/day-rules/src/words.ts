@@ -133,7 +133,8 @@ const COMMON = new Set([
     "tapas soup takeaway barbecue bbq bowls bridge bingo matinee orchestra brass carol nativity soundcheck crew speech wrap table five six escape allotment buggy toddler brownies cubs scouts " +
     "doctor smear x-ray flu ultrasound antenatal vaccine bloods tattoo manicure lashes brows personal oil tyre tire van taxi cab checkout keys results survey stock stocktake ward portfolio thesis viva crit critique " +
     "desk sleep rest respite teacher parent parents mother father neighbour neighbor " +
-    "repairman engineer technician locksmith plumber electrician glazier roofer handyman courier installer fitter surveyor mechanic man guy recovery repair camera cable sofa washing gas alarm carpet"
+    "repairman engineer technician locksmith plumber electrician glazier roofer handyman courier installer fitter surveyor mechanic man guy recovery repair camera cable sofa washing gas alarm carpet " +
+    "user users class classes lecture lectures lab labs seminar essay deadline deploy release standup stand-up retro demo interview interviews rent landing page wireframe wireframes slides report invoice invoices emails email parcel package recital meds prescription market stall shop"
   ).split(" "),
 ]);
 /** Words end like this, and names hardly ever do: coaching, presentation, counsellor, mammogram. */

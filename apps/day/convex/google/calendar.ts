@@ -3,6 +3,7 @@
 // elsewhere-ignore-file: your calendar is outside of every plan
 import { v } from "convex/values";
 import type { Infer } from "convex/values";
+import { agree } from "day-rules";
 import type { Day } from "day-rules";
 import { accountOf, dayOfAccount, enter, newToken, refuse } from "../access";
 import { internal } from "../_generated/api";
@@ -329,7 +330,8 @@ export function waitsFor(day: Day, letters: Doc<"letters">[], thing: Day["things
           to === key && asks && about.includes(thing.key) && ["sending", "sent", "yes", "no"].includes(state),
       )
       .at(-1);
-    if (last?.state === "no") return `${name} said no, so ${thing.title} stays as it is in your calendar.`;
+    if (last?.state === "no")
+      return `${name} said no, so ${thing.title} ${agree(thing, "stays")} as it is in your calendar.`;
     if (last && last.state !== "yes") return `${name} has not said yes to ${thing.title} yet.`;
   }
   return null;

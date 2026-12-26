@@ -17,8 +17,10 @@ import { sendAsks } from "./asks";
 import { dayOf, enter, guestKey, tell, token, townOf } from "./door";
 import { pulled, way } from "./tables";
 
-/** The rules need a second and the levers a few more. How often somebody looks whether they still move, and when it is over. */
-const WATCH_MS = 3_000,
+/** When somebody looks whether the plans still move. All set at the start, so that one look that fails stops none of the others. */
+const LOOKS_MS = [4, 8, 12, 16, 20, 25, 30, 35, 40, 50, 60].map((s) => s * 1_000),
+  /** This long without a lever is too long, and after this long altogether it is over. */
+  STUCK_MS = 3_000,
   PATIENCE_MS = 40_000;
 const NEWS = 6;
 
@@ -67,9 +69,7 @@ export async function startRound(ctx: MutationCtx, town: Doc<"towns">, visitor: 
     });
   }
   await ctx.scheduler.runAfter(0, internal.team.plans.think, { round });
-  await ctx.scheduler.runAfter(WATCH_MS, internal.team.plans.watch, {
-    ...{ round, stood: [], until: Date.now() + PATIENCE_MS },
-  });
+  for (const ms of LOOKS_MS) await ctx.scheduler.runAfter(ms, internal.team.plans.watch, { round });
   await ctx.scheduler.runAfter(ASK_LIFE_MS, internal.team.plans.stale, { round });
 }
 
@@ -106,8 +106,9 @@ export const thought = internalMutation({
       const todo = found.find((one) => one.way === plan.way)?.pulls ?? [];
       if (!todo.length) await finish(ctx, plan, "failed");
       else {
-        await ctx.db.patch("townPlans", plan._id, { todo });
-        await ctx.scheduler.runAfter(i * 90, internal.team.plans.step, { plan: plan._id });
+        await ctx.db.patch("townPlans", plan._id, { todo, moved: Date.now() });
+        // Not all at the same moment: eight at once are slower than eight in a row.
+        await ctx.scheduler.runAfter(i * 200, internal.team.plans.step, { plan: plan._id });
       }
     }
   },
@@ -126,7 +127,7 @@ export const step = internalMutation({
       ...{ world: plan.world, day: town.day, way: plan.way, pull: next! },
     });
     if (!outcome) return void (await finish(ctx, plan, "failed"));
-    await ctx.db.patch("townPlans", plan._id, { doing: says, outcome, todo });
+    await ctx.db.patch("townPlans", plan._id, { doing: says, outcome, todo, moved: Date.now() });
     if (todo.length) await ctx.scheduler.runAfter(STEP_MS, internal.team.plans.step, args);
     // The copy says whether it works, and not whoever made the plan.
     else await finish(ctx, plan, outcome.problems.length ? "failed" : "done");
@@ -139,26 +140,26 @@ async function finish(ctx: MutationCtx, plan: Doc<"townPlans">, state: "done" | 
     await ctx.db.patch("townRounds", plan.round, { state: "ready" });
 }
 
-const standing = ({ way, todo }: Doc<"townPlans">) => `${way} ${todo?.length ?? "nothing"}`;
-
 /** A step that takes too long is never run again by itself, and its plan would be at work for ever. This picks it up. */
 export const watch = internalMutation({
-  // Where each plan stood the last time.
-  args: { round: v.id("townRounds"), stood: v.array(v.string()), until: v.number() },
-  handler: async (ctx, { round, stood, until }) => {
-    if ((await ctx.db.get("townRounds", round))?.state !== "working") return;
-    const isOver = Date.now() >= until;
-    const slow = (await plansOf(ctx, round)).filter(({ state }) => state === "working");
-    for (const plan of slow) {
+  args: { round: v.id("townRounds") },
+  handler: async (ctx, { round: id }) => {
+    const round = await ctx.db.get("townRounds", id);
+    if (round?.state !== "working") return;
+    const now = Date.now(),
+      age = now - round._creationTime,
+      isOver = age >= PATIENCE_MS,
+      plans = await plansOf(ctx, id);
+    // Thinking twice does no harm: a plan that has its levers keeps them.
+    if (!isOver && age >= 2 * STUCK_MS && plans.some(({ state, todo }) => state === "working" && !todo))
+      await ctx.scheduler.runAfter(0, internal.team.plans.think, { round: id });
+    for (const plan of plans) {
+      if (plan.state !== "working") continue;
       if (isOver) await finish(ctx, plan, "failed");
       // Nothing of a step that failed is left, so it can be done again.
-      else if (plan.todo && stood.includes(standing(plan)))
+      else if (plan.todo && now - (plan.moved ?? 0) >= STUCK_MS)
         await ctx.scheduler.runAfter(0, internal.team.plans.step, { plan: plan._id });
     }
-    if (!isOver)
-      await ctx.scheduler.runAfter(WATCH_MS, internal.team.plans.watch, {
-        ...{ round, stood: slow.map(standing), until },
-      });
   },
 });
 

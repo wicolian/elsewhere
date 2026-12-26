@@ -64,6 +64,8 @@ export const teamTables = {
     state: words("working", "done", "failed"),
     doing: maybeText,
     todo: v.union(v.array(pulled), v.null()),
+    /** When the last lever was pulled. */
+    moved: v.optional(v.number()),
     outcome: v.union(outcome, v.null()),
   })
     .index("by_town", ["town"])

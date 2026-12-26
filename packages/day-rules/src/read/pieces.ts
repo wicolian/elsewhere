@@ -225,6 +225,9 @@ const ENDED =
 /** "Flight 14:55, land 18:20" */
 const ARRIVES =
   /^(?:and |i |we |it )*(?:lands?|landing|arrives?|arriving|gets? (?:in|there)|due in)(?: (?:in|at) [a-z]+)?$/;
+/** "The rehearsal dinner, get there by 5:30" */
+const TO_BE_THERE =
+  /^(?:(?:and|but|so|i|we|just|really|i'm|i've|i'll|we've) )*(?:(?:need|needs|have|has|got|must|should|want|supposed|meant|gotta)(?: to)? )*(?:be|get|arrive|getting|arriving)(?: (?:there|here))?$/;
 const RIDE = /\b(?:flight|plane|train|bus|coach|ferry)\b/i;
 
 /** "Dentist, 11", "lunch at 1, with Sam" and "at work for 1, finish at 9" are one thing each. */
@@ -242,6 +245,15 @@ function add(low: string, pieces: Piece[], next: Piece): void {
   else if (next.shuts && !last.time && isDoneThere(next.words, last.words)) join({ time: next.time });
   else if (!last.time && next.time && isOnlyTimes(low, next, [next.time]))
     join({ time: next.time, part: next.part ?? last.part });
+  // Whoever has to be there by then is there when it begins.
+  else if (
+    !last.time &&
+    next.time &&
+    !next.time.end &&
+    TO_BE_THERE.test(rest) &&
+    looksLikeAThing(flat(last.words).trim())
+  )
+    join({ time: { ...next.time, role: "at" }, part: next.part ?? last.part });
   // "8am, breakfast" is one thing. In "clients at 6, 7 and 8am, breakfast" the 8 is a client.
   else if (
     last.time &&

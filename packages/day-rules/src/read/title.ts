@@ -220,6 +220,8 @@ const TELLING = new Set(
 );
 /** "Pick it up at 5", "Do the pitch": these are fine where they stand. */
 const OBJECT = /^(\p{L}+) (?:it|them|him|her|this|that)\b/iu;
+/** "Get there by 5:30": there is no thing in it, only that they have to be somewhere. */
+const ONLY_GETTING = /^(?:get|getting|arrive|arriving|make it)$/i;
 const MOST_WORDS = 5,
   TITLE_CHARS = 60;
 
@@ -227,7 +229,7 @@ const MOST_WORDS = 5,
 export function isTitle(title: string): boolean {
   const said = isAction(title) ? title.replace(OBJECT, "$1") : title;
   const words = said.match(/[\p{L}\p{N}'’&:.-]+/gu) ?? [];
-  if (!words.length || !/\p{L}/u.test(title)) return false;
+  if (!words.length || !/\p{L}/u.test(title) || ONLY_GETTING.test(title)) return false;
   // "Lunch with Will" and "a call with IT" are about somebody.
   const isName = (i: number) => i > 0 && (/^\p{Lu}/u.test(words[i]!) || /^with$/i.test(words[i - 1]!));
   if (words.some((word, i) => TELLING.has(flat(word)) && !isName(i) && !(i === 0 && isAction(title))))

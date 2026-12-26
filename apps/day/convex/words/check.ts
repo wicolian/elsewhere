@@ -11,6 +11,7 @@ import {
   isToldAgain,
   HOME,
   idleIn,
+  isAsking,
   missedIn,
   nameOf,
   read,
@@ -200,7 +201,11 @@ function withTroubles(before: Day, now: Day, shock: Shock | null, text: string):
       acts: one.acts,
       isIn: isInNews(one, shock),
     }))
-    .filter(({ says }, i, all) => says && all.findIndex((one) => one.says === says) === i)
+    // What they ask for is kept as a wish, or they hear that nobody understood it. It never went wrong.
+    .filter(
+      ({ says, isIn }, i, all) =>
+        says && (isIn || !isAsking(says)) && all.findIndex((one) => one.says === says) === i,
+    )
     .map(({ says, acts, isIn }, _, all) => {
       const others = all.filter((one) => !acts && one.acts).map((one) => one.says);
       return { says, acts: isIn || hasActed(says, shock, others) };

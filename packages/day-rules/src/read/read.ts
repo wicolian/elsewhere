@@ -45,6 +45,7 @@ import type { Hurt } from "./hurt.ts";
 import { asOneVisit } from "./visit.ts";
 import { isBy, whenOf } from "./when.ts";
 import type { Draft } from "./when.ts";
+import { isAsking } from "./wishes.ts";
 import { wrongWith } from "./wrong.ts";
 
 export type Reading = {
@@ -120,8 +121,9 @@ function readWith(
       told.filter((c) => !soundsWrong(inside(low, c)) && !ONLY_WHEN.test(inside(low, c))),
     ).flatMap(({ words, time }) => (time ? [words] : [])),
   ].map((title) => ({ title, of: title }));
+  // "Dad must not look after Leo" is what they want, and sounds just like bad news about Dad.
   const isBad = (said: string) =>
-    soundsWrong(said) ||
+    (soundsWrong(said) && !isAsking(said)) ||
     (ONLY_WHEN.test(said) && namedIn(said, agreed) !== null) ||
     (!!before.things.length && STAY_IN.test(said));
   const all = [

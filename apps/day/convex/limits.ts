@@ -171,8 +171,8 @@ const LIMITS = {
   // A run there costs a third of a cent.
   hedraPerDay: forAll(HEDRA_RUNS_PER_DAY, 4),
   filmPerVisitor: { kind: "fixed window", rate: 2, period: DAY },
-  // Two people at one address have two each. That is less than half of the day, so one address cannot use it up.
-  filmPerAddress: { kind: "fixed window", rate: 4, period: DAY },
+  // Three people at one address have two each, and there is still something left for everybody else that day.
+  filmPerAddress: { kind: "fixed window", rate: 6, period: DAY },
   filmPerDay: forAll(FOR_ALL.film, 1),
   filmInAll: { kind: "fixed window", rate: FILMS_IN_ALL, period: 60 * DAY, start: FROM_CHRISTMAS },
   talkPerVisitor: { kind: "fixed window", rate: 60, period: HOUR },

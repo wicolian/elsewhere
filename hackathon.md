@@ -102,7 +102,7 @@ day itself. Convex features: realtime queries, actions, crons, scheduled functio
 
 ### 2026-12-25 - 38d608b
 
-Type or say your own day and watch the town being built,. Docs with samples that compile. The site is live, served by Convex next to its backend. Your own Google Calendar
+Type or say your own day and watch the town being built. Docs with samples that compile. The site is live, served by Convex next to its backend. Your own Google Calendar
 comes in, the new day goes back when you say so, and your own Gmail can send the messages, all through Composio. Convex features: static hosting, internal
 functions (`apps/day/convex/google/calendar.ts`, `apps/day/convex/google/mail.ts`, `apps/day/src/docs`, `packages/elsewhere/src/component`).
 

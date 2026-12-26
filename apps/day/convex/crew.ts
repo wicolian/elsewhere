@@ -140,7 +140,7 @@ export const briefs = rawQuery({
     const taken: Day[] = again
       ? await Promise.all(done.map(({ world }) => ctx.runQuery(internal.crew.dayIn, { world, day: row._id })))
       : [];
-    return { day, jobs, taken };
+    return { day, jobs, taken, isSample: !!row.sample };
   },
 });
 
@@ -176,12 +176,13 @@ export const tryLevers = internalMutation({
 
 /** The model has said what it had to say. If the day does not work yet, the rules finish it in the same copy. */
 export const thought = internalMutation({
-  args: { ...lease, spent: v.number() },
-  handler: async (ctx, { spent, ...given }) => {
+  args: { ...lease, spent: v.number(), by: v.optional(v.string()) },
+  handler: async (ctx, { spent, by, ...given }) => {
     // Scheduled, so that it is tried again when all eight do this at the same moment.
     await ctx.scheduler.runAfter(0, internal.crew.giveBack, { unused: SPEND_PER_RUN - spent });
     const agent = await atWork(ctx, given);
     if (!agent) return;
+    if (by) await ctx.db.patch("agents", agent._id, { by });
     if (agent.outcome && !agent.outcome.problems.length && !missesAWish(agent)) await finishAgent(ctx, agent);
     else await handToRules(ctx, agent);
   },
@@ -191,6 +192,12 @@ const isBroken = ({ outcome }: Pick<Doc<"agents">, "outcome">) => !!outcome?.pro
 /** Something they asked of every plan that this one could do, and does not. */
 const missesAWish = ({ outcome }: Pick<Doc<"agents">, "outcome">) =>
   outcome?.unkept?.some(({ never }) => !never) ?? false;
+
+/** Hedra is paid out of a purse nobody fills up by itself: so many runs a day for everybody, and then the other model does it all. */
+export const mayUseHedra = internalMutation({
+  args: { runs: v.number() },
+  handler: async (ctx, { runs }) => (await limiter.limit(ctx, "hedraPerDay", { count: runs })).ok,
+});
 
 /** What an agent did not spend goes back into the day's budget. */
 export const giveBack = internalMutation({

@@ -26,7 +26,7 @@ problems(mended.day); // [] when the day works
 | Whether a plan did what it promised          | [`src/promise.ts`](src/promise.ts)     |
 | Reading a day out of what somebody typed     | [`src/read/read.ts`](src/read/read.ts) |
 
-An AI planner gets the same ten levers and the same checker as the rules. It never decides whether a day works.
+An AI planner gets the same eleven levers and the same checker as the rules. It never decides whether a day works.
 
 ## How well it does
 

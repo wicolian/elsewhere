@@ -43,6 +43,7 @@ async function startOver(ctx: MutationCtx, agent: Agent, how: Pick<Agent, "mode"
     state: "working",
     again: agent.again + 1,
     outcome: null,
+    by: undefined,
     fixedByRules: agent.fixedByRules || (agent.mode !== "rules" && how.mode === "rules"),
     doing: "Same as another plan, so trying again",
   });

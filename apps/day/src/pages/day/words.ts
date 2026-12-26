@@ -51,9 +51,9 @@ export function daysOf(
 }
 
 /** Who made a plan. A run that was recorded is never passed off as one that happened just now. */
-export function madeBy({ by, earlier }: Pick<Plan, "by" | "earlier">): string {
+export function madeBy({ by, earlier, mind }: Pick<Plan, "by" | "earlier" | "mind">): string {
   if (by === "rules") return "Planned by rules.";
-  const who = earlier ? earlier.model : "An AI",
+  const who = earlier ? earlier.model : (mind ?? "An AI"),
     when = earlier ? ` on ${dateOf(earlier.on)}, and you see that run again` : "";
   return by === "ai" ? `${who} made this one${when}.` : `${who} started this one${when}. Rules finished it.`;
 }

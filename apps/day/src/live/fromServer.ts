@@ -44,6 +44,7 @@ const planFrom = ({
   state,
   mode,
   fixedByRules,
+  mind,
   doing,
   rank,
   ...result
@@ -53,6 +54,7 @@ const planFrom = ({
   shape: state === "done" ? result.shape : null,
   failed: state === "failed",
   by: mode === "rules" ? "rules" : fixedByRules ? "helped" : "ai",
+  mind,
   unkept: result.unkept,
   letters: result.letters.map((letter) => ({ ...HELD, ...letter })),
 });

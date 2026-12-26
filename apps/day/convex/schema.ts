@@ -264,6 +264,8 @@ export default defineSchema({
     mode: words("ai", "rules", "replay"),
     state: words("working", "done", "failed"),
     fixedByRules: v.boolean(),
+    /** The model that thought for it, when that was not the one that thinks for all. */
+    by: v.optional(v.string()),
     doing: v.string(),
     todo: v.union(v.array(pulled), v.null()),
     /** How often it planned, and how often it was asked for a different day. */

@@ -18,27 +18,28 @@ import type { Model } from "../think";
 export type Brief = NonNullable<FunctionReturnType<typeof internal.crew.briefs>>;
 export type Job = Brief["jobs"][number];
 
-/** Lets the model work on its copy until the day works or its turns are over. Returns what that cost. */
+/** Lets the model work on its copy until the day works or its turns are over. Returns what that cost, and counts its turns in `so`. */
 export async function plan(
   ctx: ActionCtx,
   { day: before, taken }: Brief,
   { agent, lease, temper: key, others }: Job,
-  model: Model,
+  { patience = THINK_MS, name: _, ...model }: Model,
+  so: { turns: number },
 ) {
   const temper = TEMPERS.find((one) => one.key === key)!;
   const pullIn = (pulls: Pull[], isAfresh = false) =>
     ctx.runMutation(internal.crew.tryLevers, { agent, lease, pulls, isAfresh });
-  const at = { now: before, works: null as Day | null, isDone: false, turns: 0 };
+  const at = { now: before, works: null as Day | null, isDone: false };
   const pull = perTurn(async (pulls: Pull[]) => {
     const { says, day, works } = await pullIn(pulls);
-    at.turns++;
+    so.turns++;
     if (!day) {
       at.isDone = true;
       return says;
     }
     at.now = day;
     // Once is enough. Whoever is here a second time was sent back already, to be different.
-    const missed = works && !at.works && !others && at.turns < ROUNDS ? missing(temper, before, day) : null;
+    const missed = works && !at.works && !others && so.turns < ROUNDS ? missing(temper, before, day) : null;
     if (works) at.works = day;
     at.isDone = works && !missed;
     if (at.isDone) return says;
@@ -61,7 +62,7 @@ export async function plan(
     stopWhen: () => at.isDone,
     toolCallConcurrency: LEVERS.length,
     modelSettings: { maxOutputTokens: TOKENS_PER_REPLY },
-    abortSignal: AbortSignal.timeout(THINK_MS),
+    abortSignal: AbortSignal.timeout(patience),
     ...howWeAsk(model),
   });
   const least = at.works && tidied(before, at.works, temper, at.now, others ? taken : []);

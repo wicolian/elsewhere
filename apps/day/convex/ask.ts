@@ -138,11 +138,13 @@ export const view = query({
       kept: ask.kept,
       startedAt: ask.startedAt,
       readyAt: ask.readyAt,
-      agents: agents.map(({ index, world, state, mode, fixedByRules, doing, outcome, rank }) => {
+      agents: agents.map(({ index, world, state, mode, fixedByRules, by, doing, outcome, rank }) => {
         const { key, name, says } = TEMPERS[index]!;
         const { unkept = [], ...result } = outcome ?? { ...NOTHING_YET };
         return {
           ...{ key, name, says, world, state, mode, fixedByRules, doing, rank, ...result },
+          /** The model that thought for it, when it has a name of its own. */
+          mind: by ?? null,
           /** What they asked of every plan and this one does not do. Not for guests: it may be about them. */
           unkept: owner ? unkept : [],
         };

@@ -45,6 +45,7 @@ export const PRICE_PER_TOKEN = { input: 3, output: 15 };
 /** The most one agent may spend, about ten times what it does. The ask sets this aside for all eight at once, and they give back what is left. */
 export const SPEND_PER_RUN = 0.004 * DOLLAR;
 export const SPEND_PER_DAY = DOLLAR;
+export const HEDRA_RUNS_PER_DAY = 200;
 
 /** The shop of a visitor (`shop/`) closes this long after they were last there. Its agents have a purse of their own. */
 export const SHOP_LIFE_MS = HOUR;
@@ -90,6 +91,8 @@ const LIMITS = {
   changePerShop: { kind: "token bucket", rate: 120, period: MINUTE, capacity: 60 },
   shopSpend: forAll(SHOP_SPEND_PER_DAY, 4),
   modelSpend: forAll(SPEND_PER_DAY, 4),
+  // A run there costs a third of a cent.
+  hedraPerDay: forAll(HEDRA_RUNS_PER_DAY, 4),
   calendarPerAccount: { kind: "fixed window", rate: 60, period: HOUR },
   calendarPerDay: { kind: "fixed window", rate: 3_000, period: DAY },
   mailPerAccount: { kind: "fixed window", rate: 40, period: DAY },

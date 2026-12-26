@@ -617,6 +617,26 @@ describe("staying small and safe", () => {
     expect(await history()).toEqual([]);
   });
 
+  test("a world from before we noted how far back it looks still finds its past, until it closes", async () => {
+    const { courier } = await hire("Ana");
+    const old = await open("old");
+    await t.inside(async (ctx) => {
+      const { _id } = (await ctx.db.query("worlds").first())!;
+      await ctx.db.patch("worlds", _id, { since: undefined });
+    });
+    await t.mutation(api.shop.setLoad, { courier, load: 2 });
+    const [next, last] = [await open("next"), await open("last")];
+    await t.mutation(api.shop.setLoad, { courier, load: 3 });
+    await t.mutation(api.worlds.discard, { id: next });
+    await t.mutation(api.worlds.discard, { id: last });
+    await t.tidy();
+    expect(await zone(old)).toMatchObject([{ load: 1 }]);
+
+    await t.mutation(api.worlds.discard, { id: old });
+    await t.tidy();
+    expect(await t.inside((ctx) => ctx.db.query("history").first())).toBeNull();
+  });
+
   test("a row near Convex's limit of 1 MB can change on both sides, and leaves nothing behind", async () => {
     const { courier } = await hire("A".repeat(900_000));
     const world = await open();

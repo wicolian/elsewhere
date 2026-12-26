@@ -22,6 +22,8 @@ export type WhatFor = {
 const NOTHING = "That changes nothing",
   IS_NOTHING = /\bchanges nothing\b/i;
 const IS_VISIT = /^When does the .+ come\?$/;
+/** What happens on a screen minds this before anything else does. */
+const NO_LINE = /\b(?:wi-?fi|internet|broadband|network)\b/i;
 /** More of their words than this, and the question is longer than the answer. */
 const LONG = 38;
 
@@ -48,11 +50,18 @@ function unheard({ troubles, shock, day }: Reading): boolean {
 function askAbout(before: Day, text: string, { day, troubles }: Reading): WhatFor | null {
   const [trouble] = troubles,
     said = text.slice(trouble!.from, trouble!.to).replace(/\s+/g, " ").trim();
-  const near = nearTo(said);
+  const near = nearTo(said),
+    needsIt = (t: Thing) => Number(t.place === "online" && NO_LINE.test(said));
   const mine = day.things
     .filter((t) => t.state === "on" && isAhead(day, t) && inThing(t, "you") && t.start >= day.minute)
     // What it is in the way of comes first. Without an hour it is about the things you go to.
-    .sort((a, b) => near(a) - near(b) || Number(isAway(b)) - Number(isAway(a)) || a.start - b.start);
+    .sort(
+      (a, b) =>
+        needsIt(b) - needsIt(a) ||
+        near(a) - near(b) ||
+        Number(isAway(b)) - Number(isAway(a)) ||
+        a.start - b.start,
+    );
   const minutes = LATE.test(said.toLowerCase()) ? [...lengthsIn(said.toLowerCase())][0]?.minutes : undefined;
   // An answer that would not be understood is no answer. So every one of them is read before it is offered.
   const isHeard = (words: string, hits: Thing) =>

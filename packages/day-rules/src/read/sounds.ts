@@ -178,6 +178,8 @@ const NO_WHEELS = any(
   `(?:out of|no) (?:petrol|gas|fuel|diesel)|(?:no|without (?:a|the|my|our)) ${VEHICLE}(?= (?:until|till|today|tomorrow|this|for|all|now|and|so)\\b|$)`,
   NO_DRIVING.source,
   "lost my (?:driving )?licen[cs]e",
+  // "My husband's got the car today". Whoever has got it themselves can drive.
+  `(?:'s|\\bhas) (?:got|borrowed|taken|took|nicked) (?:the|my|our) ${VEHICLE}|\\bneeds (?:the|my|our) ${VEHICLE} (?:today|this|for|until|till|all)`,
 );
 const FIXING = /^(?:(?:get|got to|need to) )?(?:fix|change|repair|mend)\b|\b(?:repair|fixed)\b/,
   HAS_A_BATTERY =

@@ -16,7 +16,11 @@ import { lengthsIn, timesIn } from "./times.ts";
 import type { Time } from "./times.ts";
 
 /** A sentence, and the thing it gives a new time to when we know that already. */
-export type News = { said: string; about: string | null };
+export type News = {
+  said: string;
+  about: string | null;
+  /** As they typed it, when the rules put it in words of their own. That is what everybody gets to see. */ own?: string;
+};
 
 export const MIDNIGHT = 24 * 60,
   NOON = 12 * 60;
@@ -71,7 +75,13 @@ export class Clause {
   readonly shock: Shock;
   /** Something was understood, and is still a bit of a guess. */
   readonly guess: (says: string) => void;
-  constructor(day: Day, shock: Shock, people: People, { said, about }: News, guess: (says: string) => void) {
+  constructor(
+    day: Day,
+    shock: Shock,
+    people: People,
+    { said, about, own }: News,
+    guess: (says: string) => void,
+  ) {
     [this.day, this.shock, this.people, this.said, this.guess] = [day, shock, people, said, guess];
     this.now = nowIn(day);
     this.byHour = byItsHour(
@@ -79,7 +89,7 @@ export class Clause {
       day.things.filter((t) => t.state === "on" && isAhead(day, t) && (!about || t.key === about)),
     );
     this.about = this.byHour?.thing ?? day.things.find((t) => t.key === about) ?? null;
-    this.why = sentenceOf(said);
+    this.why = sentenceOf(own ?? said);
     this.low = this.byHour?.rest ?? said.toLowerCase().replace(/[’‘]/g, "'");
     this.times = timesIn(this.low);
   }

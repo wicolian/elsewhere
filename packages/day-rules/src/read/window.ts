@@ -29,7 +29,7 @@ const CLOCK = String.raw`(?:(?:half |quarter )(?:past |to )?)?\d{1,2}(?:[:.]\d{2
 /** Who comes to your door to do something there, and works by hours like that. */
 const TRADE = `(?:${[
   "repair ?(?:man|men|guy|person|woman|people|company)",
-  "engineer|technician|plumber|electrician|locksmith|glazier|roofers?|builders?|handyman|courier|installers?|fitters?|surveyor|exterminator|pest control|chimney sweep|decorators?|movers|tow truck|mechanic|carpenter|joiner|tiler|plasterer",
+  "landlord|landlady|engineer|technician|plumber|electrician|locksmith|glazier|roofers?|builders?|handyman|courier|installers?|fitters?|surveyor|exterminator|pest control|chimney sweep|decorators?|movers|tow truck|mechanic|carpenter|joiner|tiler|plasterer",
   "(?:gas|boiler|delivery|internet|broadband|wifi|cable|sofa|fridge|freezer|heating|window|alarm|recovery|breakdown|tow|maintenance|carpet|kitchen|tv|phone|water|oven|dishwasher|washing machine|aircon|ac|lift|removals?|parcel|key|lock|roof|glass|bt) (?:man|men|guys?|person|people|woman|lady|truck|van|company|service|team)",
   "delivery|man|guy|guys",
 ].join("|")})`;
@@ -46,6 +46,7 @@ const FILLER = `(?:(?:${[
   "says?|said|reckons?|promised|told me|told us|texted|rang|called|messaged|emailed|confirmed|quoted|offered|booked|due|scheduled|gave (?:me|us)|given (?:me|us)|got back to (?:me|us)",
   "come|comes|coming|arrives?|arriving|turns? up|turning up|visits?|make it|do it|do|fix it|look at it|get here|get to (?:me|us)|gets? there|drop by|pop (?:in|over|round)",
   "here|there|over|round|around|by|out|today|this morning|this afternoon|for|at|in|on|me|us",
+  "with (?:me|us)|mine|ours|my (?:place|house|flat|home)",
   "a|an|the|slot|window|time|any ?time|some ?time|some point|somewhere|between",
 ].join("|")})(?![\\p{L}]))`;
 const GAP = String.raw`(?:[\s,]+|(?:, |\. |\s)(?:and|but|so) )`,
@@ -57,6 +58,9 @@ const SOMEBODY = "(?:i|we|someone|somebody|one of us|you|an adult)",
 const STAY = `(?:${[
   `(?:${SOMEBODY} ?)?${MUST}(?:be|stay|wait)${WHERE}(?: (?:for|to let|to open|to sign|when|while)(?: (?:him|her|them|it|that|in|up|for|they|he|she|come|comes))*)?`,
   `(?:${SOMEBODY} ?)?${MUST}(?:let|open up for|sign for|wait for|wait in for|meet|show) (?:him|her|them|it)(?: (?:in|round|inside|up|there|at the (?:flat|house|door|shop|cafe|bakery)))?`,
+  // "And wants me in", "it has to be signed for"
+  `(?:(?:he|she|they) )?(?:wants?|needs?) (?:me|us|someone|somebody)(?: to be)?${WHERE}`,
+  "(?:(?:it|which|that) )?(?:has to|needs to|must) be signed for",
 ].join("|")})(?: today)?(?![\\p{L}])`;
 const JOIN = String.raw`(?:\s*[.,;]?\s*(?:(?:and|so|but|because|cos|as|since|then|which means) )?)`,
   START = String.raw`(?<=^|[.,;:!?\n]\s*|\b(?:and|but|because|as|since|so|cos) )`;
@@ -74,7 +78,7 @@ type Way = {
   turned?: (who: string, hours: string) => string;
 };
 const A_TRADE = new RegExp(TRADE, "iu"),
-  STAYS = /\b(?:be|stay|wait|let|open|sign|meet|show)\b/i,
+  STAYS = /\b(?:wants?|needs?|be|stay|wait|let|open|sign(?:ed)?|meet|show)\b/i,
   HAS_HOURS = /\d|noon|midday/i;
 const WAYS: readonly Way[] = [
   // "I need to be home between 12 and 2 for the boiler man"
@@ -145,7 +149,7 @@ const ON_ITS_OWN = /^(?:(?:the|my|our|a|an) )/i,
   IS_SOMEBODY = /(?<!deliver(?:y|ies)|movers|control|truck|van)$/i;
 const AT_THE_SHOP = /\bat the (?:shop|cafe|café|bakery|restaurant|salon|studio|office|bar|pub|kitchen)\b/i;
 
-const AT_HOME = /\b(?:home|house|flat)\b/i;
+const AT_HOME = /\b(?:home|house|flat|mine|ours|my place)\b/i;
 
 const blank = (words: string) => words.replace(/[^\n]/g, " ");
 /** What they go by: the "boiler man" is who the "boiler service" is about. */

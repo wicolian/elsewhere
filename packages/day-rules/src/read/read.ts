@@ -50,7 +50,7 @@ import type { Named } from "./title.ts";
 import { hurtBy, hurtByVisit } from "./hurt.ts";
 import type { Hurt } from "./hurt.ts";
 import { isSameNews } from "./same-news.ts";
-import { narrow, reworded } from "./reword.ts";
+import { isReworded, narrow, reworded } from "./reword.ts";
 import { asOneVisit } from "./visit.ts";
 import { asVisit, atTheShop, isAtWork, isForToday, isTheirsToBring, runsIt, visitsIn } from "./window.ts";
 import type { Visit } from "./window.ts";
@@ -100,7 +100,13 @@ function readWith(
   { minute, day: about }: About,
   known: readonly number[],
 ): Reading & { firsts: number[] } {
-  const { text: heard, visits } = visitsIn(reworded(text.slice(0, MOST)), about?.things ?? []);
+  const { text: heard, visits } = visitsIn(
+    reworded(
+      text.slice(0, MOST),
+      about?.things.map(({ title }) => title),
+    ),
+    about?.things ?? [],
+  );
   const { text: tidied, typed } = tidy(asOneVisit(heard), !about?.things.length),
     remarks = remarksIn(tidied),
     whole = withoutRemarks(tidied, remarks),
@@ -488,7 +494,11 @@ function readWith(
   if (wrong.length) {
     const trouble = wrongWith(
       { ...day, people: people.all.filter((p) => helpers.has(p.key) || isIn(p.key, before, day, null)) },
-      wrong.map((c) => ({ said: aboutIt(saidIn(c), c, all, drafts), about: aboutWhat(news.get(c)) })),
+      wrong.map((c) => ({
+        said: aboutIt(saidIn(c), c, all, drafts),
+        about: aboutWhat(news.get(c)),
+        ...(isReworded(saidIn(c), quoted(c)) ? { own: bare(quoted(c)) } : {}),
+      })),
       people,
     );
     for (const [i, c] of wrong.entries()) {

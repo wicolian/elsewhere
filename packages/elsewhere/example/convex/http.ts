@@ -1,5 +1,6 @@
 import { httpRouter } from "convex/server";
 import { api } from "./_generated/api";
+import { door } from "./door";
 import { httpAction } from "./elsewhere";
 
 const http = httpRouter();
@@ -13,5 +14,7 @@ http.route({
     return Response.json(orders.map(({ dish }) => dish));
   }),
 });
+
+door.addRoutes(http);
 
 export default http;

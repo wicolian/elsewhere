@@ -12,6 +12,7 @@ import type * as big from "../big.js";
 import type * as calls from "../calls.js";
 import type * as crons from "../crons.js";
 import type * as files from "../files.js";
+import type * as guests from "../guests.js";
 import type * as held from "../held.js";
 import type * as reads from "../reads.js";
 import type * as rows from "../rows.js";
@@ -31,6 +32,7 @@ const fullApi: ApiFromModules<{
   calls: typeof calls;
   crons: typeof crons;
   files: typeof files;
+  guests: typeof guests;
   held: typeof held;
   reads: typeof reads;
   rows: typeof rows;

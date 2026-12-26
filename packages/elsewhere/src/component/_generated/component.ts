@@ -56,6 +56,105 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
       >;
       unwanted: FunctionReference<"query", "internal", {}, Array<string>, Name>;
     };
+    guests: {
+      ask: FunctionReference<
+        "mutation",
+        "internal",
+        {
+          before: string | null;
+          id: string;
+          says: string;
+          tool: string;
+          world: string;
+        },
+        | { answer: any; ok: true }
+        | { ok: false; says: string }
+        | { isOver: true; ok: false },
+        Name
+      >;
+      call: FunctionReference<
+        "mutation",
+        "internal",
+        {
+          args: any;
+          before: string | null;
+          given?: Array<string>;
+          id: string;
+          reads: boolean;
+          run: string | null;
+          tool: string;
+          world: string;
+        },
+        | { answer: any; ok: true }
+        | { ok: false; says: string }
+        | { isOver: true; ok: false },
+        Name
+      >;
+      close: FunctionReference<
+        "mutation",
+        "internal",
+        { id: string },
+        null,
+        Name
+      >;
+      find: FunctionReference<
+        "query",
+        "internal",
+        { key: string },
+        {
+          expiresAt: number;
+          id: string;
+          meta: any;
+          name: string;
+          world: { id: string; state: "open" | "merged" | "discarded" } | null;
+        } | null,
+        Name
+      >;
+      invite: FunctionReference<
+        "mutation",
+        "internal",
+        { expiresAt: number; given: any; key: string; meta: any; name: string },
+        string,
+        Name
+      >;
+      look: FunctionReference<
+        "query",
+        "internal",
+        { id: string },
+        {
+          asked: string | null;
+          calls: Array<{
+            args: string;
+            at: number;
+            ok: boolean;
+            says: string;
+            tool: string;
+          }>;
+          client: string | null;
+          expiresAt: number;
+          moves: number;
+          name: string;
+          world: { id: string; state: "open" | "merged" | "discarded" } | null;
+        } | null,
+        Name
+      >;
+      mayStartOver: FunctionReference<
+        "mutation",
+        "internal",
+        { before: string | null; id: string; tool: string },
+        | { answer: any; ok: true }
+        | { ok: false; says: string }
+        | { isOver: true; ok: false },
+        Name
+      >;
+      settle: FunctionReference<
+        "mutation",
+        "internal",
+        { client: string | null; from: string | null; id: string; to: string },
+        boolean,
+        Name
+      >;
+    };
     held: {
       end: FunctionReference<
         "mutation",

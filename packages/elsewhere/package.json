@@ -10,6 +10,7 @@
     "convex",
     "component",
     "agents",
+    "mcp",
     "simulation",
     "branching"
   ],
@@ -26,6 +27,7 @@
   "exports": {
     ".": "./src/client/index.ts",
     "./react": "./src/react/index.tsx",
+    "./mcp": "./src/mcp/index.ts",
     "./convex.config": "./src/component/convex.config.ts",
     "./test": "./src/test.ts",
     "./_generated/component.js": "./src/component/_generated/component.ts",
@@ -40,6 +42,10 @@
       "./react": {
         "types": "./dist/react/index.d.ts",
         "default": "./dist/react/index.js"
+      },
+      "./mcp": {
+        "types": "./dist/mcp/index.d.ts",
+        "default": "./dist/mcp/index.js"
       },
       "./convex.config": {
         "types": "./dist/component/convex.config.d.ts",

@@ -311,6 +311,31 @@ describe("what they ask of every plan is a wish, and held against their words li
     expect(wishes).toEqual([{ kind: "home", from: at(21) }]);
     expect(unsure).toEqual([]);
   });
+  it("asks who her is, and puts nobody of that name on the day", () => {
+    const { people, questions } = hear(day, "not her again", {
+      people: [{ name: "her", role: "adult", side: "home" }],
+      questions: [
+        {
+          about: "not her again",
+          asks: "Who do you want to leave alone?",
+          answers: ["Dad", "Ann"].map((who) => ({
+            says: who,
+            wishes: [wish("not her again", { what: "spare", who })],
+          })),
+        },
+      ],
+    });
+    expect(people.map(({ name }) => name).join()).not.toMatch(/her/i);
+    expect(questions).toHaveLength(1);
+  });
+  it("news about somebody of the day is not lost behind a wish", () => {
+    const { shock, unsure } = hear(day, "Dad is off sick now. I'd like to be home by 5", {
+      news: [news("nothing", "Dad is off sick now", { who: "Dad" })],
+      wishes: [wish("I'd like to be home by 5", { from: "17:00" })],
+    });
+    expect(shock).toBeNull();
+    expect(unsure.join()).toMatch(/Dad is off sick now/);
+  });
   it("an hour that nobody said is no wish", () => {
     const text = "I want to be home early";
     const { wishes, unsure } = hear(day, text, { wishes: [wish(text, { from: "16:40" })] });

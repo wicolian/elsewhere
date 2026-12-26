@@ -60,6 +60,8 @@ const FOR_WORK = /\b(?:van|truck|lorry|trailer)\b/i;
 const CANT_MOVE =
   /\b(?:can(?:no|['’])?t|cannot|not|neither|nor) (?:be )?(?:mov|miss|chang|reschedul)|\bneither\b/i;
 const isTheJob = ({ name }: Person) => /^(?:the |your )?(?:work|job|office|boss|manager)$/i.test(name);
+const IS_NO_NAME =
+  /^(?:(?:the )?(?:he|him|his|she|her|hers|they|them|their|it|us|we)|somebody|someone|anyone|anybody|everyone|everybody)$/i;
 const DAY = 24 * 60,
   HALF_DAY = 12 * 60,
   HOUR = 60,
@@ -104,8 +106,10 @@ class Accountant {
   }
 
   all(told: Told): Account {
-    const before = this.#before;
-    for (const one of told.people) this.#meet(one);
+    const before = this.#before,
+      // "Her" is somebody, and nobody can be put on the day as that.
+      people = told.people.filter(({ name }) => !IS_NO_NAME.test(name.trim()));
+    for (const one of people) this.#meet(one);
     const { things, travel } = this.#things(told.things);
     const day = {
       ...before,
@@ -113,7 +117,7 @@ class Accountant {
       people: this.#people.all,
       things: standsOut(before.things, things),
     };
-    const busy = this.#busy(told.people, day);
+    const busy = this.#busy(people, day);
     const shock = this.#shock(told.news, day);
     const asked = told.questions.flatMap((one, i): Question[] => {
       const answers = one.answers.slice(0, ANSWERS).map(({ says, news, wishes: asks }) => {

@@ -184,6 +184,13 @@ export function amiss(day: Day, text: string, told: Told, isTrouble: boolean): A
       if (from === null && until === null)
         add("half", news, `newTime needs the new time in from, until or both.`);
     }
+    // It names who it is about, and forgets them. "Maya is off sick too" would go missing without a word.
+    if (isTrouble && news.what === "nothing" && !isYou(news.who) && isInDay(news.who!))
+      add(
+        "half",
+        news,
+        `"${news.who}" is on the day, and you say that "${news.said}" changes nothing. Can't they do what they do then? That is cannot. If it really changes nothing, leave who out.`,
+      );
     if (news.what === "minding" && !news.with?.length)
       add("half", news, "minding needs with: who has to be looked after?");
     if (news.what === "cannot") {

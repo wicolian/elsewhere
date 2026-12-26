@@ -14,7 +14,7 @@ import {
   type Unkept,
 } from "day-rules";
 import type { Plan } from "../../live/types";
-import { decision, shifts } from "./trade";
+import { decision, itStays, shifts } from "./trade";
 import { clamp, type Model, place } from "../../land/layout";
 
 export function title(t: Thing) {
@@ -163,9 +163,10 @@ type Reason = { label: string; says: string; /** so many are left out */ more?: 
 /** Why this plan, in the same few lines for every plan: what stays, what it costs, and who has to agree. */
 export function reasons(real: Day, day: Day, plan: Plan, isWhole: boolean): Reason[] {
   const touched = new Set(plan.changes.map(({ thing }) => originOf(thing)));
+  const above = decision(real, day);
   const stays = real.things
-    // The big one stands above these lines already.
-    .filter((t) => t.state === "on" && !t.light && t.weight < 3 && !touched.has(originOf(t.key)))
+    // One of them may stand above these lines already.
+    .filter((t) => t.state === "on" && !t.light && !touched.has(originOf(t.key)) && above !== itStays(t))
     .sort((a, b) => b.weight - a.weight || a.start - b.start)
     .map(title);
   const care = helpIn(day, touched);

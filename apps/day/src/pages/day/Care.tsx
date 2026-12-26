@@ -76,6 +76,13 @@ export function Care({ model, row = false, than, open, names = false }: Props) {
           if (fits) last = p.pos;
           return fits;
         });
+    // Two things side by side that both went to another day need the words once.
+    let words = -APART;
+    const gone = stops.filter((p) => {
+      const fits = p.t.state !== "on" && p.paint && p.pos - words >= APART;
+      if (fits) words = p.pos;
+      return fits;
+    });
     return (
       <>
         {shifts
@@ -103,13 +110,11 @@ export function Care({ model, row = false, than, open, names = false }: Props) {
             {title(p.t)}
           </span>
         ))}
-        {stops
-          .filter((p) => p.t.state !== "on" && p.paint)
-          .map((p) => (
-            <span key={p.t.key} className="handed gone" style={{ left: p.pos, top: above(p) }}>
-              {p.t.state === "off" ? "Off" : "Another day"}
-            </span>
-          ))}
+        {gone.map((p) => (
+          <span key={p.t.key} className="handed gone" style={{ left: p.pos, top: above(p) }}>
+            {p.t.state === "off" ? "Off" : "Another day"}
+          </span>
+        ))}
         {stops
           .filter((p) => p.t.state === "on" && p.paint && p.t.doer && p.t.doer !== "you")
           .map((p) => (

@@ -75,6 +75,14 @@ export function Made({ town }: { town: string }) {
     void press(() => doTrouble({ ...key, who, what }));
   };
 
+  // Whoever taps before the town knows them is not forgotten.
+  const [isEarly, setEarly] = useState(false);
+  useEffect(() => {
+    if (!isIn || !isEarly) return;
+    setEarly(false);
+    trouble("ana", "out");
+  });
+
   const shown = (plan && tried) || real;
   const mine = useMemo(
     () => (shown ? toMates(shown.day, new Set(shown.broken), minute) : []),
@@ -156,8 +164,8 @@ export function Made({ town }: { town: string }) {
               <button
                 type="button"
                 className="go"
-                disabled={isBusy || !isIn}
-                onClick={() => trouble("ana", "out")}
+                disabled={isBusy || isEarly || !!problem}
+                onClick={() => (isIn ? trouble("ana", "out") : setEarly(true))}
               >
                 Ana is out sick
               </button>

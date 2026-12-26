@@ -92,6 +92,7 @@ export function differing(real: Day, pick: Day, day: Day): Set<string> {
   );
 }
 
+export const itStays = (t: Thing) => `${upper(nameThing(t))} stays at ${clock(t.start)}`;
 /** What the plan decides, in one line: the big thing that stays, or else what it costs. */
 export function decision(real: Day, day: Day): string | null {
   const pairs = real.things
@@ -105,7 +106,7 @@ export function decision(real: Day, day: Day): string | null {
   const big = pairs.find(
     ({ was, lost }) => was.weight === 3 && !lost && (wrong.has(was.key) || !pairs.some(({ lost }) => lost)),
   );
-  if (big) return `${upper(nameThing(big.now))} stays at ${clock(big.now.start)}`;
+  if (big) return itStays(big.now);
   // What matters most is what they look for first.
   const [worst] = pairs
     .filter(({ lost }) => lost)

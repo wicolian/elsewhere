@@ -11,7 +11,7 @@ import { useMinute } from "./clock";
 import { at, plansFrom, stateFrom } from "./fromServer";
 import { useOwning } from "./owning";
 import { attempt, orTell, type Tell } from "./problem";
-import type { DayApp, DayState, Plan } from "./types";
+import type { DayApp, DayState, Letter, Plan } from "./types";
 import { visitor } from "./visitor";
 
 type Options = {
@@ -56,6 +56,7 @@ export function useLiveDay({ id, meanwhile, share, restart, rephrase, brought, t
   const act = (doing: (day: { day: Id<"days"> } & typeof who) => Promise<unknown>) => {
     if (id) void orTell(tell, () => doing({ day: id, ...who }));
   };
+  const tokenOf = ({ id: letter }: Letter) => seen?.letters.find((one) => one.id === letter)?.token;
   return {
     ...{ state, owning, plans, restart },
     usePlanDay: useDayHere,
@@ -107,13 +108,22 @@ export function useLiveDay({ id, meanwhile, share, restart, rephrase, brought, t
     },
     told: ({ who: person, thing }, done) =>
       act((day) => convex.mutation(api.days.told, { ...day, who: person, thing, done })),
-    async answerFor({ id: letter }, answer, note) {
-      const token = seen?.letters.find((one) => one.id === letter)?.token;
+    async answerFor(letter, answer, note, cant) {
+      const token = tokenOf(letter);
       if (!token) return;
       reached("answered a message", { answer, on: "their phone, here" });
       await orTell(tell, () =>
-        convex.mutation(api.replies.answer, { token, answer, ...(note ? { note } : {}) }),
+        convex.mutation(api.replies.answer, {
+          ...{ token, answer },
+          ...(note ? { note } : {}),
+          ...(cant ? { cant } : {}),
+        }),
       );
+    },
+    holdOn(letter) {
+      const token = tokenOf(letter);
+      // Without more time they still have the seconds that are left.
+      if (token) void convex.mutation(api.replies.open, { token }).catch(() => {});
     },
   };
 

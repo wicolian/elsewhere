@@ -404,3 +404,46 @@
     margin-bottom: 14px;
   }
 }
+/* A message that asks for more than one thing: a yes or a no for each. */
+.each {
+  width: 100%;
+  margin: 24px 0;
+  display: grid;
+  gap: 18px;
+}
+.each li {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 6px;
+  text-align: left;
+}
+.each :is(b, small) {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.each b {
+  font-size: 16px;
+  line-height: 1.2;
+}
+.each small {
+  color: var(--ink-3);
+  font-size: 13px;
+  line-height: 1.3;
+  margin-top: 3px;
+}
+.each button {
+  min-width: 52px;
+  min-height: 48px;
+  border-radius: 13px;
+  font-weight: 560;
+  background: var(--paper-lit);
+  box-shadow: var(--lift);
+}
+.each button:hover {
+  box-shadow: var(--float);
+}
+.each button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--paper-lit);
+}

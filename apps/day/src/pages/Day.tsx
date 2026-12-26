@@ -16,6 +16,7 @@ import { Original } from "./day/Original";
 import { Owned } from "./day/Owned";
 import { hasNews } from "./day/Calendar";
 import { EIGHT, useSee } from "./day/see";
+import { refusal } from "./day/words";
 
 /** `call`: the sample still has to begin, with the phone. Ends the call for good. */
 type Props = { app: DayApp; other?(sample: string): void; call?: (() => void) | undefined };
@@ -28,7 +29,7 @@ export function DayPage({ app, other, call }: Props) {
   const [straight, go] = useState(false);
   const [kept, keep] = useState(false);
   const [spoken, speak] = useState<Spoken | null>(null);
-  /** Who could not help, so that the next eight begin with that. */
+  /** Who could not help, in a sentence, so that the next eight begin with that. */
   const [without, blame] = useState<string | null>(null);
   const day = state?.day;
   const found = useMemo(() => (day ? problems(day) : []), [day]);
@@ -70,7 +71,7 @@ export function DayPage({ app, other, call }: Props) {
     const id = setTimeout(
       () => {
         history.current.delete(no.id ?? no.to);
-        blame(nameOf(state.day, no.to));
+        blame(refusal(nameOf(state.day, no.to), no.partly));
         solve();
       },
       spoken ? 500 : 1900,
@@ -86,7 +87,10 @@ export function DayPage({ app, other, call }: Props) {
     told.current.add(id);
     speak(
       (now) =>
-        now ?? { letter: no, yes: false, note: no.note ?? "Sorry, I can’t.", helps: helps(state.day, no.to) },
+        now ?? {
+          ...{ letter: no, yes: false, isPart: no.partly },
+          ...{ note: no.note ?? "Sorry, I can’t.", helps: helps(state.day, no.to) },
+        },
     );
   }, [no, state?.sample, state?.mine]);
   useEffect(() => {

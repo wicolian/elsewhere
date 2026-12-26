@@ -25,11 +25,9 @@ import type { DayApp, Letter, Plan, Yours } from "./types";
 import { understand } from "./understand";
 
 type Copy = { day: Day; doing: string | null; words: Record<string, string> };
-/** `about`: the things it asks somebody for. */
-type Sent = Letter & { about: string[] };
 type Room = {
   real: Day;
-  letters: Sent[];
+  letters: Letter[];
   yours: Yours[];
   copies: Record<string, Copy> | null;
 };
@@ -38,6 +36,8 @@ type Arrival = { sample?: Sample; broke?: string | null; solved?: boolean };
 
 /** How long somebody waits for you to answer in their place. */
 const PATIENCE = 45_000;
+/** And this long when you are choosing what to say for them. */
+const CHOOSING = 3 * 60_000;
 /** How long one lever takes to pull in the browser version, so you can follow what happens. */
 const BEAT = 420;
 
@@ -145,12 +145,20 @@ export function useLocalDay({ sample = SAMPLES[0]!, broke = null, solved = false
       held.forEach((letter, i) => {
         if (!letter.asks) return;
         later(letter === yours ? PATIENCE : 2600 + i * 1400, () =>
-          setRoom((now) => answered(now, letter.to, "yes", "Of course. On it.")),
+          setRoom((now) => byItself(now, letter.to)),
         );
       });
       return true;
     },
-    answerFor: async ({ to }, answer, note) => setRoom((now) => answered(now, to, answer, note)),
+    answerFor: async ({ to }, answer, note, cant) => setRoom((now) => answered(now, to, answer, note, cant)),
+    holdOn({ to }) {
+      const waits = Date.now() + CHOOSING;
+      setRoom((now) => ({
+        ...now,
+        letters: now.letters.map((one) => (one.to === to && one.waits ? { ...one, waits } : one)),
+      }));
+      later(CHOOSING, () => setRoom((now) => byItself(now, to)));
+    },
     async pull(key, name, args) {
       try {
         const day = key ? room.copies?.[key]?.day : room.real;
@@ -192,24 +200,32 @@ function arrive(room: Room, sample: Sample, broke: string | null, solved: boolea
   return { ...room, real, copies: Object.fromEntries(TEMPERS.map(({ key }) => [key, finished(key)])) };
 }
 
-const lettersOf = (real: Day, copy: Copy): Sent[] =>
+const lettersOf = (real: Day, copy: Copy): Letter[] =>
   letters(real, copy.day).map(({ to, asks, about, text }) => ({
     ...HELD,
     ...{ to, asks, about, text: copy.words[to] ?? text },
   }));
 
+/** Nobody has answered for them, and nobody is still thinking about it. A timer may be a moment early. */
+const byItself = (now: Room, to: string): Room =>
+  now.letters.some((one) => one.to === to && (one.waits ?? 0) > Date.now() + 500)
+    ? now
+    : answered(now, to, "yes", "Of course. On it.");
+
 /** An answer is a new fact: after a no they are not free for what they were asked for, and the day is broken again. */
-function answered(now: Room, to: string, answer: "yes" | "no", note?: string): Room {
+function answered(now: Room, to: string, answer: "yes" | "no", note?: string, cant?: string[]): Room {
   const letter = now.letters.find((one) => one.to === to && one.state === "sent");
   if (!letter) return now;
   const all = now.letters.map((one) =>
-    one === letter ? { ...one, state: answer, note: note ?? null, waits: null } : one,
+    one === letter
+      ? { ...one, state: answer, note: note ?? null, waits: null, partly: answer === "no" && !!cant }
+      : one,
   );
   if (answer === "yes") return { ...now, letters: all };
   const why = `${now.real.people.find(({ key }) => key === to)?.name ?? "They"} said no.`;
   const lost = now.real.things.filter(
     ({ key, state, doer, with: others }) =>
-      letter.about.includes(key) && state === "on" && (doer === to || others.includes(to)),
+      (cant ?? letter.about).includes(key) && state === "on" && (doer === to || others.includes(to)),
   );
   const blocks = lost.map(({ key, start, end }) => ({
     ...{ key: `no-${to}-${key}-${now.real.blocks.length}` },

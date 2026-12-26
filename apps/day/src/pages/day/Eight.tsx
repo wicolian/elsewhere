@@ -16,7 +16,7 @@ type Props = {
   app: DayApp;
   real: Day;
   plans: Plan[];
-  /** who just said that they can't */
+  /** who just said that they can't, in a sentence */
   without: string | null;
   /** `isSure`: on to the messages */
   open(key: string, isSure?: boolean): void;
@@ -50,7 +50,7 @@ export function Eight(props: Props) {
       <div className="compare-head">
         <div aria-live="polite">
           <h1>
-            {without && `${without} can’t. `}
+            {without && <span>{without} </span>}
             {!done
               ? isFull
                 ? "Making all eight different"

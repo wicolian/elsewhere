@@ -10,6 +10,8 @@ export type Letter = {
   to: string;
   /** it needs a yes, and is not only news */
   asks: boolean;
+  /** keys of the things it is about */
+  about: string[];
   text: string;
   state: "held" | "sent" | "yes" | "no";
   /** a no to one part of it, so the rest is a yes */
@@ -165,6 +167,9 @@ export type DayApp = {
   /** you have told them, or not yet after all */
   told(one: Yours, done: boolean): void;
   /** on a sample day, say yes or no in the place of whoever was asked */
-  answerFor(letter: Letter, answer: "yes" | "no", note?: string): Promise<void>;
+  /** `cant`: the things a no is about, when the rest is a yes */
+  answerFor(letter: Letter, answer: "yes" | "no", note?: string, cant?: string[]): Promise<void>;
+  /** you are still choosing for them, so the app does not answer over your head */
+  holdOn(letter: Letter): void;
   restart(): void;
 };

@@ -27,7 +27,7 @@ function useIsSmall() {
 }
 
 /** The weekend that everybody starts with, before the server has said so. */
-const early = (me: Seen["me"]) =>
+const early = (me: Seen["me"], act: object = {}) =>
   ({
     seen: {
       ...{ me, dad: "played", isDadHere: false, said: null, refused: 0, phones: 1, ifs: [], last: null },
@@ -37,8 +37,51 @@ const early = (me: Seen["me"]) =>
       })),
     },
     hand: null,
+    act,
   }) as unknown as Side;
-const EARLY = { mia: early("mia"), dad: early("dad") };
+const EARLY_DAD = early("dad", { aloud: () => Promise.reject(new Error("He is not here yet.")) });
+
+/**
+ * It can be dragged before the server has it. The weekend is not changed under a finger, and what was dropped is sent as soon
+ * as there is somebody to send it to.
+ */
+function useEarly(mia: Side, isReady: boolean) {
+  const [isHeld, hold] = useState(false);
+  const waiting = useRef<(() => void) | null>(null);
+  const [first] = useState(() => {
+    let real: Side["act"] | null = null,
+      nameOf = (name: string) => name as ThingId;
+    const act = {
+      hold: (_: null, held: object | null) => hold(!!held),
+      move: (_: null, name: string, at: number) => {
+        hold(false);
+        waiting.current?.();
+        return new Promise<unknown>((done, fail) => {
+          waiting.current = () => {
+            waiting.current = null;
+            if (real) real.move(null, nameOf(name), at).then(done, fail);
+            else done(null);
+          };
+        });
+      },
+    };
+    return {
+      side: early("mia", act),
+      arrive({ seen, act: now }: Side) {
+        // Somebody who comes back finds what they left, and not what they dropped on the picture of a new one.
+        const isNew = seen!.dad === "played" && !seen!.ifs.length && !seen!.last;
+        real = isNew ? now : null;
+        nameOf = (name) => seen!.now.find((one) => one.name === name)!.id;
+        waiting.current?.();
+      },
+    };
+  });
+  const isIn = isReady && !isHeld;
+  useEffect(() => {
+    if (isIn && waiting.current) first.arrive(mia);
+  });
+  return { isIn, mia: isIn ? mia : first.side };
+}
 
 /** The buttons are below the phones, and what they change is above. */
 const toTop = () => scrollTo({ top: 0, behavior: isCalm() ? "auto" : "smooth" });
@@ -52,6 +95,7 @@ export function Own({ shut, onReady }: { shut?: ReactNode; onReady?(): void }) {
   const hasOther = useOtherTab();
   const { isMiaNext, showDad, wait } = useMiaShowsDad(mia, dad);
   const isReady = !!mia.seen && !!dad.seen;
+  const first = useEarly(mia, isReady);
   useEffect(() => {
     if (isReady || problem) onReady?.();
   }, [isReady, problem]);
@@ -105,7 +149,12 @@ export function Own({ shut, onReady }: { shut?: ReactNode; onReady?(): void }) {
             : "You are Dad now. Mia can’t see your choir."}
       </p>
       {isPlayed ? (
-        <Alone {...(isReady ? { mia, dad } : EARLY)} isReady={isReady} isSmall={isSmall} tell={tell} />
+        <Alone
+          {...{ isSmall, tell }}
+          mia={first.mia}
+          dad={first.isIn ? dad : EARLY_DAD}
+          isReady={first.isIn}
+        />
       ) : (
         <div className="weekend-both" onPointerDownCapture={wait}>
           <Pair {...{ mia, dad, isSmall, isMiaNext, isElsewhere, tell }} />

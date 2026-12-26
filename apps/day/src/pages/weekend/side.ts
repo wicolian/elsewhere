@@ -5,6 +5,7 @@ import { getFunctionName, type FunctionReturnType } from "convex/server";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
+import type { More } from "../../../convex/weekend/lines";
 import { server } from "../../live/account";
 import { sentence, type Tell } from "../../live/problem";
 
@@ -226,7 +227,7 @@ export function useSide(client: ConvexReactClient, seat: string | null) {
 }
 
 /** One of the lines he always says the same way. */
-export const sayLine = (line: "phone" | "fever" | "toy", visitor: string) =>
+export const sayLine = (line: More, visitor: string) =>
   server ? server.action(api.weekend.voice.line, { visitor, line }) : Promise.reject(new Error("no voice"));
 
 /** Do it, one at a time, and say so when it was refused. */

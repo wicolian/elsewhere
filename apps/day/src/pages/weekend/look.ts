@@ -13,14 +13,20 @@ export type Trying = { thing: ThingId; at: number };
 
 /** What is held or has just been dropped here, before the server knows of it. */
 export function useTrying(side: Side, idea: Idea | null, tell: Tell) {
-  const [trying, set] = useState<Trying | null>(null);
+  const [tried, set] = useState<Trying | null>(null);
+  // Before the server is there a thing goes by its name. What was dropped then is still the same thing.
+  const idOf = (thing: ThingId) =>
+    side.seen?.now.some(({ id }) => id === thing)
+      ? thing
+      : (side.seen?.now.find(({ name }) => name === thing)?.id ?? thing);
+  const trying = tried && { ...tried, thing: idOf(tried.thing) };
   const [isHeld, hold] = useState(false);
   const turn = useRef(0);
   const drop = async (thing: ThingId, at: number) => {
     const mine = ++turn.current;
     set({ thing, at });
     try {
-      await side.act.move(idea, thing, at);
+      await side.act.move(idea, idOf(thing), at);
     } catch (error) {
       tell(sentence(error));
     } finally {

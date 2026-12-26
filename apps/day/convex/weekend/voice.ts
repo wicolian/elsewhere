@@ -14,7 +14,16 @@ const DADS = "pqHfZKP75CvOlQylNhV4";
 
 /** One of the lines he always says the same way. */
 export const line = action({
-  args: { visitor: v.string(), line: v.union(v.literal("phone"), v.literal("fever"), v.literal("toy")) },
+  args: {
+    visitor: v.string(),
+    line: v.union(
+      v.literal("phone"),
+      v.literal("fever"),
+      v.literal("look"),
+      v.literal("about"),
+      v.literal("toy"),
+    ),
+  },
   returns: v.bytes(),
   handler: (ctx, { visitor, line }): Promise<ArrayBuffer> =>
     watched("weekend.voice", async () => {

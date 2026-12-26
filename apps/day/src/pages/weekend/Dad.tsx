@@ -6,6 +6,7 @@ import { LINES, MORE, type Line, type More } from "../../../convex/weekend/lines
 import type { Voice } from "../../live/speech/useVoice";
 import { fetchFilm, isCalm } from "../day/films";
 import { moveLips } from "../day/lips";
+import { loadReel, mouthOf, piecesFor, soon, type Piece } from "./mouth";
 
 export const DADS_FACE = "/talk/show-hello.webp";
 const fetchLine = (line: Line | More) => fetchFilm(`/talk/show-${line}.mp4`);
@@ -99,20 +100,40 @@ export function Dad(props: Props) {
   }, []);
   const his = useRef({ voice, aloud });
   useEffect(() => void (his.current = { voice, aloud }));
-  /** He says words that are in no clip. His mouth moves in one that is there. Gives back how to stop that. */
+  /** He says words that are in no clip. His mouth moves in pictures from all of them. Gives back how to stop that. */
   const sayOwn = useCallback(
     (n: number, begun: () => void) => {
       let gone = false;
       let still: (() => void) | undefined;
       const { voice, aloud } = his.current;
+      let pieces: Promise<Piece[]> | undefined;
+      const get = async () => {
+        const sound = await aloud(n);
+        // Taking a sound apart empties it, so that gets one of its own.
+        if (!isCalm()) (pieces = piecesFor(sound.slice(0))).catch(() => {});
+        return sound;
+      };
       void voice
-        .say(() => aloud(n))
+        .say(get)
         .catch(() => false)
         .then(async (isOut) => {
           if (gone) return;
           begun();
           if (!isOut || isCalm()) return;
           setLoud((loud.current = true));
+          const stage = {
+            films: films.current,
+            front: () => front.current,
+            bring: (which: 0 | 1) => bring((front.current = which)),
+          };
+          speak(true);
+          const all = await soon(Promise.all([pieces!, loadReel()]).then(([all]) => all));
+          if (gone) return;
+          if (all) {
+            const stop = await mouthOf(all, his.current.voice, stage);
+            return gone ? stop() : void (still = stop);
+          }
+          // The reel is not here yet, or this browser can't take the sound apart: one film goes on and off with the voice.
           await play(line, false, true);
           const node = films.current[front.current];
           if (gone || !node) return;
@@ -150,12 +171,12 @@ export function Dad(props: Props) {
   const isTalking = own !== null && voice.state === "saying";
   useEffect(() => {
     if (own === null || isTalking) return;
-    films.current.forEach((node) => node && node.loop && node.pause());
+    films.current.forEach((node) => node?.pause());
     speak(false);
   }, [own, isTalking]);
   // While something is in the air, the clip for where it is now stands ready behind him.
   useEffect(() => {
-    if (!next || isCalm()) return;
+    if (!next || isCalm() || isTalking) return;
     void fetchLine(next).then(
       (src) => {
         const node = films.current[front.current ? 0 : 1];
@@ -163,7 +184,9 @@ export function Dad(props: Props) {
       },
       () => {},
     );
-  }, [next]);
+  }, [next, isTalking]);
+  // They have asked him something, so words that nobody filmed are on their way.
+  useEffect(() => void (isAsked && !isCalm() && loadReel().catch(() => {})), [isAsked]);
 
   const listen = () => {
     loud.current = !isLoud;

@@ -123,11 +123,19 @@
   transform-origin: 50% 90%;
   transition: transform 0.4s var(--ease);
 }
+/* The new one fades in over the old one, which only goes when nobody sees it any more. */
 .dad-face video {
   opacity: 0;
+  transition:
+    transform 0.4s var(--ease),
+    opacity 0s 0.09s;
 }
 .dad-face video.on {
+  z-index: 1;
   opacity: 1;
+  transition:
+    transform 0.4s var(--ease),
+    opacity 0.09s linear;
 }
 .dad-taps {
   display: flex;
@@ -167,6 +175,7 @@ button.dad-sound:hover::before {
 /* Who is calling him, at the corner of his picture. */
 .dad-phone {
   position: absolute;
+  z-index: 2;
   right: 7%;
   bottom: 7%;
   width: 40%;
@@ -689,6 +698,26 @@ button.dad-sound:hover::before {
   height: 8px;
   border-radius: 50%;
   background: #e4512b;
+}
+/* Somebody else is Dad: he says what they tap, in the place of a name. */
+.apart > .weekend-who {
+  min-height: 0;
+}
+.apart > .weekend-who + .weekend-says {
+  height: 96px;
+}
+.weekend-phone.apart > .weekend-says h2 {
+  font-size: 22px;
+  letter-spacing: -0.035em;
+}
+.apart > .dad {
+  grid-template-columns: 116px minmax(0, 1fr);
+  height: auto;
+  gap: 14px;
+  margin-bottom: 0;
+}
+.apart > .weekend-does {
+  margin-top: 0;
 }
 .weekend-pair.one {
   grid-template-columns: minmax(0, 430px);

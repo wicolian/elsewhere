@@ -64,7 +64,7 @@ export function Alone({ mia, dad, isReady, isSmall, tell }: Props) {
     ghosts: mine.ghosts,
     source,
     carrier: line === "choir" || line === "again" || line === "moved" ? DADS_FACE : undefined,
-    holding: isReady ? holding : null,
+    holding,
     wag: isUntouched ? dinner.id : null,
   };
   const voice = useVoice(),

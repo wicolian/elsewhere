@@ -64,6 +64,13 @@
   flex-direction: column;
   margin-top: 28px;
 }
+.identity .filmed {
+  width: 96px;
+  height: 96px;
+  margin-bottom: 8px;
+  border-radius: 28px;
+  object-fit: cover;
+}
 .identity h2 {
   font-size: 23px;
   letter-spacing: -0.04em;
@@ -179,6 +186,12 @@
     flex-direction: row;
     margin: 0;
     gap: 6px;
+  }
+  .identity .filmed {
+    width: 56px;
+    height: 56px;
+    margin: 0 4px 0 0;
+    border-radius: 17px;
   }
   .day .bubble {
     margin: 16px 0 24px;

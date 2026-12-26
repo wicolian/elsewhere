@@ -58,7 +58,7 @@ function Linked({ link }: { link: string }) {
           : `${isDad ? "Mia" : "Dad"} can’t see what only you have.`}
       </p>
       <div className="weekend-pair one">
-        <Phone side={side} isFront tell={tell} onward={{ href: "/", says: "Start my own weekend" }} />
+        <Phone side={side} isFront isApart tell={tell} onward={{ href: "/", says: "Start my own weekend" }} />
       </div>
       <CutOff is={isCutOff} />
       <Notice says={notice} close={() => tell(null)} />

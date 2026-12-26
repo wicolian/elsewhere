@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "wouter";
 import { NAMES } from "../../../convex/weekend/fit";
 import type { Tell } from "../../live/problem";
+import { Acted } from "./Acted";
 import { Board } from "./Board";
 import { Face, FACES } from "./Face";
 import { overThere, sceneOf, useNews, useSource, useTrying, type Scene } from "./look";
@@ -18,12 +19,14 @@ type Props = {
   onward: Onward;
   /** The other one is about to show something. */
   isTheirTurn?: boolean;
+  /** Somebody else is Dad, on a phone of their own. Then the toy says out loud what they tap. */
+  isApart?: boolean;
   tell: Tell;
 };
 /** So long after a tap here, whatever moves was moved by that tap. */
 const OURS_MS = 2000;
 
-export function Phone({ side, isFront, onward, isTheirTurn = false, tell }: Props) {
+export function Phone({ side, isFront, onward, isTheirTurn = false, isApart = false, tell }: Props) {
   const seen = side.seen!;
   const { ifs, me } = seen;
   const mine = ifs.find(({ by }) => by === me) ?? null,
@@ -65,11 +68,19 @@ export function Phone({ side, isFront, onward, isTheirTurn = false, tell }: Prop
   const can = idea && !isHeld && !trying ? choicesFor({ idea, scene, side, own: !!own, them }) : [];
   const canUndo = !idea && !scene.isIf && seen.last?.canUndo;
   return (
-    <section className={"weekend-phone" + (isFront ? "" : " behind")} aria-label={`${NAMES[me]}’s phone`}>
+    <section
+      className={"weekend-phone" + (isFront ? "" : " behind") + (isApart ? " apart" : "")}
+      aria-label={`${NAMES[me]}’s phone`}
+    >
+      {isApart && <Acted {...{ seen, idea, scene }} />}
       <header className="weekend-who">
-        <Face who={me} />
-        <b>{NAMES[me]}</b>
-        {ifs.length > 0 && (
+        {!isApart && (
+          <>
+            <Face who={me} />
+            <b>{NAMES[me]}</b>
+          </>
+        )}
+        {ifs.length > (isApart ? 1 : 0) && (
           <div className="weekend-views" role="group" aria-label="What to look at">
             {[
               { id: "now", says: "Now" },
@@ -96,7 +107,7 @@ export function Phone({ side, isFront, onward, isTheirTurn = false, tell }: Prop
         )}
       </header>
       <div className="weekend-says" aria-live="polite">
-        {words.isFromThem && (
+        {words.isFromThem && !(isApart && other === "dad") && (
           <p className="weekend-from">
             <Face who={other} />
             {them} shows you this:

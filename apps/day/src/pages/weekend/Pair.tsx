@@ -37,7 +37,7 @@ export function Pair({ mia, dad, isSmall, isMiaNext, isElsewhere, tell }: Props)
   if (isElsewhere)
     return (
       <div className="weekend-pair one">
-        <Phone side={mia} isFront onward={NEXT} tell={tell} />
+        <Phone side={mia} isFront isApart onward={NEXT} tell={tell} />
       </div>
     );
   return (

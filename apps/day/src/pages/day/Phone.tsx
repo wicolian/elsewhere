@@ -34,6 +34,8 @@ export function Phone({ app, letter, spoken, answer, heard, close }: Props) {
   useEffect(() => {
     for (const line of [yes, no]) if (line) fetchLine(line).catch(() => {});
   }, [yes, no]);
+  // Their film begins with this very picture.
+  const still = yes && `/talk/${yes}.webp`;
   const left = useCountdown(spoken ? null : letter.waits);
   // Whoever touches anything here is reading, and nobody answers over their head.
   const isReading = useRef(false);
@@ -87,7 +89,11 @@ export function Phone({ app, letter, spoken, answer, heard, close }: Props) {
           ) : (
             <>
               <div className="identity">
-                <Who name={person.name} ink={inkOf(day, letter.to)} />
+                {still ? (
+                  <img className="filmed" src={still} alt="" width="96" height="96" />
+                ) : (
+                  <Who name={person.name} ink={inkOf(day, letter.to)} />
+                )}
                 <h2>{person.name}’s day</h2>
               </div>
               {why && <p className="because">“{why}”</p>}

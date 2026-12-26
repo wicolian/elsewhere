@@ -13,7 +13,7 @@ import { Cap, inCap, someone } from "./caps";
 import { useHere, type Guest } from "./here";
 import { Hours, type Row } from "./Hours";
 import { count } from "./numbers";
-import { most, Plans, long, Thinking, waysOut, type Desk } from "./Plans";
+import { most, Plans, long, soFar, Thinking, waysOut, type Desk } from "./Plans";
 import { SHOP_TOWN, whereIn, type Mate } from "./places";
 import { Town } from "./Town";
 import { useLast, useWalk } from "./walk";
@@ -179,7 +179,7 @@ export function Made({ town }: { town: string }) {
                 {ways.length
                   ? "This would fix all of it."
                   : round.state === "working"
-                    ? `${round.plans.filter(({ state }) => state !== "working").length} of ${round.plans.length} plans ready, each in a live copy of the day.`
+                    ? soFar(round.plans)
                     : "Eight plans, each in a live copy of the day."}
               </p>
               {round.state === "working" ? (

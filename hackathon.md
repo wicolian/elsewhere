@@ -48,8 +48,8 @@ await worlds.merge(ctx, world); // keep it, in one transaction
   live, walk into one, change it, tell all eight something, and keep one. Then the messages go, and people answer from a link.
   A no breaks the day again, and the eight go to work on what is left.
 - **The planners are people you meet.** Each of the eight is a toy with a face, a voice and one belief: "A promise is a
-  promise", "Shh. The fewer people hear about this, the better." Tap one and it says so on film, then reads you its plan
-  (`apps/day/src/pages/day/Crew.tsx`, `apps/day/public/crew`). The school calls you, Dad says no out loud, and on a day of
+  promise", "Shh. The fewer people hear about this, the better." Two who disagree
+  argue on film and you say who is right: that one makes your day (`apps/day/src/pages/day/Versus.tsx`, `apps/day/public/crew`). The school calls you, Dad says no out loud, and on a day of
   your own a toy can ask a person for you, by video, in the words of your message (`apps/day/convex/agents/film.ts`).
 - **Talk to a planner.** Open a plan and say "can the dentist be at three?". It tries that on its own copy, keeps it only when
   the day still works, and answers out loud in its own voice, while its face talks (`apps/day/convex/talk`). When it can't, it offers two ways that
@@ -126,7 +126,7 @@ The toys got voices and faces with Hedra: the call from the school, Dad's no, an
 message. Your own AI can take part in the dry run over MCP. We put the engine into three open source apps we did not write.
 WorkOS sign-in and Google Calendar went live. A calendar can stay in step with your day and has the fixes ready when two things
 collide, and a team can share one town. The best plan now shows about two seconds after all eight are done, where it took
-up to fourteen. And you can talk to each planner: it changes its plan and answers in its own voice. Convex features: HTTP actions, crons, scheduled functions, actions, realtime queries
+up to fourteen. Convex features: HTTP actions, crons, scheduled functions, actions, realtime queries
 (`apps/day/convex/agents/film.ts`, `apps/day/convex/shop/guest.ts`, `apps/day/convex/google/sync.ts`, `apps/day/convex/team`,
 `apps/day/convex/compare.ts`, `apps/day/convex/talk`, `examples`).
 

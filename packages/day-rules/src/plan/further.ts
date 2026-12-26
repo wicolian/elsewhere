@@ -1,7 +1,7 @@
 import { inThing, isAhead, troubles } from "../problems.ts";
 import { promise } from "../promise.ts";
 import type { Temper } from "../tempers.ts";
-import { considerate } from "../their-day.ts";
+import { considerate, withoutCallers } from "../their-day.ts";
 import type { Day, Thing } from "../types.ts";
 import { asAsked } from "../wishes/as-asked.ts";
 import { granted } from "../wishes/possible.ts";
@@ -9,7 +9,7 @@ import { isAlike } from "./apart.ts";
 import { candidates, on, seen } from "./candidates.ts";
 import type { Found } from "./candidates.ts";
 import { withYourPeople } from "./keeping.ts";
-import { trimmer } from "./needed.ts";
+import { isWorthIt, trimmer } from "./needed.ts";
 import { plan } from "./plan.ts";
 import { replay } from "./pulls.ts";
 import type { Plan } from "./pulls.ts";
@@ -35,11 +35,14 @@ function goFurther(before: Day, temper: Temper, others: readonly Day[]): Plan | 
     did = doing(before, least, temper),
     fails = promise(temper.key, before, own.day) !== null;
   const goesFurther = (one: Found) =>
-    one.more.gaveUpBig <= least.more.gaveUpBig && doing(before, one, temper) - did >= CLEARLY;
+    one.more.gaveUpBig <= least.more.gaveUpBig &&
+    isWorthIt(one.more, least.more, temper) &&
+    doing(before, one, temper) - did >= CLEARLY;
   const trim = trimmer(before);
   // Nobody is asked for a favour on their own birthday, unless asking is what the plan is about and there is nobody else.
-  const kind = considerate(before);
-  for (const asking of temper.key === "ask" && kind !== before ? [kind, before] : [kind]) {
+  const kind = considerate(before),
+    all = withoutCallers(before);
+  for (const asking of temper.key === "ask" && kind !== all ? [kind, all] : [kind]) {
     const found = candidates(before, asking)
       .filter((one) => goesFurther(one) && isNew(one.day))
       .map(({ day, more }) => ({ day, cost: temper.weigh(more) }))

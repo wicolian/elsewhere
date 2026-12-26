@@ -30,6 +30,7 @@ export type { Measure } from "./measure.ts";
 export { TEMPERS } from "./tempers.ts";
 export type { Temper, TemperKey } from "./tempers.ts";
 export { promise } from "./promise.ts";
+export { forItsName } from "./for-its-name.ts";
 export { isAlike } from "./plan/apart.ts";
 export { further } from "./plan/further.ts";
 export { afresh, nearby } from "./plan/nearby.ts";

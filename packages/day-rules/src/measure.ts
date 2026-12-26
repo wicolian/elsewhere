@@ -60,6 +60,8 @@ export type Measure = {
   extra: number;
   /** Things that were fine and still get a new time. */
   fidgets: number;
+  /** Things that were fine and don't happen today. */
+  spoiled: number;
   /** What the day gives up. A big thing counts far more than a small one, and dropping counts double. */
   lost: { work: number; home: number };
 };
@@ -123,6 +125,7 @@ export function measure(real: Day, made: Day, found: Trouble[] = troubles(made, 
     handovers: 0,
     extra: 0,
     fidgets: 0,
+    spoiled: 0,
     changed: 0,
     takenOver: 0,
     gaveUpBig: 0,
@@ -176,6 +179,7 @@ export function measure(real: Day, made: Day, found: Trouble[] = troubles(made, 
     if (now.some((t) => t !== was)) m.changed++;
     if (now.some((t) => t !== was) && !broken(before).has(was.key)) {
       m.extra++;
+      if (!on.length) m.spoiled++;
       if (on.length && on.every((t) => t.start !== was.start)) m.fidgets++;
     }
   }

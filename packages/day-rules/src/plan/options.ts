@@ -43,6 +43,8 @@ const NOTICE = 20;
 const SHORTEST_TURN = 30;
 const BEDTIME = 20 * 60;
 const HOUR = 60;
+/** Nobody cooks dinner at three. */
+const COOKING = 16.5 * 60;
 const DINNERTIME = 17 * 60,
   LAST_ORDERS = 23 * 60;
 /** A bank picks up the phone between these. */
@@ -211,7 +213,8 @@ export function hoursOf(day: Day, thing: Thing): [Minute, Minute] {
     [from, to] = kind?.hours ?? [8 * 60, isWork(day, thing) ? 17 * 60 : 19 * 60];
   // Nobody books a table for nine, but with a friend who is stuck at work until eight you may eat then.
   const isLate = kind?.place === "food" && thing.start >= DINNERTIME && thing.with.length > 0;
-  return [from, isLate ? Math.max(to, LAST_ORDERS - length(thing)) : to];
+  const isCooking = /\b(?:dinner|supper)\b/i.test(thing.title) && kind?.place === "home";
+  return [isCooking ? COOKING : from, isLate ? Math.max(to, LAST_ORDERS - length(thing)) : to];
 }
 
 /** The gaps between busy spans, inside a window. */

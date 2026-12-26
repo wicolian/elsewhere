@@ -46,21 +46,31 @@ const farAway = ({ key }: Person): Block => ({
   why: "They may live anywhere.",
 });
 
+const known = new WeakMap<Day, Day>();
+/** The same day for the planner, in which nobody from a call has to come over. */
+export function withoutCallers(day: Day): Day {
+  let same = known.get(day);
+  if (!same) {
+    const far = day.people.filter((p) => isOnlyOnline(day, p));
+    same = far.length ? { ...day, blocks: [...day.blocks, ...far.map(farAway)] } : day;
+    known.set(day, same);
+  }
+  return same;
+}
+
 const kept = new WeakMap<Day, Day>();
-/** The same day for the planner, in which nobody is asked for a favour on their own day, and nobody from a call has to come over. */
+/** The same day for the planner, in which nobody is asked for a favour on their own day either. */
 export function considerate(day: Day): Day {
   let same = kept.get(day);
   if (!same) {
     const celebrates = day.people.filter((p) => isTheirDay(day, p)),
-      far = day.people.filter((p) => isOnlyOnline(day, p));
-    same =
-      !celebrates.length && !far.length
-        ? day
-        : {
-            ...day,
-            people: day.people.map((p) => (celebrates.includes(p) ? { ...p, saidNo: true as const } : p)),
-            blocks: [...day.blocks, ...far.map(farAway)],
-          };
+      near = withoutCallers(day);
+    same = celebrates.length
+      ? {
+          ...near,
+          people: day.people.map((p) => (celebrates.includes(p) ? { ...p, saidNo: true as const } : p)),
+        }
+      : near;
     kept.set(day, same);
   }
   return same;

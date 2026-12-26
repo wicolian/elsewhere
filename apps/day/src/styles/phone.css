@@ -237,7 +237,7 @@
 .day .after:not(.replying, .answered) .day-heading {
   animation: rise 0.42s 2.28s var(--ease) both;
 }
-.day .after:not(.replying, .answered) :is(.sign, .ruler, .care) {
+.day .after:not(.replying, .answered) :is(.sign, .ruler, .care, .not-today) {
   animation: rise 0.45s 1.87s var(--ease) both;
 }
 .day .after:not(.replying, .answered) .inbox {

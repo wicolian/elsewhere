@@ -45,11 +45,16 @@ export class Scene {
     const drop = before?.drag && !slot.drag;
     const move = changed || old?.exit || drop || before?.model.day !== slot.model.day;
     const opening = slot.view === "kept" && before?.view === "messages";
+    const here = position(slot);
+    // When our pick lands above the rows they all make room at once. A street that slid there would cross the pick.
+    const jumps =
+      slot.order !== undefined && before?.view === "row" && Math.abs(here.y - old!.at.y) > 3 * here.u;
+    const was = (!jumps && old?.at) || here;
     const next: Motion = {
       target: slot,
-      at: old?.at ?? position(slot),
+      at: was,
       start: move ? time + (slot.order ?? 0) * (changed ? 24 : 0) : old.start,
-      from: move ? (old?.at ?? position(slot)) : old.from,
+      from: move ? was : old.from,
       previous: move ? before?.model : old.previous,
       rebound: drop ? before?.drag : move ? undefined : old.rebound,
       walkStart: visit ? time : old?.walkStart,

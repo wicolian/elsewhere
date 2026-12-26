@@ -487,6 +487,14 @@
   color: var(--ink-2);
   font-size: 15px;
 }
+.thinking small {
+  display: block;
+  color: var(--ink-3);
+  font-size: 14px;
+}
+.thinking .done small {
+  color: #12695a;
+}
 .team .mugshot {
   flex: none;
   width: 40px;

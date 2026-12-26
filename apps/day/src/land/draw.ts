@@ -170,7 +170,8 @@ export function draw(
     c.translate(x, y);
     c.rotate(item.tilt ?? 0);
     if (kind === 3) c.globalAlpha = 0.48;
-    c.drawImage(img, 0, (kind === 3 ? 1 : kind) * a, a, a, -s * 1.5, -s * 2, s * 3, s * 3);
+    // What a plan takes away stands there in red, half gone.
+    c.drawImage(img, 0, (kind === 3 ? (comparison ? 2 : 1) : kind) * a, a, a, -s * 1.5, -s * 2, s * 3, s * 3);
     c.restore();
   }
   light(c, l, pieces, flood, night, clock, onWalk, welcome);

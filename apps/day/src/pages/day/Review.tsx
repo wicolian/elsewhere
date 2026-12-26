@@ -82,7 +82,7 @@ export function Review({ app, real, day, plan, clashes, back }: Props) {
       <h1 tabIndex={-1}>{letters.length ? "Review messages" : "Keep this plan?"}</h1>
       <p>
         {sample
-          ? "The app plays the people."
+          ? "This is a sample. Nobody real gets a message."
           : owning?.mail?.on
             ? "Your mail sends to saved addresses. You pass on the rest."
             : caption}
@@ -162,7 +162,7 @@ export function Review({ app, real, day, plan, clashes, back }: Props) {
             {saving
               ? "Keeping the plan"
               : sends && letters.length
-                ? `Keep and send ${letters.length} ${letters.length === 1 ? "message" : "messages"}`
+                ? `Keep and send ${letters.length} sample ${letters.length === 1 ? "message" : "messages"}`
                 : "Make this my day"}
           </button>
         </div>

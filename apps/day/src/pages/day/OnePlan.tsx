@@ -8,14 +8,14 @@ import { Review } from "./Review";
 import type { Move } from "./Signs";
 import { madeBy } from "./words";
 
-type Props = { app: DayApp; real: Day; plan: Plan; back(): void };
-export function OnePlan({ app, real, plan, back }: Props) {
+type Props = { app: DayApp; real: Day; plan: Plan; straight?: boolean; back(): void };
+export function OnePlan({ app, real, plan, straight = false, back }: Props) {
   const { mine } = app.state!;
   const day = app.usePlanDay(plan.key);
   const clashes = app.useClashes(plan.key);
   const [minute, walk] = useState(720);
   const [picked, pick] = useState<string>();
-  const [review, show] = useState(false);
+  const [review, show] = useState(straight);
   const [error, warn] = useState<string | null>(null);
   const [undo, remember] = useState<Move>();
   if (!day)

@@ -1,44 +1,89 @@
-import { nameOf } from "day-rules";
+import { list, nameOf, problems, type Thing } from "day-rules";
 import { useEffect, useRef, useState } from "react";
-import type { DayApp } from "../../live/types";
+import { Link } from "wouter";
+import type { DayApp, Letter } from "../../live/types";
 import { Answers } from "./Dock";
 import { Face } from "./Care";
 import { ReadDay } from "./ReadDay";
-import { Phone } from "./Phone";
+import { title } from "./captions";
+import { helps, Phone, replyOf } from "./Phone";
 
-export function After({ app }: { app: DayApp }) {
+/** Somebody has answered on a sample day, and is still saying so. */
+export type Spoken = { letter: Letter; yes: boolean; note: string; helps: boolean };
+type Props = { app: DayApp; spoken: Spoken | null; speak(what: Spoken | null): void };
+
+export function After({ app, spoken, speak }: Props) {
   const { day, letters, mine, sample } = app.state!;
   const [open, show] = useState(false);
   const [skip, skipped] = useState(false);
   const [answered, remember] = useState("");
   const [inbox, read] = useState(!sample);
-  const wait =
+  const waiting =
     sample && mine ? letters.find((l) => l.state === "sent" && l.asks && l.waits !== null) : undefined;
+  const wait = spoken?.letter ?? waiting;
   const last = useRef<string>(undefined);
   useEffect(() => {
-    if (!wait) return;
-    last.current = wait.to;
+    if (!waiting) return;
+    last.current = waiting.to;
     if (skip || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const id = setTimeout(() => show(true), 3750);
+    const id = setTimeout(() => show(true), 3000);
     return () => clearTimeout(id);
-  }, [wait?.to, skip]);
+  }, [waiting?.to, skip]);
   useEffect(() => {
     if (last.current && letters.some((l) => l.to === last.current && l.state === "yes"))
       remember(last.current);
   }, [letters]);
   const person = day.people.find((p) => p.key === answered);
-  const phone = wait && open;
+  const phone = wait && (open || spoken);
+  const isOver =
+    !!sample &&
+    !!letters.length &&
+    !spoken &&
+    !letters.some((l) => l.asks && (l.state === "sent" || l.state === "held"));
+  const answer = (yes: boolean) => {
+    const isHelp = helps(day, waiting!.to);
+    const note = replyOf(sample?.key, waiting!.to, yes, isHelp);
+    speak({ letter: waiting!, yes, note, helps: isHelp });
+    void app.answerFor(waiting!, yes ? "yes" : "no", note);
+  };
+  const says = spoken && !spoken.yes ? `${nameOf(day, spoken.letter.to)} can’t.` : null;
+  const isBroken = problems(day).length > 0;
   return (
-    <main className={"after" + (phone ? " replying" : "") + (person ? " answered" : "")}>
-      <div className="day-heading">
-        <h1>This is your day now.</h1>
-        {sample && <p>The app plays the people.</p>}
+    <main
+      className={
+        "after" +
+        (phone ? " replying" : "") +
+        (person || isOver ? " answered" : "") +
+        (says && isBroken ? " broken" : "")
+      }
+    >
+      <div className="day-heading" aria-live="polite">
+        <h1>{says ?? (isOver ? "Your day works again." : "This is your day now.")}</h1>
+        {says ? (
+          <p>{isBroken ? "The eight planners start again." : "Your day still works."}</p>
+        ) : isOver ? (
+          <p>{tally(app)}</p>
+        ) : (
+          sample && (
+            <p>
+              {phone
+                ? `This is a sample, so you answer for ${nameOf(day, wait.to)}.`
+                : "Now the people have to agree."}
+            </p>
+          )
+        )}
       </div>
-      <ReadDay day={day} view={phone ? "phone" : "kept"} visitor={person?.ink} />
+      <ReadDay day={day} view={phone ? "phone" : "kept"} visitor={isOver ? undefined : person?.ink} />
       {phone ? (
         <Phone
           app={app}
           letter={wait}
+          spoken={spoken}
+          answer={answer}
+          heard={() => {
+            show(false);
+            speak(null);
+          }}
           close={() => {
             show(false);
             skipped(true);
@@ -46,11 +91,22 @@ export function After({ app }: { app: DayApp }) {
         />
       ) : (
         <div className="inbox">
-          {person && (
-            <div className="accepted" role="status">
-              <Face ink={person.ink} />
-              {person.name} says yes
+          {isOver ? (
+            <div className="acts">
+              <Link className="go" href="/new">
+                Fix your own day
+              </Link>
+              <button className="quiet" onClick={app.restart}>
+                Break this one again
+              </button>
             </div>
+          ) : (
+            person && (
+              <div className="accepted" role="status">
+                <Face ink={person.ink} />
+                {person.name} says yes
+              </div>
+            )
           )}
           {wait && (
             <button className="go" onClick={() => show(true)}>
@@ -67,4 +123,30 @@ export function After({ app }: { app: DayApp }) {
       )}
     </main>
   );
+}
+
+/** How the sample day ended: what still happens, what waits, and who agreed. */
+function tally(app: DayApp): string {
+  const { day, letters } = app.state!;
+  const those = (state: Thing["state"]) =>
+    day.things
+      .filter((t) => !t.light && t.state === state)
+      .sort((a, b) => a.start - b.start)
+      .map(title);
+  const on = those("on"),
+    later = those("later");
+  const no = new Set(letters.filter(({ state }) => state === "no").map(({ to }) => to));
+  const yes = new Set(
+    letters.filter((l) => l.asks && l.state === "yes" && !no.has(l.to)).map(({ to }) => to),
+  );
+  const people = day.people
+    .filter(({ key, role }) => yes.has(key) && role !== "desk")
+    .map(({ name }) => name);
+  const says = (names: string[], one: string, more: string) =>
+    names.length ? [`${list(names)} ${names.length === 1 ? one : more}.`] : [];
+  return [
+    ...says(on, "still happens", "still happen"),
+    ...says(later, "waits for another day", "wait for another day"),
+    ...says(people, "said yes", "said yes"),
+  ].join(" ");
 }

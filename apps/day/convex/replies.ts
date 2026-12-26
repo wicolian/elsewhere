@@ -183,12 +183,22 @@ export const play = internalMutation({
       rowsOf(ctx, "people", letter.day),
     ]);
     const waiting = all.filter((one) => one.asks && one.state === "sent");
-    const isGrownUp = people.some(({ key, role }) => key === letter.to && role === "adult");
-    if (isGrownUp && !waiting.some(({ waits }) => waits))
+    // Whoever has to do something comes before whoever only has to agree. Their no is the one that breaks the day.
+    const things = await rowsOf(ctx, "things", letter.day);
+    const helps = ({ to, about }: Doc<"letters">) =>
+      things.some(({ key, doer, state }) => state === "on" && doer === to && about.includes(key));
+    const open = all
+      .filter(({ asks, state, waits }) => asks && !waits && UNDERWAY.has(state))
+      .filter(({ to }) => people.some(({ key, role }) => key === to && role === "adult"));
+    const first = open.find(helps) ?? open[0];
+    if (first?._id === letter._id && !waiting.some(({ waits }) => waits))
       return void (await waitFor(ctx, letter, all.some(({ state }) => state === "no") ? AGAIN : FIRST));
     await ctx.scheduler.runAfter(1_500 + 1_200 * waiting.length, internal.replies.playAnswer, args);
   },
 });
+
+/** Not answered, and perhaps not even there yet: the letters of one plan leave one by one. */
+const UNDERWAY = new Set<Doc<"letters">["state"]>(["held", "sending", "sent"]);
 
 async function waitFor(ctx: Ctx, { _id: letter }: Doc<"letters">, ms: number) {
   await ctx.db.patch("letters", letter, { waits: Date.now() + ms });

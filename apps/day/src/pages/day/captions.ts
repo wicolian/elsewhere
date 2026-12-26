@@ -1,4 +1,4 @@
-import { clock, nameOf, type Day, type Thing, type Unkept } from "day-rules";
+import { clock, inside, list, nameOf, originOf, type Day, type Thing, type Unkept } from "day-rules";
 import { apart } from "../../../convex/phone/wording";
 import type { Plan } from "../../live/types";
 import { clamp, type Model, place } from "../../land/layout";
@@ -22,6 +22,23 @@ export function difference(day: Day, t: Thing, was?: Thing) {
 /** What no plan can do is said once, above them, and not in every row. */
 export const canBeKept = ({ never }: Unkept) => !never;
 
+/** Your own people first, and then the dentist. */
+const named = (day: Day, letters: Plan["letters"]) =>
+  letters
+    .map(({ to }) => day.people.find(({ key }) => key === to))
+    .filter((person) => person !== undefined)
+    .sort((a, b) => +(a.role === "desk") - +(b.role === "desk"))
+    .map(({ name }) => inside(name));
+
+/** Who has to say yes, in a word or two. */
+export function askedIn(day: Day, { letters }: Plan): string {
+  const names = named(
+    day,
+    letters.filter((l) => l.asks),
+  );
+  return names.length ? "Asks " + list(names) : "Asks nobody";
+}
+
 /** Start with what sets the plan apart, using the same ordering as the text message. */
 export function cost(day: Day, plan: Plan, plans: Plan[]) {
   if (plan.failed) return plan.problems[0] ?? "No repair found";
@@ -32,28 +49,90 @@ export function cost(day: Day, plan: Plan, plans: Plan[]) {
     plan.changes,
     plans.map((p) => p.changes),
   );
-  for (const d of deltas) {
-    const t = day.things.find((t) => t.key === d.thing);
-    if (!t || t.light) continue;
-    const label = title(t);
-    switch (d.kind) {
-      case "moved":
-        return label + " at " + clock(t.start);
-      case "later":
-        return label + " waits";
-      case "dropped":
-        return label + " is off";
-      case "online":
-        return label + " goes online";
-      case "home":
-        return label + " at home";
-      case "handed":
-        return nameOf(day, t.doer) + (t.doer === "you" ? " cover " : " covers ") + label;
-      case "shortened":
-        return label + " ends at " + clock(t.end);
-    }
+  // One line fits two of them, and two say more about a day than one.
+  const says = briefly(day, deltas).slice(0, 2);
+  return says.length ? says.join(", ") : (deltas[0]?.says ?? "No changes");
+}
+
+/** Every thing that changes in a few words. What is too small to say is left out. */
+function briefly(day: Day, changes: Plan["changes"]): string[] {
+  const says = new Map<string, string>();
+  for (const { kind, thing } of changes) {
+    const t = day.things.find((t) => t.key === thing);
+    const does = t && !t.light && brief(day, kind, t);
+    if (!does) continue;
+    // Later and online is one change of one thing: "Big pitch at 6 pm online".
+    const label = title(t),
+      before = says.get(thing);
+    says.set(
+      thing,
+      before?.startsWith(label) && does.startsWith(label)
+        ? before + does.slice(label.length)
+        : (before ?? does),
+    );
   }
-  return deltas[0]?.says ?? "No changes";
+  return [...says.values()];
+}
+function brief(day: Day, kind: Plan["changes"][number]["kind"], t: Thing): string | null {
+  const label = title(t);
+  switch (kind) {
+    case "moved":
+      return label + " at " + clock(t.start);
+    case "later":
+      return label + " another day";
+    case "dropped":
+      return label + " is off";
+    case "online":
+      return label + " online";
+    case "home":
+      return label + " at home";
+    case "handed":
+    case "split":
+      return t.doer === "you"
+        ? null
+        : `${nameOf(day, t.doer)} covers ${label}${kind === "split" ? " from " + clock(t.start) : ""}`;
+    case "shortened":
+      return label + " ends at " + clock(t.end);
+    default:
+      return null;
+  }
+}
+
+const some = (words: string[], most: number) =>
+  words.length > most ? [...words.slice(0, most), `${words.length - most} more`] : words;
+
+/** Why this plan, in three lines that are there for every plan: what stays, what it costs, and who has to agree. */
+export function reasons(real: Day, day: Day, plan: Plan): { label: string; says: string }[] {
+  const touched = new Set(plan.changes.map(({ thing }) => originOf(thing)));
+  const stays = real.things
+    .filter((t) => t.state === "on" && !t.light && !touched.has(originOf(t.key)))
+    .sort((a, b) => b.weight - a.weight || a.start - b.start)
+    .map((t) => (t.weight === 3 ? `${title(t)} at ${clock(t.start)}` : title(t)));
+  const care = day.things
+    .filter((t) => t.light && t.state === "on" && t.doer && t.doer !== "you" && touched.has(originOf(t.key)))
+    .map((t) => {
+      const child = day.people.find((p) => p.role === "child" && t.with.includes(p.key));
+      const what = child ? `has ${child.name}` : `covers ${title(t)}`;
+      return `${nameOf(day, t.doer)} ${what} from ${clock(t.start)} to ${clock(t.end)}`;
+    });
+  const gives = briefly(day, plan.changes);
+  const asks = named(
+    day,
+    plan.letters.filter((l) => l.asks),
+  );
+  const tells = plan.letters.length - asks.length;
+  return [
+    { label: "Stays", says: stays.length ? list(some(stays, 3)) : "" },
+    { label: "Changes", says: list([...some(care, 1), ...some(gives, 4)]) },
+    {
+      label: "Asks",
+      says: asks.length
+        ? list(asks).replace(/^t/, "T") + (tells ? `, and tells ${tells} more` : "")
+        : tells
+          ? `Nobody, and tells ${tells}`
+          : "Nobody",
+    },
+  ].filter(({ says }) => says);
 }
 
 /** Only move colliding labels. Each group stays centred over its real times. */

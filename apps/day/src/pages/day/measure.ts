@@ -28,13 +28,25 @@ export function dimensions(width: number, height: number, count: number, phone =
   return { width: vertical ? width : w, height: depth, land, vertical };
 }
 
+/** The street of the plan on top: as wide as its card. */
+export function topBox(width: number) {
+  const mobile = width < 760;
+  const margin = mobile ? 20 : Math.max(20, width * 0.052);
+  const w = width - margin * 2 - (mobile ? 24 : 56);
+  const u = mobile ? Math.min(24, w / 14.6) : Math.min(58, w / 17);
+  // On a phone the names of who helps go below the street, each with a line of its own.
+  const line = u * 3.3 + (mobile ? 30 : 0);
+  const land: Land = { x: w / 2, y: u * (mobile ? 2.18 : 1.85), w, u, angle: 0 };
+  return { names: 0, line, w, land, mobile };
+}
+
 export function rowBox(width: number, height: number, n: number) {
   const mobile = width < 760;
-  const line = mobile ? 158 : Math.min(136, Math.max(86, (height - 191) / Math.max(6, n)));
+  const line = mobile ? 180 : Math.min(136, Math.max(86, (height - 191) / Math.max(6, n)));
   const margin = mobile ? 20 : Math.max(20, width * 0.052);
   const names = mobile ? 0 : Math.min(width * 0.245, 325);
   const w = width - margin * 2 - names;
   const u = mobile ? Math.min(25, width / 17.9) : Math.min(line * 0.277, width / 32);
-  const land: Land = { x: w / 2, y: line * (mobile ? 0.68 : 0.52), w, u, angle: 0 };
+  const land: Land = { x: w / 2, y: line * (mobile ? 0.72 : 0.52), w, u, angle: 0 };
   return { names, line, w, land, mobile };
 }

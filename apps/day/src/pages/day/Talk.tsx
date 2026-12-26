@@ -1,0 +1,93 @@
+import { useEffect, useRef, useState } from "react";
+
+/** The lines our toy people can say, word for word as in the recording. The parent's sample day only. */
+const LINES = {
+  school: "Hello, it’s Leo’s school. I’m afraid Leo has a fever. Can you come and get him?",
+  "dad-no": "Oh, I’m so sorry. I can’t. I’m stuck here until later.",
+  "dad-yes": "Of course I can! Leave it with me.",
+  "jo-no": "Oh no. I really can’t today. I’m so sorry.",
+  "jo-yes": "Yes, of course. Don’t worry about it.",
+  "maya-no": "Ah, sorry! I can’t get away today.",
+  "maya-yes": "Sure. I’ve got this. Go!",
+} as const;
+export type Line = keyof typeof LINES;
+export const wordsOf = (line: Line) => LINES[line];
+/** Only for whoever is asked to help. A no to another day for the birthday is something else to say. */
+export function lineOf(sample: string | undefined, to: string, yes: boolean, helps: boolean): Line | null {
+  const line = `${to}-${yes ? "yes" : "no"}`;
+  return sample === "parent" && (helps || yes) && line in LINES ? (line as Line) : null;
+}
+
+// As a whole and not in pieces: Safari plays no film from a server that cannot send it in pieces.
+const films = new Map<Line, Promise<string>>();
+export function fetchLine(line: Line): Promise<string> {
+  const film =
+    films.get(line) ??
+    fetch(`/talk/${line}.mp4`)
+      .then((got) => (got.ok ? got.blob() : Promise.reject(new Error("no film"))))
+      .then((blob) => URL.createObjectURL(blob));
+  films.set(line, film);
+  film.catch(() => films.delete(line));
+  return film;
+}
+
+const isCalm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+/** Time to read a line when nobody says it. */
+const READ_MS = 3400;
+
+/** Somebody says one line. The words stand under them, so it also works without sound, and without the film. */
+export function Talk({ line, done }: { line: Line; done(): void }) {
+  const film = useRef<HTMLVideoElement>(null);
+  const [quiet, hush] = useState(false);
+  const end = useRef(done);
+  useEffect(() => void (end.current = done));
+  useEffect(() => {
+    let gone = false;
+    let wait: ReturnType<typeof setTimeout> | undefined;
+    const read = () => void (gone || (wait = setTimeout(() => end.current(), READ_MS)));
+    if (isCalm()) read();
+    else
+      fetchLine(line)
+        .then(async (src) => {
+          const node = film.current;
+          if (gone || !node) return;
+          node.src = src;
+          try {
+            await node.play();
+          } catch {
+            // No sound before the first tap. The words are there, and one tap brings the voice.
+            if (gone) return;
+            node.muted = true;
+            hush(true);
+            await node.play();
+          }
+        })
+        .catch(read);
+    return () => {
+      gone = true;
+      clearTimeout(wait);
+    };
+  }, [line]);
+  return (
+    <figure className="talk">
+      <div>
+        <video ref={film} poster={`/talk/${line}.webp`} playsInline onEnded={() => end.current()} />
+        {quiet && (
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => {
+              const node = film.current!;
+              node.muted = false;
+              node.currentTime = 0;
+              hush(false);
+            }}
+          >
+            Hear it
+          </button>
+        )}
+      </div>
+      <figcaption>{LINES[line]}</figcaption>
+    </figure>
+  );
+}

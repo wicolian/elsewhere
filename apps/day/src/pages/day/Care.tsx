@@ -70,6 +70,17 @@ export function Care({ model, row = false }: { model: Model; row?: boolean }) {
           );
         })}
         {stops
+          .filter((p) => p.t.state !== "on" && p.paint)
+          .map((p) => (
+            <span
+              key={p.t.key}
+              className="handed gone"
+              style={{ left: p.pos, top: land.y - p.height - land.u * 0.42 }}
+            >
+              {p.t.state === "off" ? "Off" : "Another day"}
+            </span>
+          ))}
+        {stops
           .filter((p) => p.t.state === "on" && p.paint && p.t.doer && p.t.doer !== "you")
           .map((p) => (
             <span

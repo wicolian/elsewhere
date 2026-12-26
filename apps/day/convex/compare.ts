@@ -84,5 +84,12 @@ export function bestFirst<One extends Marked>(made: One[], isTrue: (one: One) =>
 }
 
 /** How good a day is to whoever lives it, whatever the temper of the agent that made it. */
-const worth = ({ kept, moved, dropped, later, asks, slack }: Marked["measure"]) =>
-  3 * kept - moved - 4 * dropped - 2 * later - 1.5 * asks.length + Math.min(slack, 30) / 15;
+const worth = ({ kept, moved, dropped, later, asks, slack, lost }: Marked["measure"]) =>
+  3 * kept -
+  moved -
+  4 * dropped -
+  2 * later -
+  1.5 * asks.length +
+  Math.min(slack, 30) / 15 -
+  // A birthday is not a dentist's appointment.
+  (lost.work + lost.home);

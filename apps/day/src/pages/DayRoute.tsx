@@ -50,8 +50,13 @@ type Wanted = { broke: string | null; see: string | null; sample: Sample };
 
 type AloneProps = Wanted & { other?(sample: string): void };
 
+const isCall = ({ broke, see, sample }: Wanted) =>
+  broke === "fever" && see === "eight" && sample.key === "parent";
+
 function InBrowser({ broke, see, sample, other }: AloneProps) {
-  return <DayPage app={useLocalDay({ sample, broke, solved: see !== null })} {...(other ? { other } : {})} />;
+  const [calling, hangUp] = useState(isCall({ broke, see, sample }));
+  const app = useLocalDay({ sample, broke, solved: see !== null });
+  return <DayPage app={app} call={calling ? () => hangUp(false) : undefined} {...(other ? { other } : {})} />;
 }
 
 /** A sample that takes longer than this to come is not waited for. */
@@ -115,6 +120,8 @@ function OnServer({ id, share, ...first }: Wanted & { id: string | undefined; sh
     const { key, name, says, day } = sample;
     return { ...blank, day, sample: { key, name, says, shocks: [] }, reading: false };
   }, [id, sample, built]);
+  // The sample begins with a phone call. The eight are already at work while it rings.
+  const [calling, hangUp] = useState(isCall(first) && !id);
   const app = useLiveDay({
     id: (id as Id<"days"> | undefined) ?? null,
     share,
@@ -136,11 +143,7 @@ function OnServer({ id, share, ...first }: Wanted & { id: string | undefined; sh
       {alone ? (
         <InBrowser {...alone} other={other} />
       ) : (
-        <DayPage
-          app={app}
-          other={other}
-          opening={!id && first.broke === "fever" && first.see === "eight" && sample.key === "parent"}
-        />
+        <DayPage app={app} other={other} call={calling ? () => hangUp(false) : undefined} />
       )}
       <Notice says={problem} close={() => setProblem(null)} />
     </>

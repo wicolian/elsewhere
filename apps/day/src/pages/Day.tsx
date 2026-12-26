@@ -8,7 +8,7 @@ import { nameOf } from "day-rules";
 import { Header } from "../ui/Header";
 import { reached } from "../site/count";
 import { After, type Spoken } from "./day/After";
-import { Call } from "./day/Call";
+import { Call, type Calling } from "./day/Call";
 import { helps } from "./day/Phone";
 import { Eight } from "./day/Eight";
 import { OnePlan } from "./day/OnePlan";
@@ -19,7 +19,7 @@ import { EIGHT, useSee } from "./day/see";
 import { refusal } from "./day/words";
 
 /** `call`: the sample still has to begin, with the phone. Ends the call for good. */
-type Props = { app: DayApp; other?(sample: string): void; call?: (() => void) | undefined };
+type Props = { app: DayApp; other?(sample: string): void; call?: Calling };
 export function DayPage({ app, other, call }: Props) {
   const { state, plans, owning } = app;
   const [asking, ask] = useState(false);
@@ -134,17 +134,18 @@ export function DayPage({ app, other, call }: Props) {
       title.focus({ preventScroll: true });
     }
   }, [view]);
-  if (call)
+  if (call && call.at !== "over")
     return (
       <div className="day kept">
         <Header />
         <Stage>
           <Call
+            call={call}
             ready={!!plans && plans.length > 0}
-            done={(isHeard) => {
-              hears.current = isHeard;
-              listen(isHeard);
-              call();
+            done={() => {
+              hears.current = call.isHeard;
+              listen(call.isHeard);
+              call.go("over");
             }}
           />
         </Stage>

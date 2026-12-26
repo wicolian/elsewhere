@@ -13,7 +13,7 @@
 - **Auth:** WorkOS
 - **AI models:** openai/gpt-6-luna, through Convex's AI gateway; deepseek-v4.1-flash-1017-fast and hedra-avatar, at Hedra
 - **Started:** 2026-12-25T15:05:24Z
-- **Last updated:** 2026-12-26T07:20:00Z
+- **Last updated:** 2026-12-26T08:45:00Z
 
 ## The part to look at first: live copies of a running database
 
@@ -73,7 +73,7 @@ did that. How we measured is at https://elsewhere.kelashik.in/docs/numbers.
 - **Composio:** your own Google Calendar comes in, and the new day goes back out (`apps/day/convex/google/composio.ts`, `apps/day/convex/google/sync.ts`)
 - **Mastra:** each of the eight is a Mastra agent with eleven tools, and every tool works inside that agent's copy (`apps/day/convex/agents/planner.ts`). The agents of the dry run and the one that reads a typed day are Mastra agents too (`apps/day/convex/shop/think.ts`, `apps/day/convex/words/careful.ts`)
 - **AssemblyAI:** say your day out loud, or talk to a planner about its plan, streamed from the browser with a token that lasts a minute (`apps/day/convex/voice.ts`)
-- **Hedra:** the characters are the product. All eight planners, the school that calls and the people who answer are toys that talk, 27 films made with Hedra (`apps/day/public/crew`, `apps/day/public/talk`, `apps/day/src/pages/day/Crew.tsx`). On your own day Hedra makes a new film on the spot: it reads your message out loud and moves the toy's mouth to it (`apps/day/convex/agents/film.ts`). If a film fails, the voice still plays, and the words are always there. Two of the eight planners also think with a model at Hedra (`apps/day/convex/agents/hedra.ts`)
+- **Hedra:** the characters are the product. All eight planners, the school that calls and the people who answer are toys that talk, 33 films made with Hedra, with lips and voice together, also for the plan the best one tells you (`apps/day/public/pitch`, `apps/day/public/crew`, `apps/day/public/talk`, `apps/day/src/pages/day/Crew.tsx`). On your own day Hedra makes a new film on the spot: a toy reads your message out loud (`apps/day/convex/agents/film.ts`). If a film fails, the voice still plays, and the words are always there. Two of the eight planners also think with a model at Hedra (`apps/day/convex/agents/hedra.ts`)
 
 All of these run on the live site. The voices of the planners are by ElevenLabs (`apps/day/convex/talk/speak.ts`). The code can also take your day as a text message with Photon (`apps/day/convex/phone/photon.ts`)
 and send errors to Sentry (`apps/day/convex/report.ts`). We don't count those two: no real phone has

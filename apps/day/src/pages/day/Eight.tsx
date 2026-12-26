@@ -10,7 +10,7 @@ import { Care } from "./Care";
 import { creedOf, Mugshot, Pitch } from "./Crew";
 import { Tell } from "./Dock";
 import { Ruler } from "./Ruler";
-import { askedIn, canBeKept, reasons } from "./captions";
+import { askedIn, canBeKept, inOneBreath, reasons } from "./captions";
 import { rowBox, topBox, useSize } from "./measure";
 import { useStill } from "./still";
 import { decision, differing, insteadOf, trade, whyThis, type Trade } from "./trade";
@@ -262,7 +262,14 @@ function Best(props: OneProps & { why: string | null; had: Had | undefined }) {
   const swap = without && !pending ? insteadOf(then, day, without.who) : null;
   return (
     <article className={"best" + (pending ? " working" : "")} data-plan={plan.key}>
-      <Pitch key={plan.key} app={app} plan={plan} begins={props.listens && !pending} heard={props.heard} />
+      <Pitch
+        key={plan.key}
+        app={app}
+        plan={plan}
+        words={pending ? null : inOneBreath(then, day, plan)}
+        begins={props.listens && !pending}
+        heard={props.heard}
+      />
       <div className="why">
         <small>
           <b>{plan.name}</b> <q>{creedOf(plan.key)}</q>

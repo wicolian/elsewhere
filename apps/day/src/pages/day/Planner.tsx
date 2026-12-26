@@ -79,6 +79,7 @@ export function Planner({ app, plan, real, day, tell }: Props) {
           of={plan.key}
           does={voice.state === "saying" ? "talk" : isMoving ? "nod" : null}
           ended={() => move(false)}
+          voice={voice}
         />
         <div className="says" role="status">
           {isThinking ? (

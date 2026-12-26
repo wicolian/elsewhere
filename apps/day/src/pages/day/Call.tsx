@@ -10,13 +10,20 @@ import { count } from "./words";
 const LOOK_MS = 6500,
   LINGERS_MS = 1500;
 
+/** Where the call is. The page keeps it, so that it goes on when the browser takes over from a server that has no day. */
+export function useCall(rings: boolean) {
+  const [at, go] = useState<"rings" | "talks" | "breaks" | "over">(rings ? "rings" : "over");
+  const [isHeard, hear] = useState(false);
+  return { at, go, isHeard, hear };
+}
+export type Calling = ReturnType<typeof useCall>;
+
 /**
  * How the sample begins: the day is fine, the phone rings, and then it is not. The phone rings until somebody answers or
  * skips it. The eight are at work behind it all this time, so nobody waits for them twice.
  */
-export function Call({ ready, done }: { ready: boolean; done(isHeard: boolean): void }) {
-  const [at, go] = useState<"rings" | "talks" | "breaks">("rings");
-  const [isHeard, hear] = useState(false);
+export function Call({ call, ready, done }: { call: Calling; ready: boolean; done(): void }) {
+  const { at, go, isHeard, hear } = call;
   const [looked, look] = useState(false);
   const parent = SAMPLES[0]!;
   const day = useMemo(
@@ -30,7 +37,7 @@ export function Call({ ready, done }: { ready: boolean; done(isHeard: boolean): 
     return () => clearTimeout(wait);
   }, [at, isHeard]);
   useEffect(() => {
-    if (looked && ready) done(true);
+    if (looked && ready) done();
   }, [looked, ready, done]);
   const broken = at === "breaks";
   return (
@@ -47,7 +54,7 @@ export function Call({ ready, done }: { ready: boolean; done(isHeard: boolean): 
       <ReadDay day={day} view={broken ? "kept" : "phone"} />
       {broken ? (
         <div className="ways-out">
-          <button className="go" onClick={() => done(isHeard)} disabled={!ready}>
+          <button className="go" onClick={done} disabled={!ready}>
             {ready ? "See eight ways out" : "Eight planners are on it"}
           </button>
         </div>

@@ -17,6 +17,7 @@ import { reached } from "../site/count";
 import { useTitle } from "../site/title";
 import { Notice } from "../ui/Notice";
 import { DayPage } from "./Day";
+import { useCall, type Calling } from "./day/Call";
 import type { Given } from "./New";
 
 /**
@@ -37,9 +38,10 @@ export function DayRoute() {
   return server && !(import.meta.env.DEV && search.has("local") && !id) ? (
     <OnServer id={id} share={share} {...wanted} />
   ) : (
-    <InBrowser {...wanted} />
+    <Local {...wanted} />
   );
 }
+const Local = (wanted: Wanted) => <InBrowser {...wanted} call={useCall(isCall(wanted))} />;
 
 /** What the page where you type hands over: your words, and the day your browser already made of them. */
 export type Built = { said: string; meanwhile: Day };
@@ -48,15 +50,14 @@ export type Arrival = Partial<Built> & { brought?: Brought };
 
 type Wanted = { broke: string | null; see: string | null; sample: Sample };
 
-type AloneProps = Wanted & { other?(sample: string): void };
+type AloneProps = Wanted & { call: Calling; other?(sample: string): void };
 
 const isCall = ({ broke, see, sample }: Wanted) =>
   broke === "fever" && see === "eight" && sample.key === "parent";
 
-function InBrowser({ broke, see, sample, other }: AloneProps) {
-  const [calling, hangUp] = useState(isCall({ broke, see, sample }));
+function InBrowser({ broke, see, sample, call, other }: AloneProps) {
   const app = useLocalDay({ sample, broke, solved: see !== null });
-  return <DayPage app={app} call={calling ? () => hangUp(false) : undefined} {...(other ? { other } : {})} />;
+  return <DayPage app={app} call={call} {...(other ? { other } : {})} />;
 }
 
 /** A sample that takes longer than this to come is not waited for. */
@@ -121,7 +122,7 @@ function OnServer({ id, share, ...first }: Wanted & { id: string | undefined; sh
     return { ...blank, day, sample: { key, name, says, shocks: [] }, reading: false };
   }, [id, sample, built]);
   // The sample begins with a phone call. The eight are already at work while it rings.
-  const [calling, hangUp] = useState(isCall(first) && !id);
+  const call = useCall(isCall(first) && !id);
   const app = useLiveDay({
     id: (id as Id<"days"> | undefined) ?? null,
     share,
@@ -140,12 +141,13 @@ function OnServer({ id, share, ...first }: Wanted & { id: string | undefined; sh
   };
   return (
     <>
-      {alone ? (
-        <InBrowser {...alone} other={other} />
+      {/* Nobody is cut off in the middle of a sentence. */}
+      {alone && call.at !== "talks" ? (
+        <InBrowser {...alone} call={call} other={other} />
       ) : (
-        <DayPage app={app} other={other} call={calling ? () => hangUp(false) : undefined} />
+        <DayPage app={app} other={other} call={call} />
       )}
-      <Notice says={problem} close={() => setProblem(null)} />
+      {call.at === "over" && <Notice says={problem} close={() => setProblem(null)} />}
     </>
   );
 }

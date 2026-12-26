@@ -38,6 +38,8 @@ export type Settled = {
 /** "3" is 3 am or 3 pm. */
 const candidates = ({ minute, sure }: Clock): number[] =>
   sure || minute < 60 || minute >= NOON ? [minute] : [minute, minute + NOON];
+const goesBack = (before: readonly number[], next: readonly number[]) =>
+  before.every((one) => next.every((at) => at < one || at > ANY_HOURS[1]));
 /** The end is the first one after the start: "from 9 to 5", "10 to 1", "8 to 2 at night". */
 const endAfter = (start: number, end: Clock) =>
   [end.minute, end.minute + NOON, end.minute + 2 * NOON].find(
@@ -69,8 +71,16 @@ export function settle(items: readonly Timed[], now: number): Settled[] {
     return cost;
   };
   // "Before 11" says how long there is time for it. It can stand anywhere in the list. A new sentence may go back in time.
-  const after = (before: number, i: number, at: number) =>
-    at >= before || items[i]!.apart ? 0 : items[i]!.time.role === "by" ? 0.5 : items[i]!.opens ? 1 : 2;
+  // "Wedding at 4pm, haircut at 11, dog walk at 9" goes back in time already, so it is no row, and that nine is in the morning.
+  const isBack = items.map(
+    ({ apart }, i) => i > 0 && !apart && !items[i - 1]!.apart && goesBack(choices[i - 1]!, choices[i]!),
+  );
+  const isMixed = (i: number) => isBack.slice(0, i).includes(true);
+  const after = (before: number, i: number, at: number) => {
+    if (items[i]!.apart || isBack[i]) return 0;
+    if (isMixed(i)) return at >= ANY_HOURS[1] - 60 ? 0.5 : 0;
+    return at >= before ? 0 : items[i]!.time.role === "by" ? 0.5 : items[i]!.opens ? 1 : 2;
+  };
 
   // The cheapest row of times, found one thing at a time.
   let rows = [{ cost: 0, picks: [] as number[] }];

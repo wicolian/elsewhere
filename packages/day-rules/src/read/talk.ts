@@ -13,7 +13,7 @@ const TALK: readonly RegExp[] = [
   "(?:(?:and|then|so|but|also|plus|straight|right|just|after|that|next|now|later|before)\\s?)+",
   // Hello, thanks, and thinking aloud
   "hi|hello|hey|hiya|good morning|morning|ok|okay|so|right|well|anyway|thanks?|thank you|cheers|sorry|yes|no|yeah|nope|sure|absolutely|definitely|please|help|please help|help me|can you help(?: me)?|any ideas|what now|what do i do|what should i do|(?:(?:i|we) )?(?:need|could use) (?:some |a bit of )?(?:help|someone|somebody|a hand)(?: to help)?(?: (?:with|from) .+)?|(?:not sure|don't know|no idea) what to do|(?:i )?(?:don't know|dunno|have no idea)|not sure|i'm not sure|no idea|no clue",
-  "ugh+|argh+|oh no|oh god|omg|typical|of course|great|brilliant|perfect|lovely|just my luck|what a (?:day|morning|week|mess|nightmare)|(?:i )?can't believe (?:it|this)|wish me luck|fingers crossed|not (?:at |by )?\\d[\\d ]*(?:am|pm)?|as (?:usual|always)|for once|long story",
+  "heute|aujourd'hui|hoy|oggi|hoje|vandaag|ugh+|argh+|oh no|oh god|omg|typical|of course|great|brilliant|perfect|lovely|just my luck|what a (?:day|morning|week|mess|nightmare)|(?:i )?can't believe (?:it|this)|wish me luck|fingers crossed|not (?:at |by )?\\d[\\d ]*(?:am|pm)?|as (?:usual|always)|for once|long story",
   "(?:that|it|this) changes nothing",
   "(?:which|that|it|this)(?:'s| is| was| will be) (?:so |really |very |a bit |just |quite )?(?:annoying|fun|fine|ok|okay|good|great|nice|a pain|important|a big deal|the big one|the main thing|not ideal|typical)",
   "(?:i'm |i am |feeling )?(?:so |very |really |already |a bit )*(?:tired|exhausted|knackered|stressed|nervous|excited|panicking|hungry)(?: already| today)?",
@@ -27,6 +27,9 @@ const TALK: readonly RegExp[] = [
   "(?:it's |it is |today is |because it's )?(?:(?:my|our|the|his|her) )?(?:(?:my|our|the|his|her|[\\p{L}]+(?:'s|s)?) )?(?:\\p{L}+(?:'s) )?(?:\\d+(?:st|nd|rd|th) )?(?:birthday|b-day|anniversary|wedding|wedding day|big day|moving day|graduation day|name day|first day(?: back)?(?: at \\p{L}+)?|last day(?: at \\p{L}+)?)(?: today| tomorrow)?",
   "(?:it's |it is |today is )?(?:a |the |my |our )?(?:baker[ys]?|baking|market|delivery|launch|deadline|exam|double shift|shop|cafe|office|work|school|show|race|travel) day(?: today| tomorrow)?",
   "(?:i'm |we're |i am |we are )?(?:moving house|moving|moving flat|getting married)(?: today| tomorrow)?|(?:it's )?(?:christmas|xmas|new year's eve|easter|eid|diwali|halloween|valentine's day)(?: day| eve)?(?: today)?",
+  // "Investor moved the call to 4. Same time as the demo!"
+  "(?:(?:that's|that is|which is|it's|and that's|at) )?(?:exactly )?(?:the )?same time as (?:the |my |our )?[\\p{L} ]{2,30}",
+  "(?:the |my )?(?:original )?plan (?:was|is|for the day)(?: to)?",
   // Who they are. The day comes after it: "I run a bakery. Dough at 5, open at 8."
   "(?:(?:so|well|hi|hello|ok) )?(?:i|we)(?: want to| also| just)? (?:run|own|have|manage|keep|work (?:in|at|for))(?: and (?:run|own))? (?:a|an|my own|our own|this|the)(?: \\p{L}+){0,2} (?:baker[ys]|cafe|café|shop|store|salon|restaurant|bar|pub|studio|kitchen|business|company|farm|nursery|hotel|b&b|clinic|practice|garage|florist|deli|food truck|market stall|stall|gym|school|agency)(?: in \\p{L}+)?",
   "(?:(?:so|well|hi|hello|ok) )?(?:i'm|i am|we're|we are) (?:a|an|the) (?!bit\\b|little\\b|lot\\b|few\\b)(?:\\p{L}+ ){0,2}(?:\\p{L}{2,}(?:er|or|ist|ian)|nurse|midwife|chef|cook|student|mum|mom|dad|parent|boss|vet|gp|temp|pa|freelance)s?(?: (?:with|at|in|for|of) .{0,30})?",
@@ -41,4 +44,21 @@ export const isTalk = (said: string): boolean => {
     .replace(/\s+/g, " ")
     .trim();
   return TALK.some((talk) => talk.test(words));
+};
+
+const CITY =
+  "amsterdam|athens|atlanta|auckland|austin|bangalore|bengaluru|bangkok|barcelona|beijing|berlin|bogot[aá]|boston|brisbane|brussels|bucharest|budapest|buenos aires|cairo|cape town|chennai|chicago|copenhagen|dallas|delhi|new delhi|denver|dubai|dublin|edinburgh|glasgow|hamburg|hanoi|helsinki|hong kong|houston|hyderabad|istanbul|jakarta|johannesburg|karachi|kolkata|kuala lumpur|kyiv|lagos|lima|lisbon|london|los angeles|madrid|manchester|manila|melbourne|mexico city|miami|milan|montreal|moscow|mumbai|munich|nairobi|new york|nyc|osaka|oslo|paris|philadelphia|portland|prague|pune|rio(?: de janeiro)?|rome|san francisco|santiago|s[aã]o paulo|seattle|seoul|shanghai|singapore|stockholm|sydney|taipei|tel aviv|tokyo|toronto|vancouver|vienna|warsaw|washington|wellington|zurich";
+/** "Berlin", and then the day under it. "Paris 8 breakfast" as well, and not "London 9 to 5" or "Paris 14:32". */
+const PLACE = new RegExp(
+    `^\\s*(?:(?:hi|hello|hey)[ ,]+)?(?:in |from )?(?:${CITY})(?:(?: here)?(?=\\s*(?:[:.!]\\s|\\n))|(?=, ?\\d)|(?= \\d{1,2}(?:[:.]\\d\\d)? (?!to\\b|til|until|am\\b|pm\\b)\\p{L}))`,
+    "iu",
+  ),
+  /** "Pooja here." and "Delhi student here." */
+  SOMEBODY =
+    /^\s*(?:(?:hi|hello|hey)[ ,]+)?(?!(?:he|she|they|who|not|work|back)\b)\p{L}+(?: \p{L}+){0,2} here(?=\s*(?:[.,:!\n]|- ))/iu;
+
+/** The text without who and where they are. Everything else stays where it is. */
+export const withoutOpening = (text: string): string => {
+  const [said = ""] = PLACE.exec(text) ?? SOMEBODY.exec(text) ?? [];
+  return said ? " ".repeat(said.length) + text.slice(said.length) : text;
 };

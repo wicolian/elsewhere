@@ -104,6 +104,32 @@ test("what the words do not say goes back to the model once, with what is wrong 
   expect(said.join()).not.toMatch(/hearing/i);
 });
 
+test("where the rules glue two things into one, the day is what the model read of all of it", async () => {
+  const stop = (said: string, title: string, start: string) => ({
+    ...{ key: title.toLowerCase(), said, title, start, place: title === "Lunch" ? "food" : "work" },
+  });
+  const { day, unsure } = await tell(
+    await blank(),
+    "day",
+    "standup 10 design crit 11.30 lunch 1 interviews 3",
+    {
+      things: [
+        stop("standup 10", "Standup", "10:00"),
+        stop("design crit 11.30", "Design crit", "11:30"),
+        stop("lunch 1", "Lunch", "13:00"),
+        stop("interviews 3", "Interviews", "15:00"),
+      ],
+    },
+  );
+  expect(day.things.map(({ title, start }) => [title, start / 60])).toEqual([
+    ["Standup", 10],
+    ["Design crit", 11.5],
+    ["Lunch", 13],
+    ["Interviews", 15],
+  ]);
+  expect(unsure).toEqual([]);
+});
+
 test("a hopeless day says so and gets no plans until you choose, and only you choose", async () => {
   const day = await blank();
   await tell(day, "day", COURT, COURT_READ);

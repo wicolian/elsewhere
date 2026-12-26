@@ -27,7 +27,17 @@ import { openAsk } from "../desk";
 import { stopAsk } from "../agents/copies";
 import { atMostForAll, limiter, READ_MS, SPEND_PER_READING } from "../limits";
 import { tellPhone } from "../phone/phones";
-import { byRules, hear, hearMissed, mergeReadings, mildest, stillKept, takeIn, understood } from "./check";
+import {
+  byRules,
+  hear,
+  hearMissed,
+  mayBeTwo,
+  mergeReadings,
+  mildest,
+  stillKept,
+  takeIn,
+  understood,
+} from "./check";
 import type { Found, Read } from "./check";
 import { load, save } from "../rows";
 import { found } from "../schema";
@@ -162,7 +172,7 @@ async function askTheReader(ctx: MutationCtx, reading: Id<"readings">): Promise<
 /** A day and what went wrong with it, and the rules know what every word of it does. A model would only make them wait. */
 function isNoRiddle(day: Day, text: string): boolean {
   const heard = hear(day, text);
-  return heard.troubles.length > 0 && understood(heard) === "all";
+  return heard.troubles.length > 0 && understood(heard) === "all" && !mayBeTwo(byRules(day, heard).found);
 }
 
 /** They ask something of every plan, and the rules know every word of it. */
@@ -191,7 +201,8 @@ export const told = internalQuery({
   handler: async (ctx, { reading }) => {
     const row = await ctx.db.get("readings", reading);
     const day = row && (await ctx.db.get("days", row.day));
-    return !day || row.text === null ? null : { what: row.what, text: row.text, day: await load(ctx, day) };
+    if (!day || row.text === null) return null;
+    return { what: row.what, text: row.text, day: await load(ctx, day), asked: row._creationTime };
   },
 });
 

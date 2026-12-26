@@ -50,10 +50,12 @@ export const isJob = (t: Pick<Thing, "title" | "place" | "start" | "end">) =>
   /\b(?:work|shift|(?<!\b(?:post|passport|visa|tax|registry|council|box|ticket) )office)\b/i.test(t.title) ||
   (t.place === "work" && t.end - t.start >= 4 * 60);
 const FILLING = new Set(
-  "the and with got has was for just now today been cancelled canceled moved can't from make this that until till not won't ready have they their your said says".split(
+  "the and with got has was for just now today been cancelled canceled moved can't from make this that until till not won't ready have they their your said says her him his them she".split(
     " ",
   ),
 );
+/** "Her flight lands at 2:30 now" is about fetching her from the airport. */
+const LANDS_THERE = /\b(?:flight|plane)\b|\b(?:he|she|they)(?:'ll| will| only| now)* lands?\b/;
 /** "Jo is stuck at work": a name, when what follows is what people do. */
 const NAME_FIRST =
   /^\s*(?:(?:and|but|so|now|because|the)\s+)*(?<who>(?:my |our )?[\p{L}-]+)(?='s | is| has| had| fell| slipped| hurt| took| caught| can't| cannot| won't| isn't| hasn't| didn't| just| bailed| cancel| call| says| said| wants| needs| got| pulled| dropped| backed| broke| threw| feels| woke| will| and )/iu;
@@ -203,6 +205,7 @@ export class Clause {
         words * 3 +
         (kind && kindOf(t.title) === kind ? 2 : 0) +
         (new RegExp(`\\b${t.place}\\b`).test(this.low) ? 2 : 0) +
+        (t.place === "airport" && LANDS_THERE.test(this.low) ? 2 : 0) +
         (byPerson ? 4 : byTime || words ? named : 0);
       if (points > most) [best, most] = [t, points];
     }

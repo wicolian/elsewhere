@@ -36,7 +36,7 @@ export const MISSED = /\bmissed (?:the|my|our) (?<what>\w+)/;
 const SOMEBODY_ASKED = "(?:asked|asks|asking|wants?|needs?|told|tells|says?|said|making|has|got)";
 /** "My boss wants me in at 12", "they've asked me to come in", "I got called in". */
 export const CALLED_IN = any(
-  `${SOMEBODY_ASKED} (?:me|us) (?:to )?(?:come |be |go |get |start )*(?:in(?!terview)|into work|at work|early|earlier)`,
+  `${SOMEBODY_ASKED} (?:me|us) (?:to )?(?:come |be |go |get |start )*(?:in(?!terview| an? .*(?:workshop|meeting|session|review|training))|into work|at work|early|earlier)`,
   "(?:called|asked|told|summoned) (?:to come )?(?:in(?! sick)|into work)",
   `${SOMEBODY_ASKED} (?:if|whether) (?:i|we) (?:can|could|would) (?:start|come in|be in|get in|work)`,
   // "My boss says I start at 7pm"
@@ -143,17 +143,17 @@ export const ANOTHER_DAY =
   /\b(?:tomorrow|next week|next month|days?|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/;
 
 export const RIDE =
-  /\b(?:car|van|motor|engine|bike|motorbike|scooter|buse?s?|trains?|tube|metro|underground|subway|trams?|traffic|roads?|motorway|highway|expressway|bridge|signal|[am]\d{1,3}|driver|drive|driving|getting (?:around|anywhere)|everything)\b/;
+  /\b(?:car|van|motor|engine|bike(?! lock)|motorbike|scooter|buse?s?|trains?|tube|metro|underground|subway|trams?|traffic|roads?|motorway|highway|expressway|bridge|signal|[am]\d{1,3}|driver|drive|driving|getting (?:around|anywhere)|everything)\b/;
 /** Whoever says how late they are, or how late the one train is that they are on. */
 export const LATE_BY_RIDE =
   /\b(?:trains?|bus(?:es)?|tube|metro|tram|car|traffic|roads?|motorway|ferry|coach|bike|everything)\b.*\b(?:i|i'm|i'll|we|we're|we'll|me|us|gonna be|going to be)\b[^,]*\blate\b|\b(?:my|the|our) (?:train|bus|coach|tram|ferry)(?:'s| is| was| got| has been| just| now| running| going to be| gonna be)* (?:[^,]*\blate|delayed|[^,]*\bbehind)\b/;
 export const RIDE_TROUBLE = any(
-  "won't start|broke\\w*|died|dead|flat|stolen|towed|strike|not running|isn't running|aren't running|no|cancell?ed|jam|jammed|awful|terrible|closed|slow|longer|twice|double|takes?|snow\\w*|flood\\w*|suspended",
+  "locked (?:my|our|the) (?:car )?keys in(?:side)?|won't start|broke\\w*|died|dead|flat|stolen|towed|strike|not running|isn't running|aren't running|no|cancell?ed|jam|jammed|awful|terrible|closed|slow|longer|twice|double|takes?|snow\\w*|flood\\w*|suspended",
   "failures?|faults?|(?:minute|min|hour|long|big|huge|major|severe) delays|mess|chaos|nightmare|down|on leave|off (?:today|sick)|taken|took|has the|won't be ready|stuck in",
 );
 /** Enough to know that getting around is the trouble, before anything else was said. */
 const NO_RIDE = any(
-  "signal (?:failure|fault|problem)s?|(?:minute|min|hour|long|big|huge|major|severe) delays|won't start|broke\\w*|died|dead|flat|stolen|towed|strike|twice|not running|isn't running|aren't running|a mess|chaos|nightmare|on leave|suspended|closed|(?:taken|took|has|got|needs) (?:the|my|our) (?:car|van|bike)",
+  "signal (?:failure|fault|problem)s?|(?:minute|min|hour|long|big|huge|major|severe) delays|locked (?:my|our|the) (?:car )?keys in(?:side)?|won't start|broke\\w*|died|dead|flat|stolen|towed|strike|twice|not running|isn't running|aren't running|a mess|chaos|nightmare|on leave|suspended|closed|(?:taken|took|has|got|needs) (?:the|my|our) (?:car|van|bike)",
 );
 const SERVICE =
   "(?:trains|buses|coaches|trams|ferries|boats|flights|planes|tube|metro|underground|subway|airport|airports)";
@@ -262,7 +262,7 @@ export const OTHER_RIDE =
   /\b(?:took|takes?|taking|got|gets|getting|caught|catching|is on|'s on) (?:an|the|a) (?:earlier|later|next|other|different|slower|faster) (?:train|bus|flight|plane|ferry|coach|one)\b/;
 /** "My boss wants me on a call at 3:15" */
 export const WANTS_ME = new RegExp(
-  `\\b(?:wants?|needs?|asked for|expects?|has|have) (?:me|us) (?:to (?:be |join |come |do )?)?(?:on|in|at|for|to)? ?(?:a |an |the )?(?:\\w+ )?(?<what>call|video call|office|meeting|review|interview|briefing|presentation|demo|workshop|session|handover|inspection)\\b.*${AN_HOUR}`,
+  `\\b(?:wants?|needs?|asked for|expects?|has|have) (?:me|us) (?:to (?:be |join |come |do )?)?(?:on|in|at|for|to)? ?(?:a |an |the )?(?:[\\w-]+ ){0,3}?(?<what>call|video call|office|meeting|review|interview|briefing|presentation|demo|workshop|training session|training|session|course|conference|offsite|handover|inspection)\\b.*${AN_HOUR}`,
 );
 /** "Dad has to go to the hospital at 2 and needs me with him" */
 export const NEEDS_A_LIFT = new RegExp(
@@ -281,7 +281,7 @@ const HAS_TIME = /\d|\b(?:noon|midday|one|two|three|four|five|six|seven|eight|ni
 const MISHAP = any(
   "(?:can't|couldn't|cannot) find (?:my|the|our)|(?:lost|forgot|forgotten|misplaced) (?:my|our)|left (?:my|our) [\\p{L} ]+ (?:at|in|on)",
   "(?:is|are|'s|'re|has|have) (?:gone|dead|smashed|cracked|frozen|missing|jammed|ruined|stuck)|(?:not|isn't|aren't|doesn't|don't|won't|stopped) (?:turn(?:ing)? on|charg(?:e|ing)|load(?:ing)?|print(?:ing)?|work(?:ing)?(?= *$| any ?more| again))",
-  "spill?ed|spilt|crashed|got hacked|had a fall|fell(?= *$| over| down| off| ill)|swallowed|ate (?:the |my |some |a )?(?:chocolate|sock|homework)",
+  "snapped(?= *$| off| in (?:half|two))|(?<!traffic )jammed(?= *$)|knocked over|to the wrong (?:house|address|person|place|people)|wiped(?= *$)|ate (?:half )?(?:my|the) (?:lunch|breakfast|sandwich|dinner)|locked (?:my|our|the) (?:car )?keys in|came out (?:pink|ruined|shrunk)|spill?ed|spilt|crashed|got hacked|had a fall|fell(?= *$| over| down| off| ill)|swallowed|ate (?:the |my |some |a )?(?:chocolate|sock|homework)",
   "(?:power|electricity|internet|wifi|wi-fi|heating|water|gas|signal)(?:'s| is| has been)? (?:out|off|gone|cut)|got a (?:parking |speeding )?(?:ticket|fine)",
   "(?<!lunch |lunches |bags? )packed in(?= *$| and| again| overnight)|conked out|packed up(?= *$)|on the blink|given up the ghost|locked (?:myself|ourselves|himself|herself) out|(?:gas|water|oil) leak|leak (?:under|in|from|behind|through)|(?:dripping|pouring|coming) through the (?:ceiling|roof|floor|wall)|(?:sink|toilet|loo|drain|pipe)(?:'s| is| are) (?:blocked|clogged|overflowing)|blocked (?:sink|toilet|loo|drain)|no (?:hot water|heating|gas)",
   "up all night|slept (?:so |really |very )?(?:badly|terribly|awfully)|(?:barely|hardly|didn't) (?:slept|sleep)|ran out of|(?:wifi|wi-fi|internet|network|server|website|site|system)(?:'s| is)? down",

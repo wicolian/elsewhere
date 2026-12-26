@@ -10,7 +10,7 @@ import type { Amiss, Day, Told } from "day-rules";
 import { z } from "zod";
 import { internal } from "../_generated/api";
 import { internalAction } from "../_generated/server";
-import { READ_MS, SPEND_PER_READING, TOKENS_PER_READING } from "../limits";
+import { LOOK_AGAIN_MS, READ_MS, SPEND_PER_READING, TOKENS_PER_READING } from "../limits";
 import { report, watched } from "../report";
 import { costOf, howWeAsk, theModel } from "../think";
 import { asShown } from "./check";
@@ -60,7 +60,8 @@ export const warm = internalAction({
   },
 });
 
-export type Job = { what: "day" | "trouble"; text: string; day: Day };
+/** `asked`: since when somebody waits for it. A server that was asleep takes a few seconds of that to wake up. */
+export type Job = { what: "day" | "trouble"; text: string; day: Day; asked: number };
 /** What the model wrote last, and what is wrong with it. When its time runs out in the second turn, the first one counts. */
 export type Answer = { last: { told: Told; wrong: Amiss[] } | null };
 
@@ -96,10 +97,11 @@ export async function ask(
   mind.__setLogger(noopLogger);
   const { totalUsage } = await mind.generate(tell(job), {
     maxSteps: 2,
-    stopWhen: () => answer.last?.wrong.length === 0,
+    stopWhen: () => answer.last?.wrong.length === 0 || Date.now() - job.asked > LOOK_AGAIN_MS,
     toolChoice: "required",
     modelSettings: { maxOutputTokens: TOKENS_PER_READING },
-    abortSignal: AbortSignal.timeout(READ_MS - 1_000),
+    // When a row was made is told in parts of a millisecond, and a timer only takes whole ones.
+    abortSignal: AbortSignal.timeout(Math.max(1_000, Math.round(job.asked + READ_MS - 1_000 - Date.now()))),
     ...how,
   });
   return costOf(await totalUsage);
@@ -207,16 +209,17 @@ THINGS are what was planned, each once, at the time that was planned BEFORE anyt
 - How they get to a thing, such as the bus to work, is part of that thing. Only a train, a coach or a flight with a time of its own is a thing.
 
 NEWS is what went wrong or changed. Most days have none. One event is one news, the first of these that fits:
-- newTime: a thing of the day starts or ends at another time. things is its key, from the new start, until the new end. For work that has to start earlier or go on longer, a late train, a guest who will not be there before two, a pick-up that is at 12 now, somebody who "can only talk at 5". Never for a thing you add yourself.
+- newTime: a thing of the day starts or ends at another time. things is its key, from the new start, until the new end. For work that has to start earlier or go on longer, a late train, a guest who will not be there before two, a pick-up that is at 12 now, somebody who "can only talk at 5", a meeting that is running over. A daycare or a school that closes early today is a newTime of the pick-up, from that hour. "Her flight lands at 2:30 now" is a newTime for picking her up, and a cannot for her until then. Never for a thing you add yourself.
 - minding: nobody is there for children, a parent or a pet who can't be alone, because a sitter, a carer, a grandparent, a nursery or a school let them down. with is who has to be looked after, never the one who let them down. from and until only when they say.
 - needed: they have to go to somebody they did not plan to see: "mum fell over and needs me now", "school called, Leo has a fever" (place school, with Leo). with is who needs them. from only when they say.
-- cannot: who can do nothing between from and until. Ill, off sick, stuck, kept somewhere, locked out, working late. who is "you" when it is them. Add where when they are kept at a place. Without until it is the rest of the day. "Ana is only free after 4" is who Ana, until "16:00". "Ana can only do it until 3" is who Ana, from "15:00".
+- cannot: who can do nothing between from and until. Ill, off sick, a migraine, stuck, kept somewhere, locked out, working late, overslept until now, on a plane or a train that only gets in at noon. who is "you" when it is them. Add where when they are kept at a place. Without until it is the rest of the day. "Ana is only free after 4" is who Ana, until "16:00". "Ana can only do it until 3" is who Ana, from "15:00".
 - noRide: no car, no licence, a hurt foot, a flat tyre, a car still at the garage, a bus strike. things are the keys of everything away from home that they drive to, and nothing where people come to them.
 - off: the things in things can't happen as they are: the place is closed, the other side cancelled, something needed for it broke. With no power or no internet that is every call and everything they do on a computer at home until it is back.
 - slower: every way takes longer. minutes is how long one way takes now, 40 when they do not say.
 - nothing: words that change nothing about the day: how they feel, "day off".
 Something they left somewhere or ordered that is ready later is not news either: "the car won't be ready til 6", "my prescription is ready after 5". Bringing it there stays as it was, and there is a new thing "Pick up the car" with start 18:00 and no end. Only when picking it up is on the day already is it a newTime for that. It is no noRide.
-Extra work or a meeting that somebody puts on their day is not news. It is a new thing, with its time.
+Extra work, a workshop or a meeting that somebody puts on their day is not news. It is a new thing, with its time, also when it falls on top of others.
+Somebody who comes to their home between two hours, and they have to be in, is a new thing from the one hour to the other, at home and fixed: "Boiler engineer", 14:00 to 16:00.
 When a cancelled train or flight is followed by the next one, that is one newTime for the ride. When it only says when the next one arrives, until is that time.
 why is for them to read. Keep their words and change only "I" and "my": "The van has a flat tyre.", "Your mum fell over and needs you."
 

@@ -7,7 +7,9 @@ import type { MutationCtx } from "./_generated/server";
 
 export const AGENTS = 8;
 /** A model that has not read your words by now is not waited for. The rules read them. */
-export const READ_MS = 12_000;
+export const READ_MS = 16_000;
+/** After this long the first answer is taken as it is, and nobody waits for a better one. */
+export const LOOK_AGAIN_MS = 8_000;
 /** The most one reading may cost. Set aside before, and what is left comes back after. */
 export const SPEND_PER_READING = 0.01 * 1_000_000;
 /** A day without an account is deleted this long after the last visit. */

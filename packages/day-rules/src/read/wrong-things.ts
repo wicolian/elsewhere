@@ -128,7 +128,8 @@ export function newTime(c: Clause): boolean {
 }
 
 export function runsOver(c: Clause): boolean {
-  const thing = c.thing()!,
+  // "The meeting is running over until 12:30" is not about the lunch at 12:30.
+  const thing = c.thing(null, { onlyByName: true }) ?? c.thing()!,
     until = c.times.at(-1);
   const end = c.length() ? thing.end + c.length()! : until ? c.settled(until, thing.end) : thing.end + 30;
   return c.reschedule(thing, thing.start, end);

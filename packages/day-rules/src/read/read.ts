@@ -29,6 +29,7 @@ import {
   NOT_READY,
   NOT_STARTED,
   OFF_SCHOOL,
+  SCHOOL,
   ONLY_LEFT,
   ONLY_WHEN,
   OVERSLEPT,
@@ -38,7 +39,7 @@ import {
 } from "./sounds.ts";
 import { isArrival, isAwayNews, shutsBefore } from "./wrong-places.ts";
 import { isStillOn, soonIn } from "./soon.ts";
-import { isTalk } from "./talk.ts";
+import { isTalk, withoutOpening } from "./talk.ts";
 import { flat, inside } from "./text.ts";
 import type { Span } from "./text.ts";
 import { deskOf, firmOf, kindSaid, placeOf } from "./things.ts";
@@ -109,7 +110,7 @@ function readWith(
   );
   const { text: tidied, typed } = tidy(asOneVisit(heard), !about?.things.length),
     remarks = remarksIn(tidied),
-    whole = withoutRemarks(tidied, remarks),
+    whole = withoutOpening(withoutRemarks(tidied, remarks)),
     { text: source, asides } = withoutBrackets(whole),
     low = flat(source);
   const quoted = (span: Span) => inside(text, typed(span)).replace(/\s+/g, " ");
@@ -808,6 +809,12 @@ const WORKING_TILL =
 const TOLD_US =
     /\b(?:rang|called|texted|emailed|messaged|phoned|wrote|let (?:me|us) know)(?: (?:me|us|back|to say))?$/,
   FROM_THEM = /^(?:(?:he|she|they|it)(?:'\w+)?|won't|can't|isn't|is|will|running|stuck|not|now)\b/;
+/** "Daycare just called, they are closing at 2 today" */
+const THEY_CLOSE =
+  /^(?:and |so )?they(?:'re|'ll| are| will)?(?: be| now| all)* (?:clos|shut|finish)\w* .*(?:\d|\bnoon\b)/;
+/** "My flight got delayed, I land at noon now" */
+const THEN_I_LAND =
+  /^(?:(?:and|so) )?(?:i|we)(?:'ll| will)?(?: now| only)* (?:land|arrive|touch down|get (?:in|back|home))\b.*(?:\d|\bnoon\b)/;
 /** "He's stuck, won't be here until 4", "they've cut my shift, only 10 to 2 now", "signal failure, 45 minute delays" */
 const GOES_ON_WRONG =
   /^(?:(?:and|so|but) )?(?:(?:won't|can't|isn't|will only|not|(?:it's |i'm )?only) .*\d|\d+ (?:minutes?|mins?|hours?) delays?$)/;
@@ -843,13 +850,16 @@ function goesOn(low: string, all: Span[]): Span[] {
     const last = found.at(-1),
       said = inside(low, c),
       saidLast = last ? inside(low, last) : "";
-    const isTold = TOLD_US.test(saidLast) && FROM_THEM.test(said) && soundsWrong(said);
+    const isTold =
+      TOLD_US.test(saidLast) &&
+      ((FROM_THEM.test(said) && soundsWrong(said)) || (SCHOOL.test(saidLast) && THEY_CLOSE.test(said)));
     const isSame =
       GOES_ON_WRONG.test(said) ||
       (soundsWrong(said) && AND_SO.test(said)) ||
       HE_COMES.test(said) ||
       NEXT_ONE.test(said) ||
       THE_NEXT.test(said) ||
+      (LATE.test(saidLast) && THEN_I_LAND.test(said)) ||
       HOW_ABOUT.test(said) ||
       (STAY_ON.test(saidLast) && WORKING_TILL.test(said)) ||
       (HE_IS_OFF.test(said) && OFF_SCHOOL.test(said)) ||

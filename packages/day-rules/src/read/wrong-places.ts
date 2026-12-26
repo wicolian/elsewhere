@@ -17,8 +17,8 @@ type Away = {
   side: "before" | "after";
   /** The place in their words. Empty: they named none. */
   place: string;
-  /** leaves: they can't get away from home. here: they are kept where they are. shut: nobody can be there. lands: on their way. sails: their ride leaves then. kept: somebody needs them. at: they are nowhere else. */
-  how: "gone" | "leaves" | "here" | "shut" | "lands" | "sails" | "kept" | "at";
+  /** leaves: they can't get away from home. here: they are kept where they are. shut: nobody can be there. lands: on their way. sails: their ride leaves then. flies: up there nobody can do a thing. kept: somebody needs them. at: they are nowhere else. */
+  how: "gone" | "flies" | "leaves" | "here" | "shut" | "lands" | "sails" | "kept" | "at";
   /** Without a word for it in the day this may just as well be a plan. */
   isMaybe?: true;
 };
@@ -86,6 +86,14 @@ const OPENS = new RegExp(
   LANDS = new RegExp(
     `${START}(?:my |the |our )?(?:flight|plane|train|ferry|bus|coach)(?:'ll| will| is| now| only|'s)* (?:lands?|landing|gets? (?:me |us )?(?:in|there)|getting in|arrives?|arriving|comes? in|coming in|due in)(?: now| only)* (?:(?:at|by|for|around|about|only|now) )*${HOUR}(?<tells>.*)`,
   ),
+  /** "My flight home got delayed and I only land at noon" */
+  I_LAND = new RegExp(
+    `(?:^|[,;] ?|\\band )(?:i|we)(?:'ll| will)?(?: now| only| actually)* (?:land|touch down|get off the plane|get back|get in) (?:now |only )?(?:at|around|about|by) ${HOUR}`,
+  ),
+  /** "The roads are closed until noon": nobody gets anywhere before that. */
+  NO_ROADS = new RegExp(
+    `\\b(?:roads|streets|every road|everything)(?:'re| are| is)?(?: all| still| completely)* (?:closed|shut|blocked|impassable|flooded|iced over|snowed in) (?:until|till) ${HOUR}`,
+  ),
   /** "Missed my train, next one gets in 8.50" */
   NEXT_ONE = new RegExp(
     `\\bnext (?:one|train|bus|flight|plane|ferry|coach)(?:'ll| will| only| is)* (?:lands?|gets? (?:me |us )?(?:in|there)|arrives?|comes in|due in)(?: (?:at|by|around|about|only))* ${HOUR}`,
@@ -147,6 +155,10 @@ export function awayIn(low: string): Away | null {
       ...(IS_OUT.test(leaves.does!) ? {} : { isMaybe: true }),
     };
   if (RIDE_LEAVES.test(low)) return { side: "before", place: "", how: "sails" };
+  if (NO_ROADS.test(low)) return { side: "before", place: "home", how: "leaves" };
+  const land = I_LAND.exec(low);
+  if (land && (IS_NEWS.test(land[0]) || /\b(?:delay\w*|late|cancell?ed)\b/.test(low)))
+    return { side: "before", place: "", how: "flies" };
   if (KEPT.test(low)) return { side: "before", place: "", how: "kept" };
   const lands = LANDS.exec(low);
   if (NEXT_ONE.test(low)) return { side: "before", place: "", how: "gone" };
@@ -232,6 +244,7 @@ export function notThere(c: Clause): boolean {
     const until = hourIn(c, time, out, "before");
     return at ? c.block(you, now, until, at.where) : c.block(you, now, until, null, null);
   }
+  if (said.how === "flies") return c.block(you, now, hourIn(c, time, ahead, "before"), null);
   if (said.how === "kept" && c.jobs().length) return false;
   if (said.how === "sails") {
     const ride = c.thing(null, { onlyByName: true }),

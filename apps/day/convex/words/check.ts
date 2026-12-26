@@ -37,6 +37,7 @@ const NAME_CHARS = 40,
   INKS = 7,
   LATEST = 36 * 60,
   MORNING = 6 * 60,
+  NOON = 12 * 60,
   NOT_SURE = 5,
   TROUBLES = 12,
   FARTHEST = 240,
@@ -316,6 +317,9 @@ export function asShown(before: Day, text: string, told: Told, wrong: readonly A
     isWayRead && rules.shock ? { ...rules, shock: { ...rules.shock, travel: null } } : rules;
   const isRead = (span: { from: number; to: number }) =>
     answered.some((one) => one.from < span.to && one.to > span.from);
+  /** "I did not understand: the train is cancelled", when the rules did. */
+  const isActedOn = (missed: string | null | undefined) =>
+    !!missed && heard.troubles.some((one) => one.acts && isSameNews(text.slice(one.from, one.to), missed));
   const both: Found = {
     people: [...sure.people, ...extra.people],
     things: [...sure.things, ...extra.things],
@@ -325,12 +329,29 @@ export function asShown(before: Day, text: string, told: Told, wrong: readonly A
     ...(sure.wishes || extra.wishes ? { wishes: [...(sure.wishes ?? []), ...(extra.wishes ?? [])] } : {}),
     unsure: [
       ...heard.unsure.filter((one) => one.kind === "left out" && !isRead(one)).map(({ says }) => says),
-      ...extra.unsure,
+      ...extra.unsure.filter((says) => !isActedOn(missedIn(says))),
     ],
     questions: extra.questions,
   };
-  return isHopeless(before, both, text) && !isHopeless(before, rules, text) ? rules : both;
+  // Where the rules got stuck, the parts they did get are often wrong as well. Whoever is left with less to ask read it better.
+  const whole = settle(before, text, told, wrong);
+  // Two things that the rules took for one are wrong however little they ask.
+  if (areTwo(rules, whole)) return whole;
+  const best = heard.unsure.length && asks(whole) < asks(both) ? whole : both;
+  return [best, both, rules].find((one) => !isHopeless(before, one, text)) ?? best;
 }
+const asks = ({ unsure, questions }: Found) => unsure.length + (questions?.length ?? 0);
+/** "Standup 10 design crit" can be two things: the 10 is an hour then. "Post 12 orders" is one. */
+const hoursInside = ({ things }: Found) =>
+  things.flatMap(({ title }) => /\S (\d{1,2}) \p{L}/u.exec(title)?.[1] ?? []).map((hour) => +hour * 60);
+export const mayBeTwo = (rules: Found) => hoursInside(rules).length > 0;
+/** They are when whoever read all of it found something at that hour. */
+const areTwo = (rules: Found, whole: Found) =>
+  hoursInside(rules).some((hour) =>
+    whole.things.some(
+      ({ start }) => start % NOON === hour % NOON && !rules.things.some((one) => one.start === start),
+    ),
+  );
 
 const isHopeless = (before: Day, found: Found, text: string) =>
   choiceIn(takeIn(before, found, text).day) !== null;

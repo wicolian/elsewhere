@@ -1445,6 +1445,21 @@ export const NEWS: readonly Typed[] = [
     stops: ["16:00 call"],
     asks: ["laundry"],
   },
+  {
+    who: "where they are, and then the day",
+    text: "Berlin\n8 breakfast\n10 design meeting\n1 lunch",
+    stops: ["8:00 breakfast", "10:00 design meeting", "13:00 lunch"],
+  },
+  {
+    who: "a train to a city is no greeting",
+    text: "London 9 to 5 work, dinner 7",
+    stops: ["9:00-17:00 work", "19:00 dinner"],
+  },
+  {
+    who: "who they are, and the plan as it was",
+    text: "Pooja here. Plan was: standup 9:30, lunch 1",
+    stops: ["9:30 standup", "13:00 lunch"],
+  },
 ];
 
 const ILL = "8 bring Leo to school, 9 to 5 work, 3 pick up Leo, 6 dinner. I woke up sick";

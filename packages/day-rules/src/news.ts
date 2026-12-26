@@ -14,6 +14,10 @@ export type News = {
 /** These need an answer. The others only tell. */
 export const ASKS: ReadonlySet<News["kind"]> = new Set(["take", "drive", "move", "later", "back"]);
 
+/** An hour less with somebody who has kept that hour free is a question too. */
+export const needsAnswer = ({ kind, was }: News): boolean =>
+  ASKS.has(kind) || (kind === "short" && was?.whole === true);
+
 /** Who has to hear what when `before` becomes `after`. You and children never get news. */
 export function news(before: Day, after: Day): News[] {
   const found: News[] = [];

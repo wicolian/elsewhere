@@ -26,6 +26,7 @@ import {
   ONLY_WHEN,
   OVERSLEPT,
   soundsWrong,
+  STAY_IN,
   STAY_ON,
 } from "./sounds.ts";
 import { isTalk } from "./talk.ts";
@@ -38,6 +39,7 @@ import { titleOf } from "./title.ts";
 import type { Named } from "./title.ts";
 import { hurtBy } from "./hurt.ts";
 import type { Hurt } from "./hurt.ts";
+import { asOneVisit } from "./visit.ts";
 import { whenOf } from "./when.ts";
 import type { Draft } from "./when.ts";
 import { wrongWith } from "./wrong.ts";
@@ -63,12 +65,14 @@ const TRAVEL = 20;
 
 /** Plain words into a day, by rules only: "9 standup, 11 dentist, pick up Leo at 3". Never throws, and never hides a guess. */
 export function read(text: string, { minute, day: about }: { minute: Minute; day?: Day }): Reading {
-  const { text: tidied, typed } = tidy(text.slice(0, MOST), !about?.things.length),
+  const { text: tidied, typed } = tidy(asOneVisit(text.slice(0, MOST)), !about?.things.length),
     remarks = remarksIn(tidied),
     whole = withoutRemarks(tidied, remarks),
     { text: source, asides } = withoutBrackets(whole),
     low = flat(source);
   const quoted = (span: Span) => inside(text, typed(span)).replace(/\s+/g, " ");
+  /** "and my laptop died" is asked about without the "and". */
+  const bare = (words: string) => words.replace(/^(?:and|but|also|plus) /i, "");
   const people = new People(about, source);
   const before: Day = about ?? { minute, travel: TRAVEL, wrong: null, people: [], things: [], blocks: [] };
   const unsure: Reading["unsure"] = [],
@@ -103,7 +107,9 @@ export function read(text: string, { minute, day: about }: { minute: Minute; day
     ).flatMap(({ words, time }) => (time ? [words] : [])),
   ].map((title) => ({ title, of: title }));
   const isBad = (said: string) =>
-    soundsWrong(said) || (ONLY_WHEN.test(said) && namedIn(said, agreed) !== null);
+    soundsWrong(said) ||
+    (ONLY_WHEN.test(said) && namedIn(said, agreed) !== null) ||
+    (!!before.things.length && STAY_IN.test(said));
   const all = [
     ...goesOn(
       low,
@@ -228,11 +234,13 @@ export function read(text: string, { minute, day: about }: { minute: Minute; day
   for (const one of remarks) {
     const last = all.findLast((c) => c.from < one.from),
       draft = last && drafts.findLast(({ piece }) => piece.from < last.to && piece.to > last.from);
-    if (!draft) ask(one, "left out", `What does "${quoted(one)}" change in your day?`);
+    if (!draft) ask(one, "left out", `What does "${bare(quoted(one))}" change in your day?`);
     else if (one.means === "matters") matters.push(draft);
     else draft.thing = remarked(draft.thing, one.means);
   }
 
+  const isShared = ({ with: all }: Thing) =>
+    people.all.some(({ key, role }) => role !== "child" && role !== "you" && all.includes(key));
   const rows: { thing: Thing; draft: Draft; guessed: Guessed[] }[] = [];
   for (const [i, when] of whenOf(drafts, before.minute, before.travel, before.things).entries()) {
     const draft = drafts[i]!,
@@ -259,6 +267,7 @@ export function read(text: string, { minute, day: about }: { minute: Minute; day
         key: keyOf(thing.title, [...before.things, ...rows.map((r) => r.thing)]),
         start,
         end,
+        ...(piece.time?.end && isShared(thing) ? { whole: true as const } : {}),
       },
     });
   }
@@ -307,7 +316,8 @@ export function read(text: string, { minute, day: about }: { minute: Minute; day
       people,
     );
     for (const [i, c] of wrong.entries()) {
-      if (trouble.missed.includes(i)) ask(c, "left out", `What does "${quoted(c)}" change in your day?`);
+      if (trouble.missed.includes(i))
+        ask(c, "left out", `What does "${bare(quoted(c))}" change in your day?`);
       else pieces.push({ ...typed(c), thing: null, guessed: [] });
       const { from, to } = alone(c);
       if (from < to) troubles.push({ from, to, ...hurtBy(day, trouble.each[i]!) });

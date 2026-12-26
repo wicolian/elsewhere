@@ -1,7 +1,7 @@
 // A day: make one, look at it, be there, give out a link, delete it.
 // Only `view` works inside a plan. The others use Convex's own builders: no plan has to remember how things were before a
 // day began, and what is deleted should not live on in the memory of one.
-import { choiceIn, loose, needsPlan, SAMPLES, withoutWish } from "day-rules";
+import { choiceIn, loose, needsPlan, needsTrust, SAMPLES, trusting, withoutWish } from "day-rules";
 import type { Day } from "day-rules";
 import { v } from "convex/values";
 import { filmOf } from "./agents/film";
@@ -236,6 +236,22 @@ export const giveUp = mutation({
       one.key === thing ? { ...loose(one), state: "off" as const } : one,
     );
     await save(ctx, row, before, { ...before, things });
+    return null;
+  },
+});
+
+/** Somebody they only meet today can take this, about a child. They say so themselves, and then every plan may ask them. */
+// elsewhere-ignore: the plans of the day are closed first
+export const letHelp = mutation({
+  args: { day: v.id("days"), ...key, thing: v.string(), who: v.string() },
+  returns: v.null(),
+  handler: async (ctx, { day: id, thing, who: helper, ...who }) => {
+    const { day: row } = await enter(ctx, id, who, "change");
+    const before = await load(ctx, row);
+    if (!needsTrust(before, thing, helper)) refuse("They can't do that today.");
+    const ask = await openAsk(ctx, row._id);
+    if (ask) await stopAsk(ctx, ask);
+    await save(ctx, row, before, trusting(before, helper));
     return null;
   },
 });

@@ -1,8 +1,18 @@
 // Turning words into a day. The rules read them first, and the browser has shown what they made of it. Only when they were
 // not sure of something a model reads them too. The words are deleted as soon as that is done.
 // elsewhere-ignore-file: the plans of a day are closed first, and people's words must not live on in one
-import { canItMove, isAbout, loose, QUESTIONS } from "day-rules";
-import type { Day, Does, Question } from "day-rules";
+import {
+  answersTo,
+  askAgain,
+  asksWhen,
+  asOneVisit,
+  canItMove,
+  isAbout,
+  isOnlyHours,
+  loose,
+  QUESTIONS,
+} from "day-rules";
+import type { Day, Does, Question, Shock } from "day-rules";
 import type { MutationCtx } from "../_generated/server";
 import { v } from "convex/values";
 import { enter, key, refuse } from "../access";
@@ -38,15 +48,19 @@ export async function listen(
   who: Who,
   given: string,
   what: What,
+  /** The question they answer with it. */
+  question?: string,
 ): Promise<null> {
   const { day } = await enter(ctx, id, who, "change");
-  const text = given.trim();
+  const text = asOneVisit(given.trim()).replace(/ {2,}/g, " ");
   if (!text) refuse("Say something first.");
   if (text.length > TEXT_CHARS) refuse(`Keep it under ${TEXT_CHARS} letters.`);
   await atMostForAll(ctx, "read", day.account ?? day.visitor ?? day._id, {
     visitor: "That is a lot to read for one hour.",
     all: "We have read all we can today.",
   });
+  if (what === "trouble" && (question || isOnlyHours(text)))
+    return await answerWhen(ctx, day, text, question ?? null);
   // Plans for the day as it was a minute ago are of no use to anybody.
   const ask = await openAsk(ctx, day._id);
   if (ask) await stopAsk(ctx, ask);
@@ -74,6 +88,63 @@ export async function listen(
   await ctx.scheduler.runAfter(READ_MS, internal.words.read.done, { reading, more: null });
   return null;
 }
+
+/**
+ * "From 10:30 to 2", typed after "When is the plumber coming?". It gives the plumber hours and changes nothing else. When it
+ * can't be read nothing changes at all, and the question comes again in other words.
+ */
+async function answerWhen(ctx: MutationCtx, row: Doc<"days">, text: string, to: string | null) {
+  const reading = await ctx.db
+    .query("readings")
+    .withIndex("by_day", (q) => q.eq("day", row._id))
+    .first();
+  const unsure = reading?.unsure ?? [],
+    questions = reading?.questions ?? [];
+  const open = [...unsure, ...questions.filter(({ thing }) => thing === null).map(({ says }) => says)].filter(
+    asksWhen,
+  );
+  const question = open.find((one) => to === null || one === to);
+  const others = { unsure: unsure.filter((one) => one !== question), questions };
+  if (!question) {
+    // Hours for nothing we know of. They could be about anything in the day, so they are about nothing in it.
+    others.unsure = [`What happens then? Say it in one go, like "the plumber comes 10:30 to 2".`];
+  } else {
+    const before = await load(ctx, row),
+      after = filledIn(before, question, text);
+    others.questions = questions.filter(({ says }) => says !== question);
+    if (after) {
+      const ask = await openAsk(ctx, row._id);
+      if (ask) await stopAsk(ctx, ask);
+      await save(ctx, row, before, after);
+    } else others.unsure = [askAgain(question), ...others.unsure];
+  }
+  if (!reading)
+    await ctx.db.insert("readings", { day: row._id, what: "trouble", text: null, unsure: others.unsure });
+  else if (others.unsure.length || others.questions.length)
+    await ctx.db.patch("readings", reading._id, others);
+  else await ctx.db.delete("readings", reading._id);
+  await tellPhone(ctx, row._id, "reading");
+  return null;
+}
+
+/** The day with the one thing in it that they were asked about. Null when the answer gives it no hours, or would do more. */
+function filledIn(before: Day, question: string, text: string): Day | null {
+  for (const said of answersTo(question, text)) {
+    const { found } = byRulesOf(before, said),
+      { shock } = found;
+    const added = found.things.length + (shock?.add.length ?? 0);
+    const isMore =
+      found.busy.length || found.travel !== null || found.wishes || (shock && othersIn(shock) > 0);
+    if (added !== 1 || isMore || found.unsure.length) continue;
+    const { day } = takeIn(before, found, said);
+    // "The plumber is coming" was open for as long as nobody knew when.
+    const troubles = day.troubles?.filter(({ says, acts }) => acts || !isAbout(said, says));
+    return troubles?.length === day.troubles?.length ? day : { ...day, troubles };
+  }
+  return null;
+}
+const othersIn = ({ move, stuck, blocks, gone = [], rides = [] }: Shock) =>
+  move.length + stuck.length + blocks.length + gone.length + rides.length;
 
 /** A model reads all of it, and what the rules made of it is only what the screen shows meanwhile. */
 async function askTheReader(ctx: MutationCtx, reading: Id<"readings">): Promise<null> {

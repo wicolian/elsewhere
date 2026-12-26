@@ -143,3 +143,32 @@ it("a call that was missed goes to the one hour they have, and not the pitch tha
   const at = (title: RegExp) => after.things.find((one) => title.test(one.title))!.start;
   expect([at(/Bruno/), at(/pitch/i)]).toEqual([17 * 60, 14 * 60]);
 });
+
+const AT_HOME = "deep work at 9, dentist at 11:30, lunch with Vik at 1, pick up Nia from school at 3";
+it.each([
+  ["The plumber is coming. I have to be at home from 10:30 am until 2 pm.", 630, 840],
+  ["The plumber comes. Between 10:30 and 2 somebody has to be home.", 630, 840],
+  ["I have to be home from 10 to 1 because the plumber is coming", 600, 780],
+])("is one visit with its hours, and no question: %s", (text, start, end) => {
+  const { day } = read(AT_HOME, { minute: 480 });
+  const { day: heard, shock, unsure } = read(text, { minute: 480, day });
+  expect([unsure, shock]).toEqual([[], null]);
+  expect(heard.things.slice(0, day.things.length)).toEqual(day.things);
+  expect(heard.things.slice(day.things.length)).toMatchObject([{ title: "Plumber", start, end }]);
+  // Nobody cuts the hours the plumber gave.
+  for (const { key } of TEMPERS)
+    for (const one of plan(heard, key).day.things)
+      if (one.title === "Plumber" && one.state === "on") expect(one.end - one.start).toBe(end - start);
+});
+
+it("an hour less with somebody who was told until when is a question to them", () => {
+  const { day } = read("workshop with Vik from 1 to 3, coffee with Rae at 5", { minute: 480 });
+  const shorter = (title: RegExp) => {
+    const { key } = day.things.find((one) => title.test(one.title))!;
+    return letters(day, pull(day, "shorten", { thing: key, minutes: 30 }).day);
+  };
+  expect(shorter(/workshop/i)).toMatchObject([
+    { asks: true, text: expect.stringMatching(/finish .* at 1:30 pm/) },
+  ]);
+  expect(shorter(/coffee/i)).toMatchObject([{ asks: false }]);
+});

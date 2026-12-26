@@ -93,7 +93,18 @@ export const canBeAtHome = (day: Day, thing: Thing) =>
 /** Nobody fetches half a child. */
 export const canSplit = (day: Day, thing: Thing) => forChild(day, thing) !== "run";
 export const canShorten = (day: Day, thing: Thing) =>
-  !isFixed(day, thing, "time") && !TAKES_WHAT_IT_TAKES.has(thing.place);
+  !isFixed(day, thing, "time") && !TAKES_WHAT_IT_TAKES.has(thing.place) && !isWaitedFor(day, thing);
+/** The plumber comes when they come, in the hours they gave. Whoever is home for them stays for all of it. */
+const isWaitedFor = (day: Day, thing: Thing) => {
+  const kind = kindOf(thing.title);
+  return (
+    thing.where === HOME &&
+    thing.light &&
+    !aboutChild(day, thing) &&
+    ((kind?.place === "home" && kind.light === true) ||
+      thing.with.some((who) => personOf(day, who)?.role === "desk"))
+  );
+};
 
 /** Flights and trains of whoever does this thing. After one they are in another city, after two they are back. */
 const trips = (day: Day, thing: Thing) =>
@@ -519,17 +530,18 @@ export const ACTS = { move, shorten, hand, split, drop, later, goOnline, atHome,
 export type LeverName = keyof typeof ACTS;
 export const LEVERS = Object.values(ACTS) as unknown as readonly Lever[];
 
+/** They only meet this person today, and say that they can help all the same. */
+export const trusting = (day: Day, who: string): Day => ({
+  ...day,
+  people: day.people.map((one) => (one.key === who && one.met ? { ...one, met: false } : one)),
+});
 /** "Tilda can do it", about a child, and Tilda is only met today. Whose child it is says so, so this is on no list a model reads. */
 const trust = lever({
   name: "trust",
   title: "They can do it",
   says: "Somebody you only meet today is a helper today, and does this.",
   args: hand.args,
-  act: (day, { thing, to }) =>
-    hand.act(
-      { ...day, people: day.people.map((one) => (one.key === to && one.met ? { ...one, met: false } : one)) },
-      { thing, to },
-    ),
+  act: (day, { thing, to }) => hand.act(trusting(day, to), { thing, to }),
 });
 /** Only a word from you is missing for this person to do this thing. */
 export function needsTrust(day: Day, thing: string, to: string): boolean {

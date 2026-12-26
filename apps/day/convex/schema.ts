@@ -75,6 +75,7 @@ const thing = v.object({
   ride: v.optional(v.string()),
   early: v.optional(v.number()),
   sure: v.optional(v.literal(true)),
+  whole: v.optional(v.literal(true)),
 });
 const person = v.object({
   key: v.string(),

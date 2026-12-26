@@ -1,11 +1,11 @@
-import { type Problem } from "day-rules";
+import { asksWhen, type Problem } from "day-rules";
 import { redIn, Strip } from "../../land";
 import { Link } from "wouter";
 import type { DayApp } from "../../live/types";
 import { count } from "./words";
 import { Choose, Questions, Steer } from "./Asked";
 import { ReadDay } from "./ReadDay";
-import { WhatHappened, Broken } from "./Dock";
+import { WhatHappened, Broken, Tell } from "./Dock";
 import { AddToCalendar } from "./AddToCalendar";
 import { CameAlong, IntoCalendar } from "./Calendar";
 
@@ -14,6 +14,8 @@ export function Original({ app, found, wants, solve, asking }: Props) {
   const { day, sample, reading, unsure, questions, choice, mine } = app.state!;
   // While something is not clear, nobody may say that the day works.
   const isClear = !reading && !unsure.length && !questions.length;
+  // One question at a time, with its own place to answer it.
+  const when = mine && !reading ? unsure.find(asksWhen) : undefined;
   const trouble = new Set(found.flatMap((p) => p.things));
   const red = redIn(day);
   const text = red === 1 ? "One thing" : count(red) + " things";
@@ -42,7 +44,7 @@ export function Original({ app, found, wants, solve, asking }: Props) {
           {broken
             ? (day.wrong ?? "Some plans overlap.")
             : !isClear && !reading
-              ? questions.length
+              ? questions.length || when
                 ? "Quick question"
                 : "This is what I have so far."
               : day.wrong
@@ -68,9 +70,16 @@ export function Original({ app, found, wants, solve, asking }: Props) {
         {!broken && isClear && sample && <p>{sample.says}</p>}
       </div>
       <ReadDay day={day} view="day" found={found} />
-      {unsure.map((one) => (
-        <p key={one}>{one}</p>
-      ))}
+      {unsure.map((one) =>
+        one === when ? (
+          <section key={one} className="dock when-is">
+            <h2>{one}</h2>
+            <Tell app={app} tell={(text) => app.tell(text, one)} act="Answer" label={one} hint="10:30 to 2" />
+          </section>
+        ) : (
+          <p key={one}>{one}</p>
+        ),
+      )}
       <Questions app={app} />
       <Steer app={app} />
       {app.owning?.calendar?.brought && <CameAlong brought={app.owning.calendar.brought} />}
@@ -86,7 +95,7 @@ export function Original({ app, found, wants, solve, asking }: Props) {
         <Broken app={app} solve={solve} />
       ) : (
         <>
-          <WhatHappened app={app} />
+          {!when && <WhatHappened app={app} />}
           {!sample && isClear && !app.owning?.calendar && (
             <div className="acts to-calendar">
               <AddToCalendar state={app.state!} />

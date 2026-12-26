@@ -1,5 +1,5 @@
 import { isFixed, isJob, isWork } from "./fixed.ts";
-import { news, ASKS } from "./news.ts";
+import { news, needsAnswer } from "./news.ts";
 import { nowIn } from "./now.ts";
 import { cameFrom } from "./parts.ts";
 import { fitsBlock, fitTogether, inThing, isAhead, online, room, wayBetween, troubles } from "./problems.ts";
@@ -183,7 +183,7 @@ export function measure(real: Day, made: Day, found: Trouble[] = troubles(made, 
   for (const minutes of gives.values()) m.helped += minutes;
   const heaviest = Math.max(0, ...gives.values());
   const heard = news(before, after);
-  const asks = [...new Set(heard.filter((n) => ASKS.has(n.kind)).map((n) => n.who))];
+  const asks = [...new Set(heard.filter(needsAnswer).map((n) => n.who))];
   const tells = [...new Set(heard.map((n) => n.who))].filter((who) => !asks.includes(who));
   return {
     problems: found.length,

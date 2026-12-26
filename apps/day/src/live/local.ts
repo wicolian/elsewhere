@@ -18,6 +18,7 @@ import {
   type Day,
   type TemperKey,
   type Sample,
+  trusting,
 } from "day-rules";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { shapesOf } from "../../convex/same";
@@ -102,6 +103,7 @@ export function useLocalDay({ sample = SAMPLES[0]!, broke = null, solved = false
         },
         copies: null,
       })),
+    letHelp: (_, who) => setRoom((now) => ({ ...now, real: trusting(now.real, who), copies: null })),
     solve() {
       quiet();
       const start = room.real;

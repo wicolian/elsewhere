@@ -33,7 +33,8 @@ export const sample = mutation({
 
 /** Something went wrong, in your own words. */
 export const tell = mutation({
-  args: { day: v.id("days"), ...key, text: v.string() },
+  /** `answers`: the question on the screen that this is an answer to. */
+  args: { day: v.id("days"), ...key, text: v.string(), answers: v.optional(v.string()) },
   returns: v.null(),
-  handler: (ctx, { day: id, text, ...who }) => listen(ctx, id, who, text, "trouble"),
+  handler: (ctx, { day: id, text, answers, ...who }) => listen(ctx, id, who, text, "trouble", answers),
 });

@@ -1,7 +1,7 @@
 import { causeOf, FELL_APART } from "./cause.ts";
 import { kindOf } from "./kinds.ts";
 import { literal } from "./literal.ts";
-import { news, ASKS } from "./news.ts";
+import { needsAnswer, news } from "./news.ts";
 import type { News } from "./news.ts";
 import { originOf } from "./parts.ts";
 import { inThing } from "./problems.ts";
@@ -57,7 +57,7 @@ export function letters(before: Day, after: Day, { why, noes = [] }: Said = {}):
 }
 
 /** Whoever has just said that they can't is not asked whether you may leave something for another day. They only hear it. */
-const needsYes = ({ kind }: News, to: Person) => ASKS.has(kind) && !(kind === "later" && to.saidNo);
+const needsYes = (one: News, to: Person) => needsAnswer(one) && !(one.kind === "later" && to.saidNo);
 
 /** You know it because they told you. */
 const CANT = /\bcan(?:['’]?t|not)\b|\bnot coming\b|\bcancel/i,
@@ -260,6 +260,7 @@ function sentence(day: Day, to: Person, { kind, was, now }: News): string {
     case "released":
       return `You don't need to ${released(day, to, now)} ${hasTheRest(day, to, now) ? `from ${clock(now.start)} to ${clock(now.end)}` : "any more"}. ${now.doer === "you" ? "I" : upper(whoIn(day, now.doer))} will.`;
     case "short":
+      if (was?.whole) return `Can we finish ${it} at ${clock(now.end)} instead of ${clock(was.end)}?`;
       return `I have to leave ${it} at ${clock(now.end)}.`;
     default: {
       const newTime = now.start !== was!.start;

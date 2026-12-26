@@ -131,6 +131,7 @@ export function takeIn(before: Day, found: Found, text = ""): Read {
         stuck: null,
         ...(thing.early ? { early: Math.min(thing.early, MOST_EARLY) } : {}),
         ...(thing.sure ? { sure: true } : {}),
+        ...(thing.whole ? { whole: true } : {}),
         where:
           place === "home" ? HOME : place === "online" ? "Online" : line(thing.where, TITLE_CHARS) || title,
         with: [...new Set(thing.with.map(who))].filter((one): one is string => one !== null && one !== doer),

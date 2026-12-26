@@ -97,6 +97,9 @@ export const ONLY_WHEN = new RegExp(
     `\\b(?:can't|cannot|can not) (?:${MEETS} )?(?:at )?${AN_HOUR}\\S*,? (?:but )?only ${BY_THEN}`,
   ].join("|"),
 );
+/** "I have to be at home from 10 to 2". Nobody arrives anywhere. */
+export const STAY_IN =
+  /^(?:(?:and|but|so|then) )?(?:i |we )?(?:(?:have|need|must|should|got|gotta|to|ve|i've|we've) ?)+(?:be|stay) (?:at home|home|in)\b(?=.*\b(?:from|between)\b.*\d.*(?:\b(?:to|until|till?|and)\b|[-–]).*(?:\d|noon|midday))/;
 export const isOnlyThen = (said: string): boolean => ONLY_WHEN.test(flat(said));
 /** "The bus never showed up" */
 export const NEVER_CAME =

@@ -46,7 +46,10 @@ const IS_SENTENCE = /(?:'s|'re|\b(?:is|are|will|got|has|have|starts?|begins?|mov
 const LATE_FOR = /\blate (?:for|to|at)\b/;
 export function shift(c: Clause): boolean {
   const minutes = c.length(),
-    isYou = /^\s*(?:(?:and|but|so|now|because) )*(?:i|i'm|i've|we|running)\b/.test(c.low),
+    isYou =
+      /^\s*(?:(?:and|but|so|now|because) )*(?:i|i'm|i'll|i've|we|we'll|running|gonna|going to be)\b/.test(
+        c.low,
+      ),
     thing = c.about ?? c.thing(undefined, { people: !isYou });
   if (!minutes || !thing) return false;
   const by = /earl|soon|forward/.test(SOONER_LATER.exec(c.low)!.groups!.way!) ? -minutes : minutes;

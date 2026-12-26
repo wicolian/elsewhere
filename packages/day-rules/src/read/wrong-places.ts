@@ -15,8 +15,8 @@ type Away = {
   side: "before" | "after";
   /** The place in their words. Empty: they named none. */
   place: string;
-  /** leaves: they can't get away from home. here: they are kept where they are. shut: nobody can be there. lands: on their way. sails: their ride leaves then. kept: somebody needs them. */
-  how: "gone" | "leaves" | "here" | "shut" | "lands" | "sails" | "kept";
+  /** leaves: they can't get away from home. here: they are kept where they are. shut: nobody can be there. lands: on their way. sails: their ride leaves then. kept: somebody needs them. at: they are nowhere else. */
+  how: "gone" | "leaves" | "here" | "shut" | "lands" | "sails" | "kept" | "at";
   /** Without a word for it in the day this may just as well be a plan. */
   isMaybe?: true;
 };
@@ -53,6 +53,14 @@ const ARRIVES = new RegExp(
 );
 const HERE = new RegExp(
     `${START}(?:i'm|i am|we're|we are|i'll be|gonna be|still)(?: still| stuck| probably| gonna be| going to be)* (?:stuck )?here (?:until|till) ${HOUR}`,
+  ),
+  /** "The dog needs an x-ray, so I'm at the vet til 11" */
+  AT_PLACE = new RegExp(
+    `(?:^|[,;] ?|\\bso )(?:i'm|i am|we're|we are|i'll be|we'll be)(?: still| stuck| probably)* (?:at|in) (?<place>(?:the |my )?[a-z' -]+?) (?:until|till) ${HOUR}`,
+  ),
+  /** "I can't leave Mum alone until my sister comes at 12" */
+  WITH_THEM = new RegExp(
+    `\\b(?:can't|cannot|can not|won't) (?:leave|go|get out|get away)\\b[^,]* (?:until|till|before) [^,\\d]*\\b(?:comes?|gets?|is|are|arrives?|back|here|there|home)\\b[^,\\d]*${HOUR}`,
   ),
   AT_HOME = new RegExp(
     `${START}(?:i'm|i am|we're|we are|i'll be|we'll be)?(?: ?(?:still|stuck|alone|trapped|kept|needed|home))*(?: at)? ?home\\b(?: alone)?(?: with [^,]*?)? (?:until|till) ${HOUR}`,
@@ -122,6 +130,9 @@ export function awayIn(low: string): Away | null {
   }
   if (AT_EARLIEST.test(low)) return { side: "before", place: "", how: "gone" };
   if (HERE.test(low)) return { side: "before", place: "", how: "here" };
+  if (WITH_THEM.test(low)) return { side: "before", place: "home", how: "leaves" };
+  const at = AT_PLACE.exec(low)?.groups!.place;
+  if (at && !HOUSE.test(at)) return { side: "before", place: at, how: "at", isMaybe: true };
   if (AT_HOME.test(low) && IS_KEPT.test(low)) return { side: "before", place: "home", how: "leaves" };
   for (const like of AFTER) {
     const found = like.exec(low);
@@ -208,6 +219,13 @@ export function notThere(c: Clause): boolean {
     return c.block(you, Math.max(now, leaves < hour ? leaves : now), hour, null, HOME);
   }
   const meant = placesIn(said.place, out);
+  if (said.how === "at")
+    return (
+      !!meant &&
+      meant !== "all" &&
+      !c.jobs().some(({ where }) => meant.includes(where)) &&
+      c.block(you, now, hourIn(c, time, out, "before"), meant[0]!)
+    );
   // A call has no place, and an hour that somebody can't do is an hour they can't do.
   if (!meant || (said.how === "shut" && meant === "all")) return false;
   const about = meant === "all" ? out : out.filter((t) => meant.includes(t.where)),

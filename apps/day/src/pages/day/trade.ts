@@ -16,7 +16,7 @@ import {
 import type { Plan } from "../../live/types";
 import { title } from "./captions";
 
-/** `gives`: the price of this plan. `gets`: what is better in it. Both are sentences without the stop. */
+/** `gives`: the price of this plan. `gets`: what is better in it, or the rest of the price. Both are sentences without the stop. */
 export type Trade = {
   gives: string;
   gets: string | null;
@@ -51,10 +51,13 @@ export function trade(real: Day, pick: Day, day: Day, used: Set<string>): Trade 
   gives.sort((a, b) => b.heavy - a.heavy);
   gets.sort((a, b) => b.heavy - a.heavy);
   const mark = [...gives, "for", ...gets].map((one) => (typeof one === "string" ? one : one.says)).join();
-  const first = gives.find(({ says }) => !used.has(says)) ?? gives[0];
+  const unsaid = gives.find(({ says }) => !used.has(says)),
+    first = unsaid ?? gives[0];
   if (first) {
     used.add(first.says);
-    return { gives: first.says, gets: gets[0]?.says ?? null, isSame: false, mark };
+    // Another row says that already. Then the next thing it costs is what sets it apart.
+    const more = unsaid ? gets[0] : (gives[1] ?? gets[0]);
+    return { gives: first.says, gets: more?.says ?? null, isSame: false, mark };
   }
   // It costs nothing more. Then what is better is what there is to say.
   const [better, ...more] = gets;

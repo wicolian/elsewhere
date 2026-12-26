@@ -1,23 +1,18 @@
-import type { TemperKey } from "day-rules";
+import { TEMPERS, type TemperKey } from "day-rules";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { CAST } from "../../../convex/talk/cast";
 import { useVoice, type Voice } from "../../live/speech/useVoice";
 import type { DayApp, Plan } from "../../live/types";
 import { fetchFilm, isCalm } from "./films";
 import { keepUp, moveLips } from "./lips";
 import { filmOf } from "./pitches";
+import { timeFor, type Saying } from "./Words";
 
 /** What each planner believes in, word for word as on its film. True of every plan it makes. */
-export const CREED: Record<TemperKey, string> = {
-  ask: "You don’t have to do this alone. Let’s just ask somebody!",
-  keep: "A promise is a promise. I try to keep every single one.",
-  big: "Everything else can move. The big one comes first!",
-  quiet: "Shh. The fewer people hear about this, the better.",
-  home: "Stay in. We can do most of this in slippers.",
-  room: "Slow down. This day needs some air in it.",
-  evening: "Work can end. The evening is yours, darling.",
-  people: "Meetings can wait. People can’t.",
-};
-export const creedOf = (key: string): string | undefined => CREED[key as TemperKey];
+export const CREED = Object.fromEntries(TEMPERS.map(({ key }) => [key, CAST[key].creed])) as Record<
+  TemperKey,
+  string
+>;
 
 /** Time to read a creed when nobody says it. */
 const READ_MS = 3400;
@@ -107,34 +102,26 @@ export function OnFilm({ of, does, ended, voice, filmed }: OnFilmProps) {
 type PitchProps = {
   app: DayApp;
   plan: Plan;
-  /** Its plan in one breath */
+  /** What it says for its plan. null: it is still at work */
   words: string | null;
   begins: boolean;
   heard(isWelcome: boolean): void;
-  /** Which line of the card it is at */
-  tells(part: Part): void;
+  /** The words it is at, for the card next to it */
+  tells(now: Saying): void;
 };
-/** A line of the card. The labels are those of `reasons`. */
-export type Part = "creed" | "decision" | "Changes" | "Not today" | "Works if" | null;
-/** The plan in one breath, sentence by sentence. */
-function sentencesAt(words: string, share: number) {
-  const all = words.split(/(?<=\.) /);
-  let left = share * words.length;
-  const at = all.findIndex((one) => (left -= one.length + 1) < 0);
-  return { at, says: all[at] ?? all.at(-1)! };
-}
-export const sentenceAt = (words: string, share: number) => sentencesAt(words, share).says;
-/** The line of the card that says the same. */
-export function partAt(words: string, share: number): Part {
-  const { at, says } = sentencesAt(words, share);
-  if (says.startsWith("Not today")) return "Not today";
-  if (says.startsWith("It works if")) return "Works if";
-  return at === 0 ? null : at === 1 ? "decision" : "Changes";
-}
-/** How to get a planner to say its plan: from its film when it was filmed with these very words, or else made on the spot. */
-export function pitchOf(app: DayApp, planner: string, words: string): () => Promise<ArrayBuffer | Blob> {
+/**
+ * How to get a planner to say its plan, or its line to another one: from its film when it was filmed with these very words, or
+ * else made on the spot.
+ */
+export function pitchOf(
+  app: DayApp,
+  planner: string,
+  words: string,
+  to?: string,
+): () => Promise<ArrayBuffer | Blob> {
   const aloud = app.talk?.aloud;
-  const made = () => (aloud ? aloud(planner, "pitch") : Promise.reject(new Error("no voice")));
+  const made = () =>
+    aloud ? aloud(planner, to ? "to" : "pitch", to) : Promise.reject(new Error("no voice"));
   const filmed = filmOf(planner, words);
   if (!filmed) return made;
   return () =>
@@ -144,7 +131,7 @@ export function pitchOf(app: DayApp, planner: string, words: string): () => Prom
       .catch(made);
 }
 /**
- * Tap a planner, and it tells you what it believes in, and then its plan. `begins`: it tells you the plan in one breath
+ * Tap a planner, and it tells you what it believes in, and then its plan. `begins`: it tells you the plan
  * without a tap, because you have just been on the phone.
  */
 export function Pitch({ app, plan, words, begins, heard, tells }: PitchProps) {
@@ -162,16 +149,11 @@ export function Pitch({ app, plan, words, begins, heard, tells }: PitchProps) {
   const at = useRef(voice);
   at.current = voice;
   useEffect(() => {
-    if (does === "creed") tells("creed");
-    if (!isSaying || !words) return () => tells(null);
-    const look = () => tells(partAt(words, at.current.now() / at.current.lasts()));
-    look();
-    const id = setInterval(look, 120);
-    return () => {
-      clearInterval(id);
-      tells(null);
-    };
-  }, [does, isSaying, words, tells]);
+    const creed = CREED[plan.key as TemperKey];
+    if (does === "creed") tells({ says: creed, lasts: timeFor(creed) });
+    else if (isSaying && words) tells({ says: words, lasts: at.current.lasts() });
+    return () => tells(null);
+  }, [does, isSaying, words, tells, plan.key]);
   const isMine = useRef(false);
   useEffect(() => {
     if (!begins || !canSpeak || !words || isMine.current) return;

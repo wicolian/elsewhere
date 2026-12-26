@@ -1,11 +1,15 @@
 import type { Day } from "day-rules";
 import { useMemo, useState } from "react";
+import { selfOf } from "../../../convex/talk/cast";
+import { pitch } from "../../../convex/talk/pitch";
 import { worthSaying } from "../../../convex/talk/rules";
 import { useVoice } from "../../live/speech/useVoice";
 import { sentence } from "../../live/problem";
 import type { Answer, DayApp, Plan } from "../../live/types";
 import { Mic } from "../../ui/Mic";
 import { OnFilm } from "./Crew";
+import { filmOf } from "./pitches";
+import { timeFor, Words } from "./Words";
 
 type Props = { app: DayApp; plan: Plan; real: Day; day: Day; tell(problem: string): void };
 /** Whoever made this plan. Say what should be different, and it changes its plan and answers. */
@@ -16,13 +20,18 @@ export function Planner({ app, plan, real, day, tell }: Props) {
   const [answer, setAnswer] = useState<Answer & { isMute?: true }>();
   const [isMoving, move] = useState(true);
   const voice = useVoice();
+  /** What it says for its plan, as it is now */
+  const words = useMemo(
+    () => (plan.doing === null ? pitch(plan.key, real, day, plan) : null),
+    [plan, real, day],
+  );
   const hint = useMemo(() => worthSaying(real, day), [real, day]);
   if (!talk) return null;
   const canTalk = app.state!.mine;
   const { aloud } = talk;
   if (!canTalk && !aloud) return null;
 
-  const speak = (what: "plan" | "answer") =>
+  const speak = (what: "pitch" | "own") =>
     voice.say(() => aloud!(plan.key, what)).catch((error) => tell(sentence(error)));
   const wait = async (answer: () => Promise<Answer>) => {
     think(true);
@@ -43,7 +52,7 @@ export function Planner({ app, plan, real, day, tell }: Props) {
     write(asked);
     const isAnswered = await wait(() => talk.say(plan.key, asked.trim()));
     // Out loud only to somebody who spoke. Whoever typed may sit in a quiet room.
-    if (isAnswered && isSpoken && aloud) void speak("answer");
+    if (isAnswered && isSpoken && aloud) void speak("own");
   };
   const undo = async () => {
     voice.hush();
@@ -52,7 +61,10 @@ export function Planner({ app, plan, real, day, tell }: Props) {
     setAnswer(
       problem
         ? { ...answer!, changed: false }
-        : { says: "It is back the way it was.", changed: false, follows: "", offers: [], isMute: true },
+        : {
+            ...{ own: selfOf(plan.key)!.undo, facts: "", aloud: "", follows: "" },
+            ...{ changed: false, offers: [], isMute: true },
+          },
     );
   };
   const hear = aloud && !answer?.isMute && !isThinking && (
@@ -62,24 +74,31 @@ export function Planner({ app, plan, real, day, tell }: Props) {
       onClick={() => {
         if (voice.state) return voice.hush();
         voice.ready();
-        void speak(answer ? "answer" : "plan");
+        void speak(answer ? "own" : "pitch");
       }}
     >
-      {voice.state ? "Stop" : answer ? "Hear it" : "Hear the plan"}
+      {voice.state ? "Stop" : "Hear it"}
     </button>
   );
 
+  const isSaying = voice.state === "saying";
+  const own = answer?.own ?? words ?? plan.says;
+  /** Of what it says out loud its own line is only the beginning. */
+  const share = answer?.aloud ? own.length / answer.aloud.length : 1;
+  // Nobody hears an answer to what was typed. It comes up all the same, as fast as you read.
+  const lasts = isSaying ? voice.lasts() * share : answer ? timeFor(own) / 3 : null;
   return (
     <section
-      className={`planner ${answer || isThinking ? "answered" : canTalk && hint ? "hinted" : ""}`}
+      className={`planner ${answer || isThinking ? "answered" : ""}`}
       aria-label="Talk to this planner"
     >
-      <div className={`speech ${voice.state === "saying" ? "saying" : ""}`}>
+      <div className={`speech ${isSaying ? "saying" : ""}`}>
         <OnFilm
           of={plan.key}
-          does={voice.state === "saying" ? "talk" : isMoving ? "nod" : null}
+          does={isSaying ? "talk" : isMoving ? "nod" : null}
           ended={() => move(false)}
           voice={voice}
+          filmed={answer ? null : words && filmOf(plan.key, words)}
         />
         <div className="says" role="status">
           {isThinking ? (
@@ -90,8 +109,11 @@ export function Planner({ app, plan, real, day, tell }: Props) {
             </span>
           ) : (
             <>
-              <p>{answer?.says ?? (canTalk ? "Want something different? Tell me." : plan.says)}</p>
-              {answer?.changed && <p className="follows">{answer.follows}</p>}
+              <p className="own">
+                <Words says={own} lasts={lasts} />
+              </p>
+              {answer?.facts && <p className="facts">{answer.facts}</p>}
+              {answer?.changed && <p className="facts">{answer.follows}</p>}
             </>
           )}
         </div>

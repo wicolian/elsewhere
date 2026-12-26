@@ -1,22 +1,11 @@
 import type { TemperKey } from "day-rules";
 
 /**
- * What the planners most often say about the sample days, word for word as on their films. Each was filmed once with Hedra,
- * voice and lips together. Whatever else they say has the same voice, made on the spot.
+ * What the planners most often say about the sample days, word for word as on their films. Each is filmed once with Hedra,
+ * voice and lips together: the first line of a planner is `/pitch/<planner>-1.mp4`. Whatever else they say has the same voice,
+ * made on the spot. A line belongs in here only once its film is there: these were filmed again for the words in `pitch.ts`.
  */
-const DAD_HELPS =
-    "I have a plan. The big pitch stays at 11:30 am. Dad has Leo. Not today: Swim with Leo. It works if Dad, Jo and the dentist say yes.",
-  JO_HELPS =
-    "I have a plan. The big pitch goes online. Jo has Leo. Not today: Lunch with Dad. It works if Maya and Jo say yes.";
-const FILMED: Partial<Record<TemperKey, string[]>> = {
-  keep: [DAD_HELPS, JO_HELPS],
-  people: [DAD_HELPS],
-  ask: [JO_HELPS],
-  big: ["I have a plan. The big pitch goes online. Not today: Lunch with Dad. It works if Maya says yes."],
-  quiet: [
-    "I have a plan. The big pitch stays at 11:30 am. Dad has Leo. Not today: Dentist and Swim with Leo. It works if Dad, Jo and the dentist say yes.",
-  ],
-};
+const FILMED: Partial<Record<TemperKey, string[]>> = {};
 
 /** The film of a planner that says these very words, if there is one. */
 export function filmOf(planner: string, words: string): string | null {

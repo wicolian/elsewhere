@@ -40,7 +40,8 @@ export function DayPage({ app, other, call }: Props) {
   const [past, leave] = useState<string[]>([]);
   const argue = useCallback((keys: string[]) => void (argues.current = [...argues.current, ...keys]), []);
   const nextRound = () => {
-    leave((before) => [...before, ...argues.current]);
+    const now = argues.current;
+    leave((before) => [...before, ...now]);
     argues.current = [];
   };
   /** The planner they agree with, until the next eight begin. */

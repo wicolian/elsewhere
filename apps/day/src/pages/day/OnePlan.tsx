@@ -86,7 +86,6 @@ export function OnePlan({ app, real, plan, straight = false, back }: Props) {
         </p>
       )}
       {!why && plan.unkept.map(({ wish, says }) => <p key={wish}>{says}</p>)}
-      {!why && plan.untrue && <p>{plan.untrue}</p>}
       <p className="made-by">{madeBy(plan)}</p>
       <div className="with-planner">
         <div className="keep">

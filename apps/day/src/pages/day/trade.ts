@@ -57,7 +57,12 @@ export function trade(real: Day, pick: Day, day: Day, used: Set<string>): Trade 
     first = unsaid ?? gives[0];
   if (first) {
     used.add(first.says);
-    // Another row says that already. Then the next thing it costs is what sets it apart.
+    // Another row says that already. Then what is better in it is what sets it apart, and says so first.
+    const better = !unsaid && gets.find(({ says }) => !used.has(says));
+    if (better) {
+      used.add(better.says);
+      return { gives: better.says, gets: first.says, isSame: false, mark };
+    }
     const more = unsaid ? gets[0] : (gives[1] ?? gets[0]);
     return { gives: first.says, gets: more?.says ?? null, isSame: false, mark };
   }

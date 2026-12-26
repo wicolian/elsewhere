@@ -13,14 +13,17 @@ import type { Who } from "../access";
 import { agentIn, asHeard, noes, pullFor } from "../crew";
 import type { Pull } from "../crew";
 import { isOpen, temperOf } from "../desk";
+import { lookOf } from "../same";
 import { atMost, atMostForAll, limiter, SPEND_PER_TALK } from "../limits";
 import { load } from "../rows";
 import { pulled, wanted } from "../schema";
 import { TALK_CHARS } from "../sizes";
 import { doneAloud, planAloud } from "./aloud";
+import { lineTo } from "./cast";
 import { add, asAsked, asHeld, less, overruledBy, stays } from "./heard";
 import type { Fresh } from "./heard";
-import { inOneBreath } from "../../src/pages/day/captions";
+import { inOwnWords } from "./own";
+import { pitch } from "./pitch";
 import { after, followsFrom, missing } from "./rules";
 
 const OVER = "This plan is no longer open.";
@@ -87,7 +90,7 @@ async function put(ctx: MutationCtx, agent: Doc<"agents">, change: Change, more:
     ...more,
   });
 }
-type Said = Pick<Doc<"agents">, "was" | "said">;
+type Said = Pick<Doc<"agents">, "was" | "said" | "aloud">;
 type Change = { pulls: Pull[]; isAfresh: boolean; heard: Fresh };
 
 /** What this planner has heard, and this too. How the plan has it now is how it stays. */
@@ -116,7 +119,13 @@ export const change = internalMutation({
 
 /** What a planner answers. */
 export const answer = v.object({
+  /** All that is true about it, in full. */
   says: v.string(),
+  /** Its own line, and what the screen says under that. */
+  own: v.string(),
+  facts: v.string(),
+  /** The words it says out loud. */
+  aloud: v.string(),
   /** The plan is different now, and that can be taken back. */
   changed: v.boolean(),
   /** What comes of that when they keep it, such as who has to say yes. */
@@ -146,6 +155,8 @@ export const take = mutation({
     const did = changes(now, then);
     if (!did.length) refuse("This plan does that already.");
     const says = doneAloud(did);
+    const about = { temper: temperOf(agent).key, text: "", real, now };
+    const words = inOwnWords(about, { says, changed: true, day: then, offers: [] });
     // Whoever wants only Dad asked, and taps the one way there is, still wants that.
     const asked = (agent.offered ?? []).filter((one) => !unkept(withWishes(real, [one]), then).length);
     const wishes = [...asked, ...stays(now, then, thingsOf(pulls))];
@@ -153,18 +164,18 @@ export const take = mutation({
       ctx,
       agent,
       { pulls, isAfresh: false, heard: { wishes, gone: overruledBy(pulls) } },
-      { was: JSON.stringify(now), said: says },
+      { was: JSON.stringify(now), said: says, aloud: words.aloud },
     );
-    return { says, changed: true, follows: followsFrom(days, then), offers: [] };
+    return { says, ...words, changed: true, follows: followsFrom(days, then), offers: [] };
   },
 });
 
 /** What it said last, for whoever wants to hear it. Nobody can make it say anything else. */
 export const answered = internalMutation({
-  args: { agent: v.id("agents"), said: v.string() },
+  args: { agent: v.id("agents"), said: v.string(), aloud: v.string() },
   returns: v.null(),
-  handler: async (ctx, { agent, said }) => {
-    if (await ctx.db.get("agents", agent)) await ctx.db.patch("agents", agent, { said });
+  handler: async (ctx, { agent, said, aloud }) => {
+    if (await ctx.db.get("agents", agent)) await ctx.db.patch("agents", agent, { said, aloud });
     return null;
   },
 });
@@ -203,31 +214,35 @@ export const undo = mutation({
   },
 });
 
-export const what = v.union(v.literal("plan"), v.literal("pitch"), v.literal("answer"));
-/** The words to say out loud, and who says them. */
+export const what = v.union(
+  ...(["plan", "pitch", "answer", "own", "to"] as const).map((one) => v.literal(one)),
+);
+/** The words to say out loud, and who says them. `other`: the planner it talks to, for `to`. */
 export const lines = internalMutation({
-  args: { ...mine, what },
-  handler: async (ctx, { world, what, ...who }): Promise<{ text: string; temper: TemperKey }> => {
+  args: { ...mine, what, other: v.optional(v.string()) },
+  handler: async (ctx, { world, what, other = "", ...who }): Promise<{ text: string; temper: TemperKey }> => {
     const { agent, day, outcome } = await plan(ctx, world, who, "see");
-    const pitch = async (): Promise<string> =>
-      inOneBreath(
-        temperOf(agent).key,
-        await load(ctx, day),
-        await ctx.runQuery(internal.crew.dayIn, { world, day: day._id }),
-        outcome,
-      );
+    const { key: temper, name } = temperOf(agent);
+    const pitched = async () =>
+      pitch(temper, await load(ctx, day), await ctx.runQuery(internal.crew.dayIn, { world, day: day._id }), {
+        ...outcome,
+        untrue: lookOf(agent).untrue,
+      });
     const text =
-      what === "answer"
-        ? agent.said
-        : what === "pitch"
-          ? await pitch()
-          : planAloud(temperOf(agent).name, outcome.changes);
+      what === "pitch"
+        ? await pitched()
+        : {
+            answer: agent.said,
+            own: agent.aloud,
+            to: lineTo(temper, other),
+            plan: planAloud(name, outcome.changes),
+          }[what];
     if (!text) return refuse("There is nothing to say yet.");
     await atMostForAll(ctx, "speak", who.visitor ?? day._id, {
       visitor: "That is a lot of listening for one hour.",
       all: "The planners have lost their voice for today.",
       instead: "The words are on the screen.",
     });
-    return { text, temper: temperOf(agent).key };
+    return { text, temper };
   },
 });

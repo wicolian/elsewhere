@@ -324,6 +324,8 @@ export default defineSchema({
     looked: v.optional(looked),
     /** What it said last to whoever talks to it, and the day in its copy before that, to take it back. */
     said: v.optional(v.string()),
+    /** The same in its own words, as it says them out loud. */
+    aloud: v.optional(v.string()),
     was: v.optional(v.string()),
     /** What they have said to it that is to last, and the same before the last change. Nobody but its owner may know. */
     heard: v.optional(heard),

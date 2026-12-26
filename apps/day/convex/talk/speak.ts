@@ -23,7 +23,7 @@ const VOICES: Record<TemperKey, string> = {
 };
 
 export const aloud = action({
-  args: { world: v.string(), ...key, what },
+  args: { world: v.string(), ...key, what, other: v.optional(v.string()) },
   returns: v.bytes(),
   handler: (ctx, args): Promise<ArrayBuffer> =>
     watched("talk.speak", async () => {

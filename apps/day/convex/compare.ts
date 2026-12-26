@@ -1,17 +1,7 @@
 // When all eight are done: whoever made the same day as somebody else gets another go, and then the best comes first.
 // The rules look at thousands of days for this. A mutation is stopped after a second, so it is an action.
 import { v } from "convex/values";
-import {
-  canBeOutdone,
-  further,
-  isAlike,
-  isOutdone,
-  outdoing,
-  promise,
-  promiseBeside,
-  TEMPERS,
-  trueWay,
-} from "day-rules";
+import { canBeOutdone, further, isAlike, isOutdone, outdoing, promise, TEMPERS, trueWay } from "day-rules";
 import type { Day, TemperKey } from "day-rules";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
@@ -19,6 +9,7 @@ import { internalAction } from "./_generated/server";
 import type { Pull } from "./crew";
 import { watched } from "./report";
 import { shapeOf, shapesOf } from "./same";
+import { missedBeside, stands } from "./talk/pitch";
 
 type Outcome = NonNullable<Doc<"agents">["outcome"]>;
 export type Marked = {
@@ -110,8 +101,10 @@ function early(real: Day, made: Made[], ways: Again[]): Looked[] {
 
 /** The best first, with who came to the same day as somebody before them, and why the name of a plan is not true when no plan can make it so. */
 function lookAt(real: Day, made: Made[]): Looked[] {
-  const all = made.map((one) => ({ ...one, untrue: promiseBeside(real, one, made) }));
-  const best = bestFirst(all, ({ untrue }) => !untrue).map((id) => all.find(({ agent }) => agent === id)!);
+  const all = made.map((one) => ({ ...one, untrue: missedBeside(real, one, made) }));
+  const best = bestFirst(all, (one) => stands(one.key, real, one.day, one)).map((id) =>
+    all.find(({ agent }) => agent === id)!,
+  );
   const likes = shapesOf(
     real,
     best.map(({ day, problems }) => ({ day, works: !problems })),
@@ -217,8 +210,8 @@ export function bestFirst<One extends Marked>(made: One[], isTrue: (one: One) =>
     .map(({ one }) => one.agent);
 }
 
-/** Nobody gives up a birthday only because the other plan has the wrong name. */
-const NOT_AS_IT_SAYS = 1;
+/** Whoever could not keep their word steps back. But nobody gives up a birthday only because the other plan has the wrong name. */
+const NOT_AS_IT_SAYS = 4;
 
 /** How good a day is to whoever lives it, whatever the temper of the agent that made it. */
 const worth = ({ kept, moved, dropped, later, asks, slack, lost }: Marked["measure"]) =>

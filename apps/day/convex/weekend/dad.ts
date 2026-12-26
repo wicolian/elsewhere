@@ -6,13 +6,12 @@ import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import { internalMutation } from "../_generated/server";
 import { isOpen, isPrivate, movedIn, pictureOf, thingsIn } from "./door";
-import type { If, Thing } from "./door";
-import { DAY, FIVE, meet } from "./fit";
+import type { If } from "./door";
+import { FIVE } from "./fit";
+import { judge } from "./judge";
 import { LINES } from "./lines";
 import type { Line } from "./lines";
 
-const NOON = 12 * 60,
-  NIGHT = 21 * 60;
 /** He takes hold of it, carries it over, and only then says so. */
 const CARRY_MS = 900;
 
@@ -22,28 +21,19 @@ export async function say(ctx: MutationCtx, id: Id<"weekends">, line: Line) {
     await ctx.db.patch("weekends", id, { said: { line, n: (weekend.said?.n ?? 0) + 1 } });
 }
 
-/** What he makes of the thing that was moved last. */
-function judge(things: Thing[], thing: Thing, refused: number): Line {
-  const his = things.filter(({ _id, who }) => _id !== thing._id && who.includes("dad"));
-  const inWay = his.filter((other) => meet(other, thing));
-  const isFiveFree = his.every((other) => !meet(other, { ...thing, at: FIVE }));
-  if (inWay.some(isPrivate)) return !isFiveFree ? "clash" : refused ? "again" : "choir";
-  const isDinner = thing.toy === "food",
-    on = inWay.find((other) => thing.at >= other.at) ?? null;
-  if (on?.toy === "park") return "football";
-  if (on?.toy === "pool" && isDinner) return "swim";
-  if (isDinner && thing.at % DAY < NOON) return "early";
-  if (inWay.length) return "clash";
-  return isDinner && thing.at % DAY >= NIGHT ? "late" : "works";
-}
-
 /** Somebody has shown him something. He answers in the same breath, so nobody waits for him. */
 export async function answer(ctx: MutationCtx, one: If, weekend: Doc<"weekends">) {
   if (weekend.dad !== "played") return;
   const [real, things] = [await thingsIn(ctx, weekend._id), await thingsIn(ctx, weekend._id, one.world)];
   const thing = things.find(({ _id }) => _id === one.last);
   if (!thing) return;
-  const line = judge(things, thing, weekend.refused),
+  const line = judge(
+      things
+        .filter(({ who }) => who.includes("dad"))
+        .map((one) => ({ ...one, id: one._id, isPrivate: isPrivate(one) })),
+      thing._id,
+      weekend.refused,
+    ),
     picture = pictureOf(movedIn(real, things));
   const isYes = line === "works";
   const others = one.yes.filter(({ who }) => who !== "dad");

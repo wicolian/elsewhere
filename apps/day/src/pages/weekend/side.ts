@@ -1,0 +1,187 @@
+// One side of the weekend: a connection of its own, and the secret that says whose side it is. Mia's and Dad's on one screen are
+// two of these, so neither gets an answer that was meant for the other.
+import { ConvexReactClient } from "convex/react";
+import type { FunctionReturnType } from "convex/server";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { api } from "../../../convex/_generated/api";
+import type { Id } from "../../../convex/_generated/dataModel";
+import { server } from "../../live/account";
+import { sentence, type Tell } from "../../live/problem";
+
+export type Seen = NonNullable<FunctionReturnType<typeof api.weekend.see.see>>;
+export type Idea = Seen["ifs"][number];
+export type Thing = Seen["now"][number];
+export type ThingId = Id<"weekendThings">;
+export type Hand = FunctionReturnType<typeof api.weekend.see.hands>[number];
+
+const newSecret = () => crypto.randomUUID().replaceAll("-", "");
+
+let second: ConvexReactClient | null = null;
+/** Dad's own connection. Only a page that shows both sides needs one more. */
+export const dadsServer = () => (second ??= new ConvexReactClient(import.meta.env.VITE_CONVEX_URL));
+
+const KEY = "elsewhere.weekend";
+export type Secrets = { mia: string; dad: string };
+const read = <Kept>(key: string): Kept | null => {
+  try {
+    return JSON.parse(localStorage.getItem(key) ?? "null");
+  } catch {
+    return null;
+  }
+};
+const keep = (key: string, value: unknown) => {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Storage is blocked: it lasts as long as this tab.
+  }
+};
+
+let starting: Promise<Secrets> | null = null;
+/** A new weekend, and both of its phones. */
+function begin(visitor: string): Promise<Secrets> {
+  starting ??= (async () => {
+    const secrets = { mia: newSecret(), dad: newSecret() };
+    await server!.mutation(api.weekend.open.start, { visitor, ...secrets });
+    keep(KEY, secrets);
+    return secrets;
+  })().finally(() => (starting = null));
+  return starting;
+}
+
+/** The weekend of this browser, or a new one when there is none or it is over. */
+export function useOwnWeekend(visitor: string) {
+  const [secrets, set] = useState(() => read<Secrets>(KEY));
+  const [problem, fail] = useState<string | null>(null);
+  const [tries, tryAgain] = useState(0);
+  const mia = useSide(server!, secrets?.mia ?? null),
+    dad = useSide(dadsServer(), secrets?.dad ?? null);
+  const isMissing = !secrets || mia.seen === null;
+  useEffect(() => {
+    if (!isMissing) return;
+    let gone = false;
+    fail(null);
+    begin(visitor).then(
+      (made) => gone || set(made),
+      (error) => gone || fail(sentence(error)),
+    );
+    return () => void (gone = true);
+  }, [isMissing, tries, visitor]);
+  return { mia, dad, problem, retry: () => tryAgain(tries + 1) };
+}
+
+/** The side behind a link. The first phone to open it keeps it, and may come back. */
+export function useLinkedSide(link: string) {
+  const [secret] = useState(() => read<string>(`${KEY}.${link}`) ?? newSecret());
+  const [isIn, enter] = useState(false);
+  const [problem, fail] = useState<string | null>(null);
+  useEffect(() => {
+    let gone = false;
+    server!.mutation(api.weekend.open.come, { link, seat: secret }).then(
+      () => {
+        keep(`${KEY}.${link}`, secret);
+        if (!gone) enter(true);
+      },
+      (error) => gone || fail(sentence(error)),
+    );
+    return () => void (gone = true);
+  }, [link, secret]);
+  return { side: useSide(server!, isIn ? secret : null), problem };
+}
+
+function useWatched<Answer>(
+  watch: { onUpdate(tell: () => void): () => void; localQueryResult(): Answer | undefined } | null,
+) {
+  return useSyncExternalStore(
+    useMemo(() => (tell: () => void) => watch?.onUpdate(tell) ?? (() => {}), [watch]),
+    () => watch?.localQueryResult(),
+  );
+}
+
+/** A finger sends where it is this often. The other screens glide in between. */
+const SEND_MS = 70;
+
+export type Side = ReturnType<typeof useSide>;
+/** What this side sees, live, and everything it can do. `seen` is null when its weekend is over, and undefined until we know. */
+export function useSide(client: ConvexReactClient, seat: string | null) {
+  const seen = useWatched(
+    useMemo(() => (seat ? client.watchQuery(api.weekend.see.see, { seat }) : null), [client, seat]),
+  );
+  const all = useWatched(
+    useMemo(() => (seat ? client.watchQuery(api.weekend.see.hands, { seat }) : null), [client, seat]),
+  );
+  // This side of this tab, to tell a finger here from the same person's finger somewhere else.
+  const [tab] = useState(newSecret);
+  const hand = useMemo(() => all?.find((one) => one.tab !== tab) ?? null, [all, tab]);
+  const sent = useRef({ at: 0, isOut: false });
+  useEffect(() => {
+    if (seat) void client.mutation(api.weekend.open.here, { seat }).catch(() => {});
+  }, [client, seat]);
+
+  const act = useMemo(() => {
+    const { ifs, open } = api.weekend,
+      key = { seat: seat ?? "" };
+    const answer = ({ id, picture }: Idea, skip: boolean) => ({ ...key, on: id, picture, skip });
+    return {
+      move: (on: Idea | null, thing: ThingId, at: number) =>
+        client.mutation(ifs.move, { ...key, on: on?.id ?? null, thing, at }),
+      show: (on: Idea, skip: boolean) => client.mutation(ifs.show, answer(on, skip)),
+      yes: (on: Idea, skip: boolean) => client.mutation(ifs.yes, answer(on, skip)),
+      look: (on: Idea) => client.mutation(ifs.look, { ...key, on: on.id }),
+      end: (on: Idea) => client.mutation(ifs.end, { ...key, on: on.id }),
+      undo: (on: Id<"weekendIfs">) => client.mutation(ifs.undo, { ...key, on }),
+      again: () => client.mutation(open.again, key),
+      link: () => client.mutation(open.link, key),
+      play: (dad: "played" | "person") => client.mutation(open.play, { ...key, dad }),
+      /** Where the finger is. Dropped when the last one is still on its way: only the newest counts. */
+      hold(on: Idea | null, held: { thing: ThingId; x: number; y: number } | null) {
+        const now = Date.now();
+        if (held && (sent.current.isOut || now - sent.current.at < SEND_MS)) return;
+        if (!client.connectionState().isWebSocketConnected) return;
+        sent.current = { at: now, isOut: true };
+        const done = () => (sent.current.isOut = false);
+        client.mutation(ifs.hold, { ...key, tab, on: on?.id ?? null, held }).then(done, done);
+      },
+    };
+  }, [client, seat, tab]);
+  return { seen, hand, act };
+}
+
+/** Do it, one at a time, and say so when it was refused. */
+export function usePress(tell: Tell) {
+  const [isBusy, set] = useState(false);
+  const press = async (doing: () => Promise<unknown>) => {
+    if (isBusy) return;
+    set(true);
+    try {
+      await doing();
+    } catch (error) {
+      tell(sentence(error));
+    } finally {
+      set(false);
+    }
+  };
+  return { isBusy, press };
+}
+
+/** Whether we have been cut off for longer than a blink. */
+export function useIsCutOff(): boolean {
+  const [isCutOff, set] = useState(false);
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const look = ({ isWebSocketConnected }: { isWebSocketConnected: boolean }) => {
+      if (isWebSocketConnected) {
+        clearTimeout(timer);
+        timer = undefined;
+        set(false);
+      } else timer ??= setTimeout(() => set(true), 1500);
+    };
+    look(server!.connectionState());
+    const stop = server!.subscribeToConnectionState(look);
+    return () => {
+      clearTimeout(timer);
+      stop();
+    };
+  }, []);
+  return isCutOff;
+}

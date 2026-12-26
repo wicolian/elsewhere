@@ -1,0 +1,176 @@
+// The game with Dad. You drag, he looks at it with his own weekend, and says what he thinks. On a wide screen his weekend stands
+// next to yours. On a phone there is one board, and for as long as he explains himself you see it with his eyes.
+import { useEffect, useState } from "react";
+import { DAY } from "../../../convex/weekend/fit";
+import type { Tell } from "../../live/problem";
+import { Board, type Toy } from "./Board";
+import { Dad, DADS_FACE } from "./Dad";
+import { sceneOf, useDad, useNews, useSource, useTrying, type Scene, type Trying } from "./look";
+import { atOf, HEIGHT, upon } from "./places";
+import { usePress, type Side, type Thing, type ThingId } from "./side";
+import { settled, whatIf, yours } from "./words";
+
+export function Alone({ mia, dad, isSmall, beDad, tell }: Props) {
+  const seen = mia.seen!,
+    his = dad.seen!;
+  const idea = seen.ifs.find(({ by }) => by === "mia") ?? null,
+    hisIdea = his.ifs.find(({ id }) => id === idea?.id) ?? null;
+  const { trying, isHeld, holding } = useTrying(mia, idea, tell);
+  const news = useNews(seen);
+  const { isBusy, press } = usePress(tell);
+  const mine = sceneOf(seen, idea, trying, news?.id ?? null);
+  const theirs = sceneOf(his, hisIdea, isSmall ? trying : overThere(dad), news?.id ?? null);
+  const { line, n: turn, next } = useDad(his, hisIdea, trying, isHeld);
+  const source = useSource(mine);
+
+  // While he says that he can't, you see why.
+  const [isHis, look] = useState(false);
+  useEffect(() => look(line === "choir" || line === "again"), [line, turn]);
+  const isWithHisEyes = isSmall && isHis && mine.isIf;
+
+  const own = mine.inWay.find((one) => one.isPrivate) ?? null;
+  const isYes = !!idea?.yes.other && !trying;
+  const isReal = !mine.isIf && seen.last?.state === "real";
+  const isTaking = mine.isIf && !isHeld && (line === "choir" || line === "again") && !isYes;
+  const dinner = seen.now.find(({ toy }) => toy === "food");
+  const isUntouched = !mine.isIf && !seen.last && dinner && dinner.at < DAY;
+
+  const board = {
+    isIf: mine.isIf,
+    ghosts: mine.ghosts,
+    source,
+    carrier: DADS_FACE,
+    holding,
+    wag: isUntouched ? dinner.id : null,
+  };
+  const film = <Dad line={line} n={turn} next={next} lean={trying ? atOfDay(trying.at) : 0} />;
+  return (
+    <div className="weekend-pair">
+      <section className="weekend-phone" aria-label="Your weekend">
+        {isSmall && film}
+        <div className="weekend-says" aria-live="polite">
+          <h2>
+            {mine.isIf
+              ? whatIf(mine.moved, seen.now)
+              : seen.last?.moved.length
+                ? settled(seen.last)
+                : dinner && dinner.at < DAY
+                  ? "Drag dinner to Sunday."
+                  : "Drag anything somewhere else."}
+          </h2>
+          <Under scene={mine} own={own?.name ?? null} news={news} isReal={isReal} />
+        </div>
+        <Board
+          {...board}
+          label={isWithHisEyes ? "Dad’s weekend" : "Your weekend"}
+          toys={isSmall ? throughOneOf(mine, theirs, isWithHisEyes) : mine.toys}
+          hand={mia.hand}
+        />
+        <div className="weekend-does">
+          {idea && isYes ? (
+            <>
+              <button
+                type="button"
+                className="go"
+                disabled={isBusy}
+                onClick={() => press(() => mia.act.yes(idea, !!own))}
+              >
+                Make it real
+              </button>
+              <button
+                type="button"
+                className="quiet"
+                disabled={isBusy}
+                onClick={() => press(() => mia.act.end(idea))}
+              >
+                Never mind
+              </button>
+            </>
+          ) : mine.isIf && !isHeld ? (
+            <button
+              type="button"
+              className="secondary wide"
+              disabled={isBusy || isTaking || !idea}
+              onClick={() => idea && press(() => mia.act.end(idea))}
+            >
+              {isTaking ? "Dad has an idea" : "Put it back"}
+            </button>
+          ) : isReal ? (
+            <>
+              <button type="button" className="go" onClick={beDad}>
+                Now be Dad yourself
+              </button>
+              {seen.last!.canUndo && (
+                <button
+                  type="button"
+                  className="quiet"
+                  disabled={isBusy}
+                  onClick={() => press(() => mia.act.undo(seen.last!.id))}
+                >
+                  Undo
+                </button>
+              )}
+            </>
+          ) : (
+            <p>{mine.isIf ? "Let go, and Dad sees it." : "A made-up weekend. Nothing is sent."}</p>
+          )}
+        </div>
+      </section>
+      {!isSmall && (
+        <section className="weekend-phone dads" aria-label="Dad’s weekend">
+          {film}
+          <Board
+            {...board}
+            label="Dad’s weekend"
+            toys={theirs.toys}
+            isIf={theirs.isIf}
+            ghosts={theirs.ghosts}
+            hand={dad.hand}
+            wag={null}
+          />
+        </section>
+      )}
+    </div>
+  );
+}
+type Props = { mia: Side; dad: Side; isSmall: boolean; beDad(): void; tell: Tell };
+
+/** One line under the question. What Dad thinks is his to say, so it is only about you. */
+function Under({
+  scene,
+  own,
+  news,
+  isReal,
+}: {
+  scene: Scene;
+  own: string | null;
+  news: Thing | null;
+  isReal: boolean;
+}) {
+  if (news)
+    return (
+      <p className="news">
+        Jo just added {yours(news.name)} {upon(news.at)}.
+      </p>
+    );
+  if (own) return <p className="bad">You have {yours(own)} then. It would be off.</p>;
+  if (isReal) return <p>For everybody, in one step.</p>;
+  return <p>{scene.isIf ? "Nothing has changed yet." : "Then see what Dad says."}</p>;
+}
+
+/** Where a finger somewhere else is right now, as an hour. */
+export function overThere({ hand }: Side): Trying | null {
+  return hand && { thing: hand.thing, at: atOf(hand.x * 1000, hand.y * HEIGHT, 1000) };
+}
+
+/** One board for two people: what they share stands still, and what only one of them has comes and goes. */
+function throughOneOf(mine: Scene, theirs: Scene, isTheirs: boolean): Toy[] {
+  const [front, back] = isTheirs ? [theirs, mine] : [mine, theirs];
+  const shown = new Set<ThingId>(front.toys.map(({ id }) => id));
+  return [
+    ...front.toys,
+    ...back.toys.filter(({ id }) => !shown.has(id)).map((one) => ({ ...one, isHidden: true })),
+  ].sort((a, b) => (a.id < b.id ? -1 : 1));
+}
+
+const atOfDay = (at: number) => ((at % DAY) / 60 - 15) / 6;

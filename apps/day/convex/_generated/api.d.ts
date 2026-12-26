@@ -107,6 +107,7 @@ import type * as weekend_dad from "../weekend/dad.js";
 import type * as weekend_door from "../weekend/door.js";
 import type * as weekend_fit from "../weekend/fit.js";
 import type * as weekend_ifs from "../weekend/ifs.js";
+import type * as weekend_judge from "../weekend/judge.js";
 import type * as weekend_lines from "../weekend/lines.js";
 import type * as weekend_open from "../weekend/open.js";
 import type * as weekend_see from "../weekend/see.js";
@@ -223,6 +224,7 @@ declare const fullApi: ApiFromModules<{
   "weekend/door": typeof weekend_door;
   "weekend/fit": typeof weekend_fit;
   "weekend/ifs": typeof weekend_ifs;
+  "weekend/judge": typeof weekend_judge;
   "weekend/lines": typeof weekend_lines;
   "weekend/open": typeof weekend_open;
   "weekend/see": typeof weekend_see;

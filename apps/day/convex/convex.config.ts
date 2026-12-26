@@ -48,6 +48,11 @@ const app = defineApp({
     APP_ORIGIN: v.optional(v.string()),
     // Where to tell what broke: the kind of error and the place, never the words. Nobody is told without it.
     SENTRY_DSN: v.optional(v.string()),
+    // "on": also what the planners do, how long it takes and what it costs, see `agents/trace.ts`. "words" is only for a server
+    // without visitors: then what a model reads and says about our sample days goes along.
+    SENTRY_TRACES: v.optional(v.string()),
+    SENTRY_ENVIRONMENT: v.optional(v.string()),
+    SENTRY_RELEASE: v.optional(v.string()),
   },
 });
 app.use(elsewhere);

@@ -142,9 +142,15 @@ importers:
       '@mastra/core':
         specifier: ^1.91.0
         version: 1.91.0(@opentelemetry/api@1.10.0)(zod@4.6.7)
+      '@mastra/observability':
+        specifier: ^1.25.3
+        version: 1.25.3(@mastra/core@1.91.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(zod@4.6.7)
       '@photon-ai/convex':
         specifier: ^0.3.1
         version: 0.3.1(patch_hash=c4cf4d2b0b53e4c98452fe42fc9432a5230bcd25e642a3e500775b502c15a099)(convex@1.52.0(react@19.3.1))
+      '@sentry/core':
+        specifier: ^11.29.0
+        version: 11.29.0
       '@sentry/react':
         specifier: ^11.29.0
         version: 11.29.0(react@19.3.1)
@@ -832,6 +838,13 @@ packages:
     peerDependenciesMeta:
       '@json-render/chat':
         optional: true
+
+  '@mastra/observability@1.25.3':
+    resolution: {integrity: sha512-j4RhhUVYzAkXnU0W7wM2fsjZ51aRzoJSFBVpHc46boAfE4buwSlfK3lFNylU/KRlS8kO10zJ19T5NEBEyNCrJg==}
+    engines: {node: '>=22.13.0'}
+    peerDependencies:
+      '@mastra/core': '>=1.16.0-0 <2.0.0-0'
+      zod: ^3.25.0 || ^4.0.0
 
   '@mastra/schema-compat@1.4.4':
     resolution: {integrity: sha512-ueLaTZeA5xqGDPHkFWrKKLMxaqT9vtkAzDRsA4YRHBZPbwvHTboCyMabbYQ7kBiYW8h3BIBWhAhq6gy99EqyKA==}
@@ -3054,6 +3067,11 @@ snapshots:
       - supports-color
       - utf-8-validate
       - workflow
+
+  '@mastra/observability@1.25.3(@mastra/core@1.91.0(@opentelemetry/api@1.10.0)(zod@4.6.7))(zod@4.6.7)':
+    dependencies:
+      '@mastra/core': 1.91.0(@opentelemetry/api@1.10.0)(zod@4.6.7)
+      zod: 4.6.7
 
   '@mastra/schema-compat@1.4.4(zod@4.6.7)':
     dependencies:

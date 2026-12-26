@@ -12,22 +12,44 @@ import type { Brief, Job } from "./agents/planner";
 import { GATEWAY } from "./gateway";
 import { DOLLAR, PRICE_PER_TOKEN, SPEND_PER_RUN } from "./limits";
 import { report, watched } from "./report";
+import { traced } from "./trace";
+import type { Piece } from "./trace";
 
+const loadedAt = Date.now();
 export const work = internalAction({
   args: { ask: v.id("asks") },
   handler: (ctx, args) =>
     watched("think.work", async () => {
+      const began = Date.now();
       const [found, model] = await Promise.all([ctx.runQuery(internal.crew.briefs, args), theModel()]);
       if (!found) return;
       const { takenIn, ...rest } = found;
       const taken = await Promise.all(takenIn.map((at) => ctx.runQuery(internal.crew.dayIn, at)));
       const brief: Brief = { ...rest, taken };
       const hedra = await onHedra(ctx, brief);
-      await Promise.all(
-        brief.jobs.map((job) => {
-          const own = hedra.get(job.agent);
-          return think(ctx, brief, job, [...(own ? [own] : []), ...(model ? [model] : [])]);
-        }),
+      const { isSample, startedAt } = brief,
+        isAgain = brief.jobs.every(({ others }) => others);
+      const what = isAgain ? "Another go" : "Eight planners";
+      await traced(
+        {
+          ...{ ask: args.ask, isSample, name: what, op: "day.plan", since: isAgain ? began : startedAt },
+          facts: { "day.planners": brief.jobs.length, "day.things": brief.day.things.length },
+        },
+        (its) => {
+          // Nothing of ours runs before this file is loaded, so only the clock can tell that somebody waited for it.
+          if (!isAgain)
+            its.told({
+              ...{ name: "wait for a server", op: "day.queue", from: new Date(startedAt), to: new Date(began) },
+              facts: { "server.cold": loadedAt > startedAt },
+            });
+          its.told({ name: "read the day", op: "day.copy", from: new Date(began), to: new Date() });
+          return Promise.all(
+            brief.jobs.map((job) => {
+              const own = hedra.get(job.agent);
+              return think(ctx, brief, job, [...(own ? [own] : []), ...(model ? [model] : [])], its);
+            }),
+          );
+        },
       );
     }),
 });
@@ -96,7 +118,7 @@ export function costOf(usage: Usage): number {
  * sends a plan back that does not do what its name says, and takes out what was not needed. Whatever goes wrong here goes
  * wrong for this agent only: the next model takes over if nothing was changed yet, and otherwise the rules finish its day.
  */
-async function think(ctx: ActionCtx, brief: Brief, job: Job, models: Model[]) {
+async function think(ctx: ActionCtx, brief: Brief, job: Job, models: Model[], its: Piece) {
   const { agent, lease } = job;
   const so = { turns: 0 };
   let spent = 0,
@@ -105,7 +127,17 @@ async function think(ctx: ActionCtx, brief: Brief, job: Job, models: Model[]) {
   for (const model of models) {
     try {
       spent = SPEND_PER_RUN;
-      spent = await plan(ctx, brief, job, model, so);
+      const facts = {
+        "gen_ai.operation.name": "invoke_agent",
+        "gen_ai.agent.name": job.temper,
+        "gen_ai.request.model": model.modelId,
+        "gen_ai.conversation.id": job.agent,
+        "planner.again": !!job.others,
+      };
+      spent = await its.piece(
+        { name: `invoke_agent ${job.temper}`, op: "gen_ai.invoke_agent", facts },
+        (its) => plan(ctx, brief, job, model, so, its),
+      );
       [by, problem] = [model.name, null];
       break;
     } catch (error) {

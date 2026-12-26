@@ -11,9 +11,11 @@ import { internal } from "../_generated/api";
 import type { ActionCtx } from "../_generated/server";
 import { instructions, tellDay, tellMissed, tellUnkept, tellWays } from "../brief";
 import type { Pull } from "../crew";
-import { ROUNDS, THINK_MS, TOKENS_PER_REPLY } from "../limits";
+import { DOLLAR, ROUNDS, THINK_MS, TOKENS_PER_REPLY } from "../limits";
 import { costOf, howWeAsk } from "../think";
 import type { Model } from "../think";
+import type { Piece } from "../trace";
+import { observed } from "./trace";
 
 type Found = NonNullable<FunctionReturnType<typeof internal.crew.briefs>>;
 /** `taken`: the days the others made, for whoever is on a second go. */
@@ -27,13 +29,19 @@ export async function plan(
   { agent, lease, temper: key, others }: Job,
   { patience = THINK_MS, name: _, ...model }: Model,
   so: { turns: number },
+  its: Piece,
 ) {
-  const temper = TEMPERS.find((one) => one.key === key)!;
+  /** Something our own code finds out, with no model in it. It is timed, because it holds up the other seven. */
+  const look = <T>(name: string, act: () => T) => its.piece({ name, op: "day.rules" }, act),
+    /** Something it waits for that is neither a model nor a lever. */
+    wait = <T>(name: string, act: () => Promise<T>) => its.piece({ name, op: "day.copy" }, act);
+  const temper = TEMPERS.find((one) => one.key === key)!,
+    who = { "gen_ai.agent.name": key, "gen_ai.conversation.id": agent };
   const pullIn = (pulls: Pull[], isAfresh = false) =>
     ctx.runMutation(internal.crew.tryLevers, { agent, lease, pulls, isAfresh });
   const at = { now: before, works: null as Day | null, isDone: false };
   const pull = perTurn(async (pulls: Pull[]) => {
-    const { says, day, works } = await pullIn(pulls);
+    const { says, day, works } = await wait("change the copy", () => pullIn(pulls));
     so.turns++;
     if (!day) {
       at.isDone = true;
@@ -41,11 +49,17 @@ export async function plan(
     }
     at.now = day;
     // Once is enough. Whoever is here a second time was sent back already, to be different.
-    const missed = works && !at.works && !others && so.turns < ROUNDS ? missing(temper, before, day) : null;
+    const missed =
+      works && !at.works && !others && so.turns < ROUNDS
+        ? look("does it keep its word?", () => missing(temper, before, day))
+        : null;
     if (works) at.works = day;
     at.isDone = works && !missed;
     if (at.isDone) return says;
-    const more = [...(missed ? [missed] : []), tellWays(ways(before, day, temper))];
+    const more = [
+      ...(missed ? [missed] : []),
+      tellWays(look("what can be done now?", () => ways(before, day, temper))),
+    ];
     return says.map((one, i) => (i === says.length - 1 ? [one, ...more].join("\n") : one));
   });
   const planner = new Agent({
@@ -57,8 +71,11 @@ export async function plan(
     maxRetries: 2,
   });
   // No log: it quotes what a provider complains about, and that may quote the day.
-  const mind = new Mastra({ agents: { planner }, logger: false }).getAgent("planner");
-  const told = [tellDay(before), tellWays(ways(before, before, temper)), ...(others ? [others] : [])];
+  const mind = new Mastra({ agents: { planner }, logger: false, ...(await observed(its, who)) }).getAgent(
+    "planner",
+  );
+  const first = look("what can be done?", () => ways(before, before, temper));
+  const told = [tellDay(before), tellWays(first), ...(others ? [others] : [])];
   const { totalUsage } = await mind.generate(told.join("\n\n"), {
     maxSteps: ROUNDS,
     stopWhen: () => at.isDone,
@@ -67,9 +84,18 @@ export async function plan(
     abortSignal: AbortSignal.timeout(patience),
     ...howWeAsk(model),
   });
-  const least = at.works && tidied(before, at.works, temper, at.now, others ? taken : []);
-  if (least?.length) await pullIn(least as Pull[], true);
-  return costOf(await totalUsage);
+  const works = at.works;
+  const least =
+    works && look("what was not needed?", () => tidied(before, works, temper, at.now, others ? taken : []));
+  if (least?.length) await wait("tidy the copy", () => pullIn(least as Pull[], true));
+  const cost = costOf(await totalUsage);
+  its.note({
+    "planner.turns": so.turns,
+    "planner.works": !!works,
+    "planner.tidied": !!least?.length,
+    "planner.cost_usd": cost / DOLLAR,
+  });
+  return cost;
 }
 
 /** The levers of the rules, as tools. None of them takes a world: which copy they work on was decided before the model spoke. */

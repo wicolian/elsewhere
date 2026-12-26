@@ -167,7 +167,8 @@ export const briefs = rawQuery({
     const takenIn = agents.some((agent) => agent.again)
       ? done.map(({ world }) => ({ world, day: row._id }))
       : [];
-    return { day, jobs, takenIn, isSample: !!row.sample };
+    const { startedAt } = (await ctx.db.get("asks", ask))!;
+    return { day, jobs, takenIn, isSample: !!row.sample, startedAt };
   },
 });
 
@@ -369,7 +370,7 @@ export const toCompare = rawQuery({
       mark: markOf(agent),
       at: { world: agent.world, day: agent.day },
     }));
-    return { real, made, first: ask.first ?? null };
+    return { real, made, first: ask.first ?? null, isSample: !!row.sample, startedAt: ask.startedAt };
   },
 });
 

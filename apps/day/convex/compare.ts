@@ -1,15 +1,18 @@
 // When all eight are done: whoever made the same day as somebody else gets another go, and then the best comes first.
 // The rules look at thousands of days for this. A mutation is stopped after a second, so it is an action.
+import type { FunctionArgs } from "convex/server";
 import { v } from "convex/values";
 import { canBeOutdone, further, isAlike, isOutdone, outdoing, promise, TEMPERS, trueWay } from "day-rules";
 import type { Day, TemperKey } from "day-rules";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalAction } from "./_generated/server";
+import type { ActionCtx } from "./_generated/server";
 import type { Pull } from "./crew";
 import { watched } from "./report";
 import { shapeOf, shapesOf } from "./same";
 import { missedBeside, stands } from "./talk/pitch";
+import { traced } from "./trace";
 
 type Outcome = NonNullable<Doc<"agents">["outcome"]>;
 export type Marked = {
@@ -32,6 +35,8 @@ export type ToCompare = {
   /** Our pick already. It is not asked for another day. */
   first: Id<"agents"> | null;
   made: (Omit<Made, "day"> & { at: { world: string; day: Id<"days"> } })[];
+  isSample: boolean;
+  startedAt: number;
 } | null;
 
 export const plans = internalAction({
@@ -39,22 +44,40 @@ export const plans = internalAction({
   handler: (ctx, { ask }) =>
     watched("compare.plans", async () => {
       const seen: ToCompare = await ctx.runQuery(internal.crew.toCompare, { ask });
-      const made: Made[] = await Promise.all(
-        (seen?.made ?? []).map(async ({ at, ...one }) => ({
-          ...one,
-          day: await ctx.runQuery(internal.crew.dayIn, at),
-        })),
-      );
-      const ways = seen ? waysOn(seen.real, made, seen.first) : [];
-      const news = {
-        ask,
-        marks: made.map(({ mark }) => mark),
-        ways,
-        best: seen ? (ways.length ? early(seen.real, made, ways) : lookAt(seen.real, made)) : [],
-      };
-      await patiently(() => ctx.runMutation(internal.crew.compared, news));
+      if (!seen) return void (await compared(ctx, { ask, marks: [], ways: [], best: [] }));
+      const { real, first, isSample, startedAt } = seen;
+      await traced({ ask, isSample, name: "Compare the eight", op: "day.compare" }, async (its) => {
+        const made: Made[] = await its.piece({ name: "read the eight days", op: "day.copy" }, () =>
+          Promise.all(
+            seen.made.map(async ({ at, ...one }) => ({
+              ...one,
+              day: await ctx.runQuery(internal.crew.dayIn, at),
+            })),
+          ),
+        );
+        const { ways, best } = its.piece({ name: "is any of them the same?", op: "day.rules" }, () => {
+          const ways = waysOn(real, made, first);
+          return { ways, best: ways.length ? early(real, made, ways) : lookAt(real, made) };
+        });
+        its.note({
+          "compare.sent_back": ways.length,
+          "compare.who": ways.map(({ agent }) => made.find((one) => one.agent === agent)!.key).join(),
+        });
+        const marks = made.map(({ mark }) => mark);
+        await its.piece({ name: "say who is first", op: "day.copy" }, () =>
+          compared(ctx, { ask, marks, ways, best }),
+        );
+        // Nobody goes again, so this is what somebody was waiting for.
+        if (!ways.length)
+          its.told({
+            ...{ name: "asked for eight to eight ready", op: "day.ask" },
+            ...{ from: new Date(startedAt), to: new Date() },
+          });
+      });
     }),
 });
+const compared = (ctx: ActionCtx, news: FunctionArgs<typeof internal.crew.compared>) =>
+  patiently(() => ctx.runMutation(internal.crew.compared, news));
 
 /** So long to wait before each new try. */
 const PAUSES_MS = [150, 400, 900, 2_000];

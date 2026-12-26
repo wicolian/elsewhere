@@ -1,7 +1,7 @@
 {
   "$schema": "node_modules/convex/schemas/convex.schema.json",
   "aiFiles": { "enabled": false },
-  "node": { "nodeVersion": "24", "externalPackages": ["@mastra/core"] },
+  "node": { "nodeVersion": "24", "externalPackages": ["@mastra/core", "@mastra/observability"] },
   "authKit": {
     "dev": {
       "configure": {

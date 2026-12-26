@@ -96,11 +96,11 @@ function waysOn(real: Day, made: Made[], first: Id<"agents"> | null): Again[] {
  */
 function early(real: Day, made: Made[], ways: Again[]): Looked[] {
   // Better no pick for another second than one that gives up a birthday that somebody else has already kept.
-  const enough = Math.max(...made.map(({ measure }) => worth(measure))) - MUCH_WORSE;
+  const least = Math.min(...made.map(givesUp));
   const settled = made.filter(
     (one) =>
       one.key !== "quiet" &&
-      worth(one.measure) >= enough &&
+      givesUp(one) < least + MANY &&
       !ways.some(({ agent }) => agent === one.agent) &&
       !isOutdone(real, one, made),
   );
@@ -119,8 +119,9 @@ function lookAt(real: Day, made: Made[]): Looked[] {
   return best.map(({ agent, day, untrue }, i) => ({ agent, shape: shapeOf(day), like: likes[i]!, untrue }));
 }
 
-/** As much as one dropped thing */
-const MUCH_WORSE = 4;
+/** So many more things that do not happen today */
+const MANY = 2;
+const givesUp = ({ measure }: Marked) => measure.dropped + measure.later;
 
 /** So often at most, and then a plan says itself that it is not all its name says. */
 const OFTEN = 3;

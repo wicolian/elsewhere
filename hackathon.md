@@ -132,7 +132,7 @@ up to fourteen. And you can talk to each planner: it changes its plan and answer
 ### 2026-12-26 - 88cda98
 
 The eight became characters: a face, a voice and a belief each, on film with Hedra. Answer the school's call, and the
-best one tells you its plan. Then talk to it. A row now says what a plan costs next to our pick, and rows that say the same are one.
+best one tells you its plan. Then talk to it. A row says what a plan costs next to our pick, and equal rows are one.
 You can say several things that went wrong at once, and what no plan can solve is named instead of forgotten. The dry run
 shows first what an agent did that nobody asked for, and keeps it out unless you tick it. Convex features: realtime queries,
 actions, file storage (`apps/day/src/pages/day/Crew.tsx`, `apps/day/convex/talk/plain.ts`, `apps/day/convex/words/check.ts`,

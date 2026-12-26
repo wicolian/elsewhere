@@ -58,6 +58,9 @@ export const SHOP_THINK_MS = 45_000,
 export const SPEND_PER_JOB = 0.01 * DOLLAR,
   SHOP_SPEND_PER_DAY = 0.5 * DOLLAR;
 
+/** How often we look into calendars that are followed, all of them together. Composio's free plan has about three times that. */
+const SYNCS_PER_DAY = 1_000;
+
 /** What all visitors share in a day. */
 const FOR_ALL = { day: 1_500, ask: 1_500, read: 2_000, voice: 300, pair: 150, shop: 500, job: 500, film: 10 };
 /** One address gets a fifth of it at most, so nobody can close the place for everybody else. An office is one address too. */
@@ -102,6 +105,9 @@ const LIMITS = {
   filmInAll: { kind: "fixed window", rate: FILMS_IN_ALL, period: 60 * DAY, start: FROM_CHRISTMAS },
   calendarPerAccount: { kind: "fixed window", rate: 60, period: HOUR },
   calendarPerDay: { kind: "fixed window", rate: 3_000, period: DAY },
+  // Whoever leaves the page open all day is looked at less often by the evening, and never not at all.
+  syncPerAccount: { kind: "token bucket", rate: 100, period: DAY, capacity: 60 },
+  syncPerDay: { kind: "fixed window", rate: SYNCS_PER_DAY, period: DAY },
   mailPerAccount: { kind: "fixed window", rate: 40, period: DAY },
   mailPerDay: { kind: "fixed window", rate: 1_000, period: DAY },
   answerPerLetter: { kind: "token bucket", rate: 6, period: MINUTE, capacity: 4 },

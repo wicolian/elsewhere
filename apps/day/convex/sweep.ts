@@ -9,6 +9,7 @@ import { agentsOf, isOpen, openAsk } from "./desk";
 import { stopAsk } from "./agents/copies";
 import { DAY_LIFE_MS } from "./limits";
 import { endPhones } from "./phone/phones";
+import { stopFollowing } from "./google/following";
 import { cutOff } from "./google/services";
 
 const BATCH = 200;
@@ -92,6 +93,7 @@ export const close = internalMutation({
       .withIndex("by_account", (q) => q.eq("account", args.account).lte("_creationTime", args.before))
       .unique();
     if (service) {
+      await stopFollowing(ctx, args.account);
       await cutOff(ctx, service.calendar, service.mail);
       await ctx.db.delete("services", service._id);
     }

@@ -3,7 +3,7 @@ import { useAction, useConvex, useMutation, useQuery } from "convex/react";
 import { useState } from "react";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
-import { useBring, useService, zoneHere, type Brought } from "./calendar";
+import { useBring, useService, useSync, zoneHere, type Brought } from "./calendar";
 import { attempt, orTell, sentence, type Tell } from "./problem";
 import type { OwnCalendar, Owning, OwnMail, OwnPhone } from "./types";
 import { visitor } from "./visitor";
@@ -59,6 +59,8 @@ export function useOwning({ day, byMail, rephrase, restart, brought, tell }: Opt
 /** The calendar this day came from. It hears of nothing until its owner says so. */
 function useOwnCalendar(day: Id<"days"> | null, first: Brought | null, tell: Tell): OwnCalendar | null {
   const { connected } = useService("calendar");
+  // Whoever looks at a day of their own wants it as it is now.
+  useSync();
   const due = useQuery(api.google.calendar.due, day && connected ? { day } : "skip");
   const open = useQuery(api.google.adding.open, day && connected ? { day } : "skip");
   const add = useAction(api.google.adding.add);

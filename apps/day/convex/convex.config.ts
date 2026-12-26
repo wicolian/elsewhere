@@ -36,6 +36,8 @@ const app = defineApp({
     COMPOSIO_API_KEY: v.optional(v.string()),
     COMPOSIO_CALENDAR_AUTH: v.optional(v.string()),
     COMPOSIO_GMAIL_AUTH: v.optional(v.string()),
+    // "on": today and tomorrow follow a connected calendar by themselves, and the eight start when that breaks a day.
+    CALENDAR_SYNC: v.optional(v.string()),
     // Only for the stand-in in `scripts/fake-composio.ts`.
     COMPOSIO_BASE_URL: v.optional(v.string()),
     // Where the site lives, for links in mails and texts, and for the way back from Google. More than one with commas, the first is the one in mails.

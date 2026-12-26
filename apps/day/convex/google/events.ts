@@ -45,15 +45,16 @@ type Row = Omit<Doc<"events">, "_id" | "_creationTime" | "day">;
 export type Contact = Pick<Doc<"contacts">, "name" | "role" | "email">;
 export type Offer = { name: string; email: string };
 
+export const SHORTEST = 5;
 const INKS = 7,
-  SHORTEST = 5,
   LATEST = 36 * 60,
   WHERE_CHARS = 40;
 const ADDRESS = /([^\s@<>()"',;:]+)@[^\s@<>()"',;:]+\.[^\s@<>()"',;:]+/g;
 /** Somebody's words on one line, with nobody's address in them. */
 const clean = (text: string, most: number) =>
   text.replace(ADDRESS, "$1").replace(/\s+/g, " ").trim().slice(0, most).trim();
-const titleOf = (event: Event) => clean(event.summary ?? "", TITLE_CHARS) || "Something in your calendar";
+export const titleOf = (event: Event) =>
+  clean(event.summary ?? "", TITLE_CHARS) || "Something in your calendar";
 
 export const slotOf = (event: Event): Slot => ({
   start: { dateTime: event.start?.dateTime ?? "", timeZone: event.start?.timeZone ?? null },
@@ -69,7 +70,7 @@ export const whoseIs = (event: Event): Row["whose"] =>
       : "yours";
 
 /** Why this event is not something you do that day, or null when it is. */
-function whyNot(event: Event): string | null {
+export function whyNot(event: Event): string | null {
   const title = titleOf(event);
   if (event.eventType === "workingLocation") return `"${title}" only says where you work.`;
   if (event.eventType === "outOfOffice") return `"${title}" only says that you are away.`;
@@ -103,6 +104,14 @@ function spotOf(event: Event, title: string, child: Person | undefined): Pick<Th
   const isLinked = !!said || !!event.hangoutLink;
   return !known || (isLinked && GENERAL.includes(known.place)) ? { place: "online", where: "Online" } : known;
 }
+
+/** Where an event is for somebody who has it as this thing. */
+export const whereIs = (event: Event, people: readonly Person[], thing: Thing | undefined) =>
+  spotOf(
+    event,
+    titleOf(event),
+    people.find(({ key, role }) => role === "child" && thing?.with.includes(key)),
+  );
 
 const PRIVATE =
   /@(?:gmail|googlemail|outlook|hotmail|live|yahoo|icloud|me|aol|proton|protonmail|gmx|web)\.[a-z.]+$/i;
@@ -186,7 +195,14 @@ class Guests {
   }
 }
 
-export type Brought = { day: Day; rows: Row[]; left: string[]; offers: Offer[] };
+export type Brought = {
+  day: Day;
+  rows: Row[];
+  left: string[];
+  offers: Offer[];
+  /** Said in `left` too. */
+  noRoom: string | null;
+};
 
 /** The events of one day become things in it. What is in it already stays as it is. */
 export function bringIn(
@@ -195,13 +211,15 @@ export function bringIn(
   local: LocalDay,
   contacts: readonly Contact[],
   known: ReadonlySet<string>,
+  /** The things that have an event already. */
+  linked: ReadonlySet<string>,
 ): Brought {
   const guests = new Guests(before, contacts, events.map(titleOf).join(", "));
   const things = [...before.things],
     blocks = [...before.blocks],
     rows: Row[] = [],
     left: string[] = [];
-  let noRoom = 0;
+  let over = 0;
   for (const event of events) {
     if (known.has(event.id)) continue;
     const title = titleOf(event),
@@ -231,8 +249,37 @@ export function bringIn(
       continue;
     }
     if (start >= 24 * 60) continue;
+    const link = (thing: Thing) =>
+      rows.push({
+        thing: thing.key,
+        event: event.id,
+        etag: event.etag,
+        zone: local.zone,
+        whose: whoseIs(event),
+        from: start,
+        until: end,
+        where: thing.where,
+        was: slotOf(event),
+        now: slotOf(event),
+        want: null,
+        note: null,
+      });
+    // Somebody typed it before they connected their calendar. It is the same thing, not a second one.
+    const typed = things.findIndex(
+      (one) =>
+        one.state === "on" &&
+        one.start === start &&
+        isSameName(one.title, title) &&
+        !linked.has(one.key) &&
+        !rows.some(({ thing }) => thing === one.key),
+    );
+    if (typed >= 0) {
+      if (things[typed]!.end !== end) things[typed] = { ...things[typed]!, end };
+      link(things[typed]!);
+      continue;
+    }
     if (things.length >= THINGS) {
-      noRoom++;
+      over++;
       continue;
     }
 
@@ -268,29 +315,19 @@ export function bringIn(
       stuck: null,
     };
     things.push(thing);
-    const slot = slotOf(event);
-    rows.push({
-      thing: thing.key,
-      event: event.id,
-      etag: event.etag,
-      zone: local.zone,
-      whose,
-      from: start,
-      until: end,
-      where: thing.where,
-      was: slot,
-      now: slot,
-      want: null,
-      note: null,
-    });
+    link(thing);
   }
-  if (noRoom)
-    left.push(
-      `There was no room for ${noRoom === 1 ? "one more" : `${noRoom} more`}. A day holds ${THINGS} things at most.`,
-    );
-  return { day: { ...before, people: guests.people, things, blocks }, rows, left, offers: guests.offers };
+  const noRoom = over
+    ? `There was no room for ${over === 1 ? "one more" : `${over} more`}. A day holds ${THINGS} things at most.`
+    : null;
+  if (noRoom) left.push(noRoom);
+  return {
+    day: { ...before, people: guests.people, things, blocks },
+    ...{ rows, left, noRoom, offers: guests.offers },
+  };
 }
 
+const isSameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 const at = ({ dateTime }: Slot["start"]) => Date.parse(dateTime);
 export const isSame = (a: Slot, b: Slot) =>
   at(a.start) === at(b.start) &&

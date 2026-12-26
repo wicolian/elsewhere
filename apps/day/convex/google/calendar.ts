@@ -16,6 +16,8 @@ import { openAsk } from "../desk";
 import { stopAsk } from "../agents/copies";
 import { bringIn, isEvent, isSame, slotOf, tellByHand, tellSlot, wanted, whoseIs } from "./events";
 import type { Event, Slot } from "./events";
+import { GONE } from "./follow";
+import { interrupt } from "./following";
 import * as services from "./services";
 import { countCall, letGo, linkOf, serviceOf, signedIn } from "./services";
 import { PEOPLE_KEPT } from "../sizes";
@@ -111,6 +113,7 @@ export const bring = action({
       return await ctx.runMutation(internal.google.calendar.take, {
         ...args,
         midnight: ready.midnight,
+        link: ready.link.id,
         events: items.filter(isEvent),
       });
     }),
@@ -140,8 +143,11 @@ export const ready = internalMutation({
 });
 
 export const take = internalMutation({
-  args: { day: v.optional(v.id("days")), midnight: v.number(), zone: v.string(), events: v.array(v.any()) },
-  handler: async (ctx, { day: id, midnight, zone, events }): Promise<Brought> => {
+  args: {
+    ...{ day: v.optional(v.id("days")), midnight: v.number(), zone: v.string() },
+    ...{ link: v.string(), events: v.array(v.any()) },
+  },
+  handler: async (ctx, { day: id, midnight, zone, link, events }): Promise<Brought> => {
     const account = await signedIn(ctx),
       local = new LocalDay(midnight, zone);
     const row = id
@@ -165,11 +171,12 @@ export const take = internalMutation({
       local,
       contacts,
       new Set(known.map(({ event }) => event)),
+      new Set(known.map(({ thing }) => thing)),
     );
     // On the day the clocks change, a browser counts from the wrong end of the night.
     if (!before.things.length && row.midnight !== midnight) await ctx.db.patch("days", row._id, { midnight });
     await save(ctx, row, before, day);
-    for (const one of rows) await ctx.db.insert("events", { ...one, day: row._id });
+    for (const one of rows) await ctx.db.insert("events", { ...one, link, day: row._id });
     return { day: row._id, added: rows.length, left, offers };
   },
 });
@@ -179,8 +186,10 @@ export const eventsOf = (ctx: Pick<QueryCtx, "db">, day: Id<"days">) =>
     .query("events")
     .withIndex("by_day", (q) => q.eq("day", day))
     .collect();
+/** Two midnights this far apart are the same one, on the day the clocks change. */
+const AN_HOUR = 60 * 60_000;
 /** The day this calendar has filled before. Two of them would both want to write to it. */
-async function sameDay(
+export async function sameDay(
   ctx: Pick<QueryCtx, "db">,
   account: string,
   midnight: number,
@@ -190,7 +199,7 @@ async function sameDay(
     .withIndex("by_account", (q) => q.eq("account", account))
     .order("desc")
     .take(50);
-  for (const day of days.filter((one) => one.midnight === midnight))
+  for (const day of days.filter((one) => Math.abs(one.midnight - midnight) <= AN_HOUR))
     if (
       await ctx.db
         .query("events")
@@ -293,7 +302,8 @@ async function diffWithCalendar(ctx: Pick<QueryCtx, "db">, row: Doc<"days">) {
       tell(waiting, answer);
       continue;
     }
-    if (one.whose !== "yours") {
+    if (one.note?.endsWith(GONE)) tell(byHand, one.note);
+    else if (one.whose !== "yours") {
       const says = tellByHand(one, title, thing, day.people, want, local);
       tell(byHand, says);
       toCheck.push({ thing: one.thing, says, row: one, want });
@@ -506,6 +516,8 @@ export const lock = internalMutation({
 export async function lease(ctx: MutationCtx, service: Doc<"services">, isNeeded: boolean): Promise<string> {
   const lease = newToken();
   if (!isNeeded) return lease;
+  // Whoever is reading it now would bring back how it was before.
+  await interrupt(ctx, service.account);
   await ctx.db.patch("services", service._id, { writing: { lease, until: Date.now() + WRITE_MS } });
   // Whoever writes gives it back. This is for when they never come to that.
   await ctx.scheduler.runAfter(WRITE_MS, internal.google.calendar.unlock, { service: service._id, lease });

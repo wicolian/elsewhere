@@ -179,7 +179,7 @@ export const lock = internalMutation({
         (await ctx.db.insert("events", {
           ...{ day: day._id, thing: thing.key, event, etag: "", zone, whose: "yours" as const },
           ...{ from: thing.start, until: thing.end, where: thing.where },
-          ...{ was: want, now: want, want: null, note: null, ours: true },
+          ...{ was: want, now: want, want: null, note: null, ours: true, link: link.id },
         }));
       jobs.push({ row: known, event, title: thing.title, where, want, isNew: !row });
     }

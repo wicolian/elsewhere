@@ -140,6 +140,23 @@ export const listEvents = (link: Link, from: number, until: number) =>
       fields: `items(${EVENT})`,
     },
   });
+/** The same for whoever follows a calendar: in pages, and with Google's word for "from here on". That word and an order do not go together. */
+export const readEvents = (link: Link, from: number, until: number, page: string | null) =>
+  google(link, "GET", CALENDAR, {
+    query: {
+      timeMin: new Date(from).toISOString(),
+      timeMax: new Date(until).toISOString(),
+      ...FOLLOWED,
+      ...(page && { pageToken: page }),
+      fields: `items(${EVENT}),nextPageToken,nextSyncToken`,
+    },
+  });
+/** Whether anything is different since then. What it is, `readEvents` says. A word that is too old is a 410. */
+export const changedSince = (link: Link, since: string) =>
+  google(link, "GET", CALENDAR, {
+    query: { ...FOLLOWED, syncToken: since, fields: "items(id),nextPageToken,nextSyncToken" },
+  });
+const FOLLOWED = { singleEvents: "true", maxAttendees: `${CROWD}`, maxResults: "250" };
 export const getEvent = (link: Link, id: string) =>
   google(link, "GET", `${CALENDAR}/${encodeURIComponent(id)}`, {
     query: { maxAttendees: "2", fields: EVENT },

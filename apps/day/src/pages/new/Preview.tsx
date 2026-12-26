@@ -1,4 +1,4 @@
-import { clock, problems, type Day, type Thing } from "day-rules";
+import { clock, dueOf, problems, type Day, type Thing } from "day-rules";
 import { useMemo, useState } from "react";
 import { bounds, Strip } from "../../land";
 import { LENGTHS, type Length } from "./edits";
@@ -69,13 +69,13 @@ export function Preview({ day, open, lengths = {}, disabled, pick }: Props) {
                         aria-expanded={asked === t.key}
                         onClick={() => setAsked(asked === t.key ? null : t.key)}
                       >
-                        <time>{span(t)}</time>
+                        <time>{dueOf(t) ?? span(t)}</time>
                         <b>{t.title}</b>
                         <span className="guess">{length.guessed ? "guessed" : "change"}</span>
                       </button>
                     ) : (
                       <div className="row">
-                        <time>{span(t)}</time>
+                        <time>{dueOf(t) ?? span(t)}</time>
                         <b>{t.title}</b>
                       </div>
                     )}

@@ -123,10 +123,11 @@ const CARE: Firm[] = ["time", "place", "today"];
  * What can't change. Nobody moves a surgery or a court hearing for you, so unless you say so all of it stays. Nobody moves
  * a flight either, and its own kind says so. But you do miss one when you wake up sick.
  */
-export const firmOf = (title: string, place: PlaceKind, others: readonly Person[]): Firm[] =>
-  nobodyMoves(title) && !/\b(?:flight|fly|flying)\b/i.test(title) && !isBrought(title, place, others)
-    ? firmly(usualFirm(title, place, others), others)
-    : usualFirm(title, place, others);
+export const firmOf = (title: string, place: PlaceKind, others: readonly Person[]): Firm[] => {
+  const usual = usualFirm(title, place, others),
+    firm = nobodyMoves(title) && !/\b(?:flight|fly|flying)\b/i.test(title) ? firmly(usual, others) : usual;
+  return isBrought(title, place, others) ? firm.filter((what) => what !== "who") : firm;
+};
 
 /** Dad has to get to his dialysis, and whoever drives him sits outside. */
 const isBrought = (title: string, place: PlaceKind, others: readonly Person[]) =>
@@ -139,7 +140,6 @@ function usualFirm(title: string, place: PlaceKind, others: readonly Person[]): 
   const has = (role: Person["role"]) => others.some((p) => p.role === role);
   if (has("child") && FETCHING.test(title)) return CARE;
   if (has("adult") && isLift(title) && (place === "station" || place === "airport")) return CARE;
-  if (isBrought(title, place, others)) return CARE;
   const kind = kindOf(title),
     firm = kind?.firm ?? [];
   const isPhone = kind?.place === "online" && !kind.job;

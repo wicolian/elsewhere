@@ -61,8 +61,9 @@ export const isWork = (day: Day, thing: Thing) =>
   );
 
 const BRINGS = /^(?:take|bring|drive|get) .+ to /i;
-/** Dad has to get to his dialysis, and whoever drives him sits outside. Lunch with Dad is another matter. */
-const isBrought = (day: Day, { title, place, with: along }: Thing) =>
+/** When your brother drives Dad to his dialysis, you can do that for him. Whoever drives sits outside. Lunch with Dad is another matter. */
+const isBrought = (day: Day, { title, place, doer, with: along }: Thing) =>
+  doer !== "you" &&
   (place === "clinic" || place === "station" || place === "airport") &&
   BRINGS.test(title) &&
   day.people.some(({ key, role }) => role === "adult" && along.includes(key));

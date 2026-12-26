@@ -123,6 +123,12 @@ function lookAt(real: Day, made: Made[]): Looked[] {
 const MANY = 2;
 const givesUp = ({ measure }: Marked) => measure.dropped + measure.later;
 
+/** When all that work are the same day to whoever lives it, there is nothing left to choose. */
+const isOneDay = (real: Day, made: { day: Day; problems: number }[]) => {
+  const [first, ...rest] = made.filter(({ problems }) => !problems);
+  return rest.length > 0 && rest.every(({ day }) => isAlike(real, day, first!.day));
+};
+
 /** So often at most, and then a plan says itself that it is not all its name says. */
 const OFTEN = 3;
 /**
@@ -130,12 +136,15 @@ const OFTEN = 3;
  * what their name says trades their plan for one that is not, by the rules, so that it is there at once.
  */
 function trades(real: Day, all: Made[], first: Id<"agents"> | null): Again[] {
-  const made = all.map(({ agent, key, again, day }) => ({ agent, key, again, day }));
+  const made = all.map(({ agent, key, again, day, problems }) => ({ agent, key, again, day, problems }));
   const ways: Again[] = [];
   for (const one of made) {
     if (one.again >= OFTEN || one.agent === first) continue;
     const way = outdoing(real, one, made);
     if (!way) continue;
+    // The only other choice they have is worth more than a name that is true to the letter.
+    const after = made.map((other) => (other === one ? { ...one, day: way.day, problems: 0 } : other));
+    if (isOneDay(real, after) && !isOneDay(real, made)) continue;
     one.day = way.day;
     const doing = one.key === "quiet" ? "Another plan asks fewer people" : "Another plan does more of this";
     ways.push({
@@ -162,7 +171,9 @@ function waysBack(real: Day, all: Made[], first: Id<"agents"> | null): Again[] {
   const order = made.toSorted((a, b) => place(a) - place(b));
   const ways: Again[] = [];
   for (const one of order) {
-    if (one.again > 1 || one.agent === first) continue;
+    // Eight times the same is no choice. The first who finds another day that works keeps it, also when it does a bit less.
+    const isOnly = isOneDay(real, made);
+    if (one.again >= (isOnly ? OFTEN : 2) || one.agent === first) continue;
     const temper = temperOf(one.key),
       others = made.filter((other) => other !== one).map(({ day }) => day);
     const other = others.some((day) => isAlike(real, day, one.day))
@@ -170,17 +181,22 @@ function waysBack(real: Day, all: Made[], first: Id<"agents"> | null): Again[] {
       : null;
     // Being different is no reason to do less of what the name says.
     const isLess =
-      other && !isOutdone(real, one, made) && isOutdone(real, { key: one.key, day: other.day }, made);
+      !isOnly &&
+      other &&
+      !isOutdone(real, one, made) &&
+      isOutdone(real, { key: one.key, day: other.day }, made);
     const apart = isLess ? null : other;
     // Whoever tells the fewest people is only right next to the others, so that one comes last.
     const isUntrue = one.key !== "quiet" && !one.problems && promise(one.key, real, one.day) !== null;
     const way = apart ?? (isUntrue ? trueWay(real, temper, others) : null);
     if (!way) continue;
+    const after = made.map((each) => (each === one ? { ...one, day: way.day, problems: 0 } : each));
+    if (!isOnly && isOneDay(real, after)) continue;
     one.day = way.day;
     const doing = apart
       ? "Same as another plan, so trying again"
       : `This is not yet "${temper.name}", so trying again`;
-    ways.push({ agent: one.agent, pulls: way.pulls as Pull[], doing, byRules: false });
+    ways.push({ agent: one.agent, pulls: way.pulls as Pull[], doing, byRules: isOnly });
   }
   return ways;
 }

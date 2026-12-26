@@ -2,7 +2,7 @@ export * from "./types.ts";
 export { SAMPLES } from "./samples/index.ts";
 export { applyShock } from "./shock.ts";
 export { nowIn } from "./now.ts";
-export { expectedBy, isWaitingFor, needsMoreTime } from "./due.ts";
+export { dueOf, expectedBy, isWaitingFor, needsMoreTime } from "./due.ts";
 export { problems } from "./problems.ts";
 export {
   agree,
@@ -20,6 +20,7 @@ export {
 export { LEVERS, LeverError, needsTrust, pull, trusting } from "./levers.ts";
 export type { Lever, LeverName } from "./levers.ts";
 export { changedRows, changes } from "./changes.ts";
+export { doThis } from "./do-this.ts";
 export type { Change } from "./changes.ts";
 export { originOf } from "./parts.ts";
 export { letters } from "./letters.ts";

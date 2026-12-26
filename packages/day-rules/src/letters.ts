@@ -89,7 +89,8 @@ function write(day: Day, to: Person, items: News[], saidNo: boolean, causes: str
             ? THANKS
             : CHANGED;
   const why = !causes ? FELL_APART : [...new Set(causes.map(whyOf))].join(" ") || CHANGED;
-  const bye = items.some((n) => n.kind === "take" || n.kind === "drive")
+  // Right after "I can't make lunch today" nobody knows what would save it.
+  const bye = items.every((n) => n.kind === "take" || n.kind === "drive")
     ? "It would save my day."
     : items.some((n) => needsYes(n, to))
       ? "Let me know."
@@ -143,8 +144,20 @@ const when = (thing: Thing) =>
     ? `from ${clock(thing.start)} to ${clock(thing.end)}`
     : `at ${clock(thing.start)}`;
 
-function take(day: Day, to: Person, parts: Thing[]): string {
-  const thing = parts[0]!;
+/** From half past three to half past five, and on until six, is until six. */
+const joined = (parts: readonly Thing[]): Thing[] =>
+  parts
+    .toSorted((a, b) => a.start - b.start)
+    .reduce((all: Thing[], one) => {
+      const last = all.at(-1);
+      return last?.end === one.start && last.where === one.where
+        ? [...all.slice(0, -1), { ...last, end: one.end }]
+        : [...all, one];
+    }, []);
+
+function take(day: Day, to: Person, given: Thing[]): string {
+  const parts = joined(given),
+    thing = parts[0]!;
   const times = list(
     parts.map((p) =>
       // By when is all that anybody set. The hour we put it at is up to whoever does it.

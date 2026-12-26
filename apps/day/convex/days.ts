@@ -13,7 +13,8 @@ import { query } from "./elsewhere";
 import { atMostForAll } from "./limits";
 import { load, rowsOf, save } from "./rows";
 import { NAME_CHARS } from "./sizes";
-import { contactsIn, openAsk, readingOf, stopAsk } from "./desk";
+import { contactsIn, openAsk, readingOf } from "./desk";
+import { stopAsk } from "./agents/copies";
 import { drop } from "./sweep";
 
 const HOUR = 3_600_000;

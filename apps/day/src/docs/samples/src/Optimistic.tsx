@@ -1,5 +1,5 @@
 import { useMutation } from "convex-elsewhere/react";
-import { api } from "../convex/_generated/api";
+import { api } from "../backend/_generated/api";
 
 export function useSetLoad() {
   return useMutation(api.shop.setLoad).withOptimisticUpdate((store, { courier, load }) => {

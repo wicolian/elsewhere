@@ -10,6 +10,8 @@
 
 import type * as access from "../access.js";
 import type * as account from "../account.js";
+import type * as agents_copies from "../agents/copies.js";
+import type * as agents_planner from "../agents/planner.js";
 import type * as ask from "../ask.js";
 import type * as brief from "../brief.js";
 import type * as clashes from "../clashes.js";
@@ -82,6 +84,8 @@ import type {
 declare const fullApi: ApiFromModules<{
   access: typeof access;
   account: typeof account;
+  "agents/copies": typeof agents_copies;
+  "agents/planner": typeof agents_planner;
   ask: typeof ask;
   brief: typeof brief;
   clashes: typeof clashes;

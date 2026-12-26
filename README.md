@@ -41,13 +41,14 @@ await worlds.merge(ctx, world); // keep it, in one transaction
 
 ## Reading the code
 
-| To see                                 | Start at                                                                                            |
-| -------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| Eight agents, one world each           | [`apps/day/convex/crew.ts`](apps/day/convex/crew.ts), then [`think.ts`](apps/day/convex/think.ts)   |
-| What an agent may do                   | [`apps/day/convex/levers.ts`](apps/day/convex/levers.ts)                                            |
-| Keeping a plan, and who hears about it | [`apps/day/convex/ask.ts`](apps/day/convex/ask.ts), then [`letters.ts`](apps/day/convex/letters.ts) |
-| How a world shows rows it never copied | [`packages/elsewhere/src/client/query.ts`](packages/elsewhere/src/client/query.ts)                  |
-| What "works" means                     | [`packages/day-rules/src`](packages/day-rules/src)                                                  |
+| To see                                 | Start at                                                                                                            |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Eight copies, opened and merged        | [`apps/day/convex/agents/copies.ts`](apps/day/convex/agents/copies.ts)                                              |
+| One planner in its copy                | [`apps/day/convex/agents/planner.ts`](apps/day/convex/agents/planner.ts), then [`crew.ts`](apps/day/convex/crew.ts) |
+| What an agent may do                   | [`apps/day/convex/levers.ts`](apps/day/convex/levers.ts)                                                            |
+| Keeping a plan, and who hears about it | [`apps/day/convex/ask.ts`](apps/day/convex/ask.ts), then [`letters.ts`](apps/day/convex/letters.ts)                 |
+| How a world shows rows it never copied | [`packages/elsewhere/src/client/query.ts`](packages/elsewhere/src/client/query.ts)                                  |
+| What "works" means                     | [`packages/day-rules/src`](packages/day-rules/src)                                                                  |
 
 ## Run it
 

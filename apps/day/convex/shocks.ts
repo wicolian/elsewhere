@@ -5,7 +5,8 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { env, mutation } from "./_generated/server";
 import { enter, key, refuse } from "./access";
-import { openAsk, stopAsk } from "./desk";
+import { openAsk } from "./desk";
+import { stopAsk } from "./agents/copies";
 import { listen } from "./words/read";
 import { load, save } from "./rows";
 

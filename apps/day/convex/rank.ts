@@ -4,7 +4,7 @@ import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
 import type { Pull } from "./crew";
-import { openCopy } from "./desk";
+import { openCopy } from "./agents/copies";
 import { worlds } from "./elsewhere";
 import { limiter, SPEND_PER_RUN } from "./limits";
 

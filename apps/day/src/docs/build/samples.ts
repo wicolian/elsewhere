@@ -7,7 +7,7 @@ import type { Node } from "./tree.ts";
 //   ```ts sample=convex/plans.ts show=keep
 //   ```
 //
-// `sample` is a file in docs/samples, `app` one of this app, `engine` one of convex-elsewhere. `show` picks parts of it, by
+// `sample` is a file in docs/samples, where `convex` is called `backend` so that nobody takes it for ours, `app` one of this app, `engine` one of convex-elsewhere. `show` picks parts of it, by
 // the name of a `#region` or of whatever is declared there. A name that is gone stops the build.
 
 const ROOTS = {
@@ -33,9 +33,19 @@ export async function fill(code: Node) {
     return;
   }
   const { root, file, show } = named;
-  const all = await readFile(new URL(ROOTS[root].folder + file, import.meta.url), "utf8");
+  const all = await readFile(
+    new URL(
+      ROOTS[root].folder + (root === "sample" ? file.replace(/^convex\//, "backend/") : file),
+      import.meta.url,
+    ),
+    "utf8",
+  );
   const shown = show ? show.map((name) => part(all, name, file)).join("\n\n") : all;
-  const pretty = await format(shown, { parser: "typescript", printWidth: WIDTH, trailingComma: "all" });
+  const pretty = await format(shown.replaceAll('"../backend/', '"../convex/'), {
+    parser: "typescript",
+    printWidth: WIDTH,
+    trailingComma: "all",
+  });
   code.value = pretty.trimEnd().split("\n").flatMap(wrap).join("\n");
 }
 

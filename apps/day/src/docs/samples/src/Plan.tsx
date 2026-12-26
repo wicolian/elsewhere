@@ -1,6 +1,6 @@
 // #region imports
 import { useMutation, useQuery, World } from "convex-elsewhere/react";
-import { api } from "../convex/_generated/api";
+import { api } from "../backend/_generated/api";
 // #endregion
 
 // #region Couriers

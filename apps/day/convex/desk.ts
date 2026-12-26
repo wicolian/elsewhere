@@ -1,19 +1,14 @@
-// What asks, agents and the sweeper share: finding the open ask of a day, and closing it with all its plans.
+// What asks, agents and the sweeper share: the open ask of a day, its agents, and the day as the rules should see it.
+// Opening, keeping and closing the copies themselves is in `agents/copies.ts`.
 import { TEMPERS } from "day-rules";
 import type { Day } from "day-rules";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { internal } from "./_generated/api";
-import { worlds } from "./elsewhere";
-import { ASK_LIFE_MS } from "./limits";
 import { rowsOf } from "./rows";
 import { PEOPLE_KEPT } from "./sizes";
 
 export const temperOf = (agent: Pick<Doc<"agents">, "index">) => TEMPERS[agent.index]!;
-
-/** A copy of the day for one agent to work in. */
-export const openCopy = (ctx: MutationCtx, day: Id<"days">, index: number) =>
-  worlds.open(ctx, { name: TEMPERS[index]!.name, meta: { day }, ttl: 2 * ASK_LIFE_MS });
 
 export const agentsOf = (ctx: Pick<QueryCtx, "db">, ask: Id<"asks">) =>
   ctx.db
@@ -102,10 +97,3 @@ export async function tellPlans(ctx: Pick<MutationCtx, "db" | "scheduler">, day:
     for (const { _id } of await agentsOf(ctx, ask._id))
       await ctx.scheduler.runAfter(0, internal.crew.catchUp, { agent: _id });
 }
-
-/** Throw every plan of this ask away, except one that has just been merged. */
-export async function closeAsk(ctx: MutationCtx, ask: Doc<"asks">, kept: string | null) {
-  for (const { world } of await agentsOf(ctx, ask._id)) if (world !== kept) await worlds.discard(ctx, world);
-  await ctx.db.patch("asks", ask._id, { state: kept ? "kept" : "stopped", kept });
-}
-export const stopAsk = (ctx: MutationCtx, ask: Doc<"asks">) => closeAsk(ctx, ask, null);

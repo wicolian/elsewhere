@@ -61,8 +61,8 @@ function begin(visitor: string): Promise<Secrets> {
 }
 
 /** Something has happened in it. */
-const isPlayedIn = ({ dad, refused, ifs, last, now }: Seen) =>
-  dad === "person" || refused > 0 || ifs.length > 0 || !!last || now.some(({ by }) => by);
+const isPlayedIn = ({ dad, said, refused, ifs, last, now }: Seen) =>
+  dad === "person" || !!said?.words || refused > 0 || ifs.length > 0 || !!last || now.some(({ by }) => by);
 
 /** The weekend of this browser. A new visit begins a new one, unless another phone is in the last. */
 export function useOwnWeekend(visitor: string) {
@@ -165,7 +165,7 @@ export function useSide(client: ConvexReactClient, seat: string | null) {
   }, [client, seat]);
 
   const act = useMemo(() => {
-    const { ifs, open } = api.weekend,
+    const { ifs, open, mouth, voice } = api.weekend,
       key = { seat: seat ?? "" };
     const answer = ({ id, picture }: Idea, skip: boolean) => ({ ...key, on: id, picture, skip });
     return {
@@ -179,6 +179,10 @@ export function useSide(client: ConvexReactClient, seat: string | null) {
       way: (on: Idea) => client.mutation(ifs.way, { ...key, on: on.id }),
       again: () => client.mutation(open.again, key),
       link: () => client.mutation(open.link, key),
+      /** Say something to our Dad. He answers on his own side. */
+      tell: (text: string) => client.action(mouth.tell, { ...key, text }),
+      /** The sound of what he said last. */
+      aloud: (n: number) => client.action(voice.aloud, { ...key, n }),
       play: (dad: "played" | "person") => client.mutation(open.play, { ...key, dad }),
       /** Where the finger is. Dropped when the last one is still on its way: only the newest counts. */
       hold(on: Idea | null, held: { thing: ThingId; x: number; y: number } | null) {

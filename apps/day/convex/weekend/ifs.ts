@@ -113,10 +113,14 @@ const withYes = (one: If, who: Person, picture: string, skip: boolean) => [
   ...one.yes.filter((yes) => yes.who !== who),
   { who, picture, skip },
 ];
-const ownIf = async (ctx: MutationCtx, { weekend, me }: Seated) =>
+export const ownIf = async (ctx: MutationCtx, { weekend, me }: Seated) =>
   (await ifsOf(ctx, weekend._id)).find((one) => isOpen(one) && one.by === me);
 
-async function begin(ctx: MutationCtx, { weekend, me }: Seated, thing: Id<"weekendThings">): Promise<If> {
+export async function begin(
+  ctx: MutationCtx,
+  { weekend, me }: Seated,
+  thing: Id<"weekendThings">,
+): Promise<If> {
   const endsAt = Date.now() + IF_LIFE_MS;
   const world = await worlds.open(ctx, {
     name: "What if",

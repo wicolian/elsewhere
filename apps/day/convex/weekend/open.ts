@@ -148,7 +148,7 @@ export const again = mutation({
     const { weekend } = await enter(ctx, seat);
     await closeAll(ctx, weekend._id);
     await ctx.runMutation(internal.weekend.things.fresh, { weekend: weekend._id });
-    await ctx.db.patch("weekends", weekend._id, { cake: "no", refused: 0, said: null });
+    await ctx.db.patch("weekends", weekend._id, { cake: "no", refused: 0, said: null, chat: [] });
     await say(ctx, weekend._id, "hello");
     return null;
   },

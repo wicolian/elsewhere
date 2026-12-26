@@ -129,6 +129,11 @@
 .dad-face video.on {
   opacity: 1;
 }
+.dad-taps {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 14px;
+}
 .dad-sound {
   display: inline-flex;
   align-items: center;
@@ -138,6 +143,7 @@
   font-size: 15px;
   font-weight: 540;
   color: var(--ink-2);
+  white-space: nowrap;
 }
 .dad-sound:hover {
   color: var(--ink);
@@ -151,6 +157,116 @@
 }
 .dad-says > span:not(.unseen) {
   animation: spoken 0.24s both;
+}
+.dad-says.long {
+  font-size: 20px;
+  line-height: 1.25;
+  letter-spacing: -0.025em;
+}
+.dad-dots {
+  display: inline-flex;
+  gap: 6px;
+  padding: 10px 0;
+}
+.dad-dots i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--ink-3);
+  animation: ponder 1s infinite alternate;
+}
+.dad-dots i:nth-child(2) {
+  animation-delay: 0.2s;
+}
+.dad-dots i:nth-child(3) {
+  animation-delay: 0.4s;
+}
+@keyframes ponder {
+  to {
+    opacity: 0.2;
+    transform: translateY(-4px);
+  }
+}
+
+@media (min-width: 860px) {
+  /* However much he says, the two weekends stay side by side. */
+  .dad {
+    height: 196px;
+  }
+  .dad-says.long {
+    font-size: 19px;
+  }
+  /* The line where you talk to him is in sight anyway. */
+  .dad-taps > :nth-child(2) {
+    display: none;
+  }
+  .weekend-phone:not(.dads) > .weekend-does {
+    margin-top: 0;
+  }
+}
+
+/* Talking to him */
+.weekend-say {
+  margin-top: 10px;
+}
+.dads > .weekend-say {
+  margin-top: auto;
+  padding-top: 14px;
+}
+.dads > .weekend-say + .weekend-does {
+  min-height: 0;
+  margin-top: 0;
+  padding-top: 0;
+}
+.weekend-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.weekend-field input {
+  width: 100%;
+  height: 52px;
+  padding: 0 104px 0 18px;
+  border: 1px solid var(--field);
+  border-radius: 26px;
+  background: #fff;
+  font: inherit;
+  font-size: 17px;
+  color: var(--ink);
+}
+.weekend-field input::placeholder {
+  color: var(--ink-3);
+}
+.weekend-field > button {
+  position: absolute;
+  right: 4px;
+}
+.weekend-field > .mic {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+}
+.weekend-ideas {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  margin-top: 2px;
+}
+.weekend-ideas button {
+  min-height: 44px;
+  padding: 0 12px;
+  font-size: 15px;
+  font-weight: 540;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.weekend-ideas button:hover {
+  color: var(--ink);
+}
+.weekend-ideas button:disabled {
+  opacity: 0.45;
 }
 @keyframes spoken {
   from {
@@ -648,6 +764,9 @@
   }
   .dad-sound {
     margin-top: 0;
+  }
+  .dad-says.long {
+    font-size: 17px;
   }
   .weekend-says {
     display: block;

@@ -51,6 +51,11 @@ const REFILL_PER_DAY = 0.08 * DOLLAR;
 export const TALK_ROUNDS = 6,
   TALK_MS = 20_000,
   SPEND_PER_TALK = 0.006 * DOLLAR;
+/** Somebody talks to Dad. He is at a table with them, so he answers soon or not at all. */
+export const DAD_ROUNDS = 4,
+  DAD_MS = 9_000,
+  DAD_HEARS = 200,
+  DAD_SAYS = 170;
 export const HEDRA_RUNS_PER_DAY = 200;
 /** A film costs about 15 cents, so there is an end to them. */
 const FILMS_IN_ALL = 40,

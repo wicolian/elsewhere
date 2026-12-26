@@ -83,6 +83,8 @@ async function asHeSawIt(
   const one = await ctx.db.get("weekendIfs", on);
   const weekend = one && (await ctx.db.get("weekends", one.weekend));
   if (!weekend || !isOpen(one) || weekend.dad !== "played") return null;
+  // You are talking to him. He listens first.
+  if (weekend.chat?.at(-1)?.by === "mia") return null;
   const things = await thingsIn(ctx, weekend._id, one.world);
   return pictureOf(movedIn(await thingsIn(ctx, weekend._id), things)) === picture ? { one, weekend } : null;
 }

@@ -4,7 +4,8 @@ import { meet } from "../../../convex/weekend/fit";
 import { judge } from "../../../convex/weekend/judge";
 import type { Line } from "../../../convex/weekend/lines";
 import type { Toy } from "./Board";
-import type { Idea, Seen, Side, Thing, ThingId } from "./side";
+import { atOf, HEIGHT } from "./places";
+import type { Hand, Idea, Seen, Side, Thing, ThingId } from "./side";
 import { sentence, type Tell } from "../../live/problem";
 
 export type Trying = { thing: ThingId; at: number };
@@ -134,3 +135,7 @@ export function useSource(scene: Scene | null): number {
   if (at !== undefined) last.current = at;
   return last.current;
 }
+
+/** Where a finger somewhere else is right now, as an hour. */
+export const overThere = (hand: Hand | null): Trying | null =>
+  hand && { thing: hand.thing, at: atOf(hand.x * 1000, hand.y * HEIGHT, 1000) };

@@ -5,8 +5,8 @@ import { DAY } from "../../../convex/weekend/fit";
 import type { Tell } from "../../live/problem";
 import { Board, type Toy } from "./Board";
 import { Dad, DADS_FACE } from "./Dad";
-import { sceneOf, useDad, useNews, useSource, useTrying, type Scene, type Trying } from "./look";
-import { atOf, HEIGHT, upon } from "./places";
+import { overThere, sceneOf, useDad, useNews, useSource, useTrying, type Scene } from "./look";
+import { upon } from "./places";
 import { usePress, type Side, type Thing, type ThingId } from "./side";
 import { settled, whatIf, yours } from "./words";
 
@@ -19,7 +19,7 @@ export function Alone({ mia, dad, isSmall, beDad, tell }: Props) {
   const news = useNews(seen);
   const { isBusy, press } = usePress(tell);
   const mine = sceneOf(seen, idea, trying, news?.id ?? null);
-  const theirs = sceneOf(his, hisIdea, isSmall ? trying : overThere(dad), news?.id ?? null);
+  const theirs = sceneOf(his, hisIdea, isSmall ? trying : overThere(dad.hand), news?.id ?? null);
   const { line, n: turn, next } = useDad(his, hisIdea, trying, isHeld);
   const source = useSource(mine);
 
@@ -39,7 +39,7 @@ export function Alone({ mia, dad, isSmall, beDad, tell }: Props) {
     isIf: mine.isIf,
     ghosts: mine.ghosts,
     source,
-    carrier: DADS_FACE,
+    carrier: line === "choir" || line === "again" || line === "moved" ? DADS_FACE : undefined,
     holding,
     wag: isUntouched ? dinner.id : null,
   };
@@ -87,14 +87,26 @@ export function Alone({ mia, dad, isSmall, beDad, tell }: Props) {
               </button>
             </>
           ) : mine.isIf && !isHeld ? (
-            <button
-              type="button"
-              className="secondary wide"
-              disabled={isBusy || isTaking || !idea}
-              onClick={() => idea && press(() => mia.act.end(idea))}
-            >
-              {isTaking ? "Dad has an idea" : "Put it back"}
-            </button>
+            <>
+              <button
+                type="button"
+                className={isTaking ? "secondary wide" : "go"}
+                disabled={isBusy || isTaking || !idea}
+                onClick={() => idea && press(() => mia.act.way(idea))}
+              >
+                {isTaking ? "Dad has an idea" : "Find me a way"}
+              </button>
+              {!isTaking && (
+                <button
+                  type="button"
+                  className="quiet"
+                  disabled={isBusy || !idea}
+                  onClick={() => idea && press(() => mia.act.end(idea))}
+                >
+                  Never mind
+                </button>
+              )}
+            </>
           ) : isReal ? (
             <>
               <button type="button" className="go" onClick={beDad}>
@@ -156,11 +168,6 @@ function Under({
   if (own) return <p className="bad">You have {yours(own)} then. It would be off.</p>;
   if (isReal) return <p>For everybody, in one step.</p>;
   return <p>{scene.isIf ? "Nothing has changed yet." : "Then see what Dad says."}</p>;
-}
-
-/** Where a finger somewhere else is right now, as an hour. */
-export function overThere({ hand }: Side): Trying | null {
-  return hand && { thing: hand.thing, at: atOf(hand.x * 1000, hand.y * HEIGHT, 1000) };
 }
 
 /** One board for two people: what they share stands still, and what only one of them has comes and goes. */

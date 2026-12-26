@@ -119,7 +119,7 @@ export const hands = query({
     for (const { by, tab, on, thing, x, y } of all) {
       const isShown = on !== null && (await ctx.db.get("weekendIfs", on))?.state === "shown";
       // Before you show it to somebody, nobody sees you try. Our own Dad looks over your shoulder.
-      if (by === me || isShown || weekend.dad === "played") seen.push({ by, tab, thing, x, y });
+      if (by === me || isShown || weekend.dad === "played") seen.push({ by, tab, on, thing, x, y });
     }
     return seen;
   },

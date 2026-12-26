@@ -61,11 +61,19 @@ export function Board({ toys, isIf, ghosts, source, hand, carrier, wag, holding,
   const [width, measure] = useState(340);
   useLayoutEffect(() => {
     const node = board.current!;
+    // On a new board everything already stands where it belongs. Nothing flies in from the corner.
+    node.dataset.fresh = "";
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => delete node.dataset.fresh);
+    });
     const look = () => measure(node.clientWidth);
     look();
     const watch = new ResizeObserver(look);
     watch.observe(node);
-    return () => watch.disconnect();
+    return () => {
+      cancelAnimationFrame(frame);
+      watch.disconnect();
+    };
   }, []);
 
   const drag = useRef<{
@@ -104,7 +112,7 @@ export function Board({ toys, isIf, ghosts, source, hand, carrier, wag, holding,
       if (one.id === heldId || one.id === others?.thing) continue;
       const isMine = settled.current.get(one.id) === one.at,
         isHandedOver = lately.current?.id === one.id && lately.current.until > Date.now();
-      if (was !== undefined && was !== one.at && !isMine && !isHandedOver && carrier && !isCalm()) {
+      if (was !== undefined && was !== one.at && !isMine && !isHandedOver && !isCalm()) {
         node.dataset.carried = "";
         setTimeout(() => delete node.dataset.carried, CARRY_MS);
       }

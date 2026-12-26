@@ -74,6 +74,21 @@
   min-height: 56px;
   padding-inline: 12px;
 }
+/* Three answers fit side by side on the smallest phone. */
+.weekend-does button {
+  white-space: nowrap;
+}
+@media (max-width: 400px) {
+  .weekend-does {
+    column-gap: 4px;
+  }
+  .weekend-does > .go {
+    padding-inline: 14px;
+  }
+  .weekend-does .quiet {
+    padding-inline: 9px;
+  }
+}
 .weekend-does p {
   flex: 1;
   text-align: center;
@@ -148,6 +163,9 @@
   margin-inline: -8px;
   user-select: none;
   -webkit-user-select: none;
+}
+.weekend-board[data-fresh] * {
+  transition: none !important;
 }
 .weekend-board h3 {
   position: absolute;
@@ -389,6 +407,140 @@
   }
 }
 
+/* Two phones in hand */
+.weekend-who {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 50px;
+}
+.weekend-who b {
+  font-size: 16px;
+  font-weight: 570;
+}
+.weekend-face {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.weekend-face.mia {
+  background: #f1dccb url("/toys/person2.webp") -45px -35px / 124px auto no-repeat;
+}
+.weekend-views,
+.weekend-turn {
+  display: flex;
+  padding: 3px;
+  border-radius: 14px;
+  background: #ebebe6;
+}
+.weekend-views {
+  margin-left: auto;
+  animation: arrive 0.24s;
+}
+:is(.weekend-views, .weekend-turn) button {
+  min-height: 44px;
+  padding-inline: 13px;
+  border-radius: 11px;
+  font-size: 14px;
+  font-weight: 560;
+  color: var(--ink-3);
+  transition: background 0.16s;
+}
+:is(.weekend-views button[aria-pressed="true"], .weekend-turn button[aria-selected="true"]) {
+  background: var(--paper-lit);
+  color: var(--ink);
+  box-shadow: var(--lift);
+}
+.weekend-who + .weekend-says {
+  height: 116px;
+  margin-bottom: 8px;
+}
+.weekend-who + .weekend-says h2 {
+  font-size: 28px;
+}
+.weekend-turn {
+  margin: 14px 8px 0;
+}
+.weekend-turn button {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 15px;
+}
+.weekend-turn .weekend-face {
+  width: 26px;
+  height: 26px;
+}
+.weekend-turn .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #e4512b;
+}
+.weekend-pair.one {
+  grid-template-columns: minmax(0, 430px);
+}
+.weekend-lead {
+  margin-top: 8px;
+  padding-inline: var(--edge);
+  text-align: center;
+  font-size: 17px;
+  color: var(--ink-3);
+}
+.weekend-next {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 32px var(--edge) 0;
+  text-align: center;
+}
+.weekend-next > p {
+  max-width: 44ch;
+  font-size: 14px;
+  color: var(--ink-3);
+}
+.weekend-lend {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+}
+.weekend-lend.open {
+  gap: 20px;
+  text-align: left;
+  animation: rise 0.32s var(--ease);
+}
+.weekend-lend.open > div {
+  display: grid;
+  justify-items: start;
+  gap: 14px;
+  max-width: 260px;
+}
+.weekend-lend .code-square {
+  width: 168px;
+  border-radius: 20px;
+  background: var(--paper-lit);
+  box-shadow: var(--float);
+}
+.weekend-small {
+  display: flex;
+  gap: 4px 24px;
+}
+
+.weekend-calm h1 {
+  max-width: 14em;
+}
+.weekend-calm > p {
+  max-width: 34ch;
+  font-size: 18px;
+  color: var(--ink-2);
+}
 .weekend-calm {
   display: grid;
   justify-items: center;
@@ -452,5 +604,31 @@
   }
   .weekend-board {
     margin-inline: -6px;
+  }
+  .weekend-who + .weekend-says {
+    height: 84px;
+    margin: 4px 0;
+  }
+  .weekend-who + .weekend-says h2 {
+    font-size: 22px;
+  }
+  .weekend-turn + .weekend-pair > .weekend-phone {
+    animation: turn 0.34s var(--ease);
+  }
+  .weekend-turn + [data-front="mia"] {
+    --from: -26px;
+  }
+  @keyframes turn {
+    from {
+      opacity: 0;
+      transform: translateX(var(--from, 26px));
+    }
+  }
+  .weekend-lend.open {
+    flex-direction: column;
+    text-align: center;
+  }
+  .weekend-lend.open > div {
+    justify-items: center;
   }
 }

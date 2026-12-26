@@ -130,6 +130,7 @@ export function useSide(client: ConvexReactClient, seat: string | null) {
       look: (on: Idea) => client.mutation(ifs.look, { ...key, on: on.id }),
       end: (on: Idea) => client.mutation(ifs.end, { ...key, on: on.id }),
       undo: (on: Id<"weekendIfs">) => client.mutation(ifs.undo, { ...key, on }),
+      way: (on: Idea) => client.mutation(ifs.way, { ...key, on: on.id }),
       again: () => client.mutation(open.again, key),
       link: () => client.mutation(open.link, key),
       play: (dad: "played" | "person") => client.mutation(open.play, { ...key, dad }),
@@ -184,4 +185,26 @@ export function useIsCutOff(): boolean {
     };
   }, []);
   return isCutOff;
+}
+
+/** Whether this browser has the page open in another tab. */
+export function useOtherTab(): boolean {
+  const [is, set] = useState(false);
+  useEffect(() => {
+    if (!("BroadcastChannel" in window)) return;
+    const channel = new BroadcastChannel(KEY);
+    channel.onmessage = ({ data }) => {
+      set(data !== "bye");
+      if (data === "hello") channel.postMessage("here");
+    };
+    channel.postMessage("hello");
+    const leave = () => channel.postMessage("bye");
+    addEventListener("pagehide", leave);
+    return () => {
+      removeEventListener("pagehide", leave);
+      leave();
+      channel.close();
+    };
+  }, []);
+  return is;
 }

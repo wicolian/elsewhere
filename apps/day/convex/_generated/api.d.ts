@@ -113,6 +113,7 @@ import type * as weekend_open from "../weekend/open.js";
 import type * as weekend_see from "../weekend/see.js";
 import type * as weekend_tables from "../weekend/tables.js";
 import type * as weekend_things from "../weekend/things.js";
+import type * as weekend_ways from "../weekend/ways.js";
 import type * as words_careful from "../words/careful.js";
 import type * as words_check from "../words/check.js";
 import type * as words_model from "../words/model.js";
@@ -230,6 +231,7 @@ declare const fullApi: ApiFromModules<{
   "weekend/see": typeof weekend_see;
   "weekend/tables": typeof weekend_tables;
   "weekend/things": typeof weekend_things;
+  "weekend/ways": typeof weekend_ways;
   "words/careful": typeof words_careful;
   "words/check": typeof words_check;
   "words/model": typeof words_model;

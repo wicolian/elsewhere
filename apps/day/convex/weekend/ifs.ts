@@ -24,6 +24,7 @@ import {
 import type { If, Seated, Thing } from "./door";
 import { FIVE, isHour, meet } from "./fit";
 import type { Person } from "./fit";
+import { wayFor } from "./ways";
 
 const OVER = "This what if is over.";
 /** Jo is quick, but not so quick that she talks into Dad's first answer. */
@@ -58,22 +59,53 @@ export const move = mutation({
     const one = on
       ? await openIf(ctx, seated, on)
       : ((await ownIf(ctx, seated)) ?? (await begin(ctx, seated, id)));
-    await ctx.runMutation(internal.weekend.things.put, { thing: id, at, world: one.world });
-    await dropHand(ctx, weekend._id, me);
-    const moved = movedIn(real, await thingsIn(ctx, weekend._id, one.world));
-    // Everything is back where it was. Whoever has seen it still wants to hear how it ends.
-    if (!moved.length) return (void (await takeBack(ctx, one, me)), null);
-    const isPlayed = weekend.dad === "played";
-    const picture = pictureOf(moved);
-    const next: Partial<Doc<"weekendIfs">> = { last: id, state: isPlayed ? "shown" : one.state };
-    // Whoever shows an idea is for it. With our Dad the last word is yours, so you say yes at the end.
-    if (one.by === me && one.state === "shown" && !isPlayed) next.yes = withYes(one, me, picture, false);
-    await ctx.db.patch("weekendIfs", one._id, next);
-    if (isPlayed) {
-      await callJo(ctx, weekend);
-      await answer(ctx, { ...one, ...next }, weekend);
-    }
-    return one._id;
+    return await putThere(ctx, seated, one, id, at);
+  },
+});
+
+async function putThere(
+  ctx: MutationCtx,
+  { weekend, me }: Seated,
+  one: If,
+  thing: Id<"weekendThings">,
+  at: number,
+): Promise<Id<"weekendIfs"> | null> {
+  await ctx.runMutation(internal.weekend.things.put, { thing, at, world: one.world });
+  await dropHand(ctx, weekend._id, me);
+  const moved = movedIn(await thingsIn(ctx, weekend._id), await thingsIn(ctx, weekend._id, one.world));
+  // Everything is back where it was. Whoever has seen it still wants to hear how it ends.
+  if (!moved.length) {
+    await takeBack(ctx, one, me);
+    return null;
+  }
+  const isPlayed = weekend.dad === "played";
+  const next: Partial<Doc<"weekendIfs">> = { last: thing, state: isPlayed ? "shown" : one.state };
+  // Whoever shows an idea is for it. With our Dad the last word is yours, so you say yes at the end.
+  if (one.by === me && one.state === "shown" && !isPlayed)
+    next.yes = withYes(one, me, pictureOf(moved), false);
+  await ctx.db.patch("weekendIfs", one._id, next);
+  if (isPlayed) {
+    await callJo(ctx, weekend);
+    await answer(ctx, { ...one, ...next }, weekend);
+  }
+  return one._id;
+}
+
+/** Our planners look for an hour that works for everybody, and put it there. */
+// elsewhere-ignore: the thing itself is moved by `things.put`
+export const way = mutation({
+  args: { ...seat, on },
+  returns: v.null(),
+  handler: async (ctx, { seat, on }) => {
+    const seated = await enter(ctx, seat),
+      one = await openIf(ctx, seated, on);
+    const { _id: weekend } = seated.weekend;
+    const real = (await thingsIn(ctx, weekend)).find(({ _id }) => _id === one.last);
+    const things = (await thingsIn(ctx, weekend, one.world)).map((thing) => ({ ...thing, id: thing._id }));
+    const at = real && wayFor(things, one.last, real.at);
+    if (typeof at !== "number") refuse("There is no free hour for that. Move something else.");
+    await putThere(ctx, seated, one, one.last, at);
+    return null;
   },
 });
 

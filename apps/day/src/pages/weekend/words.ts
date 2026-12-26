@@ -28,3 +28,29 @@ export function settled({ moved, state }: Last): string {
   if (more.length) return state === "undone" ? "All as it was." : `${moved.length} things have moved.`;
   return `${upper(inside(one.name))} is ${onAt(state === "undone" ? one.was : one.now)}.`;
 }
+
+/** How the last what if ended, for whoever knew of it. */
+export function howItEnded(last: Last, me: Seen["me"], them: string): { title: string; under: string } {
+  const isByMe = last.endedBy === me;
+  switch (last.state) {
+    case "real":
+      return {
+        title: settled(last),
+        under: last.skipped.length
+          ? `${last.skipped.join(" and ")} goes on without you.`
+          : "For everybody, in one step.",
+      };
+    case "undone":
+      return { title: settled(last), under: `${isByMe ? "You" : them} took it back, for everybody.` };
+    case "no":
+      return { title: isByMe ? "You said no." : `${them} says no.`, under: "Everything is as it was." };
+    case "over":
+      return { title: "This what if ran out.", under: "It was open for a day. Nothing has changed." };
+    case "same":
+      return { title: "It is so already.", under: "Somebody made the same thing real." };
+    default:
+      return isByMe
+        ? { title: "This weekend", under: `Drag something, and show it to ${them}.` }
+        : { title: `${them} took it back.`, under: "Everything is as it was." };
+  }
+}

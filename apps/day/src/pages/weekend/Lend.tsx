@@ -1,0 +1,53 @@
+// Hand Dad's side to a real phone. Only his own side can make the link, and it opens once.
+import { useEffect, useRef, useState } from "react";
+import { orTell, type Tell } from "../../live/problem";
+import { Code } from "../../ui/Code";
+import type { Side } from "./side";
+
+export function Lend({ dad, tell }: { dad: Side; tell: Tell }) {
+  const [link, set] = useState<string | null>(null);
+  const [isCopied, copied] = useState(false);
+  const { phones } = dad.seen!;
+  // The link is used up the moment somebody else is there.
+  const before = useRef(phones);
+  useEffect(() => {
+    if (phones > before.current) set(null);
+    before.current = phones;
+  }, [phones]);
+  const make = () =>
+    orTell(tell, async () => {
+      copied(false);
+      set(`${location.origin}/what-if/${await dad.act.link()}`);
+    });
+  const send = async () => {
+    if (navigator.share && matchMedia("(pointer: coarse)").matches)
+      return void navigator.share({ title: "What if?", url: link! }).catch(() => {});
+    if (await orTell(tell, () => navigator.clipboard.writeText(link!))) copied(true);
+  };
+  if (!link)
+    return (
+      <div className="weekend-lend">
+        <p>
+          {phones > 1
+            ? "Dad’s side is open on another phone. Drag, and it moves there."
+            : "Is somebody next to you?"}
+        </p>
+        <button type="button" className="secondary" onClick={() => void make()}>
+          {phones > 1 ? "One more phone" : "Let them be Dad"}
+        </button>
+      </div>
+    );
+  return (
+    <div className="weekend-lend open">
+      <Code says={link} label="A code that opens Dad’s side of the weekend" />
+      <div>
+        <p>
+          <b>Scan it, and that phone is Dad’s.</b> It opens once, without an account.
+        </p>
+        <button type="button" className="secondary" onClick={() => void send()}>
+          {isCopied ? "Copied" : "Send the link instead"}
+        </button>
+      </div>
+    </div>
+  );
+}

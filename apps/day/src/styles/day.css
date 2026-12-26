@@ -537,10 +537,17 @@
   line-height: 1.35;
   text-wrap: pretty;
 }
-.day .speech .follows {
+/* Its own line first, and what is true about it in small print. */
+.day .speech .own {
+  font-size: 18px;
+  font-weight: 540;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+}
+.day .speech .facts {
   margin-top: 4px;
   color: var(--ink-3);
-  font-size: 15px;
+  font-size: 14px;
 }
 .day .speech .acts {
   display: flex;
@@ -644,10 +651,6 @@
 .day .open-plan .notice p {
   margin: 0;
   color: var(--paper-lit);
-}
-/* Before anybody has said anything, the thing to tap says it all. */
-.day .planner.hinted .says {
-  display: none;
 }
 .day .planner:not(.answered) .speech .acts {
   flex: 1;

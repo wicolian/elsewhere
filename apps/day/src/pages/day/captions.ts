@@ -1,7 +1,6 @@
 import {
   clock,
   doesThing,
-  forItsName,
   inside,
   list,
   nameOf,
@@ -9,12 +8,11 @@ import {
   toTell,
   upper,
   type Day,
-  type TemperKey,
   type Thing,
   type Unkept,
 } from "day-rules";
 import type { Plan } from "../../live/types";
-import { decision, itStays, shifts } from "./trade";
+import { itStays, shifts } from "./trade";
 import { clamp, type Model, place } from "../../land/layout";
 
 export function title(t: Thing) {
@@ -132,42 +130,14 @@ const helpIn = (day: Day, touched: Set<string>) =>
       ({ doer, what, from, until }) => `${nameOf(day, doer)} ${what} from ${clock(from)} to ${clock(until)}`,
     );
 
-type Told = { changes: { thing: string }[]; letters: { to: string; asks: boolean }[] };
-/** The same as on its card, short enough to say out loud. The server says it too, so nobody can make a planner say anything else. */
-export function inOneBreath(temper: string, real: Day, day: Day, { changes, letters }: Told): string {
-  // Whoever calls off something that was fine says so first, and why. Then nobody has to hear it again.
-  const given = forItsName(temper as TemperKey, real, day);
-  const isTold = ({ key }: { key: string }) => !!given?.things.includes(originOf(key));
-  const touched = new Set(changes.map(({ thing }) => originOf(thing)));
-  const lost = day.things.filter(
-    (t) => t.state !== "on" && !t.light && touched.has(originOf(t.key)) && !isTold(t),
-  );
-  const asks = named(
-    day,
-    letters.filter((l) => l.asks),
-  );
-  return [
-    given?.says ?? "I have a plan",
-    decision({ ...real, things: real.things.filter((t) => !isTold(t)) }, day),
-    // The hours are on the card. Nobody remembers two of them.
-    helpIn(day, touched)[0]?.replace(/ from .*/, ""),
-    lost.length && `Not today: ${list(some(lost.map(title), 2))}`,
-    asks.length && `It works if ${list(asks)} ${asks.length > 1 ? "say" : "says"} yes`,
-  ]
-    .filter(Boolean)
-    .map((one) => `${one}.`)
-    .join(" ");
-}
-
 type Reason = { label: string; says: string; /** so many are left out */ more?: number };
-/** Why this plan, in the same few lines for every plan: what stays, what it costs, and who has to agree. */
-export function reasons(real: Day, day: Day, plan: Plan, isWhole: boolean): Reason[] {
+/** The facts under what its planner says, in the same few lines for every plan: what it costs, and who has to agree. `said`: its words. */
+export function reasons(real: Day, day: Day, plan: Plan, isWhole: boolean, said: string): Reason[] {
   const touched = new Set(plan.changes.map(({ thing }) => originOf(thing)));
-  const above = decision(real, day);
+  // What today is about, when it stays and its planner has not just said so. The rest that stays is no news.
   const stays = real.things
-    // One of them may stand above these lines already.
-    .filter((t) => t.state === "on" && !t.light && !touched.has(originOf(t.key)) && above !== itStays(t))
-    .sort((a, b) => b.weight - a.weight || a.start - b.start)
+    .filter((t) => t.state === "on" && t.weight === 3 && !t.light && !touched.has(originOf(t.key)))
+    .filter((t) => !said.includes(itStays(t)))
     .map(title);
   const care = helpIn(day, touched);
   // What does not happen is the dearest part of a plan. It is never hidden in "2 more".

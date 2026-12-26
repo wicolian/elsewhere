@@ -1,7 +1,7 @@
 import type { TemperKey } from "day-rules";
 import type { Plan } from "../../live/types";
 
-/** Who believes the opposite, whoever disagrees most first. Put next to each other, the lines in `CREED` answer each other. */
+/** Who believes the opposite, whoever disagrees most first. What they say to each other is in `cast.ts`. */
 const AGAINST: Record<TemperKey, [TemperKey, ...TemperKey[]]> = {
   ask: ["quiet", "home"],
   quiet: ["ask", "people"],

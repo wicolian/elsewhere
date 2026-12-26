@@ -296,7 +296,8 @@ html:has(.comparison) {
 .day .best dl {
   margin-top: 12px;
   display: grid;
-  gap: 5px;
+  gap: 4px;
+  font-size: 15px;
 }
 .day .best dl div {
   display: grid;
@@ -316,12 +317,45 @@ html:has(.comparison) {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-/* While the planner speaks, the line it is at stands out, and the rest steps back. */
-.day .best .why :is(h2, q, dl div) {
-  transition: opacity 0.25s var(--ease);
+/* What its planner says comes first, and the facts are small print under it. */
+.day .best h2.own {
+  display: grid;
+  font-size: clamp(22px, 1.75vw, 28px);
+  line-height: 1.2;
+  text-wrap: pretty;
 }
-.day .best .told :is(h2, q, dl div):not([data-says="true"]) {
-  opacity: 0.72;
+.day .best h2.own > span {
+  grid-area: 1 / 1;
+}
+.day .best h2.own > .hold {
+  visibility: hidden;
+}
+/* Each word comes up as it is said. */
+.spoken > span {
+  animation: said 0.24s both;
+}
+@keyframes said {
+  from {
+    opacity: 0.22;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spoken > span {
+    animation: none;
+  }
+}
+/* It could not do what it believes in, so it steps back behind the others. */
+.day .plan-row.back {
+  opacity: 0.74;
+}
+.day .plan-row.back .mugshot {
+  width: 24px;
+  height: 24px;
+  filter: saturate(0.35);
+}
+.day .plan-row.back strong {
+  font-size: 15px;
+  font-weight: 540;
 }
 .day .best .take small {
   text-align: center;
@@ -366,7 +400,7 @@ html:has(.comparison) {
     order: 2;
   }
   .day .best dl {
-    font-size: 15px;
+    font-size: 14px;
   }
   .day .best dl div {
     grid-template-columns: 76px 1fr;
@@ -560,9 +594,6 @@ html:has(.comparison) {
 .day .best .why b {
   color: var(--ink);
   font-weight: 620;
-}
-.day .best .why q {
-  margin-left: 4px;
 }
 @media (prefers-reduced-motion: reduce) {
   .day .working .mugshot {

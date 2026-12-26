@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from "react";
+import { lineTo, selfOf } from "../../../convex/talk/cast";
 import { useVoice, type Voice } from "../../live/speech/useVoice";
 import type { DayApp, Plan } from "../../live/types";
-import { creedOf, OnFilm, partAt, pitchOf, sentenceAt, type Does, type Part } from "./Crew";
+import { OnFilm, pitchOf, type Does } from "./Crew";
 import { fetchFilm, isCalm } from "./films";
 import { filmOf } from "./pitches";
+import { timeFor, Words, type Saying } from "./Words";
 import "./versus.css";
 
-/** `words`: its plan in one breath. null: it is still at work. */
+/** `words`: what it says for its plan. null: it is still at work. */
 export type Speaker = { plan: Plan; words: string | null };
 type Props = {
   app: DayApp;
@@ -18,24 +20,25 @@ type Props = {
   /** They may speak out loud without a tap, because you have just been on the phone. */
   begins: boolean;
   heard(isWelcome: boolean): void;
-  /** which line of the card is being said */
-  tells(part: Part): void;
+  /** what is being said for the plan on the card */
+  tells(now: Saying): void;
 };
-type Turn = { key: string; says: "creed" | "plan" };
+/** `to`: one line to the other one. */
+type Turn = { key: string; says: "to" | "plan" };
 
-/** What one of them is at when nobody hears it: as fast as they speak in their films. */
-const LETTER_S = 0.085;
+/** What one of them is at when nobody hears it. */
 function inSilence(words: string): Pick<Voice, "now" | "lasts" | "sound"> {
   const from = performance.now();
   return {
     now: () => (performance.now() - from) / 1000,
-    lasts: () => words.length * LETTER_S,
+    lasts: () => timeFor(words),
     sound: () => null,
   };
 }
 
 /**
- * Two planners who believe the opposite, one after the other. Whoever you agree with makes your day, and tells you how.
+ * Two planners who believe the opposite. Each says so to the other in one line. Whoever you agree with makes your day, and tells
+ * you how.
  * Nobody waits for them: the plan of our pick stands below, and can be kept while they still talk.
  */
 export function Versus({ app, pair, sided, side, begins, heard, tells }: Props) {
@@ -43,9 +46,10 @@ export function Versus({ app, pair, sided, side, begins, heard, tells }: Props) 
   const [isLoud, allow] = useState(begins);
   const [ours, theirs] = pair.map(({ plan }) => plan.key) as [string, string];
   const [turn, take] = useState<Turn | null>(() =>
-    sided || (isCalm() && !begins) ? null : { key: ours, says: "creed" },
+    sided || (isCalm() && !begins) ? null : { key: ours, says: "to" },
   );
-  const [sentence, show] = useState<string | null>(null);
+  /** How long the line to the other one takes, while it is said */
+  const [lasts, time] = useState<number | null>(null);
   const [silent, hold] = useState<ReturnType<typeof inSilence>>();
   const words = pair.find(({ plan }) => plan.key === turn?.key)?.words ?? null;
   const isPlan = turn?.says === "plan";
@@ -53,7 +57,7 @@ export function Versus({ app, pair, sided, side, begins, heard, tells }: Props) 
   const isOn = !!turn && words !== null;
 
   const next = () => {
-    if (turn?.says === "creed" && turn.key === ours) return take({ key: theirs, says: "creed" });
+    if (turn?.says === "to" && turn.key === ours) return take({ key: theirs, says: "to" });
     take(null);
     if (isLoud) heard(true);
   };
@@ -73,15 +77,14 @@ export function Versus({ app, pair, sided, side, begins, heard, tells }: Props) 
       turn.says === "plan"
         ? pitchOf(app, turn.key, words)
         : () =>
-            fetchFilm(`/crew/${turn.key}.mp4`)
-              .then((film) => fetch(film))
-              .then((got) => got.blob());
+            app.talk?.aloud?.(turn.key, "to", turn.key === ours ? theirs : ours) ??
+            Promise.reject(new Error("no voice"));
     voice.say(get).then(
       (isHeard) => gone || isHeard || allow(false),
       () => gone || allow(false),
     );
     return () => void (gone = true);
-  }, [turn, words, isLoud]);
+  }, [turn, words, isLoud, ours, theirs]);
 
   const spoke = useRef(false);
   useEffect(() => {
@@ -92,25 +95,23 @@ export function Versus({ app, pair, sided, side, begins, heard, tells }: Props) 
     }
   }, [voice.state]);
 
-  // While one tells its plan, the words under its face are the ones it says, and the card shows the same line.
+  // The line to the other one comes up under its face, and what it says for its plan on the card.
+  const isSaying = voice.state === "saying";
+  const line = turn && lineTo(turn.key, turn.key === ours ? theirs : ours);
   useEffect(() => {
-    if (!isPlan || words === null) return;
-    const look = () => {
-      const clock = isLoud ? now.current.voice : silent;
-      if (!clock) return;
-      const share = clock.now() / clock.lasts();
-      if (!isLoud && share >= 1) return now.current.next();
-      show(sentenceAt(words, share));
-      tells(partAt(words, share));
-    };
-    look();
-    const every = setInterval(look, 120);
+    if (!isOn || (isLoud && !isSaying)) return;
+    const { voice } = now.current;
+    if (!isPlan) {
+      time(isLoud ? voice.lasts() : timeFor(line ?? ""));
+      return () => time(null);
+    }
+    tells({ says: words, lasts: isLoud ? voice.lasts() : timeFor(words) });
+    const over = isLoud ? undefined : setTimeout(() => now.current.next(), timeFor(words) * 1000);
     return () => {
-      clearInterval(every);
-      show(null);
+      clearTimeout(over);
       tells(null);
     };
-  }, [isPlan, words, isLoud, silent, tells]);
+  }, [isOn, isPlan, isLoud, isSaying, words, line, tells]);
 
   // On its way before anybody taps, so that it answers at once.
   const films = pair.map(({ plan, words }) => words && filmOf(plan.key, words)).join();
@@ -158,7 +159,7 @@ export function Versus({ app, pair, sided, side, begins, heard, tells }: Props) 
           <button
             type="button"
             className="quiet"
-            onClick={() => start(sided ?? ours, sided ? "plan" : "creed", true)}
+            onClick={() => start(sided ?? ours, sided ? "plan" : "to", true)}
           >
             {sided ? "Hear the plan" : "Hear them"}
           </button>
@@ -167,13 +168,18 @@ export function Versus({ app, pair, sided, side, begins, heard, tells }: Props) 
       {pair.map(({ plan, words }) => {
         const isMine = isOn && turn.key === plan.key;
         const isNod = isMine && !isLoud && !isPlan;
+        const self = selfOf(plan.key)!;
+        const says =
+          (sided && (plan.key === sided ? self.picked : self.passed)) ||
+          lineTo(plan.key, plan.key === ours ? theirs : ours) ||
+          self.creed;
         return (
           <button
             key={plan.key}
             type="button"
             className={"side" + (isMine ? " speaks" : "") + (words === null ? " working" : "")}
             aria-pressed={plan.key === sided}
-            aria-label={`Side with ${plan.name}: ${creedOf(plan.key)}`}
+            aria-label={`Side with ${plan.name}: ${says}`}
             disabled={words === null}
             onClick={() => {
               if (isLoud) heard(true);
@@ -186,11 +192,15 @@ export function Versus({ app, pair, sided, side, begins, heard, tells }: Props) 
               does={does(plan.key)}
               {...(isNod ? { ended: next } : {})}
               voice={isLoud || !silent ? voice : silent}
-              filmed={isMine && isPlan ? words && filmOf(plan.key, words) : `/crew/${plan.key}.mp4`}
+              filmed={isMine && isPlan ? words && filmOf(plan.key, words) : null}
             />
             <span className="claim" aria-hidden="true">
               <b>{plan.name}</b>
-              <span>{(words === null && plan.doing) || (isMine && sentence) || creedOf(plan.key)}</span>
+              <span>
+                {(words === null && plan.doing) || (
+                  <Words says={says} lasts={isMine && !isPlan ? lasts : null} />
+                )}
+              </span>
             </span>
           </button>
         );

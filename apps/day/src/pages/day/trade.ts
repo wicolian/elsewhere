@@ -16,7 +16,6 @@ import {
   type Day,
   type Thing,
 } from "day-rules";
-import type { Plan } from "../../live/types";
 import { title } from "./captions";
 
 /** `gives`: the price of this plan. `gets`: what is better in it, or the rest of the price. Both are sentences without the stop. */
@@ -137,8 +136,6 @@ export function insteadOf(real: Day, day: Day, who: string): string | null {
   return `${upper(list(names))} ${has} now, not ${inside(nameOf(day, who))}`;
 }
 
-const asked = ({ letters }: Plan) => letters.filter(({ asks }) => asks).map(({ to }) => to);
-
 /** How much of a thing is gone, from nothing to all of it. */
 function price(was: Thing, now: Thing): number {
   if (now.state === "off") return 5;
@@ -217,31 +214,4 @@ export function shifts(day: Day): Shift[] {
     else all.push({ doer: t.doer!, from: t.start, until: t.end, what, thing: originOf(t.key) });
   }
   return all;
-}
-
-/** Why this one, when there is a plain reason that is true next to every other day that works. */
-export function whyThis(day: Day, plan: Plan, others: { day: Day; plan: Plan }[]): string | null {
-  const rest = others.filter(({ plan: p }) => !p.failed && !p.problems.length && p.shape !== plan.shape);
-  if (!rest.length) return null;
-  const kept = (d: Day) => d.things.filter((t) => t.state === "on" && !t.light).length;
-  if (rest.every((o) => kept(o.day) < kept(day))) return "It keeps more of your day than any other";
-  // "Asks: nobody" stands next to it, and that is the fewest there can be.
-  if (asked(plan).length && rest.every((o) => asked(o.plan).length > asked(plan).length))
-    return "It asks the fewest people";
-  const big = day.things.filter((t) => t.weight === 3 && !t.light);
-  const isWhole = (d: Day) =>
-    big.every((t) => {
-      const same = d.things.find(({ key }) => key === t.key);
-      return same?.state === "on" && same.start === t.start && same.doer === t.doer && same.where === t.where;
-    });
-  const like = rest.filter((o) => isWhole(o.day));
-  const helped = (d: Day) =>
-    shifts(d).reduce((sum, { doer, from, until }) => sum + (doer === "you" ? 0 : until - from), 0);
-  if (!big.length || !like.length) return null;
-  if (helped(day) && like.every((o) => helped(o.day) > helped(day)))
-    return "Of all that keep the big thing, it takes the least of anybody’s time".replace(
-      "the big thing",
-      nameThing(big[0]!),
-    );
-  return null;
 }

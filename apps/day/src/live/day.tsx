@@ -177,7 +177,7 @@ function useTalk(
     take: async (plan, { pulls }) => await convex.mutation(api.talk.desk.take, { ...at(plan), pulls }),
     undo: (plan) => attempt(async () => convex.mutation(api.talk.desk.undo, at(plan))),
     aloud: here.speaks
-      ? async (plan, what) => await convex.action(api.talk.speak.aloud, { ...at(plan), what })
+      ? async (plan, what, other) => await convex.action(api.talk.speak.aloud, { ...at(plan), what, other })
       : null,
   };
 }

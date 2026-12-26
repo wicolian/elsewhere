@@ -29,15 +29,10 @@ export function List({ order, now, open, onOpen, marks, about, came = [] }: Rows
   const [isShown, setShown] = useState(false);
   const isThere = rows !== undefined;
   useEffect(() => setShown(isThere), [isThere]);
-  if (!rows) return <div className={at("list")} aria-busy="true" />;
+  if (!rows) return <Blank rows={order.length} />;
   return (
     <div className={at(isCopy ? "list copy" : "list")}>
-      <div className={at("row titles")} aria-hidden="true">
-        <span>Customer</span>
-        <span>Last order</span>
-        <span className={at("sum")}>Owes</span>
-        <span className={at("sum")}>Monthly</span>
-      </div>
+      <Titles />
       <ol>
         {order.map((no) => {
           const one = rows.find((row) => row.no === no);
@@ -61,6 +56,27 @@ export function List({ order, now, open, onOpen, marks, about, came = [] }: Rows
     </div>
   );
 }
+
+const Titles = () => (
+  <div className={at("row titles")} aria-hidden="true">
+    <span>Customer</span>
+    <span>Last order</span>
+    <span className={at("sum")}>Owes</span>
+    <span className={at("sum")}>Monthly</span>
+  </div>
+);
+
+/** The list before its customers are here, as high as it will be. */
+export const Blank = ({ rows }: { rows: number }) => (
+  <div className={at("list blank")} aria-busy="true">
+    <Titles />
+    <ol aria-hidden="true">
+      {Array.from({ length: rows }, (_, i) => (
+        <li key={i} />
+      ))}
+    </ol>
+  </div>
+);
 
 type One = {
   one: Listed;

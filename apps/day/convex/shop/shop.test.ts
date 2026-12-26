@@ -68,6 +68,14 @@ describe("a dry run", () => {
     expect(after.orders).toHaveLength(last.orders.length + 1);
   });
 
+  test("a copy that only makes one entry out of two for one person has something to tell, and no warning", async () => {
+    const [world = ""] = await copies();
+    const [left, twice] = (await seen()).filter(({ name }) => name.toLowerCase() === "priya holt");
+    await a.t.mutation(api.shop.counter.mergeCustomers, { ...me, world, from: twice!.no, into: left!.no });
+    const { finds } = (await a.t.query(api.shop.look.look, { ...me, world }))!;
+    expect(finds).toMatchObject([{ who: [left!.no], bad: false }]);
+  });
+
   test("an order for an entry that the copy put together with another goes to the one that is left", async () => {
     const [world = ""] = await copies();
     vi.spyOn(Math, "random").mockReturnValue(0.99);

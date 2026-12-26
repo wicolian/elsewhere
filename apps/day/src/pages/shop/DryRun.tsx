@@ -2,6 +2,7 @@
 import { at } from "./at";
 import { Component, useEffect, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery } from "convex/react";
+import { Link } from "wouter";
 import { World } from "convex-elsewhere/react";
 import { api } from "../../../convex/_generated/api";
 import { dollars } from "../../../convex/shop/words";
@@ -15,11 +16,14 @@ import { Copies } from "./Copies";
 import { dayOf, owes } from "./deeds";
 import { Inside, type Kept } from "./Inside";
 import { KeptNote } from "./KeptNote";
-import { List } from "./List";
+import { Blank, List } from "./List";
 import { sorry } from "./sorry";
 import { Under } from "./Under";
 
 const LOOKING_MS = 20_000;
+/** A shop opens with this many, so its list has its height before it is here. */
+const CUSTOMERS = 22;
+const NOT_YET = "\u00a0";
 
 export default function DryRun() {
   useTitle("See what an agent would do");
@@ -29,6 +33,10 @@ export default function DryRun() {
         <a href="#code">The code</a>
       </Header>
       <main>
+        <p className={at("kin")}>
+          A day gets eight live copies, a shop gets three. One engine makes both.{" "}
+          <Link href="/demo">See the day</Link>
+        </p>
         {server ? (
           <Closed>
             <Door />
@@ -60,13 +68,16 @@ function Door() {
     return () => clearInterval(beat);
   }, [open, here]);
   if (typeof state === "object") throw state.error; // <Closed> says so, and offers a new one
-  return state === "open" ? <Floor /> : <div className={at("floor")} aria-busy="true" />;
+  return <Floor isOpen={state === "open"} />;
 }
 
-function Floor() {
+/** While the shop opens, everything has its place already, and only what is in it is missing. */
+function Floor({ isOpen }: { isOpen: boolean }) {
   const me = { visitor: visitor() };
-  const rows = useQuery(api.shop.counter.view, me),
-    run = useQuery(api.shop.runs.now, me);
+  const listed = useQuery(api.shop.counter.view, isOpen ? me : "skip"),
+    run = useQuery(api.shop.runs.now, isOpen ? me : "skip");
+  const isReady = listed !== undefined && run !== undefined;
+  const rows = isReady ? listed : [];
   const throwAway = useMutation(api.shop.runs.throwAway),
     anew = useMutation(api.shop.visits.open);
   const [open, setOpen] = useState<number | null>(null);
@@ -75,12 +86,12 @@ function Floor() {
   const now = useClock();
   // Each step begins at the top of the list, where its first words are.
   const step = run ? (inside ?? "copies") : kept ? "kept" : "ask";
-  const was = useRef(step);
+  const was = useRef<string | null>(null);
   useEffect(() => {
-    if (was.current !== step && open === null) scrollTo({ top: 0, behavior: "smooth" });
+    if (!isReady) return;
+    if (was.current && was.current !== step && open === null) scrollTo({ top: 0, behavior: "smooth" });
     was.current = step;
-  }, [step, open]);
-  if (!rows || run === undefined) return <div className={at("floor")} aria-busy="true" />;
+  }, [isReady, step, open]);
 
   // The newest customer stands on top, so a stranger who walks in is seen. The others keep their line.
   const order = rows.toSorted(
@@ -88,44 +99,44 @@ function Floor() {
   );
   const nos = order.map(({ no }) => no);
   const agent = run?.agents.find(({ world }) => world === inside);
-  const enter = (world: string, no?: number) => {
-    setInside(world);
-    if (no !== undefined) setOpen(no);
-  };
+  const isDone = run?.agents.every(({ state }) => state !== "working");
   const leave = () => {
     setInside(null);
     setOpen(null);
   };
   const last = rows
     .flatMap((one) => one.orders.map((order) => ({ ...order, name: one.name })))
-    .toSorted((a, b) => b.no - a.no)[0]!;
+    .toSorted((a, b) => b.no - a.no)[0];
   const customers = rows.filter(({ removed }) => !removed);
   const owed = customers.reduce((all, one) => all + owes(one), 0),
     monthly = customers.reduce((all, one) => all + (one.subscription?.monthly ?? 0), 0);
 
   return (
-    <div className={at(`floor ${run ? (agent ? "within" : "running") : "idle"}`)}>
+    <div className={at(`floor ${run ? (agent ? "within" : "running") : "idle"}`)} aria-busy={!isReady}>
       <section className={at("shop")} aria-label="The shop">
         <header className={at("band")}>
           <h2>The Third Drawer</h2>
           <p>Sells what lives in the third kitchen drawer.</p>
           <dl>
-            <Figure name="Customers" is={String(customers.length)} />
-            <Figure name="Owed" is={dollars(owed)} />
-            <Figure name="Monthly" is={dollars(monthly)} />
+            <Figure name="Customers" is={isReady ? String(customers.length) : NOT_YET} />
+            <Figure name="Owed" is={isReady ? dollars(owed) : NOT_YET} />
+            <Figure name="Monthly" is={isReady ? dollars(monthly) : NOT_YET} />
           </dl>
           <p className={at("tick")} aria-live="off">
-            <i key={last.no} />
-            <span>
-              Order {last.no}: {last.what}, {last.name}
-            </span>
+            <i key={last?.no} />
+            <span>{last ? `Order ${last.no}: ${last.what}, ${last.name}` : "Opening the shop"}</span>
           </p>
         </header>
-        <List {...{ order: nos, now, open, onOpen: setOpen }} {...(kept && !run && { came: kept.came })} />
+        {isReady ? (
+          <List {...{ order: nos, now, open, onOpen: setOpen }} {...(kept && !run && { came: kept.came })} />
+        ) : (
+          <Blank rows={CUSTOMERS} />
+        )}
         <p className={at("small-print")}>
           Nobody in here is real. The shop is yours alone and closes after an hour.{" "}
           <button
             type="button"
+            disabled={!isReady}
             onClick={() => {
               setKept(null);
               leave();
@@ -141,6 +152,7 @@ function Floor() {
           <p className={at("asked")}>
             <span>
               {run.says}
+              {isDone && <small>What our checks found in each copy. Mistakes stay there.</small>}
               {run.earlier && (
                 <small>
                   {run.earlier.by.length < run.agents.length && run.earlier.by.join(" and ") + ": "}
@@ -170,13 +182,13 @@ function Floor() {
               />
             </World>
           ) : (
-            <Copies agents={run.agents} order={nos} open={open} onOpen={setOpen} onEnter={enter} />
+            <Copies agents={run.agents} order={nos} open={open} onOpen={setOpen} onEnter={setInside} />
           )}
         </div>
       ) : kept ? (
         <KeptNote kept={kept} rows={rows} onNext={() => setKept(null)} />
       ) : (
-        <Ask onStart={() => setOpen(null)} />
+        <Ask isReady={isReady} onStart={() => setOpen(null)} />
       )}
     </div>
   );

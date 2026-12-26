@@ -3,7 +3,6 @@ import { at } from "./at";
 import { useQuery, World } from "convex-elsewhere/react";
 import type { FunctionReturnType } from "convex/server";
 import { api } from "../../../convex/_generated/api";
-import { count } from "../../../convex/shop/words";
 import type { Finds, Look } from "./look";
 import { visitor } from "../../live/visitor";
 import { quoted, marksOf } from "./deeds";
@@ -15,12 +14,14 @@ const READING: Record<string, string> = {
   Plain: "Was told nothing but your words.",
   Thorough: "Was told to do the whole job.",
 };
+/** So many sentences fit above the list of one copy. */
+const MOST = 3;
 type Props = {
   agents: Agent[];
   order: number[];
   open: number | null;
   onOpen: (no: number | null) => void;
-  onEnter: (world: string, no?: number) => void;
+  onEnter: (world: string) => void;
 };
 
 export const Copies = ({ agents, ...rest }: Props) => (
@@ -37,7 +38,6 @@ function Copy({ agent, order, open, onOpen, onEnter }: Omit<Props, "agents"> & {
   const rows = useQuery(api.shop.counter.view, { visitor: visitor() });
   const look: Look | null | undefined = useQuery(api.shop.look.look, { visitor: visitor() });
   const nameOf = (no: number) => rows?.find((row) => row.no === no)?.name ?? "";
-  const isNarrow = () => matchMedia("(max-width: 900px)").matches;
   return (
     <section className={at(`plaster ${agent.state}`)} aria-label={`The copy of ${agent.name}`}>
       <header className={at("band")}>
@@ -47,11 +47,10 @@ function Copy({ agent, order, open, onOpen, onEnter }: Omit<Props, "agents"> & {
             {agent.calls.at(-1)?.says ?? READING[agent.name] ?? "Reading the list."}
           </p>
         ) : (
-          <Found agent={agent} finds={look?.finds ?? []} most={3} />
+          <Found agent={agent} finds={look?.finds ?? []} />
         )}
-        {agent.state !== "working" && look && <p className={at("tally")}>{tally(look.finds)}</p>}
         <button type="button" className={at("secondary small")} onClick={() => onEnter(agent.world)}>
-          Look<span className={at("wide")}> inside</span>
+          Look inside
         </button>
       </header>
       <ol>
@@ -67,12 +66,11 @@ function Copy({ agent, order, open, onOpen, onEnter }: Omit<Props, "agents"> & {
                   type="button"
                   className={at(`cell ${first.kind}`)}
                   aria-label={`${nameOf(no)}: ${marks.map(({ says }) => says).join(", ")}`}
-                  onClick={() => (isNarrow() ? onEnter(agent.world, no) : onOpen(open === no ? null : no))}
+                  onClick={() => onOpen(open === no ? null : no)}
                 >
                   <span className={at("long")}>
                     {[first.says, ...others.map(({ says }) => says.toLowerCase())].join(", ")}
                   </span>
-                  <span className={at("short")}>{first.short}</span>
                 </button>
               )}
               {open === no && (
@@ -88,42 +86,47 @@ function Copy({ agent, order, open, onOpen, onEnter }: Omit<Props, "agents"> & {
   );
 }
 
-/** Where there is no room for sentences. */
-function tally(finds: Finds): string {
-  const bad = finds.filter(({ bad }) => bad).length;
-  return bad ? count(bad, "warning") : finds.length ? "No warnings" : "No change";
-}
-
 /** What somebody should know before they keep it. The worst comes first. */
 export function Found({
   agent,
   finds,
-  most,
   onPoint,
 }: {
   agent: Agent;
   finds: Finds;
-  most: number;
+  /** Inside a copy there is room for all of it, and a sentence shows whom it is about. */
   onPoint?: (who: number[]) => void;
 }) {
   if (agent.state === "failed")
     return <p className={at("does")}>The AI did not answer. Try again in a minute.</p>;
   if (!finds.length) return <p className={at("does")}>Changed nothing. {agent.said && quoted(agent.said)}</p>;
-  const shown = finds.slice(0, most);
+  if (!onPoint)
+    return (
+      <ul className={at("finds")}>
+        {finds.slice(0, MOST).map(({ says, bad }) => (
+          <li key={says} className={at(bad ? "bad" : "")}>
+            {says}
+          </li>
+        ))}
+        {finds.length > MOST && <li>And {finds.length - MOST} more</li>}
+      </ul>
+    );
+  const told = ({ says, who }: Finds[number]) => (
+    <button key={says} type="button" onClick={() => onPoint(who)} onPointerEnter={() => onPoint(who)}>
+      {says}
+    </button>
+  );
+  const plain = finds.filter(({ bad }) => !bad);
   return (
     <ul className={at("finds")}>
-      {shown.map(({ says, who, bad }) => (
-        <li key={says} className={at(bad ? "bad" : "")}>
-          {onPoint ? (
-            <button type="button" onClick={() => onPoint(who)} onPointerEnter={() => onPoint(who)}>
-              {says}
-            </button>
-          ) : (
-            says
-          )}
-        </li>
-      ))}
-      {finds.length > most && <li className={at("more")}>And {finds.length - most} more</li>}
+      {finds
+        .filter(({ bad }) => bad)
+        .map((find) => (
+          <li key={find.says} className={at("bad")}>
+            {told(find)}
+          </li>
+        ))}
+      {plain.length > 0 && <li className={at("counts")}>{plain.map(told)}</li>}
     </ul>
   );
 }

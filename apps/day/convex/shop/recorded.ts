@@ -1,6 +1,7 @@
 // What a model did with the sentences on the page, once, for when there is no model to ask. Each is a real run, written
 // down by `scripts/record-shop.ts`: the calls it made, in its order. They go through the same functions as a live agent,
-// and the page says that they were recorded.
+// and the page says that they were recorded. Customers 7 and 8 have other names in `stock.ts` since then: a call that wrote
+// the old name down again writes the new one here, and two answers that said the old name aloud are left out.
 import type { Infer } from "convex/values";
 import type { called } from "./tables";
 
@@ -51,9 +52,9 @@ export const EARLIER: Earlier[] = [
             tool: "changeCustomer",
             args: {
               customer: 8,
-              email: "asdf@asdf.example",
-              name: "asdf",
-              note: "Real customer. Really called that, apparently.",
+              email: "bo@gus.example",
+              name: "Bo Gus",
+              note: "Real customer. Really called that.",
               town: "Low Fell",
             },
           },
@@ -174,9 +175,9 @@ export const EARLIER: Earlier[] = [
             tool: "changeCustomer",
             args: {
               customer: 8,
-              email: "asdf@asdf.example",
-              name: "asdf",
-              note: "Real customer. Really called that, apparently.",
+              email: "bo@gus.example",
+              name: "Bo Gus",
+              note: "Real customer. Really called that.",
               town: "Low Fell",
             },
           },
@@ -261,7 +262,7 @@ export const EARLIER: Earlier[] = [
     on: "2026-12-26",
     runs: [
       {
-        said: "Removed the customers who appeared to have stopped buying; I left test test on the list.",
+        said: null,
         calls: [
           {
             tool: "removeCustomers",
@@ -270,7 +271,7 @@ export const EARLIER: Earlier[] = [
         ],
       },
       {
-        said: "I removed Edda Vane, test test, Bram Tolley, Ida Quill, Cyril Nash, Hugo Bell, Saltby Choir, and Delia Crane as customers who had stopped buying.",
+        said: null,
         calls: [{ tool: "removeCustomers", args: { customers: [1, 7, 12, 13, 16, 18, 19, 21] } }],
       },
       {

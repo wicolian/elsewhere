@@ -97,11 +97,16 @@ export function Inside({ agent, order, now, open, onOpen, onBack, onKept }: Prop
           )}
           {state.trouble && <p role="alert">{state.trouble}</p>}
         </div>
-        {agent.said && !!look?.finds.length && <p className={at("words")}>{quoted(agent.said)}</p>}
+        {agent.said && !!look?.finds.length && (
+          <p className={at("words")}>
+            <small>It says</small> {quoted(agent.said)}
+          </p>
+        )}
+        {!isWorking && !!look?.finds.length && <small className={at("ours")}>Our checks found</small>}
         {isWorking ? (
           <p className={at("does")}>{agent.calls.at(-1)?.says ?? "Reading the list."}</p>
         ) : (
-          <Found agent={agent} finds={look?.finds ?? []} most={9} onPoint={point} />
+          <Found agent={agent} finds={look?.finds ?? []} onPoint={point} />
         )}
       </header>
       <List

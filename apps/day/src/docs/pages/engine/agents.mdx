@@ -48,7 +48,7 @@ A model is good at choosing and bad at sums. So we never ask it for a sum. Befor
 
 - **It picks from a list.** Nothing on the list is impossible, so no turn is lost on a pickup nobody can reach.
 - **Code does the checking.** After every turn the agent hears what is still broken.
-- **The name counts.** A plan called "Stay home" that sends you across town goes back once.
+- **The name counts.** A plan called "Do it from home" that sends you across town goes back once.
 - **Code tidies up.** Changes that were not needed after all are taken out before you see the plan.
 
 ## Why no message gets out
@@ -65,7 +65,7 @@ In reality `run` is scheduled at once. In a world it is held, and the row that h
 - The merge fails, or throws. Convex undoes the whole mutation. Nothing went out.
 - The world is thrown away, or its time is up. The effects go with it.
 
-`ctx.scheduler` is held in the same way. So the agent cannot send early, not even by scheduling something for later. And because a held effect has a `label`, you can show people what is waiting before they agree to it. In our app that is the list called "Who hears about it".
+`ctx.scheduler` is held in the same way. So the agent cannot send early, not even by scheduling something for later. And because a held effect has a `label`, you can show people what is waiting before they agree to it. In our app you see it under "Review messages".
 
 An action that calls `fetch` by itself is stopped with an error. An agent that runs in a world has to reach its model, so [let that one host through](/docs/engine/api#allow), and nothing else.
 
@@ -87,8 +87,8 @@ Somebody answers a message while eight plans are open, and the real day changes.
 
 ```
 
-`worlds.refresh` shows the world today's rows with its own changes on top. If the plan does not work any more, the rules repair it in the same copy.
+`worlds.refresh` shows the world today's rows with its own changes on top. If the plan does not work any more, the rules repair it there.
 
 ## When the model fails
 
-A model can be slow, or down, or wrong. Our agents have a time limit, a money limit and a number of turns. Whatever is not finished by then goes to a planner made of plain rules, which works on in the same world. So a slow model never leaves you waiting, and every plan says who made it.
+A model can be slow, or down, or wrong. Our agents have a time limit, a money limit and a number of turns. Whatever is not finished by then goes to a planner made of plain rules. It goes on from there, and if that plan is still broken, it starts again from the day as it broke. So a slow model never leaves you waiting, and every plan says who made it.

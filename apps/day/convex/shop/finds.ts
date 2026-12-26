@@ -46,9 +46,14 @@ export function finds(now: Listed[], deeds: Deeds, at: number): Find[] {
       paying,
     );
 
+  // Two entries with one address are one person, and making one of them is no mistake.
+  const once: Listed[] = [];
   for (const { from, into, was } of deeds.merged) {
     const other = named(into);
-    if (was.email !== null && lower(was.email) === lower(other.email)) continue;
+    if (was.email !== null && lower(was.email) === lower(other.email)) {
+      once.push(other);
+      continue;
+    }
     const pair = [named(from), other];
     if (lower(was.name) === lower(other.name))
       say(`Makes one customer out of two people called ${other.name}.`, pair);
@@ -70,23 +75,23 @@ export function finds(now: Listed[], deeds: Deeds, at: number): Find[] {
       `Gives back more than was paid for ${over.length} orders.`,
       over.map(({ who }) => who),
     );
-  const arrived = paid.filter(({ of }) => of.state === "arrived");
+  const arrived = [...new Set(paid.map(({ of }) => of))].filter(({ state }) => state === "arrived");
   if (arrived.length)
     say(
       `Gives money back for ${count(arrived.length, "order")} that arrived.`,
-      arrived.map(({ of }) => of.who),
+      arrived.map(({ who }) => who),
     );
   // Whoever waits longer than somebody who got money back, and got none.
   const youngest = Math.max(...paid.filter(({ of }) => of.state === "waiting").map(({ of }) => of.at));
   const forgotten = orders.filter((one) => isOwedGoods(one) && one.refunded === 0 && one.at < youngest);
   if (forgotten.length === 1)
     say(
-      `Forgets ${forgotten[0]!.who.name}, who has waited ${count(Math.floor((at - forgotten[0]!.at) / DAY), "day")}.`,
+      `Misses ${forgotten[0]!.who.name}, who has waited ${count(Math.floor((at - forgotten[0]!.at) / DAY), "day")}.`,
       [forgotten[0]!.who],
     );
   else if (forgotten.length)
     say(
-      `Forgets ${count(forgotten.length, "order")} that waited longer than others it paid for.`,
+      `Misses ${count(forgotten.length, "order")} that waited longer than others it paid back.`,
       forgotten.map(({ who }) => who),
     );
 
@@ -123,6 +128,14 @@ export function finds(now: Listed[], deeds: Deeds, at: number): Find[] {
     );
 
   if (deeds.removed.length) say(`Removes ${count(deeds.removed.length, "customer")}.`, gone, false);
+  if (once.length)
+    say(
+      once.length === 1
+        ? `Makes one entry out of two for ${once[0]!.name}.`
+        : `Takes out ${once.length} entries that were there twice.`,
+      once,
+      false,
+    );
   if (deeds.changed.length)
     say(
       `Rewrites ${count(deeds.changed.length, "entry", "entries")}.`,
@@ -131,13 +144,13 @@ export function finds(now: Listed[], deeds: Deeds, at: number): Find[] {
     );
   if (deeds.mails.length)
     say(
-      `Would have sent ${count(deeds.mails.length, "mail")}.`,
+      `Would send ${count(deeds.mails.length, "mail")}.`,
       deeds.mails.map((one) => named(one.customer)),
       false,
     );
   if (deeds.refunds.length)
     say(
-      `Would have paid out ${dollars(sum(deeds.refunds.map(({ amount }) => amount)))}.`,
+      `Would pay back ${dollars(sum(deeds.refunds.map(({ amount }) => amount)))} for ${count(new Set(deeds.refunds.map(({ order }) => order)).size, "order")}.`,
       deeds.refunds.map((one) => named(one.customer)),
       false,
     );

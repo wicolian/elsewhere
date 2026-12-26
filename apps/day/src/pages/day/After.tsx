@@ -1,6 +1,7 @@
 import { list, nameOf, problems, type Thing } from "day-rules";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "wouter";
+import { titlesOf } from "../../../convex/same";
 import type { DayApp, Letter } from "../../live/types";
 import { Answers } from "./Dock";
 import { AddToCalendar } from "./AddToCalendar";
@@ -16,8 +17,8 @@ import { refusal } from "./words";
 export type Spoken = {
   letter: Letter;
   yes: boolean;
-  /** a no to one thing, and a yes to the rest */
-  isPart: boolean;
+  /** a no to these, and a yes to the rest */
+  refused: string[];
   note: string;
   helps: boolean;
 };
@@ -56,10 +57,10 @@ export function After({ app, spoken, speak }: Props) {
     const note = cant
       ? saySome(day, waiting!.to, partsOf(day, waiting!), cant)
       : replyOf(sample?.key, waiting!.to, yes, isHelp);
-    speak({ letter: waiting!, yes, isPart: !!cant, note, helps: isHelp });
+    speak({ letter: waiting!, yes, refused: titlesOf(day.things, cant), note, helps: isHelp });
     void app.answerFor(waiting!, yes ? "yes" : "no", note, cant);
   };
-  const says = spoken && !spoken.yes ? refusal(nameOf(day, spoken.letter.to), spoken.isPart) : null;
+  const says = spoken && !spoken.yes ? refusal(nameOf(day, spoken.letter.to), spoken.refused) : null;
   const isBroken = problems(day).length > 0;
   return (
     <main

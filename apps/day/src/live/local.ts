@@ -21,6 +21,7 @@ import {
 } from "day-rules";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { shapesOf } from "../../convex/same";
+import { titlesOf } from "../../convex/same";
 import { HELD } from "./held";
 import type { DayApp, Letter, Plan, Yours } from "./types";
 import { understand } from "./understand";
@@ -222,7 +223,10 @@ function answered(now: Room, to: string, answer: "yes" | "no", note?: string, ca
   if (!letter) return now;
   const all = now.letters.map((one) =>
     one === letter
-      ? { ...one, state: answer, note: note ?? null, waits: null, partly: answer === "no" && !!cant }
+      ? {
+          ...{ ...one, state: answer, note: note ?? null, waits: null },
+          ...{ partly: answer === "no" && !!cant, refused: titlesOf(now.real.things, cant) },
+        }
       : one,
   );
   if (answer === "yes") return { ...now, letters: all };

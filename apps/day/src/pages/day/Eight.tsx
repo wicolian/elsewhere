@@ -7,7 +7,7 @@ import { InCopy } from "../../live/day";
 import type { DayApp, Plan } from "../../live/types";
 import { Steer } from "./Asked";
 import { Care } from "./Care";
-import { creedOf, Mugshot, Pitch } from "./Crew";
+import { creedOf, Mugshot, Pitch, type Part } from "./Crew";
 import { Tell } from "./Dock";
 import { Ruler } from "./Ruler";
 import { askedIn, canBeKept, inOneBreath, reasons } from "./captions";
@@ -116,7 +116,7 @@ export function Eight(props: Props) {
                     ? "Do this instead."
                     : top && !isMostlyThere(real, top)
                       ? "This much can be saved."
-                      : "Here is your day, fixed."
+                      : "This can save your day."
                 : "Still a conflict"}
           </h1>
           <p>
@@ -260,6 +260,9 @@ function Best(props: OneProps & { why: string | null; had: Had | undefined }) {
   const ref = useTrack({ model, id: plan.key, view: "row" });
   const missed = plan.unkept.find(canBeKept);
   const swap = without && !pending ? insteadOf(then, day, without.who) : null;
+  /** What its planner is telling you right now */
+  const [part, point] = useState<Part>(null);
+  const [isLong, unfold] = useState(false);
   return (
     <article className={"best" + (pending ? " working" : "")} data-plan={plan.key}>
       <Pitch
@@ -269,22 +272,33 @@ function Best(props: OneProps & { why: string | null; had: Had | undefined }) {
         words={pending ? null : inOneBreath(then, day, plan)}
         begins={props.listens && !pending}
         heard={props.heard}
+        tells={point}
       />
-      <div className="why">
+      <div className={"why" + (part ? " told" : "")}>
         <small>
-          <b>{plan.name}</b> <q>{creedOf(plan.key)}</q>
+          <b>{plan.name}</b> <q data-says={part === "creed"}>{creedOf(plan.key)}</q>
         </small>
-        <h2>{(isHere && decision(then, day)) || plan.name}</h2>
+        <h2 data-says={part === "decision"}>{(isHere && decision(then, day)) || plan.name}</h2>
         {pending ? (
           <p role="status">{fresh.doing}</p>
         ) : (
           (swap ?? why) && <p className="because">{swap ?? why}.</p>
         )}
         <dl>
-          {(isHere ? reasons(then, day, plan) : []).map(({ label, says }) => (
-            <div key={label}>
+          {(isHere ? reasons(then, day, plan, isLong || !box.mobile) : []).map(({ label, says, more }) => (
+            <div key={label} data-says={part === label}>
               <dt>{label}</dt>
-              <dd>{says}</dd>
+              <dd>
+                {says}
+                {!!more && (
+                  <>
+                    {" "}
+                    <button type="button" className="unfold" onClick={() => unfold(true)}>
+                      and {more} more
+                    </button>
+                  </>
+                )}
+              </dd>
             </div>
           ))}
         </dl>
@@ -303,9 +317,10 @@ function Best(props: OneProps & { why: string | null; had: Had | undefined }) {
         <button className="secondary" disabled={pending} onClick={() => open(plan.key)}>
           Look inside
         </button>
+        {app.state!.mine && <small>Nobody is told yet.</small>}
       </div>
       <div className="mini" ref={ref} style={{ width: w, height: line }}>
-        <Care row model={model} />
+        <Care row model={model} names={!box.mobile} />
       </div>
       <div className="times">
         <Ruler span={span} land={land} table />
@@ -341,9 +356,14 @@ function Row(props: RowProps) {
       data-planner={plan.earlier ? "recorded" : plan.by}
       data-plan={plan.key}
       className={"plan-row" + (pending ? " working" : "")}
-      style={{ height: line }}
+      style={{ minHeight: line }}
     >
-      <button disabled={pending || plan.failed} onClick={() => open(plan.key)} title={madeBy(plan)}>
+      <button
+        disabled={pending || plan.failed}
+        style={{ minHeight: line }}
+        onClick={() => open(plan.key)}
+        title={madeBy(plan)}
+      >
         <span className="row-name" style={{ width: mobile ? "100%" : names }}>
           <Mugshot of={plan.key} />
           <small>{plan.name}</small>
@@ -365,7 +385,7 @@ function Row(props: RowProps) {
           </span>
         </span>
       </button>
-      <div className="mini" ref={ref} style={{ left: names, width: w }}>
+      <div className="mini" ref={ref} style={{ left: names, width: w, height: line }}>
         <Care row model={model} than={pending ? undefined : top} />
       </div>
     </article>

@@ -21,6 +21,7 @@ export type Voice = {
   hush(): void;
   /** The second it is at, and the sound itself, for a mouth that goes with it */
   now(): number;
+  lasts(): number;
   sound(): Blob | null;
 };
 
@@ -52,6 +53,7 @@ export function useVoice(): Voice {
     state,
     hush,
     now: () => sound.current?.currentTime ?? 0,
+    lasts: () => sound.current?.duration || Infinity,
     sound: () => blob.current,
     ready() {
       hush();

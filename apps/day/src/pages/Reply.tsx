@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from "convex/react";
-import { inside } from "day-rules";
+import { inside, list } from "day-rules";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "wouter";
 import { api } from "../../convex/_generated/api";
@@ -99,18 +99,18 @@ const SETTLED: Record<Exclude<Letter["state"], "yes" | "no">, string> = {
 };
 
 function Receipt({ letter, children }: { letter: Letter; children: React.ReactNode }) {
-  const { state, to, sample, partly, note } = letter;
+  const { state, to, sample, partly, refused, note } = letter;
   const answered = state === "yes" || state === "no";
   const who = sample ? to : "You";
   const title = partly
-    ? `${who} said no to part of it.`
+    ? `${who} said no to ${list(refused)}.`
     : answered
       ? `${who} said ${state}.`
       : SETTLED[state];
   return (
     <section className="receipt" role="status">
       <h2>{title}</h2>
-      {partly && <p>The rest is a yes.</p>}
+      {partly && <p>Yes to the rest.</p>}
       {note && <p>{note}</p>}
       {children}
       {state !== "sending" && state !== "held" && (

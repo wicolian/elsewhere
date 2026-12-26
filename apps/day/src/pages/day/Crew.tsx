@@ -111,12 +111,26 @@ type PitchProps = {
   words: string | null;
   begins: boolean;
   heard(isWelcome: boolean): void;
+  /** Which line of the card it is at */
+  tells(part: Part): void;
 };
+/** A line of the card. The labels are those of `reasons`. */
+export type Part = "creed" | "decision" | "Changes" | "Not today" | "Works if" | null;
+/** The plan in one breath, sentence by sentence, with the line of the card that says the same. */
+function partAt(words: string, share: number): Part {
+  const all = words.split(/(?<=\.) /);
+  let left = share * words.length;
+  const at = all.findIndex((one) => (left -= one.length + 1) < 0);
+  const says = all[at] ?? all.at(-1)!;
+  if (says.startsWith("Not today")) return "Not today";
+  if (says.startsWith("It works if")) return "Works if";
+  return at === 0 ? null : at === 1 ? "decision" : "Changes";
+}
 /**
  * Tap a planner, and it tells you what it believes in, and then its plan. `begins`: it tells you the plan in one breath
  * without a tap, because you have just been on the phone.
  */
-export function Pitch({ app, plan, words, begins, heard }: PitchProps) {
+export function Pitch({ app, plan, words, begins, heard, tells }: PitchProps) {
   const [does, act] = useState<Does>("nod");
   const voice = useVoice();
   const aloud = app.talk?.aloud;
@@ -134,6 +148,20 @@ export function Pitch({ app, plan, words, begins, heard }: PitchProps) {
   }, [aloud, plan.key, filmed]);
   useEffect(() => void (filmed && fetchFilm(filmed).catch(() => {})), [filmed]);
   const isOn = does === "creed" || voice.state !== null;
+  const isSaying = voice.state === "saying";
+  const at = useRef(voice);
+  at.current = voice;
+  useEffect(() => {
+    if (does === "creed") tells("creed");
+    if (!isSaying || !words) return () => tells(null);
+    const look = () => tells(partAt(words, at.current.now() / at.current.lasts()));
+    look();
+    const id = setInterval(look, 120);
+    return () => {
+      clearInterval(id);
+      tells(null);
+    };
+  }, [does, isSaying, words, tells]);
   const isMine = useRef(false);
   useEffect(() => {
     if (!begins || !canSpeak || !words || isMine.current) return;
@@ -176,13 +204,7 @@ export function Pitch({ app, plan, words, begins, heard }: PitchProps) {
       aria-label={isOn ? "Stop" : `Hear ${plan.name}`}
       onClick={isOn ? stop : start}
     >
-      <OnFilm
-        of={plan.key}
-        does={voice.state === "saying" ? "talk" : does}
-        ended={go}
-        voice={voice}
-        filmed={filmed}
-      />
+      <OnFilm of={plan.key} does={isSaying ? "talk" : does} ended={go} voice={voice} filmed={filmed} />
       <span aria-hidden="true">{isOn ? "Stop" : "Hear me out"}</span>
     </button>
   );

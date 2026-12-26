@@ -78,7 +78,7 @@ export function DayPage({ app, other, call }: Props) {
       () => {
         history.current.delete(no.id ?? no.to);
         listen(hears.current);
-        blame({ who: no.to, says: refusal(nameOf(state.day, no.to), no.partly) });
+        blame({ who: no.to, says: refusal(nameOf(state.day, no.to), no.refused) });
         solve();
       },
       spoken ? 500 : 1900,
@@ -95,7 +95,7 @@ export function DayPage({ app, other, call }: Props) {
     speak(
       (now) =>
         now ?? {
-          ...{ letter: no, yes: false, isPart: no.partly },
+          ...{ letter: no, yes: false, refused: no.refused },
           ...{ note: no.note ?? "Sorry, I can’t.", helps: helps(state.day, no.to) },
         },
     );

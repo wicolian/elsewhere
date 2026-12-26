@@ -47,13 +47,17 @@ export function loads(before: Day, after: Day): Load[] {
   });
 }
 
+/** What somebody of the team is in charge of now and was not before, also when they were going to be there anyway. */
+export const takenOver = (before: Day, after: Day, who: string): Thing[] =>
+  theirs(after, who).filter((one) => one.doer === who && (cameFrom(before, one) ?? one).doer !== who);
+
 /** What a way out asks of a team, as numbers. */
 export type TeamMeasure = {
   problems: number;
   /** Who has to say yes, and who only hears of it. Nobody is in both. */
   asks: string[];
   tells: string[];
-  /** Minutes that change hands, the most one person takes, and how many take any. */
+  /** Minutes that change hands, the most one person takes, and how many are in charge of something new. */
   taken: number;
   heaviest: number;
   takers: number;
@@ -89,7 +93,7 @@ export function teamMeasure(
     ...{ problems, asks, taken: 0, moved: 0, gone: 0, shared: 0, extra: 0, keptBig: true },
     tells: [...new Set(heard.map(({ who }) => who))].filter((who) => !asks.includes(who)),
     heaviest: Math.max(0, ...carried.map(({ extra }) => extra)),
-    takers: takers.length,
+    takers: carried.filter(({ who }) => takenOver(before, after, who).length).length,
     fullest: Math.max(...carried.map(({ busy }) => busy)),
     overtime: carried.reduce((sum, { later }) => sum + later, 0),
     gap: MOST_GAP,

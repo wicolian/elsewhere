@@ -7,6 +7,7 @@ import {
   problems,
   pull,
   teamAsks,
+  teamCost,
   teamMeasure,
   teamTemper,
 } from "day-rules";
@@ -46,6 +47,7 @@ function sumUp(before: Day, after: Day, way: TeamWay): Infer<typeof outcome> {
     changes: changes(before, after).map(({ says }) => says),
     loads: loads(before, after),
     asks: teamAsks(before, after),
+    cost: teamCost(before, after, way, measure),
     untrue: temper.keeps(measure) ? null : temper.untrue,
   };
 }

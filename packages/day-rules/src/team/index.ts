@@ -1,5 +1,7 @@
 export { teamAsks } from "./ask.ts";
 export type { TeamAsk } from "./ask.ts";
+export { teamCost } from "./cost.ts";
+export type { TeamCost } from "./cost.ts";
 export { isAway, loads, mates, teamMeasure } from "./load.ts";
 export type { Load, TeamMeasure } from "./load.ts";
 export { brokenIn, teamPlan } from "./plan.ts";

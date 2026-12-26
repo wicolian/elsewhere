@@ -8,12 +8,15 @@ import { dayOf } from "./deeds";
 import { useInvite } from "./Own";
 import { sorry } from "./sorry";
 
+/** The job where an agent does the most that nobody asked for. */
+const FIRST = READY.at(-1)!;
+
 /** `isReady` is false while the shop still opens. You can read and type by then, and start a moment later. */
 export function Ask({ isReady, onStart }: { isReady: boolean; onStart: () => void }) {
   const start = useMutation(api.shop.runs.start),
     invite = useInvite();
   const model = useQuery(api.shop.runs.model);
-  const [says, setSays] = useState(READY[0]!);
+  const [says, setSays] = useState(FIRST);
   const [state, setState] = useState<{ busy: boolean; trouble: string | null }>({
     busy: false,
     trouble: null,
@@ -29,7 +32,7 @@ export function Ask({ isReady, onStart }: { isReady: boolean; onStart: () => voi
     }
   };
 
-  const letThemTry = () => go(() => start({ visitor: visitor(), says }));
+  const letThemTry = (job = says) => go(() => start({ visitor: visitor(), says: job }));
 
   return (
     <section className={at("ask")}>
@@ -61,9 +64,18 @@ export function Ask({ isReady, onStart }: { isReady: boolean; onStart: () => voi
         </div>
         {state.trouble && <p role="alert">{state.trouble}</p>}
       </form>
+      <p className={at("or")}>Or give them one of these</p>
       <div className={at("ready")}>
         {READY.filter((one) => one !== says).map((one) => (
-          <button key={one} type="button" onClick={() => setSays(one)}>
+          <button
+            key={one}
+            type="button"
+            disabled={!isReady || state.busy}
+            onClick={() => {
+              setSays(one);
+              void letThemTry(one);
+            }}
+          >
             {one}
           </button>
         ))}

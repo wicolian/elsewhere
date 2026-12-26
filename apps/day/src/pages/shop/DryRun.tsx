@@ -169,7 +169,7 @@ function Floor({ isOpen }: { isOpen: boolean }) {
           <p className={at("asked")}>
             <span>
               {run.says}
-              {isDone && <small>What our checks found in each copy. Mistakes stay there.</small>}
+              {isDone && <small>Each did it in a copy. Nothing is real yet.</small>}
               {run.earlier && (
                 <small>
                   {run.earlier.by.length < run.agents.length && run.earlier.by.join(" and ") + ": "}
@@ -192,12 +192,25 @@ function Floor({ isOpen }: { isOpen: boolean }) {
             <World id={agent.world}>
               <Inside
                 {...{ agent, order: nos, now, open, onOpen: setOpen, onKept }}
-                keep={(settle) => keep({ ...me, world: agent.world, ...(settle && { settle }) })}
+                job={run.says}
+                keep={(settle, extras) =>
+                  keep({
+                    ...{ ...me, world: agent.world, ...(settle && { settle }) },
+                    ...(extras.length && { without: extras.map(({ kind, who }) => ({ kind, who })) }),
+                  })
+                }
                 other={{ says: "Back to all three", go: leave }}
               />
             </World>
           ) : (
-            <Copies agents={run.agents} order={nos} open={open} onOpen={setOpen} onEnter={setInside} />
+            <Copies
+              agents={run.agents}
+              job={run.says}
+              order={nos}
+              open={open}
+              onOpen={setOpen}
+              onEnter={setInside}
+            />
           )}
         </div>
       ) : own?.world ? (

@@ -20,6 +20,9 @@ export function KeptNote({ kept, rows, onNext }: { kept: Kept; rows: Listed[]; o
         {kept.changed ? `${count(kept.changed, "row")} changed in one go. ` : "Nothing had to change. "}
         {kept.sent > 0 && `${count(kept.sent, "mail or refund", "mails and refunds")} left, once each.`}
       </p>
+      {!!kept.left?.length && (
+        <p>Left out: {kept.left.map((one) => one[0]!.toLowerCase() + one.slice(1)).join(", ")}.</p>
+      )}
       {came.length > 0 && (
         <div className={at("came")}>
           <h2>

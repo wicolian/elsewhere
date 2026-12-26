@@ -12,6 +12,7 @@ import { all, customer, enter, shopOf, visitor } from "./door";
 import type { Writing } from "./door";
 import { sendOff } from "./guest";
 import { AGENTS, MANNERS } from "./job";
+import { leaving } from "./leave";
 import { EARLIER } from "./recorded";
 
 const LONGEST = 200;
@@ -118,10 +119,13 @@ export const keep = mutation({
     ...visitor,
     world: v.string(),
     settle: v.optional(v.union(v.literal("reality"), v.literal("world"))),
+    /** What the agent did and you do not want. */
+    without: v.optional(leaving),
   },
-  handler: async (ctx, { visitor, world, settle }) => {
-    // #region merge
+  handler: async (ctx, { visitor, world, settle, without }) => {
     const { shop, run, asOf } = await copyOf(ctx, visitor, world);
+    if (without?.length) await ctx.runMutation(internal.shop.leave.out, { visitor, what: without, world });
+    // #region merge
     const merged = await worlds.merge(ctx, world, { settle: () => settle });
     // #endregion
     if (!merged.ok)
@@ -150,10 +154,12 @@ export async function nowReal(
       stay.push(name);
     }
   }
+  // What was taken back in the copy is not on its way, so count what is.
+  const waiting = [...(await all(ctx, "shopMails", shop._id)), ...(await all(ctx, "shopRefunds", shop._id))];
   return {
     ok: true as const,
     changed: merged.added + merged.changed + merged.removed,
-    sent: merged.sent,
+    sent: Math.min(merged.sent, waiting.filter(({ state }) => state === "held").length),
     came: came.map(({ no }) => no),
     stay,
   };

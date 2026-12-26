@@ -8,7 +8,7 @@ const STATES = { sent: "Thinking", yes: "Said yes", no: "Said no", told: "Knows"
 /** Whoever you only have a call with is shown as where they are. */
 const DESKS: Record<string, string> = { school: "school", supplier: "online" };
 
-function Face({ person }: { person: Person | undefined }) {
+export function Face({ person }: { person: Person | undefined }) {
   const isDesk = person?.role === "desk";
   const toy = isDesk ? (DESKS[person.key] ?? "office") : `person${(person?.ink ?? 0) % 7}`;
   return (

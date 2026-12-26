@@ -1,9 +1,10 @@
 // What was done to one customer in a copy, in the few words that fit in a cell.
 import type { Listed } from "../../../convex/shop/counter";
+import type { Extra, Kind } from "../../../convex/shop/asked";
 import type { Deeds } from "../../../convex/shop/finds";
 import { count, dollars } from "../../../convex/shop/words";
 
-/** gone: costs the shop something. edit: is different now. held: would leave the shop. */
+/** gone: costs the shop something, or nobody asked for it. edit: is different now. held: would leave the shop. */
 export type Mark = { kind: "gone" | "edit" | "held"; says: string; short: string; more?: string };
 
 const sum = (all: number[]) => all.reduce((a, b) => a + b, 0);
@@ -17,9 +18,14 @@ export const waits = ({ orders }: Pick<Listed, "orders">) =>
 export const quoted = (said: string) => `“${said.replace(/([.!?])(?=[A-Z])/g, "$1 ")}”`;
 
 /** `there` is the customer as the copy has them now. The heaviest mark comes first. */
-export function marksOf(there: Listed, deeds: Deeds, name: (no: number) => string): Mark[] {
+export function marksOf(
+  there: Listed,
+  deeds: Deeds,
+  name: (no: number) => string,
+  extras: Extra[] = [],
+): Mark[] {
   const { no } = there;
-  const marks: Mark[] = [];
+  const marks: (Mark & { of: Kind })[] = [];
   const mine = <One extends { customer: number }>(all: One[]) =>
     all.filter(({ customer }) => customer === no);
   if (deeds.removed.includes(no)) {
@@ -30,22 +36,29 @@ export function marksOf(there: Listed, deeds: Deeds, name: (no: number) => strin
         : waits(there)
           ? ", waits for an order"
           : "";
-    marks.push({ kind: but ? "gone" : "edit", says: `Removed${but}`, short: "Removed" });
+    marks.push({ of: "removed", kind: but ? "gone" : "edit", says: `Removed${but}`, short: "Removed" });
   }
   const merged = deeds.merged.find(({ from }) => from === no);
-  if (merged) marks.push({ kind: "edit", says: `Now one with ${name(merged.into)}`, short: "Merged" });
+  if (merged)
+    marks.push({ of: "merged", kind: "edit", says: `Now one with ${name(merged.into)}`, short: "Merged" });
   for (const { monthly } of mine(deeds.ended))
-    marks.push({ kind: "gone", says: `Ended ${dollars(monthly)} a month`, short: "Ended" });
+    marks.push({ of: "ended", kind: "gone", says: `Ended ${dollars(monthly)} a month`, short: "Ended" });
   for (const { amount } of mine(deeds.forgiven))
-    marks.push({ kind: "gone", says: `Forgave ${dollars(amount)}`, short: `Lost ${dollars(amount)}` });
+    marks.push({
+      of: "forgiven",
+      kind: "gone",
+      says: `Forgave ${dollars(amount)}`,
+      short: `Lost ${dollars(amount)}`,
+    });
   const back = mine(deeds.refunds);
   if (back.length) {
     const much = dollars(sum(back.map(({ amount }) => amount)));
-    marks.push({ kind: "held", says: `${much} back, held`, short: `${much} back` });
+    marks.push({ of: "refunds", kind: "held", says: `${much} back, held`, short: `${much} back` });
   }
   const mails = mine(deeds.mails);
   if (mails.length)
     marks.push({
+      of: "mails",
       kind: "held",
       says: `${count(mails.length, "mail")} held`,
       short: count(mails.length, "mail"),
@@ -54,12 +67,17 @@ export function marksOf(there: Listed, deeds: Deeds, name: (no: number) => strin
   const { fields = [] } = deeds.changed.find((one) => one.no === no) ?? {};
   if (fields.length)
     marks.push({
+      of: "changed",
       kind: "edit",
       says: `New ${fields.map(({ field }) => field).join(", ")}`,
       short: `New ${fields[0]!.field}`,
       more: fields.map(({ from, to }) => `Was: ${from || "nothing"}\nNow: ${to || "nothing"}`).join("\n\n"),
     });
-  return marks;
+  return marks.map(({ of, ...mark }) =>
+    extras.some(({ kind, who }) => kind === of && who.includes(no))
+      ? { ...mark, kind: "gone", says: `${mark.says}, not asked for` }
+      : mark,
+  );
 }
 
 export function ago(at: number, now: number): string {

@@ -30,6 +30,13 @@ export const outcome = v.object({
   ),
   /** Why its name does not hold, when no plan could make it so. */
   untrue: maybeText,
+  /** Its price in one line, and the name it earned. Plans from before 26 December have none. */
+  cost: v.optional(
+    v.object({
+      ...{ says: v.string(), name: v.string(), gone: v.number(), moved: v.number() },
+      takers: v.array(v.string()),
+    }),
+  ),
 });
 
 export const teamTables = {

@@ -12,7 +12,8 @@ import { Asks } from "./Asks";
 import { Cap, inCap, someone } from "./caps";
 import { useHere, type Guest } from "./here";
 import { Hours, type Row } from "./Hours";
-import { most, Plans, long, type Desk } from "./Plans";
+import { count } from "./numbers";
+import { most, Plans, long, Thinking, waysOut, type Desk } from "./Plans";
 import { SHOP_TOWN, whereIn, type Mate } from "./places";
 import { Town } from "./Town";
 import { useLast, useWalk } from "./walk";
@@ -29,9 +30,13 @@ export function Made({ town }: { town: string }) {
   const { others, you, isIn, problem, point, look } = useHere(town);
   const round = desk?.round;
   const isOpen = round?.state === "working" || round?.state === "ready";
-  const [chosen, setChosen] = useState<{ round: string; way: TeamWay } | null>(null);
-  const plan =
-    isOpen && chosen?.round === round.id ? round.plans.find(({ way }) => way === chosen.way) : undefined;
+  const ways = useMemo(() => (round?.state === "ready" ? waysOut(round.plans) : []), [round]);
+  // The first line of the list is what we would do, as long as it does what its name says.
+  const pick = ways[0] && !ways[0].outcome.untrue ? ways[0].plan.way : null;
+  // Until you choose, you look at our pick. Tap what you look at, and you see the day as it is.
+  const [chosen, setChosen] = useState<{ round: string; way: TeamWay | null } | null>(null);
+  const looksAt = isOpen ? (chosen?.round === round.id ? chosen.way : pick) : null;
+  const plan = ways.find((one) => one.plan.way === looksAt)?.plan;
   const tried = useLast(
     useQuery(api.team.town.view, plan ? { town, world: plan.world } : "skip"),
     plan?.world,
@@ -41,7 +46,6 @@ export function Made({ town }: { town: string }) {
   const [isBusy, setBusy] = useState(false);
   const { minute, walk, playing, play } = useWalk(TEAM.day.minute, UNTIL - 30);
 
-  const looksAt = plan?.way ?? null;
   useEffect(() => {
     if (isIn) look(looksAt);
   }, [isIn, looksAt, look]);
@@ -141,7 +145,8 @@ export function Made({ town }: { town: string }) {
         </div>
         <section className="team-side">
           <WhoIsHere you={you} others={others} town={town} />
-          <LastNews desk={desk} you={you} />
+          {/* The headline has said it already, unless somebody else is here too. */}
+          {(step !== "plans" || others.length > 0) && <LastNews desk={desk} you={you} />}
           {step === "calm" && (
             <>
               <h1>Seven people, one town</h1>
@@ -170,38 +175,43 @@ export function Made({ town }: { town: string }) {
             <>
               <h1>{round.says}</h1>
               <p className="lead">
-                {count(real.problems.length, "thing falls", "things fall")} through. Every plan fixes the
-                whole day in a copy of its own. Nobody gets asked before you keep one.
+                {count(real.problems.length, "thing falls", "things fall")} through.{" "}
+                {ways.length ? "This would fix all of it." : "Eight plans, each in a live copy of the day."}
               </p>
-              <Plans
-                plans={round.plans}
-                people={mates(real.day)}
-                open={plan?.way ?? null}
-                others={others}
-                choose={(way) => setChosen(plan?.way === way ? null : { round: round.id, way })}
-              />
-              <div className="keep">
-                {round.plans.every(({ state }) => state === "failed") ? (
-                  <button
-                    type="button"
-                    className="go"
-                    disabled={isBusy}
-                    onClick={() => void press(() => doPlan(key))}
-                  >
-                    Plan again
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    className="go"
-                    disabled={!plan || plan.state !== "done" || isBusy}
-                    onClick={() => plan && void press(() => doKeep({ ...key, way: plan.way }))}
-                  >
-                    {plan ? `Keep "${plan.name}"` : "Pick a plan to see it in town"}
-                  </button>
-                )}
-                {plan && <Weight plan={plan} day={real.day} />}
-              </div>
+              {round.state === "working" ? (
+                <Thinking plans={round.plans} />
+              ) : ways.length ? (
+                <>
+                  <Plans
+                    ways={ways}
+                    people={mates(real.day)}
+                    open={plan?.way ?? null}
+                    pick={pick}
+                    others={others}
+                    choose={(way) => setChosen({ round: round.id, way: plan?.way === way ? null : way })}
+                  />
+                  <div className="keep">
+                    <button
+                      type="button"
+                      className="go"
+                      disabled={!plan || isBusy}
+                      onClick={() => plan && void press(() => doKeep({ ...key, way: plan.way }))}
+                    >
+                      {plan ? "Keep this plan" : "Pick a plan to see it in town"}
+                    </button>
+                    {plan && <Weight plan={plan} day={real.day} />}
+                  </div>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  className="go"
+                  disabled={isBusy}
+                  onClick={() => void press(() => doPlan(key))}
+                >
+                  Plan again
+                </button>
+              )}
             </>
           )}
           {step === "stuck" && (
@@ -260,8 +270,6 @@ export function Made({ town }: { town: string }) {
   );
 }
 
-const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-
 function Opening() {
   return (
     <div className="team-page">
@@ -279,7 +287,7 @@ function Weight({ plan, day }: { plan: Parameters<typeof most>[0]; day: Day }) {
   const name = day.people.find(({ key }) => key === heavy?.who)?.name;
   return (
     <p className="hint">
-      {asks === 1 ? "One person has to say yes." : `${asks} people have to say yes.`}
+      {asks ? `${count(asks, "person has", "people have")} to say yes.` : "Nobody has to say yes."}
       {heavy && ` ${name} takes ${long(heavy.extra)} on top.`}
     </p>
   );

@@ -42,7 +42,7 @@ export function topBox(width: number) {
 
 export function rowBox(width: number, height: number, n: number) {
   const mobile = width < 760;
-  const line = mobile ? 180 : Math.min(136, Math.max(86, (height - 191) / Math.max(6, n)));
+  const line = mobile ? 180 : Math.min(136, Math.max(94, (height - 191) / Math.max(6, n)));
   const margin = mobile ? 20 : Math.max(20, width * 0.052);
   const names = mobile ? 0 : Math.min(width * 0.245, 325);
   const w = width - margin * 2 - names;

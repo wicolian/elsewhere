@@ -394,9 +394,6 @@
   .day .day-heading:not(:has(p)) {
     padding-bottom: 28px;
   }
-  .day .compare-head {
-    flex-wrap: wrap;
-  }
   .day .comparison .steer {
     order: 3;
     flex: 1 0 100%;

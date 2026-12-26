@@ -15,9 +15,15 @@ export type Hurt = {
   adds: string[];
   /** How long every way takes now. */
   way: Minute | null;
+  /** They did not say how long, so nobody knows what the ways come to. */
+  isWayGuessed?: true;
 };
 
-export function hurtBy(day: Day, shock: Shock | null): Hurt {
+/**
+ * `isWayGuessed`: how long every way takes is a guess of ours. Somebody else may guess less, so what is only hit when we are
+ * right is not said to be.
+ */
+export function hurtBy(day: Day, shock: Shock | null, isWayGuessed = false): Hurt {
   if (!shock) return { acts: false, hits: [], breaks: [], adds: [], way: null };
   const had = new Set(problems(day).map(({ says }) => says)),
     after = applyShock(day, shock);
@@ -25,7 +31,7 @@ export function hurtBy(day: Day, shock: Shock | null): Hurt {
     ...shock.stuck.map(({ thing }) => thing),
     ...shock.move.map(({ thing }) => thing),
     ...problems(after)
-      .filter(({ says }) => !had.has(says))
+      .filter(({ kind, says }) => !had.has(says) && !(isWayGuessed && kind === "travel"))
       .flatMap(({ things }) => things),
   ]);
   return {
@@ -34,6 +40,7 @@ export function hurtBy(day: Day, shock: Shock | null): Hurt {
     breaks: [...new Set(day.things.filter(({ key }) => hit.has(key)).map(nameThing))],
     adds: shock.add.map(({ title }) => title),
     way: shock.travel,
+    ...(isWayGuessed ? { isWayGuessed: true as const } : {}),
   };
 }
 
@@ -51,11 +58,12 @@ export const isInNews = ({ acts, hits, way }: Hurt, shock: Shock | null): boolea
     (way !== null && (shock.travel !== null || !!shock.rides?.length)));
 
 /** The same in one short line. Only for a day with something in it: before that, nobody can say what it does. */
-export function sayHurt({ acts, breaks, adds, way }: Hurt): string {
+export function sayHurt({ acts, breaks, adds, way, isWayGuessed }: Hurt): string {
   if (!acts) return "Heard, but it moves nothing on your day";
   if (breaks.length)
     return `Hits ${breaks.length > 3 ? `${breaks.slice(0, 2).join(", ")} and ${breaks.length - 2} more` : list(breaks)}`;
   if (adds.length)
     return `New today: ${list(adds.map((title) => title.charAt(0).toLowerCase() + title.slice(1)))}`;
-  return way === null ? "Your day still works" : `Every way takes ${way} minutes now`;
+  if (way === null) return "Your day still works";
+  return isWayGuessed ? "Every way takes longer now" : `Every way takes ${way} minutes now`;
 }

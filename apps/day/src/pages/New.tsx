@@ -1,4 +1,5 @@
 import { useMutation, useQuery } from "convex/react";
+import { isSoon } from "day-rules";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useHistoryState } from "wouter/use-browser-location";
@@ -52,14 +53,15 @@ export function New() {
 
   const later = useMemo(() => picked ?? dayIn(text) ?? guess(text), [picked, text]);
   const midnight = midnightOf(later);
-  const { day, marks, notes, open, troubles, lengths, needsMore } = useMemo(
-    () => understand(text, blank(midnight)),
-    [text, midnight],
+  const helped = useQuery(api.words.read.helped);
+  const { day, shown, marks, notes, open, troubles, lengths, needsMore } = useMemo(
+    () => understand(text, blank(midnight), helped),
+    [text, midnight, helped],
   );
   const calm = useCalm(
     useMemo(
-      () => ({ text, day, notes, open, troubles, lengths, needsMore }),
-      [text, day, notes, open, troubles, lengths, needsMore],
+      () => ({ text, day: shown, notes, open, troubles, lengths, needsMore }),
+      [text, shown, notes, open, troubles, lengths, needsMore],
     ),
     PART.test(text) ? 0 : PAUSE_MS,
   );
@@ -78,7 +80,6 @@ export function New() {
   const start = useMutation(api.days.start);
   const tell = useMutation(api.words.read.intoDay);
   const forget = useMutation(api.days.forget);
-  const helped = useQuery(api.words.read.helped);
   const build = async () => {
     if (building || !text.trim()) return;
     if (!day.things.length && helped === false && !needsMore) {
@@ -104,7 +105,7 @@ export function New() {
       if (given?.instead) await forget({ day: given.instead as typeof id, ...who }).catch(() => null); // it is gone already
       // Going back should show the words again, and not make another day of them.
       go("/new", { replace: true, state: { said: text } satisfies Given });
-      go(`/day/${id}`, { state: { said: text, meanwhile: day } satisfies Built });
+      go(`/day/${id}`, { state: { said: text, meanwhile: shown } satisfies Built });
     } catch (error) {
       setProblem(sentence(error));
       setBuilding(false);
@@ -261,7 +262,7 @@ export function New() {
 /** Which day somebody is talking about, when they say so. */
 function dayIn(text: string): 0 | 1 | null {
   if (/\btomorrow\b/i.test(text)) return 1;
-  return /\b(today|tonight|this (morning|afternoon|evening))\b/i.test(text) ? 0 : null;
+  return isSoon(text) || /\b(today|tonight|this (morning|afternoon|evening))\b/i.test(text) ? 0 : null;
 }
 
 /** Which day they mean when they don't say. */

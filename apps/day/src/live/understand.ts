@@ -7,6 +7,8 @@ import type { Mark } from "../pages/new/Words";
 
 export type Understood = {
   day: Day;
+  /** The same without what is only a guess and may be read another way later: never more goes wrong here than on the day they get. */
+  shown: Day;
   marks: Mark[];
   /** How many parts of the text are in no thing yet. The server reads them again, so there may be more to the day. */
   open: number;
@@ -25,6 +27,9 @@ export const FEW = 2;
 /** "Dentist is moved to 1" is a dentist at 1, and still news. */
 const MOVED = /\b(?:moved|rescheduled|pushed|postponed|shifted|brought forward)\b/i;
 
+const LATER = "read properly when you build your day",
+  NOT_READ = /^What (?:should I do with|does) /;
+
 /** A day with nothing in it but you. */
 export const blank = (midnight: number): Day => ({
   minute: minuteOf(midnight, Date.now()),
@@ -34,9 +39,10 @@ export const blank = (midnight: number): Day => ({
 
 /**
  * What these words make of a day, worked out in the browser while they are typed. The server takes the very same
- * steps, so the day that opens is the day you saw.
+ * steps, so the day that opens is the day you saw. `isReadAgain`: a model reads it once more on the way, and that knows more
+ * than the rules do. So what they are not sure of is not told as if it were so.
  */
-export function understand(text: string, before: Day): Understood {
+export function understand(text: string, before: Day, isReadAgain = false): Understood {
   const reading = hear(before, text);
   const { found } = byRules(before, reading);
   const { day, unsure } = takeIn(before, { ...found, unsure: [] }, text);
@@ -49,8 +55,13 @@ export function understand(text: string, before: Day): Understood {
   const isNewsOnly = n
     ? n <= FEW && (troubles.some(({ acts }) => !acts) || (n === 1 && !troubles.length && MOVED.test(text)))
     : troubles.length > 0;
+  const ways = troubles.filter(({ way }) => way !== null),
+    isWayGuessed = isReadAgain && ways.length > 0 && ways.every((one) => one.isWayGuessed);
+  const later = (one: { from: number; to: number }) =>
+    `“${text.slice(one.from, one.to).replace(/\s+/g, " ")}” is ${LATER}.`;
   return {
     day,
+    shown: isWayGuessed ? { ...day, travel: reading.day.travel } : day,
     // What they said and nobody understood is asked about first.
     needsMore: isNewsOnly && !open.length && !unsure.length,
     open: open.length + unsure.length,
@@ -62,7 +73,13 @@ export function understand(text: string, before: Day): Understood {
     notes: [
       ...reading.unsure.flatMap((one) =>
         one.kind === "guessed" || open.includes(one)
-          ? [{ says: one.says, guess: one.kind === "guessed" }]
+          ? [
+              {
+                // An hour is worth asking for. What we could not read at all is not.
+                says: isReadAgain && NOT_READ.test(one.says) ? later(one) : one.says,
+                guess: one.kind === "guessed",
+              },
+            ]
           : [],
       ),
       ...unsure.map((says) => ({ says, guess: false })),
@@ -70,7 +87,7 @@ export function understand(text: string, before: Day): Understood {
     ],
     troubles: reading.troubles.map(({ from, to, ...hurt }) => ({
       ...{ from, to, acts: hurt.acts },
-      does: sayHurt(hurt),
+      does: isReadAgain && !hurt.acts ? `This is ${LATER}` : sayHurt(hurt),
     })),
     lengths: Object.fromEntries(
       reading.pieces.flatMap(({ from, to, thing, guessed }) => {

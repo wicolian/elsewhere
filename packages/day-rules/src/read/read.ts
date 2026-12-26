@@ -32,6 +32,7 @@ import {
   STAY_IN,
   STAY_ON,
 } from "./sounds.ts";
+import { isStillOn, soonIn } from "./soon.ts";
 import { isTalk } from "./talk.ts";
 import { flat, inside } from "./text.ts";
 import type { Span } from "./text.ts";
@@ -159,7 +160,18 @@ function readWith(
           ),
         ])
       : null;
-  const take = (piece: Piece) => {
+  const take = (given: Piece) => {
+    const soon = given.time ? null : soonIn(inside(source, given), before.minute);
+    const piece: Piece = soon
+      ? {
+          ...given,
+          ...{ words: soon.words, minutes: null },
+          time: {
+            ...given,
+            ...{ role: "at", start: { minute: soon.at, sure: true, digital: true }, end: null },
+          },
+        }
+      : given;
     // "My shift starts at 11 now" gives the shift from before a new time.
     const again =
       deadlineAgain(piece) ??
@@ -376,7 +388,7 @@ function readWith(
         ask(c, "left out", `What does "${bare(quoted(c))}" change in your day?`);
       else pieces.push({ ...typed(c), thing: null, guessed: [] });
       const { from, to } = alone(c);
-      if (from < to) troubles.push({ from, to, ...hurtBy(day, trouble.each[i]!) });
+      if (from < to) troubles.push({ from, to, ...hurtBy(day, trouble.each[i]!, trouble.guessedWay[i]) });
     }
     for (const g of trouble.guessed) ask(wrong[g.clause]!, "guessed", g.says);
     if (trouble.missed.length < wrong.length) shock = trouble.shock;
@@ -491,7 +503,11 @@ function splitWrong(low: string, span: Span, isBad: (said: string) => boolean): 
       continue;
     // Not in the middle of "Kim and Theo bailed".
     if (!/ /.test(inside(low, left).trim()) && !isBad(inside(low, left))) continue;
-    if (isBad(inside(low, right)) || (isBad(inside(low, left)) && isNewMishap(inside(low, right))))
+    if (
+      isBad(inside(low, right)) ||
+      (isBad(inside(low, left)) &&
+        (isNewMishap(inside(low, right)) || isStillOn(inside(low, right), timesIn(low, right).length > 0)))
+    )
       return [...splitWrong(low, left, isBad), ...splitWrong(low, right, isBad)];
   }
   return [span];

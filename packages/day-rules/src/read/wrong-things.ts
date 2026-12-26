@@ -252,6 +252,8 @@ export function stayOn(c: Clause): boolean {
 }
 
 export function slower(c: Clause): boolean {
+  // "My train is cancelled", and that train is on the day. All the other ways are as long as they were.
+  if (ONE_RIDE.test(c.low) && !NOT_ONLY.test(c.low) && allOff(c)) return true;
   const low = c.low,
     length = c.length(),
     travel = Math.max(c.day.travel, RIDE_MINUTES);
@@ -281,6 +283,9 @@ export function noService(c: Clause): boolean {
     : slower(c);
 }
 
+const ONE_RIDE =
+    /\b(?:train|bus|coach|tram|ferry|boat|flight|plane)(?: (?:to|from|back|home)\b.*?)?(?:'s| is| was| got| has been| just)*(?: just| been)* (?:cancell?ed|off|not running|suspended)\b/,
+  NOT_ONLY = /\b(?:no|any|every|all|each|both|strikes?|\w+ delays?)\b/;
 function allOff(c: Clause): boolean {
   const off = SERVICES.filter(({ said }) => said.test(c.low)),
     isBy = (t: Thing) => SERVICES.find(({ title }) => title.test(t.title));

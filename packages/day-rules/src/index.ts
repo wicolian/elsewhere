@@ -46,6 +46,7 @@ export type { Way, Ways } from "./plan/ways.ts";
 export { whoIsOnlyMet } from "./read/only-met.ts";
 export { hourNotIn } from "./read/hour.ts";
 export { heeded } from "./read/not-to-miss.ts";
+export { isSoon } from "./read/soon.ts";
 export { isAsking, wishesIn } from "./read/wishes.ts";
 export { sayWish, withoutWish, withWishes } from "./wishes/join.ts";
 export { needsPlan, unkept } from "./wishes/unkept.ts";

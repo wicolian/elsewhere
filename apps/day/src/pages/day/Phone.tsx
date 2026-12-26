@@ -48,8 +48,14 @@ export function Phone({ app, letter, spoken, answer, heard, close }: Props) {
           <i className="speaker" />
           {spoken ? (
             <>
+              <h2 className={"verdict " + (spoken.yes ? "yes" : "no")} role="status">
+                <svg viewBox="0 0 20 20" aria-hidden="true">
+                  <path d={spoken.yes ? "M4 10.5 8.2 15 16 5.5" : "M5 5l10 10M15 5 5 15"} />
+                </svg>
+                {person.name} says {spoken.yes ? "yes" : spoken.isPart ? "no to some of it" : "no"}
+              </h2>
               {line ? (
-                <Talk line={line} done={heard} />
+                <Talk line={line} done={heard} lingers={LINGERS_MS} />
               ) : (
                 <Said ink={person.ink} words={spoken.note} done={heard} />
               )}
@@ -115,6 +121,9 @@ export function Phone({ app, letter, spoken, answer, heard, close }: Props) {
     </section>
   );
 }
+
+/** Long enough to tap "Play again", and too short to wait for. */
+const LINGERS_MS = 2800;
 
 type EachProps = {
   day: Day;

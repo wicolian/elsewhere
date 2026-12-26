@@ -31,7 +31,7 @@
   transition: opacity 0.2s var(--ease);
 }
 .toy-film button:disabled {
-  opacity: 0;
+  opacity: 0.8;
 }
 .message .toy-film {
   margin-bottom: 20px;
@@ -94,6 +94,7 @@
 }
 @media (max-width: 850px) {
   .message .toy-film {
+    width: min(100%, 44svh);
     margin-inline: auto;
   }
 }

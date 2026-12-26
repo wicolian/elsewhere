@@ -69,11 +69,12 @@ const MOST_SLACK = 120;
 
 const FAMILY =
   /\b(?:mum|mom|mummy|mommy|dad|daddy|mother|father|gran|granny|grandma|nan|nana|grandpa|grandad|granddad|wife|husband|partner|girlfriend|boyfriend|fianc[eé]e?|brother|sister|aunt|uncle|cousin|nanny|sitter|babysitter|childminder)$/i;
+export const isFamily = (name: string) => FAMILY.test(name);
 /** They can do your pitch. You would still rather ask somebody else. */
 const ABOVE = /\b(?:boss|manager|client|customer)\b/i;
 /** Family, whoever is around your child, and whoever has something in hand today or comes along to help. */
 const isClose = (day: Day, who: string) =>
-  FAMILY.test(nameOf(day, who)) ||
+  isFamily(nameOf(day, who)) ||
   day.things.every((t) => !inThing(t, who)) ||
   day.things.some(
     (t) => t.doer === who || (t.with.includes(who) && (isErrand(t.title) || childIn(day, t) !== undefined)),

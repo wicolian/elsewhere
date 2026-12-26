@@ -1,10 +1,10 @@
-import { isNamedIn } from "./fixed.ts";
+import { isJob, isNamedIn } from "./fixed.ts";
 import { whereYouAre } from "./here.ts";
 import { isRide } from "./journey.ts";
 import { comesFirst } from "./levers.ts";
 import { nightEnds, nowIn } from "./now.ts";
 import { HOME } from "./types.ts";
-import type { Block, Day, Shock, Thing } from "./types.ts";
+import type { Block, Day, Firm, Shock, Thing } from "./types.ts";
 import { childIn, isLift, nameThing, personOf, upper } from "./words.ts";
 
 /**
@@ -46,7 +46,9 @@ export function applyShock(day: Day, shock: Shock): Day {
         if (!to && why === undefined) return t;
         return {
           ...t,
-          ...(to ? { start: to.start, end: to.end, firm: [...new Set([...t.firm, "time" as const])] } : {}),
+          ...(to
+            ? { start: to.start, end: to.end, firm: [...new Set([...t.firm, ...firmOnce(day, t, to)])] }
+            : {}),
           ...(why === undefined ? {} : { stuck: why }),
           ...(rides.has(t.key) ? { ride: "lost" } : {}),
         };
@@ -61,6 +63,12 @@ export function applyShock(day: Day, shock: Shock): Day {
     blocks: here ? [...after.blocks, here] : after.blocks,
     things: after.things.map((t) => tooLate(after, moves, t)),
   };
+}
+
+/** You are at work and they need you longer. That is the news itself, so walking out is no way round it. */
+function firmOnce(day: Day, was: Thing, to: { end: number }): Firm[] {
+  const hasToStay = isJob(was) && was.doer === "you" && was.start < nowIn(day) && to.end > was.end;
+  return hasToStay ? ["time", "today"] : ["time"];
 }
 
 /** Your train leaves later, and what you wanted to do there in the meantime can't be. When it leaves earlier, the same is true at home. */

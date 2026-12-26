@@ -341,7 +341,9 @@ export const compared = internalMutation({
   args: {
     ask: v.id("asks"),
     marks: v.array(v.string()),
-    ways: v.array(v.object({ agent: v.id("agents"), pulls: v.array(pulled) })),
+    ways: v.array(
+      v.object({ agent: v.id("agents"), pulls: v.array(pulled), doing: v.string(), byRules: v.boolean() }),
+    ),
     best: v.array(v.id("agents")),
   },
   handler: async (ctx, { ask: id, marks, ways, best }) => {

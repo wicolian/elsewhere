@@ -1,3 +1,4 @@
+import { favoursOf } from "../favours.ts";
 import { NOTHING } from "../plan/lost.ts";
 import type { Lost } from "../plan/lost.ts";
 import { FEW_STEPS, givenUp, rescue } from "../plan/rescue.ts";
@@ -31,9 +32,17 @@ function lookFor(day: Day, all: Wish[]): Hopes {
   if (works(all)) return { wishes: all, lost, rivals: NOTHING };
 
   // One that is too much, or a little too much.
+  const isHelped = (one: Wish) => one.kind === "spare" && favoursOf(day, one.who, all).length > 0;
+  const without = (which: (one: Wish) => boolean) =>
+    all.flatMap((one, i) => (which(one) ? [all.toSpliced(i, 1)] : []));
+  const withSofter = (which: (one: Wish) => boolean) =>
+    all.flatMap((one, i) => (which(one) && softer(one).length ? [all.toSpliced(i, 1, ...softer(one))] : []));
+  // Whoever is not to be asked any more goes before a thing that stays where it is.
   const instead = [
-    ...all.flatMap((one, i) => (softer(one).length ? [all.toSpliced(i, 1, ...softer(one))] : [])),
-    ...all.map((_, i) => all.toSpliced(i, 1)),
+    ...withSofter(({ kind }) => kind !== "spare"),
+    ...without((one) => !isHelped(one)),
+    ...withSofter(isHelped),
+    ...without(isHelped),
   ];
   const found = instead.find(works) ?? asManyAsGo(all, works);
   const left = all.filter((one) => !found.includes(one));
@@ -56,11 +65,13 @@ function asManyAsGo(all: Wish[], works: (wishes: Wish[]) => boolean): Wish[] {
   return kept;
 }
 
-/** Lunch can't stay at one, but there can be lunch. */
-const softer = (wish: Wish): Wish[] =>
-  wish.kind === "keep" && wish.what.length > 1 && wish.what.includes("today")
+/** Lunch can't stay at one, but there can be lunch. Nobody but Jo can stay with Leo, but nobody asks Jo for more. */
+function softer(wish: Wish): Wish[] {
+  if (wish.kind === "spare") return wish.asIs ? [] : [{ ...wish, asIs: true }];
+  return wish.kind === "keep" && wish.what.length > 1 && wish.what.includes("today")
     ? [{ ...wish, what: ["today"] }]
     : [];
+}
 
 /** The day before and after, as they are when every wish that can come true has. */
 export function granted(before: Day, ...others: Day[]): Day[] {

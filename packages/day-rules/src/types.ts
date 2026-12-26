@@ -36,6 +36,8 @@ export type Person = {
   ink: number;
   /** Said no to something today. Then a plan gives them nothing more to do: a second favour right after a no is a lot to ask. */
   saidNo?: true;
+  /** Only somebody they meet today, as far as anybody knows. Nobody hands their child to such a person. */
+  met?: boolean;
 };
 
 /**
@@ -56,6 +58,8 @@ export type Thing = {
   end: Minute;
   /** The person who has to be there. null: nobody yet, which is a problem. */
   doer: string | null;
+  /** Whose it was before somebody took it over. Not there as long as it is with whoever always had it. */
+  whose?: string | null;
   /** Everyone else in it. */
   with: string[];
   /** 3: what today is about. */
@@ -90,11 +94,12 @@ export type Block = {
 
 /**
  * What they ask of every plan. The day itself stays as it is, so a wish that is taken back leaves no trace.
- * spare: nothing more for this person to do. keep: what `what` says about a thing stays as it is. wait: a thing may give way.
+ * spare: nothing for this person to do that is not their own. With `asIs`, which only the rules say, they go on with what
+ * they took over before, because nobody else can. keep: what `what` says about a thing stays as it is. wait: a thing may give way.
  * home: home from then on. free: nothing in that time. drive: no driving, so every way they go needs a lift or a taxi.
  */
 export type Wanted =
-  | { kind: "spare"; who: string }
+  | { kind: "spare"; who: string; asIs?: true }
   | { kind: "keep"; thing: string; what: Firm[] }
   | { kind: "wait"; thing: string }
   | { kind: "home"; from: Minute }

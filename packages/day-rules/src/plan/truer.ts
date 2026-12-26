@@ -6,7 +6,7 @@ import type { Day } from "../types.ts";
 import { isAsAsked } from "../wishes/as-asked.ts";
 import { granted } from "../wishes/possible.ts";
 import { plan } from "./plan.ts";
-import { follow, replay } from "./pulls.ts";
+import { follow, replay, withReturns } from "./pulls.ts";
 import type { Pull } from "./pulls.ts";
 import { idOf, variants } from "./search.ts";
 
@@ -32,7 +32,8 @@ export function untrue(before: Day, day: Day, temper: Temper): string | null {
  */
 export function truer(real: Day, works: Day, temper: Temper): Pull[] | null {
   const [before, day] = granted(real, works) as [Day, Day];
-  const pulls = makeTrue(before, day, temper);
+  const found = makeTrue(before, day, temper),
+    pulls = found && withReturns(works, day, found);
   const made = pulls && before !== real ? follow(works, pulls) : null;
   return pulls && (before === real || (made && isAsAsked(real, made.day))) ? pulls : null;
 }

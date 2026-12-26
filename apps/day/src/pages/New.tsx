@@ -44,9 +44,9 @@ export function New() {
 
   const later = picked ?? dayIn(text) ?? (new Date().getHours() >= EVENING ? 1 : 0);
   const midnight = midnightOf(later);
-  const { day, marks, notes } = useMemo(() => understand(text, blank(midnight)), [text, midnight]);
+  const { day, marks, notes, missing } = useMemo(() => understand(text, blank(midnight)), [text, midnight]);
   const calm = useCalm(
-    useMemo(() => ({ day, notes }), [day, notes]),
+    useMemo(() => ({ day, notes, missing }), [day, notes, missing]),
     PART.test(text) ? 0 : PAUSE_MS,
   );
 
@@ -115,7 +115,7 @@ export function New() {
             {later ? "I mean today" : "I mean tomorrow"}
           </button>
         </div>
-        <Preview day={calm.day} />
+        <Preview day={calm.day} missing={calm.missing} />
         <form
           aria-busy={building}
           onSubmit={(event) => {

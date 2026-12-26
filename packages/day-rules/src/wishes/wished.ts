@@ -1,7 +1,8 @@
+import { favoursOf, handed, ownerOf } from "../favours.ts";
 import { originOf } from "../parts.ts";
 import { HOME } from "../types.ts";
 import type { Block, Day, Minute, Thing, Wish } from "../types.ts";
-import { clock } from "../words.ts";
+import { clock, whoIn } from "../words.ts";
 
 /** Until the next morning. */
 const NIGHT_ENDS: Minute = 30 * 60;
@@ -27,7 +28,10 @@ function grant(day: Day, wishes: readonly Wish[]): Day {
   const people = day.people.map((one) =>
     spared.has(one.key) && !one.saidNo ? { ...one, saidNo: true as const } : one,
   );
-  const things = day.things.map((one) => asWished(day, one, wishes));
+  const back = new Set(
+    wishes.flatMap((one) => (one.kind === "spare" && !one.asIs ? favoursOf(day, one.who, wishes) : [])),
+  );
+  const things = day.things.map((one) => asWished(day, one, wishes, back.has(one)));
   // "It can wait" also holds for what everybody knows about an exam, so the rules have to go on hearing it.
   const waits = wishes.filter(({ kind }) => kind === "wait");
   const isSame = (all: readonly unknown[], old: readonly unknown[]) => all.every((one, i) => one === old[i]);
@@ -77,23 +81,33 @@ function hoursOf(wish: Wish): Block[] {
 
 /** One thing, twice asked for, is one thing: the rules know by that what has changed. */
 const versions = new WeakMap<Thing, Map<string, Thing>>();
-function asWished(day: Day, thing: Thing, wishes: readonly Wish[]): Thing {
+function asWished(day: Day, thing: Thing, wishes: readonly Wish[], isBack: boolean): Thing {
   const own = originOf(thing.key);
-  let next = thing;
+  let next = isBack ? withoutThem(day, thing, wishes) : thing;
   for (const wish of wishes) {
     if (wish.kind === "keep" && wish.thing === own && !wish.what.every((one) => next.firm.includes(one)))
       next = { ...next, firm: [...new Set([...next.firm, ...wish.what])] };
     if (wish.kind === "wait" && wish.thing === own && (next.weight > 1 || next.firm.includes("today")))
       next = { ...next, weight: 1, firm: next.firm.filter((one) => one !== "today") };
-    if (wish.kind === "drive" && needsDriving(day, thing))
+    if (wish.kind === "drive" && needsDriving(day, next))
       next = { ...next, ride: "lost", stuck: "You'd rather not drive" };
   }
   if (next === thing) return thing;
   let all = versions.get(thing);
   if (!all) versions.set(thing, (all = new Map()));
-  const id = JSON.stringify([next.weight, next.firm, next.ride, next.stuck]);
+  const id = JSON.stringify([next.doer, next.weight, next.firm, next.ride, next.stuck]);
   if (!all.has(id)) all.set(id, next);
   return all.get(id)!;
+}
+
+/** What they only did as a favour is with whoever it belongs to again, and whoever they were to drive needs another way. */
+function withoutThem(day: Day, thing: Thing, wishes: readonly Wish[]): Thing {
+  const isSpared = (who: string | null | undefined) =>
+    wishes.some((one) => one.kind === "spare" && !one.asIs && one.who === who);
+  const own = isSpared(thing.doer) ? handed(thing, ownerOf(thing)) : thing;
+  return isSpared(own.ride)
+    ? { ...own, ride: "lost", stuck: `You'd rather not ask ${whoIn(day, own.ride!)}` }
+    : own;
 }
 
 /** Somewhere you still have to go, and nobody has said how. */

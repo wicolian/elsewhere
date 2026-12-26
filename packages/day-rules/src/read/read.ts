@@ -1,5 +1,4 @@
 import { kindOf } from "../kinds.ts";
-import { problems } from "../problems.ts";
 import type { Day, Minute, Shock, Thing } from "../types.ts";
 import { agree, doThing, isLift, nameThing, upper } from "../words.ts";
 import { withoutBrackets } from "./brackets.ts";
@@ -8,6 +7,7 @@ import { fitted, fromHome } from "./fit.ts";
 import { Helpers } from "./helpers.ts";
 import { nearIn } from "./near.ts";
 import { isSameTime, namedIn, toldAgain } from "./new-times.ts";
+import { isInTrouble, whoIsOnlyMet } from "./only-met.ts";
 import { People } from "./people.ts";
 import { SOMEBODY_NEW, clauses, cuts, piecesIn } from "./pieces.ts";
 import type { Piece } from "./pieces.ts";
@@ -66,7 +66,7 @@ export function read(text: string, { minute, day: about }: { minute: Minute; day
     if (quoted(span)) unsure.push({ ...typed(span), kind, says });
   };
 
-  const helpers = new Helpers(people, before.minute, before.wrong !== null || problems(before).length > 0),
+  const helpers = new Helpers(people, before.minute, isInTrouble(before)),
     gone: Gone[] = [];
   const told = clauses(low).flatMap((c) => withoutHelp(source, c, helpers, gone));
   // An aside is about help, or bad news, or for nobody but themselves.
@@ -243,6 +243,8 @@ export function read(text: string, { minute, day: about }: { minute: Minute; day
     if (trouble.missed.length < wrong.length) shock = trouble.shock;
   }
   day = { ...day, people: people.all.filter((p) => helpers.has(p.key) || isIn(p.key, before, day, shock)) };
+  const helps = day.blocks.filter((one) => !before.blocks.includes(one)).map(({ who }) => who);
+  day = { ...day, people: whoIsOnlyMet(before, day, text, helps) };
   if (text.length > MOST)
     unsure.push({
       from: MOST,
@@ -403,8 +405,10 @@ function aboutIt(said: string, clause: Span, all: readonly Span[], drafts: reado
 /** You go to the dentist or the playground with your child. Nobody takes a friend along, and "my husband Raj" says who he is. */
 const FOR_A_CHILD =
   "(?:dentist|orthodontist|hygienist|doctor|gp|pa?ediatrician|optician|speech therap(?:y|ist)|vaccination|jab|check-?up|playground|soft play|play ?date|(?:toddler|baby) (?:group|class)|bath ?time|bed ?time)";
+const SCHOOL_RUN =
+  "(?:school|nursery|kindergarten|daycare|preschool) (?:run|pick[ -]?up|drop[ -]?off|collection)";
 const WITH_YOUR_CHILD = new RegExp(
-  `\\b${FOR_A_CHILD}s? (?:.* )?(?:with|for) (?!(?:my|your|our|the)\\b)\\p{L}|^\\p{L}+'s ${FOR_A_CHILD}\\b`,
+  `\\b${FOR_A_CHILD}s? (?:.* )?(?:with|for) (?!(?:my|your|our|the)\\b)\\p{L}|^\\p{L}+'s ${FOR_A_CHILD}\\b|\\b${SCHOOL_RUN} for \\p{Lu}`,
   "iu",
 );
 

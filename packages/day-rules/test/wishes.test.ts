@@ -151,3 +151,40 @@ it("a plan that has to be different, or truer to its name, still does what they 
   }
   expect(ways).toBeGreaterThan(0);
 });
+
+it("whoever they no longer want to ask gives back what they only had as a favour, and keeps what is theirs", () => {
+  const day = broken("parent", "fever");
+  // The plan they kept: Jo looks after Leo while you are at the dentist. Then they think again.
+  const kept = pull(pull(day, "hand", { thing: "care", to: "jo" }).day, "move", {
+    thing: "dentist",
+    start: 885,
+  }).day;
+  const asked = asking(kept, { kind: "spare", who: "jo" });
+  expect(unkept(asked, asked).map((one) => one.says)).toEqual(["Jo looks after Leo."]);
+
+  const jos = (one: Day) => one.things.filter(({ doer, state }) => doer === "jo" && state === "on");
+  for (const one of eight(asked)) {
+    expect(jos(one.day)).toEqual([]);
+    expect(unkept(asked, one.day)).toEqual([]);
+    expect(problems(one.day, asked)).toEqual([]);
+  }
+
+  // When nobody else can, every plan still works, and says who it counts on.
+  const busy = (who: string, from: number, until: number) => ({
+    ...{ key: `busy-${who}`, who, from, until, where: null, why: "Busy." },
+  });
+  const alone = {
+    ...asked,
+    blocks: [...asked.blocks, busy("you", 870, 930), busy("dad", 750, 1080), busy("maya", 750, 1080)],
+  };
+  for (const one of eight(alone)) {
+    expect(problems(one.day, alone)).toEqual([]);
+    expect(unkept(alone, one.day).map((left) => left.says)).toEqual([
+      "Jo looks after Leo. No plan can change that.",
+    ]);
+  }
+
+  // Care that was Jo's before anything broke is no favour.
+  const own = { ...day, things: day.things.map((t) => (t.key === "care" ? { ...t, doer: "jo" } : t)) };
+  expect(unkept(asking(own, { kind: "spare", who: "jo" }), own)).toEqual([]);
+});

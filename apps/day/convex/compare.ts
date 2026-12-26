@@ -1,7 +1,7 @@
 // When all eight are done: whoever made the same day as somebody else gets another go, and then the best comes first.
 // The rules look at thousands of days for this. A mutation is stopped after a second, so it is an action.
 import { v } from "convex/values";
-import { further, promise, TEMPERS } from "day-rules";
+import { further, promise, quieter, TEMPERS } from "day-rules";
 import type { Day, TemperKey } from "day-rules";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
@@ -22,6 +22,8 @@ export type Marked = {
 };
 /** `mark` changes when the plan does. */
 export type Made = Marked & { day: Day; mark: string };
+/** `byRules`: these levers and no others. `doing` is what a person reads meanwhile. */
+export type Again = { agent: Id<"agents">; pulls: Pull[]; doing: string; byRules: boolean };
 export type ToCompare = { real: Day; made: Made[] } | null;
 
 export const plans = internalAction({
@@ -29,7 +31,7 @@ export const plans = internalAction({
   handler: (ctx, { ask }) =>
     watched("compare.plans", async () => {
       const seen: ToCompare = await ctx.runQuery(internal.crew.toCompare, { ask });
-      const ways = seen ? waysApart(seen.real, seen.made) : [];
+      const ways = seen ? waysOn(seen.real, seen.made) : [];
       await ctx.runMutation(internal.crew.compared, {
         ask,
         marks: seen?.made.map(({ mark }) => mark) ?? [],
@@ -44,15 +46,36 @@ export const plans = internalAction({
 
 const temperOf = (key: TemperKey) => TEMPERS.find((one) => one.key === key)!;
 
+/** Who goes again, and how. Whoever tells the fewest people is looked at last, when the others are what they will be. */
+function waysOn(real: Day, made: Made[]): Again[] {
+  const ways = waysApart(real, made);
+  return ways.length ? ways : fewerMessages(real, made);
+}
+
+/** So often at most, and then the plan says itself that another one needs fewer messages. */
+const OFTEN = 3;
+function fewerMessages(real: Day, made: Made[]): Again[] {
+  const mine = made.find(({ key }) => key === "quiet");
+  if (!mine || mine.again >= OFTEN) return [];
+  const others = made.filter((one) => one !== mine).map(({ day }) => day);
+  const way = quieter(real, mine.day, others);
+  const doing = "Another plan needs fewer messages, so trying again";
+  return way ? [{ agent: mine.agent, pulls: way.pulls as Pull[], doing, byRules: true }] : [];
+}
+
 /**
  * For whoever has the same day as somebody else: a way to go further with what the name of their plan says, if there is one.
  * The others agree. A day with few ways out gets fewer than eight plans, and not one that is only different.
  */
-function waysApart(real: Day, all: Made[]): { agent: Id<"agents">; pulls: Pull[] }[] {
+function waysApart(real: Day, all: Made[]): Again[] {
   const made = all.map(({ agent, key, again, day }) => ({ agent, key, again, day, shape: shapeOf(day) }));
   // One of them keeps the day they share: whoever wants to tell the fewest people, or else the last who finds nothing better.
-  const order = made.toSorted((a, b) => +(a.key === "quiet") - +(b.key === "quiet"));
-  const ways: { agent: Id<"agents">; pulls: Pull[] }[] = [];
+  // When it takes more messages than it has to, that is the first who should not keep it.
+  const place = ({ key, day }: { key: TemperKey; day: Day }) =>
+    key !== "quiet" ? 0 : promise(key, real, day) ? -1 : 1;
+  const order = made.toSorted((a, b) => place(a) - place(b));
+  const ways: Again[] = [],
+    doing = "Same as another plan, so trying again";
   for (const one of order) {
     if (one.again > 1 || !made.some((other) => other !== one && other.shape === one.shape)) continue;
     const way = further(
@@ -62,7 +85,7 @@ function waysApart(real: Day, all: Made[]): { agent: Id<"agents">; pulls: Pull[]
     );
     if (!way) continue;
     [one.day, one.shape] = [way.day, shapeOf(way.day)];
-    ways.push({ agent: one.agent, pulls: way.pulls as Pull[] });
+    ways.push({ agent: one.agent, pulls: way.pulls as Pull[], doing, byRules: false });
   }
   return ways;
 }

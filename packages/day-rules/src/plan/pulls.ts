@@ -42,6 +42,21 @@ export function follow(day: Day, pulls: Pull[]): Plan | null {
   }
 }
 
+/**
+ * Levers for a day on which a favour is with whoever it belongs to again, as levers for the day as it is, where it is not.
+ * What goes on to somebody else, or does not happen, needs no way back.
+ */
+export function withReturns(day: Day, asked: Day, pulls: Pull[], about = asked.things): Pull[] {
+  const returns = about.flatMap(({ key, doer }): Pull[] => {
+    const now = day.things.find((one) => one.key === key);
+    if (!now || doer === null || now.doer === doer) return [];
+    const next = pulls.find(({ name, args }) => args.thing === key && GOES_ON.has(name));
+    return next && next.name !== "split" ? [] : [{ name: "hand", args: { thing: key, to: doer } }];
+  });
+  return returns.length ? [...returns, ...pulls] : pulls;
+}
+const GOES_ON: ReadonlySet<LeverName> = new Set(["hand", "split", "drop", "later"]);
+
 /** Everything that happens to one thing. */
 function change(plan: Plan, before: Day, after: Day, was: Thing): Plan {
   const pulls = [...plan.pulls];

@@ -88,9 +88,15 @@ export function canTake(day: Day, thing: Thing, who: string): boolean {
   return (
     !isFixed(day, thing, "who") &&
     (person.role === "you" ||
-      (!isNamedIn(thing, person) && isOnTheirSide(day, thing, person) && isThere(day, thing, who)))
+      (!isNamedIn(thing, person) &&
+        isOnTheirSide(day, thing, person) &&
+        isThere(day, thing, who) &&
+        !(person.met && aboutChild(day, thing))))
   );
 }
+/** A child is brought, fetched, looked after or taken along. */
+export const aboutChild = (day: Day, thing: Thing) =>
+  forChild(day, thing) !== null || childIn(day, thing) !== undefined;
 
 /** Nobody sends a colleague to fetch their child or to wait for the plumber, or their dad to the stand-up. */
 export const isOnTheirSide = (day: Day, thing: Thing, { side }: Person): boolean => {

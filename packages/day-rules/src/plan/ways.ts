@@ -9,7 +9,7 @@ import { granted } from "../wishes/possible.ts";
 import { isAlike } from "./apart.ts";
 import { trimmer } from "./needed.ts";
 import { options, put } from "./options.ts";
-import { follow, replay } from "./pulls.ts";
+import { follow, replay, withReturns } from "./pulls.ts";
 import type { Pull } from "./pulls.ts";
 
 /** One thing you can do about one thing on the day, as levers that work. `fixes` is how many problems fewer there are after it. */
@@ -51,11 +51,12 @@ function tryAll(before: Day, day: Day, real: Day) {
     .map((thing) => {
       const found = new Map<string, Tried>();
       for (const rows of options(day, thing, cameFrom(before, thing) ?? thing)) {
-        const plan = replay(day, put(day, thing, rows));
-        if (!plan?.pulls.length || (real !== day && !follow(real, plan.pulls))) continue;
+        const plan = replay(day, put(day, thing, rows)),
+          pulls = plan && withReturns(real, day, plan.pulls, [thing]);
+        if (!plan || !pulls?.length || (real !== day && !follow(real, pulls))) continue;
         const left = troubles(plan.day, before);
-        const way = { pulls: plan.pulls, fixes: now - left.length, measure: measure(before, plan.day, left) };
-        found.set(JSON.stringify(plan.pulls), way);
+        const way = { pulls, fixes: now - left.length, measure: measure(before, plan.day, left) };
+        found.set(JSON.stringify(pulls), way);
       }
       return { thing: thing.key, ways: [...found.values()] };
     })
@@ -79,5 +80,10 @@ export function tidied(
   if (!whole) return null;
   const isNew = (one: Day) => !others.some((other) => isAlike(before, one, other));
   const least = trimmer(before)(whole, temper, isNew(whole.day) ? (less) => isNew(less.day) : undefined);
-  return JSON.stringify(least.day.things) === JSON.stringify(now.things) ? null : least.pulls;
+  if (JSON.stringify(least.day.things) === JSON.stringify(now.things)) return null;
+  if (before === real) return least.pulls;
+  // It may only have worked with a favour of somebody they no longer want to ask.
+  const pulls = withReturns(real, before, least.pulls),
+    made = follow(real, pulls);
+  return made && !troubles(made.day, real).length ? pulls : null;
 }

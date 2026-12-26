@@ -1,7 +1,8 @@
 // The small zod: this file is in every backend function, and the whole of zod is six times as big as the rest of it.
 import * as z from "zod/mini";
 import { changes } from "./changes.ts";
-import { canTake, goesOnWithoutYou, isFixed, isOnTheirSide } from "./fixed.ts";
+import { handed } from "./favours.ts";
+import { aboutChild, canTake, goesOnWithoutYou, isFixed, isOnTheirSide } from "./fixed.ts";
 import { isRide, isThere } from "./journey.ts";
 import { isDeskWork, kindOf } from "./kinds.ts";
 import { earliestIn, latestIn } from "./now.ts";
@@ -210,6 +211,10 @@ function helper(day: Day, thing: Thing, to: string): string {
     refuse(
       `${inside(person.name)} is in another town and can't ${doThing(thing) ?? `be ${atThing(day, thing, to)}`}. Do it online, leave it for another day, or ask somebody who is there.`,
     );
+  if (person.met && aboutChild(day, thing))
+    refuse(
+      `${inside(person.name)} is only somebody ${whoIn(day, thing.doer)} ${thing.doer === "you" ? "meet" : "meets"} today, and nobody hands them a child. Ask family, or somebody who helps.`,
+    );
   if (!canTake(day, thing, to))
     refuse(
       `${nameThing(thing)} is about ${inside(person.name)}, so ${inside(person.name)} can't do it for ${whoIn(day, thing.doer)}. Ask somebody else.`,
@@ -305,11 +310,7 @@ const hand = lever({
   act(day, { thing: key, to }) {
     const thing = open(day, key);
     const doer = helper(day, thing, to);
-    return replace(day, thing, {
-      ...theirOwnWay(thing),
-      doer,
-      with: thing.with.filter((p) => p !== doer),
-    });
+    return replace(day, thing, handed(theirOwnWay(thing), doer));
   },
 });
 
@@ -339,13 +340,7 @@ const split = lever({
       day,
       thing,
       { ...thing, end: at },
-      {
-        ...theirOwnWay(thing),
-        key: newPartKey(day, thing.key),
-        start: at,
-        doer,
-        with: thing.with.filter((p) => p !== doer),
-      },
+      { ...handed(theirOwnWay(thing), doer), key: newPartKey(day, thing.key), start: at },
     );
   },
 });

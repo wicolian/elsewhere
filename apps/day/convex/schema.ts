@@ -54,6 +54,7 @@ const thing = v.object({
   start: v.number(),
   end: v.number(),
   doer: maybe,
+  whose: v.optional(maybe),
   with: v.array(v.string()),
   weight: words(1, 2, 3),
   firm: v.array(words(...FIRM)),
@@ -70,6 +71,7 @@ const person = v.object({
   role,
   side: words("home", "work"),
   ink: v.number(),
+  met: v.optional(v.boolean()),
 });
 const block = v.object({
   key: v.string(),

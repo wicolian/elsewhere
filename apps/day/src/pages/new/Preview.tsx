@@ -1,9 +1,10 @@
-import { clock, problems, type Day } from "day-rules";
+import { clock, problems } from "day-rules";
 import { useMemo } from "react";
 import { bounds, Strip } from "../../land";
+import type { Understood } from "../../live/understand";
 
 /** Every tick and building belongs to the day the reader actually found. */
-export function Preview({ day }: { day: Day }) {
+export function Preview({ day, missing }: Pick<Understood, "day" | "missing">) {
   const { start, end } = bounds([day]);
   const times = Array.from({ length: (end - start) / 60 + 1 }, (_, i) => start + i * 60);
   const { found, broken } = useMemo(() => {
@@ -11,6 +12,8 @@ export function Preview({ day }: { day: Day }) {
     return { found, broken: new Set(found.flatMap((p) => p.things)) };
   }, [day]);
   const n = day.things.length;
+  // They are still typing, and a reader may yet find more in it.
+  const says = `${n === 1 ? "1 event" : `${n} events`} so far${missing ? `, ${missing} not clear yet` : ""}`;
   return (
     <figure className="compose-preview">
       <Strip day={day} broken={broken} className="reading-strip" />
@@ -23,12 +26,12 @@ export function Preview({ day }: { day: Day }) {
       </div>
       <figcaption>
         <span role="status" className="unseen">
-          {n ? `${n} events so far.` : "Your day will appear here as you type."}
+          {n ? `${says}.` : "Your day will appear here as you type."}
         </span>
         {n > 0 && (
           <details>
             <summary>
-              {n === 1 ? "1 event" : `${n} events`}
+              {says}
               {found.length > 0 && (
                 <span> with {found.length === 1 ? "1 conflict" : `${found.length} conflicts`}</span>
               )}

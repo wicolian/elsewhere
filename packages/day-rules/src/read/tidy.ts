@@ -153,6 +153,13 @@ const HOUR = "one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve";
 /** Said while thinking about the next word. */
 const FILLERS =
   /(?<![\d.!?\n,] ?)\bactually\b,?\s*|\bactually(?=\s*(?:[,.!?\n]|$))|\b(?:um+|uh+|erm+|er|hmm+|lol|haha+|you know|i mean|basically|literally|obviously|oh yeah|oh yes)\b,?\s*|\blike,\s*|(?<=\b(?:then|so|and|at|is|for|by) )like\s+/gi;
+const NOON = /^(?:noon|midday|midnight)$|\d[ap]m$/i;
+const SAID_THEN =
+  "(?=\\s*(?:[,.;:!?()\\n]|$)| (?:for|with|at|in|on|and|then|to|from|so|but|or|by|today|tonight|tomorrow)\\b)";
+const ON_THE_DOT = new RegExp(
+  `\\b(\\d{1,2}(?:[:.]\\d\\d)?(?: ?[ap]\\.?m\\b\\.?)?(?: o'?clock)?|noon|midday|midnight|${HOUR})(?:,? (?:on the dot|promptly)\\b|,? (?:sharp|prompt)\\b${SAID_THEN}|(?<=(?:\\b(?:at|by|until|till|from|before|after) |(?:^|[,.;!?\\n]) ?)\\S+) sharp\\b)`,
+  "gi",
+);
 const FIXES: readonly Fix[] = [
   // The dot in "Dr. Shah" ends no sentence.
   [/\b(dr|mr|mrs|ms|prof|st)\.(?= ?\p{Lu})/giu, (m) => m[1]!],
@@ -188,6 +195,8 @@ const FIXES: readonly Fix[] = [
     (m) => `${m[1]}${m[2]} shift`,
   ],
   [/\b(\d{1,2}) o clock\b/gi, (m) => `${m[1]} o'clock`],
+  // "3 sharp", "at 3 on the dot", "3:15 prompt": a time on a clock, and not a number of sharp knives
+  [ON_THE_DOT, (m) => (/^\w+$/.test(m[1]!) && !NOON.test(m[1]!) ? `${m[1]} o'clock` : m[1]!)],
   // "3p", "0900 hrs", "17h"
   [/\b(\d{1,2}(?:[:.]\d\d)?)([ap])(?=[\s,.;]|$)/gi, (m) => `${m[1]}${m[2]}m`],
   [/\b([01]\d|2[0-3])([0-5]\d) ?(?:hrs?|hours|h)\b/gi, (m) => `${m[1]}:${m[2]}`],

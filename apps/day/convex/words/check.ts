@@ -2,7 +2,7 @@
 // same for both, because neither is to be trusted: one makes things up, and the other misunderstands.
 // The browser shows what the rules make of it while somebody types, and that is the very day they get: whatever the rules
 // found goes through here unchanged, down to its keys and colours.
-import { applyShock, HOME, nameOf, read, wishesIn, withWishes } from "day-rules";
+import { applyShock, HOME, nameOf, read, whoIsOnlyMet, wishesIn, withWishes } from "day-rules";
 import type { Block, Day, Person, Reading, Shock, Thing, Wanted } from "day-rules";
 import type { Infer } from "convex/values";
 import { PEOPLE, THINGS, TITLE_CHARS, WISHES } from "../sizes";
@@ -60,7 +60,8 @@ export function byRules(
   };
 }
 
-export function takeIn(before: Day, found: Found): Read {
+/** `text` is what they said. Who is family, and who is only there for lunch, stands nowhere else. */
+export function takeIn(before: Day, found: Found, text = ""): Read {
   const { people, things, busy, travel, shock, unsure } = found;
   const left: string[] = [];
   // Somebody the day knows already is that person, whatever the reader calls them.
@@ -126,7 +127,9 @@ export function takeIn(before: Day, found: Found): Read {
   day.blocks = [...day.blocks, ...blocksIn(day, hours, who)];
   const trouble =
     shock && whatIsLeft(day, { ...shock, add: accept(shock.add) }, who, (key) => names.get(key) ?? null);
-  const now = trouble ? applyShock(day, trouble) : day,
+  const after = trouble ? applyShock(day, trouble) : day,
+    helps = hours.flatMap((one) => who(one.who) ?? []),
+    now = { ...after, people: whoIsOnlyMet(before, after, text, helps) },
     asked = withWishes(
       now,
       wishesOf(found, who, (key) => names.get(key) ?? null),

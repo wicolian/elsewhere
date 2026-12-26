@@ -168,6 +168,20 @@ test("after a no there is little left to repair, and whoever has the same plan a
   expect(says("big")).toBe(says("quiet"));
 }, 30_000);
 
+test("whoever tells the fewest people goes again when another plan turns out to need fewer messages", async () => {
+  const day = await a.t.mutation(api.days.start, { visitor: ME, sample: "student" });
+  await a.t.mutation(api.shocks.sample, { day, visitor: ME, shock: "shift" });
+  // One of them thinks of something that none of the rules' own eight does. The rules make the other plans.
+  model = ({ messages }) =>
+    JSON.stringify(messages[0]).includes("Protect the big one")
+      ? pulls(["drop", { thing: "shift" }])
+      : Response.json({}, { status: 400 });
+  const { agents } = await done(await ask(day));
+  expect(agents.map(({ problems }) => problems)).toEqual(Array(8).fill([]));
+  const quiet = agents.find(({ key }) => key === "quiet")!;
+  expect(quiet.letters.length).toBe(Math.min(...agents.map(({ letters }) => letters.length)));
+}, 30_000);
+
 test("a model that is down leaves all eight to the rules, and not a word of the day in the log", async () => {
   model = () => Response.json({ error: { message: `cannot do ${SPELL}` } }, { status: 400 });
   const { agents } = await done(await ask(await spelled()));

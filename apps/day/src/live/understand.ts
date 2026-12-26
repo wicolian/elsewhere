@@ -9,6 +9,8 @@ export type Understood = {
   marks: Mark[];
   /** what was left out, and what was a guess, in the order of the text */
   notes: { says: string; guess: boolean }[];
+  /** How many things are not on the day yet, because we could not read them. A model on the server may still add them. */
+  missing: number;
 };
 
 /** A day with nothing in it but you. */
@@ -20,14 +22,15 @@ export const blank = (midnight: number): Day => ({
 
 /**
  * What these words make of a day, worked out in the browser while they are typed. The server takes the very same
- * steps, so the day that opens is the day you saw.
+ * steps, so the day that opens is the day you saw, and whatever a model makes of what is missing or was a guess.
  */
 export function understand(text: string, before: Day): Understood {
   const reading = hear(before, text);
   const { found } = byRules(before, reading);
-  const { day, unsure } = takeIn(before, { ...found, unsure: [] });
+  const { day, unsure } = takeIn(before, { ...found, unsure: [] }, text);
   return {
     day,
+    missing: reading.unsure.filter(({ kind }) => kind === "left out").length + unsure.length,
     marks: [
       ...reading.pieces.map(({ from, to, thing }): Mark => ({ from, to, is: thing ? "thing" : "wrong" })),
       ...reading.unsure.flatMap(({ from, to, kind }): Mark[] =>

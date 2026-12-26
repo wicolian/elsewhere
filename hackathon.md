@@ -37,7 +37,7 @@ await worlds.merge(ctx, world); // keep it, in one transaction
 - **A merge is one transaction** that compares three ways, row by row and field by field. What both sides changed is a
   question for a person, and nothing is written before the answer (`packages/elsewhere/src/client/merge.ts`,
   `packages/elsewhere/src/client/three-way.ts`).
-- **It works for others.** Three open source Convex apps that we did not write run on it: AI Town, a Slack clone and OpenClaw
+- **It works for others.** We put it into three open source Convex apps we did not write: AI Town, a Slack clone and OpenClaw
   Mission Control, and Convex's own Tour Chat demo with one import changed (`examples`).
 
 ## What we built on it
@@ -122,7 +122,7 @@ realtime queries, actions, the AI gateway (`packages/elsewhere/src/client`, `app
 ### 2026-12-26 - 5e26c44
 
 The toys got voices and faces with Hedra: the call from the school, Dad's no, and a film made on the spot for your own
-message. Your own AI can take part in the dry run over MCP. Three open source apps that we did not write now run on the engine.
+message. Your own AI can take part in the dry run over MCP. We put the engine into three open source apps we did not write.
 WorkOS sign-in and Google Calendar went live. A calendar can stay in step with your day and has the fixes ready when two things
 collide, and a team can share one town. The best plan now shows about two seconds after all eight are done, where it took
 up to fourteen. And you can talk to each planner: it changes its plan and answers in its own voice. Convex features: HTTP actions, crons, scheduled functions, actions, realtime queries

@@ -14,7 +14,7 @@ import { askedIn, canBeKept, inOneBreath, reasons } from "./captions";
 import { rowBox, topBox, useSize } from "./measure";
 import { useStill } from "./still";
 import { decision, differing, insteadOf, trade, whyThis, type Trade } from "./trade";
-import { bestOf, count, isCompared, madeBy } from "./words";
+import { bestOf, count, headline, isCompared, madeBy } from "./words";
 
 type Props = {
   app: DayApp;
@@ -118,7 +118,7 @@ export function Eight(props: Props) {
                     ? "Do this instead."
                     : top && !isMostlyThere(real, top)
                       ? "This much can be saved."
-                      : "This can save your day."
+                      : headline(first)
                 : "Still a conflict"}
           </h1>
           <p>

@@ -313,6 +313,7 @@ class Accountant {
           ...thing,
           start,
           end: end === null ? start + minutes : end > start ? end : end + nextTurn(start, end),
+          ...(end !== null && others_.some(({ role }) => role !== "child") ? { whole: true as const } : {}),
         },
         // Nobody shortens a wedding so that there is time for a funeral.
         guessed: { start: false, end: end === null && !isFirm },

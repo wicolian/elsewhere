@@ -1,7 +1,7 @@
 // A day: make one, look at it, be there, give out a link, delete it.
 // Only `view` works inside a plan. The others use Convex's own builders: no plan has to remember how things were before a
 // day began, and what is deleted should not live on in the memory of one.
-import { choiceIn, loose, needsPlan, SAMPLES, withoutWish } from "day-rules";
+import { choiceIn, loose, needsPlan, needsTrust, SAMPLES, trusting, withoutWish } from "day-rules";
 import type { Day } from "day-rules";
 import { v } from "convex/values";
 import { filmOf } from "./agents/film";
@@ -148,7 +148,12 @@ export const view = query({
             partly: state === "no" && cant !== undefined,
             refused: state === "no" ? titlesOf(day.things, cant) : [],
             /** How far your own mail has got with it. Null: it did not go by mail. Whether anybody has read it, nobody knows. */
-            mail: owner && !ctx.world && mail ? (mail === "queued" ? ("sending" as const) : mail) : null,
+            mail:
+              owner && !ctx.world && mail && mail !== "waiting"
+                ? mail === "queued"
+                  ? ("sending" as const)
+                  : mail
+                : null,
             /** On a sample day: until when you may answer for them. */
             waits: owner && !ctx.world && state === "sent" ? (waits ?? null) : null,
             /** The link this person answers with. Only the owner may pass it on. */
@@ -238,6 +243,22 @@ export const giveUp = mutation({
       one.key === thing ? { ...loose(one), state: "off" as const } : one,
     );
     await save(ctx, row, before, { ...before, things });
+    return null;
+  },
+});
+
+/** Somebody they only meet today can take this, about a child. They say so themselves, and then every plan may ask them. */
+// elsewhere-ignore: the plans of the day are closed first
+export const letHelp = mutation({
+  args: { day: v.id("days"), ...key, thing: v.string(), who: v.string() },
+  returns: v.null(),
+  handler: async (ctx, { day: id, thing, who: helper, ...who }) => {
+    const { day: row } = await enter(ctx, id, who, "change");
+    const before = await load(ctx, row);
+    if (!needsTrust(before, thing, helper)) refuse("They can't do that today.");
+    const ask = await openAsk(ctx, row._id);
+    if (ask) await stopAsk(ctx, ask);
+    await save(ctx, row, before, trusting(before, helper));
     return null;
   },
 });

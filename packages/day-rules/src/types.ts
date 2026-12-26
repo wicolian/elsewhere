@@ -82,6 +82,8 @@ export type Thing = {
   early?: number;
   /** They said themselves that it can't change, so nobody asks again. */
   sure?: true;
+  /** Somebody else is in it, and they said until when it goes. Whoever that is has to say yes before it ends sooner. */
+  whole?: true;
 };
 
 /** where null: can do nothing. where set: has to be at that place, and can still do things there or online. */

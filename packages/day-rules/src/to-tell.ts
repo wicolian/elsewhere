@@ -1,3 +1,4 @@
+import { isNamedIn } from "./fixed.ts";
 import { cameFrom, originOf } from "./parts.ts";
 import { isAhead } from "./problems.ts";
 import { isDeskWork, kindOf } from "./kinds.ts";
@@ -53,6 +54,10 @@ const WAITING: [RegExp, string, Matters[]][] = [
   [/\b(?:tennis|padel|badminton|squash)\b/i, "whoever you play with", ["gone", "time", "early"]],
   [/\b(?:wedding|party|christening|ceremony|reception)\b/i, "the hosts", ["gone"]],
 ];
+/** "The pitch to the client with Maya" and "demo with Raj": those two are on your side, and the client still has to hear. */
+const IS_ANOTHER = /\b(?:to|for) (?:the|a|an|my|our) |\b(?:pitch|demo|presentation)\b/i,
+  IS_SOMEBODY =
+    /^(?:client|customer|boss|manager|supplier|photographer|accountant|solicitor|lawyer|caterer|florist)$/i;
 const FETCH = /\b(?:pick.?up|collect\w*|fetch\w*|get(?:ting)?|from)\b/i;
 
 const isDesk = (day: Day, key: string) => personOf(day, key)?.role === "desk";
@@ -77,7 +82,9 @@ function waitingFor(day: Day, thing: Thing): Waiting | null {
     const them = who.replace("$1", found[1]?.toLowerCase() ?? "");
     const word = them.split(" ").at(-1)!;
     // They are in the day, so they get a letter.
-    const isReached = known.some((p) => isDesk(day, p) || nameOf(day, p).toLowerCase().includes(word));
+    const isReached =
+      known.some((p) => isDesk(day, p) || nameOf(day, p).toLowerCase().includes(word)) ||
+      isNameOf(day, thing, known, word);
     return isReached || (known.length && /^(?:the others|the team|your date|whoever)/.test(them))
       ? null
       : { who: them, minds };
@@ -94,6 +101,18 @@ function waitingFor(day: Day, thing: Thing): Waiting | null {
     who: /\bcall\b/i.test(thing.title) ? "whoever the call is with" : `the others in ${nameThing(thing)}`,
     minds: ALL,
   };
+}
+
+/** In "client call with Bruno" the client is Bruno, and Bruno gets a letter. */
+function isNameOf(day: Day, thing: Thing, known: string[], word: string): boolean {
+  const [who, ...more] = known;
+  return (
+    who !== undefined &&
+    !more.length &&
+    IS_SOMEBODY.test(word) &&
+    !IS_ANOTHER.test(thing.title) &&
+    isNamedIn(thing, personOf(day, who)!)
+  );
 }
 
 type Unheard = Waiting & { was: Thing; news: { now: Thing; what: Matters }[] };

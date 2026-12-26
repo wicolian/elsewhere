@@ -8,6 +8,7 @@ import type { Did, Job } from "./job";
 import type { Wish } from "./plain";
 import {
   after,
+  asksTrust,
   followsFrom,
   isSo as isLikeThat,
   missing,
@@ -30,6 +31,8 @@ export function byHand(job: Job, { parts, who }: Hand): Did | null {
   if (more.length) return someOf(job, left, who);
   const pulls: Pull[] = [{ name: "hand", args: { thing: thing.key, to: who } }];
   const day = mayIn(job).can(pulls[0]!) ? after(job.now, pulls) : null;
+  const trust = typeof day === "string" && asksTrust(job, thing.key, who);
+  if (trust) return { ...nothing(job), ...trust };
   if (typeof day === "string") return cant(job, day, offersAbout(job, [thing.key], mayIn(job)));
   if (!day) return null;
   const wrong = worst(missing(job, day), [thing.key]);

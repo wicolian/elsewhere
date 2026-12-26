@@ -1,6 +1,6 @@
-import { list } from "day-rules";
 import { count } from "../../../convex/phone/wording";
-import type { Letter, Plan } from "../../live/types";
+import { inside, list, nameOf, waitsFor, type Day } from "day-rules";
+import type { DayState, Letter, Plan } from "../../live/types";
 
 export { count };
 
@@ -15,13 +15,48 @@ export const isStuck = (mail: Letter["mail"]) => mail === "unsure" || mail === "
 export const isYours = ({ state, mail, passed }: Letter) =>
   state === "sent" && !passed && (mail === null || isStuck(mail));
 
+const names = (day: Day, who: string[]) => list(who.map((one) => inside(nameOf(day, one))));
+/** "Once Vik says yes": this message is only true then, so it is not for sending yet. Null when it is. */
+export function once(
+  day: Day,
+  letters: readonly Letter[],
+  one: { to: string | null; about: readonly string[] },
+): string | null {
+  const who = waitsFor(day, letters, one);
+  return who.length ? `Once ${names(day, who)} ${who.length > 1 ? "say" : "says"} yes` : null;
+}
+/** First whoever has to say yes, then whoever only hears of it, and last whoever has to wait for one of them. */
+export function inOrder(day: Day, letters: readonly Letter[]): Letter[] {
+  const rank = (one: Letter) => (once(day, letters, one) ? 2 : one.asks ? 0 : 1);
+  return letters.toSorted((a, b) => rank(a) - rank(b));
+}
+
+/** What is on the day and nobody has agreed to yet, with who still has to: "if Vik says yes". */
+export function notAgreed({ day, letters }: Pick<DayState, "day" | "letters">): Map<string, string> {
+  const open = letters.filter(({ asks, state }) => asks && (state === "sent" || state === "held"));
+  return new Map(
+    day.things.flatMap(({ key }): [string, string][] => {
+      const who = open.filter(({ about }) => about.includes(key)).map(({ to }) => to);
+      return who.length ? [[key, `if ${names(day, who)} ${who.length > 1 ? "say" : "says"} yes`]] : [];
+    }),
+  );
+}
+
 /** On a sample day the app sends and answers. On your own day your mail does, or you pass each message on yourself. */
 export const messages = (n: number, sends: boolean, yours: number) =>
   n === 0
     ? yours
       ? "No message goes out."
       : "Nobody has to be told."
-    : `${sends ? "Sends" : "Gets you"} ${n} ${n === 1 ? "message" : "messages"}${sends ? "" : " ready to send"}.`;
+    : `${sends ? "Sends " : ""}${n} ${n === 1 ? "message" : "messages"}${sends ? "" : " for you to send"}.`;
+
+/** Above the plan we would keep. Nothing is "fixed" while something is open, and what is open stands under it. */
+export const headline = ({ unsolved, unkept }: Pick<Plan, "unsolved" | "unkept">) => {
+  const open = unsolved.length + unkept.filter(({ never }) => !never).length;
+  return open
+    ? `${count(open)} ${open === 1 ? "thing is" : "things are"} still open.`
+    : "This can save your day.";
+};
 
 /** All eight have finished and have been compared. Before that nobody can say which one is best. */
 export const isCompared = (plans: Plan[]) =>
@@ -37,10 +72,11 @@ export function bestOf(plans: Plan[]): Plan | undefined {
 
 /** Who made a plan. A run that was recorded is never passed off as one that happened just now. */
 export function madeBy({ by, earlier, mind }: Pick<Plan, "by" | "earlier" | "mind">): string {
-  if (by === "rules") return "Planned by rules.";
-  const who = earlier ? earlier.model : (mind ?? "An AI"),
-    when = earlier ? ` on ${dateOf(earlier.on)}, and you see that run again` : "";
-  return by === "ai" ? `${who} made this one${when}.` : `${who} started this one${when}. Rules finished it.`;
+  if (by === "rules") return "Fixed rules made this plan, no AI.";
+  const who = earlier?.model ?? mind,
+    when = earlier ? ` on ${dateOf(earlier.on)}, and you see that run again` : "",
+    did = `An AI ${by === "ai" ? "made" : "began"} this plan${who ? ` (${who})` : ""}${when}.`;
+  return by === "ai" ? did : `${did} Fixed rules finished it.`;
 }
 /** "2026-12-26" as "26 December". */
 const dateOf = (on: string) =>

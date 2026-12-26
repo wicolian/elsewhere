@@ -26,6 +26,7 @@ import {
   NOT_STARTED,
   NOT_THERE,
   OFF_SCHOOL,
+  ONLY_WHEN,
   ON_THE_WAY,
   OVER,
   OVERSLEPT,
@@ -35,6 +36,7 @@ import {
   SCHOOL,
   SENT_HOME,
   SOONER_LATER,
+  STAY_IN,
   STAY_ON,
   STOPPED,
   THERE_AT,
@@ -54,6 +56,7 @@ import {
   overslept,
   SITTER,
 } from "./wrong-people.ts";
+import { onlyThen } from "./wrong-hours.ts";
 import {
   calledIn,
   atAnotherHour,
@@ -71,6 +74,7 @@ import {
   runsOver,
   shift,
   slower,
+  stayIn,
   stayOn,
   waitsFor,
 } from "./wrong-things.ts";
@@ -150,6 +154,9 @@ const HAS_LENGTH = /\b(?:hours?|hrs?|minutes?|mins?|h|m)\b/;
  * to stand above the other. No sentence in `test/` tells the rest of the order apart.
  */
 const CHECKS: readonly Check[] = [
+  // Above every other hour: in "the client can't do 2, only 4" the last one counts, and "after 4" is no hour yet.
+  { when: (c) => c.hasTime && c.sounds(ONLY_WHEN), does: onlyThen, orGoOn },
+  { when: (c) => c.times[0]?.end && c.sounds(STAY_IN), does: stayIn },
   // Above everything: "the 5:40 train is cancelled" is about that train, and not about how long every way takes. One that is
   // called off has no new hour, unless they name the next one.
   { when: (c) => c.byHour && c.hasTime && !c.sounds(THERE_AT), does: atAnotherHour, orGoOn },

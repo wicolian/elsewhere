@@ -16,7 +16,7 @@ export {
   upper,
   without,
 } from "./words.ts";
-export { LEVERS, LeverError, pull } from "./levers.ts";
+export { LEVERS, LeverError, needsTrust, pull, trusting } from "./levers.ts";
 export type { Lever, LeverName } from "./levers.ts";
 export { changedRows, changes } from "./changes.ts";
 export type { Change } from "./changes.ts";
@@ -50,7 +50,10 @@ export { needsPlan, unkept } from "./wishes/unkept.ts";
 export type { Unkept } from "./wishes/unkept.ts";
 export { read } from "./read/read.ts";
 export type { Guessed, Reading } from "./read/read.ts";
-export { sayHurt } from "./read/hurt.ts";
+export { isInNews, sayHurt } from "./read/hurt.ts";
+export { isOnlyThen } from "./read/sounds.ts";
+export { waitsFor } from "./waits.ts";
+export { answersTo, askAgain, asksWhen, asOneVisit, isOnlyHours } from "./read/visit.ts";
 export { hasActed, isAbout, isToldAgain, unsolved } from "./unsolved.ts";
 export { isCrowd } from "./crowd.ts";
 export { account, canItMove, loose } from "./told/account.ts";

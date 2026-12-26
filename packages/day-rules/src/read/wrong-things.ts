@@ -180,6 +180,21 @@ export function waitsFor(c: Clause): boolean {
   );
 }
 
+const WAKING = 7 * 60,
+  AT_WORK = /\b(?:at|in) (?:work|the office)\b/;
+/** At home or at work for these hours, whatever for. What works there still works. */
+export function stayIn(c: Clause): boolean {
+  const { start, end } = c.times[0]!;
+  // "Between 1 and 4" is no hour of the night.
+  const from = start.sure || start.minute >= WAKING ? start.minute : start.minute + NOON;
+  return c.block(
+    c.people.you,
+    from,
+    end!.minute,
+    c.sounds(AT_WORK) ? (c.day.things.find(({ place }) => place === "work")?.where ?? null) : HOME,
+  );
+}
+
 /** The bus is gone. If it is not in the day, you are only late. */
 export function missed(c: Clause): boolean {
   const what = MISSED.exec(c.low)!.groups!.what!;

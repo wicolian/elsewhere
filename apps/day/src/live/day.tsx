@@ -70,14 +70,18 @@ export function useLiveDay({ id, meanwhile, share, restart, rephrase, brought, t
       reached("broke a day", { shock });
       act((day) => convex.mutation(api.shocks.sample, { ...day, shock }));
     },
-    tell(text) {
+    tell(text, answers) {
       reached("broke a day");
-      return act((day) => convex.mutation(api.shocks.tell, { ...day, text }));
+      return act((day) =>
+        convex.mutation(api.shocks.tell, { ...day, text, ...(answers ? { answers } : {}) }),
+      );
     },
     answer: (question, answer) =>
       act((day) => convex.mutation(api.words.read.answer, { ...day, question, answer })),
     takeBack: (wish) => act((day) => convex.mutation(api.days.takeBack, { ...day, wish })),
     giveUp: (thing) => act((day) => convex.mutation(api.days.giveUp, { ...day, thing })),
+    letHelp: (thing, helper) =>
+      act((day) => convex.mutation(api.days.letHelp, { ...day, thing, who: helper })),
     solve() {
       if (id) {
         asked();

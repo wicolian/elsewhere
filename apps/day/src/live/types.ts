@@ -173,13 +173,16 @@ export type DayApp = {
   usePlanDay(plan: string): Day | undefined;
   useClashes(plan: string | null): Clash[];
   shock(key: string): void;
-  tell(text: string): Promise<boolean>;
+  /** `answers`: the question on the screen that they answer with it. Then nothing else changes. */
+  tell(text: string, answers?: string): Promise<boolean>;
   /** tap an answer, by its number, to a question of the day */
   answer(question: string, answer: number): void;
   /** something you asked of all eight, by the key it has in `day.wishes`, does not count any more */
   takeBack(wish: string): void;
   /** miss a thing that nobody can move, because the day cannot hold it */
   giveUp(thing: string): void;
+  /** Somebody they only meet today may do this, about a child. */
+  letHelp(thing: string, who: string): void;
   solve(): void;
   /** make a plan the real day. Says whether it happened */
   keep(plan: string, settled?: Settled): Promise<boolean>;

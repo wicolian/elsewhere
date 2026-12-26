@@ -1,5 +1,5 @@
 import { isAhead, inThing, room, wayBetween } from "../problems.ts";
-import { news, ASKS } from "../news.ts";
+import { needsAnswer, news } from "../news.ts";
 import { cameFrom } from "../parts.ts";
 import type { Day, Minute, Person, Thing } from "../types.ts";
 
@@ -88,7 +88,7 @@ export function teamMeasure(
   const carried = loads(before, after);
   const takers = carried.filter(({ extra }) => extra > 0);
   const heard = news(before, after).filter(({ who }) => !isAway(after, who));
-  const asks = [...new Set(heard.filter(({ kind }) => ASKS.has(kind)).map(({ who }) => who))];
+  const asks = [...new Set(heard.filter(needsAnswer).map(({ who }) => who))];
   const m = {
     ...{ problems, asks, taken: 0, moved: 0, gone: 0, shared: 0, extra: 0, keptBig: true },
     tells: [...new Set(heard.map(({ who }) => who))].filter((who) => !asks.includes(who)),

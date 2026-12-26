@@ -15,10 +15,11 @@ type Props = {
   minute?: number;
   walk?(minute: number): void;
   visitor?: number;
+  open?: ReadonlyMap<string, string>;
   move?(next: Move): void;
   pick?(t: Thing): void;
 };
-export function Landscape({ id, view, day, real, minute, walk, visitor, move, pick }: Props) {
+export function Landscape({ id, view, day, real, minute, walk, visitor, open, move, pick }: Props) {
   const [drag, setDrag] = useState<Move>();
   const box = useSize();
   const small = view === "phone" || view === "messages";
@@ -37,10 +38,12 @@ export function Landscape({ id, view, day, real, minute, walk, visitor, move, pi
   return (
     <div className={"landscape" + (vertical ? " upright" : "") + (small ? " compact" : "")}>
       <div className="plot" ref={ref} style={{ width, height }}>
-        {pick && !small && <Signs model={model} pick={pick} drag={drag} setDrag={setDrag} move={move} />}
+        {pick && !small && (
+          <Signs model={model} open={open} pick={pick} drag={drag} setDrag={setDrag} move={move} />
+        )}
         {view !== "messages" && <Ruler land={land} span={model.span} minute={minute} walk={walk} />}
       </div>
-      {!small && <Care model={model} />}
+      {!small && <Care model={model} open={open} />}
     </div>
   );
 }

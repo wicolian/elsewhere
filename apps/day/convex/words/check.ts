@@ -5,6 +5,8 @@
 import {
   applyShock,
   hasActed,
+  isInNews,
+  isOnlyThen,
   isToldAgain,
   HOME,
   idleIn,
@@ -129,6 +131,7 @@ export function takeIn(before: Day, found: Found, text = ""): Read {
         stuck: null,
         ...(thing.early ? { early: Math.min(thing.early, MOST_EARLY) } : {}),
         ...(thing.sure ? { sure: true } : {}),
+        ...(thing.whole ? { whole: true } : {}),
         where:
           place === "home" ? HOME : place === "online" ? "Online" : line(thing.where, TITLE_CHARS) || title,
         with: [...new Set(thing.with.map(who))].filter((one): one is string => one !== null && one !== doer),
@@ -180,11 +183,15 @@ export function takeIn(before: Day, found: Found, text = ""): Read {
 function withTroubles(before: Day, now: Day, shock: Shock | null, text: string): Day {
   if (!text) return now;
   const fresh = hear(before, text)
-    .troubles.map(({ from, to, acts }) => ({ says: line(text.slice(from, to), WHY_CHARS), acts }))
+    .troubles.map((one) => ({
+      says: line(text.slice(one.from, one.to), WHY_CHARS),
+      acts: one.acts,
+      isIn: isInNews(one, shock),
+    }))
     .filter(({ says }, i, all) => says && all.findIndex((one) => one.says === says) === i)
-    .map(({ says, acts }, _, all) => {
+    .map(({ says, acts, isIn }, _, all) => {
       const others = all.filter((one) => !acts && one.acts).map((one) => one.says);
-      return { says, acts: hasActed(says, shock, others) };
+      return { says, acts: isIn || hasActed(says, shock, others) };
     });
   const had = before.troubles ?? [],
     kept = had.filter((old) => !fresh.some((one) => isToldAgain(before, old, one))),
@@ -252,22 +259,36 @@ export function fillIn(before: Day, read: Found, text: string): Found {
  * A trouble that the careful reader left out, and that the rules understand: "the 5:40 train is cancelled", next to a broken
  * ankle. It goes wrong as well, and nobody is told that it was not understood.
  */
-export function hearMissed(before: Day, read: Found): Found {
-  return read.unsure.reduce((all: Found, says): Found => {
-    const missed = missedIn(says);
-    if (!missed) return all;
-    const { day } = takeIn(before, { ...all, shock: null, wishes: [] }),
-      heard = hear(day, missed),
-      { people, things, busy, travel, shock, wishes } = byRules(day, heard).found;
-    const isMore = people.length || things.length || busy.length || travel !== null || wishes?.length;
-    if (!shock || isMore || heard.unsure.some(({ kind }) => kind === "left out")) return all;
+export function hearMissed(before: Day, read: Found, text = ""): Found {
+  const heard = read.unsure.reduce((all: Found, says): Found => {
+    const missed = missedIn(says),
+      more = missed && newsIn(before, all, missed);
+    if (!more) return all;
     return {
-      ...all,
-      shock: all.shock ? together(all.shock, shock) : shock,
-      unsure: all.unsure.flatMap((one) => (one === says ? heard.unsure.map((guess) => guess.says) : [one])),
+      ...withShock(all, more.shock),
+      unsure: all.unsure.flatMap((one) => (one === says ? more.guesses : [one])),
     };
   }, read);
+  // "And Bruno can only talk at 5" is easily lost next to a car that broke down.
+  return hear(before, text).troubles.reduce((all: Found, one): Found => {
+    const says = text.slice(one.from, one.to),
+      more = isOnlyThen(says) && !isInNews(one, all.shock) ? newsIn(before, all, says) : null;
+    return more ? withShock(all, more.shock) : all;
+  }, heard);
 }
+/** What the rules make of a sentence on the day that was read. Null when it is more than news, or not understood in full. */
+function newsIn(before: Day, all: Found, said: string): { shock: Shock; guesses: string[] } | null {
+  const { day } = takeIn(before, { ...all, shock: null, wishes: [] }),
+    heard = hear(day, said),
+    { people, things, busy, travel, shock, wishes } = byRules(day, heard).found;
+  const isMore = people.length || things.length || busy.length || travel !== null || wishes?.length;
+  if (!shock || isMore || heard.unsure.some(({ kind }) => kind === "left out")) return null;
+  return { shock, guesses: heard.unsure.map((guess) => guess.says) };
+}
+const withShock = (all: Found, shock: Shock): Found => ({
+  ...all,
+  shock: all.shock ? together(all.shock, shock) : shock,
+});
 /** Two that happened at once. What the second says about a thing is more than that you can't get there. */
 function together(one: Shock, two: Shock): Shock {
   const hit = new Set([...two.stuck, ...two.move].map(({ thing }) => thing)),

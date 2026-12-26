@@ -141,6 +141,7 @@ const thing = v.string(),
 export const move = lever("move", { thing, start: minute });
 export const shorten = lever("shorten", { thing, minutes: v.number() });
 export const hand = lever("hand", { thing, to: v.string() });
+export const trust = lever("trust", { thing, to: v.string() });
 export const split = lever("split", { thing, at: minute, to: v.string() });
 export const drop = lever("drop", { thing });
 export const later = lever("later", { thing });

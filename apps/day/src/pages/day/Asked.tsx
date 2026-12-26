@@ -1,4 +1,4 @@
-import { clock, inside, isCrowd, nameOf, nameThing } from "day-rules";
+import { clock, inside, isCrowd, nameOf, nameThing, needsTrust } from "day-rules";
 import { useState } from "react";
 import type { DayApp } from "../../live/types";
 import { Mic } from "../../ui/Mic";
@@ -106,17 +106,26 @@ function hintFor(app: DayApp): string {
 /** Two things that nobody can move, and only one of you. No plan solves that, so we don't look for one. */
 export function Choose({ app }: { app: DayApp }) {
   const { day, choice } = app.state!;
+  const things = day.things.filter(({ key }) => choice!.things.includes(key));
+  // Whoever they meet today could fetch the child, if they say so. That comes before missing it.
+  const helpers = day.people.flatMap(({ key, name }) => {
+    const thing = things.find((one) => needsTrust(day, one.key, key));
+    return thing ? [{ key, name, thing: thing.key }] : [];
+  });
   return (
     <section className="dock" aria-label="What you can choose between">
       <p>{choice!.says}</p>
       <div className="acts">
-        {day.things
-          .filter(({ key }) => choice!.things.includes(key))
-          .map((thing) => (
-            <button key={thing.key} type="button" className="secondary" onClick={() => app.giveUp(thing.key)}>
-              Miss {nameThing(thing)}
-            </button>
-          ))}
+        {helpers.slice(0, 2).map(({ key, name, thing }) => (
+          <button key={key} type="button" className="go" onClick={() => app.letHelp(thing, key)}>
+            {name} can do it
+          </button>
+        ))}
+        {things.map((thing) => (
+          <button key={thing.key} type="button" className="secondary" onClick={() => app.giveUp(thing.key)}>
+            Miss {nameThing(thing)}
+          </button>
+        ))}
       </div>
     </section>
   );

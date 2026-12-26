@@ -6,7 +6,7 @@ import { Notice } from "../../ui/Notice";
 import { YourCalendar } from "./Calendar";
 import { AskByFilm } from "./Film";
 import { PassOn } from "./PassOn";
-import { isStuck, isYours } from "./words";
+import { inOrder, isStuck, isYours, once } from "./words";
 
 /** The strip under the town: the one thing to do next. */
 export function WhatHappened({ app }: { app: DayApp }) {
@@ -109,35 +109,47 @@ function stands(letter: Letter, sample: boolean): string {
 export function Answers({ app }: { app: DayApp }) {
   const { day, letters, sample, mine, yours } = app.state!;
   const calendar = app.owning?.calendar;
+  const tells = yours
+    .map((one) => ({ ...one, once: one.done ? null : once(day, letters, { to: null, about: [one.thing] }) }))
+    .sort((a, b) => Number(!!a.once) - Number(!!b.once));
   return (
     <section className="dock answers" aria-label="Messages">
       <ul>
-        {letters.map((letter) => (
-          <li key={letter.to} className={letter.asks ? letter.state : "told"}>
-            <b>{nameOf(day, letter.to)}</b>
-            <span className="stand">{stands(letter, sample !== null)}</span>
-            <p>
-              {letter.note ??
-                (isYours(letter) && isStuck(letter.mail) ? STUCK[letter.mail as "unsure"] : letter.text)}
-            </p>
-            {app.owning && letter.state === "sent" && (!letter.mail || isStuck(letter.mail)) && (
-              <PassOn name={nameOf(day, letter.to)} letter={letter} sent={() => app.owning!.passOn(letter)} />
-            )}
-            {app.owning?.film && letter.asks && letter.state === "sent" && (
-              <AskByFilm
-                name={nameOf(day, letter.to)}
-                letter={letter}
-                make={(toy) => app.owning!.film!(letter, toy)}
-              />
-            )}
-          </li>
-        ))}
-        {yours.map((one) => (
-          <li key={one.who + one.thing} className={one.done ? "told" : "sent"}>
+        {inOrder(day, letters).map((letter) => {
+          // Nobody tells the plumber that Vik is home before Vik has said so.
+          const later = letter.passed ? null : once(day, letters, letter);
+          return (
+            <li key={letter.to} className={later ? "later" : letter.asks ? letter.state : "told"}>
+              <b>{nameOf(day, letter.to)}</b>
+              <span className="stand">{later ?? stands(letter, sample !== null)}</span>
+              <p>
+                {letter.note ??
+                  (isYours(letter) && isStuck(letter.mail) ? STUCK[letter.mail as "unsure"] : letter.text)}
+              </p>
+              {!later && app.owning && letter.state === "sent" && (!letter.mail || isStuck(letter.mail)) && (
+                <PassOn
+                  name={nameOf(day, letter.to)}
+                  letter={letter}
+                  sent={() => app.owning!.passOn(letter)}
+                  said={(yes) => void app.answerFor(letter, yes ? "yes" : "no")}
+                />
+              )}
+              {!later && app.owning?.film && letter.asks && letter.state === "sent" && (
+                <AskByFilm
+                  name={nameOf(day, letter.to)}
+                  letter={letter}
+                  make={(toy) => app.owning!.film!(letter, toy)}
+                />
+              )}
+            </li>
+          );
+        })}
+        {tells.map((one) => (
+          <li key={one.who + one.thing} className={one.done ? "told" : one.once ? "later" : "sent"}>
             <b>{one.who[0]!.toUpperCase() + one.who.slice(1)}</b>
-            <span className="stand">{one.done ? "Told" : "Yours to tell"}</span>
+            <span className="stand">{one.done ? "Told" : (one.once ?? "Yours to tell")}</span>
             <p>{one.says}</p>
-            {mine && (
+            {mine && !one.once && (
               <span className="ways-on">
                 <button
                   type="button"

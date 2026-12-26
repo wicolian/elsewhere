@@ -483,28 +483,22 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 36px;
+  min-height: 52px;
   color: var(--ink-2);
   font-size: 15px;
 }
-.thinking i {
+.team .mugshot {
   flex: none;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: #2f8f4e;
+  width: 40px;
+  height: 40px;
 }
-.thinking .working i {
-  background: var(--field);
-  animation: wait 0.8s ease-in-out infinite alternate;
+/* Whoever still thinks moves, and stands back until their plan is there. */
+.thinking .working .mugshot {
+  opacity: 0.55;
+  animation: ponder 0.9s ease-in-out infinite alternate;
 }
-.thinking .failed i {
-  background: var(--danger);
-}
-@keyframes wait {
-  to {
-    opacity: 0.3;
-  }
+.thinking .failed .mugshot {
+  filter: grayscale(1);
 }
 .plan-more {
   display: grid;

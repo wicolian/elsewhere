@@ -8,6 +8,7 @@ import type { QueryCtx } from "./_generated/server";
 import { filmOf } from "./agents/film";
 import { tellPlans } from "./desk";
 import { internalMutation, mutation, query } from "./elsewhere";
+import { letGo } from "./letters";
 import type { Ctx } from "./letters";
 import { atMost } from "./limits";
 import { titlesOf } from "./same";
@@ -153,6 +154,7 @@ async function take(
     await remember(ctx, letter.day, name, thing.title);
   }
   if (refused.length) await tellPlans(ctx, letter.day);
+  else if (letter.asks) await letGo(ctx, letter.day);
 }
 
 /** Somebody with an account does not have to ask the same person the same thing twice. */

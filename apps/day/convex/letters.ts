@@ -1,6 +1,6 @@
 // Letters are the only thing that leaves a day. In a plan they are held: one for each person, written again after every
 // change. When the plan is kept they go out, and each one gets a link to answer with.
-import { inside, letters as draft } from "day-rules";
+import { inside, letters as draft, waitsFor } from "day-rules";
 import type { Day } from "day-rules";
 import type { MutationCtx } from "convex-elsewhere";
 import { v } from "convex/values";
@@ -12,7 +12,7 @@ import { internalMutation, mutation } from "./elsewhere";
 import { FELL_THROUGH, ifNo } from "./ifNo";
 import { LETTER_CHARS } from "./sizes";
 import { byOwnMail } from "./google/mail";
-import { rowsOf } from "./rows";
+import { load, rowsOf } from "./rows";
 import { linkOf, serviceOf } from "./google/services";
 
 export type Ctx = MutationCtx<DataModel>;
@@ -95,10 +95,30 @@ export const send = internalMutation({
     await ctx.db.insert("replies", { day: day._id, letter: letter._id, token: newToken() });
     await ctx.db.patch("letters", letter._id, { state: "sent", at: ctx.now() });
     // Only the letters of a plan you kept. What you change by hand, you tell people yourself.
-    if (letter.state === "held") await byOwnMail(ctx, day, letter);
+    if (letter.state === "held") {
+      if (await isEarly(ctx, day, letter)) await ctx.db.patch("letters", letter._id, { mail: "waiting" });
+      else await byOwnMail(ctx, day, letter);
+    }
     if (day.sample) await ctx.scheduler.runAfter(0, internal.replies.play, { letter: letter._id });
   },
 });
+
+/** "Vik will be home for you" is only true once Vik has said yes. */
+async function isEarly(ctx: Ctx, day: Doc<"days">, { to, about }: Doc<"letters">): Promise<boolean> {
+  const [now, letters] = await Promise.all([load(ctx, day), rowsOf(ctx, "letters", day._id)]);
+  const open = letters.filter(({ state }) => ["held", "sending", "sent"].includes(state));
+  return waitsFor(now, open, { to, about }).length > 0;
+}
+/** Somebody said yes. What waited for that can leave now. */
+export async function letGo(ctx: Ctx, id: Doc<"days">["_id"]) {
+  const day = await ctx.db.get("days", id);
+  if (!day) return;
+  for (const letter of await rowsOf(ctx, "letters", id)) {
+    if (letter.mail !== "waiting" || letter.state !== "sent" || (await isEarly(ctx, day, letter))) continue;
+    await ctx.db.patch("letters", letter._id, { mail: undefined });
+    if (!letter.passed) await byOwnMail(ctx, day, letter);
+  }
+}
 
 /** So many links that were replaced still say so when somebody opens them. Older ones are old links. */
 const REPLACED_KEPT = 3;

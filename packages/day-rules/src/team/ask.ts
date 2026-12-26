@@ -1,4 +1,4 @@
-import { ASKS, news } from "../news.ts";
+import { needsAnswer, news } from "../news.ts";
 import type { News } from "../news.ts";
 import type { Day, Thing } from "../types.ts";
 import { agree, clock, doThing, nameThing, upper, whoIn } from "../words.ts";
@@ -13,13 +13,13 @@ export function teamAsks(before: Day, after: Day): TeamAsk[] {
   for (const item of news(before, after))
     if (!isAway(after, item.who)) byPerson.set(item.who, [...(byPerson.get(item.who) ?? []), item]);
   return [...byPerson].map(([who, items]) => {
-    const asks = items.some(({ kind }) => ASKS.has(kind));
+    const asks = items.some(needsAnswer);
     // What they are asked comes first. What they only have to know can wait until they have read it.
-    const sorted = [...items].sort((a, b) => Number(ASKS.has(b.kind)) - Number(ASKS.has(a.kind)));
+    const sorted = [...items].sort((a, b) => Number(needsAnswer(b)) - Number(needsAnswer(a)));
     return {
       who,
       asks,
-      things: [...new Set(items.filter(({ kind }) => !asks || ASKS.has(kind)).map(({ now }) => now.key))],
+      things: [...new Set(items.filter((one) => !asks || needsAnswer(one)).map(({ now }) => now.key))],
       text: [...new Set(sorted.map((item) => sentence(after, item)))].join(" "),
     };
   });

@@ -70,7 +70,7 @@ export function troubles(day: Day, before?: Day): Trouble[] {
       const was = old.get(thing.key) ?? cameFrom(before, thing);
       const no = day.blocks.find((block) => saidNoTo(block, thing) && !isLeft(was, thing, block.who));
       if (no && isAhead(day, thing)) add("blocked", [thing], no.who, thing.start, { block: no });
-      const whose = givenAway(before, thing, was);
+      const whose = givenAway(day, before, thing, was);
       if (whose !== null && isAhead(day, thing)) add("nobody", [thing], thing.doer, thing.start, { whose });
       const here = whereYouAre(before);
       if (
@@ -181,10 +181,13 @@ function rowsOf(day: Day): Map<string, Thing> {
 }
 
 /** Whose thing it was, when it went to somebody who can't do it: your teeth, or Priya's side of a call with Priya. */
-function givenAway(before: Day, thing: Thing, was: Thing | undefined): string | null {
+function givenAway(day: Day, before: Day, thing: Thing, was: Thing | undefined): string | null {
   if (!was || was.doer === null || thing.doer === null || was.doer === thing.doer) return null;
-  const role = personOf(before, thing.doer)?.role;
-  return role === undefined || role === "child" || canTake(before, was, thing.doer) ? null : was.doer;
+  const person = personOf(before, thing.doer);
+  // Whoever was only met and is a helper now may do what helpers do.
+  const asTrusted =
+    person?.met && !personOf(day, person.key)?.met ? { ...before, people: day.people } : before;
+  return !person || person.role === "child" || canTake(asTrusted, was, person.key) ? null : was.doer;
 }
 
 /** What still does not work in this day, one plain sentence each. An empty list means the day works. */

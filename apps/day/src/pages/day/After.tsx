@@ -11,7 +11,7 @@ import { Share } from "./Share";
 import { title } from "./captions";
 import { partsOf, saySome } from "./parts";
 import { helps, Phone, replyOf } from "./Phone";
-import { refusal } from "./words";
+import { notAgreed, refusal } from "./words";
 
 /** Somebody has answered on a sample day, and is still saying so. */
 export type Spoken = {
@@ -87,7 +87,12 @@ export function After({ app, spoken, speak }: Props) {
           )
         )}
       </div>
-      <ReadDay day={day} view={phone ? "phone" : "kept"} visitor={isOver ? undefined : person?.ink} />
+      <ReadDay
+        day={day}
+        view={phone ? "phone" : "kept"}
+        visitor={isOver ? undefined : person?.ink}
+        open={notAgreed(app.state!)}
+      />
       {phone ? (
         <Phone
           key={wait.to}

@@ -2,6 +2,7 @@ import type { FunctionReturnType } from "convex/server";
 import { useEffect, useRef } from "react";
 import { clock, type Person, type TeamWay } from "day-rules";
 import type { api } from "../../../convex/_generated/api";
+import { Mugshot } from "../day/Crew";
 import { Face } from "./Asks";
 import { Cap, someone } from "./caps";
 import type { Guest } from "./here";
@@ -11,6 +12,18 @@ export type Desk = FunctionReturnType<typeof api.team.plans.desk>;
 export type Round = NonNullable<Desk["round"]>;
 export type Plan = Round["plans"][number];
 type Outcome = NonNullable<Plan["outcome"]>;
+
+/** The same eight planners think for a team. Each takes the way that is most like them. */
+const PLANNER: Record<TeamWay, string> = {
+  even: "people",
+  few: "quiet",
+  one: "ask",
+  clock: "big",
+  home: "evening",
+  breath: "room",
+  keep: "keep",
+  own: "home",
+};
 
 /** "2 h 30", "45 min". */
 export const long = (minutes: number) => {
@@ -95,6 +108,7 @@ export function Plans({ ways, people, open, pick, others, choose }: Props) {
                 choose(way);
               }}
             >
+              <Mugshot of={PLANNER[way]} />
               <span className="plan-name">
                 {/* A plan that could not be what it set out to be says so first. */}
                 <b>{outcome.untrue ? name : priceOf(outcome)}</b>
@@ -140,7 +154,7 @@ export function Thinking({ plans }: { plans: Plan[] }) {
     <ul className="thinking" aria-label="Eight plans at work">
       {plans.map(({ way, name, state }) => (
         <li key={way} className={state}>
-          <i aria-hidden="true" />
+          <Mugshot of={PLANNER[way]} />
           {name}
           <span className="unseen">{state === "working" ? "at work" : "ready"}</span>
         </li>

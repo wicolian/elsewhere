@@ -260,7 +260,8 @@ export const desk = query({
         ...{ id: round._id, says: round.says, state: round.state, kept: round.kept },
         plans: plans.map(({ way, world, state, doing, outcome }) => {
           const { name, says } = teamTemper(way);
-          return { way, name: outcome?.cost?.name ?? name, says, world, state, doing, outcome };
+          // What it set out to be, from the first moment to the last. When it did not get there, `untrue` says so.
+          return { way, name, says, world, state, doing, outcome };
         }),
       },
       asks: asks

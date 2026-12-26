@@ -7,8 +7,8 @@ const SAYS: Record<string, string> = { Swim: "the swim", Cake: "the cake" };
 /** What Jo brings says so on the board, for as long as it stands there. */
 export const nameOf = ({ name, by }: Pick<Thing, "name" | "by">) =>
   by ? `${NAMES[by]}’s ${name.toLowerCase()}` : name;
-export const brings = ({ name, by, at }: Thing) =>
-  `${by && NAMES[by]} is bringing ${yours(name)} ${upon(at)}.`;
+export const brings = ({ name, by, at }: Thing, me: Seen["me"]) =>
+  `${by && NAMES[by]}, ${me === "mia" ? "your" : "Mia’s"} partner, is bringing ${yours(name)} ${upon(at)}.`;
 /** "dinner", "the swim": the way it is said in a sentence. */
 export const inside = (name: string) => SAYS[name] ?? name.toLowerCase();
 /** "a haircut", "choir": something you have. */

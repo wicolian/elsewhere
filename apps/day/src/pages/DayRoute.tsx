@@ -18,20 +18,23 @@ import { useTitle } from "../site/title";
 import { Notice } from "../ui/Notice";
 import { DayPage } from "./Day";
 import { useCall, type Calling } from "./day/Call";
+import { EIGHT } from "./day/see";
 import type { Given } from "./New";
 
 /**
- * `/demo` makes a fresh sample day and becomes `/day/:id`, on the same screen. `?broke=fever&see=ask` arrives with the
- * day broken and one plan open, `?who=student` with somebody else's day.
+ * `/demo` makes a fresh sample day and becomes `/day/:id`, on the same screen. It begins with the call from school.
+ * `?broke=fever&see=ask` comes to one plan after it, `?who=student` with somebody else's day.
  */
 export function DayRoute() {
   useTitle("Your day");
   const { id } = useParams<{ id?: string }>();
   const search = new URLSearchParams(useSearch());
   // Read once: the address changes as soon as the day has one of its own.
+  // Every way in begins with the call from school. Once a day is there, "Start over" asks what went wrong instead.
+  const [isPlain] = useState(() => !id && !["broke", "see", "who"].some((one) => search.has(one)));
   const [wanted] = useState(() => ({
-    broke: search.get("broke"),
-    see: search.get("see"),
+    broke: isPlain ? "fever" : search.get("broke"),
+    see: isPlain ? EIGHT : search.get("see"),
     sample: SAMPLES.find((one) => one.key === search.get("who")) ?? SAMPLES[0]!,
   }));
   const share = search.get("share");
@@ -53,7 +56,7 @@ type Wanted = { broke: string | null; see: string | null; sample: Sample };
 type AloneProps = Wanted & { call: Calling; other?(sample: string): void };
 
 const isCall = ({ broke, see, sample }: Wanted) =>
-  broke === "fever" && see === "eight" && sample.key === "parent";
+  broke === "fever" && see !== null && sample.key === "parent";
 
 function InBrowser({ broke, see, sample, call, other }: AloneProps) {
   const app = useLocalDay({ sample, broke, solved: see !== null });

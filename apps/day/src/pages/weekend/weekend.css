@@ -132,21 +132,72 @@
 .dad-taps {
   display: flex;
   flex-wrap: wrap;
-  column-gap: 14px;
+  column-gap: 6px;
 }
+/* 44 high for a finger, and a little less for the eye. */
 .dad-sound {
+  position: relative;
+  isolation: isolate;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   min-height: 44px;
   margin-top: 2px;
+  padding-inline: 11px;
   font-size: 15px;
   font-weight: 540;
   color: var(--ink-2);
   white-space: nowrap;
 }
+button.dad-sound::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 5px 0;
+  border-radius: 17px;
+  background: #efefea;
+  transition: background 0.16s;
+}
 .dad-sound:hover {
   color: var(--ink);
+}
+button.dad-sound:hover::before {
+  background: #e6e6e0;
+}
+/* Who is calling him, at the corner of his picture. */
+.dad-phone {
+  position: absolute;
+  right: 7%;
+  bottom: 7%;
+  width: 40%;
+  aspect-ratio: 1;
+  border: 3px solid var(--paper-lit);
+  border-radius: 50%;
+  overflow: hidden;
+  box-shadow: var(--float);
+  animation:
+    arrive 0.24s,
+    ring 1.5s 0.2s 3;
+}
+.dad-face .dad-phone img {
+  transform: none;
+}
+@keyframes ring {
+  0%,
+  44%,
+  100% {
+    rotate: 0deg;
+  }
+  6%,
+  18%,
+  30% {
+    rotate: -11deg;
+  }
+  12%,
+  24%,
+  36% {
+    rotate: 11deg;
+  }
 }
 .dad-says {
   font-size: 24px;
@@ -687,6 +738,8 @@
 }
 .weekend-small {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 4px 24px;
 }
 

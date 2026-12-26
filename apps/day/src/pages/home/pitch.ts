@@ -1,12 +1,12 @@
-export const START = { href: "/demo?broke=fever&see=eight", says: "Try a sample day" };
-/** From the weekend on the front page to the day. */
-export const NEXT = { href: START.href, says: "Now fix a whole day" };
+/** The one way into the sample day: the school calls, and you pick up. */
+export const START = { href: "/demo?broke=fever&see=eight" };
+export const NEXT = { href: START.href, says: "Answer Leo’s school" };
 export const GAME = {
   title: "Don’t ask. Show them.",
   lead: "Need to move a plan? Show it in their own week. It moves only when they say yes.",
 } as const;
-/** The second half of the front page is the same thing again. It has to say so to somebody who has not played, too. */
+/** The same family again, on another day. It has to make sense to somebody who has not played, too. */
 export const DAY = {
   title: "Now a whole day falls apart.",
-  lead: "Eight planners each change a copy. You show everybody the best one, like you showed Dad.",
+  lead: "Same family, a work day. Eight planners each fix a copy, and you show Dad the best one.",
 } as const;

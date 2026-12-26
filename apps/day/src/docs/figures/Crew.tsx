@@ -1,6 +1,6 @@
 import { TEMPERS, type TemperKey } from "day-rules";
 import { useState } from "react";
-import { CREED, OnFilm } from "../day/Crew";
+import { CREED, OnFilm } from "../../pages/day/Crew";
 
 /** The eight planners. Only after a tap one of them speaks, and only then its film is fetched. */
 export function Crew() {

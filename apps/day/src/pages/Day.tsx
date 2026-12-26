@@ -301,6 +301,11 @@ export function DayPage({ app, other, call }: Props) {
           {tools && owning && <Owned owning={owning} state={state} phone={phone ? null : owning.phone} />}
           {tools && state.sample && other && (
             <div className="more-days">
+              {view === "eight" && (
+                <button className="quiet" onClick={reset}>
+                  This day, another trouble
+                </button>
+              )}
               {SAMPLES.filter((s) => s.key !== state.sample!.key).map((s) => (
                 <button
                   className="quiet"

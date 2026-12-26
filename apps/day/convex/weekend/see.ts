@@ -26,10 +26,12 @@ export const see = query({
     return {
       me,
       dad: weekend.dad,
+      isDadHere: weekend.dad === "person" && !!weekend.isHere,
       /** What our Dad says is his to tell. */
       said: me === "dad" && weekend.dad === "played" ? weekend.said : null,
       refused: me === "dad" ? weekend.refused : 0,
-      phones: phones.filter(({ person }) => person === me).length,
+      /** Only those that are here right now. */
+      phones: phones.filter(({ person, away }) => person === me && !away).length,
       now: real.filter(({ who }) => who.includes(me)).map(told),
       ifs: await Promise.all(ifs.filter(isOpen).map((one) => tellIf(ctx, found, one, real))),
       last: tellLast(

@@ -15,3 +15,14 @@ export const LINES = {
   back: { says: "All right! We’ll leave it as it was.", from: 200, until: 2200 },
 } as const;
 export type Line = keyof typeof LINES;
+
+/**
+ * What he says besides, in his own voice. Each becomes a clip the moment `public/talk/show-*.mp4` is there under its name.
+ * Until then his voice is made when somebody wants to hear it, and his mouth moves in the clip of "hello".
+ */
+export const MORE = {
+  phone: { says: "Hold on, that’s my phone. It’s Leo’s school!", from: 300, until: 3600 },
+  fever: { says: "Leo has a fever! I can help. Can you show me what you need?", from: 300, until: 4600 },
+  toy: { says: "Toy outside, AI inside. Still your dad on Sundays.", from: 300, until: 4200 },
+} as const;
+export type More = keyof typeof MORE;

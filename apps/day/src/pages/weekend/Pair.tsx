@@ -12,12 +12,19 @@ type Who = "mia" | "dad";
 const TURN_MS = 650;
 
 /** `isMiaNext`: she has not shown him anything yet, and is about to. */
-type Props = { mia: Side; dad: Side; isSmall: boolean; isMiaNext: boolean; tell: Tell };
-export function Pair({ mia, dad, isSmall, isMiaNext, tell }: Props) {
+/** `isElsewhere`: Dad’s side is on a real phone. */
+type Props = {
+  mia: Side;
+  dad: Side;
+  isSmall: boolean;
+  isMiaNext: boolean;
+  isElsewhere: boolean;
+  tell: Tell;
+};
+export function Pair({ mia, dad, isSmall, isMiaNext, isElsewhere, tell }: Props) {
   const { front, turn } = useTurn();
   const next = whoIsNext(mia, dad);
   const last = useRef(next.key);
-  const isElsewhere = dad.seen!.phones > 1;
   useEffect(() => {
     if (last.current === next.key) return;
     last.current = next.key;
@@ -26,7 +33,7 @@ export function Pair({ mia, dad, isSmall, isMiaNext, tell }: Props) {
       timer = setTimeout(() => turn(who), TURN_MS);
     return () => clearTimeout(timer);
   }, [next.key]);
-  // Dad's side is on a real phone. What he says yes to is his to say, and over there.
+  // What he says yes to is his to say, and over there.
   if (isElsewhere)
     return (
       <div className="weekend-pair one">

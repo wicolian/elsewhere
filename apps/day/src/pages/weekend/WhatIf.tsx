@@ -52,7 +52,11 @@ function Linked({ link }: { link: string }) {
   return (
     <>
       <h1>{isDad ? "You are Dad." : "You are Mia."}</h1>
-      <p className="weekend-lead">{isDad ? "Mia" : "Dad"} can’t see what only you have.</p>
+      <p className="weekend-lead">
+        {isDad && side.seen.dad === "played"
+          ? "Our own Dad answers right now. Mia can give him back to you."
+          : `${isDad ? "Mia" : "Dad"} can’t see what only you have.`}
+      </p>
       <div className="weekend-pair one">
         <Phone side={side} isFront tell={tell} onward={{ href: "/", says: "Start my own weekend" }} />
       </div>

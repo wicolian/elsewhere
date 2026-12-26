@@ -117,6 +117,7 @@ import type * as weekend_lines from "../weekend/lines.js";
 import type * as weekend_mouth from "../weekend/mouth.js";
 import type * as weekend_open from "../weekend/open.js";
 import type * as weekend_see from "../weekend/see.js";
+import type * as weekend_sense from "../weekend/sense.js";
 import type * as weekend_tables from "../weekend/tables.js";
 import type * as weekend_things from "../weekend/things.js";
 import type * as weekend_voice from "../weekend/voice.js";
@@ -242,6 +243,7 @@ declare const fullApi: ApiFromModules<{
   "weekend/mouth": typeof weekend_mouth;
   "weekend/open": typeof weekend_open;
   "weekend/see": typeof weekend_see;
+  "weekend/sense": typeof weekend_sense;
   "weekend/tables": typeof weekend_tables;
   "weekend/things": typeof weekend_things;
   "weekend/voice": typeof weekend_voice;

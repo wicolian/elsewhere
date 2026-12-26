@@ -1,9 +1,11 @@
 import { examples } from "./examples.ts";
 import { fixes } from "./fixes.ts";
+import { existsSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { fileURLToPath } from "node:url";
 import { runnerImport, type HtmlTagDescriptor, type Plugin } from "vite";
+import { MORE } from "../convex/weekend/lines.ts";
 import { SITE } from "../src/docs/site.ts";
 import { NEXT } from "../src/pages/home/pitch.ts";
 
@@ -35,9 +37,10 @@ export function head(): Plugin {
   return {
     name: "head",
     resolveId(id) {
-      if (id === "virtual:examples") return "\0virtual:examples";
+      if (id === "virtual:examples" || id === "virtual:filmed") return `\0${id}`;
     },
     load(id) {
+      if (id === "\0virtual:filmed") return `export const filmed = ${JSON.stringify(filmed())};`;
       if (id === "\0virtual:examples")
         return `export const { store, install, fixes } = ${JSON.stringify({ ...examples(), fixes: fixes() })};`;
     },
@@ -59,6 +62,11 @@ export function head(): Plugin {
   };
 }
 
+/** Which of the lines in `MORE` have a clip by now. Without one his voice is made when somebody wants to hear it. */
+const filmed = () =>
+  Object.keys(MORE).filter((line) =>
+    existsSync(fileURLToPath(new URL(`../public/talk/show-${line}.mp4`, import.meta.url))),
+  );
 /** Dad, and what stands on the first board. */
 const firstPictures = () =>
   ["/talk/show-hello.webp", ...["food", "park", "salon", "pool"].map((toy) => `/toys/first/${toy}.webp`)].map(

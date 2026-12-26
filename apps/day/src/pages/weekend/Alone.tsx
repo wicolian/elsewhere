@@ -7,12 +7,14 @@ import { api } from "../../../convex/_generated/api";
 import { DAY } from "../../../convex/weekend/fit";
 import type { Tell } from "../../live/problem";
 import { useVoice } from "../../live/speech/useVoice";
+import { visitor } from "../../live/visitor";
 import { NEXT } from "../home/pitch";
 import { Board, type Toy } from "./Board";
-import { Dad, DADS_FACE } from "./Dad";
+import { Dad, DADS_FACE, lineOf } from "./Dad";
 import { goTalk, Say } from "./Say";
 import { overThere, sceneOf, useDad, useNews, useSource, useTrying, type Scene } from "./look";
-import { usePress, type Side, type Thing, type ThingId } from "./side";
+import { MORE } from "../../../convex/weekend/lines";
+import { sayLine, usePress, type Side, type Thing, type ThingId } from "./side";
 import { brings, settled, whatIf, yours } from "./words";
 
 export function Alone({ mia, dad, isReady, isSmall, tell }: Props) {
@@ -26,6 +28,8 @@ export function Alone({ mia, dad, isReady, isSmall, tell }: Props) {
   const mine = sceneOf(seen, idea, trying, news?.id ?? null);
   const theirs = sceneOf(his, hisIdea, isSmall ? trying : overThere(dad.hand), news?.id ?? null);
   const { line, n: turn, words, next } = useDad(his, hisIdea, trying, isHeld);
+  // What he is gets a clip of its own, once there is one.
+  const said = words === MORE.toy.says ? lineOf("toy") : { line, words };
   const source = useSource(mine);
 
   // While he says that he can't, you see why.
@@ -66,12 +70,16 @@ export function Alone({ mia, dad, isReady, isSmall, tell }: Props) {
   const voice = useVoice(),
     canTalk = useQuery(api.weekend.chat.on);
   const [isAsked, ask] = useState(false);
+  const [isLoud, setLoud] = useState(false);
+  // He says goodbye first, and then the story goes on: his phone rings. Whoever talks to him has him back.
+  const isRinging = useAfter(isReal && words === null, GOODBYE_MS);
   const film = (
     <Dad
-      {...{ line, next, words, voice, isAsked }}
-      n={turn}
+      {...(isRinging ? { ...lineOf("phone"), rings: true, isUnasked: true } : said)}
+      {...{ next, voice, isAsked, isLoud, setLoud }}
+      n={isRinging ? turn + 0.5 : turn}
       lean={trying ? atOfDay(trying.at) : 0}
-      aloud={(n) => dad.act.aloud(n)}
+      aloud={(n) => (isRinging ? sayLine("phone", visitor()) : dad.act.aloud(n))}
       talk={canTalk === false ? undefined : goTalk}
     />
   );
@@ -140,9 +148,13 @@ export function Alone({ mia, dad, isReady, isSmall, tell }: Props) {
             </>
           ) : isReal ? (
             <>
-              <Link className="go" href={NEXT.href}>
-                {NEXT.says}
-              </Link>
+              {isRinging || words !== null ? (
+                <Link className="go" href={NEXT.href}>
+                  {NEXT.says}
+                </Link>
+              ) : (
+                <p />
+              )}
               {seen.last!.canUndo && (
                 <button
                   type="button"
@@ -198,11 +210,23 @@ type About = {
 };
 function Under({ scene, own, news, cake, isReal, isHis }: About) {
   if (isHis) return <p className="news">You see Dad’s weekend now.</p>;
-  if (cake) return <p className="news">{brings(cake)}</p>;
-  if (news) return <p className="news">{brings(news)}</p>;
+  if (cake) return <p className="news">{brings(cake, "mia")}</p>;
+  if (news) return <p className="news">{brings(news, "mia")}</p>;
   if (own) return <p className="bad">You have {yours(own)} then. It would be off.</p>;
   if (isReal) return <p>It is on Dad’s weekend, too.</p>;
-  return <p>{scene.isIf ? "Nothing has changed yet." : "Then see what Dad says."}</p>;
+  return <p>{scene.isIf ? "Nothing has changed yet." : "You are Mia. See what Dad says."}</p>;
+}
+
+/** Long enough for "See you at dinner!". */
+const GOODBYE_MS = 2600;
+function useAfter(is: boolean, ms: number): boolean {
+  const [isDue, set] = useState(false);
+  useEffect(() => {
+    if (!is) return set(false);
+    const timer = setTimeout(() => set(true), ms);
+    return () => clearTimeout(timer);
+  }, [is, ms]);
+  return is && isDue;
 }
 
 /** What came while you were still thinking. It is said until that is over, because it is easy to miss. */

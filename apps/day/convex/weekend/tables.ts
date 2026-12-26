@@ -16,6 +16,10 @@ export const weekendTables = {
   weekends: defineTable({
     /** played: our Dad answers by himself. person: somebody holds his phone. */
     dad: words("played", "person"),
+    /** Somebody has his phone, but it is gone. Our Dad answers for as long as that lasts. */
+    standsIn: v.optional(v.boolean()),
+    /** Whoever began the weekend is Dad as well, on the same screen. Then no other phone is his. */
+    isHere: v.optional(v.boolean()),
     /** Jo adds a cake for real, once, while somebody looks at a what if. */
     cake: words("no", "coming", "there"),
     /**
@@ -30,11 +34,24 @@ export const weekendTables = {
     at: v.number(),
   }),
   /** Whoever keeps this secret is that person in that weekend. One person can have more than one phone. */
-  weekendSeats: defineTable({ weekend, person, secret: v.string() })
+  weekendSeats: defineTable({
+    weekend,
+    person,
+    secret: v.string(),
+    /** A phone that came over a link and is not here right now. */
+    away: v.optional(v.boolean()),
+  })
     .index("by_secret", ["secret"])
     .index("by_weekend", ["weekend"]),
   /** Hands somebody's side of the weekend to one more phone, once. */
-  weekendLinks: defineTable({ weekend, person, token: v.string(), usedBy: v.union(v.string(), v.null()) })
+  weekendLinks: defineTable({
+    weekend,
+    person,
+    token: v.string(),
+    usedBy: v.union(v.string(), v.null()),
+    /** When the phone that used it was last heard of. It is here and not on the seat, so that nobody's screen asks again for it. */
+    heardAt: v.optional(v.number()),
+  })
     .index("by_token", ["token"])
     .index("by_weekend", ["weekend"]),
   weekendThings: defineTable({

@@ -104,7 +104,7 @@ export function Phone({ side, isFront, onward, isTheirTurn = false, tell }: Prop
         )}
         <h2>{words.title}</h2>
         <p className={news ? "news" : words.isBad ? "bad" : ""}>
-          {news && news.by !== me ? brings(news) : words.under}
+          {news && news.by !== me ? brings(news, me) : words.under}
         </p>
       </div>
       <Board

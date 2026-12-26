@@ -65,3 +65,15 @@ test("the model hears nothing of what Mia has alone, and a person on his phone i
   await a.t.mutation(chat.answer, { weekend, says: "Five!", puts: [], isAgain: true });
   expect(JSON.stringify(await see(DAD))).not.toContain("Five!");
 });
+
+test("he never says that he is no toy, and never moves dinner when it was about something else", async () => {
+  expect((await say("Are you a robot?")).ready).toMatch(/AI inside/);
+  expect((await say("Move my haircut to Sunday at 7")).ready).toMatch(/haircut is yours/);
+  expect((await say("Move dinner to seven")).ready).toBe(null);
+  expect(await dad("What are you, honestly?", "I’m no robot, just your old dad.")).toMatch(/toy with an AI/);
+  expect(await dad("Move the dentist to Sunday at five", "Sunday at five.", { hour: 17 })).toMatch(
+    /"dentist".*hers to move/,
+  );
+  expect(await see(DAD)).toMatchObject({ said: null, ifs: [] });
+  expect(await dad("Move it to Sunday at five", "Sunday at five.", { hour: 17 })).toBe(null);
+});

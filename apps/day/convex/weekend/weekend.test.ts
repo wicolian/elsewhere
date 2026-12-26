@@ -7,7 +7,7 @@ import { app, ME, MORNING, refusal, STRANGER } from "../test.setup";
 import type { App } from "../test.setup";
 import { JUST_MOVED } from "./door";
 import { at, FIVE } from "./fit";
-import { USED } from "./open";
+import { SILENT_MS, USED } from "./open";
 
 const MIA = "the-phone-of-mia-0123456789",
   DAD = "the-phone-of-dad-0123456789",
@@ -189,4 +189,34 @@ test("our Dad says why it does not work and takes it to five, and only Mia makes
   expect(await answer(MIA, "yes")).toEqual({ isReal: true });
   expect((await see(DAD)).said!.line).toBe("done");
   expect(await hourOf(DAD, "Dinner")).toBe(FIVE);
+});
+
+test("Dad is whose phone is here, and never somebody's who has left", async () => {
+  const isWith = async () => {
+    const { dad, isDadHere, phones } = await see(DAD);
+    return dad === "played" ? "ours" : isDadHere ? "here" : phones > 1 ? "phone" : "nobody";
+  };
+  const here = () => a.t.mutation(door.here, { seat: THIRD });
+  await a.t.mutation(door.come, { link: await a.t.mutation(door.link, { seat: DAD }), seat: THIRD });
+  await a.pass(SILENT_MS - 1_000, 1_000);
+  await here();
+  await a.pass(SILENT_MS - 1_000, 1_000);
+  expect(await isWith()).toBe("phone");
+  await a.pass(2_000);
+  expect(await isWith()).toBe("ours");
+  await here();
+  expect(await isWith()).toBe("phone");
+  // Its page is closed, which is sooner than silence. Opened again at once, it has never been away.
+  await a.t.mutation(door.leave, { seat: THIRD });
+  await here();
+  await a.pass(5_000);
+  expect(await isWith()).toBe("phone");
+  await a.t.mutation(door.leave, { seat: THIRD });
+  await a.pass(5_000);
+  expect(await isWith()).toBe("ours");
+  // Somebody has decided meanwhile, so the phone does not take him back by itself.
+  await a.t.mutation(door.play, { seat: DAD, dad: "person", isHere: true });
+  await here();
+  await a.pass(2 * SILENT_MS, 1_000);
+  expect(await isWith()).toBe("here");
 });

@@ -14,6 +14,7 @@ import { at, dayOf, hourOf, isHour, meet } from "./fit";
 import { begin, ownIf } from "./ifs";
 import { judge } from "./judge";
 import type { Line } from "./lines";
+import { asksForHerOwn, asksWhatHeIs, denies, itIsYours, somethingElse, whatHeIs } from "./sense";
 
 const DRAG = "Drag it to where you want it.";
 /** How much of the talk he remembers. */
@@ -45,6 +46,7 @@ export const listen = internalMutation({
     const before = weekend.chat ?? [];
     await ctx.db.patch("weekends", weekend._id, { chat: heard(before, "mia", text) });
     const one = await ownIf(ctx, { weekend, me });
+    const real = await thingsIn(ctx, weekend._id);
     const told = (things: Thing[]) =>
       things.filter(isHis).map((thing) => ({
         ...{ name: thing.name, day: dayOf(thing.at) ? "Sunday" : "Saturday", hour: hourOf(thing.at) },
@@ -52,11 +54,23 @@ export const listen = internalMutation({
       }));
     return {
       ...{ weekend: weekend._id, text, before },
-      now: told(await thingsIn(ctx, weekend._id)),
+      ready: readyFor(text, before, real),
+      now: told(real),
       idea: one ? told(await thingsIn(ctx, weekend._id, one.world)) : null,
     };
   },
 });
+
+/** Two things are too important to leave to a model: what he is, and whose it is to move. She said the name of it herself. */
+function readyFor(text: string, before: NonNullable<Doc<"weekends">["chat"]>, real: Thing[]): string | null {
+  if (asksWhatHeIs(text))
+    return whatHeIs(before.some(({ by, says }) => by === "dad" && says === whatHeIs(false)));
+  const own = asksForHerOwn(
+    text,
+    real.filter((one) => isPrivate(one) && !isHis(one)).map(({ name }) => name),
+  );
+  return own && itIsYours(own);
+}
 
 const heard = (before: NonNullable<Doc<"weekends">["chat"]>, by: "mia" | "dad", says: string) =>
   [...before, { by, says }].slice(-REMEMBERS);
@@ -87,7 +101,15 @@ export const answer = internalMutation({
   handler: async (ctx, { weekend: id, says, puts, isAgain }) => {
     const weekend = await ctx.db.get("weekends", id);
     if (weekend?.dad !== "played") return null;
-    const lie = isAgain ? null : untrue(says, puts, weekend.chat?.at(-1)?.says ?? "");
+    const asked = weekend.chat?.at(-1)?.says ?? "";
+    if (denies(says))
+      return "You are a toy with an AI in it, and you never say that you are not. Say so with a smile, or do not speak of it.";
+    // He may move what she named, whoever brought it: "Move Jo’s cake to Saturday".
+    const isNamed = puts.every(({ name }) => asked.toLowerCase().includes(name.toLowerCase()));
+    const other = isNamed ? null : somethingElse(asked);
+    if (other)
+      return `Mia asked about ${JSON.stringify(other)}, and that is not in your weekend. It is hers to move. Say so kindly, and move nothing.`;
+    const lie = isAgain ? null : untrue(says, puts, asked);
     if (lie) return lie;
     const reason = puts.find(({ skipChoirFor }) => skipChoirFor.trim())?.skipChoirFor;
     if (reason && !isFromMia(reason, weekend.chat ?? []))
@@ -190,11 +212,23 @@ export const words = internalMutation({
     const { weekend, me } = (await find(ctx, seat)) ?? refuse("This weekend is over.");
     const says = me === "dad" && weekend.said?.n === n ? weekend.said.words : undefined;
     if (!says) refuse("He has said something else since.");
-    await atMostForAll(ctx, "speak", weekend._id, {
-      visitor: "That is a lot of listening for one hour.",
-      all: "Dad has lost his voice for today.",
-      instead: "The words are on the screen.",
-    });
+    await countWords(ctx, weekend._id);
     return says;
+  },
+});
+
+const countWords = (ctx: MutationCtx, key: string) =>
+  atMostForAll(ctx, "speak", key, {
+    visitor: "That is a lot of listening for one hour.",
+    all: "Dad has lost his voice for today.",
+    instead: "The words are on the screen.",
+  });
+/** The same for a line that is no answer to anybody. */
+export const count = internalMutation({
+  args: { key: v.string() },
+  returns: v.null(),
+  handler: async (ctx, { key }) => {
+    await countWords(ctx, key);
+    return null;
   },
 });

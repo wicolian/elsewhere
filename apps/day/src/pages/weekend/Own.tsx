@@ -30,7 +30,7 @@ function useIsSmall() {
 const early = (me: Seen["me"]) =>
   ({
     seen: {
-      ...{ me, dad: "played", said: null, refused: 0, phones: 1, ifs: [], last: null },
+      ...{ me, dad: "played", isDadHere: false, said: null, refused: 0, phones: 1, ifs: [], last: null },
       now: START.filter(({ who }) => who.includes(me)).map(({ name, toy, at, minutes, who }) => ({
         ...{ id: name as ThingId, name, toy, at, minutes, off: false, by: null },
         isPrivate: who.length === 1,
@@ -59,8 +59,9 @@ export function Own({ shut, onReady }: { shut?: ReactNode; onReady?(): void }) {
   const phones = isReady ? dad.seen!.phones : 0;
   const before = useRef(0);
   useEffect(() => {
+    // Only the first time: a phone that was away for a moment is no news.
     if (before.current === 1 && phones > 1) toTop();
-    before.current = phones;
+    before.current = Math.max(before.current, phones);
   }, [phones]);
   if (problem)
     return (
@@ -73,12 +74,14 @@ export function Own({ shut, onReady }: { shut?: ReactNode; onReady?(): void }) {
       )
     );
   const isPlayed = !isReady || (mia.seen!.dad === "played" && dad.seen!.dad === "played");
-  const isLent = phones > 1;
+  /** Another phone is here that could be Dad. */
+  const isLent = phones > 1,
+    isElsewhere = isLent && !isPlayed && !dad.seen!.isDadHere;
   const beDad = () =>
     orTell(tell, async () => {
       // You begin on his phone, and the weekend begins again: a finished one has nothing left to answer.
       history.pushState({ side: "dad" }, "");
-      await dad.act.play("person");
+      await dad.act.play("person", true);
       await mia.act.again();
       showDad();
       toTop();
@@ -87,7 +90,8 @@ export function Own({ shut, onReady }: { shut?: ReactNode; onReady?(): void }) {
   const letHim = () => orTell(tell, () => dad.act.play("played")).then(toTop);
   const again = () =>
     orTell(tell, async () => {
-      if (!isLent) await dad.act.play("played");
+      // From the start means with our own Dad. Who is him is theirs to choose again.
+      await dad.act.play("played");
       await mia.act.again();
     }).then(toTop);
   return (
@@ -96,7 +100,7 @@ export function Own({ shut, onReady }: { shut?: ReactNode; onReady?(): void }) {
       <p className="weekend-lead">
         {isPlayed
           ? GAME.lead
-          : isLent
+          : isElsewhere
             ? "The other phone is Dad’s now. Show him something."
             : "You are Dad now. Mia can’t see your choir."}
       </p>
@@ -104,17 +108,22 @@ export function Own({ shut, onReady }: { shut?: ReactNode; onReady?(): void }) {
         <Alone {...(isReady ? { mia, dad } : EARLY)} isReady={isReady} isSmall={isSmall} tell={tell} />
       ) : (
         <div className="weekend-both" onPointerDownCapture={wait}>
-          <Pair mia={mia} dad={dad} isSmall={isSmall} isMiaNext={isMiaNext} tell={tell} />
+          <Pair {...{ mia, dad, isSmall, isMiaNext, isElsewhere, tell }} />
         </div>
       )}
       <section className="weekend-next" aria-label="With somebody else">
         {isReady && (
           <>
-            <Lend dad={dad} isPlayed={isPlayed} tell={tell} />
+            <Lend dad={dad} isLent={isElsewhere} tell={tell} />
             <div className="weekend-small">
+              {isLent && !isElsewhere && (
+                <button type="button" className="quiet" onClick={() => void handBack()}>
+                  Give Dad to the other phone
+                </button>
+              )}
               {isPlayed ? (
-                <button type="button" className="quiet" onClick={() => void (isLent ? handBack() : beDad())}>
-                  {isLent ? "Let the other phone be Dad" : "Be Dad yourself"}
+                <button type="button" className="quiet" onClick={() => void beDad()}>
+                  Be Dad yourself
                 </button>
               ) : (
                 <button type="button" className="quiet" onClick={() => void letHim()}>

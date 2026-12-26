@@ -117,6 +117,7 @@ export function useOwnWeekend(visitor: string) {
 }
 
 /** The side behind a link. The first phone to open it keeps it, and may come back. */
+const HERE_MS = 12_000;
 export function useLinkedSide(link: string) {
   const [secret] = useState(() => read<string>(`${KEY}.${link}`) ?? newSecret());
   const [isIn, enter] = useState(false);
@@ -132,6 +133,24 @@ export function useLinkedSide(link: string) {
     );
     return () => void (gone = true);
   }, [link, secret]);
+  // It says that it is here for as long as somebody looks at it. Then the other screen knows when Dad is gone.
+  useEffect(() => {
+    if (!isIn) return;
+    const { here, leave } = api.weekend.open;
+    const say = () => document.hidden || void server!.mutation(here, { seat: secret }).catch(() => {});
+    const go = () => void server!.mutation(leave, { seat: secret }).catch(() => {});
+    const again = setInterval(say, HERE_MS);
+    document.addEventListener("visibilitychange", say);
+    addEventListener("pageshow", say);
+    addEventListener("pagehide", go);
+    return () => {
+      clearInterval(again);
+      document.removeEventListener("visibilitychange", say);
+      removeEventListener("pageshow", say);
+      removeEventListener("pagehide", go);
+      go();
+    };
+  }, [isIn, secret]);
   return { side: useSide(server!, isIn ? secret : null), problem };
 }
 
@@ -183,7 +202,8 @@ export function useSide(client: ConvexReactClient, seat: string | null) {
       tell: (text: string) => client.action(mouth.tell, { ...key, text }),
       /** The sound of what he said last. */
       aloud: (n: number) => client.action(voice.aloud, { ...key, n }),
-      play: (dad: "played" | "person") => client.mutation(open.play, { ...key, dad }),
+      /** `isHere`: whoever sits at this screen is Dad, too. */
+      play: (dad: "played" | "person", isHere = false) => client.mutation(open.play, { ...key, dad, isHere }),
       /** Where the finger is. Dropped when the last one is still on its way: only the newest counts. */
       hold(on: Idea | null, held: { thing: ThingId; x: number; y: number } | null) {
         const now = Date.now();
@@ -197,6 +217,10 @@ export function useSide(client: ConvexReactClient, seat: string | null) {
   }, [client, seat, tab]);
   return { seen, hand, act };
 }
+
+/** One of the lines he always says the same way. */
+export const sayLine = (line: "phone" | "fever" | "toy", visitor: string) =>
+  server ? server.action(api.weekend.voice.line, { visitor, line }) : Promise.reject(new Error("no voice"));
 
 /** Do it, one at a time, and say so when it was refused. */
 export function usePress(tell: Tell) {

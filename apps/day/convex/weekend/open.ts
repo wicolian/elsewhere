@@ -1,7 +1,7 @@
 // Coming in: a new weekend, a link for one more phone, and who answers for Dad.
 import { v } from "convex/values";
 import { internal } from "../_generated/api";
-import type { Id } from "../_generated/dataModel";
+import type { Doc, Id } from "../_generated/dataModel";
 import { internalMutation, mutation } from "../_generated/server";
 import type { MutationCtx } from "../_generated/server";
 import { checkVisitor, newToken, refuse } from "../access";
@@ -12,6 +12,11 @@ import { enter, find, ifsOf, isOpen, movedIn, pictureOf, seat, thingsIn } from "
 
 /** So many phones for one person. */
 const PHONES = 6;
+/** A phone that came over a link is gone when nobody has heard of it for this long, or this soon after its page was closed. */
+export const SILENT_MS = 40_000,
+  LEFT_MS = 4_000;
+/** And so many links for one weekend. */
+const LINKS = 50;
 export const USED = "This link was opened on another phone.";
 export const NO_LINK = "There is no weekend behind this link any more.";
 
@@ -53,9 +58,81 @@ export const here = mutation({
   returns: v.null(),
   handler: async (ctx, { seat }) => {
     const found = await find(ctx, seat);
-    if (found && Date.now() - found.weekend.at > DAY_LIFE_MS / 8)
-      await ctx.db.patch("weekends", found.weekend._id, { at: Date.now() });
+    if (!found) return null;
+    const { weekend } = found;
+    if (Date.now() - weekend.at > DAY_LIFE_MS / 8)
+      await ctx.db.patch("weekends", weekend._id, { at: Date.now() });
+    const link = await linkOf(ctx, weekend._id, seat);
+    if (link) await hear(ctx, link);
     return null;
+  },
+});
+
+/** A page that came over a link is being closed. When it was only opened again, it says so before anybody notices. */
+// elsewhere-ignore: who is here is never part of a what if
+export const leave = mutation({
+  args: seat,
+  returns: v.null(),
+  handler: async (ctx, { seat }) => {
+    const found = await find(ctx, seat);
+    const link = found && (await linkOf(ctx, found.weekend._id, seat));
+    if (!link) return null;
+    await ctx.db.patch("weekendLinks", link._id, { heardAt: Date.now() - SILENT_MS + LEFT_MS });
+    await ctx.scheduler.runAfter(LEFT_MS, internal.weekend.open.listenFor, { link: link._id, isLast: true });
+    return null;
+  },
+});
+
+/** The link that a phone came over. Whoever began the weekend has none, and is not listened for. */
+const linkOf = async (ctx: MutationCtx, weekend: Id<"weekends">, secret: string) =>
+  (
+    await ctx.db
+      .query("weekendLinks")
+      .withIndex("by_weekend", (q) => q.eq("weekend", weekend))
+      .take(LINKS)
+  ).find(({ usedBy }) => usedBy === secret);
+
+/** A phone is here. When it was gone, its person has their side back. */
+async function hear(ctx: MutationCtx, { _id, weekend, person, usedBy }: Doc<"weekendLinks">) {
+  await ctx.db.patch("weekendLinks", _id, { heardAt: Date.now() });
+  const seat = await seatOf(ctx, usedBy!);
+  if (!seat?.away) return;
+  await ctx.db.patch("weekendSeats", seat._id, { away: false });
+  await ctx.scheduler.runAfter(SILENT_MS, internal.weekend.open.listenFor, { link: _id, isLast: false });
+  if (person === "dad" && (await ctx.db.get("weekends", weekend))?.standsIn)
+    await letAnswer(ctx, weekend, "person");
+}
+
+/** Nothing heard of a phone for a while: it is gone. When it was the last one of Dad's, our Dad stands in for him. */
+// elsewhere-ignore: who is here is never part of a what if
+export const listenFor = internalMutation({
+  args: { link: v.id("weekendLinks"), isLast: v.boolean() },
+  handler: async (ctx, { link: id, isLast }) => {
+    const link = await ctx.db.get("weekendLinks", id);
+    const seat = link?.usedBy && (await seatOf(ctx, link.usedBy));
+    if (!link || !seat || seat.away) return;
+    const until = (link.heardAt ?? 0) + SILENT_MS;
+    if (until > Date.now()) {
+      if (!isLast) await ctx.scheduler.runAt(until, internal.weekend.open.listenFor, { link: id, isLast });
+      return;
+    }
+    await ctx.db.patch("weekendSeats", seat._id, { away: true });
+    const { weekend, person } = link;
+    const others = await ctx.db
+      .query("weekendLinks")
+      .withIndex("by_weekend", (q) => q.eq("weekend", weekend))
+      .take(LINKS);
+    const isHere = await Promise.all(
+      others.map(
+        async (one) =>
+          one.person === person && !!one.usedBy && (await seatOf(ctx, one.usedBy))?.away === false,
+      ),
+    );
+    if (person !== "dad" || isHere.some(Boolean)) return;
+    const now = await ctx.db.get("weekends", weekend);
+    if (now?.dad !== "person" || now.isHere) return;
+    await letAnswer(ctx, weekend, "played");
+    await ctx.db.patch("weekends", weekend, { standsIn: true });
   },
 });
 
@@ -69,10 +146,10 @@ export const link = mutation({
     const all = await ctx.db
       .query("weekendLinks")
       .withIndex("by_weekend", (q) => q.eq("weekend", weekend._id))
-      .take(50);
+      .take(LINKS);
     const unused = all.find(({ person, usedBy }) => person === me && usedBy === null);
     if (unused) return unused.token;
-    if (all.length >= 50) refuse("That is a lot of phones. Start a new weekend.");
+    if (all.length >= LINKS) refuse("That is a lot of phones. Start a new weekend.");
     const token = newToken();
     await ctx.db.insert("weekendLinks", { weekend: weekend._id, person: me, token, usedBy: null });
     return token;
@@ -99,10 +176,14 @@ export const come = mutation({
       .query("weekendSeats")
       .withIndex("by_weekend", (q) => q.eq("weekend", weekend))
       .take(20);
-    if (phones.filter((one) => one.person === person).length >= PHONES)
+    if (phones.filter((one) => one.person === person && !one.away).length >= PHONES || phones.length >= 20)
       refuse("There are enough phones for one person.");
-    await ctx.db.patch("weekendLinks", link._id, { usedBy: secret });
-    await ctx.db.insert("weekendSeats", { weekend, person, secret });
+    await ctx.db.patch("weekendLinks", link._id, { usedBy: secret, heardAt: Date.now() });
+    await ctx.db.insert("weekendSeats", { weekend, person, secret, away: false });
+    await ctx.scheduler.runAfter(SILENT_MS, internal.weekend.open.listenFor, {
+      link: link._id,
+      isLast: false,
+    });
     if (person === "dad") await letAnswer(ctx, weekend, "person");
     return null;
   },
@@ -111,19 +192,28 @@ export const come = mutation({
 /** Who answers for Dad: ours, or whoever holds his phone. Only Dad's side can say so. */
 // elsewhere-ignore: who holds which phone is never part of a what if
 export const play = mutation({
-  args: { ...seat, dad: v.union(v.literal("played"), v.literal("person")) },
+  args: {
+    ...seat,
+    dad: v.union(v.literal("played"), v.literal("person")),
+    /** It is the person who began the weekend, and not the one with the other phone. */
+    isHere: v.optional(v.boolean()),
+  },
   returns: v.null(),
-  handler: async (ctx, { seat, dad }) => {
+  handler: async (ctx, { seat, dad, isHere }) => {
     const { weekend, me } = await enter(ctx, seat);
     if (me !== "dad") refuse("Only Dad can do that.");
-    await letAnswer(ctx, weekend._id, dad);
+    await letAnswer(ctx, weekend._id, dad, isHere);
     return null;
   },
 });
 
-async function letAnswer(ctx: MutationCtx, id: Id<"weekends">, dad: "played" | "person") {
+async function letAnswer(ctx: MutationCtx, id: Id<"weekends">, dad: "played" | "person", isHere = false) {
   const before = await ctx.db.get("weekends", id);
-  if (!before || before.dad === dad) return;
+  if (!before) return;
+  // Whoever says who answers has decided it, also for when his phone comes back.
+  if (before.standsIn || !!before.isHere !== isHere)
+    await ctx.db.patch("weekends", id, { standsIn: false, isHere });
+  if (before.dad === dad) return;
   await ctx.db.patch("weekends", id, { dad, said: null });
   const open = (await ifsOf(ctx, id)).filter((one) => isOpen(one) && one.by === "mia");
   for (const one of open) {

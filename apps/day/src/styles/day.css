@@ -389,6 +389,10 @@
   opacity: 1;
 }
 @media (max-width: 759px) {
+  /* Nothing stands under a short heading, and the first name on the street begins above the street. */
+  .day .day-heading:not(:has(p)) {
+    padding-bottom: 28px;
+  }
   .day .compare-head {
     flex-wrap: wrap;
   }

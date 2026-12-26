@@ -3,13 +3,14 @@ import { useMemo, useState } from "react";
 import { Strip } from "../../land";
 import { EXAMPLES } from "../../pages/new/examples";
 
-const EIGHT = 8 * 60;
+/** The hour it is in here. School has begun by then, so whoever falls ill there has to be fetched. */
+const NOW = 8 * 60 + 45;
 
 /** The reader of the app, in the docs: change the words and see what it makes of them. */
 export function Reader() {
   const [text, setText] = useState(EXAMPLES[0]!.says);
   const { day, shock, unsure } = useMemo(() => {
-    const heard = read(text, { minute: EIGHT });
+    const heard = read(text, { minute: NOW });
     return { ...heard, day: heard.shock ? applyShock(heard.day, heard.shock) : heard.day };
   }, [text]);
   return (

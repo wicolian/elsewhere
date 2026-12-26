@@ -3,11 +3,12 @@ import type { HtmlTagDescriptor, Plugin } from "vite";
 import { SITE } from "../src/docs/site.ts";
 import { HEADLINE, PITCH, START } from "../src/pages/home/pitch.ts";
 
+/** The front page as it is without any script. The dry run keeps the bar on top, and other pages begin with nothing. */
 const FIRST_WORDS = `<div class="home">
 <header class="top"><a href="/" class="brand"><img src="/icon.svg" width="34" height="34" alt="">Elsewhere</a><span class="made">Made with Convex</span><nav><a href="/docs">How it works</a></nav></header>
 <main><section class="hero"><h1>${HEADLINE[0]}<br>${HEADLINE[1]}</h1>
 <div class="film"></div><div class="entry"><a href="${START.href.replace("&", "&amp;")}" class="go">${START.says}</a><p>${PITCH}</p></div></section></main></div>
-<script>if(location.pathname!=="/")document.getElementById("root").replaceChildren()</script>`;
+<script>{const root=document.getElementById("root");if(/^\\/(engine\\/)?dry-run\\/?$/.test(location.pathname))root.querySelectorAll("main,.made").forEach((one)=>one.remove());else if(location.pathname!=="/")root.replaceChildren()}</script>`;
 
 /** Latin text and the largest model are visible on the first frame. */
 const AHEAD = [

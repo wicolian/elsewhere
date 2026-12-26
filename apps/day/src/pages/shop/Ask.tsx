@@ -7,7 +7,8 @@ import { visitor } from "../../live/visitor";
 import { dayOf } from "./deeds";
 import { sorry } from "./sorry";
 
-export function Ask({ onStart }: { onStart: () => void }) {
+/** `isReady` is false while the shop still opens. You can read and type by then, and start a moment later. */
+export function Ask({ isReady, onStart }: { isReady: boolean; onStart: () => void }) {
   const start = useMutation(api.shop.runs.start);
   const model = useQuery(api.shop.runs.model);
   const [says, setSays] = useState(READY[0]!);
@@ -47,10 +48,10 @@ export function Ask({ onStart }: { onStart: () => void }) {
             onKeyDown={(event) => {
               if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
               event.preventDefault();
-              if (!state.busy) void go();
+              if (isReady && !state.busy) void go();
             }}
           />
-          <button className={at("go")} disabled={state.busy || says.trim().length < 3}>
+          <button className={at("go")} disabled={!isReady || state.busy || says.trim().length < 3}>
             Try it
           </button>
         </div>

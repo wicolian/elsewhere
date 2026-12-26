@@ -10,10 +10,10 @@ It is a Convex app. The eight copies are worlds of [our own component](/docs/eng
 
 | Part                       | What it does here                                                                                       | Where                                             |
 | -------------------------- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
-| A component of our own     | One world for each planner, and one merge when you keep a plan                                          | `convex/crew.ts`, `convex/ask.ts`                 |
+| A component of our own     | One world for each planner, and one merge when you keep a plan                                          | `convex/agents/copies.ts`                         |
 | Live queries               | The eight plans fill in on your screen while the planners work, and an answer shows up when it is given | `convex/ask.ts`, `convex/days.ts`                 |
 | Mutations                  | Keeping a plan merges, checks and lets the messages go in one transaction                               | `convex/ask.ts`                                   |
-| Actions with Node          | AI agents think in one action, side by side                                                             | `convex/think.ts`                                 |
+| Actions with Node          | AI agents think in one action, side by side                                                             | `convex/think.ts`, `convex/agents/planner.ts`     |
 | The scheduler              | Starts the planners, stops waiting for slow ones, and sends what was held                               | `convex/ask.ts`, `convex/letters.ts`              |
 | Cron jobs                  | Every hour, deletes days that nobody comes back to                                                      | `convex/crons.ts`                                 |
 | The rate limiter component | Caps on asks and readings, and on the money the models may spend in a day                               | `convex/limits.ts`                                |
@@ -23,7 +23,7 @@ It is a Convex app. The eight copies are worlds of [our own component](/docs/eng
 
 ## Mastra
 
-Each of the eight planners is a [Mastra](https://mastra.ai) agent with a character of its own and the same ten tools. A tool pulls a lever in the agent's world, and the answer is what happened, or why it could not. When the model cannot be reached, plain rules pull the same levers. Every plan says which one made it. A ninth agent helps to read what you typed, when the rules were not sure. [A world for an agent](/docs/engine/agents) shows the code.
+Each of the eight planners is a [Mastra](https://mastra.ai) agent with a character of its own and the same eleven tools. A tool pulls a lever in the agent's world, and the answer is what happened, or why it could not. When the model cannot be reached, plain rules pull the same levers. Every plan says which one made it. A ninth agent helps to read what you typed, when the rules were not sure. [A world for an agent](/docs/engine/agents) shows the code.
 
 Which model the agents think with is a setting. With only a name, the request goes through Convex's AI gateway.
 

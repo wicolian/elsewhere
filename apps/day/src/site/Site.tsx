@@ -4,6 +4,8 @@ import { server, Server } from "../live/account";
 
 import { Home } from "../pages/Home";
 import { Lost } from "../pages/Lost";
+// Not a file of its own like the others: it is small, and it stands there at once while its shop still opens.
+import DryRun from "../pages/shop/DryRun";
 
 import { Paper } from "../ui/Paper";
 import { Mishap } from "./Mishap";
@@ -18,7 +20,6 @@ const New = lazy(() => import("../pages/New").then((m) => ({ default: m.New })))
 const Privacy = lazy(() => import("../pages/Privacy").then((m) => ({ default: m.Privacy })));
 const Reply = lazy(() => import("../pages/Reply").then((m) => ({ default: m.Reply })));
 const Docs = lazy(() => import("../docs/Docs"));
-const DryRun = lazy(() => import("../pages/shop/DryRun"));
 
 export function Site() {
   const [place] = useLocation();
@@ -27,9 +28,7 @@ export function Site() {
       <Server>
         <Paper>
           <Mishap place={place}>
-            <Suspense>
-              <DryRun />
-            </Suspense>
+            <DryRun />
           </Mishap>
         </Paper>
       </Server>

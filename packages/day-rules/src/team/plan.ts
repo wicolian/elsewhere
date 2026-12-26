@@ -40,12 +40,17 @@ function eight(before: Day): Map<TeamWay, Plan> {
   const taken: string[][] = [];
   return new Map(
     TEAM_TEMPERS.map((temper) => {
+      // A plan that can't be what it is called gives the closest there is. Being unlike the others is no help then: it would
+      // ask three people where two will do.
+      const canBe = ideas.some(({ measure }) => temper.keeps(measure));
+      const unlike = (ends: string[]) =>
+        canBe ? taken.reduce((sum, one) => sum + apart(ends, one, false), 0) : 0;
       const left = [...ideas].map((idea) => {
         const ends = endings(before, idea.day);
         return {
           idea,
           ends,
-          cost: temper.weigh(idea.measure) + taken.reduce((sum, one) => sum + apart(ends, one, false), 0),
+          cost: temper.weigh(idea.measure) + unlike(ends),
         };
       });
       left.sort((a, b) => a.cost - b.cost);

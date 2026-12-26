@@ -229,7 +229,7 @@ function letGo(day: Day, key: string): Thing {
   const thing = open(day, key);
   if (isFixed(day, thing, "today"))
     refuse(
-      `${doThing(thing) ? `Somebody has to ${doThing(thing)}` : `${nameThing(thing)} has to happen`} today. Hand it to somebody instead.`,
+      `${doThing(thing) ? `Somebody has to ${doThing(thing)}` : `${nameThing(thing)} ${agree(thing, "has")} to happen`} today. Hand it to somebody instead.`,
     );
   return thing;
 }

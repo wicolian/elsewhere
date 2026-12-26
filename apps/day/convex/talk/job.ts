@@ -3,6 +3,7 @@ import { TEMPERS } from "day-rules";
 import type { Day, TemperKey } from "day-rules";
 import type { Id } from "../_generated/dataModel";
 import type { Pull } from "../crew";
+import { cantAloud } from "./aloud";
 import type { Offer } from "./rules";
 import type { Whom } from "./whom";
 
@@ -25,7 +26,17 @@ export type Did = {
   says: string;
   changed: boolean;
   offers: Offer[];
+  /** Why it was not done, in the reason's own words. Not there when it was, or when there was nothing to do. */
+  no?: string;
 };
+
+/** Not done: why, and what does work. */
+export const cant = (job: Job, no: string | undefined, offers: Offer[]): Did => ({
+  ...nothing(job),
+  ...{ offers, no: no ?? "", says: cantAloud(no) + (offers.length ? "" : ` ${NOTHING_ELSE}`) },
+});
+/** Said when everything we could offer instead was tried too. */
+export const NOTHING_ELSE = "I found nothing else that works.";
 
 export const SO = "This plan does that already.";
 export const nothing = ({ now }: Job): Did => ({

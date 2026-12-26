@@ -5,7 +5,7 @@
 import { Agent } from "@mastra/core/agent";
 import { noopLogger } from "@mastra/core/logger";
 import { createTool } from "@mastra/core/tools";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import {
   changes,
   clock,
@@ -30,14 +30,17 @@ import type { Pull } from "../crew";
 import { SPEND_PER_TALK, TALK_MS, TALK_ROUNDS, TOKENS_PER_REPLY } from "../limits";
 import { report, watched } from "../report";
 import { costOf, howWeAsk, theModel } from "../think";
-import { cantAloud, changedAloud, doneAloud, LOST, nearlyAloud, wordsAloud } from "./aloud";
+import { changedAloud, doneAloud, LOST, nearlyAloud, wordsAloud } from "./aloud";
 import { byHand, byRules, byWhom, extra, follows } from "./known";
 import { answer } from "./desk";
-import { mayIn, nothing, saidNo, SO } from "./job";
-import type { Did, Job } from "./job";
+import { cant, mayIn, nothing, NOTHING_ELSE, saidNo, SO } from "./job";
+import type { Began, Did, Job } from "./job";
+import { cantGo, partsOf, thingsWith } from "./parts";
 import { hourIn, plainly, split, thingsIn, whoHas } from "./plain";
 import { missing, offersAbout, offersFor, whyNot, worst } from "./rules";
 import type { Offer } from "./rules";
+import { jobOf, neither, several } from "./several";
+import type { Try } from "./several";
 import { doerIn, handIn, isNeverSo, notDone, thingsNotPeople, whoAgrees, whoIsAsked, whomIn } from "./whom";
 
 type Answer = { says: string; changed: boolean; follows: string; offers: Offer[] };
@@ -49,36 +52,16 @@ export const say = action({
     watched("talk.say", async () => {
       const began = await ctx.runMutation(internal.talk.desk.begin, args);
       const { wants, asks } = split(began.text);
+      const bill = { spent: 0, isOpen: false, until: Date.now() + THINK_FOR_MS };
       // "Can the dentist be at 3? And who has Leo then?" First the one, and then the other about the day that comes of it.
       const text = wants && asks ? wants : began.text;
-      const { wishes, rest } = wishesIn(began.real, text);
-      const whom = wants ? whomIn(began.now, wants) : null;
-      const spared = (whom?.not ?? []).map((who) => ({ kind: "spare" as const, who }));
-      const job: Job = { ...began, text, whom, asked: withWishes(began.real, [...spared, ...wishes]) };
-      const mind = talkTo(job);
-      const wish = wants && !wishes.length && !whom ? plainly(job.now, wants) : null;
-      const known = wants ? null : (whoHas(job.now, text, null) ?? whoAgrees(job.real, job.now, text));
-      // What the rules know takes nobody to think about, and neither does a wish that this plan does already.
-      const isSo =
-        (!!wants && !whom && isNeverSo(job.now, wants)) ||
-        (!!wishes.length && !rest.trim() && !missing(job, job.now).length && !extra(job, job.now));
-      // Whom to ask is for the rules, when nothing else is said about a thing or an hour.
-      const people =
-        whom && !thingsNotPeople(job.now, wants).length && !hourIn(job.now, null, wants) ? whom : null;
-      const hand = wants && !wishes.length && !whom && !wish ? handIn(job.now, wants) : null;
-      const handed = hand && byHand(job, hand);
-      const isPlain = !!known || !!wish || isSo || !!people || !!handed;
+      const job = jobOf(began, text);
+      const parts = wants ? partsOf(began.now, wants) : [];
       let did: Did;
       try {
-        did = known
-          ? { ...nothing(job), says: known }
-          : wish
-            ? byRules(job, wish)
-            : isSo
-              ? { ...nothing(job), says: SO }
-              : people
-                ? byWhom(job, people)
-                : (handed ?? (await byThinking(job, mind)));
+        did =
+          parts.length > 1 && !job.whom ? await several(began, parts, inPart(bill)) : await one(job, bill);
+        if (parts.length > 1 && job.whom && did.no) did = await neither(began, parts, did, inPart(bill));
         const { day } = did;
         if (did.changed)
           await ctx.runMutation(internal.talk.desk.change, {
@@ -86,12 +69,13 @@ export const say = action({
             was: JSON.stringify(job.now),
           });
         if (wants && asks) {
+          const wish = parts.length > 1 ? null : plainly(job.now, wants);
           const start = day.things.find(({ key }) => key === wish?.thing.key)?.start ?? null;
-          did.says += ` ${whoHas(day, asks, (did.changed ? start : wish?.at) ?? null) ?? (await mind.tell(day, asks))}`;
+          did.says += ` ${whoHas(day, asks, (did.changed ? start : wish?.at) ?? null) ?? (await talkTo(job, bill).tell(day, asks))}`;
         }
       } finally {
         // Nobody knows what an answer that never came has cost.
-        const spent = mind.spent() || (isPlain ? 0 : SPEND_PER_TALK);
+        const spent = bill.spent || (bill.isOpen ? SPEND_PER_TALK : 0);
         // Others give back at the same moment. Without this one today has a cent less, and nobody loses their answer over it.
         await ctx
           .runMutation(internal.crew.giveBack, { unused: Math.max(0, SPEND_PER_TALK - spent) })
@@ -103,9 +87,49 @@ export const say = action({
     }),
 });
 
+/** What the model has cost for this message so far. `isOpen`: it was asked, so there is something to pay. */
+type Bill = { spent: number; isOpen: boolean; until: number };
+
+/** One wish or one question. What the rules know takes nobody to think about, and neither does a wish that this plan does already. */
+async function one(job: Job, bill: Bill): Promise<Did> {
+  const { real, now, text, whom } = job;
+  const { wants } = split(text),
+    { wishes, rest } = wishesIn(real, text);
+  if (!wants) {
+    const known = whoHas(now, text, null) ?? whoAgrees(real, now, text);
+    return known ? { ...nothing(job), says: known } : await byThinking(job, bill);
+  }
+  const isPlain = !wishes.length && !whom;
+  const wish = isPlain ? plainly(now, wants) : null;
+  if (wish) return byRules(job, wish);
+  if (
+    (!whom && isNeverSo(now, wants)) ||
+    (wishes.length && !rest.trim() && !missing(job, now).length && !extra(job, now))
+  )
+    return { ...nothing(job), says: SO };
+  // Whom to ask is for the rules, when nothing else is said about a thing or an hour.
+  if (whom && !thingsNotPeople(now, wants).length && !hourIn(now, null, wants)) return byWhom(job, whom);
+  const never = isPlain ? cantGo(now, wants) : null;
+  if (never) return cant(job, never.says, offersAbout(job, thingsWith(now, never.who), mayIn(job)));
+  const hand = isPlain ? handIn(now, wants) : null;
+  return (hand && byHand(job, hand)) ?? (await byThinking(job, bill));
+}
+/** The same for one wish of several. When nobody could think about it, the others are still done. */
+const inPart =
+  (bill: Bill): Try =>
+  async (job) => {
+    try {
+      return await one(job, bill);
+    } catch (error) {
+      if (error instanceof ConvexError) return null;
+      throw error;
+    }
+  };
+
 /** Everything else is for the model. What it did is only true when the rules say that it works. */
-async function byThinking(job: Job, mind: ReturnType<typeof talkTo>): Promise<Did> {
-  const { now, text } = job;
+async function byThinking(job: Job, bill: Bill): Promise<Did> {
+  const { now, text } = job,
+    mind = talkTo(job, bill);
   let problem: unknown = null;
   try {
     await mind.think();
@@ -125,35 +149,38 @@ async function byThinking(job: Job, mind: ReturnType<typeof talkTo>): Promise<Di
   const named = thingsIn(now, text),
     about = named.map(({ key }) => key);
   const wrong = worst(missing(job, day), about);
-  const did = changes(now, day);
+  const made = changes(now, day);
   const [thing, another] = named;
   const at = thing && !another && hourIn(now, thing, text);
   // It works, and it is not what they said. Then it is not done, whatever the model says.
   const isLate =
     at && !WANTS_IT_OFF.test(text) && !day.things.some(({ key, start }) => key === thing.key && start === at);
   const other =
-    !did.length || wrong
+    !made.length || wrong
       ? null
       : isLate
         ? `${upper(nameThing(thing))} can’t be at ${clock(at)}.`
         : notDone(now, day, text);
   const canTell = named.length || job.whom || job.asked !== job.real || doerIn(now, text);
   const aloud = hourNotIn(day, text) ? nearlyAloud : canTell ? doneAloud : changedAloud;
-  if (did.length && !wrong && !other)
+  if (made.length && !wrong && !other)
     return {
       ...{ day, pulls, isAfresh, changed: true, offers: [] },
       // Made again from the start, so it is told from the start too.
-      says: aloud(isAfresh && !job.whom ? changes(job.real, day) : did),
+      says: aloud(isAfresh && !job.whom ? changes(job.real, day) : made),
     };
   const words = wrong || other ? null : wordsAloud(tried.said, text);
-  if (words) return { ...nothing(job), says: words };
-  const no = tried.no || other || (wrong ? whyNot(day, wrong) : "");
+  // Its own words for a no. The reason may be right, but nobody has looked yet for what does work.
+  const isNo = !!words && REFUSES.test(words) && !words.endsWith("?") && !!split(text).wants;
+  if (words && !isNo) return { ...nothing(job), says: words };
+  const no = words ?? (tried.no || other || (wrong ? whyNot(day, wrong) : ""));
   if (!no) return { ...nothing(job), says: LOST };
   const offers =
     thing && !another
       ? offersFor(job, at ? { thing, how: "at", at } : { thing, how: "later" }, mayIn(job))
-      : offersAbout(job, about, mayIn(job));
-  return { ...nothing(job), says: cantAloud(no), offers };
+      : offersAbout(job, about.length ? about : (wrong?.things ?? []), mayIn(job));
+  const did = cant(job, no, offers);
+  return words ? { ...did, says: offers.length ? words : `${words} ${NOTHING_ELSE}` } : did;
 }
 
 /** `no`: what was in the way of the thing they asked for. What it ran into with anything else is nothing they asked about. */
@@ -165,19 +192,23 @@ function planAgain(job: Job): Tried | null {
   return missing(job, day).length ? null : { day, pulls: pulls as Pull[], said: "", no: "", isAfresh: true };
 }
 
+/** "I can’t", "that is not possible". */
+const REFUSES = /\b(?:can['’]?t|cannot|not possible|impossible|no way|won['’]t work|doesn['’]t work)\b/i;
+
 /** "I can't do the dentist today", about a dentist that waits already, is no wish to have it back. */
 const WANTS_IT_OFF = /\b(can['’]?t|cannot|won['’]?t|skip|cancel|drop|without)\b/i;
 const WANTS_IT_BACK = /\b(back|after all|instead|don['’]?t|do not)\b/i;
 const IS_MESSAGE = /^(tell|text|message|thank|write to|let) /i;
 /** An answer to a question that came with something else. */
-const TELL_MS = 8_000;
+const TELL_MS = 8_000,
+  /** Nobody waits longer than this, however much they asked for. */
+  THINK_FOR_MS = 30_000;
 
-function talkTo(job: Job) {
+function talkTo(job: Job, bill: Bill) {
   const { real, now, not, text } = job;
   const temper = TEMPERS.find(({ key }) => key === job.temper)!;
   const about = new Set(thingsIn(now, text).map(({ key }) => key));
   const at: Tried = { day: now, pulls: [], said: "", no: "", isAfresh: false };
-  let spent = 0;
   /** One lever on the day in memory. Says what it did, or why not. */
   const lever = (one: Pull): string => {
     if (saidNo(not, at.day, one.args)) return "They can't take this one. Ask somebody else.";
@@ -210,11 +241,14 @@ function talkTo(job: Job) {
       ].join("\n");
     } catch (error) {
       if (!(error instanceof LeverError)) throw error;
-      if (isAsked) at.no ||= error.message;
+      // That a child can't be in charge is no reason, when nobody but the model had that idea.
+      if (isAsked && !isOddHand(now, one)) at.no ||= error.message;
       return error.message;
     }
   };
   const ask = async (told: string, tools: boolean, patience: number) => {
+    const left = Math.min(patience, bill.until - Date.now());
+    if (left < 1_000 || bill.spent >= SPEND_PER_TALK) refuse(TOO_MUCH);
     const model = (await theModel()) ?? refuse("Nobody is here to talk to. Tap a building to change it.");
     const planner = new Agent({
       id: "talker",
@@ -235,19 +269,19 @@ function talkTo(job: Job) {
       maxRetries: 1,
     });
     planner.__setLogger(noopLogger);
+    bill.isOpen = true;
     const { text: said, totalUsage } = await planner.generate(told, {
       maxSteps: tools ? TALK_ROUNDS : 1,
       toolCallConcurrency: 1,
       modelSettings: { maxOutputTokens: TOKENS_PER_REPLY },
-      abortSignal: AbortSignal.timeout(patience),
+      abortSignal: AbortSignal.timeout(left),
       ...howWeAsk(model),
     });
-    spent += costOf(await totalUsage);
+    bill.spent += costOf(await totalUsage);
     return await said;
   };
   return {
     end: () => at,
-    spent: () => spent,
     async think() {
       at.said = await ask(told(real, now, text), true, TALK_MS);
     },
@@ -262,7 +296,10 @@ function talkTo(job: Job) {
     },
   };
 }
-const ASK_AGAIN = "Ask me the rest again.";
+const ASK_AGAIN = "Ask me the rest again.",
+  TOO_MUCH = "That was a lot at once. Say the rest again.";
+const isOddHand = ({ people }: Day, { args }: Pull) =>
+  people.some(({ key, role }) => key === args.to && role !== "adult" && role !== "you");
 
 const instructions = ({ name, says }: Temper) =>
   `You are one of eight small planners. A day fell apart, and this is your plan for it: "${name}". ${says}

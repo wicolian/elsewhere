@@ -1,9 +1,9 @@
 // What a planner can do about a wish without a model: one thing at one hour, one thing for somebody else, and whom it asks.
-import { afresh, changes, list, measure, nameThing, nearby, withWishes } from "day-rules";
-import type { Day } from "day-rules";
+import { afresh, changes, list, measure, nameThing, nearby, upper, withWishes } from "day-rules";
+import type { Day, Thing } from "day-rules";
 import type { Pull } from "../crew";
-import { cantAloud, doneAloud } from "./aloud";
-import { mayIn, nothing, SO } from "./job";
+import { cantAloud, changedAloud, doneAloud } from "./aloud";
+import { cant, mayIn, nothing, SO } from "./job";
 import type { Did, Job } from "./job";
 import type { Wish } from "./plain";
 import {
@@ -19,17 +19,54 @@ import {
 } from "./rules";
 import type { Offer } from "./rules";
 import { asked, asksOnly, leftOut, noSuchDay, notDone, tooMany, whoIsAsked } from "./whom";
-import type { Whom } from "./whom";
+import type { handIn, Whom } from "./whom";
 
 /** "Can Jo pick up Leo?" Done, or not and why. null: something else has to change with it, and that takes a model. */
-export function byHand(job: Job, { thing, who }: { thing: Day["things"][number]; who: string }): Did | null {
-  if (thing.state === "on" && thing.doer === who) return { ...nothing(job), says: SO };
+type Hand = NonNullable<ReturnType<typeof handIn>>;
+export function byHand(job: Job, { parts, who }: Hand): Did | null {
+  const left = parts.filter(({ state, doer }) => state !== "on" || doer !== who),
+    [thing, ...more] = left;
+  if (!thing) return { ...nothing(job), says: SO };
+  if (more.length) return someOf(job, left, who);
   const pulls: Pull[] = [{ name: "hand", args: { thing: thing.key, to: who } }];
   const day = mayIn(job).can(pulls[0]!) ? after(job.now, pulls) : null;
-  if (typeof day === "string")
-    return { ...nothing(job), says: cantAloud(day), offers: offersAbout(job, [thing.key], mayIn(job)) };
-  if (!day || missing(job, day).length) return null;
+  if (typeof day === "string") return cant(job, day, offersAbout(job, [thing.key], mayIn(job)));
+  if (!day) return null;
+  const wrong = worst(missing(job, day), [thing.key]);
+  // They are somewhere else at that hour, and the hour stays.
+  if (wrong?.kind === "blocked" && wrong.who === who && thing.firm.includes("time"))
+    return cant(job, whyNot(day, wrong), offersAbout(job, [thing.key], mayIn(job)));
+  if (wrong) return null;
   return { ...nothing(job), day, pulls, says: doneAloud(changes(job.now, day)), changed: true };
+}
+
+/** "Can Dad look after Leo?", when more than one of you does some of that: as much of it as works. */
+function someOf(job: Job, left: Thing[], who: string): Did | null {
+  const at = { day: job.now, pulls: [] as Pull[] };
+  let why = "";
+  for (const { key } of left) {
+    const one: Pull = { name: "hand", args: { thing: key, to: who } },
+      day = mayIn(job).can(one) ? after(at.day, [one]) : null;
+    if (!day) return null;
+    const wrong = typeof day === "string" ? undefined : worst(missing(job, day), [key]);
+    if (typeof day === "string" || wrong) why ||= typeof day === "string" ? day : whyNot(day, wrong!);
+    else Object.assign(at, { day, pulls: [...at.pulls, one] });
+  }
+  if (!at.pulls.length)
+    return cant(
+      job,
+      why,
+      offersAbout(
+        job,
+        left.map(({ key }) => key),
+        mayIn(job),
+      ),
+    );
+  const did = changes(job.now, at.day);
+  return {
+    ...{ ...nothing(job), ...at, changed: true },
+    ...(why ? { says: `${changedAloud(did)} ${upper(why)}`, no: why } : { says: doneAloud(did) }),
+  };
 }
 
 /** One thing at one hour. The rules do it as it was said or not at all, and then they know what does work. */
@@ -40,11 +77,8 @@ export function byRules(job: Job, wish: Wish): Did {
   const wrong = typeof day === "string" ? undefined : worst(missing(job, day), [wish.thing.key]);
   if (typeof day !== "string" && !wrong)
     return { ...nothing(job), day, pulls: pulls!, says: doneAloud(changes(job.now, day)), changed: true };
-  return {
-    ...nothing(job),
-    says: cantAloud(typeof day === "string" ? day : whyNot(day, wrong!)),
-    offers: offersFor(job, wish, mayIn(job)),
-  };
+  const why = typeof day === "string" ? day : whyNot(day, wrong!);
+  return cant(job, why, offersFor(job, wish, mayIn(job)));
 }
 
 /** How many people it asks that they want left out of it. */
@@ -112,7 +146,7 @@ export function byWhom(
       offers.set(says, { says: `${says}${less && `, without ${less}`}`, pulls: pulls as Offer["pulls"] });
   }
   const why = price ? `It only works without ${price}.` : noSuchDay(real, now, whom);
-  return { ...nothing(job), says: cantAloud(why), offers: [...offers.values()] };
+  return { ...nothing(job), no: why, says: cantAloud(why), offers: [...offers.values()] };
 }
 /** What matters this much and does not happen any more. What the day is about stays yours when it was. */
 const isGivenUp = (now: Day, one: Day["things"][number], least: number) =>

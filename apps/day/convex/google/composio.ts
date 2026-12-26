@@ -144,6 +144,12 @@ export const getEvent = (link: Link, id: string) =>
   google(link, "GET", `${CALENDAR}/${encodeURIComponent(id)}`, {
     query: { maxAttendees: "2", fields: EVENT },
   });
+/** A new event with a name we chose, so that the same one twice is a 409 and not two. `body` has no guests in it, ever. */
+export const insertEvent = (link: Link, body: { id: string; attendees?: never } & Record<string, unknown>) =>
+  google(link, "POST", CALENDAR, {
+    body,
+    query: { sendUpdates: "none", maxAttendees: "2", fields: EVENT },
+  });
 /** Changes this one event, only if it still is what we think it is, and without Google writing to anybody about it. */
 export const patchEvent = (link: Link, id: string, etag: string, body: object) =>
   google(link, "PATCH", `${CALENDAR}/${encodeURIComponent(id)}`, {

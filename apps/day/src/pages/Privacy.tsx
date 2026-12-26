@@ -63,8 +63,8 @@ export function Privacy() {
             <p>
               Only if you connect it. We read the one day you ask for and keep the things in it as part of
               that day. We write to it only when you press the button, and only to things of your own. What we
-              changed, one button puts back. Google's keys stay with Composio, the service that connects us.
-              We never see them.
+              changed, one button puts back. We never delete anything there. Google's keys stay with Composio,
+              the service that connects us. We never see them.
             </p>
           </details>
           <details>

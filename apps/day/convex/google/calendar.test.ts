@@ -569,3 +569,68 @@ describe("messages from your own mail", () => {
     expect((await letter(day)).mail).toBeNull();
   });
 });
+
+describe("a day you typed goes into your calendar", () => {
+  const add = (day: Id<"days">, who = ann) => who.action(api.google.adding.add, { day, zone: "UTC" });
+  const open = (day: Id<"days">) => ann.query(api.google.adding.open, { day });
+  /** A day nobody's calendar knows of. Kim's part of it is not Ann's to put anywhere. */
+  async function typedDay() {
+    const day = await ann.mutation(api.days.start, { visitor: ME, midnight: MIDNIGHT });
+    await a.t.run(async (ctx) => {
+      const like = {
+        day,
+        place: "other" as const,
+        with: [],
+        weight: 1 as const,
+        firm: [],
+        light: false,
+        stuck: null,
+      };
+      const person = { day, side: "home" as const, ink: 1 };
+      await ctx.db.insert("people", { ...person, key: "kim", name: "Kim", role: "adult" });
+      const things = [
+        { key: "dentist", title: "Dentist", where: "Clinic", start: 600, end: 660, doer: "you" },
+        { key: "train", title: "Night train", where: "Station", start: 1380, end: 1500, doer: "you" },
+        { key: "bins", title: "Take out the bins", where: "Home", start: 420, end: 430, doer: "kim" },
+      ];
+      for (const thing of things) await ctx.db.insert("things", { ...like, ...thing, state: "on" });
+    });
+    return day;
+  }
+
+  test("each thing of yours goes in once, without guests and without a word to anybody, however often you press", async () => {
+    await connect("calendar");
+    const day = await typedDay();
+    expect(await open(day)).toEqual({ fresh: ["Dentist at 10 am", "Night train at 11 pm"], added: 0 });
+    expect(google.inserts).toEqual([]);
+    // Two presses at once, and the first event goes in without us ever hearing of it.
+    google.silentAfter = 1;
+    await Promise.all([add(day), add(day)]);
+    await add(day);
+    expect([...google.events.values()]).toEqual([
+      expect.objectContaining({ summary: "Dentist", ...span(10, 11) }),
+      expect.objectContaining({ summary: "Night train", ...span(23, 25) }),
+    ]);
+    expect(google.inserts.map(({ body, tellsPeople }) => [body.attendees, tellsPeople])).toEqual([
+      [undefined, false],
+      [undefined, false],
+    ]);
+    expect(await open(day)).toEqual({ fresh: [], added: 2 });
+    // You took it out of your calendar yourself. That is not for us to undo.
+    google.events.delete(google.inserts[0]!.id);
+    expect(await add(day)).toEqual({ added: 0, left: [] });
+    expect(google.events.size).toBe(1);
+  });
+
+  test("nobody else puts a day into a calendar, and nothing goes in once it is disconnected", async () => {
+    await connect("calendar");
+    const day = await typedDay(),
+      ben = a.t.withIdentity(BEN);
+    await connect("calendar", ben);
+    await refusal(add(day, ben));
+    expect(await ben.query(api.google.adding.open, { day })).toBeNull();
+    await ann.mutation(api.google.calendar.disconnect, { what: "calendar" });
+    expect(await refusal(add(day))).toBe("Your calendar is not connected. Connect it first.");
+    expect(google.inserts).toEqual([]);
+  });
+});

@@ -54,6 +54,8 @@ export class FakeComposio {
   readonly mails: { from: string; raw: string }[] = [];
   /** Every change that reached the calendar, with whether Google would have told people about it. */
   readonly patches: { id: string; body: unknown; tellsPeople: boolean }[] = [];
+  /** Every event that was made through us. */
+  readonly inserts: { id: string; body: Record<string, unknown>; tellsPeople: boolean }[] = [];
   /** Do the work of the next request that goes to Google and changes something, and then stay silent. */
   silentAfter = 0;
   #count = 0;
@@ -204,6 +206,16 @@ export class FakeComposio {
         data: { items: items.sort((a, b) => moment(a.start) - moment(b.start)).map(seen) },
       };
     }
+    if (endpoint === CALENDAR && method === "POST") {
+      const id = String(body.id ?? `made${++this.#count}`);
+      if (!/^[a-v0-9]{5,1024}$/.test(id)) return refused(400, "Invalid resource id value.");
+      if (this.events.has(id)) return refused(409, "The requested identifier already exists.", "duplicate");
+      const { start, end } = body as Pick<Event, "start" | "end">;
+      if (!start || !end || !(moment(start) < moment(end)))
+        return refused(400, "The specified time range is empty.", "timeRangeEmpty");
+      this.inserts.push({ id, body, tellsPeople: query.get("sendUpdates") !== "none" });
+      return { status: 200, data: seen(this.add({ ...(body as Partial<Event>), id, start, end })) };
+    }
     const event = this.events.get(decodeURIComponent(endpoint.slice(CALENDAR.length + 1)));
     if (!event) return refused(404, "Not Found", "notFound");
     if (method === "GET") return { status: 200, data: seen(event) };
@@ -287,6 +299,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
         connections: [...fake.connections.values()],
         events: [...fake.events.values()],
         patches: fake.patches,
+        inserts: fake.inserts,
         mails: fake.mails,
       });
     if (path === "/behind/fill") {

@@ -244,6 +244,8 @@ export default defineSchema({
     want: v.union(v.null(), slot),
     /** Why we left it alone the last time. */
     note: maybe,
+    /** It was not in the calendar before we put it there. */
+    ours: v.optional(v.boolean()),
   }).index("by_day", ["day", "thing"]),
   visits: defineTable({ day, at: v.number() }).index("by_day", ["day"]).index("by_at", ["at"]),
   asks: defineTable({

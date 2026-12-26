@@ -25,7 +25,7 @@ import { slot } from "../schema";
 import { isZone, LocalDay } from "./zones";
 
 const NOT_CONNECTED = "Your calendar is not connected. Connect it first.";
-const LET_GO = "Google does not let us into your calendar any more. Connect it again.";
+export const LET_GO = "Google does not let us into your calendar any more. Connect it again.";
 const NO_ANSWER = "Your calendar does not answer right now. Try again in a minute.";
 /** Somebody who writes has this long. After that somebody else may, and finds out what was done already. */
 const WRITE_MS = 5 * 60_000;
@@ -174,7 +174,7 @@ export const take = internalMutation({
   },
 });
 
-const eventsOf = (ctx: Pick<QueryCtx, "db">, day: Id<"days">) =>
+export const eventsOf = (ctx: Pick<QueryCtx, "db">, day: Id<"days">) =>
   ctx.db
     .query("events")
     .withIndex("by_day", (q) => q.eq("day", day))
@@ -202,7 +202,7 @@ async function sameDay(
 }
 
 /** Who is asking, and the calendar they have connected. */
-async function connected(ctx: QueryCtx | MutationCtx) {
+export async function connected(ctx: QueryCtx | MutationCtx) {
   const account = await signedIn(ctx),
     service = await serviceOf(ctx, account);
   const link = linkOf(service, "calendar");
@@ -259,15 +259,18 @@ export const due = query({
 });
 
 type Pending = Says & { row: Doc<"events">; want: Slot };
+/** We have asked for this event to be made, and never heard whether it was. It is `adding`'s to find out. */
+export const isPending = ({ etag }: Doc<"events">) => !etag;
 const isTouched = ({ was, now }: Doc<"events">) => !isSame(was, now);
 
 /** The day next to the calendar, as far as we know it. */
 async function diffWithCalendar(ctx: Pick<QueryCtx, "db">, row: Doc<"days">) {
-  const [day, rows, letters] = await Promise.all([
+  const [day, all, letters] = await Promise.all([
     load(ctx, row),
     eventsOf(ctx, row._id),
     rowsOf(ctx, "letters", row._id),
   ]);
+  const rows = all.filter((one) => !isPending(one));
   const changes: Pending[] = [],
     waiting: Says[] = [],
     byHand: Says[] = [];
@@ -307,7 +310,7 @@ async function diffWithCalendar(ctx: Pick<QueryCtx, "db">, row: Doc<"days">) {
 }
 
 /** Whether a thing hangs on somebody's answer. Only the last message to each of them counts, and only while they are in it. */
-function waitsFor(day: Day, letters: Doc<"letters">[], thing: Day["things"][number]): string | null {
+export function waitsFor(day: Day, letters: Doc<"letters">[], thing: Day["things"][number]): string | null {
   for (const { key, name } of day.people) {
     if (thing.doer !== key && !thing.with.includes(key)) continue;
     const last = letters
@@ -496,18 +499,18 @@ export const lock = internalMutation({
           ...changes.map(({ row, want }) => asJob(row, want, titleOf(row), true)),
           ...toCheck.map(({ row, want }) => asJob(row, want, titleOf(row), false)),
         ];
-    const lease = newToken();
-    if (jobs.length) {
-      await ctx.db.patch("services", service._id, { writing: { lease, until: Date.now() + WRITE_MS } });
-      // Whoever writes gives it back. This is for when they never come to that.
-      await ctx.scheduler.runAfter(WRITE_MS, internal.google.calendar.unlock, {
-        service: service._id,
-        lease,
-      });
-    }
-    return { service: service._id, lease, link, jobs };
+    return { service: service._id, lease: await lease(ctx, service, jobs.length > 0), link, jobs };
   },
 });
+/** Nobody else writes to this calendar until you give it back. */
+export async function lease(ctx: MutationCtx, service: Doc<"services">, isNeeded: boolean): Promise<string> {
+  const lease = newToken();
+  if (!isNeeded) return lease;
+  await ctx.db.patch("services", service._id, { writing: { lease, until: Date.now() + WRITE_MS } });
+  // Whoever writes gives it back. This is for when they never come to that.
+  await ctx.scheduler.runAfter(WRITE_MS, internal.google.calendar.unlock, { service: service._id, lease });
+  return lease;
+}
 
 export const unlock = internalMutation({
   args: { service: v.id("services"), lease: v.string() },

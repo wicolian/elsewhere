@@ -1,7 +1,7 @@
 import { nameOf } from "day-rules";
 import { useState } from "react";
 import type { DayApp, Letter } from "../../live/types";
-import { hasNews, YourCalendar } from "./Calendar";
+import { YourCalendar } from "./Calendar";
 import { AskByFilm } from "./Film";
 import { PassOn } from "./PassOn";
 import { isStuck, isYours } from "./words";
@@ -139,7 +139,7 @@ export function Answers({ app }: { app: DayApp }) {
             )}
           </li>
         ))}
-        {calendar && hasNews(calendar.due) && <YourCalendar calendar={calendar} />}
+        {calendar && <YourCalendar calendar={calendar} />}
       </ul>
       {mine && <Tell tell={app.tell} act="Add change" hint="Something else went wrong? Say it here" />}
     </section>

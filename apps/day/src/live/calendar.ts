@@ -20,9 +20,9 @@ export function useService(service: Service) {
 /** Reads one day of your calendar, into a day of its own or into the one you name. */
 export function useBring() {
   const bring = useAction(api.google.calendar.bring);
-  const { timeZone: zone } = Intl.DateTimeFormat().resolvedOptions();
-  return (into: Omit<Parameters<typeof bring>[0], "zone">) => bring({ ...into, zone });
+  return (into: Omit<Parameters<typeof bring>[0], "zone">) => bring({ ...into, zone: zoneHere() });
 }
+export const zoneHere = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 /** The page that connects a service, and where to go from there. */
 export const connecting = (service: Service, then: string) =>

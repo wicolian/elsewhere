@@ -64,11 +64,16 @@
   flex-direction: column;
   margin-top: 28px;
 }
+/* Next to the name, so that the phone stays as high as it is without a face. */
+.identity:has(.filmed) {
+  flex-direction: row;
+  justify-content: center;
+  gap: 14px;
+}
 .identity .filmed {
-  width: 96px;
-  height: 96px;
-  margin-bottom: 8px;
-  border-radius: 28px;
+  width: 88px;
+  height: 88px;
+  border-radius: 26px;
   object-fit: cover;
 }
 .identity h2 {
@@ -190,7 +195,6 @@
   .identity .filmed {
     width: 56px;
     height: 56px;
-    margin: 0 4px 0 0;
     border-radius: 17px;
   }
   .day .bubble {

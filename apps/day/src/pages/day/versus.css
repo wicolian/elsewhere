@@ -1,0 +1,190 @@
+/* Two planners who disagree stand on top of the card. What they say is the button. */
+.versus {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 28px;
+  margin-top: 16px;
+  text-align: left;
+}
+.versus header {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.versus h2 {
+  font-size: 23px;
+}
+.versus header .quiet {
+  flex: none;
+  min-height: 44px;
+}
+.versus .side {
+  display: grid;
+  grid-template-columns: 148px 1fr;
+  align-items: center;
+  gap: 20px;
+  text-align: left;
+  opacity: 1;
+}
+.versus video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 24px;
+  transform-origin: 50% 100%;
+}
+.versus .claim {
+  position: relative;
+  display: grid;
+  align-content: center;
+  gap: 3px;
+  min-height: 104px;
+  padding: 12px 20px;
+  border-radius: 20px;
+  background: var(--paper-lit);
+  box-shadow: var(--lift);
+}
+.versus .claim::before {
+  content: "";
+  position: absolute;
+  left: -6px;
+  top: calc(50% - 7px);
+  width: 14px;
+  height: 14px;
+  rotate: 45deg;
+  border-radius: 3px;
+  background: inherit;
+}
+.versus .claim b {
+  font-size: 14px;
+  color: var(--ink-3);
+}
+.versus .claim span {
+  font-size: 20px;
+  line-height: 1.25;
+  font-weight: 540;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+.versus :is(video, .claim) {
+  transition:
+    opacity 0.25s var(--ease),
+    scale 0.25s var(--ease),
+    background-color 0.16s var(--ease),
+    color 0.16s var(--ease);
+}
+/* Whoever does not speak listens. */
+.versus.talking .side:not(.speaks) video {
+  opacity: 0.6;
+}
+.versus .speaks video {
+  scale: 1.04;
+}
+@media (hover: hover) {
+  .versus .side[aria-pressed="false"]:enabled:hover .claim {
+    background: #ecece6;
+  }
+}
+.versus .side:enabled:active .claim {
+  scale: 0.98;
+}
+.versus .side[aria-pressed="true"] .claim {
+  background: var(--ink);
+  color: var(--paper-lit);
+}
+.versus .side[aria-pressed="true"] .claim b {
+  color: inherit;
+  opacity: 0.75;
+}
+.versus .working video {
+  animation: ponder 1.1s ease-in-out infinite alternate;
+}
+/* What it is doing changes all the time, and nothing below may move for that. */
+.versus .working .claim span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  font-weight: 450;
+  color: var(--ink-3);
+}
+/* Its face is above the card already. */
+.day .best.argued {
+  grid-template-columns: 1fr auto;
+}
+.day .best.argued .why > small:first-child {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+@media (max-width: 759px) {
+  .versus {
+    gap: 8px 12px;
+    margin-top: 8px;
+  }
+  .versus h2 {
+    font-size: 17px;
+    font-weight: 600;
+    letter-spacing: -0.03em;
+  }
+  .versus header .quiet {
+    font-size: 14px;
+  }
+  .versus .side {
+    grid-template-columns: 1fr;
+    align-content: start;
+    gap: 9px;
+  }
+  .versus video {
+    aspect-ratio: 1.6;
+    object-position: 50% 42%;
+    border-radius: 18px;
+  }
+  .versus .claim {
+    min-height: 74px;
+    padding: 7px 12px;
+    border-radius: 16px;
+  }
+  .versus .claim::before {
+    left: calc(50% - 7px);
+    top: -5px;
+  }
+  /* The faces tell them apart, and the card has the name. */
+  .versus .claim b {
+    display: none;
+  }
+  .versus .claim span {
+    font-size: 15px;
+  }
+  .day .best.argued {
+    grid-template-columns: 1fr;
+    gap: 4px;
+    margin-top: 10px;
+    padding-top: 12px;
+  }
+  /* The buttons come before the street, so that nobody has to look for them. */
+  .day .best.argued .take {
+    order: 0;
+    margin-top: 8px;
+  }
+  .day .best.argued .why :is(p, dl) {
+    margin-top: 2px;
+  }
+  .day .best.argued dl {
+    gap: 3px;
+  }
+  .day .best.argued .because {
+    font-size: 15px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .versus .speaks video {
+    scale: none;
+  }
+  .versus .working video {
+    animation: none;
+  }
+}

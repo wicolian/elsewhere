@@ -35,6 +35,8 @@ export function DayPage({ app, other, call }: Props) {
   const [listens, listen] = useState(false);
   /** And whoever has the best plan after a no may tell them too, unless they have pressed stop. */
   const hears = useRef(false);
+  /** The planner they agree with, until the next eight begin. */
+  const [sided, side] = useState<string>();
   const [spoken, speak] = useState<Spoken | null>(null);
   /** Who could not help, and that in a sentence, so that the next eight begin with that. */
   const [without, blame] = useState<{ who: string; says: string } | null>(null);
@@ -49,6 +51,7 @@ export function DayPage({ app, other, call }: Props) {
     if (plans) return look(EIGHT);
     if (!asking) {
       ask(true);
+      side(undefined);
       app.solve();
     }
   };
@@ -108,6 +111,7 @@ export function DayPage({ app, other, call }: Props) {
       speak(null);
       blame(null);
       keep(false);
+      side(undefined);
       previous.current = state?.id;
     }
     for (const l of state?.letters ?? []) if (l.state === "sent") history.current.add(l.id ?? l.to);
@@ -170,6 +174,7 @@ export function DayPage({ app, other, call }: Props) {
     ask(false);
     show(false);
     hear(null);
+    side(undefined);
     app.restart();
   };
   const local = { ...app, restart: reset };
@@ -225,11 +230,14 @@ export function DayPage({ app, other, call }: Props) {
               hears.current &&= isWelcome;
               listen(false);
             }}
+            sided={sided}
+            side={side}
             open={select}
             back={() => look(null)}
             said={asked?.says}
             help={async (text) => {
               again.current = known(day);
+              side(undefined);
               hear(startingOver(eight, text));
               const isHeard = await app.tell(text);
               if (!isHeard) hear(null);
@@ -237,6 +245,7 @@ export function DayPage({ app, other, call }: Props) {
             }}
             takeBack={(wish) => {
               again.current = 0;
+              side(undefined);
               hear(startingOver(eight));
               app.takeBack(wish);
             }}

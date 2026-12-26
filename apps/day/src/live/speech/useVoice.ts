@@ -16,8 +16,8 @@ export type Voice = {
   state: "getting" | "saying" | null;
   /** Call it in the tap itself, when the sound comes later than that */
   ready(): void;
-  /** Rejects when there is no sound to get. A browser that does not want to play it only stays quiet */
-  say(get: () => Promise<ArrayBuffer | Blob>): Promise<void>;
+  /** Rejects when there is no sound to get. A browser that does not want to play it only stays quiet, and this says so */
+  say(get: () => Promise<ArrayBuffer | Blob>): Promise<boolean>;
   hush(): void;
   /** The second it is at, and the sound itself, for a mouth that goes with it */
   now(): number;
@@ -69,17 +69,23 @@ export function useVoice(): Voice {
       setState("getting");
       try {
         const bytes = await get();
-        if (isOver()) return;
+        if (isOver()) return false;
         const player = here();
         blob.current = bytes instanceof Blob ? bytes : new Blob([bytes], { type: "audio/mpeg" });
         player.src = URL.createObjectURL(blob.current);
         player.onended = () => isOver() || hush();
-        await player.play().then(
-          () => isOver() || setState("saying"),
-          () => isOver() || hush(),
+        return await player.play().then(
+          () => {
+            if (!isOver()) setState("saying");
+            return true;
+          },
+          () => {
+            if (!isOver()) hush();
+            return false;
+          },
         );
       } catch (error) {
-        if (isOver()) return;
+        if (isOver()) return false;
         hush();
         throw error;
       }

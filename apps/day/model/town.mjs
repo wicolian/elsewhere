@@ -357,13 +357,13 @@ for (const [i, body] of [yellow, 0x80cfe3, red].entries())
     },
     74,
   );
-for (const [i, shirt] of [0x366ce0, yellow, 0xc8539c, 0x158370, 0x9c56c5].entries()) {
+for (const [i, shirt] of [0x366ce0, yellow, 0xc8539c, 0x158370, 0x9c56c5, 0xf07f2c, 0x2b9db4].entries()) {
   toy(
     "person" + i,
     i % 2 ? -0.425 : 0.38,
     () => {
-      const skin = [peach, 0xedaf7c, 0xa96247, 0xedaf7c, 0x994d32][i];
-      const hair = [0x4a3328, 0x6b4127, 0x2e2425, 0xb1ac9e, 0x402b28][i];
+      const skin = [peach, 0xedaf7c, 0xa96247, 0xedaf7c, 0x994d32, 0xc98a5a, 0xf6c79b][i];
+      const hair = [0x4a3328, 0x6b4127, 0x2e2425, 0xb1ac9e, 0x402b28, 0x2b211f, 0xb5502a][i];
       for (const d of [-1, 1]) {
         box(slate, d * 0.082, 0.151, 0, 0.131, 0.286, 0.15, 0.064);
         box(ink, d * 0.082, 0.057, 0.031, 0.141, 0.115, 0.21, 0.054);
@@ -386,7 +386,8 @@ for (const [i, shirt] of [0x366ce0, yellow, 0xc8539c, 0x158370, 0x9c56c5].entrie
         ball(hair, 0, 0.628, 0.216, 0.072, 0.022, 0.021);
       }
       if (i === 2 || i === 4) ball(hair, 0, 0.99, -0.174, 0.151, 0.151, 0.15);
-      if (i === 1 || i === 0) {
+      if (i === 6) for (const d of [-1, 1]) ball(hair, d * 0.2, 0.7, -0.09, 0.1, 0.2, 0.13);
+      if (i === 1 || i === 0 || i === 5) {
         ball(shirt, 0, 0.864, -0.021, 0.253, 0.171, 0.253);
         ball(shirt, 0, 0.845, 0.189, 0.219, 0.043, 0.18);
       }

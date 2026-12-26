@@ -17,8 +17,9 @@ import { sendAsks } from "./asks";
 import { dayOf, enter, guestKey, tell, token, townOf } from "./door";
 import { pulled, way } from "./tables";
 
-/** The rules need a second. Whatever has no plan by now gets none. */
-const THINK_MS = 20_000;
+/** The rules need a second and the levers a few more. How often somebody looks whether they still move, and when it is over. */
+const WATCH_MS = 3_000,
+  PATIENCE_MS = 40_000;
 const NEWS = 6;
 
 const lastRound = (ctx: Pick<QueryCtx, "db">, town: Id<"towns">) =>
@@ -66,7 +67,9 @@ export async function startRound(ctx: MutationCtx, town: Doc<"towns">, visitor: 
     });
   }
   await ctx.scheduler.runAfter(0, internal.team.plans.think, { round });
-  await ctx.scheduler.runAfter(THINK_MS, internal.team.plans.late, { round });
+  await ctx.scheduler.runAfter(WATCH_MS, internal.team.plans.watch, {
+    ...{ round, stood: [], until: Date.now() + PATIENCE_MS },
+  });
   await ctx.scheduler.runAfter(ASK_LIFE_MS, internal.team.plans.stale, { round });
 }
 
@@ -104,7 +107,7 @@ export const thought = internalMutation({
       if (!todo.length) await finish(ctx, plan, "failed");
       else {
         await ctx.db.patch("townPlans", plan._id, { todo });
-        await ctx.scheduler.runAfter(i * 60, internal.team.plans.step, { plan: plan._id });
+        await ctx.scheduler.runAfter(i * 90, internal.team.plans.step, { plan: plan._id });
       }
     }
   },
@@ -136,12 +139,26 @@ async function finish(ctx: MutationCtx, plan: Doc<"townPlans">, state: "done" | 
     await ctx.db.patch("townRounds", plan.round, { state: "ready" });
 }
 
-/** Whoever thought about it never came back. */
-export const late = internalMutation({
-  args: { round: v.id("townRounds") },
-  handler: async (ctx, { round }) => {
+const standing = ({ way, todo }: Doc<"townPlans">) => `${way} ${todo?.length ?? "nothing"}`;
+
+/** A step that takes too long is never run again by itself, and its plan would be at work for ever. This picks it up. */
+export const watch = internalMutation({
+  // Where each plan stood the last time.
+  args: { round: v.id("townRounds"), stood: v.array(v.string()), until: v.number() },
+  handler: async (ctx, { round, stood, until }) => {
     if ((await ctx.db.get("townRounds", round))?.state !== "working") return;
-    for (const plan of await plansOf(ctx, round)) if (!plan.todo) await finish(ctx, plan, "failed");
+    const isOver = Date.now() >= until;
+    const slow = (await plansOf(ctx, round)).filter(({ state }) => state === "working");
+    for (const plan of slow) {
+      if (isOver) await finish(ctx, plan, "failed");
+      // Nothing of a step that failed is left, so it can be done again.
+      else if (plan.todo && stood.includes(standing(plan)))
+        await ctx.scheduler.runAfter(0, internal.team.plans.step, { plan: plan._id });
+    }
+    if (!isOver)
+      await ctx.scheduler.runAfter(WATCH_MS, internal.team.plans.watch, {
+        ...{ round, stood: slow.map(standing), until },
+      });
   },
 });
 

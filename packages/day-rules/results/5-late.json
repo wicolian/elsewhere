@@ -1,0 +1,30 @@
+{
+  "title": "Does it know where you can't be?",
+  "says": [
+    "\"I will be two hours late\", \"I can't get to the office before 12\": 20 days with a trouble like that, typed the way people type on a phone. What each one means was written down before the reader saw any of them, and it had learned from another forty.",
+    "A day is right when every stop is there, the stops that can't happen are red and no others, and not one of the eight plans has you at a place before you can be there, or after you have to be gone."
+  ],
+  "command": "pnpm --filter day-rules late new",
+  "columns": [
+    "What came of it",
+    "Days"
+  ],
+  "rows": [
+    [
+      "Read right",
+      "13 of 20"
+    ],
+    [
+      "Not sure, and it asked",
+      "3 of 20"
+    ],
+    [
+      "Read wrong",
+      "4 of 20"
+    ],
+    [
+      "Said all is well when it was not",
+      "0 of 20"
+    ]
+  ]
+}

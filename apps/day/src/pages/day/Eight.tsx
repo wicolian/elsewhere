@@ -1,4 +1,4 @@
-import { type Day } from "day-rules";
+import { inside, type Day } from "day-rules";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { once } from "../../../convex/same";
 import { arrange, bounds, type Span } from "../../land";
@@ -260,6 +260,13 @@ function Best(props: OneProps & { why: string | null; had: Had | undefined }) {
   const ref = useTrack({ model, id: plan.key, view: "row" });
   const missed = plan.unkept.find(canBeKept);
   const swap = without && !pending ? insteadOf(then, day, without.who) : null;
+  /** On a sample day the best part comes after the button: they may say no. */
+  const asks =
+    app.state!.sample &&
+    plan.letters
+      .filter((letter) => letter.asks)
+      .map(({ to }) => day.people.find(({ key }) => key === to))
+      .find((person) => person?.role === "adult");
   /** What its planner is telling you right now */
   const [part, point] = useState<Part>(null);
   const [isLong, unfold] = useState(false);
@@ -317,7 +324,9 @@ function Best(props: OneProps & { why: string | null; had: Had | undefined }) {
         <button className="secondary" disabled={pending} onClick={() => open(plan.key)}>
           Look inside
         </button>
-        {app.state!.mine && <small>Nobody is told yet.</small>}
+        {app.state!.mine && (
+          <small>Nobody is told yet.{asks && ` Next you answer for ${inside(asks.name)}.`}</small>
+        )}
       </div>
       <div className="mini" ref={ref} style={{ width: w, height: line }}>
         <Care row model={model} names={!box.mobile} />

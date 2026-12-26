@@ -38,6 +38,11 @@ export function Privacy() {
               When an AI model works on your day, it gets the day and the first names in it. It never gets a
               phone number, an email address, or anything from another day.
             </p>
+            <p>
+              On a sample day, two of the eight planners think with a model at Hedra, a company that makes
+              talking video. They see that made-up day and what you type into it. They never get a day of
+              your own.
+            </p>
           </details>
           <details>
             <summary>Speaking your day</summary>

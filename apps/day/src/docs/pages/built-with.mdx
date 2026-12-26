@@ -27,6 +27,12 @@ Each of the eight planners is a [Mastra](https://mastra.ai) agent with a charact
 
 Which model the agents think with is a setting. With only a name, the request goes through Convex's AI gateway.
 
+## Hedra
+
+The toy people who talk are made with [Hedra](https://hedra.com): the call from the school, and the answers you can press for Dad, Jo and Maya. Each film was made once and plays for everybody, so watching costs nothing and starts at once.
+
+Two of the eight planners also think with an open model at Hedra, on sample days only. When it is slow or away, they go on with the model of the other six. A plan says which model made it. `convex/agents/hedra.ts` is all of it.
+
 ## WorkOS
 
 Signing in is [AuthKit](https://workos.com/docs/authkit). You don't need it to use the site. With it your days are kept, the app remembers who said no to what, and you can connect your calendar and your mail.

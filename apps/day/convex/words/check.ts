@@ -5,6 +5,7 @@
 import {
   applyShock,
   hasActed,
+  isToldAgain,
   HOME,
   idleIn,
   missedIn,
@@ -173,22 +174,22 @@ export function takeIn(before: Day, found: Found, text = ""): Read {
 
 /**
  * Everything they say went wrong stays with the day, one by one, also what nobody can do anything about. The rules find it,
- * whoever read the rest, and it counts as acted on only when it is in what the day makes of the news.
+ * whoever read the rest, and it counts as acted on only when it is in what the day makes of the news. What they had to say
+ * twice stays once.
  */
 function withTroubles(before: Day, now: Day, shock: Shock | null, text: string): Day {
   if (!text) return now;
-  const had = before.troubles ?? [];
   const fresh = hear(before, text)
     .troubles.map(({ from, to, acts }) => ({ says: line(text.slice(from, to), WHY_CHARS), acts }))
-    .filter(
-      ({ says }, i, all) =>
-        says && all.findIndex((one) => one.says === says) === i && !had.some((one) => one.says === says),
-    )
+    .filter(({ says }, i, all) => says && all.findIndex((one) => one.says === says) === i)
     .map(({ says, acts }, _, all) => {
       const others = all.filter((one) => !acts && one.acts).map((one) => one.says);
       return { says, acts: hasActed(says, shock, others) };
     });
-  return fresh.length ? { ...now, troubles: [...had, ...fresh].slice(-TROUBLES) } : now;
+  const had = before.troubles ?? [],
+    kept = had.filter((old) => !fresh.some((one) => isToldAgain(before, old, one))),
+    added = fresh.filter(({ says }) => !kept.some((one) => one.says === says));
+  return added.length ? { ...now, troubles: [...kept, ...added].slice(-TROUBLES) } : now;
 }
 
 /** What the rules were sure of stays as it is. A model adds what they left out, and settles the times they had to guess. */
@@ -245,6 +246,42 @@ export function fillIn(before: Day, read: Found, text: string): Found {
       unsure: all.unsure.filter((one) => one !== says),
     };
   }, read);
+}
+
+/**
+ * A trouble that the careful reader left out, and that the rules understand: "the 5:40 train is cancelled", next to a broken
+ * ankle. It goes wrong as well, and nobody is told that it was not understood.
+ */
+export function hearMissed(before: Day, read: Found): Found {
+  return read.unsure.reduce((all: Found, says): Found => {
+    const missed = missedIn(says);
+    if (!missed) return all;
+    const { day } = takeIn(before, { ...all, shock: null, wishes: [] }),
+      heard = hear(day, missed),
+      { people, things, busy, travel, shock, wishes } = byRules(day, heard).found;
+    const isMore = people.length || things.length || busy.length || travel !== null || wishes?.length;
+    if (!shock || isMore || heard.unsure.some(({ kind }) => kind === "left out")) return all;
+    return {
+      ...all,
+      shock: all.shock ? together(all.shock, shock) : shock,
+      unsure: all.unsure.flatMap((one) => (one === says ? heard.unsure.map((guess) => guess.says) : [one])),
+    };
+  }, read);
+}
+/** Two that happened at once. What the second says about a thing is more than that you can't get there. */
+function together(one: Shock, two: Shock): Shock {
+  const hit = new Set([...two.stuck, ...two.move].map(({ thing }) => thing)),
+    isLeft = ({ thing }: { thing: string }) => !hit.has(thing);
+  return {
+    says: `${one.says} ${two.says}`,
+    blocks: [...one.blocks, ...two.blocks],
+    add: [...one.add, ...two.add],
+    move: [...one.move.filter(isLeft), ...two.move],
+    stuck: [...one.stuck.filter(isLeft), ...two.stuck],
+    travel: one.travel === null ? two.travel : Math.max(one.travel, two.travel ?? 0),
+    rides: [...(one.rides ?? []).filter((thing) => !hit.has(thing)), ...(two.rides ?? [])],
+    gone: [...(one.gone ?? []), ...(two.gone ?? [])],
+  };
 }
 
 type Find = (key: string) => string | null;

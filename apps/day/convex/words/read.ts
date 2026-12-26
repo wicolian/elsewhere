@@ -15,7 +15,7 @@ import { openAsk } from "../desk";
 import { stopAsk } from "../agents/copies";
 import { atMostForAll, limiter, READ_MS, SPEND_PER_READING } from "../limits";
 import { tellPhone } from "../phone/phones";
-import { byRules, fillIn, hear, takeIn, mergeReadings } from "./check";
+import { byRules, fillIn, hear, hearMissed, takeIn, mergeReadings } from "./check";
 import type { Found, Read } from "./check";
 import { load, save } from "../rows";
 import { found } from "../schema";
@@ -121,7 +121,7 @@ export const carefully = internalMutation({
     if (!reading) return;
     const before = await load(ctx, row);
     if (read) {
-      const all = reading.what === "day" ? fillIn(before, read, reading.text) : read;
+      const all = hearMissed(before, reading.what === "day" ? fillIn(before, read, reading.text) : read);
       await close(ctx, reading, row, before, takeIn(before, all, reading.text), read.questions ?? []);
     } else {
       const taken = takeIn(before, byRulesOf(before, reading.text).found, reading.text);

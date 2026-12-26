@@ -4,9 +4,9 @@
 
 School calls: Leo has a fever. The dentist, the pitch, lunch with Dad and the birthday dinner no longer fit. Eight AI planners each fix the whole day, each in its own live copy of the database. Open one, change it, keep it. Only then does anybody get a message, with a link to say yes or no.
 
-**[Break a day now](https://elsewhere.kelashik.in/demo?broke=fever&see=eight)**. No account, nothing to install. Or [watch the film](https://youtu.be/6czl_vZS85E), two minutes.
+**[Break a day now](https://elsewhere.kelashik.in/demo?broke=fever&see=eight)**. No account, nothing to install. Or watch the film, two minutes: [on YouTube](https://youtu.be/6czl_vZS85E) or [here in the repo](film/elsewhere.mp4).
 
-![A day as a small town. Leo has a fever, and six things in it have turned red.](apps/day/public/card.jpg)
+[![The school calls, Leo has a fever, the day breaks, and eight planners each show a way out.](film/preview.webp)](https://youtu.be/6czl_vZS85E)
 
 ## Built on Convex, and for Convex
 

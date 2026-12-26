@@ -4,6 +4,7 @@ import type { Day, TemperKey } from "day-rules";
 import type { Id } from "../_generated/dataModel";
 import type { Pull } from "../crew";
 import { cantAloud } from "./aloud";
+import type { Fresh } from "./heard";
 import type { Offer } from "./rules";
 import type { Whom } from "./whom";
 
@@ -15,6 +16,8 @@ export type Began = {
   real: Day;
   now: Day;
   not: { who: string; titles: string[] | null }[];
+  /** This plan, and what they have asked to stay as it is there. null: nothing. */
+  held: Day | null;
 };
 /** `asked`: the day before any plan, with what they have just asked for, when the rules know such a wish. */
 export type Job = Began & { asked: Day; whom: Whom | null };
@@ -26,6 +29,8 @@ export type Did = {
   says: string;
   changed: boolean;
   offers: Offer[];
+  /** What they said counts from now on, when more than one part of it was looked at. */
+  heard?: Fresh;
   /** Why it was not done, in the reason's own words. Not there when it was, or when there was nothing to do. */
   no?: string;
 };

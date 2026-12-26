@@ -31,6 +31,7 @@ import { SPEND_PER_TALK, TALK_MS, TALK_ROUNDS, TOKENS_PER_REPLY } from "../limit
 import { report, watched } from "../report";
 import { costOf, howWeAsk, theModel } from "../think";
 import { changedAloud, doneAloud, LOST, nearlyAloud, wordsAloud } from "./aloud";
+import { asAsked, asHeld, askedIn, heardIn, less, overruled } from "./heard";
 import { byHand, byRules, byWhom, extra, follows } from "./known";
 import { answer } from "./desk";
 import { cant, mayIn, nothing, NOTHING_ELSE, saidNo, SO } from "./job";
@@ -50,7 +51,10 @@ export const say = action({
   returns: answer,
   handler: (ctx, args): Promise<Answer> =>
     watched("talk.say", async () => {
-      const began = await ctx.runMutation(internal.talk.desk.begin, args);
+      const { heard, ...given } = await ctx.runMutation(internal.talk.desk.begin, args);
+      // What they said to this plan before counts too, unless this is about the same.
+      const before = less(heard, overruled(given.now, given.text));
+      const began = { ...given, real: asAsked(given.real, before), held: asHeld(given.now, before) };
       const { wants, asks } = split(began.text);
       const bill = { spent: 0, isOpen: false, until: Date.now() + THINK_FOR_MS };
       // "Can the dentist be at 3? And who has Leo then?" First the one, and then the other about the day that comes of it.
@@ -63,10 +67,18 @@ export const say = action({
           parts.length > 1 && !job.whom ? await several(began, parts, inPart(bill)) : await one(job, bill);
         if (parts.length > 1 && job.whom && did.no) did = await neither(began, parts, did, inPart(bill));
         const { day } = did;
+        const said = did.heard ?? heardIn(job, text, did);
         if (did.changed)
           await ctx.runMutation(internal.talk.desk.change, {
             ...{ agent: job.agent, pulls: did.pulls, isAfresh: did.isAfresh },
             was: JSON.stringify(job.now),
+            heard: said,
+          });
+        else
+          await ctx.runMutation(internal.talk.desk.agreed, {
+            ...{ agent: job.agent, heard: said },
+            // One of the offers may be what they asked for.
+            offered: did.offers.length ? askedIn(job, text) : [],
           });
         if (wants && asks) {
           const wish = parts.length > 1 ? null : plainly(job.now, wants);

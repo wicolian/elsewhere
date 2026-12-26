@@ -16,8 +16,9 @@ import { agentsOf, isOpen, openAsk, readingOf, temperOf, toPlan } from "./desk";
 import { AGENTS, ASK_LIFE_MS, atMostForAll, limiter, RULES_MS, SPEND_PER_RUN, THINK_MS } from "./limits";
 import { tellClash } from "./clashes";
 import { RECORDINGS } from "./recordings";
-import { load } from "./rows";
+import { load, save } from "./rows";
 import { lookOf, shapeOf } from "./same";
+import { forTheDay } from "./talk/heard";
 
 const OVER = "These plans are no longer open. Ask for eight new ones.";
 
@@ -235,6 +236,7 @@ export async function keepPlan(
   if (!merged.ok) return { ok: false as const, clashes: await tell(ctx, merged.clashes) };
   // The day may have moved on since the copy was made. Refusing here undoes the merge, letters and all.
   const after = await load(ctx, day);
+  await save(ctx, day, after, forTheDay(before, after, agent.heard));
   const wrong = problems(after)
     .map(({ says }) => says)
     .filter((says) => !agent.outcome!.problems.includes(says));

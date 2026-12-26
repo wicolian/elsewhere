@@ -128,8 +128,10 @@ const wishes = <const Own extends Record<string, ReturnType<typeof v.string>>>(o
     v.object({ ...own, ...asks.free }),
     v.object({ ...own, ...asks.drive }),
   );
-const wanted = wishes({}),
-  wish = wishes({ key: v.string(), says: v.string() });
+export const wanted = wishes({});
+const wish = wishes({ key: v.string(), says: v.string() });
+/** `gone`: wishes of the day that do not count for this plan. */
+const heard = v.object({ wishes: v.array(wish), gone: v.array(v.string()) });
 /** One short question about something the reader could not know, with its answers ready to tap. No answer needs a model. */
 export const question = v.object({
   key: v.string(),
@@ -311,6 +313,11 @@ export default defineSchema({
     /** What it said last to whoever talks to it, and the day in its copy before that, to take it back. */
     said: v.optional(v.string()),
     was: v.optional(v.string()),
+    /** What they have said to it that is to last, and the same before the last change. Nobody but its owner may know. */
+    heard: v.optional(heard),
+    heardWas: v.optional(heard),
+    /** What they asked for last, while there is only an offer for it. */
+    offered: v.optional(v.array(wanted)),
   })
     .index("by_day", ["day"])
     .index("by_ask", ["ask", "index"])

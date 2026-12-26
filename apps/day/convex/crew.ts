@@ -19,6 +19,7 @@ import { tellPhone } from "./phone/phones";
 import { sendBack } from "./rank";
 import { load } from "./rows";
 import { looked, outcome, pulled } from "./schema";
+import { toKeep } from "./talk/heard";
 
 const lease = { agent: v.id("agents"), lease: v.string() };
 type Lease = { agent: Id<"agents">; lease: string };
@@ -69,10 +70,19 @@ export async function pullFor(
   });
   return {
     told,
-    outcome: outcome ?? agent.outcome,
+    outcome: asHeard(outcome ?? agent.outcome, agent.heard),
     doing: told.findLast(({ done }) => done)?.says ?? agent.doing,
   };
 }
+
+/** The copy knows what they asked of the day, and not what they have said to this planner since. */
+export const asHeard = <Of extends Doc<"agents">["outcome"]>(
+  outcome: Of,
+  heard: Doc<"agents">["heard"],
+): Of =>
+  outcome?.unkept && heard?.gone.length
+    ? { ...outcome, unkept: outcome.unkept.filter(({ wish }) => !heard.gone.includes(wish)) }
+    : outcome;
 
 /** Follow the rules, a few levers at a time, so that the change can be followed on the screen. */
 export const step = internalMutation({
@@ -125,7 +135,8 @@ export const toMend = rawQuery({
     const day: Day = isAfresh
       ? await load(ctx, row)
       : await ctx.runQuery(internal.crew.dayIn, { world: agent.world, day: agent.day });
-    return { day, seen: await toPlan(ctx, row, day), temper: temperOf(agent).key };
+    const asked = toKeep(day, agent.heard, isAfresh);
+    return { day: asked, seen: await toPlan(ctx, row, asked), temper: temperOf(agent).key };
   },
 });
 
@@ -215,9 +226,12 @@ export const mayUseHedra = internalMutation({
 /** What a lever you pulled yourself in a copy came to. Part of the same transaction, so the desk always tells what is in the copy. */
 export const noted = internalMutation({
   args: { world: v.string(), doing: v.string(), outcome },
-  handler: async (ctx, { world, ...news }) => {
+  handler: async (ctx, { world, doing, outcome }) => {
     const agent = await agentIn(ctx, world);
-    if (agent) await ctx.db.patch("agents", agent._id, { ...news, was: undefined });
+    if (agent)
+      await ctx.db.patch("agents", agent._id, {
+        ...{ doing, outcome: asHeard(outcome, agent.heard), was: undefined },
+      });
   },
 });
 export const reword = internalMutation({

@@ -1,7 +1,7 @@
 // Talking to one of the eight about its plan: "Can the dentist be at three?" It changes its own copy, as you could by hand, and
 // says what came of it. All at once or not at all, so a plan never breaks because somebody talked to it.
 // elsewhere-ignore-file: this is about plans, so none of it is ever inside one
-import { changes } from "day-rules";
+import { changes, unkept, withWishes } from "day-rules";
 import type { Day, TemperKey } from "day-rules";
 import { v } from "convex/values";
 import { enter, key, refuse } from "../access";
@@ -10,19 +10,22 @@ import type { Doc } from "../_generated/dataModel";
 import { env, internalMutation, mutation, query } from "../_generated/server";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import type { Who } from "../access";
-import { agentIn, noes, pullFor } from "../crew";
+import { agentIn, asHeard, noes, pullFor } from "../crew";
 import type { Pull } from "../crew";
 import { isOpen, temperOf } from "../desk";
 import { atMost, atMostForAll, limiter, SPEND_PER_TALK } from "../limits";
 import { load } from "../rows";
-import { pulled } from "../schema";
+import { pulled, wanted } from "../schema";
 import { TALK_CHARS } from "../sizes";
 import { doneAloud, planAloud } from "./aloud";
+import { add, asAsked, asHeld, less, overruledBy, stays } from "./heard";
+import type { Fresh } from "./heard";
 import { inOneBreath } from "../../src/pages/day/captions";
 import { after, followsFrom, missing } from "./rules";
 
 const OVER = "This plan is no longer open.";
 const mine = { world: v.string(), ...key };
+const fresh = v.object({ wishes: v.array(wanted), gone: v.array(v.string()) });
 
 /** What there is here: somebody who thinks, and somebody who speaks. */
 export const on = query({
@@ -62,30 +65,51 @@ export const begin = internalMutation({
       ...{ agent: agent._id, temper: temperOf(agent).key, text, now },
       real: await load(ctx, day),
       not: await noes(ctx, day._id),
+      heard: agent.heard,
     };
   },
 });
 
 /** Do it in the copy. The rules have seen it work already, so when something is refused now, the day has just changed. */
-async function put(ctx: MutationCtx, agent: Doc<"agents">, pulls: Pull[], isAfresh: boolean, more: Said) {
-  const { told, outcome, doing } = await pullFor(ctx, agent, pulls, {
+async function put(ctx: MutationCtx, agent: Doc<"agents">, change: Change, more: Said) {
+  const { pulls, isAfresh, heard } = change;
+  const now = { ...agent, heard: less(agent.heard, heard.gone) };
+  const { told, outcome, doing } = await pullFor(ctx, now, pulls, {
     strict: true,
     isAfresh,
     not: await noes(ctx, agent.day),
   });
   if (agent.state !== "done" || told.some(({ done }) => !done))
     refuse("Your day changed just now. Say that again.");
-  await ctx.db.patch("agents", agent._id, { outcome, doing, ...more });
+  await ctx.db.patch("agents", agent._id, {
+    ...{ outcome, doing, offered: undefined, heardWas: agent.heard },
+    heard: await withThis(ctx, agent, heard),
+    ...more,
+  });
 }
 type Said = Pick<Doc<"agents">, "was" | "said">;
+type Change = { pulls: Pull[]; isAfresh: boolean; heard: Fresh };
+
+/** What this planner has heard, and this too. How the plan has it now is how it stays. */
+async function withThis(ctx: MutationCtx, { world, day, heard }: Doc<"agents">, fresh: Fresh) {
+  if (!fresh.wishes.length && !fresh.gone.length) return heard;
+  const now: Day = await ctx.runQuery(internal.crew.dayIn, { world, day });
+  return add(heard, await load(ctx, (await ctx.db.get("days", day))!), now, fresh);
+}
 
 export const change = internalMutation({
-  args: { agent: v.id("agents"), pulls: v.array(pulled), isAfresh: v.boolean(), was: v.string() },
+  args: {
+    agent: v.id("agents"),
+    pulls: v.array(pulled),
+    isAfresh: v.boolean(),
+    was: v.string(),
+    heard: fresh,
+  },
   returns: v.null(),
-  handler: async (ctx, { agent: id, pulls, isAfresh, was }) => {
+  handler: async (ctx, { agent: id, was, ...change }) => {
     const agent = await ctx.db.get("agents", id);
     if (!agent || !isOpen(await ctx.db.get("asks", agent.ask))) refuse(OVER);
-    await put(ctx, agent, pulls, isAfresh, { was });
+    await put(ctx, agent, change, { was });
     return null;
   },
 });
@@ -101,6 +125,8 @@ export const answer = v.object({
   offers: v.array(v.object({ says: v.string(), pulls: v.array(pulled) })),
 });
 
+const thingsOf = (pulls: Pull[]) =>
+  pulls.flatMap(({ args }) => (typeof args.thing === "string" ? [args.thing] : []));
 /** No offer takes more levers than this. */
 const LEVERS_PER_OFFER = 6;
 /** They tapped one of the offers. Whatever a browser sends here, the plan works after it as well as it did before, or it stays. */
@@ -111,15 +137,25 @@ export const take = mutation({
     const { agent, day } = await plan(ctx, world, who, "change");
     await atMost(ctx, "changePerDay", day._id, "That is a lot of changes at once.");
     const now: Day = await ctx.runQuery(internal.crew.dayIn, { world, day: day._id });
-    const real = await load(ctx, day);
+    const heard = less(agent.heard, overruledBy(pulls));
+    const real = asAsked(await load(ctx, day), heard),
+      days = { real, asked: real, now, held: asHeld(now, heard) };
     const then = pulls.length > LEVERS_PER_OFFER ? "" : after(now, pulls);
-    if (typeof then === "string" || missing({ real, asked: real, now }, then).length)
+    if (typeof then === "string" || missing(days, then).length)
       refuse("That does not work any more. Ask me again.");
     const did = changes(now, then);
     if (!did.length) refuse("This plan does that already.");
     const says = doneAloud(did);
-    await put(ctx, agent, pulls, false, { was: JSON.stringify(now), said: says });
-    return { says, changed: true, follows: followsFrom({ real, asked: real, now }, then), offers: [] };
+    // Whoever wants only Dad asked, and taps the one way there is, still wants that.
+    const asked = (agent.offered ?? []).filter((one) => !unkept(withWishes(real, [one]), then).length);
+    const wishes = [...asked, ...stays(now, then, thingsOf(pulls))];
+    await put(
+      ctx,
+      agent,
+      { pulls, isAfresh: false, heard: { wishes, gone: overruledBy(pulls) } },
+      { was: JSON.stringify(now), said: says },
+    );
+    return { says, changed: true, follows: followsFrom(days, then), offers: [] };
   },
 });
 
@@ -129,6 +165,22 @@ export const answered = internalMutation({
   returns: v.null(),
   handler: async (ctx, { agent, said }) => {
     if (await ctx.db.get("agents", agent)) await ctx.db.patch("agents", agent, { said });
+    return null;
+  },
+});
+
+/** The plan did that already, so nothing in it changed. It counts all the same, also after the last change is taken back. */
+export const agreed = internalMutation({
+  args: { agent: v.id("agents"), heard: fresh, offered: v.array(wanted) },
+  returns: v.null(),
+  handler: async (ctx, { agent: id, heard, offered }) => {
+    const agent = await ctx.db.get("agents", id);
+    if (!agent || !isOpen(await ctx.db.get("asks", agent.ask))) return null;
+    await ctx.db.patch("agents", id, {
+      heard: await withThis(ctx, agent, heard),
+      heardWas: await withThis(ctx, { ...agent, heard: agent.heardWas }, heard),
+      offered: offered.length ? offered : undefined,
+    });
     return null;
   },
 });
@@ -143,7 +195,10 @@ export const undo = mutation({
     const outcome: Doc<"agents">["outcome"] = await ctx.runMutation(internal.levers.backTo, {
       ...{ world, day: day._id, was: agent.was },
     });
-    await ctx.db.patch("agents", agent._id, { outcome, doing: "Put it back", was: undefined });
+    await ctx.db.patch("agents", agent._id, {
+      ...{ outcome: asHeard(outcome, agent.heardWas), doing: "Put it back", was: undefined },
+      ...{ heard: agent.heardWas, heardWas: undefined, offered: undefined },
+    });
     return null;
   },
 });

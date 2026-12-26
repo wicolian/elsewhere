@@ -22,21 +22,30 @@ import type { Change, Day, Minute, Problem, Pull, Temper, Thing } from "day-rule
 import { nameAt, plainly, pullsFor } from "./plain";
 import type { Wish } from "./plain";
 
-/** `real`: before any plan. `asked`: the same with what they have just asked of it. `now`: in this plan. */
-export type Days = { real: Day; asked: Day; now: Day };
+/**
+ * `real`: before any plan. `asked`: the same with what they have just asked of it. `now`: in this plan. `held`: this plan too, and
+ * what they said before that has to stay as it is there.
+ */
+export type Days = { real: Day; asked: Day; now: Day; held?: Day | null };
 /** `trust` is only ever offered. No plan does it by itself. */
 type Step = Pull | { name: "trust"; args: Pull["args"] };
 export type Offer = { says: string; pulls: Step[] };
 type Wrong = Pick<Problem, "says"> & Partial<Problem>;
 
 /** What does not work after this and did before, or what they asked for and is not done. */
-export function missing({ real, asked, now }: Days, day: Day): Wrong[] {
+export function missing({ real, asked, now, held }: Days, day: Day): Wrong[] {
   const all = (from: Day, one: Day): Wrong[] => [
     ...problems(one, real),
     ...unkept(from, one).filter(({ never }) => !never),
   ];
   const before = new Set(all(real, now).map(({ says }) => says));
-  return all(asked, day).filter(({ says }) => !before.has(says));
+  const undone = held ? unkept(held, day) : [];
+  return [
+    ...all(asked, day).filter(({ says }) => !before.has(says)),
+    ...undone.map(({ wish }) => ({
+      says: `You said before: ${low(now, held!.wishes!.find(({ key }) => key === wish)!.says)}.`,
+    })),
+  ];
 }
 
 /** The day after these, or the sentence that says why not. */

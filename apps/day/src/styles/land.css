@@ -234,8 +234,9 @@
     font-size: 12px;
   }
   .day .vertical input {
+    /* It ends where the street begins, so a finger on a building moves the building. */
     inset: -10px auto auto -10px;
-    width: 82px;
+    width: 46px;
     height: calc(100% + 20px);
     writing-mode: vertical-lr;
   }

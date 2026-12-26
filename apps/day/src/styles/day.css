@@ -447,12 +447,13 @@
   margin: 0;
 }
 .day .with-planner .go {
+  gap: 0;
   white-space: nowrap;
   padding-inline: 24px;
 }
 /* Whoever made this plan, with what it says beside it and the line to talk to it under it. */
 .day .planner {
-  flex: 0 1 520px;
+  flex: 0 1 600px;
   min-width: 0;
   padding: 0 0 6px;
   border-radius: 18px;
@@ -598,6 +599,54 @@
 .day .with-planner .moved {
   margin: 0;
 }
+/* Why a building did not stay where it was put: over the title, never over the talk and the button. */
+.day .open-plan .notice {
+  top: 60px;
+  bottom: auto;
+}
+.day .open-plan .notice p {
+  margin: 0;
+  color: var(--paper-lit);
+}
+/* Before anybody has said anything, the thing to tap says it all. */
+.day .planner:not(.answered):has(.chip) .says {
+  display: none;
+}
+.day .planner:not(.answered) .speech .acts {
+  flex: 1;
+  padding: 0;
+}
+@media (min-width: 760px) {
+  /* The whole day and the talk about it fit on one screen, and the talk never leaves it. */
+  .day .with-planner {
+    position: sticky;
+    bottom: 12px;
+    z-index: 4;
+    margin: 8px 0 0;
+  }
+  .day .open-plan > p {
+    margin-top: 4px;
+  }
+  .day .with-planner .moved {
+    display: grid;
+    justify-items: center;
+  }
+  .day .open-plan .care {
+    margin-block: 0;
+    padding-block: 8px 4px;
+  }
+  .day .open-plan .where {
+    margin-block: 4px 0;
+  }
+  .day .planner .offers {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .day .planner:has(.offers) .speech .acts {
+    flex: none;
+    padding: 0;
+  }
+}
 @media (max-width: 759px) {
   /* The talk and the button stay at the bottom, whatever part of the day you look at. */
   .day .with-planner {
@@ -618,6 +667,9 @@
   }
   .day main.open-plan {
     padding-bottom: 0;
+  }
+  .day .open-plan .notice {
+    top: 112px;
   }
   .day .with-planner :is(.planner, .keep) {
     display: contents;
@@ -646,14 +698,6 @@
   .day .speech .face {
     width: 38px;
     height: 44px;
-  }
-  /* Before anybody has said anything, the thing to tap says it all. */
-  .day .planner:not(.answered):has(.chip) .says {
-    display: none;
-  }
-  .day .planner:not(.answered) .speech .acts {
-    flex: 1;
-    padding: 0;
   }
   .day .planner.answered .speech {
     align-items: flex-start;

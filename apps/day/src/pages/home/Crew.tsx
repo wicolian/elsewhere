@@ -16,14 +16,12 @@ export function Crew() {
         >
           <span className="frame">
             {who === key ? (
-              <>
-                <OnFilm of={key} does="creed" ended={() => talk(null)} />
-                <q role="status">{CREED[key]}</q>
-              </>
+              <OnFilm of={key} does="creed" ended={() => talk(null)} />
             ) : (
               <img src={`/crew/${key}.webp`} alt="" width="480" height="480" loading="lazy" />
             )}
           </span>
+          {who === key && <q role="status">{CREED[key]}</q>}
           {name}
         </button>
       ))}

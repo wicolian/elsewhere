@@ -1,5 +1,5 @@
 import { type Problem } from "day-rules";
-import { Strip } from "../../land";
+import { redIn, Strip } from "../../land";
 import { Link } from "wouter";
 import type { DayApp } from "../../live/types";
 import { count } from "./words";
@@ -15,8 +15,9 @@ export function Original({ app, found, wants, solve, asking }: Props) {
   // While something is not clear, nobody may say that the day works.
   const isClear = !reading && !unsure.length && !questions.length;
   const trouble = new Set(found.flatMap((p) => p.things));
-  const text = trouble.size === 1 ? "One thing" : count(trouble.size) + " things";
-  const works = trouble.size === 1 ? "works" : "work";
+  const red = redIn(day);
+  const text = red === 1 ? "One thing" : count(red) + " things";
+  const works = red === 1 ? "works" : "work";
   const broken = !!found.length;
   if (!day.things.length && !reading)
     return (
@@ -54,16 +55,13 @@ export function Original({ app, found, wants, solve, asking }: Props) {
         </h1>
         {broken && (
           <p>
-            {app.state!.letters.some((l) => l.state === "no") &&
-            day.things.some((t) => t.light && trouble.has(t.key))
+            {!red ||
+            (app.state!.letters.some((l) => l.state === "no") &&
+              day.things.some((t) => t.light && trouble.has(t.key)))
               ? "Care needs a new plan."
               : text +
                 " " +
-                (day.wrong
-                  ? "no longer " + works
-                  : trouble.size === 1
-                    ? "does not work yet"
-                    : "do not work yet") +
+                (day.wrong ? "no longer " + works : red === 1 ? "does not work yet" : "do not work yet") +
                 "."}
           </p>
         )}

@@ -1,4 +1,6 @@
+import type { FunctionReturnType } from "convex/server";
 import type { Change, Choice, Day, ToTell, Unkept } from "day-rules";
+import type { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import type { Channel } from "../../convex/phone/photon";
 import type { Brought, Due } from "./calendar";
@@ -196,10 +198,17 @@ export type DayApp = {
   talk: Talk | null;
 };
 
+/** `changed`: the plan is different now, and that can be taken back. `follows`: what comes of that. `offers`: what does work. */
+export type Answer = Pick<
+  FunctionReturnType<typeof api.talk.answer.say>,
+  "says" | "changed" | "follows" | "offers"
+>;
 /** Talking to whoever made a plan. */
 export type Talk = {
-  /** Rejects with a sentence for a person. `changed`: the plan is different now, and that can be taken back */
-  say(plan: string, text: string): Promise<{ says: string; changed: boolean }>;
+  /** Rejects with a sentence for a person. */
+  say(plan: string, text: string): Promise<Answer>;
+  /** Do what it offered. Rejects with a sentence too. */
+  take(plan: string, offer: Answer["offers"][number]): Promise<Answer>;
   /** Says why not, when it is too late for that. */
   undo(plan: string): Promise<string | null>;
   /** the plan out loud, or its last answer. null when nobody here has a voice */

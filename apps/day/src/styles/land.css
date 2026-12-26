@@ -193,11 +193,6 @@
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
-.day .broken .care,
-.day .broken .care strong {
-  color: var(--danger);
-  border-color: currentColor;
-}
 .day .where {
   margin: 16px auto;
   color: var(--ink-3);
@@ -265,6 +260,9 @@
     display: inline;
     margin-left: 5px;
   }
+  .day .upright .tag em.only {
+    margin-left: 0;
+  }
   .day .care {
     font-size: 13px;
     gap: 4px;
@@ -306,8 +304,9 @@
   .day .open-plan .day-heading .return {
     margin-top: -6px;
   }
-  .day .open-plan .landscape .plot {
-    margin: 2px auto;
+  /* The first label may stand a little above the street. */
+  .day .landscape.upright .plot {
+    margin: 22px auto 2px;
   }
   .day .open-plan .care {
     margin-top: 9px;

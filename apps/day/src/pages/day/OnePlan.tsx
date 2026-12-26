@@ -1,5 +1,5 @@
-import { clock, problems, pull, type Day } from "day-rules";
-import { useState } from "react";
+import { agree, clock, nameThing, problems, pull, upper, type Day, type Thing } from "day-rules";
+import { useEffect, useRef, useState } from "react";
 import type { DayApp, Plan } from "../../live/types";
 import { Notice } from "../../ui/Notice";
 import { Change } from "./Change";
@@ -19,6 +19,14 @@ export function OnePlan({ app, real, plan, straight = false, back }: Props) {
   const [review, show] = useState(straight);
   const [error, warn] = useState<string | null>(null);
   const [undo, remember] = useState<Move>();
+  // Whatever moved, by hand or because they said so: go and look at it.
+  const last = useRef<Day>(undefined);
+  useEffect(() => {
+    const was = last.current;
+    last.current = day;
+    const moved = was && day?.things.find((thing) => hasMoved(thing, was));
+    if (moved) walk(moved.start);
+  }, [day]);
   if (!day)
     return (
       <main className="opening" role="status">
@@ -37,7 +45,10 @@ export function OnePlan({ app, real, plan, straight = false, back }: Props) {
     try {
       const check = pull(day, "move", args);
       const more = problems(check.day, real);
-      if (more.length > found.length) return warn(more[0]!.says);
+      // What was wrong already is not the reason.
+      const fresh = more.filter(({ says }) => !found.some((old) => old.says === says));
+      if (more.length > found.length)
+        return warn((fresh.find(({ things }) => things.includes(key)) ?? fresh[0])!.says);
       const trouble = await change("move", args);
       if (trouble) return warn(trouble);
       remember(reverse ? undefined : { key, minute: thing.start });
@@ -46,6 +57,7 @@ export function OnePlan({ app, real, plan, straight = false, back }: Props) {
       warn(e instanceof Error ? e.message : "Try another time.");
     }
   };
+  const undone = undo && day.things.find(({ key }) => key === undo.key);
   return (
     <main className="open-plan">
       <div className="day-heading">
@@ -75,22 +87,30 @@ export function OnePlan({ app, real, plan, straight = false, back }: Props) {
       )}
       {!why && plan.unkept.map(({ wish, says }) => <p key={wish}>{says}</p>)}
       {!why && plan.untrue && <p>{plan.untrue}</p>}
+      <p className="made-by">{madeBy(plan)}</p>
       <div className="with-planner">
         <div className="keep">
-          {undo && mine && (
-            <button className="quiet" onClick={() => void move(undo, true)}>
-              Undo move
-            </button>
+          {undone && mine && (
+            <p className="moved">
+              {upper(nameThing(undone))} {agree(undone, "is")} at {clock(undone.start)} now.
+              <button className="quiet" onClick={() => void move(undo!, true)}>
+                Undo move
+              </button>
+            </p>
           )}
           {mine && (
-            <button className="go" onClick={() => show(true)} disabled={!!why || plan.doing !== null}>
-              Keep this plan
+            <button
+              className="go"
+              aria-label="Keep this plan"
+              onClick={() => show(true)}
+              disabled={!!why || plan.doing !== null}
+            >
+              Keep<span className="wide">&nbsp;this plan</span>
             </button>
           )}
         </div>
-        <Planner app={app} plan={plan} day={day} tell={warn} />
+        <Planner app={app} plan={plan} real={real} day={day} tell={warn} />
       </div>
-      <p className="made-by">{madeBy(plan)}</p>
       {picked && mine && (
         <Change
           key={picked}
@@ -110,3 +130,12 @@ export function OnePlan({ app, real, plan, straight = false, back }: Props) {
     </main>
   );
 }
+
+const hasMoved = (thing: Thing, { things }: Day) => {
+  const was = things.find(({ key }) => key === thing.key);
+  return (
+    !thing.light &&
+    was !== undefined &&
+    (was.start !== thing.start || was.state !== thing.state || was.where !== thing.where)
+  );
+};

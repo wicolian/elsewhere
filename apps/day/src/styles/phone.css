@@ -449,3 +449,124 @@
   background: var(--ink);
   color: var(--paper-lit);
 }
+
+/* Where the clip is what the screen is about, it gets the screen. */
+.talk.big figcaption {
+  font-size: 21px;
+}
+.verdict {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 18px;
+  font-size: 24px;
+}
+.verdict svg {
+  width: 30px;
+  height: 30px;
+  padding: 6px;
+  border-radius: 50%;
+  background: #2f8a6a;
+  fill: none;
+  stroke: white;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.verdict.no svg {
+  background: var(--danger);
+}
+.day .missed {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: min(100%, 440px);
+  margin: 4px auto 20px;
+  padding: 10px 18px 10px 10px;
+  border-radius: 24px;
+  background: var(--paper-lit);
+  box-shadow: var(--lift);
+  color: var(--ink);
+  text-align: left;
+}
+.day button.missed:hover {
+  box-shadow: var(--float);
+}
+.missed > span:last-child,
+.missed b {
+  display: block;
+}
+.missed b ~ span {
+  display: block;
+  margin-top: 2px;
+  font-size: 15px;
+  line-height: 1.35;
+  color: var(--ink-3);
+}
+.missed .who {
+  position: relative;
+  flex: none;
+  width: 76px;
+  height: 76px;
+}
+.missed .who img {
+  width: 100%;
+  height: 100%;
+  border-radius: 18px;
+}
+.missed .who svg {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 42px;
+  height: 42px;
+  padding: 9px;
+  border-radius: 50%;
+  background: #20211fd9;
+  fill: white;
+}
+.day .missed.open {
+  display: block;
+  width: min(100%, 360px);
+  padding: 12px 12px 18px;
+}
+.missed .talk {
+  margin: 0;
+}
+.day .ways-out {
+  position: sticky;
+  bottom: 16px;
+  z-index: 4;
+  margin: 16px 0 24px;
+}
+@media (max-width: 759px) {
+  .talk.big > div {
+    width: min(100%, 44svh);
+  }
+  /* The whole clip and its words are there at once, in front of the day. */
+  .day .phones:has(.talk.big) {
+    position: sticky;
+    bottom: 0;
+  }
+  .verdict {
+    justify-content: center;
+    margin: -4px 0 12px;
+  }
+  .caller img {
+    width: 148px;
+    height: 148px;
+  }
+  .day .missed {
+    margin-bottom: 4px;
+  }
+  .missed .who {
+    width: 64px;
+    height: 64px;
+  }
+  .missed b ~ span {
+    font-size: 14px;
+  }
+  .day .ways-out .go {
+    width: 100%;
+  }
+}

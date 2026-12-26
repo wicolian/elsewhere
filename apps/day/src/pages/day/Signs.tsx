@@ -84,7 +84,7 @@ export function Signs({ model, drag, setDrag, pick, move }: Props) {
               <strong>{t.state === "on" ? title(t) : <s>{title(t)}</s>}</strong>
               <span>
                 {t.state === "on" && when}
-                {desc && <em> {desc}</em>}
+                {desc && <em className={t.state === "on" ? undefined : "only"}> {desc}</em>}
               </span>
             </button>
             <button

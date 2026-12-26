@@ -14,6 +14,10 @@ export function Film({ toy, url }: { toy: Toy; url: string }) {
   const film = useRef<HTMLVideoElement>(null);
   const [src, load] = useState<string>();
   const [isPlaying, play] = useState(false);
+  const [isLost, lose] = useState(false);
+  // Tapped before it was here: then it starts as soon as it is.
+  const [isWanted, want] = useState(false);
+  const [wasSeen, see] = useState(false);
   // When the film did not work out there is only the voice, and the toy nods along.
   const [isStill, hold] = useState(false);
   // As a whole and not in pieces: Safari plays no film from a server that cannot send it in pieces.
@@ -23,12 +27,23 @@ export function Film({ toy, url }: { toy: Toy; url: string }) {
     fetch(url)
       .then((got) => (got.ok ? got.blob() : Promise.reject(new Error("no film"))))
       .then((blob) => gone || load((made = URL.createObjectURL(blob))))
-      .catch(() => {});
+      .catch(() => gone || lose(true));
     return () => {
       gone = true;
       if (made) URL.revokeObjectURL(made);
     };
   }, [url]);
+  const start = () =>
+    void film.current?.play().then(
+      () => want(false),
+      // Too long after the tap for a browser that wants one. The button is there again.
+      () => want(false),
+    );
+  useEffect(() => {
+    if (src && isWanted) start();
+  }, [src]);
+  // The message says the same, and stands under it.
+  if (isLost) return null;
   return (
     <div className="toy-film">
       <video
@@ -39,12 +54,23 @@ export function Film({ toy, url }: { toy: Toy; url: string }) {
         onLoadedMetadata={(event) => hold(event.currentTarget.videoWidth === 0)}
         onPlay={() => play(true)}
         onPause={() => play(false)}
-        onEnded={() => play(false)}
+        onEnded={() => {
+          play(false);
+          see(true);
+        }}
+        onError={() => src && lose(true)}
       />
       {isStill && <img src={faceOf(toy)} alt="" className={isPlaying ? "speaks" : undefined} />}
       {!isPlaying && (
-        <button type="button" disabled={!src} onClick={() => void film.current?.play()}>
-          Play the message
+        <button
+          type="button"
+          disabled={isWanted}
+          onClick={() => {
+            want(true);
+            if (src) start();
+          }}
+        >
+          {isWanted ? "One moment" : wasSeen ? "Play again" : "Play the message"}
         </button>
       )}
     </div>

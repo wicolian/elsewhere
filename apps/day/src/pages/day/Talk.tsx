@@ -39,17 +39,38 @@ const READ_MS = 3400;
 const LATE_MS = 2500;
 const late = () => new Promise<never>((_, no) => setTimeout(() => no(new Error("late")), LATE_MS));
 
+type Props = {
+  line: Line;
+  done(): void;
+  /** Where the line is the whole screen: play it again, and this long to do that before the story goes on. null: it waits for you. */
+  lingers?: number | null;
+};
 /** Somebody says one line. The words stand under them, so it also works without sound, and without the film. */
-export function Talk({ line, done }: { line: Line; done(): void }) {
+export function Talk({ line, done, lingers }: Props) {
   const film = useRef<HTMLVideoElement>(null);
+  const wait = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [quiet, hush] = useState(false);
+  const [is, set] = useState<"coming" | "on" | "over" | "missing">("coming");
+  const [isFaceless, hide] = useState(false);
   const end = useRef(done);
   useEffect(() => void (end.current = done));
+  const goOn = (after: number) => {
+    clearTimeout(wait.current);
+    if (lingers !== null) wait.current = setTimeout(() => end.current(), after);
+  };
+  const over = () => {
+    if (lingers === undefined) return end.current();
+    set("over");
+    goOn(lingers ?? 0);
+  };
   useEffect(() => {
     let gone = false;
-    let wait: ReturnType<typeof setTimeout> | undefined;
-    const read = () => void (gone || (wait = setTimeout(() => end.current(), READ_MS)));
-    if (isCalm()) read();
+    const read = (then: "over" | "missing") => {
+      if (gone) return;
+      set(then);
+      goOn(READ_MS + (lingers ?? 0));
+    };
+    if (isCalm()) read("over");
     else
       Promise.race([fetchLine(line), late()])
         .then(async (src) => {
@@ -66,31 +87,53 @@ export function Talk({ line, done }: { line: Line; done(): void }) {
             await node.play();
           }
         })
-        .catch(read);
+        .catch(() => read("missing"));
     return () => {
       gone = true;
-      clearTimeout(wait);
+      clearTimeout(wait.current);
     };
   }, [line]);
+  /** From the start, and with its voice. Whoever asks for that decides when to go on. */
+  const again = async () => {
+    const node = film.current!;
+    clearTimeout(wait.current);
+    hush(false);
+    try {
+      node.src ||= await fetchLine(line);
+      node.muted = false;
+      node.currentTime = 0;
+      await node.play();
+    } catch {
+      set("missing");
+    }
+  };
+  const isBig = lingers !== undefined;
   return (
-    <figure className="talk">
-      <div>
-        <video ref={film} poster={`/talk/${line}.webp`} playsInline onEnded={() => end.current()} />
-        {quiet && (
-          <button
-            type="button"
-            className="secondary"
-            onClick={() => {
-              const node = film.current!;
-              node.muted = false;
-              node.currentTime = 0;
-              hush(false);
-            }}
-          >
-            Hear it
-          </button>
-        )}
-      </div>
+    <figure className={"talk" + (isBig ? " big" : "")}>
+      {!(isBig && isFaceless && is === "missing") && (
+        <div>
+          {isBig && <img src={`/talk/${line}.webp`} alt="" onError={() => hide(true)} />}
+          <video
+            ref={film}
+            poster={isBig ? undefined : `/talk/${line}.webp`}
+            playsInline
+            onPlay={() => set("on")}
+            onEnded={over}
+          />
+          {quiet ? (
+            <button type="button" className="secondary" onClick={() => void again()}>
+              Hear it
+            </button>
+          ) : (
+            isBig &&
+            is === "over" && (
+              <button type="button" className="secondary" onClick={() => void again()}>
+                Play again
+              </button>
+            )
+          )}
+        </div>
+      )}
       <figcaption>{LINES[line]}</figcaption>
     </figure>
   );

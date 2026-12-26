@@ -1,0 +1,297 @@
+/* Somebody's own day: a street without colour, and in colour what changes for them. */
+.their-strip {
+  position: relative;
+  height: 62px;
+}
+.their-strip.big {
+  height: 132px;
+  margin-bottom: 18px;
+}
+/* The shadow of the street ends softly, whatever it stands on. */
+.their-strip canvas {
+  mask-image:
+    linear-gradient(90deg, transparent, #000 4% 96%, transparent),
+    linear-gradient(0deg, transparent, #000 10%);
+  mask-composite: intersect;
+}
+/* A no to all of it. */
+.their-strip.refused canvas {
+  filter: grayscale(1);
+}
+/* From when to when, for what takes long. */
+.their-strip > i {
+  position: absolute;
+  bottom: 3px;
+  height: 3px;
+  border-radius: 3px;
+  background: #358877;
+}
+.their-strip.big > i {
+  bottom: 4px;
+  height: 4px;
+}
+.their-strip .hours small {
+  position: absolute;
+  top: 100%;
+  translate: -50% 2px;
+  font-size: 12px;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+.their-changes {
+  display: grid;
+  gap: 6px;
+  text-align: left;
+}
+.their-changes li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+}
+.their-changes b {
+  font-weight: 620;
+}
+.their-changes span {
+  text-align: right;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.initial {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: #e6e7e1;
+  color: var(--ink-2);
+  font-weight: 620;
+}
+
+.day .shown .who {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.day .shown .who > div {
+  flex: 1;
+  min-width: 0;
+}
+.day .shown .who p {
+  margin: 1px 0 0;
+  font-size: 15px;
+  line-height: 1.3;
+  color: var(--ink-2);
+}
+.day .shown .face {
+  width: 40px;
+  height: 45px;
+}
+.day .shown .stand {
+  margin-left: 8px;
+}
+.day .shown .who > .quiet {
+  align-self: start;
+  font-size: 14px;
+  min-width: 44px;
+}
+.day .shown :is(textarea, .said) {
+  margin-top: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--rule);
+  border-radius: 0;
+}
+.day .shown .said {
+  white-space: pre-line;
+}
+.day .shown .note {
+  margin: 6px 0 0;
+  color: var(--ink);
+}
+.day .shown:is(.yes, .no) .stand {
+  color: #226b52;
+  font-weight: 620;
+}
+.day .shown.no .stand {
+  color: var(--danger);
+}
+/* Not before somebody else has said yes. */
+.day .shown.later .their-strip {
+  opacity: 0.55;
+}
+.day .review .mail > ul {
+  display: grid;
+  gap: 8px;
+}
+.day .review .mail .shown {
+  padding: 10px 12px 8px 14px;
+  background: var(--paper-lit);
+  border-radius: 16px;
+  box-shadow: var(--lift);
+}
+.day .shown:focus-within:has(textarea:focus) {
+  outline: 2px solid var(--focus);
+}
+.day .phones .because {
+  margin: 8px 0 4px;
+  font-size: 15px;
+  text-wrap: balance;
+}
+.day .phones .their-strip {
+  width: 100%;
+}
+.day .phones .their-changes {
+  width: 100%;
+  margin: 14px 0 20px;
+  font-size: 16px;
+}
+.day .phones .their-changes + .bubble {
+  margin: 0 0 16px;
+}
+.day .decide .less {
+  display: flex;
+  justify-content: center;
+  gap: 20px;
+}
+.day .decide .less button {
+  font-size: 14px;
+  white-space: nowrap;
+}
+.go .left {
+  font-weight: 450;
+  opacity: 0.72;
+  font-variant-numeric: tabular-nums;
+}
+/* On a phone each of the others is one line. A tap opens its street and its buttons. */
+.day .plan-row.line[hidden] {
+  display: none;
+}
+.day .plan-row .opener {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 6px 0;
+  text-align: left;
+  opacity: 1;
+}
+.day .plan-row .opener > span {
+  flex: 1;
+  min-width: 0;
+}
+.day .plan-row .opener :is(strong, small) {
+  display: block;
+  line-height: 1.25;
+}
+.day .plan-row .opener strong {
+  font-size: 16px;
+}
+.day .plan-row .opener small {
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--ink-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.day .plan-row.line .mugshot {
+  flex: none;
+  width: 40px;
+  height: 40px;
+}
+.day .plan-row .opener svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: var(--ink-3);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: rotate 0.2s var(--ease);
+}
+.day .plan-row .opener[aria-expanded="true"] svg {
+  rotate: 180deg;
+}
+.day .plan-row .opened {
+  padding-bottom: 16px;
+}
+.day .plan-row .opened p {
+  margin: 0 0 4px;
+  font-size: 15px;
+}
+.day .plan-row .opened .mini {
+  position: relative;
+  height: auto;
+}
+.day .plan-row .opened .acts {
+  flex-direction: row;
+  flex-wrap: nowrap;
+  gap: 8px;
+}
+.day .plan-row .opened .acts button {
+  flex: 1;
+  min-height: 48px;
+  padding: 10px 12px;
+  font-size: 16px;
+}
+.day .rows .more {
+  display: flex;
+  margin: 4px auto 0;
+}
+@media (max-width: 759px) {
+  .day .best .take {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .day .best .take button {
+    padding-inline: 8px;
+    min-height: 52px;
+    font-size: 16px;
+  }
+  .day .best .take small,
+  .day .best .take button:only-of-type {
+    grid-column: 1 / -1;
+  }
+  .day .comparison .rows-head {
+    margin: 16px 0 6px;
+  }
+  .day .comparison > .another {
+    justify-content: center;
+    margin-top: 0;
+  }
+  .day .comparison {
+    padding-block: 2px 0;
+  }
+  .day .comparison .steer:not(.asking) {
+    margin-block: 14px 0;
+  }
+  /* Both answers are on the first screen. */
+  .day .phones:not(:has(.talk)) {
+    margin-top: 58px;
+  }
+  .day .phones .their-strip.big {
+    height: 116px;
+  }
+  .day .phones .because {
+    margin-block: 4px 0;
+  }
+  .day .phones .their-changes {
+    margin-block: 8px 14px;
+  }
+  .day.eight .day-tools {
+    padding-bottom: 0;
+  }
+  .day .best .mini {
+    margin-bottom: -8px;
+  }
+  .day .review .mail .shown {
+    padding-block: 8px 4px;
+  }
+  .day .review .their-strip {
+    margin-top: -8px;
+    height: 56px;
+  }
+}

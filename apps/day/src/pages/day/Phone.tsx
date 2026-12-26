@@ -4,6 +4,8 @@ import type { DayApp, Letter } from "../../live/types";
 import { Code } from "../../ui/Code";
 import type { Spoken } from "./After";
 import { Face } from "./Care";
+import { Changes, TheirStrip, Who, whyIn } from "./TheirDay";
+import { inkOf } from "./Shown";
 import { locationLabel } from "./Landscape";
 import { partsOf, titleFor } from "./parts";
 import { fetchLine, lineOf, Talk, wordsOf } from "./Talk";
@@ -23,6 +25,8 @@ export function Phone({ app, letter, spoken, answer, heard, close }: Props) {
   const parts = partsOf(day, letter);
   /** What they can't do, while you go through it thing by thing. */
   const [cant, pick] = useState<string[] | null>(null);
+  const [isRead, read] = useState(false);
+  const why = whyIn(letter.text);
   const others = letters.filter((l) => l.to !== letter.to && l.asks && l.state === "sent");
   const [yes, no] = [true, false].map((way) =>
     lineOf(sample?.key, letter.to, way, spoken?.helps ?? helps(day, letter.to)),
@@ -31,11 +35,25 @@ export function Phone({ app, letter, spoken, answer, heard, close }: Props) {
     for (const line of [yes, no]) if (line) fetchLine(line).catch(() => {});
   }, [yes, no]);
   const left = useCountdown(spoken ? null : letter.waits);
+  // Whoever touches anything here is reading, and nobody answers over their head.
+  const isReading = useRef(false);
+  const reads = (event: { target: EventTarget }) => {
+    if (spoken || isReading.current || (event.target as Element).closest?.(".decide")) return;
+    isReading.current = true;
+    app.holdOn(letter);
+  };
   // Every no in the recordings is a no to the whole day, so a no to one thing is only written.
   const line = spoken && !spoken.refused.length && (spoken.yes ? yes : no);
   const isFirst = !letters.some((l) => l.state === "no");
   return (
-    <section className="phones" aria-label="Sample reply">
+    <section
+      className="phones"
+      aria-label="Sample reply"
+      onPointerDown={reads}
+      onWheel={reads}
+      onTouchMove={reads}
+      onKeyDown={reads}
+    >
       {!spoken && (
         <div className="waiting">
           {others.slice(0, 3).map((l) => (
@@ -69,32 +87,47 @@ export function Phone({ app, letter, spoken, answer, heard, close }: Props) {
           ) : (
             <>
               <div className="identity">
-                <Face ink={person.ink} />
-                <h2>Reply as {person.name}</h2>
+                <Who name={person.name} ink={inkOf(day, letter.to)} />
+                <h2>{person.name}’s day</h2>
               </div>
+              {why && <p className="because">“{why}”</p>}
+              <TheirStrip shows={letter.shows} ink={inkOf(day, letter.to)} big cant={cant ?? []} />
               {cant ? (
                 <EachPart day={day} to={letter.to} parts={parts} cant={cant} pick={pick} answer={answer} />
               ) : (
                 <>
-                  <p className="bubble">{letter.text}</p>
+                  <Changes shows={letter.shows} />
+                  {isRead && <p className="bubble">{letter.text}</p>}
                   <div className="decide">
                     <button className="go" onClick={() => answer(true)}>
-                      {parts.length > 1 ? "Yes to all" : "Yes, of course"}
+                      {parts.length > 1 ? "Yes to all" : "Yes, that works"}
                     </button>
                     <button className="secondary" onClick={() => answer(false)}>
                       Sorry, I can’t
                     </button>
-                    {parts.length > 1 && (
+                    <div className="less">
+                      {parts.length > 1 && (
+                        <button
+                          className="quiet"
+                          onClick={() => {
+                            app.holdOn(letter);
+                            pick([]);
+                          }}
+                        >
+                          Only some of it
+                        </button>
+                      )}
                       <button
                         className="quiet"
+                        aria-expanded={isRead}
                         onClick={() => {
                           app.holdOn(letter);
-                          pick([]);
+                          read(!isRead);
                         }}
                       >
-                        Only some of it
+                        {isRead ? "Hide the message" : "Read the message"}
                       </button>
-                    )}
+                    </div>
                     {left !== null && (
                       <small aria-hidden="true">
                         {`Or wait: ${person.name} says ${isFirst ? "no" : "yes"} in ${left} seconds`}

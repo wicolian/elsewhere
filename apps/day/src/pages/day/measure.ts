@@ -43,12 +43,12 @@ export function topBox(width: number) {
 
 export function rowBox(width: number, height: number, n: number) {
   const mobile = width < 760;
-  // Four short lines stand next to a street, or above it on a phone.
-  const line = mobile ? 214 : Math.min(140, Math.max(126, (height - 191) / Math.max(5, n)));
+  // Four short lines stand next to a street. On a phone the street is there once the row is opened.
+  const line = mobile ? 112 : Math.min(140, Math.max(126, (height - 191) / Math.max(5, n)));
   const margin = mobile ? 20 : Math.max(20, width * 0.052);
   const names = mobile ? 0 : Math.min(width * 0.28, 390);
   const w = width - margin * 2 - names;
   const u = mobile ? Math.min(25, width / 17.9) : Math.min(line * 0.25, width / 34);
-  const land: Land = { x: w / 2, y: line * (mobile ? 0.78 : 0.52), w, u, angle: 0 };
+  const land: Land = { x: w / 2, y: line * (mobile ? 0.5 : 0.52), w, u, angle: 0 };
   return { names, line, w, land, mobile };
 }

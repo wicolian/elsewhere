@@ -18,6 +18,7 @@ type Props = {
 export function YesOrNo({ token, things, changing, cant, pick, done }: Props) {
   const answer = useMutation(api.replies.answer);
   const [note, setNote] = useState("");
+  const [isWriting, write] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const say = async (what: "yes" | "no") => {
@@ -58,16 +59,19 @@ export function YesOrNo({ token, things, changing, cant, pick, done }: Props) {
             })}
         </fieldset>
       )}
-      <label>
-        <span>Add a few words, if you like</span>
-        <input
-          value={note}
-          onChange={(event) => setNote(event.target.value)}
-          maxLength={NOTE_CHARS}
-          disabled={busy}
-          autoComplete="off"
-        />
-      </label>
+      {isWriting && (
+        <label>
+          <span>A few words with your answer</span>
+          <input
+            value={note}
+            onChange={(event) => setNote(event.target.value)}
+            maxLength={NOTE_CHARS}
+            disabled={busy}
+            autoComplete="off"
+            autoFocus
+          />
+        </label>
+      )}
       {problem && (
         <p className="reply-error" role="alert">
           {problem}
@@ -111,6 +115,11 @@ export function YesOrNo({ token, things, changing, cant, pick, done }: Props) {
               </button>
             )}
           </>
+        )}
+        {!isWriting && (
+          <button type="button" className="quiet" disabled={busy} onClick={() => write(true)}>
+            Add a few words
+          </button>
         )}
       </div>
     </form>

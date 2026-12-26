@@ -54,6 +54,8 @@ In every file with functions, take the builders from that file:
 + import { mutation, query } from "./elsewhere";
 ```
 
+Some imports have both, like `import { mutation, type QueryCtx }`. Leave the types where they are, and take only the builders from the new file.
+
 Your handlers stay as they are. Each function now takes one more argument, `world`, which nobody has to pass. Without it, a function does what it always did.
 
 Do this for every function that writes. A write that goes around these builders is a write that open worlds do not know about, so it shows up in them. This looks for them, prints their lines, and exits with 1 so it can guard your build:
@@ -145,5 +147,6 @@ The address always has the newest build of version 0.1.0, and your lockfile reme
 - [Let any agent practise on your app](/docs/engine/mcp), also one that somebody brings along.
 - [Show a world on the screen](/docs/engine/react) next to the real thing, both live.
 - [See how it works](/docs/engine/how-it-works), and why opening a world costs the same with ten rows and with ten thousand.
+- [Three apps that took it in](/docs/engine/three-apps), written by other people, with what broke.
 - [Read the limits](/docs/engine/limits) before you build on it.
 - Does an agent write your code? Give it [these pages in one plain file](/docs/llms.txt).

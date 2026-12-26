@@ -1,0 +1,556 @@
+diff --git a/convex/agents.ts b/convex/agents.ts
+index 462504a..2e0d64b 100644
+--- a/convex/agents.ts
++++ b/convex/agents.ts
+@@ -1,5 +1,5 @@
+ import { v } from "convex/values";
+-import { mutation } from "./_generated/server";
++import { mutation } from "./elsewhere";
+ 
+ function assertTenant(
+ 	record: { tenantId?: string } | null,
+diff --git a/convex/convex.config.ts b/convex/convex.config.ts
+new file mode 100644
+index 0000000..ad208d7
+--- /dev/null
++++ b/convex/convex.config.ts
+@@ -0,0 +1,7 @@
++import { defineApp } from "convex/server";
++import elsewhere from "convex-elsewhere/convex.config";
++
++const app = defineApp();
++app.use(elsewhere);
++
++export default app;
+diff --git a/convex/documents.ts b/convex/documents.ts
+index 01f2f7a..20cd25e 100644
+--- a/convex/documents.ts
++++ b/convex/documents.ts
+@@ -1,5 +1,5 @@
+ import { v } from "convex/values";
+-import { mutation, query } from "./_generated/server";
++import { mutation, query } from "./elsewhere";
+ 
+ function requireTenant<T extends { tenantId?: string }>(
+ 	record: T | null,
+diff --git a/convex/elsewhere.ts b/convex/elsewhere.ts
+new file mode 100644
+index 0000000..4609b52
+--- /dev/null
++++ b/convex/elsewhere.ts
+@@ -0,0 +1,6 @@
++import { createElsewhere } from "convex-elsewhere";
++import { components } from "./_generated/api";
++import schema from "./schema";
++
++export const { query, mutation, internalMutation, httpAction, worlds } =
++	createElsewhere(components.elsewhere, schema);
+diff --git a/convex/fix_loki.ts b/convex/fix_loki.ts
+index ef5879f..9d98e4a 100644
+--- a/convex/fix_loki.ts
++++ b/convex/fix_loki.ts
+@@ -1,4 +1,4 @@
+-import { mutation } from "./_generated/server";
++import { mutation } from "./elsewhere";
+ 
+ export const updateLoki = mutation({
+   args: {},
+diff --git a/convex/http.ts b/convex/http.ts
+index 0db3d38..2989e34 100644
+--- a/convex/http.ts
++++ b/convex/http.ts
+@@ -1,5 +1,5 @@
+ import { httpRouter } from "convex/server";
+-import { httpAction } from "./_generated/server";
++import { httpAction } from "./elsewhere";
+ import { api } from "./_generated/api";
+ import { auth } from "./auth";
+ 
+diff --git a/convex/messages.ts b/convex/messages.ts
+index 16038b4..e14a2c1 100644
+--- a/convex/messages.ts
++++ b/convex/messages.ts
+@@ -1,5 +1,5 @@
+ import { v } from "convex/values";
+-import { mutation } from "./_generated/server";
++import { mutation } from "./elsewhere";
+ 
+ function requireTenant<T extends { tenantId?: string }>(
+ 	record: T | null,
+diff --git a/convex/openclaw.ts b/convex/openclaw.ts
+index de6d391..1622fce 100644
+--- a/convex/openclaw.ts
++++ b/convex/openclaw.ts
+@@ -1,5 +1,5 @@
+ import { v } from "convex/values";
+-import { mutation } from "./_generated/server";
++import { mutation } from "./elsewhere";
+ 
+ const SYSTEM_AGENT_NAME = "OpenClaw";
+ const DEFAULT_TENANT_ID = "default";
+diff --git a/convex/queries.ts b/convex/queries.ts
+index 62c2e3c..42385a1 100644
+--- a/convex/queries.ts
++++ b/convex/queries.ts
+@@ -1,4 +1,4 @@
+-import { query } from "./_generated/server";
++import { query } from "./elsewhere";
+ import { v } from "convex/values";
+ 
+ function assertTenant(
+diff --git a/convex/seed.ts b/convex/seed.ts
+index 6ee0157..0455e1b 100644
+--- a/convex/seed.ts
++++ b/convex/seed.ts
+@@ -1,4 +1,4 @@
+-import { mutation } from "./_generated/server";
++import { mutation } from "./elsewhere";
+ 
+ const DEFAULT_TENANT_ID = "default";
+ 
+diff --git a/convex/shifts.ts b/convex/shifts.ts
+new file mode 100644
+index 0000000..f1c1346
+--- /dev/null
++++ b/convex/shifts.ts
+@@ -0,0 +1,54 @@
++import { getAuthUserId } from "@convex-dev/auth/server";
++import { ConvexError, v } from "convex/values";
++import type { QueryCtx } from "convex-elsewhere";
++import type { DataModel } from "./_generated/dataModel";
++import { mutation, query, worlds } from "./elsewhere";
++
++/** A shift is a copy of the board that agents work in. Whoever is signed in decides what becomes of it. */
++async function mustBeSignedIn(ctx: QueryCtx<DataModel>) {
++	if (!(await getAuthUserId(ctx))) throw new ConvexError("Sign in first.");
++}
++
++export const open = mutation({
++	args: { name: v.string() },
++	handler: async (ctx, { name }) => {
++		await mustBeSignedIn(ctx);
++		return await worlds.open(ctx, { name });
++	},
++});
++
++export const latest = query({
++	args: {},
++	handler: async (ctx) => {
++		await mustBeSignedIn(ctx);
++		return (await worlds.list(ctx, { parent: null, state: "open", limit: 1 }))[0] ?? null;
++	},
++});
++
++export const review = query({
++	args: { id: v.string() },
++	handler: async (ctx, { id }) => {
++		await mustBeSignedIn(ctx);
++		if ((await worlds.get(ctx, id))?.state !== "open") return null;
++		const { changes } = await worlds.diff(ctx, id);
++		const { clashes } = await worlds.preview(ctx, id);
++		return { changes, clashes };
++	},
++});
++
++export const keep = mutation({
++	args: { id: v.string(), settle: v.optional(v.union(v.literal("world"), v.literal("reality"))) },
++	handler: async (ctx, { id, settle }) => {
++		await mustBeSignedIn(ctx);
++		const { ok } = await worlds.merge(ctx, id, { settle: () => settle });
++		return ok;
++	},
++});
++
++export const drop = mutation({
++	args: { id: v.string() },
++	handler: async (ctx, { id }) => {
++		await mustBeSignedIn(ctx);
++		await worlds.discard(ctx, id);
++	},
++});
+diff --git a/convex/tasks.ts b/convex/tasks.ts
+index 3efb96d..f549421 100644
+--- a/convex/tasks.ts
++++ b/convex/tasks.ts
+@@ -1,5 +1,5 @@
+ import { v } from "convex/values";
+-import { mutation } from "./_generated/server";
++import { mutation } from "./elsewhere";
+ 
+ function requireTenant<T extends { tenantId?: string }>(
+ 	record: T | null,
+diff --git a/package.json b/package.json
+index c78d636..da92489 100644
+--- a/package.json
++++ b/package.json
+@@ -22,6 +22,7 @@
+ 		"@tabler/icons-react": "^3.36.1",
+ 		"@tailwindcss/typography": "^0.5.19",
+ 		"convex": "^1.31.7",
++		"convex-elsewhere": "https://elsewhere.kelashik.in/get/elsewhere-0.1.0.tgz",
+ 		"react": "^19.2.4",
+ 		"react-dom": "^19.2.4",
+ 		"react-markdown": "^10.1.0"
+diff --git a/scripts/night-shift.mjs b/scripts/night-shift.mjs
+new file mode 100644
+index 0000000..95ad51f
+--- /dev/null
++++ b/scripts/night-shift.mjs
+@@ -0,0 +1,42 @@
++// Agents work through the night in a copy of the board.
++//   node --env-file=.env.local scripts/night-shift.mjs
++import { ConvexHttpClient } from "convex/browser";
++import { anyApi as api } from "convex/server";
++
++const person = { email: "maya@example.com", password: "a-made-up-password" };
++const tenantId = "default";
++const wait = () => new Promise((done) => setTimeout(done, Number(process.env.PACE ?? 1200)));
++
++const convex = new ConvexHttpClient(process.env.VITE_CONVEX_URL);
++const signIn = (flow) => convex.action(api.auth.signIn, { provider: "password", params: { ...person, flow } });
++const { tokens } = await signIn("signIn").catch(() => signIn("signUp"));
++convex.setAuth(tokens.token);
++
++const world = await convex.mutation(api.shifts.open, { name: "Night shift" });
++const tasks = await convex.query(api.queries.listTasks, { tenantId, world });
++const agents = await convex.query(api.queries.listAgents, { tenantId, world });
++const [first, second] = tasks.filter((task) => task.status === "inbox");
++const jarvis = agents.find((agent) => agent.name === "Jarvis")._id;
++
++// OpenClaw reports to a web address of the app. With the shift in that address, it reports to the copy.
++const report = async (action, more = {}) => {
++	await wait();
++	const response = await fetch(`${process.env.VITE_CONVEX_SITE_URL}/openclaw/event?world=${world}`, {
++		method: "POST",
++		body: JSON.stringify({ runId: `night-${world}`, sessionKey: `mission:${first._id}`, agentId: "Jarvis", action, ...more }),
++	});
++	if (!response.ok) throw new Error(`${response.status} ${await response.text()}`);
++};
++const move = async (task, status) => {
++	await wait();
++	await convex.mutation(api.tasks.updateStatus, { taskId: task._id, status, agentId: jarvis, tenantId, world });
++};
++
++await move(first, "in_progress");
++await report("start");
++await report("progress", { message: "Read the page twice. Writing it down." });
++await report("document", { document: { title: "What we found", type: "markdown", content: "# Three things\n\nAll of them small." } });
++await report("end", { response: "Done. The notes are in the document." });
++await convex.mutation(api.tasks.createTask, { title: "Ask Maya about the logo", description: "It is blurry in the video.", status: "inbox", tags: ["question"], tenantId, world });
++if (second) await move(second, "review");
++console.log(world);
+diff --git a/src/App.tsx b/src/App.tsx
+index f835edb..04448c3 100644
+--- a/src/App.tsx
++++ b/src/App.tsx
+@@ -13,8 +13,24 @@ import TaskDetailPanel from "./components/TaskDetailPanel";
+ import AddTaskModal from "./components/AddTaskModal";
+ import AddAgentModal from "./components/AddAgentModal";
+ import AgentDetailTray from "./components/AgentDetailTray";
++import Shift from "./components/Shift";
+ 
+ export default function App() {
++	return (
++		<>
++			<Authenticated>
++				<Shift>
++					<Board />
++				</Shift>
++			</Authenticated>
++			<Unauthenticated>
++				<SignInForm />
++			</Unauthenticated>
++		</>
++	);
++}
++
++function Board() {
+ 	const [isLeftSidebarOpen, setIsLeftSidebarOpen] = useState(false);
+ 	const [isRightSidebarOpen, setIsRightSidebarOpen] = useState(false);
+ 
+@@ -86,8 +102,6 @@ export default function App() {
+ 	}, []);
+ 
+ 	return (
+-		<>
+-			<Authenticated>
+ 				<main className="app-container">
+ 					<Header
+ 						onOpenAgents={() => {
+@@ -183,10 +197,5 @@ export default function App() {
+ 						</>
+ 					)}
+ 				</main>
+-			</Authenticated>
+-			<Unauthenticated>
+-				<SignInForm />
+-			</Unauthenticated>
+-		</>
+ 	);
+ }
+diff --git a/src/components/AddAgentModal.tsx b/src/components/AddAgentModal.tsx
+index 9b05227..b92a265 100644
+--- a/src/components/AddAgentModal.tsx
++++ b/src/components/AddAgentModal.tsx
+@@ -1,5 +1,5 @@
+ import React, { useState, useCallback } from "react";
+-import { useMutation } from "convex/react";
++import { useMutation } from "convex-elsewhere/react";
+ import { api } from "../../convex/_generated/api";
+ import { DEFAULT_TENANT_ID } from "../lib/tenant";
+ 
+diff --git a/src/components/AddTaskModal.tsx b/src/components/AddTaskModal.tsx
+index afece78..068587c 100644
+--- a/src/components/AddTaskModal.tsx
++++ b/src/components/AddTaskModal.tsx
+@@ -1,5 +1,5 @@
+ import React, { useState, useCallback } from "react";
+-import { useMutation, useQuery } from "convex/react";
++import { useMutation, useQuery } from "convex-elsewhere/react";
+ import { api } from "../../convex/_generated/api";
+ import { Id } from "../../convex/_generated/dataModel";
+ import { DEFAULT_TENANT_ID } from "../lib/tenant";
+diff --git a/src/components/AgentDetailTray.tsx b/src/components/AgentDetailTray.tsx
+index 7d70732..2246fc8 100644
+--- a/src/components/AgentDetailTray.tsx
++++ b/src/components/AgentDetailTray.tsx
+@@ -1,5 +1,5 @@
+ import React, { useState, useCallback, useEffect } from "react";
+-import { useQuery, useMutation } from "convex/react";
++import { useQuery, useMutation } from "convex-elsewhere/react";
+ import { api } from "../../convex/_generated/api";
+ import { Id } from "../../convex/_generated/dataModel";
+ import { DEFAULT_TENANT_ID } from "../lib/tenant";
+diff --git a/src/components/AgentsSidebar.tsx b/src/components/AgentsSidebar.tsx
+index 82689d3..76d358c 100644
+--- a/src/components/AgentsSidebar.tsx
++++ b/src/components/AgentsSidebar.tsx
+@@ -1,5 +1,5 @@
+ import React from "react";
+-import { useQuery, useMutation } from "convex/react";
++import { useQuery, useMutation } from "convex-elsewhere/react";
+ import { api } from "../../convex/_generated/api";
+ import { DEFAULT_TENANT_ID } from "../lib/tenant";
+ 
+diff --git a/src/components/Header.tsx b/src/components/Header.tsx
+index 51fae68..595e85b 100644
+--- a/src/components/Header.tsx
++++ b/src/components/Header.tsx
+@@ -1,6 +1,6 @@
+ import React, { useEffect, useState } from "react";
+ import SignOutButton from "./Signout";
+-import { useQuery } from "convex/react";
++import { useQuery } from "convex-elsewhere/react";
+ import { api } from "../../convex/_generated/api";
+ import { DEFAULT_TENANT_ID } from "../lib/tenant";
+ 
+diff --git a/src/components/MissionQueue.tsx b/src/components/MissionQueue.tsx
+index 12f3a14..7a34682 100644
+--- a/src/components/MissionQueue.tsx
++++ b/src/components/MissionQueue.tsx
+@@ -1,5 +1,6 @@
+ import React, { useState } from "react";
+-import { useQuery, useMutation, useConvex } from "convex/react";
++import { useConvex } from "convex/react";
++import { useQuery, useMutation, useWorld } from "convex-elsewhere/react";
+ import { api } from "../../convex/_generated/api";
+ import { Id } from "../../convex/_generated/dataModel";
+ import { IconArchive } from "@tabler/icons-react";
+@@ -71,6 +72,7 @@ const MissionQueue: React.FC<MissionQueueProps> = ({ selectedTaskId, onSelectTas
+ 	const linkRun = useMutation(api.tasks.linkRun);
+ 	const [showArchived, setShowArchived] = useState(false);
+ 	const convex = useConvex();
++	const world = useWorld();
+ 	const [activeTask, setActiveTask] = useState<Task | null>(null);
+ 
+ 	const currentUserAgent = agents?.find(a => a.name === "Manish");
+@@ -161,6 +163,7 @@ const MissionQueue: React.FC<MissionQueueProps> = ({ selectedTaskId, onSelectTas
+ 			const messages = await convex.query(api.queries.listMessages, {
+ 				taskId: task._id,
+ 				tenantId: DEFAULT_TENANT_ID,
++				...(world && { world }),
+ 			});
+ 		if (messages && messages.length > 0) {
+ 			const sorted = [...messages].sort((a, b) => a._creationTime - b._creationTime);
+@@ -172,6 +175,7 @@ const MissionQueue: React.FC<MissionQueueProps> = ({ selectedTaskId, onSelectTas
+ 	};
+ 
+ 	const triggerAgent = async (taskId: Id<"tasks">, message: string) => {
++		if (world) return; // a real agent would start, and answer on the real board
+ 		try {
+ 			const res = await fetch("/hooks/agent", {
+ 				method: "POST",
+diff --git a/src/components/RightSidebar/DocumentsPanel.tsx b/src/components/RightSidebar/DocumentsPanel.tsx
+index e72fabf..8767dcd 100644
+--- a/src/components/RightSidebar/DocumentsPanel.tsx
++++ b/src/components/RightSidebar/DocumentsPanel.tsx
+@@ -1,5 +1,5 @@
+ import React, { useState } from "react";
+-import { useQuery } from "convex/react";
++import { useQuery } from "convex-elsewhere/react";
+ import { api } from "../../../convex/_generated/api";
+ import { Id } from "../../../convex/_generated/dataModel";
+ import { DEFAULT_TENANT_ID } from "../../lib/tenant";
+diff --git a/src/components/RightSidebar/LiveFeedPanel.tsx b/src/components/RightSidebar/LiveFeedPanel.tsx
+index 87c3156..d4e1f5f 100644
+--- a/src/components/RightSidebar/LiveFeedPanel.tsx
++++ b/src/components/RightSidebar/LiveFeedPanel.tsx
+@@ -1,5 +1,5 @@
+ import React, { useState } from "react";
+-import { useQuery } from "convex/react";
++import { useQuery } from "convex-elsewhere/react";
+ import { api } from "../../../convex/_generated/api";
+ import { Id } from "../../../convex/_generated/dataModel";
+ import { DEFAULT_TENANT_ID } from "../../lib/tenant";
+diff --git a/src/components/Shift.tsx b/src/components/Shift.tsx
+new file mode 100644
+index 0000000..a142f92
+--- /dev/null
++++ b/src/components/Shift.tsx
+@@ -0,0 +1,96 @@
++import { useMutation, useQuery } from "convex/react";
++import { World } from "convex-elsewhere/react";
++import { Fragment, type ReactNode, useState } from "react";
++import { api } from "../../convex/_generated/api";
++
++type Review = NonNullable<(typeof api.shifts.review)["_returnType"]>;
++type Change = Review["changes"][number];
++
++const quiet = "rounded-full px-3 py-1.5 text-sm hover:bg-white/15";
++const strong = "rounded-full bg-[var(--accent-orange)] px-4 py-1.5 text-sm font-semibold text-black";
++
++/** The board, real or as a shift of agents has left it so far. The bar is always real. */
++export default function Shift({ children }: { children: ReactNode }) {
++	const [id, setId] = useState<string | null>(null);
++	const [showChanges, setShowChanges] = useState(false);
++	const shift = useQuery(api.shifts.latest);
++	const review = useQuery(api.shifts.review, shift ? { id: shift.id } : "skip");
++	const keep = useMutation(api.shifts.keep);
++	const drop = useMutation(api.shifts.drop);
++
++	const leave = () => {
++		setId(null);
++		setShowChanges(false);
++	};
++	const clashes = review?.clashes ?? [];
++
++	return (
++		<>
++			<World id={id} closed={<Over onBack={leave} />}>
++				{/* A card that is only in the shift must not stay selected on the real board. */}
++				<Fragment key={id}>{children}</Fragment>
++			</World>
++			{shift && review && (
++				<div className="fixed bottom-4 left-1/2 z-[90] w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-3xl bg-neutral-900 p-2 text-white shadow-xl">
++					{showChanges && (
++						<ul className="max-h-72 w-96 max-w-full space-y-2 overflow-y-auto p-3 text-sm">
++							{cards(review.changes).map(({ id, text }) => (
++								<li key={id}>{text}</li>
++							))}
++						</ul>
++					)}
++					<div className="flex flex-wrap items-center justify-center gap-1">
++						<span className="px-3 text-sm font-semibold">{shift.name}</span>
++						{id === null ? (
++							<button type="button" className={strong} onClick={() => setId(shift.id)}>
++								See their board
++							</button>
++						) : (
++							<>
++								<button type="button" className={quiet} onClick={() => setShowChanges(!showChanges)}>
++									What changed
++								</button>
++								<button type="button" className={quiet} onClick={leave}>
++									Real board
++								</button>
++								<button type="button" className={quiet} onClick={() => { leave(); void drop({ id }); }}>
++									Throw away
++								</button>
++								<button
++									type="button"
++									className={strong}
++									onClick={async () => {
++										if (await keep({ id, settle: clashes.length ? "world" : undefined })) leave();
++									}}
++								>
++									{clashes.length ? `Keep it over ${clashes.length} newer` : "Keep it"}
++								</button>
++							</>
++						)}
++					</div>
++				</div>
++			)}
++		</>
++	);
++}
++
++const Over = ({ onBack }: { onBack: () => void }) => (
++	<div className="flex min-h-screen flex-col items-center justify-center gap-3">
++		<p>This shift is over.</p>
++		<button type="button" className={strong} onClick={onBack}>
++			Back to the board
++		</button>
++	</div>
++);
++
++/** One line for each card and document. Comments and the activity feed can be read on the board. */
++function cards(changes: Change[]) {
++	return changes.flatMap<{ id: string; text: string }>((change) => {
++		if (change.table === "documents") return [{ id: change.id, text: `New document: ${change.doc.title}` }];
++		if (change.table !== "tasks") return [];
++		const { title, status } = change.doc;
++		if (change.op === "added") return [{ id: change.id, text: `New: ${title}` }];
++		if (!change.fields.status) return [{ id: change.id, text: `Edited: ${title}` }];
++		return [{ id: change.id, text: `${title}: ${change.fields.status.from} to ${status}`.replace(/_/g, " ") }];
++	});
++}
+diff --git a/src/components/TaskDetailPanel.tsx b/src/components/TaskDetailPanel.tsx
+index 5d9a3ae..e290e57 100644
+--- a/src/components/TaskDetailPanel.tsx
++++ b/src/components/TaskDetailPanel.tsx
+@@ -1,5 +1,5 @@
+ import React, { useMemo, useState, useEffect } from "react";
+-import { useQuery, useMutation } from "convex/react";
++import { useQuery, useMutation, useWorld } from "convex-elsewhere/react";
+ import { api } from "../../convex/_generated/api";
+ import { Id } from "../../convex/_generated/dataModel";
+ import { IconX, IconCheck, IconUser, IconTag, IconMessage, IconClock, IconFileText, IconCopy, IconCalendar, IconArchive, IconPlayerPlay } from "@tabler/icons-react";
+@@ -53,6 +53,7 @@ const TaskDetailPanel: React.FC<TaskDetailPanelProps> = ({ taskId, onClose, onPr
+   const sendMessage = useMutation(api.messages.send);
+   const createDocument = useMutation(api.documents.create);
+   const linkRun = useMutation(api.tasks.linkRun);
++  const world = useWorld();
+ 
+   const task = tasks?.find((t) => t._id === taskId);
+   const currentUserAgent = agents?.find(a => a.name === "Manish");
+@@ -222,6 +223,8 @@ const TaskDetailPanel: React.FC<TaskDetailPanelProps> = ({ taskId, onClose, onPr
+       prompt += `\n\n---\nConversation:\n${thread}\n---\nContinue working on this task based on the conversation above.`;
+     }
+ 
++    if (world) return; // a real agent would start, and answer on the real board
++
+     // Trigger the agent
+     try {
+       const res = await fetch("/hooks/agent", {
+diff --git a/src/components/Trays/ConversationTray.tsx b/src/components/Trays/ConversationTray.tsx
+index 7d803b9..3dfda73 100644
+--- a/src/components/Trays/ConversationTray.tsx
++++ b/src/components/Trays/ConversationTray.tsx
+@@ -1,5 +1,5 @@
+ import React from "react";
+-import { useQuery } from "convex/react";
++import { useQuery } from "convex-elsewhere/react";
+ import { api } from "../../../convex/_generated/api";
+ import { Id } from "../../../convex/_generated/dataModel";
+ import Markdown from "react-markdown";
+diff --git a/src/components/Trays/DocumentPreviewTray.tsx b/src/components/Trays/DocumentPreviewTray.tsx
+index 470519f..edb29fa 100644
+--- a/src/components/Trays/DocumentPreviewTray.tsx
++++ b/src/components/Trays/DocumentPreviewTray.tsx
+@@ -1,5 +1,5 @@
+ import React from "react";
+-import { useQuery } from "convex/react";
++import { useQuery } from "convex-elsewhere/react";
+ import { api } from "../../../convex/_generated/api";
+ import { Id } from "../../../convex/_generated/dataModel";
+ import Markdown from "react-markdown";

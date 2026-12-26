@@ -11,11 +11,13 @@ Import them from `convex-elsewhere/react` in place of `convex/react`:
 + import { useMutation, useQuery } from "convex-elsewhere/react";
 ```
 
-There are four: `useQuery`, `usePaginatedQuery`, `useMutation` and `useAction`. Outside of a `<World>` they are Convex's own hooks. Inside, they pass the world along. Your `ConvexProvider` stays where it is, and your components do not change:
+There are five: `useQuery`, `usePaginatedQuery`, `useMutation`, `useAction` and `useConvex`. Outside of a `<World>` they are Convex's own hooks. Inside, they pass the world along. Everything else, like `ConvexProvider`, `useConvexAuth` and `Authenticated`, still comes from `convex/react`. Your components do not change:
 
 ```tsx sample=src/Plan.tsx show=imports,Couriers
 
 ```
+
+If you call Convex by hand, as in `convex.query(...)` in a click, take `useConvex` from here too. The one from `convex/react` always asks reality, and nothing tells you. In a world it has `query`, `mutation`, `action` and `watchQuery`. Its type is `Client`, for a helper that you hand it to. Once the world is over, a call by hand ends with `WORLD_CLOSED`.
 
 ## Two worlds side by side
 
@@ -38,6 +40,16 @@ In [the kitchen of the first page](/docs/engine#from-an-empty-folder), those thr
 ```
 
 Run `npm run dev`, open a new plan as you did there, and put its id behind the address: `http://localhost:5173/?plan=` and what `echo $WORLD` prints. Merge the plan from the terminal and watch both lists.
+
+## Around a whole app
+
+An app that somebody else wrote taught us what to look for:
+
+- **Dialogs.** Many apps draw them at the root, next to the page. Put `<World>` around both.
+- **What is selected.** A card that exists only in the plan must not stay selected in reality. Give what is inside another `key` for each world: `<Fragment key={id}>`.
+- **Another renderer.** React does not carry a context into a canvas, as with Pixi. Where you hand `ConvexProvider` over again, put `<World id={world}>` too, with the `world` you got from `useWorld()` outside.
+- **Uploads.** Let the hook for `generateUploadUrl` stay on `convex/react`. The file goes up for real, and only the row that names it is in the plan.
+- **An address with an id in it.** A row made in a plan gets a new id when the plan merges. `ids` in the result says which, so you can send people on.
 
 ## Which world am I in
 

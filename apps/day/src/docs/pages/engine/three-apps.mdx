@@ -1,0 +1,41 @@
+# Three apps that took it in
+
+It is easy to make an engine that runs our own app. So we took three open source apps that other people wrote, and put it into each with nothing but these pages. A chat, a task board and a small town. In all three, somebody works in a world, the app's own screens show it live, and then it is kept or thrown away.
+
+| App                                                                         | Lines             | Works in a world                      | Does not              |
+| --------------------------------------------------------------------------- | ----------------- | ------------------------------------- | --------------------- |
+| [Slack Clone](https://github.com/sanidhyy/slack-clone)                      | +44 -37, 298 new  | Channels, messages, threads, pictures | The time of a message |
+| [Mission Control](https://github.com/manish-raana/openclaw-mission-control) | +44 -27, 205 new  | Cards, comments, reports over HTTP    | The play button       |
+| [AI Town](https://github.com/a16z-infra/ai-town)                            | +105 -76, 311 new | The whole town lives on               | Two towns at once     |
+
+- **Slack Clone** is a team chat. A helper prepares a launch in a world, and an admin makes it live. Its messages then carry the time of the merge, not the time they were written.
+- **Mission Control** is a board for AI agents. A night shift works on a copy of it. The play button starts nothing there, because it calls an agent from the browser.
+- **AI Town** is a town of characters. In a copy you can walk in, and send everybody to the tent. The real town has to stand still meanwhile.
+
+We counted with `git diff --stat`, without lockfiles and generated files. The changes in the apps' own code are in 37, 22 and 30 files, and in most of them one line changed. The new lines are the setup, who may open and keep, the bar on the screen, and a script that does the work.
+
+An AI agent did all three. It had read the apps and these pages before. From the install line until it worked took three minutes for the chat, under three for the board and under eight for the town. An error in how the town is drawn showed up later and is not in that time. A person needs longer.
+
+Each has [a folder with the patch](https://github.com/wicolian/elsewhere/tree/main/examples), the commands to run it on your own machine, and everything we ran into.
+
+## A town that lives in actions
+
+This one was the hardest. In AI Town one action moves everybody for 30 seconds, saves the town every second, and schedules itself again. Thinking is an action too.
+
+A world holds a scheduled action until the merge, because an action can reach outside and has no undo. So the copy stood still. We did not loosen that rule. The app got one more action that lives in reality and runs the town's own actions in the copy, with `ctx.runAction` and a `world`. There they are guarded as always: only the model may be called. [`copies.ts`](https://github.com/wicolian/elsewhere/blob/main/examples/ai-town/elsewhere.patch) has it, in about 60 lines.
+
+The town is also one single row that changes every second. Two towns that both go on would clash on it at every merge. So the real one is frozen while a copy is open.
+
+We had no language model on that machine. The characters said ready-made sentences, so we know that the copy works, and not how clever it gets.
+
+## What we fixed because of them
+
+- **Calls by hand.** Two of the three call Convex without a hook. Such a call read reality from the middle of a world, and nobody noticed. Now there is a [`useConvex`](/docs/engine/react#the-hooks) that stays in the world.
+- **Types in an action.** These pages said that `worlds.get` and six others work in an action. They did, but TypeScript refused them.
+- **An old setting.** With `"moduleResolution": "node"` TypeScript did not find the package at all.
+- **These pages.** They did not say what to do with dialogs, uploads, another renderer or a `fetch` in the browser. [Now they do](/docs/engine/react#around-a-whole-app).
+
+## What we did not fix
+
+- A check in an app reads the rows of the world, and those are as old as the world. In the chat, somebody who is no longer an admin can still act as one inside an old draft. They cannot make it live, because that asks [`ctx.real`](/docs/engine/api#what-is-on-ctx).
+- Who may enter a world is up to your functions. An app without sign-in, like the town, lets everybody in.

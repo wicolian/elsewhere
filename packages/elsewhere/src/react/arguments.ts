@@ -1,5 +1,5 @@
 import type { OptimisticLocalStore, OptimisticUpdate } from "convex/browser";
-import type { ReactMutation } from "convex/react";
+import type { ConvexReactClient, MutationOptions, ReactMutation } from "convex/react";
 import type { FunctionReference } from "convex/server";
 import { isClosed, type OnScreen } from "../closed.js";
 
@@ -27,6 +27,33 @@ export function mutationIn<Mutation extends FunctionReference<"mutation">>(
     );
   return Object.assign(inWorld, { withOptimisticUpdate }) as unknown as ReactMutation<Mutation>;
 }
+
+/** What an app asks for by hand. The rest of the client, like signing in, has nothing to do with worlds. */
+export type Client = Pick<ConvexReactClient, "query" | "mutation" | "action" | "watchQuery">;
+
+/** Nobody is there to show `closed` to, so here a world that is over is an error. */
+export function clientIn(world: string, client: ConvexReactClient): Client {
+  const { query, mutation, action, watchQuery } = client as unknown as Record<keyof Client, Ask>;
+  const ask =
+    (ask: Ask): Ask =>
+    (target, args, options) =>
+      ask.call(client, target, actIn(world, args), options);
+  return {
+    query: ask(query),
+    action: ask(action),
+    watchQuery: ask(watchQuery),
+    mutation: (target: unknown, args?: Args, options: MutationOptions<any> = {}) => {
+      const { optimisticUpdate: update } = options;
+      return ask(mutation)(target, args, {
+        ...options,
+        ...(update && {
+          optimisticUpdate: (store: OptimisticLocalStore, args: any) => update(storeIn(world, store), args),
+        }),
+      });
+    },
+  } as unknown as Client;
+}
+type Ask = (target: unknown, args?: Args, options?: object) => unknown;
 
 const storeIn = (world: string, store: OptimisticLocalStore): OptimisticLocalStore => ({
   getQuery: (query, ...[args]) => {

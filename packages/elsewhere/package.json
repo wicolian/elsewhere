@@ -56,6 +56,23 @@
         "types": "./dist/component/_generated/component.d.ts"
       },
       "./package.json": "./package.json"
+    },
+    "types": "./dist/client/index.d.ts",
+    "typesVersions": {
+      "*": {
+        "react": [
+          "./dist/react/index.d.ts"
+        ],
+        "convex.config": [
+          "./dist/component/convex.config.d.ts"
+        ],
+        "test": [
+          "./src/test.ts"
+        ],
+        "_generated/component.js": [
+          "./dist/component/_generated/component.d.ts"
+        ]
+      }
     }
   },
   "scripts": {

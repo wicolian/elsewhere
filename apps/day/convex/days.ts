@@ -1,7 +1,16 @@
 // A day: make one, look at it, be there, give out a link, delete it.
 // Only `view` works inside a plan. The others use Convex's own builders: no plan has to remember how things were before a
 // day began, and what is deleted should not live on in the memory of one.
-import { choiceIn, loose, needsPlan, needsTrust, SAMPLES, trusting, withoutWish } from "day-rules";
+import {
+  arriveLate,
+  choiceIn,
+  loose,
+  needsPlan,
+  needsTrust,
+  SAMPLES,
+  trusting,
+  withoutWish,
+} from "day-rules";
 import type { Day } from "day-rules";
 import { v } from "convex/values";
 import { filmOf } from "./agents/film";
@@ -16,6 +25,7 @@ import { NAME_CHARS } from "./sizes";
 import { titlesOf } from "./same";
 import { contactsIn, openAsk, readingOf } from "./desk";
 import { stopAsk } from "./agents/copies";
+import { decided } from "./words/read";
 import { drop } from "./sweep";
 
 const HOUR = 3_600_000;
@@ -256,6 +266,24 @@ export const giveUp = mutation({
       one.key === thing ? { ...loose(one), state: "off" as const } : one,
     );
     await save(ctx, row, before, { ...before, things });
+    await decided(ctx, row._id, thing);
+    return null;
+  },
+});
+
+/** Nobody can move it, and you go all the same: as soon as you can be there. */
+// elsewhere-ignore: the plans of the day are closed first
+export const goLate = mutation({
+  args: { day: v.id("days"), ...key, thing: v.string() },
+  returns: v.null(),
+  handler: async (ctx, { day: id, thing, ...who }) => {
+    const { day: row } = await enter(ctx, id, who, "change");
+    const before = await load(ctx, row);
+    const after = arriveLate(before, thing) ?? refuse("It would be over before you get there.");
+    const ask = await openAsk(ctx, row._id);
+    if (ask) await stopAsk(ctx, ask);
+    await save(ctx, row, before, after);
+    await decided(ctx, row._id, thing);
     return null;
   },
 });

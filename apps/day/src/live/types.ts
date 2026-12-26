@@ -186,6 +186,8 @@ export type DayApp = {
   takeBack(wish: string): void;
   /** miss a thing that nobody can move, because the day cannot hold it */
   giveUp(thing: string): void;
+  /** You go all the same, and get there late. */
+  goLate(thing: string): void;
   /** Somebody they only meet today may do this, about a child. */
   letHelp(thing: string, who: string): void;
   solve(): void;

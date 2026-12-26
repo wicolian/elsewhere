@@ -71,7 +71,7 @@ export { amiss, around } from "./told/amiss.ts";
 export type { Amiss } from "./told/amiss.ts";
 export { asPlanned } from "./told/as-planned.ts";
 export { besideRules } from "./told/beside.ts";
-export { choiceIn } from "./told/choice.ts";
+export { arriveLate, choiceIn } from "./told/choice.ts";
 export type { Choice } from "./told/choice.ts";
 export { nobodyMoves } from "./told/nobody-moves.ts";
 export { HOLDS, NEWS, QUESTIONS, WISHES, written } from "./told/told.ts";

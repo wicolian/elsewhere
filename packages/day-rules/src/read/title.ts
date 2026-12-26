@@ -243,6 +243,7 @@ const DOES_THE_RUN =
   /^(?<who>(?:my |our )?[\p{L}'-]+?)(?:'s| is)? (?:does|do|doing|has|handles|handling|covers|covering) (?:the |our |my )?(?<what>(?:school|nursery|daycare|kindergarten) (?:run|pick[ -]?up|drop[ -]?off))\b/iu;
 export type Named = { title: string; doer: Person };
 
+const AT_THE_OFFICE = / (?:at|in) (?:the |my |our )?(?:office|work)$/i;
 /** What the words are about, as it would stand in a calendar, and who does it. Null when it is not such a thing. */
 export const titleOf = (said: string, people: People): Named | null =>
   named(said, people) ?? (ASIDE.test(said) ? named(said.replace(ASIDE, ""), people) : null);
@@ -325,6 +326,9 @@ function named(said: string, people: People): Named | null {
   );
   rest = withOwner(rest);
   for (const [pattern, as] of WRITTEN) rest = rest.replace(pattern, as);
+  // A meeting is at the office. Who says so for this one does not call it that.
+  const bare = rest.replace(AT_THE_OFFICE, "");
+  if (bare !== rest && kindOf(bare)?.place === "work") rest = bare;
   return isTitle(rest) ? { title: upper(short(rest)), doer } : null;
 }
 

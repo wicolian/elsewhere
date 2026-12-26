@@ -73,6 +73,16 @@ export const KINDS: readonly Kind[] = [
   kind("flight, plane, fly", "airport", 180, 5, 22, { weight: 3, ...TICKET }),
   kind("train, coach to, ferry", "station", 120, 5, 22, { weight: 2, ...TICKET }),
   kind("exam, finals, driving test", "school", 120, 8, 17, { weight: 3, ...TICKET }),
+  // Whether these can move is asked: it is not for us to know.
+  kind(
+    "court date, court hearing, court case, in court, at court, jury duty, jury service, tribunal, visa appointment, citizenship test",
+    "other",
+    90,
+    8,
+    17,
+    { weight: 3, ...YOUR_BODY },
+  ),
+  kind("graduation", "other", 120, 9, 18, { weight: 3, ...YOUR_BODY }),
   kind("wedding, funeral, ceremony, christening", "worship", 120, 10, 18, { weight: 3, ...TICKET }),
   kind("stand-up, standup, stand up, daily, scrum", "online", 15, 8, 12, { routine: true, job: true }),
   kind("photo shoot, photoshoot, photos", "work", 90, 9, 18, { weight: 2 }),

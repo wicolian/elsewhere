@@ -2,7 +2,8 @@ import { holds, isDoneBy, latestStart } from "../due.ts";
 import { canTake, isFixed } from "../fixed.ts";
 import { soonest } from "../here.ts";
 import { canGoOnline } from "../levers.ts";
-import { travelBetween, troubles } from "../problems.ts";
+import { fitsBlock, travelBetween, troubles } from "../problems.ts";
+import { forChild } from "../school-run.ts";
 import type { Day, Thing } from "../types.ts";
 import { agree, clock, doThing, nameThing, noStop, upper } from "../words.ts";
 import { nobodyMoves } from "./nobody-moves.ts";
@@ -81,3 +82,24 @@ const told = (thing: Thing) =>
   doThing(thing)
     ? `you have to ${doThing(thing)} at ${clock(thing.start)}`
     : `${nameThing(thing)} ${agree(thing, "is")} at ${clock(thing.start)}`;
+
+/** Shorter than this and there is nothing left to go to. */
+const WORTH_GOING = 15;
+/**
+ * The day in which you go anyway and get there late: the hearing has begun, and you are at the rest of it. Null when you can't
+ * be there before it is over, or when a train or a child would not have waited.
+ */
+export function arriveLate(day: Day, key: string): Day | null {
+  const thing = day.things.find((one) => one.key === key);
+  if (!thing || thing.state !== "on" || thing.doer !== "you" || forChild(day, thing)) return null;
+  if (thing.place === "station" || thing.place === "airport" || isDoneBy(thing)) return null;
+  const start = Math.max(
+    0,
+    ...day.blocks
+      .filter((b) => b.who === "you" && b.from < thing.end && b.until > thing.start && !fitsBlock(thing, b))
+      .map(({ until }) => until),
+  );
+  if (start <= thing.start || thing.end - start < WORTH_GOING) return null;
+  const late = { ...day, things: day.things.map((one) => (one === thing ? { ...thing, start } : one)) };
+  return troubles(late, late).some(({ things }) => things.some((one) => one.key === key)) ? null : late;
+}

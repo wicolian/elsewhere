@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   amiss,
   applyShock,
+  arriveLate,
   asPlanned,
   canItMove,
   choiceIn,
@@ -164,6 +165,25 @@ describe("two things nobody moves", () => {
     expect(choiceIn(free)).toBeNull();
     expect(no(free, "move", { thing: question.thing, start: at(17) })).toBe("It worked");
   });
+});
+
+it.each([
+  ["court date at 9, lunch with Ana at 1", "I will be an hour late", at(10)],
+  ["exam at 9", "I can't get there before 9:30", at(9, 30)],
+  // Over by then, never there at all, and a plane does not wait.
+  ["court date at 9", "I will be three hours late", null],
+  ["wedding at 11", "I'm ill", null],
+  ["flight to Rome at 9", "I will be an hour late", null],
+])("%s. %s: you can still be at the rest of it, from %s", (text, trouble, from) => {
+  const { day, shock } = read(`${text}. ${trouble}`, { minute: at(7) }),
+    broken = applyShock(day, shock!),
+    { key, end } = broken.things.find(({ start }) => start >= at(9))!;
+  const late = arriveLate(broken, key);
+  if (from === null) return expect(late).toBeNull();
+  expect(late!.things.find((one) => one.key === key)).toMatchObject({ start: from, end, state: "on" });
+  expect(problems(late!, late!)).toEqual([]);
+  // Nobody goes later than they have to.
+  expect(arriveLate(late!, key)).toBeNull();
 });
 
 it("somebody who has to be somewhere is driven there in time, and by nobody else when it has to be you", () => {

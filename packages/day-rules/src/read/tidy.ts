@@ -226,12 +226,21 @@ const PLANNED_FOR: Fix = [
   () => " for",
 ];
 
+/** "2 shift at the cafe until 6" is a shift from 2 to 6. "2 kids until 3" and "11 is blocked until 1" are not. */
+const FROM_UNTIL: Fix = [
+  new RegExp(
+    `(?<=^\\s*|[,.;\\n]\\s*)(\\d{1,2}(?:[:.]\\d\\d)? ?(?:am|pm|o'clock)?) (?!(?:kids?|children|people|friends?|guests?|more|of|hours?|hrs?|h|minutes?|mins?|things?|meetings?|calls?|to|til|till|until|am|pm)\\b)((?:(?!\\b(?:is|are|was|be|has|have|can|can't|cannot|won't|not|no|off|closed|blocked|busy|stuck|late|delayed|then|and|open|from|to|at)\\b)[^\\d,.;\\n]){3,40}?|(?:\\p{L}+ )*?at (?:the |my |our )?[\\p{L}'’]+(?: [\\p{L}'’]+)?) (?:until|till|til) (\\d{1,2}(?:[:.]\\d\\d)? ?(?:am|pm)?)(?=\\s*(?:[,.;\\n]|$))`,
+    "giu",
+  ),
+  (m) => `${m[1]} to ${m[3]} ${m[2]}`,
+];
+
 export function tidy(source: string, isFirst = false): Tidy {
   // One entry a letter: where in the source it came from.
   let text = source,
     from = Array.from({ length: source.length + 1 }, (_, i) => i);
   if (/\p{Lu}{3}/u.test(text) && !/\p{Ll}/u.test(text)) text = flat(text);
-  for (const [pattern, put] of isFirst ? [...FIXES, PLANNED_FOR] : FIXES) {
+  for (const [pattern, put] of isFirst ? [...FIXES, PLANNED_FOR, FROM_UNTIL] : FIXES) {
     let done = "",
       places: number[] = [],
       last = 0;

@@ -306,6 +306,22 @@ export const answer = mutation({
   },
 });
 
+/** They have decided about this thing themselves, so nothing about moving it is asked any more. */
+export async function decided(ctx: MutationCtx, day: Id<"days">, thing: string) {
+  const reading = await ctx.db
+    .query("readings")
+    .withIndex("by_day", (q) => q.eq("day", day))
+    .first();
+  const questions = reading?.questions?.filter(
+    ({ answers }) => !answers.some(({ does }) => does.loosen === thing),
+  );
+  if (!reading || reading.text !== null || !questions || questions.length === reading.questions!.length)
+    return;
+  if (questions.length || reading.unsure.length) await ctx.db.patch("readings", reading._id, { questions });
+  else await ctx.db.delete("readings", reading._id);
+  await tellPhone(ctx, day, "reading");
+}
+
 function answered(before: Day, { shock, loosen, wishes = [] }: Does): Day {
   const { day } = takeIn(before, {
     people: [],

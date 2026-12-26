@@ -1,4 +1,4 @@
-import { clock, inside, isCrowd, nameOf, nameThing, needsTrust } from "day-rules";
+import { arriveLate, clock, inside, isCrowd, nameOf, nameThing, needsTrust } from "day-rules";
 import { useState } from "react";
 import type { DayApp } from "../../live/types";
 import { Mic } from "../../ui/Mic";
@@ -112,6 +112,11 @@ export function Choose({ app }: { app: DayApp }) {
     const thing = things.find((one) => needsTrust(day, one.key, key));
     return thing ? [{ key, name, thing: thing.key }] : [];
   });
+  // One thing in the way of one that can't move: you go all the same, and miss the beginning.
+  const late =
+    things.length === 1
+      ? arriveLate(day, things[0]!.key)?.things.find(({ key }) => key === things[0]!.key)
+      : null;
   return (
     <section className="dock" aria-label="What you can choose between">
       <p>{choice!.says}</p>
@@ -121,6 +126,11 @@ export function Choose({ app }: { app: DayApp }) {
             {name} can do it
           </button>
         ))}
+        {late && (
+          <button type="button" className="go" onClick={() => app.goLate(late.key)}>
+            Go late, at {clock(late.start)}
+          </button>
+        )}
         {things.map((thing) => (
           <button key={thing.key} type="button" className="secondary" onClick={() => app.giveUp(thing.key)}>
             Miss {nameThing(thing)}

@@ -250,3 +250,17 @@ test("an answer gives hours to what was asked about, and to nothing else on the 
   expect(done.day.things.find(({ title }) => title === "Plumber")!.end).toBe(840);
   expect(done.day.troubles ?? []).toEqual([]);
 });
+
+test("whoever decides to go late is not asked whether it can move any more", async () => {
+  const day = await blank();
+  await tell(day, "9 court date, 1 lunch with Sam");
+  await whenRead(day);
+  await a.t.mutation(api.shocks.tell, { day, visitor: ME, text: "I will be an hour late" });
+  const seen = await whenRead(day);
+  const court = seen.day.things.find(({ title }) => title === "Court date")!;
+  expect(seen.questions.map(({ about }) => about)).toEqual([expect.stringMatching(/court date/i)]);
+  await a.t.mutation(api.days.goLate, { day, visitor: ME, thing: court.key });
+  const after = await a.view(day);
+  expect(after.questions).toEqual([]);
+  expect(after.day.things.find(({ key }) => key === court.key)!.start).toBeGreaterThan(court.start);
+});

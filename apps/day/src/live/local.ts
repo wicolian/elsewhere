@@ -4,6 +4,7 @@ import {
   answersFirst,
   applyShock,
   changes,
+  arriveLate,
   choiceIn,
   letters,
   loose,
@@ -110,6 +111,8 @@ export function useLocalDay({ sample = SAMPLES[0]!, broke = null, solved = false
         },
         copies: null,
       })),
+    goLate: (thing) =>
+      setRoom((now) => ({ ...now, real: arriveLate(now.real, thing) ?? now.real, copies: null })),
     letHelp: (_, who) => setRoom((now) => ({ ...now, real: trusting(now.real, who), copies: null })),
     solve() {
       quiet();

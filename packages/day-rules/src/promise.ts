@@ -96,8 +96,20 @@ function movedForNothing(before: Day, after: Day): string | null {
     : null;
 }
 
-const cannotStay = (before: Day, things: Thing[], firm: Firm[]) =>
-  keeping(before, things, firm) === null && Boolean(rescue(before, NOTHING, FEW_STEPS));
+function cannotStay(before: Day, things: Thing[], firm: Firm[]): boolean {
+  let answers = asked.get(before);
+  if (!answers) asked.set(before, (answers = new Map()));
+  const what = JSON.stringify([things.map(({ key }) => key), firm]);
+  let answer = answers.get(what);
+  if (answer === undefined)
+    answers.set(
+      what,
+      (answer = keeping(before, things, firm) === null && Boolean(rescue(before, NOTHING, FEW_STEPS))),
+    );
+  return answer;
+}
+/** Every plan for one day asks the same, and it takes a long look to find out. */
+const asked = new WeakMap<Day, Map<string, boolean>>();
 
 function tellsMore(before: Day, after: Day): string | null {
   const people = (day: Day) => {

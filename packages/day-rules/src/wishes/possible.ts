@@ -12,6 +12,7 @@ import { wished } from "./wished.ts";
  */
 type Hopes = { wishes: Wish[]; lost: Lost; rivals: ReadonlySet<string> };
 const known = new WeakMap<Day, Hopes>();
+const firsts = new WeakMap<Day, Day>();
 
 /**
  * As many of their wishes as can come true on one day. When not all of them can, a thing that can't stay as it is may still
@@ -94,5 +95,8 @@ function softer(wish: Wish): Wish[] {
 export function granted(before: Day, ...others: Day[]): Day[] {
   if (!before.wishes?.length) return [before, ...others];
   const { wishes } = possible(before);
-  return [before, ...others].map((day) => wished(day, wishes));
+  // The same day before gives the same object, so whatever is known about it does not have to be found out again.
+  let first = firsts.get(before);
+  if (!first) firsts.set(before, (first = wished(before, wishes)));
+  return [first, ...others.map((day) => (day === before ? first : wished(day, wishes)))];
 }

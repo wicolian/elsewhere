@@ -13,7 +13,7 @@
 - **Auth:** WorkOS
 - **AI models:** openai/gpt-6-luna, through Convex's AI gateway; deepseek-v4.1-flash-1017-fast and hedra-avatar, at Hedra
 - **Started:** 2026-12-25T15:05:24Z
-- **Last updated:** 2026-12-26T06:30:00Z
+- **Last updated:** 2026-12-26T07:20:00Z
 
 ## The part to look at first: live copies of a running database
 
@@ -129,10 +129,10 @@ up to fourteen. And you can talk to each planner: it changes its plan and answer
 (`apps/day/convex/agents/film.ts`, `apps/day/convex/shop/guest.ts`, `apps/day/convex/google/sync.ts`, `apps/day/convex/team`,
 `apps/day/convex/compare.ts`, `apps/day/convex/talk`, `examples`).
 
-### 2026-12-26 - 655e141
+### 2026-12-26 - 88cda98
 
-The eight became characters: a face, a voice and a belief each, on film with Hedra. You meet them on the front page, on the
-plan we pick, and when you talk to one. A row now says what a plan costs next to our pick, and rows that say the same are one.
+The eight became characters: a face, a voice and a belief each, on film with Hedra. Answer the school's call, and the
+best one tells you its plan by itself. Then talk to it. A row now says what a plan costs next to our pick, and rows that say the same are one.
 You can say several things that went wrong at once, and what no plan can solve is named instead of forgotten. The dry run
 shows first what an agent did that nobody asked for, and keeps it out unless you tick it. Convex features: realtime queries,
 actions, file storage (`apps/day/src/pages/day/Crew.tsx`, `apps/day/convex/talk/plain.ts`, `apps/day/convex/words/check.ts`,

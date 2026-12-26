@@ -10,12 +10,14 @@ import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, internalQuery as rawQuery } from "./_generated/server";
 import { tellOthers, tellPulled } from "./brief";
-import { bestFirst, partTwins } from "./rank";
+import { bestFirst } from "./compare";
+import type { Marked, ToCompare } from "./compare";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { agentsOf, contactsIn, isOpen, saidNoToday, temperOf, toPlan } from "./desk";
 import { internalQuery, worlds } from "./elsewhere";
 import { ASK_LIFE_MS, atMost, LEVERS_PER_STEP, limiter, RULES_MS, SPEND_PER_RUN, STEP_MS } from "./limits";
 import { tellPhone } from "./phone/phones";
+import { sendBack } from "./rank";
 import { load } from "./rows";
 import { outcome, pulled } from "./schema";
 
@@ -281,31 +283,80 @@ export const ready = internalMutation({
     if (ask?.state !== "working" || ask.comparing) return;
     if ((await agentsOf(ctx, id)).some(isWorking)) return;
     await ctx.db.patch("asks", id, { comparing: true });
-    await ctx.scheduler.runAfter(0, internal.crew.rankPlans, { ask: id });
+    await ctx.scheduler.runAfter(0, internal.compare.plans, { ask: id });
   },
 });
 const isWorking = ({ state }: Doc<"agents">) => state === "working";
 
-/**
- * Compare the eight. When it is plain, the rules are left out of it: they need a while, and a step that takes too long is
- * stopped and not tried again.
- */
-export const rankPlans = internalMutation({
-  args: { ask: v.id("asks"), isPlain: v.optional(v.boolean()) },
-  handler: async (ctx, { ask: id, isPlain = false }) => {
-    const ask = await ctx.db.get("asks", id);
-    if (ask?.state !== "working") return;
-    const goOn = () => ctx.db.patch("asks", id, { comparing: undefined });
-    const agents = await agentsOf(ctx, id);
-    if (agents.some(isWorking)) return void (await goOn());
+/** Says whether a plan is still the one that was looked at. */
+const markOf = ({ lease, outcome }: Doc<"agents">) => `${lease} ${outcome?.shape}`;
+type Done = Doc<"agents"> & { outcome: NonNullable<Doc<"agents">["outcome"]> };
+const isDone = (agent: Doc<"agents">): agent is Done => agent.state === "done" && agent.outcome !== null;
+const toRank = (agent: Done): Marked => ({
+  agent: agent._id,
+  key: temperOf(agent).key,
+  again: agent.again,
+  problems: agent.outcome.problems.length,
+  measure: agent.outcome.measure,
+});
 
+/** The day as it is, and what the eight made of it. Null while somebody is at work, and when nobody waits. */
+export const toCompare = rawQuery({
+  args: { ask: v.id("asks") },
+  handler: async (ctx, { ask: id }): Promise<ToCompare> => {
+    const ask = await ctx.db.get("asks", id),
+      agents = await agentsOf(ctx, id);
+    if (ask?.state !== "working" || agents.some(isWorking)) return null;
     const row = (await ctx.db.get("days", ask.day))!;
-    // One `Day` for all of them: the rules make their eight plans once for each day they are handed.
-    const real = isPlain ? null : await toPlan(ctx, row, await load(ctx, row));
-    if (real && (await partTwins(ctx, ask, agents, real))) return void (await goOn());
-    const best = await bestFirst(ctx, agents, real);
-    for (const [place, { _id }] of best.entries()) await ctx.db.patch("agents", _id, { rank: place + 1 });
-    await ctx.db.patch("asks", id, { state: "ready", readyAt: Date.now(), comparing: undefined });
-    await tellPhone(ctx, ask.day, id);
+    const real = await toPlan(ctx, row, await load(ctx, row));
+    const made = await Promise.all(
+      agents.filter(isDone).map(async (agent) => {
+        const day: Day = await ctx.runQuery(internal.crew.dayIn, { world: agent.world, day: agent.day });
+        return { ...toRank(agent), day, mark: markOf(agent) };
+      }),
+    );
+    return { real, made };
   },
 });
+
+/** The eight have been compared. If one of them has changed since, they have to be compared again. */
+export const compared = internalMutation({
+  args: {
+    ask: v.id("asks"),
+    marks: v.array(v.string()),
+    ways: v.array(v.object({ agent: v.id("agents"), pulls: v.array(pulled) })),
+    best: v.array(v.id("agents")),
+  },
+  handler: async (ctx, { ask: id, marks, ways, best }) => {
+    const ask = await ctx.db.get("asks", id);
+    if (ask?.state !== "working") return;
+    const agents = await agentsOf(ctx, id);
+    const isSame = !agents.some(isWorking) && agents.filter(isDone).map(markOf).join() === marks.join();
+    if (isSame && !ways.length) return void (await rank(ctx, ask, best));
+    await ctx.db.patch("asks", id, { comparing: undefined });
+    if (isSame) await sendBack(ctx, id, agents, ways);
+    else await ctx.scheduler.runAfter(0, internal.crew.ready, { ask: id });
+  },
+});
+
+/** Comparing them went wrong, or took too long. Then the best comes first as far as the numbers know. */
+export const rankPlainly = internalMutation({
+  args: { ask: v.id("asks") },
+  handler: async (ctx, { ask: id }) => {
+    const ask = await ctx.db.get("asks", id),
+      agents = await agentsOf(ctx, id);
+    if (ask?.state !== "working") return;
+    if (agents.some(isWorking)) return void (await ctx.db.patch("asks", id, { comparing: undefined }));
+    await rank(
+      ctx,
+      ask,
+      bestFirst(agents.filter(isDone).map(toRank), () => false),
+    );
+  },
+});
+
+async function rank(ctx: MutationCtx, { _id, day }: Doc<"asks">, best: Id<"agents">[]) {
+  for (const [place, id] of best.entries()) await ctx.db.patch("agents", id, { rank: place + 1 });
+  await ctx.db.patch("asks", _id, { state: "ready", readyAt: Date.now(), comparing: undefined });
+  await tellPhone(ctx, day, _id);
+}

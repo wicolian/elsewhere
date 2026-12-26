@@ -233,8 +233,8 @@ export const hurry = internalMutation({
     if (ask?.state !== "working" || ask.readyAt !== since) return;
     const slow: Doc<"agents">[] = (await agentsOf(ctx, id)).filter(({ state }) => state === "working");
     for (const agent of slow) await (last ? finishAgent : handToRules)(ctx, agent);
-    // They are all done, and comparing them was too much for one step.
-    if (!slow.length) await ctx.scheduler.runAfter(0, internal.crew.rankPlans, { ask: id, isPlain: true });
+    // They are all done, and comparing them went wrong.
+    if (!slow.length) await ctx.scheduler.runAfter(0, internal.crew.rankPlainly, { ask: id });
     await ctx.scheduler.runAfter(RULES_MS, internal.ask.hurry, { ask: id, since, last: true });
   },
 });

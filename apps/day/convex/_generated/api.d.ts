@@ -13,6 +13,7 @@ import type * as account from "../account.js";
 import type * as ask from "../ask.js";
 import type * as brief from "../brief.js";
 import type * as clashes from "../clashes.js";
+import type * as compare from "../compare.js";
 import type * as crew from "../crew.js";
 import type * as crons from "../crons.js";
 import type * as days from "../days.js";
@@ -83,6 +84,7 @@ declare const fullApi: ApiFromModules<{
   ask: typeof ask;
   brief: typeof brief;
   clashes: typeof clashes;
+  compare: typeof compare;
   crew: typeof crew;
   crons: typeof crons;
   days: typeof days;

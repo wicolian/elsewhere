@@ -18,6 +18,8 @@ const AROUND =
 
 const ADDS_NOTHING = /^(?:whatever happens|no matter what|thanks|thank you|please|pls|that'?s (?:it|all))$/;
 
+const LOOSE_END = /^\s*(?:and|but)(?=\s)|\s,?\s*(?:and|but)(?=\s*$)/gi;
+
 const SPARE = [
     says(`${RATHER_NOT} (?:ask|bother|trouble|call|use|involve|text) ${WHO}`),
     says(`(?:can (?:you|we|i) )?(?:do (?:it|this|that) |manage )?without ${WHO}`),
@@ -28,7 +30,12 @@ const SPARE = [
     says(`${WHAT} (?:has to stay|must stay|stays|is sacred|stays (?:as|where) it is)`),
     says(`${NOT} (?:move|touch|change) ${WHAT}`),
   ],
-  HAPPEN = [says(`${WHAT} (?:has to|must) happen`), says(`${NOT} (?:cancel|drop|skip) ${WHAT}`)],
+  HAPPEN = [
+    says(`${WHAT} (?:has to|must) happen`),
+    says(`${NOT} (?:cancel|drop|skip) ${WHAT}`),
+    // Not "keep it as it is": whoever wants to keep the dentist is glad about one at five.
+    says(`(?:i (?:want|need|have) to |i'?d (?:like|love) to |let me )?(?:still )?keep ${WHAT}`),
+  ],
   WAIT = [
     says(`${WHAT} (?:can wait|can be another day)`),
     says(`${WHAT} (?:isn'?t|is not) (?:that |so |very )?(?:important|a must)`),
@@ -53,8 +60,10 @@ export function wishesIn(day: Day, text: string): { wishes: Wanted[]; rest: stri
     else if (!wishes.length || !ADDS_NOTHING.test(said)) continue;
     rest = rest.slice(0, part.from) + " ".repeat(part.to - part.from) + rest.slice(part.to);
   }
-  // An "and" between two wishes joins nothing any more.
-  return { wishes, rest: wishes.length && /^[\s\p{P}]*(?:and[\s\p{P}]*)*$/iu.test(rest) ? "" : rest };
+  if (!wishes.length) return { wishes, rest };
+  // An "and" next to a wish joins nothing any more.
+  const left = rest.replace(LOOSE_END, (loose) => " ".repeat(loose.length));
+  return { wishes, rest: /^[\s\p{P}]*(?:and[\s\p{P}]*)*$/iu.test(left) ? "" : left };
 }
 
 function wishIn(day: Day, part: string): Wanted | null {
@@ -101,11 +110,12 @@ function personIn(day: Day, said: string | undefined): string | null {
 function thingIn(day: Day, said: string | undefined): string | null {
   const words = said?.replace(/^(?:the|my|our) /, "").match(/[\p{L}\d'-]+/gu);
   if (!words) return null;
+  // "Swim" is what we call swimming ourselves.
   const has = ({ title }: Thing) =>
     words.every((word) =>
       flat(title)
         .split(/[^\p{L}\d'-]+/u)
-        .includes(word),
+        .some((one) => one === word || one === `${word}ming`),
     );
   const found = day.things.filter((one) => one.state === "on" && one.end > day.minute && has(one));
   return found.length === 1 ? found[0]!.key : null;

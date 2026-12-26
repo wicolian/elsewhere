@@ -26,6 +26,10 @@ export function Original({ app, found, wants, solve, asking, phone }: Props) {
   const isClear = !reading && !unsure.length && !questions.length;
   // One question at a time, with its own place to answer it.
   const when = mine && !reading ? unsure.find(asksWhen) : undefined;
+  // Whether it can move comes first. "It can't move, so miss it" below that would answer for them.
+  const mayMove = questions.some(({ about }) =>
+    day.things.some(({ key, title }) => title === about && choice?.things.includes(key)),
+  );
   const trouble = new Set(found.flatMap((p) => p.things));
   const red = redIn(day);
   const text = red === 1 ? "One thing" : count(red) + " things";
@@ -107,7 +111,7 @@ export function Original({ app, found, wants, solve, asking, phone }: Props) {
           You can follow this day. <Link href="/new">Try your own</Link>
         </p>
       ) : choice ? (
-        <Choose app={app} />
+        !mayMove && <Choose app={app} />
       ) : broken || wants ? (
         <>
           <Broken app={app} solve={solve} />

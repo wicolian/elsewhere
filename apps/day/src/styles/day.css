@@ -89,6 +89,9 @@
 .day .dock {
   margin: 24px auto 0;
 }
+.day .dock > p {
+  margin-bottom: 16px;
+}
 .day .shocks {
   display: flex;
   justify-content: center;

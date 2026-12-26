@@ -44,13 +44,24 @@ const EARLY = { mia: early("mia"), dad: early("dad") };
 const toTop = () => scrollTo({ top: 0, behavior: isCalm() ? "auto" : "smooth" });
 
 /** `shut` stands there when no weekend can be opened. */
-export function Own({ shut }: { shut?: ReactNode }) {
+export function Own({ shut, onReady }: { shut?: ReactNode; onReady?(): void }) {
   const [notice, tell] = useState<string | null>(null);
   const isCutOff = useIsCutOff();
   const { mia, dad, problem, retry } = useOwnWeekend(visitor());
   const isSmall = useIsSmall();
   const hasOther = useOtherTab();
-  const showDad = useMiaShowsDad(mia);
+  const { isMiaNext, showDad, wait } = useMiaShowsDad(mia, dad);
+  const isReady = !!mia.seen && !!dad.seen;
+  useEffect(() => {
+    if (isReady || problem) onReady?.();
+  }, [isReady, problem]);
+  // Whoever lent a side is down at the code. The moment it is taken, the weekend is what matters.
+  const phones = isReady ? dad.seen!.phones : 0;
+  const before = useRef(0);
+  useEffect(() => {
+    if (before.current === 1 && phones > 1) toTop();
+    before.current = phones;
+  }, [phones]);
   if (problem)
     return (
       shut ?? (
@@ -61,9 +72,8 @@ export function Own({ shut }: { shut?: ReactNode }) {
         </Calm>
       )
     );
-  const isReady = !!mia.seen && !!dad.seen;
   const isPlayed = !isReady || (mia.seen!.dad === "played" && dad.seen!.dad === "played");
-  const isLent = isReady && dad.seen!.phones > 1;
+  const isLent = phones > 1;
   const beDad = () =>
     orTell(tell, async () => {
       // You begin on his phone, and the weekend begins again: a finished one has nothing left to answer.
@@ -73,6 +83,7 @@ export function Own({ shut }: { shut?: ReactNode }) {
       showDad();
       toTop();
     });
+  const handBack = () => orTell(tell, () => dad.act.play("person")).then(toTop);
   const letHim = () => orTell(tell, () => dad.act.play("played")).then(toTop);
   const again = () =>
     orTell(tell, async () => {
@@ -83,12 +94,18 @@ export function Own({ shut }: { shut?: ReactNode }) {
     <>
       <h1>{GAME.title}</h1>
       <p className="weekend-lead">
-        {isPlayed || isLent ? GAME.lead : "You are Dad now. Mia can’t see your choir."}
+        {isPlayed
+          ? GAME.lead
+          : isLent
+            ? "The other phone is Dad’s now. Show him something."
+            : "You are Dad now. Mia can’t see your choir."}
       </p>
       {isPlayed ? (
         <Alone {...(isReady ? { mia, dad } : EARLY)} isReady={isReady} isSmall={isSmall} tell={tell} />
       ) : (
-        <Pair mia={mia} dad={dad} isSmall={isSmall} tell={tell} />
+        <div className="weekend-both" onPointerDownCapture={wait}>
+          <Pair mia={mia} dad={dad} isSmall={isSmall} isMiaNext={isMiaNext} tell={tell} />
+        </div>
       )}
       <section className="weekend-next" aria-label="With somebody else">
         {isReady && (
@@ -96,8 +113,8 @@ export function Own({ shut }: { shut?: ReactNode }) {
             <Lend dad={dad} isPlayed={isPlayed} tell={tell} />
             <div className="weekend-small">
               {isPlayed ? (
-                <button type="button" className="quiet" onClick={() => void beDad()}>
-                  Be Dad yourself
+                <button type="button" className="quiet" onClick={() => void (isLent ? handBack() : beDad())}>
+                  {isLent ? "Let the other phone be Dad" : "Be Dad yourself"}
                 </button>
               ) : (
                 <button type="button" className="quiet" onClick={() => void letHim()}>
@@ -129,14 +146,24 @@ export const CutOff = ({ is }: { is: boolean }) =>
   );
 
 const CHOIR = DAY + 19 * 60;
-/** Whoever is Dad now needs somebody who asks him. So Mia has the same idea that everybody has first. */
-function useMiaShowsDad({ seen, act }: Side) {
-  const [step, go] = useState<"no" | "moves" | "shows">("no");
+/** Long enough to see where you are, and to show her something first. */
+const MIA_THINKS_MS = 5000;
+/** Whoever is Dad now needs somebody who asks him. So Mia has the same idea that everybody has first, when he has none. */
+function useMiaShowsDad({ seen, act }: Side, dad: Side) {
+  const [step, go] = useState<"no" | "thinks" | "moves" | "shows">("no");
+  const [touched, touch] = useState(0);
   const isBusy = useRef(false);
+  const idea = seen?.ifs.find(({ by }) => by === "mia");
+  const hasBegun = !!idea || !!dad.seen?.ifs.length;
   useEffect(() => {
-    if (step === "no" || isBusy.current || !seen || seen.dad !== "person") return;
-    const idea = seen.ifs.find(({ by }) => by === "mia"),
-      dinner = seen.now.find(({ toy }) => toy === "food");
+    if (step !== "thinks") return;
+    if (hasBegun) return go("no");
+    const timer = setTimeout(() => go("moves"), MIA_THINKS_MS);
+    return () => clearTimeout(timer);
+  }, [step, hasBegun, touched]);
+  useEffect(() => {
+    if ((step !== "moves" && step !== "shows") || isBusy.current || !seen || seen.dad !== "person") return;
+    const dinner = seen.now.find(({ toy }) => toy === "food");
     const next =
       step === "shows"
         ? idea?.state === "draft" && (() => act.show(idea, false))
@@ -151,5 +178,10 @@ function useMiaShowsDad({ seen, act }: Side) {
       )
       .finally(() => (isBusy.current = false));
   });
-  return () => go("moves");
+  return {
+    isMiaNext: step !== "no",
+    showDad: () => go("thinks"),
+    /** A finger is on something. She lets him finish. */
+    wait: () => touch(Date.now()),
+  };
 }

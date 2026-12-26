@@ -1,8 +1,9 @@
 // Hand Dad's side to a real phone. Only his own side can make the link, and it opens once.
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { orTell, type Tell } from "../../live/problem";
-import { Code } from "../../ui/Code";
-import type { Side } from "./side";
+import { keepLent, type Side } from "./side";
+
+const Code = lazy(() => import("../../ui/Code").then((m) => ({ default: m.Code })));
 
 export function Lend({ dad, isPlayed, tell }: { dad: Side; isPlayed: boolean; tell: Tell }) {
   const [link, set] = useState<string | null>(null);
@@ -18,6 +19,7 @@ export function Lend({ dad, isPlayed, tell }: { dad: Side; isPlayed: boolean; te
     orTell(tell, async () => {
       copied(false);
       set(`${location.origin}/what-if/${await dad.act.link()}`);
+      keepLent();
     });
   const send = async () => {
     if (navigator.share && matchMedia("(pointer: coarse)").matches)
@@ -28,11 +30,7 @@ export function Lend({ dad, isPlayed, tell }: { dad: Side; isPlayed: boolean; te
   if (!link)
     return (
       <div className="weekend-lend">
-        <p>
-          {isLent
-            ? "Dad’s side is on another phone. Drag something, then show Dad."
-            : "Is somebody next to you?"}
-        </p>
+        <p>{isLent ? "Somebody else next to you?" : "Is somebody next to you?"}</p>
         <button type="button" className="secondary" onClick={() => void make()}>
           {isLent ? "One more phone" : "Let them be Dad"}
         </button>
@@ -40,7 +38,9 @@ export function Lend({ dad, isPlayed, tell }: { dad: Side; isPlayed: boolean; te
     );
   return (
     <div className="weekend-lend open">
-      <Code says={link} label="A code that opens Dad’s side of the weekend" />
+      <Suspense fallback={<span className="code-square" />}>
+        <Code says={link} label="A code that opens Dad’s side of the weekend" />
+      </Suspense>
       <div>
         <p>
           <b>Scan it, and that phone is Dad’s.</b> It opens once, without an account.

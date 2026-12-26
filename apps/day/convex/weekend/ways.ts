@@ -17,6 +17,8 @@ type Any = {
 
 /** Nobody has dinner before noon. */
 const isMeal = ({ toy }: Any, at: number) => toy !== "food" || at % DAY >= 12 * 60;
+/** Dinner is in the evening. Five comes first, as with our own Dad, and by ten everybody is at home. */
+const EVENING = [17, 16, 18, 20].map((hour) => hour * 60);
 
 /** One of the two days, the way the planners know a day. Only the thing in question may move. */
 function asDay(things: Any[], moving: Any, which: number): Day {
@@ -52,6 +54,13 @@ export function wayFor(things: Any[], id: string, real: number): number | null {
   const moving = isMeal(asked, asked.at) ? asked : { ...asked, at: dayOf(asked.at) * DAY + 12 * 60 };
   const others = things.filter((one) => one.id !== id && one.who.some((who) => moving.who.includes(who)));
   const today = dayOf(moving.at);
+  if (asked.toy === "food")
+    for (const which of [today, 1 - today])
+      for (const minute of EVENING) {
+        const at = which * DAY + minute;
+        if (at !== real && at !== asked.at && !others.some((other) => meet(other, { ...asked, at })))
+          return at;
+      }
   for (const which of [today, 1 - today]) {
     const day = asDay(things, moving, which);
     const found = new Set<number>();

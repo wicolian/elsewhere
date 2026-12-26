@@ -49,3 +49,5 @@ The renderer uses Three.js 0.188 geometry and linear mesh normals. A 29 degree o
 [Machine-readable atlas](../public/toys/sheets.json) and [place mapping](../public/toys/places.json). Use unknown for an unrecognised place, other for the explicit other kind. In the sample the birthday meal uses party and the noodle bar uses cafe.
 
 Run `pnpm model` with Node 22, g++ and libwebp development headers installed. [town.mjs](town.mjs) builds the meshes. [bake.cpp](bake.cpp) rasterizes them. [bake.sh](bake.sh) orchestrates the export, one process at a time. Runtime needs only the WebPs.
+
+`public/toys/first/` holds the top frame of a few sheets, at most 354 px wide: the first screen in colour needs no more. `public/toys/mia.webp` is a cut out of `person2`. After a new bake, cut them again.

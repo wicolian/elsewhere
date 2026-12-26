@@ -2,10 +2,10 @@
 import { DAY, FIRST, hourOf, dayOf, LAST } from "../../../convex/weekend/fit";
 import { clock } from "day-rules";
 
-export const LANE = 172,
+export const LANE = 160,
   HEIGHT = 2 * LANE,
   /** Where the toys stand, from the top of their day. */
-  GROUND = 88;
+  GROUND = 82;
 const EDGE = 36,
   /** Two toys at the same hour still show who they are. */
   APART = 34;

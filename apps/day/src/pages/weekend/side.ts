@@ -21,7 +21,8 @@ let second: ConvexReactClient | null = null;
 export const dadsServer = () => (second ??= new ConvexReactClient(import.meta.env.VITE_CONVEX_URL));
 
 const KEY = "elsewhere.weekend";
-export type Secrets = { mia: string; dad: string };
+/** `lent`: somebody has a link to it, and may be on their way. */
+export type Secrets = { mia: string; dad: string; lent?: true };
 const read = <Kept>(key: string): Kept | null => {
   try {
     return JSON.parse(localStorage.getItem(key) ?? "null");
@@ -42,6 +43,11 @@ const STALE_MS = 20 * 60_000;
 const KEPT = `${KEY}.at`;
 const lately = () => Date.now() - (read<number>(KEPT) ?? 0) < STALE_MS;
 
+export function keepLent() {
+  const secrets = read<Secrets>(KEY);
+  if (secrets) keep(KEY, { ...secrets, lent: true });
+}
+
 let starting: Promise<Secrets> | null = null;
 /** A new weekend, and both of its phones. */
 function begin(visitor: string): Promise<Secrets> {
@@ -54,21 +60,44 @@ function begin(visitor: string): Promise<Secrets> {
   return starting;
 }
 
-/** The weekend of this browser, or a new one when there is none or it is over. */
+/** Something has happened in it. */
+const isPlayedIn = ({ dad, said, refused, ifs, last, now }: Seen) =>
+  dad === "person" || !!said?.words || refused > 0 || ifs.length > 0 || !!last || now.some(({ by }) => by);
+
+/** The weekend of this browser. A new visit begins a new one, unless another phone is in the last. */
 export function useOwnWeekend(visitor: string) {
   const [secrets, set] = useState(() => (lately() ? read<Secrets>(KEY) : null));
   const [problem, fail] = useState<string | null>(null);
   const [tries, tryAgain] = useState(0);
   const mia = useSide(server!, secrets?.mia ?? null),
     dad = useSide(dadsServer(), secrets?.dad ?? null);
-  const isMissing = !secrets || mia.seen === null;
+  // The one from the last visit is not shown before we know whether it goes on.
+  const [isOld, ask] = useState(!!secrets);
+  const isKnown = !!mia.seen && !!dad.seen;
+  const isShared = !!secrets?.lent || (isKnown && Math.max(mia.seen!.phones, dad.seen!.phones) > 1);
+  const isLeft = isOld && isKnown && !isShared && (isPlayedIn(mia.seen!) || isPlayedIn(dad.seen!));
+  const isMissing = !secrets || mia.seen === null || isLeft;
+  useEffect(() => {
+    if (isOld && isKnown && !isLeft) ask(false);
+  }, [isOld, isKnown, isLeft]);
   useEffect(() => {
     if (!isMissing) return;
     let gone = false;
     fail(null);
     begin(visitor).then(
-      (made) => gone || set(made),
-      (error) => gone || fail(sentence(error)),
+      (made) => {
+        if (gone) return;
+        set(made);
+        ask(false);
+      },
+      async (error) => {
+        if (gone) return;
+        if (!isLeft) return fail(sentence(error));
+        // That was a lot of weekends. Then the last one starts over.
+        await dad.act.play("played").catch(() => {});
+        await mia.act.again().catch(() => {});
+        if (!gone) ask(false);
+      },
     );
     return () => void (gone = true);
   }, [isMissing, tries, visitor]);
@@ -78,7 +107,13 @@ export function useOwnWeekend(visitor: string) {
     const timer = setInterval(stamp, 60_000);
     return () => clearInterval(timer);
   }, []);
-  return { mia, dad, problem, retry: () => tryAgain(tries + 1) };
+  const waits = { seen: undefined };
+  return {
+    mia: isOld ? { ...mia, ...waits } : mia,
+    dad: isOld ? { ...dad, ...waits } : dad,
+    problem,
+    retry: () => tryAgain(tries + 1),
+  };
 }
 
 /** The side behind a link. The first phone to open it keeps it, and may come back. */

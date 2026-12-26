@@ -3,14 +3,17 @@
 import { useEffect, useRef, useState } from "react";
 import type { Tell } from "../../live/problem";
 import { NEXT } from "../home/pitch";
-import { Face, Phone } from "./Phone";
+import { Face } from "./Face";
+import { Phone } from "./Phone";
 import type { Side } from "./side";
 
 type Who = "mia" | "dad";
 /** Long enough to see that it was sent. */
 const TURN_MS = 650;
 
-export function Pair({ mia, dad, isSmall, tell }: { mia: Side; dad: Side; isSmall: boolean; tell: Tell }) {
+/** `isMiaNext`: she has not shown him anything yet, and is about to. */
+type Props = { mia: Side; dad: Side; isSmall: boolean; isMiaNext: boolean; tell: Tell };
+export function Pair({ mia, dad, isSmall, isMiaNext, tell }: Props) {
   const { front, turn } = useTurn();
   const next = whoIsNext(mia, dad);
   const last = useRef(next.key);
@@ -18,12 +21,18 @@ export function Pair({ mia, dad, isSmall, tell }: { mia: Side; dad: Side; isSmal
   useEffect(() => {
     if (last.current === next.key) return;
     last.current = next.key;
-    // With Dad's side on a real phone, nobody has to play him here.
-    if (!next.who || !isSmall || (next.who === "dad" && isElsewhere)) return;
+    if (!next.who || !isSmall || isElsewhere) return;
     const { who } = next,
       timer = setTimeout(() => turn(who), TURN_MS);
     return () => clearTimeout(timer);
   }, [next.key]);
+  // Dad's side is on a real phone. What he says yes to is his to say, and over there.
+  if (isElsewhere)
+    return (
+      <div className="weekend-pair one">
+        <Phone side={mia} isFront onward={NEXT} tell={tell} />
+      </div>
+    );
   return (
     <>
       {isSmall && (
@@ -45,7 +54,9 @@ export function Pair({ mia, dad, isSmall, tell }: { mia: Side; dad: Side; isSmal
       )}
       <div className="weekend-pair" data-front={front}>
         {(!isSmall || front === "mia") && <Phone side={mia} isFront onward={NEXT} tell={tell} />}
-        {(!isSmall || front === "dad") && <Phone side={dad} isFront onward={NEXT} tell={tell} />}
+        {(!isSmall || front === "dad") && (
+          <Phone side={dad} isFront onward={NEXT} isTheirTurn={isMiaNext} tell={tell} />
+        )}
       </div>
     </>
   );

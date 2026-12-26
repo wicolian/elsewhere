@@ -12,9 +12,8 @@ import { Board, type Toy } from "./Board";
 import { Dad, DADS_FACE } from "./Dad";
 import { goTalk, Say } from "./Say";
 import { overThere, sceneOf, useDad, useNews, useSource, useTrying, type Scene } from "./look";
-import { upon } from "./places";
 import { usePress, type Side, type Thing, type ThingId } from "./side";
-import { settled, whatIf, yours } from "./words";
+import { brings, settled, whatIf, yours } from "./words";
 
 export function Alone({ mia, dad, isReady, isSmall, tell }: Props) {
   const seen = mia.seen!,
@@ -199,15 +198,10 @@ type About = {
 };
 function Under({ scene, own, news, cake, isReal, isHis }: About) {
   if (isHis) return <p className="news">You see Dad’s weekend now.</p>;
-  if (cake) return <p className="news">Jo just added {yours(cake.name)}. It is in your copy, too.</p>;
-  if (news)
-    return (
-      <p className="news">
-        Jo just added {yours(news.name)} {upon(news.at)}.
-      </p>
-    );
+  if (cake) return <p className="news">{brings(cake)}</p>;
+  if (news) return <p className="news">{brings(news)}</p>;
   if (own) return <p className="bad">You have {yours(own)} then. It would be off.</p>;
-  if (isReal) return <p>For everybody, in one step.</p>;
+  if (isReal) return <p>It is on Dad’s weekend, too.</p>;
   return <p>{scene.isIf ? "Nothing has changed yet." : "Then see what Dad says."}</p>;
 }
 

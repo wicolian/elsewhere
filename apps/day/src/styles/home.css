@@ -164,6 +164,17 @@
   min-height: 0;
   min-width: 0;
 }
+.town-picture {
+  width: 100%;
+  display: grid;
+  justify-items: center;
+  gap: 20px;
+}
+.town-picture img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
 .example {
   width: min(100%, 300px);
   padding: 20px;
@@ -182,11 +193,14 @@
   border-radius: 6px;
 }
 .example p {
-  margin: 24px 0;
+  margin: 24px 0 14px;
   background: #ecede8;
   border-radius: 18px 18px 18px 4px;
   padding: 16px;
   text-align: left;
+}
+.example .talk {
+  margin-bottom: 20px;
 }
 .example .go {
   width: 100%;

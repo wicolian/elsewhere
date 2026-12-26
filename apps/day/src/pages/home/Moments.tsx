@@ -1,7 +1,10 @@
 import type { Day } from "day-rules";
+import { useState } from "react";
 import { Link } from "wouter";
 import { Strip, Canvas, arrange, draw } from "../../land";
+import { server } from "../../live/account";
 import { ease } from "../../land/draw";
+import { Talk, wordsOf } from "../day/Talk";
 import { broken } from "./film";
 import { START } from "./pitch";
 
@@ -52,12 +55,48 @@ export function Moments({ days, letter }: SampleFilm) {
           <div className="example">
             <i aria-hidden="true" />
             <p>{letter}</p>
+            <Answer />
             <Link href={START.href} className="go">
               Try the day
             </Link>
           </div>
         )}
       </article>
+      {server && (
+        <article>
+          <h2>Or a whole team.</h2>
+          <p>Somebody is out sick. See who can take what before you ask anybody.</p>
+          <div className="town-picture">
+            <img
+              src="/town.webp"
+              alt="Seven people in one small town, each where their day has them now."
+              width="1640"
+              height="1248"
+              loading="lazy"
+            />
+            <Link href="/team" className="go">
+              Open the town
+            </Link>
+          </div>
+        </article>
+      )}
     </section>
+  );
+}
+
+/** Dad says it himself. Only after a tap: nobody expects a voice on a front page. */
+function Answer() {
+  const [at, go] = useState<"waits" | "speaks" | "said">("waits");
+  if (at === "speaks") return <Talk line="dad-no" done={() => go("said")} />;
+  return (
+    <figure className="talk">
+      <div>
+        <img src="/talk/dad-no.webp" alt="Dad, a small toy man" loading="lazy" />
+        <button type="button" className="secondary" onClick={() => go("speaks")}>
+          {at === "said" ? "Hear it again" : "Hear Dad’s answer"}
+        </button>
+      </div>
+      {at === "said" && <figcaption>{wordsOf("dad-no")}</figcaption>}
+    </figure>
   );
 }

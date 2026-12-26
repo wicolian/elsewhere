@@ -30,7 +30,7 @@ export function Film({ toy, url }: { toy: Toy; url: string }) {
     };
   }, [url]);
   return (
-    <div className="film">
+    <div className="toy-film">
       <video
         ref={film}
         src={src}

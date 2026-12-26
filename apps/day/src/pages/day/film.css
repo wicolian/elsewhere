@@ -1,4 +1,4 @@
-.film {
+.toy-film {
   position: relative;
   width: min(100%, 280px);
   aspect-ratio: 1;
@@ -7,8 +7,8 @@
   background: #eeede8;
   box-shadow: var(--lift);
 }
-.film video,
-.film > img {
+.toy-film video,
+.toy-film > img {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -16,7 +16,7 @@
   object-fit: cover;
   display: block;
 }
-.film button {
+.toy-film button {
   position: absolute;
   bottom: 14px;
   left: 50%;
@@ -30,10 +30,10 @@
   font-weight: 600;
   transition: opacity 0.2s var(--ease);
 }
-.film button:disabled {
+.toy-film button:disabled {
   opacity: 0;
 }
-.message .film {
+.message .toy-film {
   margin-bottom: 20px;
 }
 .filming,
@@ -75,7 +75,7 @@
   line-height: 1.35;
   text-wrap: pretty;
 }
-.film > img.speaks {
+.toy-film > img.speaks {
   transform-origin: 50% 90%;
   animation: nods 0.9s ease-in-out infinite alternate;
 }
@@ -93,12 +93,12 @@
   }
 }
 @media (max-width: 850px) {
-  .message .film {
+  .message .toy-film {
     margin-inline: auto;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .film > img.speaks,
+  .toy-film > img.speaks,
   .filming[role="status"] img {
     animation: none;
   }

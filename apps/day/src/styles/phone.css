@@ -303,7 +303,8 @@
   display: grid;
   place-items: center;
 }
-.talk video {
+.talk video,
+.talk img {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -318,6 +319,7 @@
   min-height: 44px;
   padding: 8px 18px;
   font-size: 15px;
+  white-space: nowrap;
 }
 .talk .face {
   width: 160px;

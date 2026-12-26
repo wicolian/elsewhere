@@ -6,3 +6,5 @@ patches
 results
 # Convex's own demo. It only differs from theirs in what it needs for this, so it keeps their layout
 examples/convex-tour-chat
+# Written by the people of Build Break
+.agents

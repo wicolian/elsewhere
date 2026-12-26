@@ -288,9 +288,9 @@ function withTroubles(before: Day, now: Day, shock: Shock | null, text: string):
     }))
     // What they ask for is kept as a wish, or they hear that nobody understood it. It never went wrong.
     .filter(
-      ({ says, acts, isIn }, i, all) =>
+      ({ says, isIn }, i, all) =>
         says &&
-        (isIn || !(isAsking(says) || isHowTheyAre(says) || (isFirst && !acts && SMALL_TALK.test(says)))) &&
+        (isIn || !(isAsking(says) || isHowTheyAre(says) || (isFirst && SMALL_TALK.test(says)))) &&
         all.findIndex((one) => isSameNews(one.says, says)) === i,
     )
     .map(({ says, acts, isIn }, _, all) => {

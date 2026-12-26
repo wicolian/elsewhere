@@ -8,6 +8,8 @@ import type { MutationCtx } from "./_generated/server";
 export const AGENTS = 8;
 /** A model that has not read your words by now is not waited for. The rules read them. */
 export const READ_MS = 16_000;
+/** A server that was asleep may take this long to wake up. That is not the model's fault, so it comes on top. */
+export const WAKE_MS = 9_000;
 /** After this long the first answer is taken as it is, and nobody waits for a better one. */
 export const LOOK_AGAIN_MS = 8_000;
 /** No answer after this long, and another model is asked the same next to it. */

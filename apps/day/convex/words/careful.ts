@@ -10,7 +10,14 @@ import type { Amiss, Day, Told } from "day-rules";
 import { z } from "zod";
 import { internal } from "../_generated/api";
 import { internalAction } from "../_generated/server";
-import { ASK_TWICE_MS, LOOK_AGAIN_MS, READ_MS, SPEND_PER_READING, TOKENS_PER_READING } from "../limits";
+import {
+  ASK_TWICE_MS,
+  LOOK_AGAIN_MS,
+  READ_MS,
+  SPEND_PER_READING,
+  TOKENS_PER_READING,
+  WAKE_MS,
+} from "../limits";
 import { report, watched } from "../report";
 import { costOf, howWeAsk, theModel } from "../think";
 import { asShown } from "./check";
@@ -19,8 +26,9 @@ export const words = internalAction({
   args: { reading: v.id("readings") },
   handler: (ctx, { reading }) =>
     watched("hear.careful", async () => {
-      const job = await ctx.runQuery(internal.words.read.told, { reading });
-      if (!job) return;
+      const told = await ctx.runQuery(internal.words.read.told, { reading });
+      if (!told) return;
+      const job: Job = { ...told, asked: Math.min(Date.now(), told.asked + WAKE_MS) };
       const model = await theModel(process.env.READER_MODEL);
       let spent = model ? SPEND_PER_READING : 0,
         problem: unknown = null;
@@ -60,7 +68,7 @@ export const warm = internalAction({
   },
 });
 
-/** `asked`: since when somebody waits for it. A server that was asleep takes a few seconds of that to wake up. */
+/** `asked`: since when somebody waits for it, without the seconds a server that was asleep takes to wake up. */
 export type Job = { what: "day" | "trouble"; text: string; day: Day; asked: number };
 /** What the model wrote last, and what is wrong with it. When its time runs out in the second turn, the first one counts. */
 export type Answer = { last: { told: Told; wrong: Amiss[] } | null };

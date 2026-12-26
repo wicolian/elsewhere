@@ -25,7 +25,7 @@ import { env, internalMutation, internalQuery, mutation, query } from "../_gener
 import { tellDay } from "../brief";
 import { openAsk } from "../desk";
 import { stopAsk } from "../agents/copies";
-import { atMostForAll, limiter, READ_MS, SPEND_PER_READING } from "../limits";
+import { atMostForAll, limiter, READ_MS, SPEND_PER_READING, WAKE_MS } from "../limits";
 import { tellPhone } from "../phone/phones";
 import {
   byRules,
@@ -165,7 +165,10 @@ const othersIn = ({ move, stuck, blocks, gone = [], rides = [] }: Shock) =>
 async function askTheReader(ctx: MutationCtx, reading: Id<"readings">): Promise<null> {
   const { ok } = await limiter.limit(ctx, "modelSpend", { count: SPEND_PER_READING });
   if (ok) await ctx.scheduler.runAfter(0, internal.words.careful.words, { reading });
-  await ctx.scheduler.runAfter(ok ? READ_MS : 0, internal.words.read.carefully, { reading, read: null });
+  await ctx.scheduler.runAfter(ok ? WAKE_MS + READ_MS : 0, internal.words.read.carefully, {
+    reading,
+    read: null,
+  });
   return null;
 }
 

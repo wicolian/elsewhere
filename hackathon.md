@@ -5,7 +5,7 @@
 - **What it does:** When one thing breaks your day, eight planners each mend the whole day in a live copy of the database, and only the copy you keep becomes real.
 - **Live app:** https://elsewhere.kelashik.in
 - **Repo:** https://github.com/wicolian/elsewhere
-- **Film:** https://youtu.be/6czl_vZS85E
+- **Film:** https://youtu.be/FolxBHMc8mY
 - **Frontend:** Convex static hosting
 - **Convex deployment:** https://mellow-iguana-961.convex.cloud
 - **Components:** convex-elsewhere (ours, written for this event), @convex-dev/rate-limiter, @photon-ai/convex, @convex-dev/static-hosting
@@ -14,7 +14,7 @@
 - **Auth:** WorkOS
 - **AI models:** openai/gpt-6-luna, through Convex's AI gateway; deepseek-v4.1-flash-1017-fast and hedra-avatar, at Hedra
 - **Started:** 2026-12-25T15:05:24Z
-- **Last updated:** 2026-12-26T10:04:00Z
+- **Last updated:** 2026-12-26T12:00:00Z
 
 ## The part to look at first: live copies of a running database
 
@@ -113,7 +113,7 @@ functions (`apps/day/convex/google/calendar.ts`, `apps/day/convex/google/mail.ts
 
 The engine lost its limits: text and vector search, files, other components and HTTP actions now work in a world, and a bigger
 merge fits. A second thing to do with it: the dry run, where three agents work on a live shop in copies. A new face, with the
-day as a toy town, so the eight plans can be compared without reading them. After somebody says no, a second round starts by
+day as a toy town. After somebody says no, a second round starts by
 itself with what is left. One field tells all eight something, such as "not Dad, and home by 5": it is kept as a wish, every
 plan is checked against it, and what no plan can do is said once. A plan has to do what its name says. When a model leaves a
 copy broken beyond repair, the rules start again from the day as it broke. Convex features: components, scheduled functions,
@@ -135,6 +135,7 @@ up to fourteen. And you can talk to each planner: it changes its plan and answer
 The eight became characters: a face, a voice and a belief each, on film with Hedra. Answer the school's call, and the
 best one tells you its plan. Then talk to it. A row says what a plan costs next to our pick, and equal rows are one.
 You can say several things that went wrong at once, and what no plan can solve is named instead of forgotten. The dry run
-shows first what an agent did that nobody asked for, and keeps it out unless you tick it. Convex features: realtime queries,
+shows first what an agent did that nobody asked for, and keeps it out unless you tick it.
+Thirty people can start in the same second. Convex features: realtime queries,
 actions, file storage (`apps/day/src/pages/day/Crew.tsx`, `apps/day/convex/talk/plain.ts`, `apps/day/convex/words/check.ts`,
 `packages/day-rules/src/unsolved.ts`, `apps/day/convex/shop/runs.ts`).

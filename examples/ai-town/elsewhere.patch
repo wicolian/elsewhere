@@ -1,0 +1,886 @@
+diff --git a/convex/agent/conversation.ts b/convex/agent/conversation.ts
+index b53961e..993d637 100644
+--- a/convex/agent/conversation.ts
++++ b/convex/agent/conversation.ts
+@@ -1,6 +1,7 @@
+ import { v } from 'convex/values';
+ import { Id } from '../_generated/dataModel';
+-import { ActionCtx, internalQuery } from '../_generated/server';
++import { ActionCtx } from '../_generated/server';
++import { internalQuery } from '../elsewhere';
+ import { LLMMessage, chatCompletion } from '../util/llm';
+ import * as memory from './memory';
+ import { api, internal } from '../_generated/api';
+diff --git a/convex/agent/embeddingsCache.ts b/convex/agent/embeddingsCache.ts
+index 9aa1c6b..1975ce6 100644
+--- a/convex/agent/embeddingsCache.ts
++++ b/convex/agent/embeddingsCache.ts
+@@ -1,5 +1,6 @@
+ import { v } from 'convex/values';
+-import { ActionCtx, internalMutation, internalQuery } from '../_generated/server';
++import { ActionCtx } from '../_generated/server';
++import { internalMutation, internalQuery } from '../elsewhere';
+ import { internal } from '../_generated/api';
+ import { Id } from '../_generated/dataModel';
+ import { fetchEmbeddingBatch } from '../util/llm';
+diff --git a/convex/agent/memory.ts b/convex/agent/memory.ts
+index af54b0a..68ee1b2 100644
+--- a/convex/agent/memory.ts
++++ b/convex/agent/memory.ts
+@@ -1,5 +1,6 @@
+ import { v } from 'convex/values';
+-import { ActionCtx, DatabaseReader, internalMutation, internalQuery } from '../_generated/server';
++import { ActionCtx, DatabaseReader } from '../_generated/server';
++import { internalMutation, internalQuery } from '../elsewhere';
+ import { Doc, Id } from '../_generated/dataModel';
+ import { internal } from '../_generated/api';
+ import { LLMMessage, chatCompletion, fetchEmbedding } from '../util/llm';
+diff --git a/convex/aiTown/agent.ts b/convex/aiTown/agent.ts
+index e08bd77..0da4a88 100644
+--- a/convex/aiTown/agent.ts
++++ b/convex/aiTown/agent.ts
+@@ -15,7 +15,8 @@ import {
+   MIDPOINT_THRESHOLD,
+ } from '../constants';
+ import { FunctionArgs } from 'convex/server';
+-import { MutationCtx } from '../_generated/server';
++import type { MutationCtx } from 'convex-elsewhere';
++import { DataModel } from '../_generated/dataModel';
+ import { distance } from '../util/geometry';
+ import { internal } from '../_generated/api';
+ import { movePlayer } from './movement';
+@@ -283,7 +284,16 @@ export type SerializedAgent = ObjectType<typeof serializedAgent>;
+ 
+ type AgentOperations = typeof internal.aiTown.agentOperations;
+ 
+-export async function runAgentOperation(ctx: MutationCtx, operation: string, args: any) {
++export async function runAgentOperation(
++  ctx: MutationCtx<DataModel>,
++  operation: string,
++  args: any,
++) {
++  if (ctx.world) {
++    // Scheduled from a copy, it would wait for the merge. `live` in copies.ts picks it up and runs it there.
++    await ctx.db.insert('copyOperations', { operation, args });
++    return;
++  }
+   let reference;
+   switch (operation) {
+     case 'agentRememberConversation':
+diff --git a/convex/aiTown/agentOperations.ts b/convex/aiTown/agentOperations.ts
+index 99c61c3..ac2a43a 100644
+--- a/convex/aiTown/agentOperations.ts
++++ b/convex/aiTown/agentOperations.ts
+@@ -1,5 +1,5 @@
+ import { v } from 'convex/values';
+-import { internalAction, internalMutation, internalQuery } from '../_generated/server';
++import { internalAction, internalMutation, internalQuery } from '../elsewhere';
+ import { WorldMap, serializedWorldMap } from './worldMap';
+ import { rememberConversation } from '../agent/memory';
+ import { GameId, agentId, conversationId, playerId } from './ids';
+diff --git a/convex/aiTown/game.ts b/convex/aiTown/game.ts
+index 0161431..984623f 100644
+--- a/convex/aiTown/game.ts
++++ b/convex/aiTown/game.ts
+@@ -1,12 +1,8 @@
+ import { Infer, v } from 'convex/values';
+-import { Doc, Id } from '../_generated/dataModel';
+-import {
+-  ActionCtx,
+-  DatabaseReader,
+-  MutationCtx,
+-  internalMutation,
+-  internalQuery,
+-} from '../_generated/server';
++import { DataModel, Doc, Id } from '../_generated/dataModel';
++import type { MutationCtx } from 'convex-elsewhere';
++import { ActionCtx, DatabaseReader } from '../_generated/server';
++import { internalMutation, internalQuery } from '../elsewhere';
+ import { World, serializedWorld } from './world';
+ import { WorldMap, serializedWorldMap } from './worldMap';
+ import { PlayerDescription, serializedPlayerDescription } from './playerDescription';
+@@ -247,7 +243,7 @@ export class Game extends AbstractGame {
+     return result;
+   }
+ 
+-  static async saveDiff(ctx: MutationCtx, worldId: Id<'worlds'>, diff: GameStateDiff) {
++  static async saveDiff(ctx: MutationCtx<DataModel>, worldId: Id<'worlds'>, diff: GameStateDiff) {
+     const existingWorld = await ctx.db.get(worldId);
+     if (!existingWorld) {
+       throw new Error(`No world found with id ${worldId}`);
+diff --git a/convex/aiTown/main.ts b/convex/aiTown/main.ts
+index 5cc477f..c07e48e 100644
+--- a/convex/aiTown/main.ts
++++ b/convex/aiTown/main.ts
+@@ -1,5 +1,6 @@
+ import { ConvexError, v } from 'convex/values';
+-import { DatabaseReader, MutationCtx, internalAction, mutation, query } from '../_generated/server';
++import { DatabaseReader, MutationCtx } from '../_generated/server';
++import { internalAction, mutation, query } from '../elsewhere';
+ import { insertInput } from './insertInput';
+ import { Game } from './game';
+ import { internal } from '../_generated/api';
+diff --git a/convex/convex.config.ts b/convex/convex.config.ts
+new file mode 100644
+index 0000000..6f97316
+--- /dev/null
++++ b/convex/convex.config.ts
+@@ -0,0 +1,8 @@
++import { defineApp } from 'convex/server';
++import elsewhere from 'convex-elsewhere/convex.config';
++
++const app = defineApp();
++
++app.use(elsewhere);
++
++export default app;
+diff --git a/convex/copies.ts b/convex/copies.ts
+new file mode 100644
+index 0000000..331d441
+--- /dev/null
++++ b/convex/copies.ts
+@@ -0,0 +1,154 @@
++import { ConvexError, v } from 'convex/values';
++import type { MutationCtx } from 'convex-elsewhere';
++import { api, internal } from './_generated/api';
++import { DataModel, Id } from './_generated/dataModel';
++import { runAgentOperation } from './aiTown/agent';
++import { ENGINE_ACTION_DURATION } from './constants';
++import { internalAction, internalMutation, internalQuery, mutation, query, worlds } from './elsewhere';
++import { sleep } from './util/sleep';
++
++// A copy of the whole town that goes its own way. The real one is frozen meanwhile, because the town is one row that
++// changes every second: if both went on, every second of the one would clash with every second of the other.
++
++/** For a function without arguments. It takes a world like any other, but its type does not say so. */
++const inWorld = (world: string) => ({ world }) as {};
++
++const latestIn = async (ctx: Parameters<typeof worlds.list>[0]) =>
++  (await worlds.list(ctx, { parent: null, state: 'open', limit: 1 }))[0] ?? null;
++
++export const open = mutation({
++  args: { name: v.string() },
++  handler: async (ctx, { name }): Promise<string> => {
++    if (await latestIn(ctx)) throw new ConvexError('There is a copy already.');
++    await ctx.runMutation(api.testing.stop, {});
++    const id = await worlds.open(ctx, { name, ttl: 60 * 60 * 1000 });
++    await ctx.runMutation(api.testing.resume, inWorld(id));
++    await ctx.scheduler.runAfter(0, internal.copies.live, { copy: id });
++    return id;
++  },
++});
++
++/** An action that is scheduled in a world waits for the merge, and this town lives in actions. So we run them there. */
++export const live = internalAction({
++  args: { copy: v.string() },
++  handler: async (ctx, { copy }): Promise<void> => {
++    const engine = await ctx.runQuery(internal.copies.engine, inWorld(copy)).catch(() => null);
++    if (engine) {
++      let isOver = false;
++      const steps = ctx
++        .runAction(internal.aiTown.main.runStep, {
++          ...engine,
++          maxDuration: ENGINE_ACTION_DURATION,
++          world: copy,
++        })
++        .catch((error) => console.debug(`The copy stopped: ${error}`))
++        .finally(() => (isOver = true));
++      const operations: Promise<unknown>[] = [];
++      while (!isOver) {
++        await sleep(500);
++        const waiting = await ctx.runMutation(internal.copies.take, inWorld(copy)).catch(() => []);
++        for (const { operation, args } of waiting) {
++          const run = internal.aiTown.agentOperations[operation as 'agentDoSomething'];
++          operations.push(
++            ctx
++              .runAction(run, { ...args, world: copy })
++              .catch((error) => console.debug(`${operation} in the copy: ${error}`)),
++          );
++        }
++      }
++      await Promise.all([steps, ...operations]);
++    }
++    await ctx.runMutation(internal.copies.goOn, { copy });
++  },
++});
++
++export const engine = internalQuery({
++  args: {},
++  handler: async (ctx) => {
++    const status = await ctx.db.query('worldStatus').first();
++    const engine = await ctx.db.get(status!.engineId);
++    return { worldId: status!.worldId, generationNumber: engine!.generationNumber };
++  },
++});
++
++/** Each operation once, to whoever asks. */
++export const take = internalMutation({
++  args: {},
++  handler: async (ctx) => {
++    const waiting = await ctx.db.query('copyOperations').collect();
++    for (const { _id } of waiting) await ctx.db.delete(_id);
++    return waiting;
++  },
++});
++
++export const latest = query({
++  args: {},
++  handler: async (ctx) => {
++    const copy = await latestIn(ctx);
++    return copy && { id: copy.id, name: copy.name };
++  },
++});
++
++export const review = query({
++  args: { id: v.string() },
++  handler: async (ctx, { id }) => {
++    if ((await worlds.get(ctx, id))?.state !== 'open') return null;
++    const people = await ctx.db.query('playerDescriptions').collect();
++    const { changes } = await worlds.diff(ctx, id);
++    const { clashes } = await worlds.preview(ctx, id);
++    return {
++      said: changes.flatMap((change) =>
++        change.table === 'messages'
++          ? {
++              id: change.id,
++              who: people.find((person) => person.playerId === change.doc.author)?.name ?? 'Somebody',
++              text: change.doc.text,
++            }
++          : [],
++      ),
++      memories: changes.filter(({ table, op }) => table === 'memories' && op === 'added').length,
++      movedOn: clashes.some(({ field }) => field !== 'lastViewed'),
++    };
++  },
++});
++
++export const keep = mutation({
++  args: { id: v.string() },
++  handler: async (ctx, { id }) => {
++    await ctx.runMutation(api.testing.stop, inWorld(id));
++    const { ok } = await worlds.merge(ctx, id, {
++      // Somebody looked at both towns. That is no reason to ask.
++      settle: ({ field }) => (field === 'lastViewed' ? 'reality' : undefined),
++    });
++    // Throwing undoes the stop too.
++    if (!ok) throw new ConvexError('The real town has moved on. Throw this copy away.');
++    for (const { _id, operation, args } of await ctx.db.query('copyOperations').collect()) {
++      await runAgentOperation(ctx, operation, args);
++      await ctx.db.delete(_id);
++    }
++    await wake(ctx);
++  },
++});
++
++export const drop = mutation({
++  args: { id: v.string() },
++  handler: async (ctx, { id }) => {
++    await worlds.discard(ctx, id);
++    await wake(ctx);
++  },
++});
++
++export const goOn = internalMutation({
++  args: { copy: v.string() },
++  handler: async (ctx, { copy }) => {
++    if ((await worlds.get(ctx, copy))?.state === 'open') {
++      await ctx.scheduler.runAfter(1000, internal.copies.live, { copy });
++    } else {
++      await wake(ctx); // Nobody kept it or threw it away, and its hour was up.
++    }
++  },
++});
++
++async function wake(ctx: MutationCtx<DataModel>) {
++  if (!(await latestIn(ctx))) await ctx.runMutation(api.testing.resume, {});
++}
+diff --git a/convex/crons.ts b/convex/crons.ts
+index 155238c..c757ebf 100644
+--- a/convex/crons.ts
++++ b/convex/crons.ts
+@@ -1,7 +1,7 @@
+ import { cronJobs } from 'convex/server';
+ import { DELETE_BATCH_SIZE, IDLE_WORLD_TIMEOUT, VACUUM_MAX_AGE } from './constants';
+ import { internal } from './_generated/api';
+-import { internalMutation } from './_generated/server';
++import { internalMutation } from './elsewhere';
+ import { TableNames } from './_generated/dataModel';
+ import { v } from 'convex/values';
+ 
+diff --git a/convex/elsewhere.ts b/convex/elsewhere.ts
+new file mode 100644
+index 0000000..b61fe2b
+--- /dev/null
++++ b/convex/elsewhere.ts
+@@ -0,0 +1,17 @@
++import { createElsewhere } from 'convex-elsewhere';
++import { components } from './_generated/api';
++import schema from './schema';
++import { getLLMConfig } from './util/llm';
++
++export const {
++  query,
++  mutation,
++  internalQuery,
++  internalMutation,
++  internalAction,
++  httpAction,
++  worlds,
++} = createElsewhere(components.elsewhere, schema, {
++  // The people in a copy think and talk too. Nothing but the model may hear from them.
++  allow: { fetch: ({ url }) => url.origin === new URL(getLLMConfig().url).origin },
++});
+diff --git a/convex/engine/queries.ts b/convex/engine/queries.ts
+index 3506b6a..66a9548 100644
+--- a/convex/engine/queries.ts
++++ b/convex/engine/queries.ts
+@@ -1,5 +1,5 @@
+ import { v } from 'convex/values';
+-import { internalQuery } from '../_generated/server';
++import { internalQuery } from '../elsewhere';
+ 
+ // Kept out of abstractGame.ts, which the browser imports (via insertInput),
+ // so the frontend bundle doesn't pull in convex/_generated/server.
+diff --git a/convex/init.ts b/convex/init.ts
+index d8fa048..186f74c 100644
+--- a/convex/init.ts
++++ b/convex/init.ts
+@@ -1,6 +1,7 @@
+ import { v } from 'convex/values';
+ import { internal } from './_generated/api';
+-import { DatabaseReader, MutationCtx, mutation } from './_generated/server';
++import { DatabaseReader, MutationCtx } from './_generated/server';
++import { mutation } from './elsewhere';
+ import { Descriptions } from '../data/characters';
+ import * as map from '../data/gentle';
+ import { insertInput } from './aiTown/insertInput';
+diff --git a/convex/messages.ts b/convex/messages.ts
+index 2a6e9c9..540f8bb 100644
+--- a/convex/messages.ts
++++ b/convex/messages.ts
+@@ -1,5 +1,5 @@
+ import { v } from 'convex/values';
+-import { mutation, query } from './_generated/server';
++import { mutation, query } from './elsewhere';
+ import { insertInput } from './aiTown/insertInput';
+ import { conversationId, playerId } from './aiTown/ids';
+ 
+diff --git a/convex/music.ts b/convex/music.ts
+index 01220ec..6fe351a 100644
+--- a/convex/music.ts
++++ b/convex/music.ts
+@@ -1,7 +1,7 @@
+ import { v } from 'convex/values';
+-import { query, internalMutation } from './_generated/server';
++import { query, internalMutation } from './elsewhere';
+ import Replicate, { WebhookEventType } from 'replicate';
+-import { httpAction, internalAction } from './_generated/server';
++import { httpAction, internalAction } from './elsewhere';
+ import { internal, api } from './_generated/api';
+ 
+ function client(): Replicate {
+diff --git a/convex/schema.ts b/convex/schema.ts
+index a573b81..19a0e3a 100644
+--- a/convex/schema.ts
++++ b/convex/schema.ts
+@@ -21,6 +21,9 @@ export default defineSchema({
+     .index('conversationId', ['worldId', 'conversationId'])
+     .index('messageUuid', ['conversationId', 'messageUuid']),
+ 
++  // What the people in a copy want to do next. See copies.ts.
++  copyOperations: defineTable({ operation: v.string(), args: v.any() }),
++
+   ...agentTables,
+   ...aiTownTables,
+   ...engineTables,
+diff --git a/convex/testing.ts b/convex/testing.ts
+index 737b58d..b073899 100644
+--- a/convex/testing.ts
++++ b/convex/testing.ts
+@@ -1,12 +1,7 @@
+ import { Id, TableNames } from './_generated/dataModel';
+ import { internal } from './_generated/api';
+-import {
+-  DatabaseReader,
+-  internalAction,
+-  internalMutation,
+-  mutation,
+-  query,
+-} from './_generated/server';
++import { DatabaseReader } from './_generated/server';
++import { internalAction, internalMutation, mutation, query } from './elsewhere';
+ import { v } from 'convex/values';
+ import schema from './schema';
+ import { DELETE_BATCH_SIZE } from './constants';
+diff --git a/convex/world.ts b/convex/world.ts
+index d4644e0..27f5fe7 100644
+--- a/convex/world.ts
++++ b/convex/world.ts
+@@ -1,5 +1,5 @@
+ import { ConvexError, v } from 'convex/values';
+-import { internalMutation, mutation, query } from './_generated/server';
++import { internalMutation, mutation, query } from './elsewhere';
+ import { characters } from '../data/characters';
+ import { insertInput } from './aiTown/insertInput';
+ import {
+diff --git a/package.json b/package.json
+index 30d0b2c..d6283a7 100644
+--- a/package.json
++++ b/package.json
+@@ -24,6 +24,7 @@
+     "@types/react-dom": "18.2.4",
+     "clsx": "^2.0.0",
+     "convex": "^1.51.0",
++    "convex-elsewhere": "https://elsewhere.kelashik.in/get/elsewhere-0.1.0.tgz",
+     "dotenv": "^16.1.4",
+     "eslint": "8.42.0",
+     "pixi-viewport": "~5.0.1",
+diff --git a/scripts/pretend-model.mjs b/scripts/pretend-model.mjs
+new file mode 100644
+index 0000000..006b7e7
+--- /dev/null
++++ b/scripts/pretend-model.mjs
+@@ -0,0 +1,33 @@
++// Answers like Ollama, with ready-made lines, for a machine without a model. Nobody in the town is clever today.
++//   node scripts/pretend-model.mjs
++import { createServer } from 'node:http';
++
++const lines = [
++  'I was just thinking about you. How is the garden?',
++  'Somebody told me the market has blue tomatoes now.',
++  'I would rather sit down. My feet have opinions.',
++  'Did you hear the bells this morning? There are no bells here.',
++  'We should all have dinner at the well. Bring a chair.',
++  'That is the best idea since bread.',
++];
++let next = 0;
++
++createServer(async (request, response) => {
++  let body = '';
++  for await (const part of request) body += part;
++  const asked = JSON.parse(body || '{}');
++  const json = (answer) => response.end(JSON.stringify(answer));
++
++  if (request.url === '/api/embeddings') {
++    // The same text gives the same numbers, and that is all this one can do.
++    let seed = [...asked.prompt].reduce((sum, letter) => (sum * 31 + letter.charCodeAt(0)) >>> 0, 7);
++    return json({
++      embedding: Array.from({ length: 1024 }, () => (seed = (seed * 1103515245 + 12345) >>> 0) / 2 ** 32 - 0.5),
++    });
++  }
++  if (request.url !== '/v1/chat/completions') return response.writeHead(404).end();
++  const content = asked.max_tokens === 1 ? '5' : lines[next++ % lines.length];
++  if (!asked.stream) return json({ choices: [{ message: { role: 'assistant', content } }] });
++  response.write(`data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\n`);
++  response.end('data: [DONE]\n\n');
++}).listen(11434, '127.0.0.1', () => console.log('A pretend model on port 11434.'));
+diff --git a/scripts/what-if.mjs b/scripts/what-if.mjs
+new file mode 100644
+index 0000000..8a6bb43
+--- /dev/null
++++ b/scripts/what-if.mjs
+@@ -0,0 +1,21 @@
++// What if everybody met in one place? Asked in a copy of the town.
++//   node --env-file=.env.local scripts/what-if.mjs
++import { ConvexHttpClient } from 'convex/browser';
++import { anyApi as api } from 'convex/server';
++
++const convex = new ConvexHttpClient(process.env.VITE_CONVEX_URL);
++const world = await convex.mutation(api.copies.open, { name: 'What if everybody met?' });
++console.log(`copy ${world}`);
++
++// From here on it is the town as it is, with one more argument.
++const { worldId } = await convex.query(api.world.defaultWorldStatus, { world });
++const { world: town } = await convex.query(api.world.worldState, { worldId, world });
++const send = (name, args) => convex.mutation(api.aiTown.main.sendInput, { worldId, name, args, world });
++// Whoever talks has to stop first, and the app puts one input after the other.
++for (const { id: conversationId, participants } of town.conversations) {
++  for (const { playerId } of participants) await send('leaveConversation', { playerId, conversationId });
++}
++for (const [i, { id: playerId }] of town.players.entries()) {
++  await send('moveTo', { playerId, destination: { x: 14 + (i % 3) * 2, y: 4 + Math.floor(i / 3) * 2 } });
++}
++console.log(`${town.players.length} people are on their way to the tent`);
+diff --git a/src/App.tsx b/src/App.tsx
+index 48d3662..fce6c2f 100644
+--- a/src/App.tsx
++++ b/src/App.tsx
+@@ -1,3 +1,4 @@
++import Copy from './components/Copy.tsx';
+ import Game from './components/Game.tsx';
+ 
+ import { ToastContainer } from 'react-toastify';
+@@ -86,27 +87,29 @@ export default function Home() {
+           </Unauthenticated> */}
+         </div>
+ 
+-        <Game />
++        <Copy>
++          <Game />
+ 
+-        <footer className="justify-end bottom-0 left-0 w-full flex items-center mt-4 gap-3 p-6 flex-wrap pointer-events-none">
+-          <div className="flex gap-4 flex-grow pointer-events-none">
+-            <FreezeButton />
+-            <MusicButton />
+-            <Button href="https://github.com/a16z-infra/ai-town" imgUrl={starImg}>
+-              Star
+-            </Button>
+-            <InteractButton />
+-            <Button imgUrl={helpImg} onClick={() => setHelpModalOpen(true)}>
+-              Help
+-            </Button>
+-          </div>
+-          <a href="https://a16z.com">
+-            <img className="w-8 h-8 pointer-events-auto" src={a16zImg} alt="a16z" />
+-          </a>
+-          <a href="https://convex.dev/c/ai-town">
+-            <img className="w-20 h-8 pointer-events-auto" src={convexImg} alt="Convex" />
+-          </a>
+-        </footer>
++          <footer className="justify-end bottom-0 left-0 w-full flex items-center mt-4 gap-3 p-6 flex-wrap pointer-events-none">
++            <div className="flex gap-4 flex-grow pointer-events-none">
++              <FreezeButton />
++              <MusicButton />
++              <Button href="https://github.com/a16z-infra/ai-town" imgUrl={starImg}>
++                Star
++              </Button>
++              <InteractButton />
++              <Button imgUrl={helpImg} onClick={() => setHelpModalOpen(true)}>
++                Help
++              </Button>
++            </div>
++            <a href="https://a16z.com">
++              <img className="w-8 h-8 pointer-events-auto" src={a16zImg} alt="a16z" />
++            </a>
++            <a href="https://convex.dev/c/ai-town">
++              <img className="w-20 h-8 pointer-events-auto" src={convexImg} alt="Convex" />
++            </a>
++          </footer>
++        </Copy>
+         <ToastContainer position="bottom-right" autoClose={2000} closeOnClick theme="dark" />
+       </div>
+     </main>
+diff --git a/src/components/Copy.tsx b/src/components/Copy.tsx
+new file mode 100644
+index 0000000..9c6a5b0
+--- /dev/null
++++ b/src/components/Copy.tsx
+@@ -0,0 +1,78 @@
++import { useMutation, useQuery } from 'convex/react';
++import { World } from 'convex-elsewhere/react';
++import { Fragment, ReactNode, useState } from 'react';
++import { api } from '../../convex/_generated/api';
++
++const button = 'px-3 py-1 hover:bg-white/10';
++const strong = 'px-4 py-1 bg-clay-500 hover:bg-clay-300 text-white';
++
++/** The town, real or as a copy of it went on. The bar above it is always real. */
++export default function Copy({ children }: { children: ReactNode }) {
++  const [id, setId] = useState<string | null>(null);
++  const copy = useQuery(api.copies.latest);
++  const review = useQuery(api.copies.review, copy ? { id: copy.id } : 'skip');
++  const open = useMutation(api.copies.open);
++  const keep = useMutation(api.copies.keep);
++  const drop = useMutation(api.copies.drop);
++  const isShown = copy != null && copy.id === id;
++
++  return (
++    <>
++      {copy === null && (
++        <div className="mx-auto mb-4 text-lg">
++          <button className={strong} onClick={async () => setId(await open({ name: 'What if' }))}>
++            What if?
++          </button>
++        </div>
++      )}
++      {copy && (
++        <div className="relative z-10 mx-auto mb-4 max-w-full bg-brown-900 p-2 text-lg text-brown-100">
++          <div className="flex flex-wrap items-center justify-center gap-1">
++            <span className="w-full px-3 text-center sm:w-auto">{copy.name}</span>
++            {!isShown ? (
++              <button className={strong} onClick={() => setId(copy.id)}>
++                See the copy
++              </button>
++            ) : (
++              <>
++                <button className={button} onClick={() => setId(null)}>
++                  Real town
++                </button>
++                <button className={button} onClick={() => void drop({ id: copy.id })}>
++                  Throw away
++                </button>
++                {!review?.movedOn && (
++                  <button className={strong} onClick={() => void keep({ id: copy.id })}>
++                    Keep it
++                  </button>
++                )}
++              </>
++            )}
++          </div>
++          {isShown && review && <News {...review} />}
++        </div>
++      )}
++      <World id={isShown ? id : null}>
++        {/* Who is selected, and what time it is, belong to one town. */}
++        <Fragment key={isShown ? id : null}>{children}</Fragment>
++      </World>
++    </>
++  );
++}
++
++type Review = NonNullable<(typeof api.copies.review)['_returnType']>;
++
++const many = (count: number, what: string) =>
++  `${count} ${count === 1 ? what : what.replace(/y$/, 'ie') + 's'}`;
++
++function News({ said, memories, movedOn }: Review) {
++  if (movedOn) return <p className="p-2 text-center">The real town has moved on.</p>;
++  const last = said.at(-1);
++  return (
++    <p className="mx-auto max-w-xl p-2 text-center text-base">
++      {last ? `${last.who}: ${last.text}` : 'Nobody has said anything new yet.'}
++      <br />
++      {said.length > 0 && `${many(said.length, 'new message')}, ${many(memories, 'memory')}`}
++    </p>
++  );
++}
+diff --git a/src/components/FreezeButton.tsx b/src/components/FreezeButton.tsx
+index 2c168f9..e64be3c 100644
+--- a/src/components/FreezeButton.tsx
++++ b/src/components/FreezeButton.tsx
+@@ -1,4 +1,4 @@
+-import { useMutation, useQuery } from 'convex/react';
++import { useMutation, useQuery } from 'convex-elsewhere/react';
+ import { api } from '../../convex/_generated/api';
+ import Button from './buttons/Button';
+ 
+diff --git a/src/components/Game.tsx b/src/components/Game.tsx
+index 7cbb43d..4822e65 100644
+--- a/src/components/Game.tsx
++++ b/src/components/Game.tsx
+@@ -3,7 +3,8 @@ import PixiGame from './PixiGame.tsx';
+ 
+ import { useElementSize } from 'usehooks-ts';
+ import { Stage } from '@pixi/react';
+-import { ConvexProvider, useConvex, useQuery } from 'convex/react';
++import { ConvexProvider, useConvex } from 'convex/react';
++import { World, useQuery, useWorld } from 'convex-elsewhere/react';
+ import PlayerDetails from './PlayerDetails.tsx';
+ import { api } from '../../convex/_generated/api';
+ import { useWorldHeartbeat } from '../hooks/useWorldHeartbeat.ts';
+@@ -16,6 +17,7 @@ export const SHOW_DEBUG_UI = !!import.meta.env.VITE_SHOW_DEBUG_UI;
+ 
+ export default function Game() {
+   const convex = useConvex();
++  const copy = useWorld();
+   const [selectedElement, setSelectedElement] = useState<{
+     kind: 'player';
+     id: GameId<'players'>;
+@@ -51,15 +53,17 @@ export default function Game() {
+                 {/* Re-propagate context because contexts are not shared between renderers.
+ https://github.com/michalochman/react-pixi-fiber/issues/145#issuecomment-531549215 */}
+                 <ConvexProvider client={convex}>
+-                  <PixiGame
+-                    game={game}
+-                    worldId={worldId}
+-                    engineId={engineId}
+-                    width={width}
+-                    height={height}
+-                    historicalTime={historicalTime}
+-                    setSelectedElement={setSelectedElement}
+-                  />
++                  <World id={copy}>
++                    <PixiGame
++                      game={game}
++                      worldId={worldId}
++                      engineId={engineId}
++                      width={width}
++                      height={height}
++                      historicalTime={historicalTime}
++                      setSelectedElement={setSelectedElement}
++                    />
++                  </World>
+                 </ConvexProvider>
+               </Stage>
+             </div>
+diff --git a/src/components/MessageInput.tsx b/src/components/MessageInput.tsx
+index 5354f79..d3c644d 100644
+--- a/src/components/MessageInput.tsx
++++ b/src/components/MessageInput.tsx
+@@ -1,5 +1,5 @@
+ import clsx from 'clsx';
+-import { useMutation, useQuery } from 'convex/react';
++import { useMutation, useQuery } from 'convex-elsewhere/react';
+ import { KeyboardEvent, useRef, useState } from 'react';
+ import { api } from '../../convex/_generated/api';
+ import { Id } from '../../convex/_generated/dataModel';
+diff --git a/src/components/Messages.tsx b/src/components/Messages.tsx
+index 66995ee..cd15204 100644
+--- a/src/components/Messages.tsx
++++ b/src/components/Messages.tsx
+@@ -1,6 +1,6 @@
+ import clsx from 'clsx';
+ import { Doc, Id } from '../../convex/_generated/dataModel';
+-import { useQuery } from 'convex/react';
++import { useQuery } from 'convex-elsewhere/react';
+ import { api } from '../../convex/_generated/api';
+ import { MessageInput } from './MessageInput';
+ import { Player } from '../../convex/aiTown/player';
+diff --git a/src/components/PixiGame.tsx b/src/components/PixiGame.tsx
+index b129a9f..4366270 100644
+--- a/src/components/PixiGame.tsx
++++ b/src/components/PixiGame.tsx
+@@ -6,7 +6,7 @@ import { PixiStaticMap } from './PixiStaticMap.tsx';
+ import PixiViewport from './PixiViewport.tsx';
+ import { Viewport } from 'pixi-viewport';
+ import { Id } from '../../convex/_generated/dataModel';
+-import { useQuery } from 'convex/react';
++import { useQuery } from 'convex-elsewhere/react';
+ import { api } from '../../convex/_generated/api.js';
+ import { useSendInput } from '../hooks/sendInput.ts';
+ import { toastOnError } from '../toasts.ts';
+diff --git a/src/components/PixiViewport.tsx b/src/components/PixiViewport.tsx
+index d32715e..a985a50 100644
+--- a/src/components/PixiViewport.tsx
++++ b/src/components/PixiViewport.tsx
+@@ -19,6 +19,8 @@ export type ViewportProps = {
+ 
+ // https://davidfig.github.io/pixi-viewport/jsdoc/Viewport.html
+ export default PixiComponent('Viewport', {
++  // The canvas is gone before the viewport, and its own clean-up trips over that.
++  config: { destroy: false, destroyChildren: false },
+   create(props: ViewportProps) {
+     const { app, children, viewportRef, ...viewportProps } = props;
+     const viewport = new Viewport({
+diff --git a/src/components/PlayerDetails.tsx b/src/components/PlayerDetails.tsx
+index 332b3e5..2c17157 100644
+--- a/src/components/PlayerDetails.tsx
++++ b/src/components/PlayerDetails.tsx
+@@ -1,4 +1,4 @@
+-import { useQuery } from 'convex/react';
++import { useQuery } from 'convex-elsewhere/react';
+ import { api } from '../../convex/_generated/api';
+ import { Id } from '../../convex/_generated/dataModel';
+ import closeImg from '../../assets/close.svg';
+diff --git a/src/components/buttons/InteractButton.tsx b/src/components/buttons/InteractButton.tsx
+index bab81ba..6332482 100644
+--- a/src/components/buttons/InteractButton.tsx
++++ b/src/components/buttons/InteractButton.tsx
+@@ -1,7 +1,8 @@
+ import Button from './Button';
+ import { toast } from 'react-toastify';
+ import interactImg from '../../../assets/interact.svg';
+-import { useConvex, useMutation, useQuery } from 'convex/react';
++import { useConvex } from 'convex/react';
++import { useMutation, useQuery, useWorld } from 'convex-elsewhere/react';
+ import { api } from '../../../convex/_generated/api';
+ // import { SignInButton } from '@clerk/clerk-react';
+ import { ConvexError } from 'convex/values';
+@@ -23,6 +24,7 @@ export default function InteractButton() {
+   const isPlaying = !!userPlayerId;
+ 
+   const convex = useConvex();
++  const copy = useWorld();
+   const joinInput = useCallback(
+     async (worldId: Id<'worlds'>) => {
+       let inputId;
+@@ -36,12 +38,12 @@ export default function InteractButton() {
+         throw e;
+       }
+       try {
+-        await waitForInput(convex, inputId);
++        await waitForInput(convex, inputId, copy);
+       } catch (e: any) {
+         toast.error(e.message);
+       }
+     },
+-    [convex],
++    [convex, copy],
+   );
+ 
+   const joinOrLeaveGame = () => {
+diff --git a/src/components/buttons/MusicButton.tsx b/src/components/buttons/MusicButton.tsx
+index 427fd84..a3b3f62 100644
+--- a/src/components/buttons/MusicButton.tsx
++++ b/src/components/buttons/MusicButton.tsx
+@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
+ import volumeImg from '../../../assets/volume.svg';
+ import { sound } from '@pixi/sound';
+ import Button from './Button';
+-import { useQuery } from 'convex/react';
++import { useQuery } from 'convex-elsewhere/react';
+ import { api } from '../../../convex/_generated/api';
+ 
+ export default function MusicButton() {
+diff --git a/src/hooks/sendInput.ts b/src/hooks/sendInput.ts
+index 6607261..8774883 100644
+--- a/src/hooks/sendInput.ts
++++ b/src/hooks/sendInput.ts
+@@ -1,10 +1,16 @@
+ import { ConvexReactClient, useConvex } from 'convex/react';
++import { useWorld } from 'convex-elsewhere/react';
+ import { InputArgs, InputReturnValue, Inputs } from '../../convex/aiTown/inputs';
+ import { api } from '../../convex/_generated/api';
+ import { Id } from '../../convex/_generated/dataModel';
+ 
+-export async function waitForInput(convex: ConvexReactClient, inputId: Id<'inputs'>) {
+-  const watch = convex.watchQuery(api.aiTown.main.inputStatus, { inputId });
++export async function waitForInput(
++  convex: ConvexReactClient,
++  inputId: Id<'inputs'>,
++  copy: string | null,
++) {
++  const world = copy ?? undefined;
++  const watch = convex.watchQuery(api.aiTown.main.inputStatus, { inputId, world });
+   let result = watch.localQueryResult();
+   // The result's undefined if the query's loading and null if the input hasn't
+   // been processed yet.
+@@ -44,8 +50,10 @@ export function useSendInput<Name extends keyof Inputs>(
+   name: Name,
+ ): (args: InputArgs<Name>) => Promise<InputReturnValue<Name>> {
+   const convex = useConvex();
++  const copy = useWorld();
+   return async (args) => {
+-    const inputId = await convex.mutation(api.world.sendWorldInput, { engineId, name, args });
+-    return await waitForInput(convex, inputId);
++    const world = copy ?? undefined;
++    const inputId = await convex.mutation(api.world.sendWorldInput, { engineId, name, args, world });
++    return await waitForInput(convex, inputId, copy);
+   };
+ }
+diff --git a/src/hooks/serverGame.ts b/src/hooks/serverGame.ts
+index 6c4c343..a1536cd 100644
+--- a/src/hooks/serverGame.ts
++++ b/src/hooks/serverGame.ts
+@@ -5,7 +5,7 @@ import { World } from '../../convex/aiTown/world.ts';
+ import { WorldMap } from '../../convex/aiTown/worldMap.ts';
+ import { Id } from '../../convex/_generated/dataModel';
+ import { useMemo } from 'react';
+-import { useQuery } from 'convex/react';
++import { useQuery } from 'convex-elsewhere/react';
+ import { api } from '../../convex/_generated/api';
+ import { parseMap } from '../../convex/util/object.ts';
+ 
+diff --git a/src/hooks/useWorldHeartbeat.ts b/src/hooks/useWorldHeartbeat.ts
+index f9f4ad8..f892329 100644
+--- a/src/hooks/useWorldHeartbeat.ts
++++ b/src/hooks/useWorldHeartbeat.ts
+@@ -1,4 +1,4 @@
+-import { useMutation, useQuery } from 'convex/react';
++import { useMutation, useQuery } from 'convex-elsewhere/react';
+ import { useEffect } from 'react';
+ import { api } from '../../convex/_generated/api';
+ import { WORLD_HEARTBEAT_INTERVAL } from '../../convex/constants';
+diff --git a/tsconfig.json b/tsconfig.json
+index 8596383..b9cf61d 100644
+--- a/tsconfig.json
++++ b/tsconfig.json
+@@ -9,7 +9,7 @@
+     "noEmit": true,
+     "esModuleInterop": true,
+     "module": "esnext",
+-    "moduleResolution": "node",
++    "moduleResolution": "bundler",
+     "resolveJsonModule": true,
+     "isolatedModules": true,
+     "jsx": "preserve",

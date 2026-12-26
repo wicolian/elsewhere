@@ -51,7 +51,12 @@ export async function noes(ctx: QueryCtx, id: Id<"days">): Promise<No[]> {
   ];
 }
 
-type Pulled = { told: { says: string; done: boolean }[]; outcome: Doc<"agents">["outcome"]; doing: string };
+type Pulled = {
+  told: { says: string; done: boolean }[];
+  outcome: Doc<"agents">["outcome"];
+  doing: string;
+  now: Day;
+};
 /** Levers pulled by an agent in its own copy. The copy and the day come from its row, never from what it says. */
 export async function pullFor(
   ctx: MutationCtx,
@@ -59,7 +64,7 @@ export async function pullFor(
   pulls: Pull[],
   { strict = false, isAfresh = false, not = [] as No[] } = {},
 ): Promise<Pulled> {
-  const { told, outcome }: Omit<Pulled, "doing"> = await ctx.runMutation(internal.levers.byCrew, {
+  const { told, outcome, now }: Omit<Pulled, "doing"> = await ctx.runMutation(internal.levers.byCrew, {
     world: agent.world,
     day: agent.day,
     pulls,
@@ -71,6 +76,7 @@ export async function pullFor(
     told,
     outcome: outcome ?? agent.outcome,
     doing: told.findLast(({ done }) => done)?.says ?? agent.doing,
+    now,
   };
 }
 
@@ -167,7 +173,7 @@ export const tryLevers = internalMutation({
         works: true,
         day: null,
       };
-    const { told, outcome, doing } = await pullFor(ctx, agent, pulls, {
+    const { told, outcome, doing, now } = await pullFor(ctx, agent, pulls, {
       not: await noes(ctx, agent.day),
       isAfresh,
     });
@@ -179,7 +185,7 @@ export const tryLevers = internalMutation({
         left,
       ),
       works: left?.length === 0,
-      day: await ctx.runQuery(internal.crew.dayIn, { world: agent.world, day: agent.day }),
+      day: now,
     };
   },
 });

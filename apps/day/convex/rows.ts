@@ -70,6 +70,21 @@ export async function save(ctx: Pick<MutationCtx, "db">, row: Doc<"days">, befor
   }
 }
 
+/** The day as `load` finds it after this `save`, without reading it again: the rows in their old order, and new ones after them. */
+export function asSaved(before: Day, after: Day): Day {
+  const inOrder = <Row extends { key: string }>(old: readonly Row[], now: readonly Row[]): Row[] => {
+    const place = new Map(old.map(({ key }, at) => [key, at]));
+    const at = ({ key }: Row) => place.get(key) ?? old.length;
+    return now.toSorted((a, b) => at(a) - at(b));
+  };
+  return {
+    ...after,
+    people: inOrder(before.people, after.people),
+    things: inOrder(before.things, after.things),
+    blocks: inOrder(before.blocks, after.blocks),
+  };
+}
+
 /** A field that not every row has. When a row has one no longer, it must go from the database too. */
 const EXTRAS = ["ride", "early", "sure", "whose", "about", "met", "whole"] as const;
 const withoutExtras = (row: object) =>

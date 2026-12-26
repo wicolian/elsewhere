@@ -2,6 +2,7 @@ export * from "./types.ts";
 export { SAMPLES } from "./samples/index.ts";
 export { applyShock } from "./shock.ts";
 export { nowIn } from "./now.ts";
+export { expectedBy, isWaitingFor, needsMoreTime } from "./due.ts";
 export { problems } from "./problems.ts";
 export {
   agree,
@@ -46,8 +47,9 @@ export type { Way, Ways } from "./plan/ways.ts";
 export { whoIsOnlyMet } from "./read/only-met.ts";
 export { hourNotIn } from "./read/hour.ts";
 export { heeded } from "./read/not-to-miss.ts";
-export { wishesIn } from "./read/wishes.ts";
-export { withoutWish, withWishes } from "./wishes/join.ts";
+export { isSoon } from "./read/soon.ts";
+export { isAsking, wishesIn } from "./read/wishes.ts";
+export { sayWish, withoutWish, withWishes } from "./wishes/join.ts";
 export { needsPlan, unkept } from "./wishes/unkept.ts";
 export type { Unkept } from "./wishes/unkept.ts";
 export { read } from "./read/read.ts";

@@ -82,6 +82,7 @@ import {
 export type Trouble = {
   shock: Shock;
   /** What each of the clauses does by itself. Null for what nobody understood. */ each: (Shock | null)[];
+  /** Which of them make every way longer, and do not say how long it takes. */ guessedWay: boolean[];
   /** Said, and not understood. */ missed: number[];
   /** Said, understood, and still a bit of a guess. */ guessed: { clause: number; says: string }[];
 };
@@ -96,7 +97,8 @@ export function wrongWith(day: Day, clauses: readonly News[], people: People): T
   const missed: number[] = [],
     guessed: Trouble["guessed"] = [],
     heard: string[] = [],
-    each: Trouble["each"] = [];
+    each: Trouble["each"] = [],
+    guessedWay: boolean[] = [];
   for (const [i, news] of clauses.entries()) {
     const clause = new Clause(day, shock, people, news, (says) => guessed.push({ clause: i, says }));
     const was = { ...shock, add: [...shock.add], move: [...shock.move], stuck: [...shock.stuck] },
@@ -111,10 +113,12 @@ export function wrongWith(day: Day, clauses: readonly News[], people: People): T
     }
     if (isHeard) heard.push(clause.why);
     else missed.push(i);
-    each.push(isHeard ? since(was, had, shock, clause.why) : null);
+    const does = isHeard ? since(was, had, shock, clause.why) : null;
+    each.push(does);
+    guessedWay.push(!!does && does.travel !== null && !clause.length());
   }
   shock.says = [...new Set(heard)].join(" ");
-  return { shock, each, missed, guessed };
+  return { shock, each, guessedWay, missed, guessed };
 }
 
 /** What has come on top. */

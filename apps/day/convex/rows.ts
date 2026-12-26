@@ -1,6 +1,6 @@
 // Between the rows in the database and a `Day`, which is what the rules in `day-rules` work with.
-import { changedRows } from "day-rules";
-import type { Day } from "day-rules";
+import { changedRows, sayWish } from "day-rules";
+import type { Day, Wish } from "day-rules";
 import type { WithoutSystemFields } from "convex/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
@@ -29,17 +29,24 @@ export async function load(ctx: Reader, row: Doc<"days">): Promise<Day> {
     rowsOf(ctx, "blocks", row._id),
   ]);
   const typed = row.troubles?.filter(({ acts }) => acts).length ?? 0;
-  return {
+  const day: Day = {
     minute: minuteOf(row.midnight, ctx.now?.() ?? Date.now()),
     travel: row.travel,
     wrong: row.wrong,
     people: people.map(bare),
     things: things.map(bare),
     blocks: blocks.map(bare),
-    ...(row.wishes?.length ? { wishes: row.wishes } : {}),
     ...(row.shocks.length + typed > 1 ? { several: true as const } : {}),
     ...(row.troubles?.length ? { troubles: row.troubles } : {}),
   };
+  const isGone = (one: Wish) => "thing" in one && !day.things.some(({ key }) => key === one.thing);
+  // A thing that stays is said with its hour, and that is the hour it has now.
+  return row.wishes?.length
+    ? {
+        ...day,
+        wishes: row.wishes.map((one) => ({ ...one, says: isGone(one) ? one.says : sayWish(day, one) })),
+      }
+    : day;
 }
 
 /** Write what is different, and only that. The rules hand back an untouched row as the very same object. */
@@ -86,7 +93,7 @@ export function asSaved(before: Day, after: Day): Day {
 }
 
 /** A field that not every row has. When a row has one no longer, it must go from the database too. */
-const EXTRAS = ["ride", "early", "sure", "whose", "about", "met", "whole"] as const;
+const EXTRAS = ["ride", "early", "sure", "whose", "about", "met", "whole", "due", "ours"] as const;
 const withoutExtras = (row: object) =>
   Object.fromEntries(EXTRAS.filter((field) => field in row).map((field) => [field, undefined]));
 /** A diff says null for what a row did not have. Only `whose` can also be null: a thing that was nobody's. */

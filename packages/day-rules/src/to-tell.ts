@@ -1,3 +1,4 @@
+import { expectedBy, isStartAgreed, needsMoreTime, readyAt } from "./due.ts";
 import { isNamedIn } from "./fixed.ts";
 import { cameFrom, originOf } from "./parts.ts";
 import { isAhead } from "./problems.ts";
@@ -145,12 +146,13 @@ function changesIn(after: Day, was: Thing, now: Thing, isPart: boolean): Matters
   const isCut =
     isPart ||
     after.things.some((t) => t !== now && originOf(t.key) === originOf(was.key) && t.start >= now.end);
-  const isMoved = !isPart && now.start !== was.start;
+  // By four is by four, whenever you do it.
+  const isMoved = !isPart && now.start !== was.start && (!was.due || needsMoreTime(was, now));
   return [
     ...(now.doer !== was.doer ? ["hands" as const] : []),
     ...(isMoved ? ["time" as const] : []),
     ...(!isPart && now.where !== was.where ? ["place" as const] : []),
-    ...(!isMoved && !isCut && now.end < was.end ? ["early" as const] : []),
+    ...(!isMoved && !isCut && !was.due && now.end < was.end ? ["early" as const] : []),
   ];
 }
 
@@ -181,7 +183,9 @@ function tell(before: Day, after: Day, { who, was, news }: Unheard): string {
           ? `${does("has")} to wait for another day`
           : `you can't ${!i && name && doThing(was) ? doThing(was)!.replace(/^teach the /, "teach your ") : `make ${it}`} today`;
       case "time":
-        return `${does("moves")} from ${clock(was.start)} to ${clock(now.start)}`;
+        if (was.due)
+          return `${does("is")} done by ${clock(readyAt(now))} and not by ${clock(expectedBy(was))}`;
+        return `${does("moves")} ${isStartAgreed(was) ? `from ${clock(was.start)} ` : ""}to ${clock(now.start)}`;
       case "place":
         return `${does("is")} ${now.where === HOME ? "at your home" : now.place === "online" ? "online" : `at ${now.where}`} now`;
       case "hands":

@@ -1,9 +1,11 @@
+import { isDoneBy } from "../due.ts";
 import { isFixed } from "../fixed.ts";
 import { isRide } from "../journey.ts";
 import { kindOf } from "../kinds.ts";
 import { literal } from "../literal.ts";
 import { problems } from "../problems.ts";
 import { fetchedAt, fetching, IS_DONE, isFetched, isLeft, soonestFree } from "../read/collect.ts";
+import { deadlineIn, waitsFor } from "../read/deadline.ts";
 import { fitted, fromHome } from "../read/fit.ts";
 import type { Row } from "../read/fit.ts";
 import { People } from "../read/people.ts";
@@ -319,13 +321,34 @@ class Accountant {
         guessed: { start: false, end: end === null && !isFirm },
       };
     }
-    if (by !== null)
+    if (by !== null) {
+      const at = { start: Math.max(by - minutes, 0), end: by };
       return {
-        thing: { ...thing, start: Math.max(by - minutes, 0), end: by },
+        thing:
+          minuteIn(told.by) === null
+            ? { ...thing, ...at, ours: true }
+            : this.#dueBy({ ...thing, ...at }, told.said),
         guessed: { start: true, end: false },
       };
+    }
     if (!isTheWay(title)) this.#open.push({ thing, minutes });
     return null;
+  }
+
+  /** "My boss Vilma wants the report by 4": it is ready then, and only Vilma can say that later is fine too. */
+  #dueBy(thing: Thing, said: string): Thing {
+    // The reader may have copied only "the report by 4", and who wants it stands right before that.
+    const clause = this.#text.split(/[,;\n]|\. /).find((one) => one.includes(said)) ?? said,
+      words = clause.replace(/,? (?:by|before|until|till|no later than|at the latest)\b.*$/i, "");
+    const to = deadlineIn(words, this.#people).to ?? waitsFor(thing.title, this.#people),
+      isAdult = to !== null && to.key !== thing.doer && (to.role === "adult" || to.role === "desk");
+    return {
+      ...thing,
+      with: isAdult ? [...new Set([...thing.with, to.key])] : thing.with,
+      // They can't miss it, and can still do it sooner.
+      firm: thing.firm.filter((what) => what !== "time"),
+      due: { by: thing.end, to: isAdult ? to.key : null },
+    };
   }
 
   #place(told: Pick<ToldThing, "place" | "where">, title: string, child: Person | undefined) {
@@ -517,7 +540,8 @@ class Accountant {
           )
         )
           return;
-        for (const { key, start, end } of things) {
+        for (const thing of things) {
+          const { key, start, end } = thing;
           // "I won't be out before three" is when it ends.
           const over = NOT_OVER.test(news.said) ? (until ?? from) : null;
           if (over !== null && over !== start) {
@@ -534,7 +558,7 @@ class Accountant {
           // "The match moved to ten" says no end. Models write the old one down, and an hour becomes three.
           const stops = until === end && !this.#saysEnd(news.said, end) ? null : until;
           // A deadline that moves is when it has to be done, and not when you start.
-          if (from !== null && stops === null && DEADLINE.test(news.said)) {
+          if (from !== null && stops === null && (isDoneBy(thing) || DEADLINE.test(news.said))) {
             shock.move.push({ thing: key, start: Math.max(begins - (end - start), 0), end: begins });
             continue;
           }

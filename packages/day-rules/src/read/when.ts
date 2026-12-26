@@ -19,12 +19,16 @@ export type Draft = {
   kind: Kind | null;
   child: Person | undefined;
   near: Near | null;
+  /** Who it has to be ready for, when they said by when. */
+  waits: string | null;
 };
 export type When = {
   start: Minute;
   end: Minute;
   guessed: Guessed[];
   /** What we took one way, and could have taken another. */ says: string | null;
+  /** They only said by when. */
+  due?: { by: Minute; begins?: true };
 };
 
 const NINE = 9 * 60,
@@ -327,9 +331,17 @@ function atItsTime(
     guessed.push("half");
     says = `Is ${name} at ${clock(start)} or ${clock(other)}? I took ${clock(start)}.`;
   }
-  return { start: from, end: to, guessed, says };
+  const due = isDoneBy(draft)
+    ? { by: to }
+    : role === "by" && end === null
+      ? { by: from, begins: true as const }
+      : null;
+  return { start: from, end: to, guessed, says, ...(due ? { due } : {}) };
 }
 
+/** They said by when, and not when. */
+export const isBy = ({ time, words }: Piece): boolean =>
+  time !== null && time.end === null && (time.role === "by" || HANDED_IN.test(words));
 const isDoneBy = ({ piece, thing }: Draft): boolean =>
   (piece.time!.role === "by" &&
     (doThing(thing) !== null || !(BEGINS_BY.test(thing.title) || AT_A_PLACE.test(piece.words)))) ||

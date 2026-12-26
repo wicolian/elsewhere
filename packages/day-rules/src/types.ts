@@ -84,6 +84,13 @@ export type Thing = {
   sure?: true;
   /** Somebody else is in it, and they said until when it goes. Whoever that is has to say yes before it ends sooner. */
   whole?: true;
+  /**
+   * The latest it can be over, in their words "by 4". `to`: who waits for it and can give more time, null when nobody is known.
+   * `begins`: they have to be there by then ("at the airport by 4"), so it is the latest it can begin.
+   */
+  due?: { by: Minute; to: string | null; begins?: true };
+  /** We chose when it begins, because nobody said. So nobody is told that it was agreed for then. */
+  ours?: true;
 };
 
 /** where null: can do nothing. where set: has to be at that place, and can still do things there or online. */

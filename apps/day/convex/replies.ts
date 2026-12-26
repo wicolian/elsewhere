@@ -154,8 +154,22 @@ async function take(
     });
     await remember(ctx, letter.day, name, thing.title);
   }
+  // Nobody can want it to stay with whoever has just said no.
+  const day = refused.length ? await ctx.db.get("days", letter.day) : null;
+  const wishes = day?.wishes?.flatMap((one) => {
+    const thing = one.kind === "keep" && refused.find(({ key }) => key === one.thing);
+    return thing ? withoutTheirs(one, thing.doer === letter.to) : [one];
+  });
+  if (wishes) await ctx.db.patch("days", letter.day, { wishes });
   if (refused.length) await tellPlans(ctx, letter.day);
   else if (letter.asks) await letGo(ctx, letter.day);
+}
+
+type Stays = Extract<NonNullable<Doc<"days">["wishes"]>[number], { kind: "keep" }>;
+/** Who it is with goes by whoever does it, and its hour and place by everybody else in it. */
+function withoutTheirs(wish: Stays, isDoer: boolean): Stays[] {
+  const what = wish.what.filter((one) => (isDoer ? one !== "who" : one === "who" || one === "today"));
+  return what.length ? [{ ...wish, what }] : [];
 }
 
 /** Somebody with an account does not have to ask the same person the same thing twice. */

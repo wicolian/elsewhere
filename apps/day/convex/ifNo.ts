@@ -1,6 +1,15 @@
 // What it means when somebody says no, in a sentence for the person whose day it is. It is worked out when the question is
 // asked, because only then the day before and the day after it are both there.
-import { clock, doThing, nameThing, ofTheirs, without } from "day-rules";
+import {
+  clock,
+  doThing,
+  expectedBy,
+  isWaitingFor,
+  nameThing,
+  needsMoreTime,
+  ofTheirs,
+  without,
+} from "day-rules";
 import type { Day } from "day-rules";
 
 /** From here on the rules say from when until when, and not just when. */
@@ -16,6 +25,9 @@ export function ifNo(before: Day, after: Day, to: string, about: string[]): IfNo
       const name = person?.name ?? "They",
         was = before.things.find(({ key }) => key === now.key);
       const thing = { title: without(now.title, name) };
+      // They were asked for more time, and no more than that.
+      if (was?.due && isWaitingFor(was, to) && needsMoreTime(was, now))
+        return { thing: now.key, says: `${name} needs ${nameThing(thing)} by ${clock(expectedBy(was))}.` };
       // Somebody who can't look after Leo until 3:30 may well do it later. For a quick thing the hour does not matter.
       const isNew = !was || (was.doer !== to && now.doer === to),
         lasts = now.light || now.end - now.start >= LONG;

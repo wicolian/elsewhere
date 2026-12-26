@@ -2,6 +2,8 @@
 // answer: what was done, or the true reason why not. "Done" is only said when all of it is.
 import { agree, changes, clock, doesThing, nameThing, upper, wishesIn, withWishes } from "day-rules";
 import type { Change, Day, Thing } from "day-rules";
+import { heardIn } from "./heard";
+import type { Fresh } from "./heard";
 import { NOTHING_ELSE, nothing, SO } from "./job";
 import type { Began, Did, Job } from "./job";
 import { plainly, split, thingsIn } from "./plain";
@@ -94,10 +96,15 @@ export async function several(began: Began, parts: string[], attempt: Try): Prom
   const changed = answers.some(({ did }) => did?.changed);
   return {
     ...{ day: at.day, pulls: at.pulls, isAfresh: at.isAfresh, changed, offers: inTurn(offers) },
+    heard: allOf(answers.map(({ did, from }, i) => did && heardIn({ ...began, now: from }, parts[i]!, did))),
     says: [...(isAll && changed ? ["Done."] : []), ...new Set(once(says))].join(" "),
   };
 }
 
+const allOf = (all: (Fresh | null)[]): Fresh => ({
+  wishes: all.flatMap((one) => one?.wishes ?? []),
+  gone: all.flatMap((one) => one?.gone ?? []),
+});
 const rowOf = (day: Day, key: string) =>
   JSON.stringify(day.things.find((thing) => thing.key === key) ?? null);
 const isDoneAlready = ({ did }: Answer) => !!did && !did.changed && did.no === undefined && did.says === SO;
@@ -112,10 +119,11 @@ function together(job: Job, parts: string[]): Did | null {
   if (typeof day === "string" || missing(job, day).length) return null;
   // One of two hours for the same thing is not done.
   if (new Set(wishes.map((wish) => wish!.thing.key)).size < wishes.length) return null;
-  return {
+  const did: Did = {
     ...{ ...nothing(job), day, pulls: all, changed: true },
     says: ["Done.", ...new Set(changes(job.now, day).map(({ says }) => says))].join(" "),
   };
+  return { ...did, heard: allOf(parts.map((text) => heardIn(job, text, did))) };
 }
 
 /** The first of each, then the second of each, until there are enough. */

@@ -74,7 +74,7 @@ export const thingsNotPeople = (day: Day, text: string): Thing[] => {
   return thingsIn(day, text).filter(({ title }) => !desks.some((name) => name.endsWith(flat(title))));
 };
 /** Whoever can be asked and is named in these words. */
-function namesIn(day: Day, text: string): string[] {
+export function namesIn(day: Day, text: string): string[] {
   const words = new Set((flat(text).match(/[\p{L}\d'-]+/gu) ?? []).map((word) => word.replace(/'s$/, "")));
   return day.people
     .filter(({ role }) => role === "adult" || role === "desk")

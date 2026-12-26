@@ -11,6 +11,7 @@ import { byItsHour } from "./by-its-hour.ts";
 import type { ByHour } from "./by-its-hour.ts";
 import type { People } from "./people.ts";
 import { SCHOOL } from "./sounds.ts";
+import { isSoon } from "./soon.ts";
 import { lengthsIn, timesIn } from "./times.ts";
 import type { Time } from "./times.ts";
 
@@ -248,7 +249,7 @@ export class Clause {
     return said && Number(said[1]) < 24 ? Number(said[1]) * 60 + Number(said[2] ?? 0) : null;
   }
 
-  length = (): number | null => [...lengthsIn(this.low)][0]?.minutes ?? null;
+  length = (): number | null => (isSoon(this.low) ? null : ([...lengthsIn(this.low)][0]?.minutes ?? null));
 
   /** "3" is the 3 that makes sense: not over yet, and in the hours of such a thing. */
   settled(time: Time, near: Minute, thing?: Thing, least = 0): Minute {

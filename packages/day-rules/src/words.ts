@@ -50,7 +50,7 @@ const VERBS = new Set(
   (
     "pick drop look watch call buy take walk meet finish get collect fetch bring send write visit return clean cook make " +
     "teach open close repair feed wait pack fix water ring see do go help prepare post pay mind babysit book order wash plan read study bake tidy hand " +
-    "print sign give grab run renew file submit practise revise drive move set hang mow build change shop work paint hoover vacuum wrap invoice iron deliver interview let be"
+    "print sign give grab run renew file submit practise revise drive move set hang mow build change shop work paint hoover vacuum wrap invoice iron deliver interview let be email publish upload forward reply respond"
   ).split(" "),
 );
 const VERB_NEXT = /^(with|from|for|about|and|at|on|in|of|through)$/;
@@ -59,7 +59,7 @@ const NEEDS_NOTHING =
   /^(be|wait|look|pack|cook|bake|clean|tidy|shop|study|revise|prepare|practise|work|meet)$/;
 /** A book club books nothing, and a post office posts nothing. */
 const NOT_DOING =
-  /^(be(?! with)|interview (?!an? |the |my )|work (?!with|from|for|on|at|in)|study (group|session|hall|leave)|book (club|group|fair|launch|signing)|post office|run club|return (flight|train|trip)|watch party|call cent|set design|paint (job|shop|party|class|night)|invoice (review|run|meeting|check)|iron man)/i;
+  /^(be(?! with)|interview (?!an? |the |my )|work (?!with|from|for|on|at|in)|study (group|session|hall|leave)|book (club|group|fair|launch|signing)|post office|run club|return (flight|train|trip)|watch party|call cent|set design|paint (job|shop|party|class|night)|invoice (review|run|meeting|check)|iron man|(?:email|publish|upload|forward) (?!(?:the|a|an|my|our|your) ))/i;
 
 const BASE: Record<string, string> = {
   taking: "take",

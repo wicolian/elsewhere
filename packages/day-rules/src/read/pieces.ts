@@ -1,5 +1,6 @@
 import { kindOf } from "../kinds.ts";
 import { isAction } from "../words.ts";
+import { isDoneThere } from "./deadline.ts";
 import type { PartOfDay } from "./halves.ts";
 import { findAll, flat, inside, trim } from "./text.ts";
 import type { Span } from "./text.ts";
@@ -19,6 +20,8 @@ export type Piece = Span & {
   isNext: boolean;
   /** It begins a sentence, or goes back in time: "before that". */
   opens: boolean;
+  /** A place that shuts then. */
+  shuts?: true;
 };
 
 /** After any of these somebody goes on about something else. */
@@ -27,7 +30,7 @@ const BREAK = new RegExp(
     "\\n+",
     ";",
     "(?<!\\b[ap]\\.m)[.!?]+(?=\\s|$)",
-    ",(?!\\d{3}\\b)",
+    ",(?!\\d{3}\\b|\\s*(?:at )?the (?:very )?latest\\b)",
     ":(?=\\s|$)",
     "\\s(?:[|+>]|/{1,2}|\\|\\|)\\s",
     "\\s*(?:-+>|=+>|→|»)\\s*",
@@ -128,8 +131,16 @@ function pieceOf(text: string, low: string, span: Span, time: Time | null, part:
   const said = inside(low, span),
     isEnd = time !== null && time.end === null && ENDED.test(words);
   if (isEnd) [words, time] = [words.replace(ENDED, " "), { ...time!, role: "until" }];
-  if (time !== null && time.end === null && SHUTS.test(words))
-    [words, time] = [words.replace(SHUTS, " "), { ...time, role: "by" }];
+  const isShut = time !== null && time.end === null && SHUTS.test(words);
+  if (isShut) [words, time] = [words.replace(SHUTS, " "), { ...time!, role: "by" }];
+  // "I have until 4 to finish the slides"
+  if (
+    time?.role === "until" &&
+    !time.end &&
+    HAS_UNTIL.test(low.slice(span.from, time.from)) &&
+    /^\s*to\b/.test(low.slice(time.to))
+  )
+    time = { ...time, role: "by" };
   return {
     ...span,
     words: words
@@ -141,6 +152,7 @@ function pieceOf(text: string, low: string, span: Span, time: Time | null, part:
     part: partIn(said) ?? part,
     under: part,
     isNext: IS_NEXT.test(said),
+    ...(isShut ? { shuts: true as const } : {}),
     opens: /[.!?]\s*$/.test(low.slice(0, span.from)) || GOES_BACK.test(said),
   };
 }
@@ -184,7 +196,11 @@ export function cuts(low: string, span: Span, times: Time[]): Span[] {
   if (last) {
     const more = and(last.to, span.to),
       earlier = and(span.from, first!.from);
-    if (more && isThing(more.to, span.to)) at.push(more.from);
+    const isThere =
+      more &&
+      SHUTS_THEN.test(low.slice(span.from, last.from)) &&
+      isDoneThere(low.slice(span.from, last.from), low.slice(more.to, span.to));
+    if (more && (isThere || isThing(more.to, span.to))) at.push(more.from);
     else if (SOMEBODY_NEW.test(inside(low, { from: last.to, to: span.to })) && !timeFirst) at.push(last.to);
     if (earlier && isThing(span.from, earlier.from) && isThing(earlier.to, first!.from))
       at.unshift(earlier.from);
@@ -195,8 +211,10 @@ export function cuts(low: string, span: Span, times: Time[]): Span[] {
 /** "Night shift ended at 7", "work finishes 4.30" */
 /** "The chemist shuts at 5": whoever has the chemist on their list has to be there by then. */
 const SHUTS = /(?<=\p{L}) (?:only |is )?(?:shuts?|closes?|closing|open until|open till)\s*$/iu;
+const SHUTS_THEN = /\b(?:shuts?|closes?|closing|is open)\s*$/;
+const HAS_UNTIL = /\b(?:have|has|got|given|gave me|only)\s*$/;
 const ENDED =
-  /(?<=\p{L}) (?:(?:that|which) )?(?:ended|ends|ending|finished|finishes|finishing|is over|was over)\s*$/iu;
+  /(?<=\p{L})(?<!\bbe) (?:(?:that|which) )?(?:ended|ends|ending|finished|finishes|finishing|is over|was over)\s*$/iu;
 /** "Flight 14:55, land 18:20" */
 const ARRIVES =
   /^(?:and |i |we |it )*(?:lands?|landing|arrives?|arriving|gets? (?:in|there)|due in)(?: (?:in|at) [a-z]+)?$/;
@@ -211,6 +229,10 @@ function add(low: string, pieces: Piece[], next: Piece): void {
     pieces[pieces.length - 1] = { ...last!, to: next.to, ...more };
   };
   if (!last) pieces.push(next);
+  // The post office shuts at four, and that is by when the parcel has to be there.
+  else if (last.shuts && !next.time && isDoneThere(last.words, next.words))
+    join({ words: next.words, minutes: next.minutes ?? last.minutes });
+  else if (next.shuts && !last.time && isDoneThere(next.words, last.words)) join({ time: next.time });
   else if (!last.time && next.time && isOnlyTimes(low, next, [next.time]))
     join({ time: next.time, part: next.part ?? last.part });
   // "8am, breakfast" is one thing. In "clients at 6, 7 and 8am, breakfast" the 8 is a client.

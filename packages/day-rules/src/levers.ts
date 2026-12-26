@@ -2,6 +2,7 @@
 import * as z from "zod/mini";
 import { changes } from "./changes.ts";
 import { isCrowd } from "./crowd.ts";
+import { holds, isPromised, latestStart } from "./due.ts";
 import { handed } from "./favours.ts";
 import { aboutChild, canTake, goesOnWithoutYou, isFixed, isOnTheirSide } from "./fixed.ts";
 import { isRide, isThere } from "./journey.ts";
@@ -235,9 +236,13 @@ function helper(day: Day, thing: Thing, to: string): string {
     );
   return to;
 }
+/** "The report has to be done by 4 pm" */
+const sayDue = (thing: Thing) =>
+  `${nameThing(thing)} ${agree(thing, "has")} to be ${thing.due!.begins ? "" : "done "}by ${clock(thing.due!.by)}`;
 /** Somebody is waiting for it, so it cannot simply go away. */
 function letGo(day: Day, key: string): Thing {
   const thing = open(day, key);
+  if (holds(day, thing)) refuse(`${sayDue(thing)}. Do it before that, or hand it to somebody.`);
   if (isFixed(day, thing, "today"))
     refuse(
       `${doThing(thing) ? `Somebody has to ${doThing(thing)}` : `${nameThing(thing)} ${agree(thing, "has")} to happen`} today. Hand it to somebody instead.`,
@@ -278,6 +283,8 @@ const move = lever({
       refuse(`${clock(start)} is the middle of the night. Pick ${clock(earliestIn(day))} or later.`);
     if (start > latestIn(day))
       refuse(`${clock(start)} is too late to start. Pick ${clock(latestIn(day))} or earlier.`);
+    if (start > latestStart(day, thing))
+      refuse(`${sayDue(thing)}. Pick ${clock(latestStart(day, thing))} or earlier.`);
     const trip = otherSide(day, thing, start);
     if (trip)
       refuse(
@@ -288,7 +295,9 @@ const move = lever({
       refuse(
         `${nameThing(thing)} ${agree(thing, "comes")} before ${nameThing(next)}. Pick a time before ${clock(next.start)}.`,
       );
-    return replace(day, thing, { ...thing, start, end: start + thing.end - thing.start, stuck: null });
+    // From now on this is what they heard.
+    const { ours: _, ...rest } = thing;
+    return replace(day, thing, { ...rest, start, end: start + thing.end - thing.start, stuck: null });
   },
 });
 
@@ -366,6 +375,10 @@ const drop = lever({
   args: z.strictObject({ thing: aThing }),
   act: (day, { thing: key }) => {
     const thing = letGo(day, key);
+    if (isPromised(day, thing))
+      refuse(
+        `${sayDue(thing)}, and ${whoIn(day, thing.due!.to)} is waiting for it. Leave it for another day, and they get asked.`,
+      );
     return replace(day, thing, { ...thing, state: "off" });
   },
 });

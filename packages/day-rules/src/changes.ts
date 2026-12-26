@@ -1,3 +1,4 @@
+import { expectedBy, isStartAgreed, needsMoreTime, readyAt } from "./due.ts";
 import { goesOnWithoutYou } from "./fixed.ts";
 import { cameFrom, originOf } from "./parts.ts";
 import { driverOf, inThing } from "./problems.ts";
@@ -141,7 +142,21 @@ function differences(day: Day, was: Thing, now: Thing, isPart: boolean): Change[
       ),
     ];
   const endsAsBefore = now.start !== was.start && now.end === was.end && !isPart;
-  if (now.start !== was.start)
+  if (needsMoreTime(was, now))
+    found.push(
+      one(
+        "moved",
+        `${does("is")} ${was.due!.begins ? "" : "done "}by ${clock(readyAt(now))} and not by ${clock(expectedBy(was))}.`,
+      ),
+    );
+  else if (now.start !== was.start && !isStartAgreed(was))
+    found.push(
+      one(
+        "moved",
+        `${does("moves")} to ${clock(now.start)}${was.due ? `, still in time for ${clock(was.due.by)}` : ""}.`,
+      ),
+    );
+  else if (now.start !== was.start)
     found.push(
       one(
         "moved",
@@ -164,7 +179,7 @@ function differences(day: Day, was: Thing, now: Thing, isPart: boolean): Change[
       ),
     );
   }
-  if (!isPart && !endsAsBefore && now.end - now.start !== was.end - was.start)
+  if (!isPart && !endsAsBefore && !needsMoreTime(was, now) && now.end - now.start !== was.end - was.start)
     found.push(
       one(
         "shortened",

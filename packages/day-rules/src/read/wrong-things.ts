@@ -1,4 +1,5 @@
 // Bad news about things: another hour, longer, not ready, called off. And about the ways between them.
+import { isDoneBy } from "../due.ts";
 import { isAhead } from "../problems.ts";
 import { HOME } from "../types.ts";
 import type { Minute, Thing } from "../types.ts";
@@ -80,6 +81,8 @@ export function newTime(c: Clause): boolean {
     (ON_DUTY.test(c.low) ? c.jobs()[0] : undefined);
   if (!thing) return false;
   const start = c.nearest(to, thing);
+  // "The report is due at 2 now" is by when, and not when you begin with it.
+  if (isDoneBy(thing) && !to.end) return c.reschedule(thing, start - (thing.end - thing.start), start);
   const long = thing.end - thing.start,
     isWindow = thing.where === HOME && thing.with.length < 2 && long > TWO_HOURS && VISITOR.test(thing.title);
   // "Between 8 and 12" was when he could come. He does not stay for four hours.
@@ -99,7 +102,10 @@ export function lasts(c: Clause): boolean {
   const thing = c.thing(null),
     minutes = c.length();
   if (!thing || !minutes) return false;
-  return c.reschedule(thing, thing.start, thing.start + minutes);
+  // It takes longer, and has to be done by the same hour.
+  return isDoneBy(thing)
+    ? c.reschedule(thing, thing.end - minutes, thing.end)
+    : c.reschedule(thing, thing.start, thing.start + minutes);
 }
 
 /** Still in the waiting room. */
@@ -246,6 +252,8 @@ export function stayOn(c: Clause): boolean {
 }
 
 export function slower(c: Clause): boolean {
+  // "My train is cancelled", and that train is on the day. All the other ways are as long as they were.
+  if (ONE_RIDE.test(c.low) && !NOT_ONLY.test(c.low) && allOff(c)) return true;
   const low = c.low,
     length = c.length(),
     travel = Math.max(c.day.travel, RIDE_MINUTES);
@@ -275,6 +283,9 @@ export function noService(c: Clause): boolean {
     : slower(c);
 }
 
+const ONE_RIDE =
+    /\b(?:train|bus|coach|tram|ferry|boat|flight|plane)(?: (?:to|from|back|home)\b.*?)?(?:'s| is| was| got| has been| just)*(?: just| been)* (?:cancell?ed|off|not running|suspended)\b/,
+  NOT_ONLY = /\b(?:no|any|every|all|each|both|strikes?|\w+ delays?)\b/;
 function allOff(c: Clause): boolean {
   const off = SERVICES.filter(({ said }) => said.test(c.low)),
     isBy = (t: Thing) => SERVICES.find(({ title }) => title.test(t.title));

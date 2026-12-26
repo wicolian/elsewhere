@@ -182,6 +182,52 @@ test("whoever tells the fewest people goes again when another plan turns out to 
   expect(quiet.letters.length).toBe(Math.min(...agents.map(({ letters }) => letters.length)));
 }, 30_000);
 
+/** Which plan a model was asked for. */
+const isFor = ({ messages }: Body, name: string) => JSON.stringify(messages[0]).includes(name);
+
+test("a plan does what its name says, or says why no plan can", async () => {
+  // Whoever is to protect the big pitch puts it off, however often they are asked. The rules make the other plans.
+  model = (body) =>
+    isFor(body, "Protect the big one")
+      ? pulls(
+          ["later", { thing: "dentist" }],
+          ["later", { thing: "pitch" }],
+          ["drop", { thing: "swim" }],
+          ["later", { thing: "lunch" }],
+          ["later", { thing: "dinner" }],
+        )
+      : Response.json({}, { status: 400 });
+  const { agents } = await done(await ask(await a.brokenDay()));
+  const plan = (key: string) => agents.find((one) => one.key === key)!;
+  expect(agents.map(({ problems }) => problems)).toEqual(Array(8).fill([]));
+  expect(plan("big").changes.filter(({ thing }) => thing === "pitch")).toEqual([]);
+  expect(plan("big").untrue).toBeNull();
+  // Leo has a fever, so not every promise can be kept.
+  expect(plan("keep").untrue).toBe("Swimming with Leo can't happen today, whatever you do.");
+}, 30_000);
+
+test("two plans that only differ by half an hour are shown as one", async () => {
+  // The same idea eight times, with the dentist at another time for every other one.
+  const early = ["Ask for help", "Protect the big one", "Do it from home", "Free evening"];
+  model = (body) =>
+    pulls(
+      ["move", { thing: "dentist", start: early.some((name) => isFor(body, name)) ? 870 : 900 }],
+      ["drop", { thing: "swim" }],
+      ["later", { thing: "lunch" }],
+      ["later", { thing: "dinner" }],
+      ["split", { thing: "care", at: 660, to: "dad" }],
+      ["split", { thing: "care~2", at: 960, to: "you" }],
+    );
+  const { agents } = await done(await ask(await a.brokenDay()));
+  expect(agents.map(({ problems }) => problems)).toEqual(Array(8).fill([]));
+  const shown = new Map(agents.map(({ shape, changes }) => [shape, changes]));
+  expect(shown.size).toBeGreaterThan(1);
+  const besidesTheDentist = [...shown.values()].map((changes) =>
+    JSON.stringify(changes.map(({ says }) => says.replace(/^(The dentist moves .* to ).*/, "$1"))),
+  );
+  expect(new Set(besidesTheDentist).size).toBe(shown.size);
+}, 30_000);
+
 test("a model that is down leaves all eight to the rules, and not a word of the day in the log", async () => {
   model = () => Response.json({ error: { message: `cannot do ${SPELL}` } }, { status: 400 });
   const { agents } = await done(await ask(await spelled()));

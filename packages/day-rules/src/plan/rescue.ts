@@ -13,7 +13,7 @@ import {
   SHORTEST_PART,
 } from "../levers.ts";
 import { earliestIn, latestIn } from "../now.ts";
-import { isAhead, troubles } from "../problems.ts";
+import { isAhead, saidNoTo, troubles } from "../problems.ts";
 import { canRebook, nextOne } from "../rebook.ts";
 import { HOME } from "../types.ts";
 import type { Day, Minute, Thing } from "../types.ts";
@@ -180,7 +180,7 @@ const lengths = (day: Day, t: Thing) =>
 
 /** If a thing fits anywhere, it also fits right at the start of a gap: now, or when something else ends. */
 function starts(day: Day, thing: Thing, whole: Whole): Minute[] {
-  if (isOffToday(thing) || hasNoRide(thing)) return [];
+  if (isOffToday(thing) || hasNoRide(thing) || day.blocks.some((b) => saidNoTo(b, thing))) return [];
   const earliest = Math.max(
       day.minute,
       Math.min(earliestIn(day), thing.start),

@@ -15,7 +15,7 @@ import { mailed } from "../google/mail";
 import { phoneOf, stillTalking } from "./phones";
 import { page, photon, say } from "./photon";
 import { load, rowsOf } from "../rows";
-import { once } from "../same";
+import { lookOf, once } from "../same";
 import { broken, nothingWorks, offer as offerText } from "./wording";
 import type { Offered } from "./wording";
 
@@ -96,7 +96,7 @@ const ranked = async (ctx: Pick<QueryCtx, "db">, ask: Id<"asks">) =>
 /** The days that work, best first, each of them once. */
 export async function plansOf(ctx: Pick<QueryCtx, "db">, ask: Id<"asks">) {
   const work = (await ranked(ctx, ask)).filter(({ outcome }) => !outcome!.problems.length);
-  return once(work, ({ outcome }) => outcome!.shape).map(({ plan }) => plan);
+  return once(work, (agent) => lookOf(agent).like).map(({ plan }) => plan);
 }
 
 /** The eight are ready. */

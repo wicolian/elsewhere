@@ -36,6 +36,8 @@ export type Person = {
   ink: number;
   /** Said no to something today. Then a plan gives them nothing more to do: a second favour right after a no is a lot to ask. */
   saidNo?: true;
+  /** Nobody is to ask them for anything. What they are part of stays as it is, or is off, and then they only hear that. */
+  unasked?: true;
   /** Only somebody they meet today, as far as anybody knows. Nobody hands their child to such a person. */
   met?: boolean;
 };
@@ -90,16 +92,19 @@ export type Block = {
   until: Minute;
   where: string | null;
   why: string;
+  /** The thing this person said no to. No plan asks them for it again today, at any hour. */
+  about?: string;
 };
 
 /**
  * What they ask of every plan. The day itself stays as it is, so a wish that is taken back leaves no trace.
- * spare: nothing for this person to do that is not their own. With `asIs`, which only the rules say, they go on with what
- * they took over before, because nobody else can. keep: what `what` says about a thing stays as it is. wait: a thing may give way.
+ * spare: nobody asks this person for anything, so what they are part of stays as it is, and nothing goes to them. Only the
+ * rules say the rest: the things in `off` can't stay, so those are called off, and with `asIs` they go on with what they took
+ * over before, because nobody else can. keep: what `what` says about a thing stays as it is. wait: a thing may give way.
  * home: home from then on. free: nothing in that time. drive: no driving, so every way they go needs a lift or a taxi.
  */
 export type Wanted =
-  | { kind: "spare"; who: string; asIs?: true }
+  | { kind: "spare"; who: string; off?: string[]; asIs?: true }
   | { kind: "keep"; thing: string; what: Firm[] }
   | { kind: "wait"; thing: string }
   | { kind: "home"; from: Minute }

@@ -1,7 +1,7 @@
-import { favoursOf, handed, ownerOf } from "../favours.ts";
+import { favoursOf, handed, isPartOf, ownerOf } from "../favours.ts";
 import { originOf } from "../parts.ts";
-import { HOME } from "../types.ts";
-import type { Block, Day, Minute, Thing, Wish } from "../types.ts";
+import { FIRM, HOME } from "../types.ts";
+import type { Block, Day, Firm, Minute, Thing, Wish } from "../types.ts";
 import { clock, whoIn } from "../words.ts";
 
 /** Until the next morning. */
@@ -26,7 +26,7 @@ export function wished(day: Day, wishes: readonly Wish[] = day.wishes ?? []): Da
 function grant(day: Day, wishes: readonly Wish[]): Day {
   const spared = new Set(wishes.flatMap((one) => (one.kind === "spare" ? [one.who] : [])));
   const people = day.people.map((one) =>
-    spared.has(one.key) && !one.saidNo ? { ...one, saidNo: true as const } : one,
+    spared.has(one.key) && !one.unasked ? { ...one, saidNo: true as const, unasked: true as const } : one,
   );
   const back = new Set(
     wishes.flatMap((one) => (one.kind === "spare" && !one.asIs ? favoursOf(day, one.who, wishes) : [])),
@@ -85,8 +85,9 @@ function asWished(day: Day, thing: Thing, wishes: readonly Wish[], isBack: boole
   const own = originOf(thing.key);
   let next = isBack ? withoutThem(day, thing, wishes) : thing;
   for (const wish of wishes) {
-    if (wish.kind === "keep" && wish.thing === own && !wish.what.every((one) => next.firm.includes(one)))
-      next = { ...next, firm: [...new Set([...next.firm, ...wish.what])] };
+    const stays = whatStays(day, thing, wish);
+    if (!stays.every((one) => next.firm.includes(one)))
+      next = { ...next, firm: [...new Set([...next.firm, ...stays])] };
     if (wish.kind === "wait" && wish.thing === own && (next.weight > 1 || next.firm.includes("today")))
       next = { ...next, weight: 1, firm: next.firm.filter((one) => one !== "today") };
     if (wish.kind === "drive" && needsDriving(day, next))
@@ -98,6 +99,14 @@ function asWished(day: Day, thing: Thing, wishes: readonly Wish[], isBack: boole
   const id = JSON.stringify([next.doer, next.weight, next.firm, next.ride, next.stuck]);
   if (!all.has(id)) all.set(id, next);
   return all.get(id)!;
+}
+
+/** What they can't change about it without breaking this wish. Another time or place is a question to whoever is in it. */
+function whatStays(day: Day, thing: Thing, wish: Wish): readonly Firm[] {
+  const own = originOf(thing.key);
+  if (wish.kind === "keep") return wish.thing === own ? wish.what : [];
+  if (wish.kind !== "spare" || !isPartOf(day, thing, wish.who)) return [];
+  return wish.off?.includes(own) ? ["time", "place"] : FIRM;
 }
 
 /** What they only did as a favour is with whoever it belongs to again, and whoever they were to drive needs another way. */

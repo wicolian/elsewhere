@@ -2,7 +2,7 @@ import { canTake, isFixed } from "./fixed.ts";
 import { isHere, soonest, whereYouAre } from "./here.ts";
 import { strays } from "./journey.ts";
 import type { Stray } from "./journey.ts";
-import { cameFrom } from "./parts.ts";
+import { cameFrom, originOf } from "./parts.ts";
 import { agree, atThing, clock, doThing, nameThing, noStop, personOf, upper, whoIn } from "./words.ts";
 import { HOME } from "./types.ts";
 import type { Block, Day, Minute, Person, Problem, Thing } from "./types.ts";
@@ -41,6 +41,11 @@ export const wayBetween = (day: Pick<Day, "travel">, first: Thing, next: Thing) 
 export const fitsBlock = (thing: Thing, block: Block) =>
   block.where !== null && (online(thing) || same(thing.where, block.where));
 export const inThing = (thing: Thing, who: string) => thing.doer === who || thing.with.includes(who);
+/** They said no to this very thing. Another hour is the same question again. */
+export const saidNoTo = ({ about, who }: Block, thing: Thing) =>
+  about !== undefined &&
+  originOf(about) === originOf(thing.key) &&
+  (inThing(thing, who) || thing.ride === who);
 /** Still to come, or happening now. */
 export const isAhead = (day: Day, thing: Thing) => thing.end > day.minute;
 
@@ -62,7 +67,10 @@ export function troubles(day: Day, before?: Day): Trouble[] {
       if (thing.state !== "on" || old.get(thing.key) === thing) continue;
       if (thing.start < day.minute && old.get(thing.key)?.start !== thing.start)
         add("past", [thing], thing.doer, thing.start);
-      const whose = givenAway(before, thing, old.get(thing.key) ?? cameFrom(before, thing));
+      const was = old.get(thing.key) ?? cameFrom(before, thing);
+      const no = day.blocks.find((block) => saidNoTo(block, thing) && !isLeft(was, thing, block.who));
+      if (no && isAhead(day, thing)) add("blocked", [thing], no.who, thing.start, { block: no });
+      const whose = givenAway(before, thing, was);
       if (whose !== null && isAhead(day, thing)) add("nobody", [thing], thing.doer, thing.start, { whose });
       const here = whereYouAre(before);
       if (
@@ -95,7 +103,7 @@ export function troubles(day: Day, before?: Day): Trouble[] {
     for (const thing of ahead) {
       if (!inThing(thing, block.who) || fitsBlock(thing, block)) continue;
       const time = { start: block.from, end: block.until };
-      if (overlap(thing, time))
+      if (overlap(thing, time) && !found.some((one) => one.block === block && one.things[0] === thing))
         add("blocked", [thing], block.who, Math.max(thing.start, block.from), { block });
       else if (block.where !== null && !online(thing) && room(thing, time) < day.travel)
         add("travel", [thing], block.who, Math.max(thing.start, block.from), { block });
@@ -126,6 +134,14 @@ export function troubles(day: Day, before?: Day): Trouble[] {
   }
   return found.sort((x, y) => x.at - y.at);
 }
+
+/** What they had already, or a part of it: nobody asks them for more. */
+const isLeft = (was: Thing | undefined, now: Thing, who: string) =>
+  was?.state === "on" &&
+  (inThing(was, who) || was.ride === who) &&
+  was.where === now.where &&
+  was.start <= now.start &&
+  was.end >= now.end;
 
 /** Whoever drives somebody else to it. */
 export const driverOf = (day: Day, { ride }: Thing): Person | undefined =>

@@ -1,5 +1,7 @@
 // When two plans are the same day. The page and the phone show such a day once, and say who else came to it.
+import { isAlike } from "day-rules";
 import type { Day } from "day-rules";
+import type { Doc } from "./_generated/dataModel";
 
 /** Two days with the same shape are the same day to whoever lives it. */
 export const shapeOf = ({ things }: Day): string =>
@@ -9,6 +11,22 @@ export const shapeOf = ({ things }: Day): string =>
     )
     .sort()
     .join("\n");
+
+/** The shape each of these days goes by: its own, or that of the first one before it that a person would call the same day. */
+export function shapesOf(real: Day, made: { day: Day; works: boolean }[]): string[] {
+  const days: { day: Day; shape: string }[] = [];
+  return made.map(({ day, works }) => {
+    const shape = shapeOf(day);
+    const same = works && days.find((one) => isAlike(real, one.day, day));
+    if (same) return same.shape;
+    if (works) days.push({ day, shape });
+    return shape;
+  });
+}
+
+/** How the eight look next to each other. A plan that has changed since is like no other, until they are compared again. */
+export const lookOf = ({ looked, outcome }: Pick<Doc<"agents">, "looked" | "outcome">) =>
+  outcome && looked?.shape === outcome.shape ? looked : { like: outcome?.shape ?? null, untrue: null };
 
 /** Every day once, in the order given. The first plan to come to it stands for the others. No shape is like no other. */
 export function once<Plan>(plans: Plan[], shape: (plan: Plan) => string | null) {

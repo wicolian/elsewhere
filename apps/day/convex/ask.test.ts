@@ -336,6 +336,26 @@ describe("letters and answers", () => {
     expect(says[0]).toMatch(/^They can't take this one\. Ask somebody else\./);
   });
 
+  test("whoever says no to a thing is not asked for it again that day, at any hour", async () => {
+    const day = await a.brokenDay();
+    const lunchOf = (seen: Awaited<ReturnType<App["view"]>>) =>
+      seen.day.things.find(({ key }) => key === "lunch")!;
+    // Dad comes over instead of going out.
+    await a.t.mutation(api.levers.atHome, { day, visitor: ME, thing: "lunch" });
+    await a.pass(500);
+    const token = (await lettersOf(day)).find(({ to }) => to === "dad")!.token!;
+    await a.t.mutation(api.replies.answer, { token, answer: "no" });
+    for (const { world, problems } of (await a.plans(day)).agents) {
+      expect(problems).toEqual([]);
+      expect(lunchOf(await a.view(day, { world, visitor: ME })).state).not.toBe("on");
+    }
+    // Your own hands may still do it: you may have talked to Dad.
+    await a.t.mutation(api.levers.move, { day, visitor: ME, thing: "lunch", start: 900 });
+    expect(problems((await a.view(day)).day).map(({ says }) => says)).not.toContainEqual(
+      expect.stringMatching(/^Dad said no/),
+    );
+  });
+
   test("a no says what they can't do, once, and the letters after it do not tell on them", async () => {
     const day = await a.t.mutation(api.days.start, { visitor: ME, sample: "parent" }),
       mine = { day, visitor: ME };

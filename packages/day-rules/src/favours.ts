@@ -1,5 +1,5 @@
 import { originOf } from "./parts.ts";
-import { isAhead } from "./problems.ts";
+import { inThing, isAhead } from "./problems.ts";
 import { HOME } from "./types.ts";
 import type { Day, Thing, Wish } from "./types.ts";
 
@@ -30,6 +30,13 @@ export const favoursOf = (day: Day, who: string, wishes: readonly Wish[] = day.w
       ((thing.doer === who && ownerOf(thing) !== who) || thing.ride === who) &&
       !staysWith(thing, wishes),
   );
+
+/** Still to come, and theirs or with them, and not only because an earlier plan asked them to. */
+export const isPartOf = (day: Day, thing: Thing, who: string): boolean =>
+  thing.state === "on" &&
+  isAhead(day, thing) &&
+  inThing(thing, who) &&
+  !(thing.doer === who && ownerOf(thing) !== who);
 
 /** They said themselves that whoever does it goes on doing it. */
 export const staysWith = (thing: Thing, wishes: readonly Wish[]): boolean =>

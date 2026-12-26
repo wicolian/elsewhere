@@ -1,5 +1,5 @@
 import { cameFrom } from "../parts.ts";
-import type { Day } from "../types.ts";
+import type { Day, Thing } from "../types.ts";
 
 /** How each thing of the day ends up, in the order of the day before. */
 export function endings(before: Day, after: Day): string[] {
@@ -25,30 +25,28 @@ export function apart(a: string[], b: string[], isRoomy: boolean): number {
   return many ? 0 : 6;
 }
 
-/** Two plans that only differ by less than this are one plan to whoever lives it. */
-const NOTICED = 60;
-/** The same people do the same things at the same places, at about the same time. */
-export function isAlike(before: Day, a: Day, b: Day): boolean {
-  const partsOf = (day: Day, key: string) =>
-    day.things
-      .filter((t) => t.key === key || cameFrom(before, t)?.key === key)
-      .sort((x, y) => x.start - y.start);
-  return before.things.every((was) => {
-    const mine = partsOf(a, was.key),
-      theirs = partsOf(b, was.key);
-    return (
-      mine.length === theirs.length &&
-      mine.every((t, i) => {
-        const other = theirs[i]!;
-        if (t.state !== other.state) return false;
-        if (t.state !== "on") return true;
-        return (
-          t.doer === other.doer &&
-          t.where === other.where &&
-          Math.abs(t.start - other.start) < NOTICED &&
-          Math.abs(t.end - other.end) < NOTICED
-        );
-      })
-    );
+/** Lunch at two or at half past two is the same lunch. A person only notices another part of the day. */
+const NOTICED = 90;
+/** What became of each thing, in the order of the day before. */
+export const partsOf = (before: Day, after: Day): Thing[][] =>
+  before.things.map((was) =>
+    after.things.filter((t) => cameFrom(before, t) === was).sort((x, y) => x.start - y.start),
+  );
+
+/** The same people do the same things at the same places, at about the same time: one plan to whoever lives it. */
+export const isAlike = (before: Day, a: Day, b: Day): boolean =>
+  areAlike(partsOf(before, a), partsOf(before, b));
+export const areAlike = (a: Thing[][], b: Thing[][]): boolean =>
+  a.every((mine, i) => {
+    const theirs = b[i]!;
+    return mine.length === theirs.length && mine.every((part, n) => isSamePart(part, theirs[n]!));
   });
-}
+const isSamePart = (a: Thing, b: Thing) =>
+  a === b ||
+  (a.state === b.state &&
+    (a.state !== "on" ||
+      (a.doer === b.doer &&
+        a.where === b.where &&
+        a.ride === b.ride &&
+        Math.abs(a.start - b.start) < NOTICED &&
+        Math.abs(a.end - b.end) < NOTICED)));

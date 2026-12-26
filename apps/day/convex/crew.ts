@@ -11,7 +11,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, internalQuery as rawQuery } from "./_generated/server";
 import { tellOthers, tellPulled } from "./brief";
 import { bestFirst } from "./compare";
-import type { Marked, ToCompare } from "./compare";
+import type { Looked, Marked, ToCompare } from "./compare";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { agentsOf, contactsIn, isOpen, saidNoToday, temperOf, toPlan } from "./desk";
 import { internalQuery, worlds } from "./elsewhere";
@@ -19,7 +19,7 @@ import { ASK_LIFE_MS, atMost, LEVERS_PER_STEP, limiter, RULES_MS, SPEND_PER_RUN,
 import { tellPhone } from "./phone/phones";
 import { sendBack } from "./rank";
 import { load } from "./rows";
-import { outcome, pulled } from "./schema";
+import { looked, outcome, pulled } from "./schema";
 
 const lease = { agent: v.id("agents"), lease: v.string() };
 type Lease = { agent: Id<"agents">; lease: string };
@@ -344,7 +344,7 @@ export const compared = internalMutation({
     ways: v.array(
       v.object({ agent: v.id("agents"), pulls: v.array(pulled), doing: v.string(), byRules: v.boolean() }),
     ),
-    best: v.array(v.id("agents")),
+    best: v.array(v.object({ agent: v.id("agents"), ...looked.fields })),
   },
   handler: async (ctx, { ask: id, marks, ways, best }) => {
     const ask = await ctx.db.get("asks", id);
@@ -369,13 +369,14 @@ export const rankPlainly = internalMutation({
     await rank(
       ctx,
       ask,
-      bestFirst(agents.filter(isDone).map(toRank), () => false),
+      bestFirst(agents.filter(isDone).map(toRank), () => false).map((agent) => ({ agent })),
     );
   },
 });
 
-async function rank(ctx: MutationCtx, { _id, day }: Doc<"asks">, best: Id<"agents">[]) {
-  for (const [place, id] of best.entries()) await ctx.db.patch("agents", id, { rank: place + 1 });
+async function rank(ctx: MutationCtx, { _id, day }: Doc<"asks">, best: (Looked | Pick<Looked, "agent">)[]) {
+  for (const [place, { agent, ...looked }] of best.entries())
+    await ctx.db.patch("agents", agent, { rank: place + 1, looked: "shape" in looked ? looked : undefined });
   await ctx.db.patch("asks", _id, { state: "ready", readyAt: Date.now(), comparing: undefined });
   await tellPhone(ctx, day, _id);
 }

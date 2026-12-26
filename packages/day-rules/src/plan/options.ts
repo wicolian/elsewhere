@@ -16,7 +16,16 @@ import {
   theirOwnWay,
 } from "../levers.ts";
 import { canRebook, nextOne } from "../rebook.ts";
-import { fitsBlock, fitTogether, inThing, isAhead, isBusiness, wayBetween, wayTo } from "../problems.ts";
+import {
+  fitsBlock,
+  fitTogether,
+  inThing,
+  isAhead,
+  isBusiness,
+  saidNoTo,
+  wayBetween,
+  wayTo,
+} from "../problems.ts";
 import { HOME } from "../types.ts";
 import type { Day, Minute, Person, Thing } from "../types.ts";
 
@@ -48,15 +57,18 @@ export function options(day: Day, thing: Thing, was: Thing = thing): Outcome[] {
 
 function changes(day: Day, thing: Thing, was: Thing): Outcome[] {
   const found: Outcome[] = [];
-  if (thing.state !== "on") return thing.start >= day.minute ? [[{ ...thing, state: "on" }]] : [];
+  // Another day is a question to everybody in it, and so is having it after all.
+  const isAsking = day.people.some((p) => p.unasked && inThing(thing, p.key));
+  if (thing.state !== "on")
+    return thing.start >= day.minute && !isAsking ? [[{ ...thing, state: "on" }]] : [];
   if (!isFixed(day, thing, "today")) {
     // Nobody finds a new day for a stand-up or a concert. But you can ask for another exam, because it is yours alone.
     // And a plumber comes back.
     const pointless = isRoutine(thing) || goesOnWithoutYou(thing) || comesFirst(day, thing) !== undefined;
     const missed = pointless || isFixed(day, thing, "time");
-    if (!missed || (!pointless && (isFixed(day, thing, "who") || (thing.light && has(day, thing, "desk")))))
-      found.push([{ ...thing, state: "later" }]);
-    if (missed) found.push([{ ...thing, state: "off" }]);
+    const canWait = isFixed(day, thing, "who") || (thing.light && has(day, thing, "desk"));
+    if (!isAsking && (!missed || (!pointless && canWait))) found.push([{ ...thing, state: "later" }]);
+    if (missed || isAsking) found.push([{ ...thing, state: "off" }]);
   }
 
   if (hasNoRide(thing)) found.push(...rides(day, thing));
@@ -168,6 +180,7 @@ export function busy(day: Day, who: string, thing: Thing): Span[] {
     });
   }
   for (const block of day.blocks) {
+    if (block.who === who && saidNoTo(block, thing)) return [{ from: -Infinity, to: Infinity }];
     if (block.who !== who || (block.until <= day.minute && !isHere(day, block)) || fitsBlock(thing, block))
       continue;
     const travel = block.where === null || thing.place === "online" ? 0 : day.travel;

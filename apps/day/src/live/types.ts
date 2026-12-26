@@ -118,7 +118,7 @@ export type Plan = {
   failed: boolean;
   /** 1 is the best, null while working */
   rank: number | null;
-  /** two plans with the same shape are the same day. null while working, and when it failed */
+  /** two plans with the same shape are the same day, give or take an hour. null while working, and when it failed */
   shape: string | null;
   /** who made it: a model, a model that the rules had to help, or the rules alone */
   by: "ai" | "helped" | "rules";
@@ -128,6 +128,8 @@ export type Plan = {
   problems: string[];
   /** what you asked of all eight and this one does not do. `never`: no plan can */
   unkept: Unkept[];
+  /** why the plan is not what its name says, when no plan can be that today. null when it is */
+  untrue: string | null;
   changes: Change[];
   letters: Letter[];
 };

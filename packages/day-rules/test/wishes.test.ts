@@ -3,6 +3,7 @@ import { expect, it } from "vitest";
 import {
   applyShock,
   further,
+  letters,
   plan,
   problems,
   pull,
@@ -187,4 +188,24 @@ it("whoever they no longer want to ask gives back what they only had as a favour
   // Care that was Jo's before anything broke is no favour.
   const own = { ...day, things: day.things.map((t) => (t.key === "care" ? { ...t, doer: "jo" } : t)) };
   expect(unkept(asking(own, { kind: "spare", who: "jo" }), own)).toEqual([]);
+});
+
+it("whoever they don't want to ask gets no question at all, not even about their own birthday", () => {
+  const day = broken("parent", "fever"),
+    spared: Wanted = { kind: "spare", who: "jo" };
+  // Leo is ill at home, so dinner can't be where it was. It is off, and nobody asks Jo for another place, time or day.
+  for (const asked of [
+    asking(day, spared),
+    asking(day, spared, { kind: "keep", thing: "dinner", what: [...ALL] }),
+  ])
+    for (const one of eight(asked)) {
+      expect(problems(one.day, asked)).toEqual([]);
+      expect(letters(asked, one.day).filter(({ to, asks }) => to === "jo" && asks)).toEqual([]);
+    }
+
+  // A model that asks Jo all the same hears that it could have done without.
+  const asked = asking(day, spared);
+  expect(unkept(asked, pull(asked, "atHome", { thing: "dinner" }).day)).toEqual([
+    { wish: "wish-0", says: "Jo gets asked about the birthday dinner for Jo.", never: false },
+  ]);
 });

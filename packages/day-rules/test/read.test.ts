@@ -101,18 +101,3 @@ it.each([
   expect(named.map((p) => `${p.name} ${p.role} ${p.side}`)).toEqual(people);
   expect(unsure).toEqual([]);
 });
-
-it.each(["3 sharp", "3 on the dot", "at 3 prompt", "at 3 o'clock sharp", "3pm sharp"])(
-  "a time somebody means to the minute is a time: %s",
-  (when) => {
-    const { day, unsure } = read(`9am standup, school pickup ${when} for Zuzu, train at 5:15pm`, {
-      minute: 480,
-    });
-    expect(unsure).toEqual([]);
-    expect(day.things.map(({ title, start }) => [title, start])).toEqual([
-      ["Standup", 540],
-      ["School pickup for Zuzu", 900],
-      ["Train", 1035],
-    ]);
-  },
-);

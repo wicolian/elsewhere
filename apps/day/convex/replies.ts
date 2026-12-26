@@ -139,6 +139,7 @@ async function take(
         until: thing.end,
         where: null,
         why,
+        about: thing.key,
       });
     }
     await ctx.db.patch("days", letter.day, {

@@ -1,8 +1,7 @@
 // The eight at work. Each has a copy of the day and a lease on its job. This file is about the job. What a lever does to
 // the copy is in `levers.ts`, and `ask.ts` is what a person sees of it all.
 // elsewhere-ignore-file: this is about plans, so none of it is ever inside one
-import { needsPlan, plan } from "day-rules";
-import type { Day } from "day-rules";
+import type { Day, TemperKey } from "day-rules";
 import { v } from "convex/values";
 import type { Infer } from "convex/values";
 import { newToken } from "./access";
@@ -77,22 +76,20 @@ export async function pullFor(
 
 /** Follow the rules, a few levers at a time, so that the change can be followed on the screen. */
 export const step = internalMutation({
-  args: lease,
-  handler: async (ctx, args) => {
+  // `found`: what `mend.look` says to do. A step that has nothing to do yet asks it first.
+  args: { ...lease, found: v.optional(v.array(pulled)), isAfresh: v.optional(v.boolean()) },
+  handler: async (ctx, { found, isAfresh = false, ...args }) => {
     const agent = await atWork(ctx, args);
     if (!agent) return;
     let { todo, plans } = agent;
     // From a copy in which Dad has been asked already, there is no way to a day in which nobody asks Dad. And what a model
     // left behind may be beyond repair: when it is still broken after one plan, the next one is for the day as it broke.
-    const isAfresh = !todo && (missesAWish(agent) || (plans > 0 && isBroken(agent)));
-    if (!todo) {
-      const row = (await ctx.db.get("days", agent.day))!;
-      const day: Day = isAfresh
-        ? await load(ctx, row)
-        : await ctx.runQuery(internal.crew.dayIn, { world: agent.world, day: agent.day });
-      todo = needsPlan(day) ? (plan(await toPlan(ctx, row, day), temperOf(agent).key).pulls as Pull[]) : [];
-      plans++;
+    if (!todo && !found) {
+      const isAfresh = missesAWish(agent) || (plans > 0 && isBroken(agent));
+      return void (await ctx.scheduler.runAfter(0, internal.mend.look, { ...args, isAfresh }));
     }
+    if (found) [todo, plans] = [found, plans + 1];
+    todo ??= [];
     // Nothing they know helps here. What is still broken is worth telling all the same.
     if (!todo.length) {
       const now = { ...agent, ...(await pullFor(ctx, agent, [])) };
@@ -115,6 +112,20 @@ export const step = internalMutation({
     // After a refusal the day has moved on under the plan. Look again and make a new one from here.
     await ctx.db.patch("agents", agent._id, { outcome, doing, plans, todo: again ? null : rest });
     await ctx.scheduler.runAfter(STEP_MS, internal.crew.step, args);
+  },
+});
+
+/** The day that the rules have to find a way for, and the same one as they should see it: who said no is not asked again. */
+export const toMend = rawQuery({
+  args: { ...lease, isAfresh: v.boolean() },
+  handler: async (ctx, { isAfresh, ...args }): Promise<{ day: Day; seen: Day; temper: TemperKey } | null> => {
+    const agent = await atWork(ctx, args);
+    if (!agent) return null;
+    const row = (await ctx.db.get("days", agent.day))!;
+    const day: Day = isAfresh
+      ? await load(ctx, row)
+      : await ctx.runQuery(internal.crew.dayIn, { world: agent.world, day: agent.day });
+    return { day, seen: await toPlan(ctx, row, day), temper: temperOf(agent).key };
   },
 });
 

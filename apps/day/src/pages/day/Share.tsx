@@ -17,8 +17,8 @@ export function Share() {
     }
   };
   return (
-    <button type="button" className="quiet" onClick={() => void share()}>
-      <span role="status">{copied ? "Link copied" : "Send this to a friend"}</span>
+    <button type="button" className="quiet" aria-live="polite" onClick={() => void share()}>
+      {copied ? "Link copied" : "Send this to a friend"}
     </button>
   );
 }

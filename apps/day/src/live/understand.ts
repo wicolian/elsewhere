@@ -1,4 +1,4 @@
-import { sayHurt, upper, type Day } from "day-rules";
+import { sayHurt, upper, whatFor, type Day, type WhatFor } from "day-rules";
 import { minuteOf } from "../../convex/minute";
 import { byRules, hear, takeIn } from "../../convex/words/check";
 import type { Found } from "../../convex/words/check";
@@ -18,6 +18,8 @@ export type Understood = {
   troubles: { from: number; to: number; does: string; acts: boolean }[];
   /** They told us what went wrong, and there is no day yet that it goes wrong with. */
   needsMore: boolean;
+  /** It went wrong and nothing in their day minds, so what is it about? Asked before the day is built. */
+  ask: WhatFor | null;
   /** how long things take where they can still say so, by the key of the thing */
   lengths: Record<string, Length>;
 };
@@ -59,11 +61,14 @@ export function understand(text: string, before: Day, isReadAgain = false): Unde
     isWayGuessed = isReadAgain && ways.length > 0 && ways.every((one) => one.isWayGuessed);
   const later = (one: { from: number; to: number }) =>
     `“${text.slice(one.from, one.to).replace(/\s+/g, " ")}” is ${LATER}.`;
+  const needsMore = isNewsOnly && !open.length && !unsure.length,
+    ask = n && troubles.length && !needsMore ? whatFor(before, text) : null;
   return {
     day,
+    ask,
     shown: isWayGuessed ? { ...day, travel: reading.day.travel } : day,
     // What they said and nobody understood is asked about first.
-    needsMore: isNewsOnly && !open.length && !unsure.length,
+    needsMore,
     open: open.length + unsure.length,
     marks: [
       ...reading.pieces.map(({ from, to, thing }): Mark => ({ from, to, is: thing ? "thing" : "wrong" })),

@@ -117,7 +117,8 @@ function OnServer({ id, share, ...first }: Wanted & { id: string | undefined; sh
       ...{ id: "", midnight: null, mine: true, letters: [], unsure: [], questions: [], choice: null },
       ...{ shared: false, from: null, yours: [] },
     };
-    if (id) return built?.meanwhile && { ...blank, day: built.meanwhile, sample: null, reading: true };
+    // With its own id: it is that very day, as far as we have read it, and not one that is still to come.
+    if (id) return built?.meanwhile && { ...blank, id, day: built.meanwhile, sample: null, reading: true };
     const { key, name, says, day } = sample;
     return { ...blank, day, sample: { key, name, says, shocks: [] }, reading: false };
   }, [id, sample, built]);

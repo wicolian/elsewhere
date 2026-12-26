@@ -11,6 +11,7 @@ import {
   isOnlyHours,
   loose,
   QUESTIONS,
+  whatForIn,
   wishesIn,
 } from "day-rules";
 import type { Day, Does, Question, Shock } from "day-rules";
@@ -258,10 +259,14 @@ async function close(
   // "When is the demo laptop at the office?" Nobody has an hour for what only went wrong.
   const isTrouble = ({ kind, about }: Question) =>
     kind === "when" && day.troubles?.some(({ says, acts }) => !acts && isAbout(about, says));
-  const questions = [...asked.filter((one) => !isTrouble(one)), ...(canMove ? [canMove] : [])].slice(
-    0,
-    QUESTIONS,
-  );
+  // They told us what went wrong and nothing in the day minds. That is asked about, and never called a day that works.
+  const whatFor = asked.length || !changed ? null : whatForIn(before, day, reading.text);
+  if (whatFor) unsure = unsure.filter((one) => !(one.startsWith("What does") && one.includes(whatFor.about)));
+  const questions = [
+    ...asked.filter((one) => !isTrouble(one)),
+    ...(whatFor ? [whatFor] : []),
+    ...(canMove ? [canMove] : []),
+  ].slice(0, QUESTIONS);
   if (!changed && !unsure.length && !questions.length)
     unsure.push(
       reading.what === "day"

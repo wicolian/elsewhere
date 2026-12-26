@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from "convex/react";
-import { isSoon } from "day-rules";
+import { after, isSoon } from "day-rules";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useHistoryState } from "wouter/use-browser-location";
@@ -16,6 +16,7 @@ import { Microphone } from "../ui/Microphone";
 import { Notice } from "../ui/Notice";
 import { midnightOf } from "../ui/when";
 import { dayFor, EXAMPLES, useTyping } from "./new/examples";
+import { Ask } from "./new/Ask";
 import { More } from "./new/More";
 import { Words } from "./new/Words";
 import { without, withLength } from "./new/edits";
@@ -47,35 +48,32 @@ export function New() {
   const [problem, setProblem] = useState<string | null>(null);
   /** They pressed the button, and there was no day in the words yet. */
   const [early, setEarly] = useState(false);
-  /** The words that were not enough for a day when they pressed the button. */
-  const [asked, setAsked] = useState<string | null>(null);
   const box = useRef<HTMLTextAreaElement>(null);
 
   const later = useMemo(() => picked ?? dayIn(text) ?? guess(text), [picked, text]);
   const midnight = midnightOf(later);
   const helped = useQuery(api.words.read.helped);
-  const { day, shown, marks, notes, open, troubles, lengths, needsMore } = useMemo(
+  const { day, shown, marks, notes, open, troubles, lengths, needsMore, ask } = useMemo(
     () => understand(text, blank(midnight), helped),
     [text, midnight, helped],
   );
   const calm = useCalm(
     useMemo(
-      () => ({ text, day: shown, notes, open, troubles, lengths, needsMore }),
-      [text, shown, notes, open, troubles, lengths, needsMore],
+      () => ({ text, day: shown, notes, open, troubles, lengths, needsMore, ask }),
+      [text, shown, notes, open, troubles, lengths, needsMore, ask],
     ),
     PART.test(text) ? 0 : PAUSE_MS,
   );
 
-  const madeUp = useMemo(
-    () =>
-      // Half a day of their own and a made-up one would not go together.
-      calm.needsMore && !(calm.day.things.length && calm.troubles.length)
-        ? dayFor(calm.text.trim(), (said) =>
-            understand(said, blank(midnightOf(picked ?? dayIn(said) ?? guess(said)))),
-          )
-        : null,
-    [calm, picked],
-  );
+  /** What went wrong is all they said. Half a day of their own and a made-up one would not go together. */
+  const isTroubleOnly = needsMore && !day.things.length;
+  const makeUp = () => {
+    if (speech.on) speech.stop();
+    const trouble = text.trim(),
+      read = (said: string) => understand(said, blank(midnightOf(picked ?? dayIn(said) ?? guess(said))));
+    // When it does nothing to any of them, we ask what it changes in the first.
+    type(dayFor(trouble, read) ?? EXAMPLES[0]!.day, ` ${trouble}`);
+  };
 
   const start = useMutation(api.days.start);
   const tell = useMutation(api.words.read.intoDay);
@@ -86,14 +84,8 @@ export function New() {
       setEarly(true);
       return box.current?.focus();
     }
-    // Only bad news: there is nothing to build yet. When they have said more since, and we still see no day in it, whoever
-    // reads more carefully may.
-    if (!day.things.length && needsMore && (asked === null || asked === text || helped === false)) {
-      const said = `${text.trim().replace(/[\s,.;!?]+$/, "")}. `;
-      write(said);
-      setAsked(said);
-      return box.current?.focus();
-    }
+    // Only bad news: there is nothing to build yet, so it gets a day to go wrong with.
+    if (isTroubleOnly) return makeUp();
     stop();
     if (speech.on) speech.stop();
     setBuilding(true);
@@ -176,7 +168,9 @@ export function New() {
               troubles={
                 calm.needsMore
                   ? calm.troubles.filter(({ acts }) => acts && !!calm.day.things.length)
-                  : calm.troubles
+                  : calm.ask
+                    ? []
+                    : calm.troubles
               }
               disabled={building}
               mend={({ from, to }) => {
@@ -187,13 +181,9 @@ export function New() {
               }}
               remove={(one) => change(() => without(text, one))}
             />
-            {calm.needsMore && (
-              <More
-                key={asked}
-                isAsked={asked === text}
-                disabled={building}
-                {...(madeUp && { makeUp: () => calm.text === text && type(madeUp, ` ${text.trim()}`) })}
-              />
+            {calm.needsMore && <More />}
+            {calm.ask && (
+              <Ask ask={calm.ask} disabled={building} answer={(words) => change(() => after(text, words))} />
             )}
             <div className="compose-actions">
               {voice && (
@@ -219,7 +209,7 @@ export function New() {
                 </Link>
               )}
               <button type="submit" className="go" disabled={building || !text.trim()}>
-                {building ? "Building it" : "Build my day"}
+                {building ? "Building it" : isTroubleOnly ? "Try it on a made-up day" : "Build my day"}
               </button>
             </div>
           </div>
@@ -231,7 +221,7 @@ export function New() {
             pick={(length, says) => change(() => withLength(text, length, says))}
           />
           {/* An example takes the place of their words, so with a trouble of their own they get a day to go with it. */}
-          {!(calm.needsMore && madeUp) && (
+          {!isTroubleOnly && (
             <div className="compose-examples">
               <span>Try an example</span>
               {EXAMPLES.map(({ name, day, broke }) => (

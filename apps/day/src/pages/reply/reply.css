@@ -25,7 +25,7 @@
   margin-top: 24px;
 }
 .invitation .bubble {
-  font-size: clamp(18px, 1.46vw, 22px);
+  font-size: 17px;
   line-height: 1.42;
   white-space: pre-line;
   text-wrap: pretty;
@@ -34,14 +34,6 @@
   grid-row: 1/3;
   grid-column: 1;
 }
-.reply-scene {
-  height: clamp(196px, 23vw, 340px);
-}
-.their-part ul {
-  max-width: 440px;
-  margin: 16px auto 0;
-}
-.their-part li,
 .reply-form fieldset button {
   display: flex;
   align-items: center;
@@ -50,22 +42,15 @@
   padding: 12px 0;
   min-height: 56px;
 }
-.their-part li + li,
 .reply-form fieldset button + button {
   border-top: 1px solid var(--rule);
 }
-.their-part small,
-.their-part time,
 .reply-form time {
   color: var(--ink-3);
   font-size: 15px;
 }
-.their-part time,
 .reply-form time {
   white-space: nowrap;
-}
-.their-part small {
-  display: block;
 }
 .reply-form button[aria-pressed="true"] span {
   color: var(--danger);
@@ -156,16 +141,6 @@
     margin-top: 4px;
     font-size: 15px;
   }
-  .reply-scene {
-    height: clamp(144px, 42vw, 204px);
-  }
-  .their-part ul {
-    margin-top: 0;
-  }
-  .their-part li {
-    padding: 8px 0;
-    min-height: 44px;
-  }
   .message {
     margin: 0;
     width: 100%;
@@ -183,23 +158,28 @@
   gap: 12px;
   align-items: center;
 }
-.address .actor {
+.address .face {
   width: 72px;
-  height: 88px;
-  background-size: 300% auto;
-  background-position: 50% 9%;
-  background-repeat: no-repeat;
-  flex: none;
+  height: 82px;
 }
-.their-part ul {
-  margin-top: 0;
+.their-part .because {
+  margin-bottom: 12px;
+  font-size: 18px;
+  text-wrap: balance;
 }
-.their-part li {
-  padding-block: 10px;
+.their-part .their-strip {
+  height: clamp(132px, 17vw, 236px);
 }
-.their-part small {
-  display: inline;
-  margin-left: 12px;
+.their-part .their-changes {
+  margin-top: 28px;
+  font-size: 17px;
+}
+/* What they wrote stands under the answer. The picture says the same. */
+.message .bubble {
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--rule);
+  color: var(--ink-2);
 }
 .reply-form fieldset {
   min-width: 0;
@@ -209,7 +189,7 @@
     text-align: left;
     gap: 8px;
   }
-  .address .actor {
+  .address .face {
     width: 56px;
     height: 64px;
   }
@@ -218,9 +198,6 @@
   }
   .reply-form {
     gap: 12px;
-  }
-  .reply-scene {
-    height: clamp(144px, 46vw, 204px);
   }
   .invitation {
     gap: 12px;
@@ -237,23 +214,7 @@
     margin-bottom: 16px;
   }
 }
-.address .actor {
-  mask-image: radial-gradient(ellipse at center, black 52%, transparent 76%);
-}
 .invitation:not(:has(.their-part)) {
   display: block;
   width: min(460px, 100%);
-}
-.reply-scene {
-  mask-image:
-    linear-gradient(90deg, transparent, #000 5% 95%, transparent), linear-gradient(0deg, transparent, #000 9%);
-  mask-composite: intersect;
-}
-.their-part ul {
-  max-width: 87.5%;
-}
-@media (max-width: 850px) {
-  .their-part ul {
-    max-width: none;
-  }
 }

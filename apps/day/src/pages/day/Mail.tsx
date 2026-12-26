@@ -15,7 +15,7 @@ export function WhoSends({ mail }: { mail: OwnMail }) {
     <label className="sends">
       <input type="checkbox" checked={mail.on} onChange={(event) => mail.set(event.target.checked)} />
       <span>
-        <b>My own Gmail sends these</b> as soon as I make this my day, to everybody whose address I keep.
+        <b>My own Gmail sends these</b> as soon as I show them, to everybody whose address I keep.
       </span>
     </label>
   );

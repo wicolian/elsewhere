@@ -1,6 +1,7 @@
 import type { FunctionReturnType } from "convex/server";
 import type { Change, Choice, Day, ToTell, Unkept } from "day-rules";
 import type { api } from "../../convex/_generated/api";
+import type { Shown } from "../../convex/shows";
 import type { Id } from "../../convex/_generated/dataModel";
 import type { Channel } from "../../convex/phone/photon";
 import type { Brought, Due } from "./calendar";
@@ -15,6 +16,8 @@ export type Letter = {
   asks: boolean;
   /** keys of the things it is about */
   about: string[];
+  /** what is different for them, to be drawn on their own day */
+  shows: Shown[];
   text: string;
   state: "held" | "sent" | "yes" | "no";
   /** a no to one part of it, so the rest is a yes */

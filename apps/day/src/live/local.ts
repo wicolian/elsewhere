@@ -21,6 +21,7 @@ import {
   type Sample,
   trusting,
 } from "day-rules";
+import { shownTo } from "../../convex/shows";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { shapesOf } from "../../convex/same";
 import { titlesOf } from "../../convex/same";
@@ -210,11 +211,13 @@ function arrive(room: Room, sample: Sample, broke: string | null, solved: boolea
   return { ...room, real, copies: Object.fromEntries(TEMPERS.map(({ key }) => [key, finished(key)])) };
 }
 
-const lettersOf = (real: Day, copy: Copy): Letter[] =>
-  letters(real, copy.day).map(({ to, asks, about, text }) => ({
+function lettersOf(real: Day, copy: Copy): Letter[] {
+  const shows = shownTo(real, copy.day);
+  return letters(real, copy.day).map(({ to, asks, about, text }) => ({
     ...HELD,
-    ...{ to, asks, about, text: copy.words[to] ?? text },
+    ...{ to, asks, about, shows: shows.get(to) ?? [], text: copy.words[to] ?? text },
   }));
+}
 
 /** Nobody has answered for them, and nobody is still thinking about it. A timer may be a moment early. */
 const byItself = (now: Room, to: string): Room =>

@@ -7,6 +7,7 @@ import { Notice } from "../../ui/Notice";
 import { YourCalendar } from "./Calendar";
 import { AskByFilm } from "./Film";
 import { PassOn } from "./PassOn";
+import { ShownTo } from "./Shown";
 import { inOrder, isStuck, isYours, once } from "./words";
 
 /** The strip under the town: the one thing to do next. */
@@ -129,7 +130,7 @@ function stands(letter: Letter, sample: boolean): string {
   const { asks, state, mail, refused } = letter;
   if (state === "held") return "Preparing";
   if (state === "sent" && mail === "sending") return "Sending";
-  if (!sample && isYours(letter)) return asks ? "Yours to send" : "Yours to tell";
+  if (!sample && isYours(letter)) return asks ? "Yours to show" : "Yours to tell";
   if (refused.length) return `No: ${list(refused)}`;
   return asks ? STANDS[state] : "Told";
 }
@@ -142,19 +143,25 @@ export function Answers({ app }: { app: DayApp }) {
     .map((one) => ({ ...one, once: one.done ? null : once(day, letters, { to: null, about: [one.thing] }) }))
     .sort((a, b) => Number(!!a.once) - Number(!!b.once));
   return (
-    <section className="dock answers" aria-label="Messages">
+    <section className="dock answers" aria-label="Who sees it">
       <ul>
         {inOrder(day, letters).map((letter) => {
           // Nobody tells the plumber that Vik is home before Vik has said so.
           const later = letter.passed ? null : once(day, letters, letter);
           return (
-            <li key={letter.to} className={later ? "later" : letter.asks ? letter.state : "told"}>
-              <b>{nameOf(day, letter.to)}</b>
-              <span className="stand">{later ?? stands(letter, sample !== null)}</span>
-              <p>
-                {letter.note ??
-                  (isYours(letter) && isStuck(letter.mail) ? STUCK[letter.mail as "unsure"] : letter.text)}
-              </p>
+            <ShownTo
+              key={letter.id ?? letter.to}
+              {...{ day, to: letter.to, shows: letter.shows }}
+              stand={later ?? stands(letter, sample !== null)}
+              look={later ? "later" : letter.asks ? letter.state : "told"}
+              words={<p className="said">{letter.text}</p>}
+            >
+              {letter.note ? (
+                <p className="note">“{letter.note}”</p>
+              ) : (
+                isYours(letter) &&
+                isStuck(letter.mail) && <p className="note">{STUCK[letter.mail as "unsure"]}</p>
+              )}
               {!later && app.owning && letter.state === "sent" && (!letter.mail || isStuck(letter.mail)) && (
                 <PassOn
                   name={nameOf(day, letter.to)}
@@ -170,7 +177,7 @@ export function Answers({ app }: { app: DayApp }) {
                   make={(toy) => app.owning!.film!(letter, toy)}
                 />
               )}
-            </li>
+            </ShownTo>
           );
         })}
         {tells.map((one) => (

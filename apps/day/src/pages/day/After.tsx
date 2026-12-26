@@ -1,4 +1,4 @@
-import { list, nameOf, problems, type Thing } from "day-rules";
+import { inside, list, nameOf, problems, upper, type Thing } from "day-rules";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "wouter";
 import { titlesOf } from "../../../convex/same";
@@ -26,8 +26,8 @@ type Props = { app: DayApp; spoken: Spoken | null; speak(what: Spoken | null): v
 
 export function After({ app, spoken, speak }: Props) {
   const { day, letters, mine, sample } = app.state!;
-  const [open, show] = useState(false);
-  const [skip, skipped] = useState(false);
+  /** They would rather look at their own day first. Until then the phone of whoever has to say yes is simply there. */
+  const [isAway, putAway] = useState(false);
   const [answered, remember] = useState("");
   const [inbox, read] = useState(!sample);
   const waiting =
@@ -37,16 +37,13 @@ export function After({ app, spoken, speak }: Props) {
   useEffect(() => {
     if (!waiting) return;
     last.current = waiting.to;
-    if (skip || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const id = setTimeout(() => show(true), 3000);
-    return () => clearTimeout(id);
-  }, [waiting?.to, skip]);
+  }, [waiting?.to]);
   useEffect(() => {
     if (last.current && letters.some((l) => l.to === last.current && l.state === "yes"))
       remember(last.current);
   }, [letters]);
   const person = day.people.find((p) => p.key === answered);
-  const phone = wait && (open || spoken);
+  const phone = wait && (!isAway || spoken);
   const isOver =
     !!sample &&
     !!letters.length &&
@@ -72,7 +69,14 @@ export function After({ app, spoken, speak }: Props) {
       }
     >
       <div className="day-heading" aria-live="polite">
-        <h1>{says ?? (isOver ? "Your day works again." : "This is your day now.")}</h1>
+        <h1>
+          {says ??
+            (isOver
+              ? "Your day works again."
+              : phone
+                ? `${nameOf(day, wait.to)} sees it now.`
+                : "This is your day now.")}
+        </h1>
         {says ? (
           <p>{isBroken ? "The eight planners start again." : "Your day still works."}</p>
         ) : isOver ? (
@@ -81,8 +85,8 @@ export function After({ app, spoken, speak }: Props) {
           sample && (
             <p>
               {phone
-                ? `This is a sample, so you answer for ${nameOf(day, wait.to)}.`
-                : "Now the people have to agree."}
+                ? `This is a sample, so you are ${nameOf(day, wait.to)}.`
+                : "Only their yes makes it real."}
             </p>
           )
         )}
@@ -101,14 +105,8 @@ export function After({ app, spoken, speak }: Props) {
           letter={wait}
           spoken={spoken}
           answer={answer}
-          heard={() => {
-            show(false);
-            speak(null);
-          }}
-          close={() => {
-            show(false);
-            skipped(true);
-          }}
+          heard={() => speak(null)}
+          close={() => putAway(true)}
         />
       ) : (
         <div className="inbox">
@@ -131,13 +129,13 @@ export function After({ app, spoken, speak }: Props) {
             )
           )}
           {wait && (
-            <button className="go" onClick={() => show(true)}>
-              Reply as {nameOf(day, wait.to)}
+            <button className="go" onClick={() => putAway(false)}>
+              Be {nameOf(day, wait.to)}
             </button>
           )}
           {sample && (
             <button className="quiet" onClick={() => read(!inbox)} aria-expanded={inbox}>
-              {inbox ? "Hide messages" : "See messages"}
+              {inbox ? "Hide who saw it" : "See who saw it"}
             </button>
           )}
           {inbox && <Answers app={app} />}
@@ -184,10 +182,12 @@ function tally(app: DayApp): string {
     letters.filter((l) => l.asks && l.state === "yes" && !no.has(l.to)).map(({ to }) => to),
   );
   const people = day.people
-    .filter(({ key, role }) => yes.has(key) && role !== "desk")
-    .map(({ name }) => name);
+    .filter(({ key }) => yes.has(key))
+    // Your own people first, and then the dentist.
+    .sort((a, b) => +(a.role === "desk") - +(b.role === "desk"))
+    .map(({ name }) => inside(name));
   const says = (names: string[], one: string, more: string) =>
-    names.length ? [`${list(names)} ${names.length === 1 ? one : more}.`] : [];
+    names.length ? [`${upper(list(names))} ${names.length === 1 ? one : more}.`] : [];
   return [
     ...says(on, "still happens", "still happen"),
     ...says(later, "waits for another day", "wait for another day"),

@@ -50,7 +50,7 @@ const VERBS = new Set(
   (
     "pick drop look watch call phone buy take walk meet finish get collect fetch bring send write visit return clean cook make " +
     "teach open close repair feed wait pack fix water ring see do go help prepare post pay mind babysit book order wash plan read study bake tidy hand " +
-    "print sign give grab run renew file submit practise revise drive move set hang mow build change shop work paint hoover vacuum wrap invoice iron deliver interview let be email publish upload forward reply respond ship restock stock test debug update install charge load unload sell measure plant weed trim pump refill replace unpack sew knit draft edit translate record rehearse apply register"
+    "prep print sign give grab run renew file submit practise revise drive move set hang mow build change shop work paint hoover vacuum wrap invoice iron deliver interview let be email publish upload forward reply respond ship restock stock test debug update install charge load unload sell measure plant weed trim pump refill replace unpack sew knit draft edit translate record rehearse apply register"
   ).split(" "),
 );
 const VERB_NEXT = /^(with|from|for|about|and|at|on|in|of|through)$/;

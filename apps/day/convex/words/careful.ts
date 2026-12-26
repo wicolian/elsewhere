@@ -277,7 +277,7 @@ WISHES are what they ask of whoever plans the day. Nothing happened: it is what 
 - keep: a thing that is on the day has to stay: "lunch stays", "the dinner is sacred", "don't move the dentist". thing is its key. hold is all, also for "don't move it". It is today when it only has to happen, at whatever time: "keep the dentist", "I'm not cancelling lunch", "I can't miss the meeting", "I still want to call Ann", "Leo has to get his swim in". It is time when they name the hour that must stay, and who when the same person has to do it: "I want to do it myself".
 - wait: a thing that may move, go to somebody else or not happen: "the pitch can wait", "the call isn't important", "I don't mind missing it". It is still on. A thing that they say is off is news.
 - home: they want to be at home from then on: "home by 5" is from "17:00".
-- free: they want nothing in that time, and they name the time: "nothing after 6" is from "18:00", "keep 1 to 2 free" has from and until, "keep my evening free" is from "18:00" when they say no hour. "I don't want a busy day" names no time and is nothing.
+- free: they want nothing in that time, and they name the time: "nothing after 6" is from "18:00", "keep 1 to 2 free" has from and until, "keep my evening free" is from "18:00" when they say no hour. "I don't want a busy day" names no time and is nothing. "I want 1 hour alone" names none either: it is the thing "An hour to yourself", without a start.
 - noDriving: they would rather not drive, or can't face it. A broken car is news.
 What can't move, said while they tell you of a thing for the first time, is fixed, and not a wish. When you can't tell who or what a wish is about, it is a question and not a wish.
 

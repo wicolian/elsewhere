@@ -363,7 +363,11 @@ function amissInWish(
   const from = minuteIn(wish.from),
     until = minuteIn(wish.until);
   if (from === null || (until !== null && until <= from))
-    return add("half", wish, `${what} needs from, the time from which it holds, and until only after that.`);
+    return add(
+      "half",
+      wish,
+      `${what} needs from, the time from which it holds, and until only after that. When they name no time, leave the wish out: an hour for themselves is a thing without a time.`,
+    );
   // Nobody who wants to be home by nine means nine in the morning.
   if (
     from <= Math.max(day.minute, NIGHT) ||

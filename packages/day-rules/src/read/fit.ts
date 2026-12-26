@@ -166,6 +166,8 @@ function goesAround(row: Row, inside: readonly Thing[], travel: Minute): Row[] {
   const away = inside
     .filter((t) => !fitTogether({ ...thing, light: true }, t))
     .sort((a, b) => a.start - b.start);
+  // Nor does anybody sleep in two halves around a school run. Somebody else may go.
+  if (/^(?:sleep|nap)\b/i.test(thing.title)) return [row];
   // Nobody leaves the restaurant for a birthday dinner in the middle of the evening shift. That is what they have to sort out.
   if (
     /\b(?:shift|restaurant|bar|pub|caf[eé]|hotel|hospital|clinic|ward|shop|store|warehouse)\b/i.test(

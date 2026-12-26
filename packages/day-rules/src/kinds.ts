@@ -233,6 +233,7 @@ export const KINDS: readonly Kind[] = [
   kind("work, working", "work", 480, 6, 14, { weight: 2, firm: ["who"], routine: true }),
   kind("viewing, house viewing, flat viewing", "other", 30, 9, 18.5, { weight: 2, firm: ["place"] }),
   kind("pack, packing", "home", 45, 7, 23, { firm: ["who", "today"] }),
+  kind("hour to yourself, hour alone, time alone, me time", "home", 60, 9, 21, YOURS),
   kind("homework, nap, bed", "home", 45, 7, 23, YOURS),
   kind("laundry, clean, cleaning, bath, bedtime, story, tidy, garden", "home", 45, 7, 21),
 ];

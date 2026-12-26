@@ -351,7 +351,9 @@ class Accountant {
       .reduce(remarked, plain);
     // "Mum has to be at the airport at ten" is when you arrive, and not when you leave.
     const isArrival = !told.end && others_.length > 0 && DRIVE.test(title) && BE_THERE.test(told.said),
-      start = isArrival ? null : minuteIn(told.start),
+      // "Asleep by 9 until at least 2" begins at nine.
+      isBegun = (minuteIn(told.by) ?? MIDNIGHT) < (minuteIn(told.end) ?? 0),
+      start = isArrival ? null : minuteIn(told.start ?? (isBegun ? told.by : null)),
       by = minuteIn(told.by) ?? (start === null ? minuteIn(isArrival ? told.start : told.end) : null);
     // "The car won't be ready until 6": a short errand, and not before six.
     if (start !== null && !told.end && this.#isTrouble && isFetched(title) && IS_DONE.test(told.said)) {

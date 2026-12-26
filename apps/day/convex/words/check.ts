@@ -261,9 +261,9 @@ function toldApart(things: Thing[]): Thing[] {
   });
 }
 
-/** What makes a sentence bad news, when nothing in the day changes by it. While somebody first tells their day, the rest is only talk. */
-const BAD_NEWS =
-  /\b(?:brok(?:e|en)|breaks?|cancell?ed|sick|ill|fever|late|delay(?:ed)?|lost|locked|stuck|dead|flat|closed|shut|down|gone|forgot(?:ten)?|hurts?|leak(?:s|ing)?|flood(?:ed)?|strike|crash(?:ed)?|fail(?:ed|s)?|out|off|can['’]?t|cannot|won['’]?t|isn['’]?t|not|no|nobody|never|without)\b/i;
+/** What stands around a thing while they first tell their day: where it was before, who asked what, and how they feel about it. */
+const SMALL_TALK =
+  /\b(?:moved from|asked (?:me |us )?(?:if|whether|to)|(?:haven['’]?t|have not|not) (?:answered|replied|decided)|(?:i['’]?d|i would|i) feel|instead|\d+ ?% done)\b|% done/i;
 
 /** "Haven't slept", "no food in the house": true, and nothing that a plan leaves unsolved. */
 const isHowTheyAre = (says: string) =>
@@ -288,9 +288,9 @@ function withTroubles(before: Day, now: Day, shock: Shock | null, text: string):
     }))
     // What they ask for is kept as a wish, or they hear that nobody understood it. It never went wrong.
     .filter(
-      ({ says, isIn }, i, all) =>
+      ({ says, acts, isIn }, i, all) =>
         says &&
-        (isIn || !(isAsking(says) || isHowTheyAre(says) || (isFirst && !BAD_NEWS.test(says)))) &&
+        (isIn || !(isAsking(says) || isHowTheyAre(says) || (isFirst && !acts && SMALL_TALK.test(says)))) &&
         all.findIndex((one) => isSameNews(one.says, says)) === i,
     )
     .map(({ says, acts, isIn }, _, all) => {

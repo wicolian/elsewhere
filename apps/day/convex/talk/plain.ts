@@ -1,6 +1,6 @@
 // "Can the dentist be at 3? And who has Leo then?" The things nearly everybody says to a planner, read without a model. Here it
 // is worse to take something for what it is not than to miss it: whatever is not plain goes to the model.
-import { clock, hourNotIn, inside, nameOf, nameThing, upper } from "day-rules";
+import { clock, hourNotIn, inside, nameOf, nameThing, originOf, upper } from "day-rules";
 import type { Day, Minute, Pull, Thing } from "day-rules";
 
 const HALF_A_DAY = 720;
@@ -60,23 +60,32 @@ const SURE = /\d\s*[ap]\.?m\b|\b(?:noon|morning|evening|tonight)\b|\b(?:1[3-9]|2
 /** One thing and what should become of it. `at`: the hour, when they said one. */
 export type Wish = {
   thing: Thing;
-  how: "at" | "later" | "earlier" | "wait" | "online" | "home";
+  how: "at" | "later" | "earlier" | "wait" | "online" | "home" | "off";
   at?: Minute;
+  /** The other parts of it, when somebody else does some of it: all of them are called off. */
+  parts?: Thing[];
 };
 
-const HOWS: [Wish["how"], RegExp][] = [
-  ["wait", /\b(?:(?:on )?another day|some other day|tomorrow|next week|not today)\b/],
+/** Every way of saying what should become of a thing, but for the hour. */
+export const HOWS: [Wish["how"], RegExp][] = [
+  ["wait", /\b(?:(?:on )?another day|some other day|tomorrow|next week|not today|postpone)\b/],
+  ["off", /\b(?:cancel|skip|drop|scrap|call off|get rid of|remove|forget(?: about)?|no)\b/],
   ["home", /\bat home\b/],
-  ["online", /\b(?:online|(?:on|by|as) (?:a )?(?:video(?: call)?|phone))\b/],
+  ["online", /\b(?:online|(?:on|by|as|over|via) (?:a )?(?:video(?: call)?|phone|zoom))\b/],
   ["later", /\b(?:(?:a )?(?:bit|little) )?later\b/],
   ["earlier", /\b(?:(?:a )?(?:bit|little) )?(?:earlier|sooner)\b/],
 ];
 
 /** What they ask, when every word of it is plain. null: somebody has to think about it. */
 export function plainly(day: Day, text: string): Wish | null {
-  const [thing, another] = thingsIn(day, text);
-  if (!thing || another) return null;
+  const [thing, ...parts] = thingsIn(day, text);
   const how = HOWS.filter(([, said]) => said.test(flat(text)));
+  const isWhole = how[0]?.[0] === "off" || how[0]?.[0] === "wait";
+  if (
+    !thing ||
+    (parts.length && !(isWhole && parts.every((one) => originOf(one.key) === originOf(thing.key))))
+  )
+    return null;
   if (how.length > 1) return null;
   const at = hourIn(day, thing, text);
   if ((at === null) === !how.length) return null;
@@ -85,7 +94,8 @@ export function plainly(day: Day, text: string): Wish | null {
     (word) => !AROUND.has(word) && !isSaid(word, title) && !(at !== null && TIME.test(word)),
   );
   if (rest.length) return null;
-  return at === null ? { thing, how: how[0]![0] } : { thing, how: "at", at };
+  if (at !== null) return { thing, how: "at", at };
+  return { thing, how: how[0]![0], ...(parts.length ? { parts } : {}) };
 }
 
 /** "Move it to 3" is about when it starts, and a quarter to 3 and 1 to 3 are not. */
@@ -111,8 +121,8 @@ function minuteOf(said: string): Minute {
   return (Number(hour) % 12) * 60 + Number(minutes) + (half === "pm" ? HALF_A_DAY : 0);
 }
 
-export const pullsFor = ({ thing, how, at }: Wish): Pull[] => [
-  ...(thing.state === "on" || how === "wait"
+export const pullsFor = ({ thing, how, at, parts = [] }: Wish): Pull[] => [
+  ...(thing.state === "on" || how === "wait" || how === "off"
     ? []
     : [{ name: "restore" as const, args: { thing: thing.key } }]),
   {
@@ -124,10 +134,12 @@ export const pullsFor = ({ thing, how, at }: Wish): Pull[] => [
         wait: "later",
         online: "goOnline",
         home: "atHome",
+        off: "drop",
       } as const
     )[how],
     args: { thing: thing.key, ...(at === undefined ? {} : { start: at }) },
   },
+  ...parts.flatMap((part) => (part.state === "on" ? pullsFor({ thing: part, how }) : [])),
 ];
 
 const WHO_HAS =

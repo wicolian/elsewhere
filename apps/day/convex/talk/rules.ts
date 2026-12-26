@@ -1,8 +1,10 @@
 // What the rules can say to somebody who talks to a planner, without a model: does this work, what is in the way, and what
 // would work instead. The browser uses it too, to suggest only what can be done.
 import {
+  agree,
   changes,
   clock,
+  HOME,
   inside,
   LeverError,
   letters,
@@ -46,14 +48,21 @@ export function after(day: Day, pulls: { name: string; args: unknown }[]): Day |
     throw error;
   }
 }
-const works = (days: Days, pulls: Step[]): Day | null => {
+export const works = (days: Days, pulls: Step[]): Day | null => {
   const day = after(days.now, pulls);
   return typeof day === "string" || missing(days, day).length || !changes(days.now, day).length ? null : day;
 };
 
 /** It is like that already. The levers say so too, about whatever is on today. */
 export const isSo = ({ thing, how, at }: Wish) =>
-  how === "wait" ? thing.state === "later" : thing.state === "on" && how === "at" && thing.start === at;
+  how === "off"
+    ? thing.state !== "on"
+    : how === "wait"
+      ? thing.state === "later"
+      : thing.state === "on" &&
+        ((how === "at" && thing.start === at) ||
+          (how === "home" && thing.where === HOME) ||
+          (how === "online" && thing.place === "online"));
 
 /** The one that is about what they asked, before anything that came after it. */
 export const worst = (wrong: Wrong[], about: string[]): Wrong | undefined =>
@@ -69,7 +78,7 @@ export function whyNot(day: Day, { kind, things = [], who = null, says }: Wrong)
   const gap = next.start - first.end;
   // A ride that leaves them in the wrong town has a reason of its own.
   if (gap < 0 || gap >= day.travel) return says;
-  return `${upper(nameThing(first))} ends at ${clock(first.end)} and ${nameThing(next)} starts at ${clock(next.start)}, but the way there takes ${day.travel} minutes.`;
+  return `${upper(nameThing(first))} ${agree(first, "ends")} at ${clock(first.end)} and ${nameThing(next)} ${agree(next, "starts")} at ${clock(next.start)}, but the way there takes ${day.travel} minutes.`;
 }
 const hours = ({ start, end }: Thing) => `${clock(start)} to ${clock(end)}`;
 
@@ -88,12 +97,18 @@ function nearest(
   for (let far = least; far <= FURTHEST; far += STEP)
     for (const way of ways) {
       const at = first + way * far;
-      if (at <= days.now.minute || at === wish.thing.start) continue;
+      if (at <= days.now.minute || at === wish.thing.start || isClosedBy(days.now, wish.thing, at)) continue;
       const pulls = [...pullsFor({ thing: wish.thing, how: "at", at }), ...more];
       if (works(days, pulls)) return { at, pulls };
     }
   return null;
 }
+
+/** No dentist sees you at half past nine at night. */
+const CLOSES = 19 * 60;
+const isClosedBy = ({ people }: Day, { with: others, start }: Thing, at: Minute) =>
+  at > Math.max(CLOSES, start + 60) &&
+  people.some(({ key, role }) => role === "desk" && others.includes(key));
 
 /** "Later" is any later hour that works. null when there is none. */
 export function pullsOf(days: Days, wish: Wish): Pull[] | null {
@@ -119,6 +134,14 @@ export function offersFor(days: Days, wish: Wish, may: May): Offer[] {
         found.push(one);
     return found.length < ENOUGH;
   };
+  const waits: Pull[] = [{ name: "later", args: { thing: thing.key } }];
+  const another = () =>
+    works(days, waits) ? { says: `${upper(nameThing(thing))} another day`, pulls: waits } : null;
+  // Whoever wants to be rid of it is not helped by another hour.
+  if (wish.how === "off") {
+    add(another(), ...offersAbout(days, [thing.key], may, ({ kind }) => kind !== "moved"));
+    return found;
+  }
   const hourly = (from: ReturnType<typeof nearest>, how = "") =>
     from && { says: `${nameAt(thing, from.at)}${how}`, pulls: from.pulls };
   const hour = nearest(days, wish, at);
@@ -133,8 +156,7 @@ export function offersFor(days: Days, wish: Wish, may: May): Offer[] {
       ),
     );
   if (add()) add(...asAsked);
-  const waits: Pull[] = [{ name: "later", args: { thing: thing.key } }];
-  if (add() && works(days, waits)) add({ says: `${upper(nameThing(thing))} another day`, pulls: waits });
+  if (add()) add(another());
   if (add()) add(...offersAbout(days, [thing.key], may));
   // Everybody is busy whenever it could be, so somebody else has to do something for it too.
   for (let far = 60; far <= FURTHEST && add(); far += 60)
@@ -168,6 +190,8 @@ function mended(days: Days, wish: Wish, { temper, can }: May): Offer[] {
 function both(before: Day, day: Day, first: string, key: string, { thing, kind, says }: Change): string {
   const short = says.replace(INSTEAD, "").replace(/\.$/, "");
   if (thing === key && kind === "moved") return nameAt(day.things.find((one) => one.key === key)!);
+  if (thing === key && kind === "shortened")
+    return `${first}, until ${clock(day.things.find((one) => one.key === key)!.end)}`;
   if (thing === key && kind !== "home" && kind !== "online")
     return `${short} at ${clock(day.things.find((one) => one.key === key)!.start)}`;
   if (thing === key) return `${first}, ${kind === "home" ? "at home" : kind}`;
@@ -178,19 +202,25 @@ function both(before: Day, day: Day, first: string, key: string, { thing, kind, 
 }
 const INSTEAD = / instead of [^.]+(?=\.$)/;
 /** A sentence as the second half of another one. Names stay as they are. */
-const low = (day: Day, says: string) =>
+export const low = (day: Day, says: string) =>
   day.people.some(({ name }) => inside(name) === name && says.startsWith(name))
     ? says
     : says.charAt(0).toLowerCase() + says.slice(1);
 
 /** The same for something the rules did not understand by themselves: what else can be done about what it was about. */
-export function offersAbout(days: Days, about: string[], { temper, can }: May): Offer[] {
+export function offersAbout(
+  days: Days,
+  about: string[],
+  { temper, can }: May,
+  helps = (_: Change) => true,
+): Offer[] {
   const found: Offer[] = [];
   for (const { thing, ways: all } of about.length ? ways(days.real, days.now, temper) : [])
     for (const { pulls } of about.includes(thing) ? all : []) {
       const day = pulls.every(can) && works(days, pulls);
       const did = day ? changes(days.now, day) : [];
-      if (did.length !== 1 || found.some(({ says }) => did[0]!.says.startsWith(says))) continue;
+      if (did.length !== 1 || !helps(did[0]!) || found.some(({ says }) => did[0]!.says.startsWith(says)))
+        continue;
       found.push({ says: did[0]!.says.replace(/\.$/, ""), pulls });
       if (found.length === ENOUGH) return found;
     }

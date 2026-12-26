@@ -1,6 +1,6 @@
 // "Can you ask only Dad?" What they say about whom a plan asks, read without a model, and held against the plan afterwards:
 // a planner that says "Done" and asks somebody else has lied. What is not plain about people is left alone here.
-import { inside, letters, list, nameOf, nameThing, upper } from "day-rules";
+import { inside, letters, list, nameOf, nameThing, originOf, upper } from "day-rules";
 import type { Day, Thing } from "day-rules";
 import { flat, hourIn, thingsIn } from "./plain";
 
@@ -192,7 +192,7 @@ const DOES_NOT = [
   /^(?:but |and |sorry,? |no,? )*(?<who>[^,.?!]+?) (?:can't|cannot|can not|won't|shouldn't|should not|doesn't want to|(?:isn't|is not) (?:able|going) to)\b(?=(?<what>.+))/,
 ];
 const DOES =
-  /\b(?:can|could|let|have|ask|get|maybe|should) (?<who>[^,.?!]+?) (?:to |please )?(?:do|take|handle|run|give|look after|watch|mind|pick up|collect|fetch|go|drive|cover|stay|help|be with|have)\b|\bgive (?:.+) to (?<to>[^,.?!]+)/;
+  /\b(?:can|could|let|have|ask|get|maybe|should) (?<who>[^,.?!]+?) (?:to |please )?(?:do|take|handle|run|give|look after|watch|mind|pick up|collect|fetch|walk|go|drive|cover|stay|help|be with|have)\b|\bgive (?:.+) to (?<to>[^,.?!]+)/;
 
 /** "Can Jo do it?" Somebody who can be asked, and is to do something. */
 export function doerIn(day: Day, text: string): string | null {
@@ -203,13 +203,23 @@ export function doerIn(day: Day, text: string): string | null {
   return who && !more ? who : null;
 }
 /** "Can Jo pick up Leo?" and nothing about how or when: one thing for one person. */
-export function handIn(day: Day, text: string): { thing: Thing; who: string } | null {
-  const who = doerIn(day, text),
-    [thing, more] = thingsIn(day, text);
-  if (!who || !thing || more || HOLDS.some(([says]) => says.test(flat(text)))) return null;
+export function handIn(day: Day, text: string): { thing: Thing; parts: Thing[]; who: string } | null {
+  const who = MYSELF.test(flat(text)) ? "you" : doerIn(day, text),
+    [thing, ...parts] = thingsIn(day, text);
+  if (
+    !who ||
+    !thing ||
+    parts.some(({ key }) => originOf(key) !== originOf(thing.key)) ||
+    HOLDS.some(([says]) => says.test(flat(text)))
+  )
+    return null;
   const at = hourIn(day, thing, text);
-  return at === null || at === thing.start ? { thing, who } : null;
+  return at === null || (at === thing.start && !parts.length)
+    ? { thing, parts: [thing, ...parts], who }
+    : null;
 }
+/** "I'll do the photos myself" */
+const MYSELF = /^(?:i|let me|can i|could i)\b.*\bmyself\b/;
 
 const WHO_AGREES =
   /\b(?:who|whom|how many)\b.*\b(?:asks?|asked|asking|agrees?|says? yes|messages?|texts?|tell|bother)\b/;

@@ -22,6 +22,7 @@ import {
 } from "day-rules";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { shapesOf } from "../../convex/same";
+import { titlesOf } from "../../convex/same";
 import { HELD } from "./held";
 import type { DayApp, Letter, Plan, Yours } from "./types";
 import { understand } from "./understand";
@@ -89,8 +90,10 @@ export function useLocalDay({ sample = SAMPLES[0]!, broke = null, solved = false
       const shock = sample.shocks.find((one) => one.key === key);
       if (shock) setRoom((now) => ({ ...now, real: applyShock(now.real, shock), letters: [], copies: null }));
     },
-    tell: (text) =>
-      setRoom((now) => ({ ...now, real: understand(text, now.real).day, letters: [], copies: null })),
+    async tell(text) {
+      setRoom((now) => ({ ...now, real: understand(text, now.real).day, letters: [], copies: null }));
+      return true;
+    },
     // Only the server asks. In the browser the rules read what they can, and there is nobody to answer to.
     answer: () => {},
     takeBack: (wish) => setRoom((now) => ({ ...now, real: withoutWish(now.real, wish), copies: null })),
@@ -224,7 +227,10 @@ function answered(now: Room, to: string, answer: "yes" | "no", note?: string, ca
   if (!letter) return now;
   const all = now.letters.map((one) =>
     one === letter
-      ? { ...one, state: answer, note: note ?? null, waits: null, partly: answer === "no" && !!cant }
+      ? {
+          ...{ ...one, state: answer, note: note ?? null, waits: null },
+          ...{ partly: answer === "no" && !!cant, refused: titlesOf(now.real.things, cant) },
+        }
       : one,
   );
   if (answer === "yes") return { ...now, letters: all };

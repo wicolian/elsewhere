@@ -1,5 +1,6 @@
 import { clock, nameOf, originOf, type Day, type Thing } from "day-rules";
 import { hourPos, type Model } from "../../land";
+import { title } from "./captions";
 
 const early = (a: Thing, b: Thing) => a.start - b.start;
 
@@ -17,8 +18,12 @@ type Props = {
   than?: Day | undefined;
   /** What still needs a yes, and whose. */
   open?: ReadonlyMap<string, string> | undefined;
+  /** Say what each building is that is not what it was. Two houses look alike. */
+  names?: boolean;
 };
-export function Care({ model, row = false, than, open }: Props) {
+/** Closer to the last one than this, and two names would run into each other. */
+const APART = 96;
+export function Care({ model, row = false, than, open, names = false }: Props) {
   const { day, land, span, care, stops } = model;
   const who = (t: Thing) => day.people.find((p) => p.key === t.doer);
   const child = (t: Thing) => day.people.find((p) => p.role === "child" && t.with.includes(p.key));
@@ -61,6 +66,11 @@ export function Care({ model, row = false, than, open }: Props) {
         (o) => o.doer === t.doer && Math.abs(o.start - t.start) < 30 && Math.abs(o.end - t.end) < 30,
       );
     const top = land.y + land.u * 0.988;
+    const above = (p: (typeof stops)[number]) => land.y - p.height - land.u * 0.42;
+    let last = -APART;
+    const named = !names
+      ? []
+      : stops.filter((p) => p.paint && p.t.state === "on" && p.pos - last >= APART && ((last = p.pos), true));
     return (
       <>
         {shifts
@@ -83,14 +93,15 @@ export function Care({ model, row = false, than, open }: Props) {
               </span>
             );
           })}
+        {named.map((p) => (
+          <span key={p.t.key} className="handed" style={{ left: p.pos, top: above(p) }}>
+            {title(p.t)}
+          </span>
+        ))}
         {stops
           .filter((p) => p.t.state !== "on" && p.paint)
           .map((p) => (
-            <span
-              key={p.t.key}
-              className="handed gone"
-              style={{ left: p.pos, top: land.y - p.height - land.u * 0.42 }}
-            >
+            <span key={p.t.key} className="handed gone" style={{ left: p.pos, top: above(p) }}>
               {p.t.state === "off" ? "Off" : "Another day"}
             </span>
           ))}

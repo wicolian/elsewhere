@@ -19,6 +19,8 @@ export type Letter = {
   state: "held" | "sent" | "yes" | "no";
   /** a no to one part of it, so the rest is a yes */
   partly: boolean;
+  /** what that part is called */
+  refused: string[];
   /** you have sent it on yourself */
   passed: boolean;
   /** how far your own mail got with it. null: it is yours to pass on */
@@ -77,8 +79,8 @@ export type Owning = {
   sign(name: string): Promise<string | null>;
   /** you have sent this message on, so now it is their turn */
   passOn(letter: Letter): void;
-  /** let a toy ask them by video. null when there are no films here */
-  film: ((letter: Letter, toy: Toy) => void) | null;
+  /** let a toy ask them by video. Says whether one is being made. null when there are no films here */
+  film: ((letter: Letter, toy: Toy) => Promise<boolean>) | null;
   /** null when this day has nothing to do with a calendar */
   calendar: OwnCalendar | null;
   /** null when messages can't go out by mail here */
@@ -172,7 +174,7 @@ export type DayApp = {
   useClashes(plan: string | null): Clash[];
   shock(key: string): void;
   /** `answers`: the question on the screen that they answer with it. Then nothing else changes. */
-  tell(text: string, answers?: string): void;
+  tell(text: string, answers?: string): Promise<boolean>;
   /** tap an answer, by its number, to a question of the day */
   answer(question: string, answer: number): void;
   /** something you asked of all eight, by the key it has in `day.wishes`, does not count any more */

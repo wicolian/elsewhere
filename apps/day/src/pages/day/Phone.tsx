@@ -1,4 +1,4 @@
-import { clock, nameOf, type Day, type Thing } from "day-rules";
+import { clock, list, nameOf, type Day, type Thing } from "day-rules";
 import { useEffect, useRef, useState } from "react";
 import type { DayApp, Letter } from "../../live/types";
 import { Code } from "../../ui/Code";
@@ -32,7 +32,7 @@ export function Phone({ app, letter, spoken, answer, heard, close }: Props) {
   }, [yes, no]);
   const left = useCountdown(spoken ? null : letter.waits);
   // Every no in the recordings is a no to the whole day, so a no to one thing is only written.
-  const line = spoken && !spoken.isPart && (spoken.yes ? yes : no);
+  const line = spoken && !spoken.refused.length && (spoken.yes ? yes : no);
   const isFirst = !letters.some((l) => l.state === "no");
   return (
     <section className="phones" aria-label="Sample reply">
@@ -52,7 +52,8 @@ export function Phone({ app, letter, spoken, answer, heard, close }: Props) {
                 <svg viewBox="0 0 20 20" aria-hidden="true">
                   <path d={spoken.yes ? "M4 10.5 8.2 15 16 5.5" : "M5 5l10 10M15 5 5 15"} />
                 </svg>
-                {person.name} says {spoken.yes ? "yes" : spoken.isPart ? "no to some of it" : "no"}
+                {person.name} says{" "}
+                {spoken.yes ? "yes" : spoken.refused.length ? `no to this: ${list(spoken.refused)}` : "no"}
               </h2>
               {line ? (
                 <Talk line={line} done={heard} lingers={LINGERS_MS} />

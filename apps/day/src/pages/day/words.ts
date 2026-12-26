@@ -5,8 +5,8 @@ import type { DayState, Letter, Plan } from "../../live/types";
 export { count };
 
 /** Who can't, in the words that stand above the next eight. */
-export const refusal = (name: string, isPart: boolean) =>
-  isPart ? `${name} can only do some of it.` : `${name} can’t.`;
+export const refusal = (name: string, refused: string[]) =>
+  refused.length ? `${name} can’t do this: ${list(refused)}.` : `${name} can’t.`;
 
 /** Our mail could not bring it, or we can't tell. So it comes back to you. */
 export const isStuck = (mail: Letter["mail"]) => mail === "unsure" || mail === "failed";
@@ -55,7 +55,7 @@ export const headline = ({ unsolved, unkept }: Pick<Plan, "unsolved" | "unkept">
   const open = unsolved.length + unkept.filter(({ never }) => !never).length;
   return open
     ? `${count(open)} ${open === 1 ? "thing is" : "things are"} still open.`
-    : "Here is your day, fixed.";
+    : "This can save your day.";
 };
 
 /** All eight have finished and have been compared. Before that nobody can say which one is best. */

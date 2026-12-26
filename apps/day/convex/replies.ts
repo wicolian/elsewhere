@@ -11,6 +11,7 @@ import { internalMutation, mutation, query } from "./elsewhere";
 import { letGo } from "./letters";
 import type { Ctx } from "./letters";
 import { atMost } from "./limits";
+import { titlesOf } from "./same";
 import { NOTE_CHARS, PEOPLE_KEPT } from "./sizes";
 import { rowsOf } from "./rows";
 
@@ -42,6 +43,7 @@ export const view = query({
       state: letter.state,
       note: letter.note,
       partly: letter.cant !== undefined,
+      refused: titlesOf(things, letter.cant),
       film: day.sample === null ? await filmOf(ctx, letter._id, letter.text) : null,
       from: day.from ?? null,
       midnight: day.midnight,

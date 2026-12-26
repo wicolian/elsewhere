@@ -14,6 +14,7 @@ import { query } from "./elsewhere";
 import { atMostForAll } from "./limits";
 import { load, rowsOf, save } from "./rows";
 import { NAME_CHARS } from "./sizes";
+import { titlesOf } from "./same";
 import { contactsIn, openAsk, readingOf } from "./desk";
 import { stopAsk } from "./agents/copies";
 import { drop } from "./sweep";
@@ -145,6 +146,7 @@ export const view = query({
             passed,
             /** They said no to a part of it, so the rest is a yes. */
             partly: state === "no" && cant !== undefined,
+            refused: state === "no" ? titlesOf(day.things, cant) : [],
             /** How far your own mail has got with it. Null: it did not go by mail. Whether anybody has read it, nobody knows. */
             mail:
               owner && !ctx.world && mail && mail !== "waiting"

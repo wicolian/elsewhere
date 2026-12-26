@@ -1,10 +1,10 @@
 import { useMutation, useQuery } from "convex/react";
-import { inside } from "day-rules";
+import { inside, list } from "day-rules";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "wouter";
 import { api } from "../../convex/_generated/api";
 import { useTitle } from "../site/title";
-import { Film } from "./day/Film";
+import { faceOf, Film } from "./day/Film";
 import { Header } from "../ui/Header";
 import { dateOf } from "../ui/when";
 import { actorOf, TheirPart, type Letter } from "./reply/Part";
@@ -72,7 +72,7 @@ function Message({ letter, token }: { letter: Letter; token: string }) {
       </div>
       <TheirPart letter={letter} cant={canAnswer ? cant : null} />
       <div className="message">
-        {film?.url && canAnswer && <Film toy={film.toy} url={film.url} />}
+        {film?.url && canAnswer && <Film face={faceOf(film.toy)} url={film.url} />}
         <p className="bubble">{text}</p>
         {canAnswer ? (
           <YesOrNo token={token} things={needed} cant={cant} pick={select} changing={changing} done={close} />
@@ -99,18 +99,18 @@ const SETTLED: Record<Exclude<Letter["state"], "yes" | "no">, string> = {
 };
 
 function Receipt({ letter, children }: { letter: Letter; children: React.ReactNode }) {
-  const { state, to, sample, partly, note } = letter;
+  const { state, to, sample, partly, refused, note } = letter;
   const answered = state === "yes" || state === "no";
   const who = sample ? to : "You";
   const title = partly
-    ? `${who} said no to part of it.`
+    ? `${who} said no to this: ${list(refused)}.`
     : answered
       ? `${who} said ${state}.`
       : SETTLED[state];
   return (
     <section className="receipt" role="status">
       <h2>{title}</h2>
-      {partly && <p>The rest is a yes.</p>}
+      {partly && <p>Yes to the rest.</p>}
       {note && <p>{note}</p>}
       {children}
       {state !== "sending" && state !== "held" && (

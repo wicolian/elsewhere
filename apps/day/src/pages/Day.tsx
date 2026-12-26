@@ -8,7 +8,7 @@ import { nameOf } from "day-rules";
 import { Header } from "../ui/Header";
 import { reached } from "../site/count";
 import { After, type Spoken } from "./day/After";
-import { Call } from "./day/Call";
+import { Call, type Calling } from "./day/Call";
 import { helps } from "./day/Phone";
 import { Eight } from "./day/Eight";
 import { OnePlan } from "./day/OnePlan";
@@ -19,12 +19,12 @@ import { EIGHT, useSee } from "./day/see";
 import { refusal } from "./day/words";
 
 /** `call`: the sample still has to begin, with the phone. Ends the call for good. */
-type Props = { app: DayApp; other?(sample: string): void; call?: (() => void) | undefined };
+type Props = { app: DayApp; other?(sample: string): void; call?: Calling };
 export function DayPage({ app, other, call }: Props) {
   const { state, plans, owning } = app;
   const [asking, ask] = useState(false);
   // Between what you ask and the next eight there are none for a moment. The ones you spoke to stay until then.
-  const [asked, hear] = useState<Plan[] | null>(null);
+  const [asked, hear] = useState<Asked | null>(null);
   const [see, look] = useSee(plans, !!asked && (!!state?.reading || asking));
   const [tools, show] = useState(false);
   /** Straight to the messages, without a walk through the plan first. */
@@ -78,7 +78,7 @@ export function DayPage({ app, other, call }: Props) {
       () => {
         history.current.delete(no.id ?? no.to);
         listen(hears.current);
-        blame({ who: no.to, says: refusal(nameOf(state.day, no.to), no.partly) });
+        blame({ who: no.to, says: refusal(nameOf(state.day, no.to), no.refused) });
         solve();
       },
       spoken ? 500 : 1900,
@@ -95,7 +95,7 @@ export function DayPage({ app, other, call }: Props) {
     speak(
       (now) =>
         now ?? {
-          ...{ letter: no, yes: false, isPart: no.partly },
+          ...{ letter: no, yes: false, refused: no.refused },
           ...{ note: no.note ?? "Sorry, I can’t.", helps: helps(state.day, no.to) },
         },
     );
@@ -116,7 +116,9 @@ export function DayPage({ app, other, call }: Props) {
   const [inside, enter] = useState<string>();
   const chosen = plans?.find((p) => p.key === at && !p.failed && (p.doing === null || p.key === inside));
   if (chosen?.key !== inside) enter(chosen?.key);
-  const eight = plans ?? (see === EIGHT ? asked : null);
+  // They start the moment you ask, and not when the server has closed the plans you had.
+  const isOver = !!asked?.world && plans?.[0]?.world === asked.world;
+  const eight = (isOver ? null : plans) ?? (see === EIGHT && asked ? asked.plans : null);
   const after =
     state &&
     (spoken || (!found.length && !state.questions.length)) &&
@@ -134,17 +136,18 @@ export function DayPage({ app, other, call }: Props) {
       title.focus({ preventScroll: true });
     }
   }, [view]);
-  if (call)
+  if (call && call.at !== "over")
     return (
       <div className="day kept">
         <Header />
         <Stage>
           <Call
+            call={call}
             ready={!!plans && plans.length > 0}
-            done={(isHeard) => {
-              hears.current = isHeard;
-              listen(isHeard);
-              call();
+            done={() => {
+              hears.current = call.isHeard;
+              listen(call.isHeard);
+              call.go("over");
             }}
           />
         </Stage>
@@ -220,10 +223,13 @@ export function DayPage({ app, other, call }: Props) {
             }}
             open={select}
             back={() => look(null)}
-            help={(text) => {
+            said={asked?.says}
+            help={async (text) => {
               again.current = known(day);
-              hear(startingOver(eight));
-              app.tell(text);
+              hear(startingOver(eight, text));
+              const isHeard = await app.tell(text);
+              if (!isHeard) hear(null);
+              return isHeard;
             }}
             takeBack={(wish) => {
               again.current = 0;
@@ -287,5 +293,10 @@ export function DayPage({ app, other, call }: Props) {
 const known = ({ people, blocks, wishes = [] }: Day) => people.length + blocks.length + wishes.length;
 
 /** Their copies are gone by the time the next eight begin. */
-const startingOver = (plans: Plan[]): Plan[] =>
-  plans.map((plan) => ({ ...plan, doing: "Reading what you said", rank: null, world: null }));
+const startingOver = (plans: Plan[], says?: string): Asked => ({
+  plans: plans.map((plan) => ({ ...plan, doing: "Reading what you said", rank: null, world: null })),
+  world: plans[0]?.world ?? null,
+  says,
+});
+/** `world`: one of the copies that are over. `says`: what you told all eight, in your own words. */
+type Asked = { plans: Plan[]; world: string | null; says: string | undefined };

@@ -1,4 +1,4 @@
-import { nameOf } from "day-rules";
+import { list, nameOf } from "day-rules";
 import { useState } from "react";
 import type { DayApp, Letter } from "../../live/types";
 import { Mic } from "../../ui/Mic";
@@ -97,11 +97,11 @@ const STUCK = {
 
 /** How far one message has got, in a word or two. */
 function stands(letter: Letter, sample: boolean): string {
-  const { asks, state, mail, partly } = letter;
+  const { asks, state, mail, refused } = letter;
   if (state === "held") return "Preparing";
   if (state === "sent" && mail === "sending") return "Sending";
   if (!sample && isYours(letter)) return asks ? "Yours to send" : "Yours to tell";
-  if (partly) return "Not all of it";
+  if (refused.length) return `No: ${list(refused)}`;
   return asks ? STANDS[state] : "Told";
 }
 

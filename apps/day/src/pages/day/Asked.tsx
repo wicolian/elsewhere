@@ -17,14 +17,21 @@ export const Questions = ({ app }: { app: DayApp }) =>
     </fieldset>
   ));
 
-type SteerProps = { app: DayApp; takeBack?(wish: string): void; tell?(text: string): void };
+type SteerProps = {
+  app: DayApp;
+  takeBack?(wish: string): void;
+  /** says whether it got there. Not there while they work */
+  tell?: ((text: string) => Promise<boolean>) | undefined;
+  /** what they are working on, in your own words */
+  said?: string | undefined;
+};
 /** One field for all eight. What you asked for so far stands in it, and one tap takes it back. */
-export function Steer({ app, takeBack = app.takeBack, tell }: SteerProps) {
+export function Steer({ app, takeBack = app.takeBack, tell, said }: SteerProps) {
   const [text, write] = useState("");
   const [problem, warn] = useState<string | null>(null);
   const { day, mine } = app.state!;
   const { wishes = [] } = day;
-  if (!mine || (!wishes.length && !tell)) return null;
+  if (!mine || (!wishes.length && !tell && !said)) return null;
   const tags = !!wishes.length && (
     <div className="wishes" role="group" aria-label="What you asked of every plan">
       {wishes.map(({ key, says }) => (
@@ -41,13 +48,29 @@ export function Steer({ app, takeBack = app.takeBack, tell }: SteerProps) {
       ))}
     </div>
   );
-  if (!tell) return <div className="steer">{tags}</div>;
+  if (!tell)
+    return (
+      <div className="steer">
+        {said && (
+          <p className="said">
+            <q>{said}</q>
+            <small>All eight are on it</small>
+          </p>
+        )}
+        {tags}
+      </div>
+    );
+  const send = async (says: string) => {
+    write("");
+    // Refused, so they need not write it all again.
+    if (!(await tell(says))) write((now) => now || says);
+  };
   return (
     <form
       className="steer asking"
       onSubmit={(event) => {
         event.preventDefault();
-        if (text.trim()) tell(text.trim());
+        if (text.trim()) void send(text.trim());
       }}
     >
       {tags}

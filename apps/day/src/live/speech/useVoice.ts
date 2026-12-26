@@ -17,8 +17,12 @@ export type Voice = {
   /** Call it in the tap itself, when the sound comes later than that */
   ready(): void;
   /** Rejects when there is no sound to get. A browser that does not want to play it only stays quiet */
-  say(get: () => Promise<ArrayBuffer>): Promise<void>;
+  say(get: () => Promise<ArrayBuffer | Blob>): Promise<void>;
   hush(): void;
+  /** The second it is at, and the sound itself, for a mouth that goes with it */
+  now(): number;
+  lasts(): number;
+  sound(): Blob | null;
 };
 
 /** One voice on the page. What it says next takes the place of what it is saying. */
@@ -27,6 +31,7 @@ export function useVoice(): Voice {
   const sound = useRef<HTMLAudioElement | null>(null);
   /** Counts what it was asked to say, so that a slow answer never talks over a later one. */
   const turn = useRef(0);
+  const blob = useRef<Blob | null>(null);
   const here = () => {
     if (!sound.current) {
       sound.current = begun ?? new Audio();
@@ -47,6 +52,9 @@ export function useVoice(): Voice {
   return {
     state,
     hush,
+    now: () => sound.current?.currentTime ?? 0,
+    lasts: () => sound.current?.duration || Infinity,
+    sound: () => blob.current,
     ready() {
       hush();
       here().src = NOTHING;
@@ -63,7 +71,8 @@ export function useVoice(): Voice {
         const bytes = await get();
         if (isOver()) return;
         const player = here();
-        player.src = URL.createObjectURL(new Blob([bytes], { type: "audio/mpeg" }));
+        blob.current = bytes instanceof Blob ? bytes : new Blob([bytes], { type: "audio/mpeg" });
+        player.src = URL.createObjectURL(blob.current);
         player.onended = () => isOver() || hush();
         await player.play().then(
           () => isOver() || setState("saying"),

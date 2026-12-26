@@ -46,12 +46,12 @@ export function useOwning({ day, byMail, rephrase, restart, brought, tell }: Opt
         void orTell(tell, () => convex.mutation(api.letters.passOn, { letter, visitor: mine.visitor }));
     },
     film: films
-      ? ({ id: letter }, toy) => {
-          if (letter)
-            void orTell(tell, () =>
-              convex.mutation(api.agents.film.make, { letter, toy, visitor: mine.visitor }),
-            );
-        }
+      ? async ({ id: letter }, toy) =>
+          // Why not does not matter to them: they see a film of another toy instead.
+          !!letter &&
+          (await attempt(() =>
+            convex.mutation(api.agents.film.make, { letter, toy, visitor: mine.visitor }),
+          )) === null
       : null,
   };
 }

@@ -43,11 +43,12 @@ export function trade(real: Day, pick: Day, day: Day, used: Set<string>): Trade 
     else if (lost && loss(day, was, now) !== loss(pick, was, there))
       gives.push({ says: loss(day, was, now), heavy: 0.4 * now.weight });
   }
-  for (const [who, { minutes, says, short, longer }] of careOf(day)) {
-    const less = careOf(pick).get(who)?.minutes ?? 0;
+  for (const [who, { minutes, until, says, longer }] of careOf(day)) {
+    const other = careOf(pick).get(who);
+    const less = other?.minutes ?? 0;
     if (who === "you" || Math.abs(minutes - less) < 45) continue;
     if (minutes > less) gives.push({ says: less ? longer : says, heavy: less ? 1 : 2.4 });
-    else gets.push({ says: short, heavy: 1 });
+    else gets.push({ says: other!.until > until ? `${longer}, not ${clock(other!.until)}` : says, heavy: 1 });
   }
   gives.sort((a, b) => b.heavy - a.heavy);
   gets.sort((a, b) => b.heavy - a.heavy);
@@ -167,7 +168,7 @@ function gain(was: Thing, now: Thing, there: Thing): string {
   return there.where !== was.where ? `${title(now)} stays where it was` : `${it} is not cut short`;
 }
 
-type Visit = { minutes: number; says: string; short: string; longer: string };
+type Visit = { minutes: number; until: number; says: string; longer: string };
 /** Who looks after somebody, from when to when. Two turns that follow each other are one. */
 export function careOf(day: Day): Map<string, Visit> {
   const care = new Map<string, Visit>();
@@ -176,8 +177,8 @@ export function careOf(day: Day): Map<string, Visit> {
     const says = `${upper(nameOf(day, doer))} ${doer === "you" ? what.replace(/^has/, "have").replace(/^is/, "are") : what} from ${clock(from)} to ${clock(until)}`;
     care.set(doer, {
       minutes: (before?.minutes ?? 0) + until - from,
+      until,
       says: before ? `${before.says} and from ${clock(from)} to ${clock(until)}` : says,
-      short: before ? before.short : `${upper(nameOf(day, doer))} ${what} only until ${clock(until)}`,
       longer: `${upper(nameOf(day, doer))} ${what} until ${clock(until)}`,
     });
   }

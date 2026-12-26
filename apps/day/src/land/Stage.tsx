@@ -12,7 +12,11 @@ function Backdrop({ scene }: { scene: Cast }) {
     scene.redraw = refresh;
     window.addEventListener("scroll", refresh, { passive: true });
     window.addEventListener("resize", refresh);
+    // Words that come or go above a street push it, and its own box does not change by that.
+    const page = new ResizeObserver(refresh);
+    page.observe(document.body);
     return () => {
+      page.disconnect();
       scene.redraw = () => {};
       window.removeEventListener("scroll", refresh);
       window.removeEventListener("resize", refresh);
@@ -23,6 +27,7 @@ function Backdrop({ scene }: { scene: Cast }) {
 
 export function Stage({ children }: { children: ReactNode }) {
   const [scene] = useState(() => new Cast());
+  useLayoutEffect(() => scene.redraw());
   return (
     <Context value={scene}>
       <Backdrop scene={scene} />

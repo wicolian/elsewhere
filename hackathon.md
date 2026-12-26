@@ -8,11 +8,12 @@
 - **Frontend:** Convex static hosting
 - **Convex deployment:** https://mellow-iguana-961.convex.cloud
 - **Components:** convex-elsewhere (ours, written for this event), @convex-dev/rate-limiter, @photon-ai/convex, @convex-dev/static-hosting
-- **Partner stack:** convex, mastra, assemblyai
+- **Partner stack:** convex, workos, composio, mastra, assemblyai, hedra
 - **Convex features:** schema, indexes, queries, mutations, actions, internal functions, realtime queries, scheduled functions, HTTP actions, crons, static hosting, the AI gateway, a component of our own
-- **AI models:** openai/gpt-6-luna, through Convex's AI gateway
+- **Auth:** WorkOS
+- **AI models:** openai/gpt-6-luna, through Convex's AI gateway; deepseek-v4.1-flash-1017-fast and hedra-avatar, at Hedra
 - **Started:** 2026-12-25T15:05:24Z
-- **Last updated:** 2026-12-26T00:35:30Z
+- **Last updated:** 2026-12-26T03:45:00Z
 
 ## The part to look at first: live copies of a running database
 
@@ -36,7 +37,8 @@ await worlds.merge(ctx, world); // keep it, in one transaction
 - **A merge is one transaction** that compares three ways, row by row and field by field. What both sides changed is a
   question for a person, and nothing is written before the answer (`packages/elsewhere/src/client/merge.ts`,
   `packages/elsewhere/src/client/three-way.ts`).
-- **It works for others.** Convex's own Tour Chat demo runs on it with one import changed (`examples/convex-tour-chat`).
+- **It works for others.** Three open source Convex apps that we did not write run on it: AI Town, a Slack clone and OpenClaw
+  Mission Control, and Convex's own Tour Chat demo with one import changed (`examples`).
 
 ## What we built on it
 
@@ -44,8 +46,15 @@ await worlds.merge(ctx, world); // keep it, in one transaction
   (`apps/day/convex/agents/copies.ts`, `apps/day/convex/agents/planner.ts`, `apps/day/convex/crew.ts`). You watch all eight
   live, walk into one, change it, tell all eight something, and keep one. Then the messages go, and people answer from a link.
   A no breaks the day again, and the eight go to work on what is left.
+- **The toys talk.** The school calls you, Dad says no out loud, and on a day of your own a toy can ask a person for you, by
+  video, in the words of your message (`apps/day/convex/agents/film.ts`, `apps/day/src/pages/day/Talk.tsx`).
+- **A calendar that mends itself** (`/connect/calendar`): your Google Calendar stays in step with your day. When two things
+  collide, the fixes are worked out before you ask. Writing back happens only when you say so (`apps/day/convex/google`).
+- **A whole team in one town** (`/team`): see where everybody is, and let one plan move several days at once
+  (`apps/day/convex/team`).
 - **The dry run** (`/dry-run`): three agents do a risky job in three copies of a made-up shop, with orders still coming in.
-  You see what each would have deleted, mailed and refunded before any of it is real (`apps/day/convex/shop`).
+  You see what each would have deleted, mailed and refunded before any of it is real (`apps/day/convex/shop`). Your own AI can
+  do the job too: the page gives it a link, and it works over MCP in a copy of its own (`apps/day/convex/shop/guest.ts`).
 
 **Code decides what works, not the model.** `packages/day-rules` knows who is where, who may look after a child and how long
 the way takes. Before each turn it lists what can be done, and after each turn it says what is still broken. In our test, all
@@ -55,13 +64,15 @@ rules alone. What we measured, and how, is at https://elsewhere.kelashik.in/docs
 ## Partner evidence
 
 - **Convex:** the whole backend, the site itself, the AI gateway, and our own component (`packages/elsewhere/src`, `apps/day/convex/agents/copies.ts`, `apps/day/convex/ask.ts`, `apps/day/convex/convex.config.ts`)
-- **Mastra:** each of the eight is a Mastra agent with eleven tools, and every tool works inside that agent's copy (`apps/day/convex/agents/planner.ts`). The three agents of the dry run are Mastra agents too (`apps/day/convex/shop/think.ts`), and so is the one that reads a typed day (`apps/day/convex/words/careful.ts`)
+- **WorkOS:** sign-in with AuthKit, checked by Convex. Nobody needs it to try the site; with it your days are kept (`apps/day/convex/auth.config.ts`)
+- **Composio:** your own Google Calendar comes in, and the new day goes back out (`apps/day/convex/google/composio.ts`, `apps/day/convex/google/sync.ts`)
+- **Mastra:** each of the eight is a Mastra agent with eleven tools, and every tool works inside that agent's copy (`apps/day/convex/agents/planner.ts`). The agents of the dry run and the one that reads a typed day are Mastra agents too (`apps/day/convex/shop/think.ts`, `apps/day/convex/words/careful.ts`)
 - **AssemblyAI:** say your day out loud, streamed from the browser with a token that lasts a minute (`apps/day/convex/voice.ts`)
+- **Hedra:** the people of the town are toys that talk. Every toy face, voice and film is made with Hedra (`apps/day/public/talk`), and on your own day Hedra makes a new film on the spot: it reads your message out loud and moves the toy's mouth to it (`apps/day/convex/agents/film.ts`). If the film fails, the voice still plays, and the words are always there. Two of the eight planners also think with a model at Hedra (`apps/day/convex/agents/hedra.ts`)
 
-These three run on the live site. The code also has sign-in with WorkOS (`apps/day/convex/auth.config.ts`), texting your day
-with Photon (`apps/day/convex/phone/photon.ts`), your calendar and mail through Composio (`apps/day/convex/google`), and error
-reports to Sentry (`apps/day/convex/report.ts`). Those were rehearsed against stand-ins and are off on the live site, because
-they have no keys there or wait for sign-in. The page only shows what is switched on.
+All of these run on the live site. The code can also take your day as a text message with Photon (`apps/day/convex/phone/photon.ts`)
+and send errors to Sentry (`apps/day/convex/report.ts`). We don't count those two: the first has not been tried with a real
+phone yet, and the second has no key.
 
 ## Log
 
@@ -98,3 +109,12 @@ plan is checked against it, and what no plan can do is said once. A plan has to 
 copy broken beyond repair, the rules start again from the day as it broke. Convex features: components, scheduled functions,
 realtime queries, actions, the AI gateway (`packages/elsewhere/src/client`, `apps/day/convex/shop`, `apps/day/convex/crew.ts`,
 `apps/day/convex/words/read.ts`, `packages/day-rules/src/wishes`).
+
+### 2026-12-26 - 5e26c44
+The toys got voices and faces with Hedra: the call from the school, Dad's no, and a film made on the spot for your own
+message. Your own AI can take part in the dry run over MCP. Three open source apps that we did not write now run on the engine.
+WorkOS sign-in and Google Calendar went live. A calendar can stay in step with your day and has the fixes ready when two things
+collide, and a team can share one town. The best plan now shows about two seconds after all eight are done, where it took
+up to fourteen. Convex features: HTTP actions, crons, scheduled functions, actions, realtime queries
+(`apps/day/convex/agents/film.ts`, `apps/day/convex/shop/guest.ts`, `apps/day/convex/google/sync.ts`, `apps/day/convex/team`,
+`apps/day/convex/compare.ts`, `examples`).

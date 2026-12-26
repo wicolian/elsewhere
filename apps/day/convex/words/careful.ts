@@ -193,7 +193,8 @@ THINGS are what was planned, each once, at the time that was planned BEFORE anyt
 - title says what and with whom, short: "Lunch with Sam", "Pick up Ella from school".
 - who is only for somebody else who does it, the way it was planned: "Tom takes Mia to school" is who Tom, with Mia. "My wife was taking Ben to football" is football with Ben, who my wife. Everything else is theirs.
 - place is home only when it happens at their own home, also when somebody comes to them. Mum's house is other. A call or a video meeting is online.
-- fixed is true for what nobody can move or miss: surgery, court, an exam, a funeral, a wedding, a flight or train they have a ticket for, and whatever they say can't move.
+- fixed is true for what nobody can move or miss: surgery, court, an exam, a funeral, a wedding, a flight or train they have a ticket for, and whatever they say can't move or be missed: "recital 5pm cant miss it". What they add about a thing, such as "moved twice already", goes into its said and is no news.
+- "3 sharp", "3 on the dot" and "at 3 prompt" are 15:00.
 - How they get to a thing, such as the bus to work, is part of that thing. Only a train, a coach or a flight with a time of its own is a thing.
 
 NEWS is what went wrong or changed. Most days have none. One event is one news, the first of these that fits:
@@ -205,6 +206,7 @@ NEWS is what went wrong or changed. Most days have none. One event is one news, 
 - off: the things in things can't happen as they are: the place is closed, the other side cancelled, something needed for it broke. With no power or no internet that is every call and everything they do on a computer at home until it is back.
 - slower: every way takes longer. minutes is how long one way takes now, 40 when they do not say.
 - nothing: words that change nothing about the day: how they feel, "day off".
+Something they left somewhere or ordered that is ready later is not news either: "the car won't be ready til 6", "my prescription is ready after 5". Bringing it there stays as it was, and there is a new thing "Pick up the car" with start 18:00 and no end. Only when picking it up is on the day already is it a newTime for that. It is no noRide.
 Extra work or a meeting that somebody puts on their day is not news. It is a new thing, with its time.
 When a cancelled train or flight is followed by the next one, that is one newTime for the ride. When it only says when the next one arrives, until is that time.
 why is for them to read. Keep their words and change only "I" and "my": "The van has a flat tyre.", "Your mum fell over and needs you."

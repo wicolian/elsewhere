@@ -128,3 +128,30 @@ it("two parts of one thing that follow each other with the same person read as o
   const yours = parts.reduce((now, thing) => pull(now, "hand", { thing, to: "you" }).day, cut);
   expect(said(yours)).toEqual(["You look after Leo instead of Dad."]);
 });
+
+it("says it the way people do: groceries wait, and Sam drops the car at the garage", () => {
+  const day = read("drop car at garage at 9, groceries on the way home at 5, Sam can help", {
+      minute: 480,
+    }).day,
+    sam = day.people.find(({ name }) => name === "Sam")!.key;
+  const after: Day = {
+    ...day,
+    things: day.things.map((t) =>
+      /groceries/i.test(t.title)
+        ? { ...t, state: "later" }
+        : /garage/i.test(t.title)
+          ? { ...t, doer: sam }
+          : t,
+    ),
+  };
+  expect(changes(day, after).map(({ says }) => says)).toEqual([
+    "Sam drops the car at the garage instead of you.",
+    "Groceries on the way home wait for another day.",
+  ]);
+});
+
+it("does not name somebody twice for the place that is theirs", () => {
+  const { day } = read("pick up Jo from school at 3, Sam takes Jo to ballet at 3", { minute: 480 });
+  const both = problems(day).filter(({ says }) => says.startsWith("Jo can't"));
+  expect(both.map(({ says }) => says)).toEqual(["Jo can't be at school and at the gym at the same time."]);
+});

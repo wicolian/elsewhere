@@ -7,6 +7,8 @@ import type { Mark } from "../pages/new/Words";
 export type Understood = {
   day: Day;
   marks: Mark[];
+  /** How many parts of the text are in no thing yet. The server reads them again, so there may be more to the day. */
+  open: number;
   /** what was left out, and what was a guess, in the order of the text */
   notes: { says: string; guess: boolean }[];
 };
@@ -28,6 +30,7 @@ export function understand(text: string, before: Day): Understood {
   const { day, unsure } = takeIn(before, { ...found, unsure: [] });
   return {
     day,
+    open: reading.unsure.filter(({ kind }) => kind === "left out").length + unsure.length,
     marks: [
       ...reading.pieces.map(({ from, to, thing }): Mark => ({ from, to, is: thing ? "thing" : "wrong" })),
       ...reading.unsure.flatMap(({ from, to, kind }): Mark[] =>

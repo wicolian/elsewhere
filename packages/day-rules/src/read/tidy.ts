@@ -150,6 +150,8 @@ function word(typed: string, isFirst: boolean): string {
 type Fix = readonly [pattern: RegExp, put: (m: RegExpExecArray) => string];
 const HOUR = "one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve";
 
+const CLOCK_TIME = `(?:half |quarter (?:past|to) )?(?:\\d{1,2}(?:[:.]\\d\\d)?(?: ?[ap]\\.?m)?|noon|midday|${HOUR})`;
+
 /** Said while thinking about the next word. */
 const FILLERS =
   /(?<![\d.!?\n,] ?)\bactually\b,?\s*|\bactually(?=\s*(?:[,.!?\n]|$))|\b(?:um+|uh+|erm+|er|hmm+|lol|haha+|you know|i mean|basically|literally|obviously|oh yeah|oh yes)\b,?\s*|\blike,\s*|(?<=\b(?:then|so|and|at|is|for|by) )like\s+/gi;
@@ -166,14 +168,23 @@ const FIXES: readonly Fix[] = [
   [/ & | \+ /g, () => " and "],
   [/@\s*/g, () => "at "],
   // "3ish", "one ish", "half 4 ish", "3 or so"
+  [new RegExp(`\\b(${CLOCK_TIME})(?:[ -]?ish\\b| or so\\b)`, "gi"), (m) => `around ${m[1]}`],
+  [/\b(?:around|about) around\b/gi, () => "around"],
+  // "3 sharp", "3 on the dot" and "at 3 prompt" are three o'clock, and nothing else
   [
     new RegExp(
-      `\\b((?:half |quarter (?:past|to) )?(?:\\d{1,2}(?:[:.]\\d\\d)?(?: ?[ap]\\.?m)?|noon|midday|${HOUR}))(?:[ -]?ish\\b| or so\\b)`,
-      "gi",
+      `\\b(${CLOCK_TIME})(?:,? (?:sharp|promptly|prompt|precisely|exactly|on the (?:dot|button|nose))\\b)(?! \\p{L}+s\\b)`,
+      "giu",
     ),
-    (m) => `around ${m[1]}`,
+    (m) =>
+      /(?:\b(?:at|by|from|to|until|for|before|after|around|and|or)|[-–:@/]) ?$/i.test(
+        m.input.slice(0, m.index),
+      )
+        ? m[1]!
+        : `at ${m[1]}`,
   ],
-  [/\b(?:around|about) around\b/gi, () => "around"],
+  [new RegExp(`\\b(?:on the (?:dot|stroke) of|bang on|dead on) (?=${CLOCK_TIME})`, "gi"), () => "at "],
+  [/\bat at\b/gi, () => "at"],
   // "Reception 3 to late"
   [/(?<=\d ?(?:[ap]m)? ?)(?:to|til|till|-|–) ?(?:late|close)\b/gi, () => " until late"],
   // "1:1 Kofi"

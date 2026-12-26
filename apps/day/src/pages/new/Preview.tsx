@@ -3,14 +3,16 @@ import { useMemo } from "react";
 import { bounds, Strip } from "../../land";
 
 /** Every tick and building belongs to the day the reader actually found. */
-export function Preview({ day }: { day: Day }) {
+export function Preview({ day, open }: { day: Day; open: number }) {
   const { start, end } = bounds([day]);
   const times = Array.from({ length: (end - start) / 60 + 1 }, (_, i) => start + i * 60);
   const { found, broken } = useMemo(() => {
     const found = problems(day);
     return { found, broken: new Set(found.flatMap((p) => p.things)) };
   }, [day]);
-  const n = day.things.length;
+  const n = day.things.length,
+    // While a part of the words is not understood, nobody can say how many there are.
+    events = `${n === 1 ? "1 event" : `${n} events`}${open ? ` so far, ${open} more to sort out` : ""}`;
   return (
     <figure className="compose-preview">
       <Strip day={day} broken={broken} className="reading-strip" />
@@ -23,12 +25,12 @@ export function Preview({ day }: { day: Day }) {
       </div>
       <figcaption>
         <span role="status" className="unseen">
-          {n ? `${n} events so far.` : "Your day will appear here as you type."}
+          {n ? `${events}${open ? "" : " so far"}.` : "Your day will appear here as you type."}
         </span>
         {n > 0 && (
           <details>
             <summary>
-              {n === 1 ? "1 event" : `${n} events`}
+              {events}
               {found.length > 0 && (
                 <span> with {found.length === 1 ? "1 conflict" : `${found.length} conflicts`}</span>
               )}

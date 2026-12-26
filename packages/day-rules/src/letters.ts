@@ -121,6 +121,8 @@ function take(day: Day, to: Person, parts: Thing[]): string {
 /** What you do, said to somebody who may be in it: "pick you up from the station". */
 const toThem = (to: Person, thing: Thing): string =>
   doThing(thing)!
+    // "Drop the car at the garage", said to the garage
+    .replace(new RegExp(` at ${literal(to.name)}$`, "iu"), " with you")
     .replace(new RegExp(`^(pick|drop) (up|off) ${literal(to.name)}(?![\\p{L}\\p{N}])`, "iu"), "$1 you $2")
     .replace(new RegExp(`(?<![\\p{L}\\p{N}])${literal(to.name)}(?!['’\\p{L}\\p{N}])`, "iu"), "you");
 

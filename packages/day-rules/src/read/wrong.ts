@@ -28,6 +28,7 @@ import {
   ON_THE_WAY,
   OVER,
   OVERSLEPT,
+  READY_AT,
   RIDE,
   RIDE_TROUBLE,
   SCHOOL,
@@ -64,6 +65,7 @@ import {
   notReady,
   notStarted,
   nowhereUntil,
+  readyAt,
   runsOver,
   shift,
   slower,
@@ -146,6 +148,7 @@ const CHECKS: readonly Check[] = [
   { when: (c) => c.sounds(FETCH_NOW), does: hasNewPickup, orGoOn },
   // Above HELD, NOT_FREE and CANT: "the plumber got held up and won't be here till 2" says when he comes.
   { when: (c) => c.sounds(NOT_READY), does: notReady, orGoOn },
+  { when: (c) => !c.about && c.hasTime && c.sounds(READY_AT), does: readyAt, orGoOn },
   // Above the rides, WEATHER and LATE: "Rob is stuck in traffic" makes Rob late, and not your own trips slow.
   { when: (c) => c.sounds(ON_THE_WAY) && !c.hasTime, does: lateGuest, orGoOn },
   { when: (c) => c.sounds(HELD) && (c.named() || !c.sounds(/^\s*(?:he|she|they|it)\b/)), does: held },

@@ -283,9 +283,17 @@ export function noSitter(c: Clause): true {
   c.block(who, c.now, MIDNIGHT, null);
   const child = childOf(c),
     fetched = child && c.pickup(child);
-  const missing = tonight ?? (BY_DAY.test(sitter) && !fetched ? out[0] : undefined);
-  if (missing)
-    c.shock.add.push(lookAfter(c, child ?? c.people.find("the kids")!, missing.start, missing.end));
+  // From school on somebody would have been at home with them, each time you are out again without them.
+  const afternoons = fetched
+    ? out.filter((t) => t !== tonight && t.start >= fetched.end && !t.with.includes(child.key))
+    : [];
+  const [byDay] = BY_DAY.test(sitter) && !fetched && !tonight ? out : [];
+  const missing = [...new Set([tonight, byDay, ...afternoons].flatMap((t) => t ?? []))];
+  const of = child ?? c.people.find("the kids")!;
+  missing.forEach(({ start, end }, i) => {
+    const care = lookAfter(c, of, start, end);
+    c.shock.add.push(i ? { ...care, key: `${care.key}-${i + 1}` } : care);
+  });
   return true;
 }
 /** Who a sitter is for. A cat that goes to the vet is no child. */

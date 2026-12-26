@@ -1,4 +1,5 @@
 import { canTake, isFixed } from "../fixed.ts";
+import { soonest } from "../here.ts";
 import { canGoOnline } from "../levers.ts";
 import { troubles } from "../problems.ts";
 import type { Day, Thing } from "../types.ts";
@@ -19,10 +20,23 @@ const isRock = (day: Day, thing: Thing) =>
 /** Nobody moves a surgery, but they have not said so themselves. We ask, and do not claim to know. */
 const mayMove = (thing: Thing) => nobodyMoves(thing.title) && !thing.sure;
 
+/** Whoever had it can't, and it is minutes from now: the only one who could step in is you, and you are too far away. */
+const isTooLate = (day: Day, thing: Thing) =>
+  thing.doer !== "you" &&
+  isFixed(day, thing, "time") &&
+  isFixed(day, thing, "today") &&
+  thing.start < soonest(day, thing, "you") &&
+  day.people.every(({ key }) => key === "you" || key === thing.doer || !canTake(day, thing, key));
+
 /** The first thing about this day that nobody can solve for you. Null when there is a way, or when it is worth looking for one. */
 export function choiceIn(day: Day): Choice | null {
   for (const { kind, things, who, block } of troubles(day, day)) {
     const [a, b] = things;
+    if (kind === "blocked" && block && a?.doer === who && isTooLate(day, a))
+      return {
+        says: `This day can't be saved as it is. ${upper(noStop(block.why))}, and nobody else can ${doThing(a) ?? `be at ${nameThing(a)}`} by ${clock(a.start)}: it is ${clock(day.minute)} now, and it takes ${day.travel} minutes to get there.`,
+        things: [a.key],
+      };
     if (who !== "you" || !a || !things.every((one) => isRock(day, one))) continue;
     if (b && (kind === "clash" || kind === "travel"))
       return {

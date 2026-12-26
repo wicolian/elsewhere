@@ -356,6 +356,8 @@ test("the day you get is the day you saw while you typed, whatever the model mak
   const { day: made, choice } = await tell(day, "day", text, read, read);
   for (const what of ["people", "things", "blocks", "wrong", "troubles"] as const)
     expect(made[what]).toEqual(shown[what]);
-  expect(startOf({ day: made } as Awaited<ReturnType<App["view"]>>, "Rehearsal dinner")).toBe(17 * 60);
+  expect(startOf({ day: made } as Awaited<ReturnType<App["view"]>>, "Your sister's rehearsal dinner")).toBe(
+    17 * 60,
+  );
   expect(choice).toBeNull();
 });

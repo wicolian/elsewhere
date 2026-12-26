@@ -52,6 +52,8 @@ const WAS = /\b(?:over)?slept\b|\b(?:was|were|had|woke|got up)\b/i;
 const DEADLINE = /\b(?:deadline|due|hand(?:ed)? in|submit\w*)\b/i;
 const BRING = /\b(?:to (?:the )?(?:school|nursery|daycare|kindergarten)|drop|take|school run)\b/i;
 const FETCH = /\b(?:pick.?up|pick|collect|fetch|get|bring)\b/i;
+const isAtTheVet = (day: Day, { key }: Person) =>
+  day.things.some((t) => t.with.includes(key) && /\b(?:vet|groomer|kennels?|cattery)\b/i.test(t.title));
 const SCHOOL = /\b(?:school|nursery|kindergarten|daycare|day care|creche|preschool|childminder)\b/i;
 const COMES = /\b(?:com(?:e|es|ing)|arriv(?:e|es|ing)|let (?:him|her|them|\w+ \w+) in)\b/i;
 const DRIVE = /\b(?:drive|take|bring|drop|give (?:him|her|them|\w+) a (?:lift|ride))\b/i;
@@ -631,7 +633,9 @@ class Accountant {
     const [said, needy] = isAboutThem ? [this.#people.you, [given]] : [given, listed];
     const who = said.role === "child" || needy.includes(said) ? this.#people.you : said,
       // The one who needs somebody, and not whoever let you down.
-      others = needy.filter((one) => one !== who);
+      others = needy.filter((one) => one !== who && !(news.what === "minding" && isAtTheVet(day, one)));
+    // The sitter was for the child. A dog that you take to the vet needs nobody at home.
+    if (news.what === "minding" && needy.length && !others.length) return;
     // You are with your mum already while you drive her to the airport.
     const isWithThem = (one: Thing) =>
       one.doer === "you" && others.length > 0 && others.every(({ key }) => one.with.includes(key));
@@ -653,8 +657,10 @@ class Accountant {
     );
     const missing = isMinding ? whileYouAreOut(day, Math.max(from, missed, fetched?.end ?? 0)) : null;
     // Told the evening before, nobody has to be anywhere in the middle of the night.
-    const start = news.from ? from : (missing?.start ?? Math.max(from, nowIn(day))),
-      until = minuteIn(news.until);
+    // "My sitter cancelled" has no hours. Models write down nine to nine, and that is the whole day with nobody to help.
+    const isSaid = (at?: string | null) => !isMinding || (!!at && /\d|noon|midday|midnight/i.test(news.said));
+    const start = news.from && isSaid(news.from) ? from : (missing?.start ?? Math.max(from, nowIn(day))),
+      until = isSaid(news.until) ? minuteIn(news.until) : null;
     const end = until === null ? (missing?.end ?? start + A_WHILE) : ends(start, until);
     if (others.length && others.every(({ role }) => role === "desk") && !isWork) {
       const isExpected = day.things.some(

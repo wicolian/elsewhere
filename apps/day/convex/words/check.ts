@@ -48,8 +48,28 @@ export function hear(before: Day, text: string): Reading & { wishes: Wanted[] } 
   const minute = before.minute < 0 ? MORNING : before.minute;
   // While somebody types a new day there is nothing yet that could stay or wait.
   const { wishes, rest } = before.things.length ? wishesIn(before, text) : { wishes: [], rest: text };
-  const heard = read(rest, { minute, day: { ...before, minute } });
-  return { ...heard, wishes, day: { ...heard.day, minute: before.minute } };
+  const heard = read(rest, { minute, day: { ...before, minute } }),
+    day = { ...heard.day, minute: before.minute };
+  if (before.things.length || !day.things.length) return { ...heard, wishes, day };
+  // Now there is a day. "I can't miss the pitch" was in no thing of it, and it is about one.
+  const asked: { wish: Wanted[]; from: number; to: number }[] = [
+    ...heard.unsure.filter(({ kind }) => kind === "left out"),
+    ...heard.troubles,
+  ].flatMap(({ from, to }) => {
+    const { wishes: wish } = wishesIn(day, text.slice(from, to));
+    return wish.length ? [{ wish, from, to }] : [];
+  });
+  if (!asked.length) return { ...heard, wishes, day };
+  const isAsked = (one: { from: number; to: number }) =>
+    asked.some(({ from, to }) => one.from < to && one.to > from);
+  const all = asked.flatMap(({ wish }) => wish);
+  return {
+    ...heard,
+    day,
+    wishes: all.filter((one, i) => all.findIndex((a) => JSON.stringify(a) === JSON.stringify(one)) === i),
+    unsure: heard.unsure.filter((one) => one.kind !== "left out" || !isAsked(one)),
+    troubles: heard.troubles.filter((one) => one.acts || !isAsked(one)),
+  };
 }
 
 /** What the rules read in it, and the keys of the things whose time was a guess that could as well have been another. */
@@ -280,7 +300,7 @@ export function asShown(before: Day, text: string, told: Told, wrong: readonly A
     busy: [...sure.busy, ...extra.busy.filter(({ who }) => !sure.busy.some((one) => one.who === who))],
     travel: extra.travel ?? sure.travel,
     shock: sure.shock && extra.shock ? together(sure.shock, extra.shock) : (sure.shock ?? extra.shock),
-    ...(extra.wishes ? { wishes: extra.wishes } : {}),
+    ...(sure.wishes || extra.wishes ? { wishes: [...(sure.wishes ?? []), ...(extra.wishes ?? [])] } : {}),
     unsure: [
       ...heard.unsure.filter((one) => one.kind === "left out" && !isRead(one)).map(({ says }) => says),
       ...extra.unsure,

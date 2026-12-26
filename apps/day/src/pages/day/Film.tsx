@@ -136,9 +136,10 @@ export function AskByFilm({ name, letter: { film }, make }: Props) {
 /** When there can be no film of this message, whatever the reason: one that is there already, so that they see what it is like. */
 const Example = ({ again }: { again: (() => void) | null }) => (
   <span className="filmed">
-    <Film face="/talk/school.webp" url="/talk/school.mp4" play="Play an example" />
+    <Film face="/talk/you-ask.webp" url="/talk/you-ask.mp4" play="Play an example" />
     <small>
-      No more videos right now. This is one we made before, for Leo’s school. Your message works without one.
+      No more videos right now. In this one, made earlier, a toy asks a friend for a favour. Your message
+      works without one.
     </small>
     {again && (
       <button type="button" className="quiet" onClick={again}>

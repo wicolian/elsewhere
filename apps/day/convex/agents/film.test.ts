@@ -89,3 +89,14 @@ test("when Hedra makes no film, the toy still says it", async () => {
   expect(heard).toMatchObject({ state: "ready", url: expect.any(String) });
   expect(await files()).toBe(1);
 });
+
+test("when Hedra takes no work at all, the wait ends and the message is still there to answer", async () => {
+  vi.stubGlobal("fetch", async () => new Response(null, { status: 402 }));
+  const letter = await asked(await a.ownDay(), "one");
+  await film(letter);
+  await shot();
+  const { film: none, ...rest } = await a.t.query(api.replies.view, { token: "one" });
+  expect(none).toMatchObject({ state: "failed", url: null });
+  expect(JSON.stringify(rest)).toContain("Could you help me?");
+  expect(await files()).toBe(0);
+});

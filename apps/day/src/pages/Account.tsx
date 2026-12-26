@@ -9,6 +9,7 @@ import { useTitle } from "../site/title";
 import { Footer } from "../ui/Footer";
 import { Header } from "../ui/Header";
 import { dateOf, midnightOf } from "../ui/when";
+import { Ahead } from "./account/Ahead";
 import { Invitation, Moment } from "./account/Invitation";
 import { Leaving } from "./account/Leaving";
 import { People } from "./account/People";
@@ -109,31 +110,35 @@ export function Days() {
 
 function DayList() {
   const days = useQuery(api.account.days);
+  const news = useQuery(api.google.heal.news);
   if (!days) return <p role="status">Opening your days</p>;
   return (
-    <section className="day-list" aria-label="Your days">
-      {days.length === 0 ? (
-        <>
-          <Strip day={blank(midnightOf(0))} className="unplanned" />
-          <p>No days yet. Start with a sentence or two.</p>
-        </>
-      ) : (
-        <ol>
-          {days.map(({ day, midnight, says }) => (
-            <li key={day}>
-              <Link href={`/day/${day}`}>
-                <b>
-                  <time>{dateOf(midnight)}</time>
-                </b>{" "}
-                <span>{says}</span>
-              </Link>
-            </li>
-          ))}
-        </ol>
-      )}
-      <Link href="/new" className="go">
-        {days.length ? "Plan another day" : "Say your day"}
-      </Link>
-    </section>
+    <>
+      {news && <Ahead news={news} />}
+      <section className="day-list" aria-label="Your days">
+        {days.length === 0 ? (
+          <>
+            <Strip day={blank(midnightOf(0))} className="unplanned" />
+            <p>No days yet. Start with a sentence or two.</p>
+          </>
+        ) : (
+          <ol>
+            {days.map(({ day, midnight, says }) => (
+              <li key={day}>
+                <Link href={`/day/${day}`}>
+                  <b>
+                    <time>{dateOf(midnight)}</time>
+                  </b>{" "}
+                  <span>{says}</span>
+                </Link>
+              </li>
+            ))}
+          </ol>
+        )}
+        <Link href="/new" className={news?.length ? "secondary" : "go"}>
+          {days.length ? "Plan another day" : "Say your day"}
+        </Link>
+      </section>
+    </>
   );
 }

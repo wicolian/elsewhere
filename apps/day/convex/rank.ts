@@ -35,11 +35,12 @@ const canPay = async (ctx: MutationCtx) =>
 /** A new copy and a new lease for an agent whose plan was no use. For a model `todo` is a way it may take, and for the rules it is the plan. */
 async function startOver(ctx: MutationCtx, agent: Agent, how: Pick<Agent, "mode" | "todo">): Promise<string> {
   await worlds.discard(ctx, agent.world);
+  const ask = await ctx.db.get("asks", agent.ask);
   const lease = newToken();
   await ctx.db.patch("agents", agent._id, {
     ...how,
     lease,
-    world: await openCopy(ctx, agent.day, agent.index),
+    world: await openCopy(ctx, agent.day, agent.index, ask?.life),
     state: "working",
     again: agent.again + 1,
     outcome: null,

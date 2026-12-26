@@ -30,6 +30,7 @@ import type * as google_composio from "../google/composio.js";
 import type * as google_events from "../google/events.js";
 import type * as google_follow from "../google/follow.js";
 import type * as google_following from "../google/following.js";
+import type * as google_heal from "../google/heal.js";
 import type * as google_mail from "../google/mail.js";
 import type * as google_services from "../google/services.js";
 import type * as google_sync from "../google/sync.js";
@@ -110,6 +111,7 @@ declare const fullApi: ApiFromModules<{
   "google/events": typeof google_events;
   "google/follow": typeof google_follow;
   "google/following": typeof google_following;
+  "google/heal": typeof google_heal;
   "google/mail": typeof google_mail;
   "google/services": typeof google_services;
   "google/sync": typeof google_sync;

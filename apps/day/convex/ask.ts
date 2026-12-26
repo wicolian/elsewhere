@@ -27,7 +27,14 @@ export const start = mutation({
   handler: (ctx, { day, ...who }) => startAsk(ctx, day, who),
 });
 
-export async function startAsk(ctx: MutationCtx, id: Id<"days">, who: Who): Promise<Id<"asks">> {
+/** `life`: how long they are of use, when that is not the usual. `byRules`: nobody pressed a button, so no money is spent. */
+type Asking = { life?: number; byRules?: boolean };
+export async function startAsk(
+  ctx: MutationCtx,
+  id: Id<"days">,
+  who: Who,
+  { life = ASK_LIFE_MS, byRules = false }: Asking = {},
+): Promise<Id<"asks">> {
   const { day } = await enter(ctx, id, who, "change");
   // The day is about to change. Plans for the day before that are of no use to anybody.
   if ((await readingOf(ctx, day._id))?.text != null)
@@ -46,13 +53,16 @@ export async function startAsk(ctx: MutationCtx, id: Id<"days">, who: Who): Prom
 
   const seen = await toPlan(ctx, day, now);
   const model =
-    !!env.AGENT_MODEL && (await limiter.limit(ctx, "modelSpend", { count: AGENTS * SPEND_PER_RUN })).ok;
+    !byRules &&
+    !!env.AGENT_MODEL &&
+    (await limiter.limit(ctx, "modelSpend", { count: AGENTS * SPEND_PER_RUN })).ok;
   const ask = await ctx.db.insert("asks", {
     day: day._id,
     state: "working",
     kept: null,
     startedAt: Date.now(),
     readyAt: null,
+    ...(life === ASK_LIFE_MS ? {} : { life }),
   });
   const recorded = model ? undefined : recordingOf(day, now);
   for (const [index, temper] of TEMPERS.slice(0, AGENTS).entries()) {
@@ -62,7 +72,7 @@ export async function startAsk(ctx: MutationCtx, id: Id<"days">, who: Who): Prom
       day: day._id,
       ask,
       index,
-      world: await openCopy(ctx, day._id, index),
+      world: await openCopy(ctx, day._id, index, life),
       lease,
       mode: model ? "ai" : run ? "replay" : "rules",
       state: "working",
@@ -85,7 +95,7 @@ export async function startAsk(ctx: MutationCtx, id: Id<"days">, who: Who): Prom
     last: !model,
   });
   await ctx.scheduler.runAfter(0, internal.sweep.oldAsks, { day: day._id });
-  await ctx.scheduler.runAfter(ASK_LIFE_MS, internal.ask.expire, { ask });
+  await ctx.scheduler.runAfter(life, internal.ask.expire, { ask });
   return ask;
 }
 

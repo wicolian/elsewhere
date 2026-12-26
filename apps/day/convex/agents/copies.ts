@@ -10,8 +10,8 @@ import { worlds } from "../elsewhere";
 import { ASK_LIFE_MS } from "../limits";
 
 /** A copy of the day for one agent to work in. */
-export const openCopy = (ctx: MutationCtx, day: Id<"days">, index: number) =>
-  worlds.open(ctx, { name: TEMPERS[index]!.name, meta: { day }, ttl: 2 * ASK_LIFE_MS });
+export const openCopy = (ctx: MutationCtx, day: Id<"days">, index: number, life = ASK_LIFE_MS) =>
+  worlds.open(ctx, { name: TEMPERS[index]!.name, meta: { day }, ttl: 2 * life });
 
 /** What somebody changed in the real day and this copy changed too, before anybody decides. */
 export const clashesOf = async (ctx: QueryCtx, world: string) =>

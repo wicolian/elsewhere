@@ -217,6 +217,42 @@
   text-wrap: pretty;
   animation: rise 0.22s var(--ease);
 }
+.made-up {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 8px;
+  text-align: start;
+  font-size: 17px;
+}
+.made-up time {
+  display: inline-block;
+  min-width: 76px;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+.made-up .red,
+.made-up .red time {
+  color: var(--danger);
+}
+.ahead {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+}
+.saved-days .ahead {
+  margin-top: 32px;
+}
+.ahead canvas {
+  width: 100%;
+  height: clamp(112px, 25vw, 216px);
+}
+.ahead h2 {
+  color: var(--danger);
+}
+.ahead :is(.go, .secondary),
+.day-list .secondary {
+  margin-top: 12px;
+}
 .following {
   grid-column: 2/-1;
   grid-row: 2;
@@ -320,7 +356,7 @@ input[role="switch"]:checked::before {
   .saved-days .no {
     grid-area: auto;
   }
-  .saved-days .day-list .go {
+  .saved-days :is(.day-list, .ahead) > :is(.go, .secondary) {
     width: 100%;
   }
 }

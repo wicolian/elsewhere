@@ -258,6 +258,8 @@ export default defineSchema({
     readyAt: v.union(v.number(), v.null()),
     /** All eight are done, and one step is comparing them. */
     comparing: v.optional(v.boolean()),
+    /** How long it is of use, when that is longer than usual. */
+    life: v.optional(v.number()),
   }).index("by_day", ["day"]),
   agents: defineTable({
     day,
@@ -369,6 +371,8 @@ export default defineSchema({
     readAt: v.number(),
     from: v.number(),
     noRoom: maybe,
+    /** The evening before this day we went through it once. */
+    rehearsed: v.optional(v.number()),
     /** The days it follows. One that is deleted here is not made again. */
     days: v.array(v.object({ midnight: v.number(), day, isOurs: v.boolean() })),
   })

@@ -3,6 +3,7 @@
 // not at all, because a calendar we are told about would send us everybody's address and every note in it.
 // elsewhere-ignore-file: the plans of a day are closed before the day follows
 import { problems } from "day-rules";
+import type { Day } from "day-rules";
 import { v } from "convex/values";
 import { accountOf, newToken, refuse } from "../access";
 import { internal } from "../_generated/api";
@@ -22,7 +23,9 @@ import { changedSince, readEvents } from "./composio";
 import { isEvent } from "./events";
 import type { Event } from "./events";
 import { follow, headline } from "./follow";
+import type { Followed } from "./follow";
 import { isFollowing, startFollowing, syncOf } from "./following";
+import { rehearse } from "./heal";
 import { linkOf, serviceOf, signedIn } from "./services";
 import * as services from "./services";
 import { isZone, LocalDay } from "./zones";
@@ -239,8 +242,11 @@ export const more = internalMutation({
 export const same = internalMutation({
   args: { sync: v.id("syncs"), run: v.string(), since: v.string() },
   handler: async (ctx, { sync: id, run, since }) => {
-    if ((await ctx.db.get("syncs", id))?.run === run)
-      await ctx.db.patch("syncs", id, { run: null, since, syncedAt: Date.now() });
+    const sync = await ctx.db.get("syncs", id);
+    if (sync?.run !== run || !sync.zone) return;
+    const now = Date.now();
+    await ctx.db.patch("syncs", id, { run: null, since, syncedAt: now });
+    await rehearse(ctx, sync, twoDays(now, sync.zone), []);
   },
 });
 
@@ -265,15 +271,18 @@ export const apply = internalMutation({
       both = twoDays(now, sync.zone);
     let days = sync.days,
       noRoom: string | null = null;
+    const changed: Id<"days">[] = [];
     for (const local of both) {
       const done = await followDay(ctx, { ...sync, days }, local, events as Event[], isAll, link.id);
       days = done.days;
       noRoom ??= done.noRoom;
+      if (done.changed) changed.push(done.changed);
     }
     await ctx.db.patch("syncs", id, {
       ...{ run: null, since: isAll ? since : null, syncedAt: now, readAt: now, from: both[0].midnight },
       ...{ noRoom, days },
     });
+    await rehearse(ctx, { ...sync, days }, both, changed);
     await tidy(ctx, { ...sync, days }, now);
   },
 });
@@ -288,7 +297,7 @@ async function followDay(
   events: Event[],
   isAll: boolean,
   link: string,
-): Promise<{ days: Known; noRoom: string | null }> {
+): Promise<{ days: Known; noRoom: string | null; changed?: Id<"days"> }> {
   const { midnight } = local,
     known = days.find((one) => isSameMidnight(one.midnight, midnight));
   let row = known ? await ctx.db.get("days", known.day) : await sameDay(ctx, account, midnight);
@@ -311,24 +320,39 @@ async function followDay(
   if (!row && !now.rows.length) return { days, noRoom: now.noRoom };
 
   row ??= await begin(ctx, { visitor: null, account, sample: null, midnight }, EMPTY);
-  const isDifferent = (["people", "things", "blocks"] as const).some(
-    (part) =>
-      now.day[part].length !== before[part].length || now.day[part].some((one, i) => one !== before[part][i]),
-  );
-  if (isDifferent) {
-    // Plans for the day as it was a minute ago are of no use to anybody.
-    const ask = await openAsk(ctx, row._id);
-    if (ask) await stopAsk(ctx, ask);
-    // It only counts as trouble when it is. Of a day that is followed from now on, it is all new.
-    const isBroken = now.says.length > 0 && problems(now.day).length > 0,
-      wrong = known ? headline(now.says) : before.things.length ? "Your calendar came in." : now.day.wrong;
-    await save(ctx, row, before, isBroken ? { ...now.day, wrong } : now.day);
-  }
+  const isDifferent = await settle(ctx, row, before, now, known !== undefined);
   for (const { id, now: to } of now.known) await ctx.db.patch("events", id, to);
   for (const id of now.gone) await ctx.db.delete("events", id);
   for (const one of now.rows) await ctx.db.insert("events", { ...one, day: row._id });
   const mine = { midnight, day: row._id, isOurs: known?.day === row._id ? known.isOurs : rows.length === 0 };
-  return { days: [...days.filter((one) => one !== known), mine], noRoom: now.noRoom };
+  return {
+    days: [...days.filter((one) => one !== known), mine],
+    noRoom: now.noRoom,
+    ...(isDifferent ? { changed: row._id } : {}),
+  };
+}
+
+/** The day as the calendar has it now. Says whether that is any different. */
+export async function settle(
+  ctx: MutationCtx,
+  row: Doc<"days">,
+  before: Day,
+  now: Followed,
+  isFollowed: boolean,
+): Promise<boolean> {
+  const isDifferent = (["people", "things", "blocks"] as const).some(
+    (part) =>
+      now.day[part].length !== before[part].length || now.day[part].some((one, i) => one !== before[part][i]),
+  );
+  if (!isDifferent) return false;
+  // Plans for the day as it was a minute ago are of no use to anybody.
+  const ask = await openAsk(ctx, row._id);
+  if (ask) await stopAsk(ctx, ask);
+  // It only counts as trouble when it is. Of a day that is followed from now on, it is all new.
+  const isBroken = now.says.length > 0 && problems(now.day).length > 0,
+    wrong = isFollowed ? headline(now.says) : before.things.length ? "Your calendar came in." : now.day.wrong;
+  await save(ctx, row, before, isBroken ? { ...now.day, wrong } : now.day);
+  return true;
 }
 
 /** A day we made and nobody did anything with is not kept once it is over. */

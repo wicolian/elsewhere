@@ -445,3 +445,26 @@ it("puts a thing back at the hours that were planned when the reader wrote down 
   const right = { ...told, things: [{ ...work, said: "Work from 9 to 5", end: "17:00" }, dinner] };
   expect(asPlanned(dayOf(""), text, right, false)).toEqual(right);
 });
+
+it("gets nobody out of bed when tomorrow goes wrong the evening before", () => {
+  const { day } = read("Lunch with Sam at 1, pick up Leo from school at 3:30", { minute: -180 });
+  const fever = "Leo has a fever, school wants me to get Leo now";
+  const ill = news("needed", fever, { with: ["Leo"], place: "school" });
+  const broken = after(day, hear(day, fever, { news: [ill] }));
+  expect(titled(broken, /^Pick up Leo/)).toMatchObject({ start: at(8, 30) });
+  expect(titled(broken, /^Look after Leo/)!.start).toBeGreaterThan(at(8, 30));
+  const fell = "Mum fell over and needs me now";
+  const mum = { name: "Mum", role: "adult", side: "home" } as const;
+  const hurt = hear(day, fell, { people: [mum], news: [news("needed", fell, { with: ["Mum"] })] });
+  expect(titled(after(day, hurt), /^Be with Mum/)).toMatchObject({ start: at(8) });
+});
+
+it("does not keep you from driving when it is somebody else who must not", () => {
+  const day = dayOf("Lunch with Dad at 1, gym at 6");
+  const wish = (said: string) =>
+    hear(day, said, { wishes: [{ what: "noDriving", said }] satisfies ToldWish[] });
+  const his = wish("Dad must not drive");
+  expect(his.wishes ?? []).toEqual([]);
+  expect(his.unsure.join(" ")).toMatch(/Dad from driving/);
+  expect(wish("I would rather not drive to Dad").wishes).toEqual([{ kind: "drive" }]);
+});

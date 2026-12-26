@@ -3,6 +3,7 @@ import { isFixed } from "../fixed.ts";
 import { isRide } from "../journey.ts";
 import { kindOf } from "../kinds.ts";
 import { literal } from "../literal.ts";
+import { nowIn } from "../now.ts";
 import { problems } from "../problems.ts";
 import { fetchedAt, fetching, IS_DONE, isFetched, isLeft, soonestFree } from "../read/collect.ts";
 import { deadlineIn, waitsFor } from "../read/deadline.ts";
@@ -83,7 +84,8 @@ const DAY = 24 * 60,
   BOARDING = HOUR,
   FAR = 24 * HOUR,
   /** The evening before, the day begins at six. */
-  MORNING = 6 * HOUR;
+  MORNING = 6 * HOUR,
+  SCHOOL_BEGINS = 8.5 * HOUR;
 
 /** Makes a day of what a reader wrote down. Whatever everybody knows about a thing comes from the rules, as for any typed day. */
 export function account(before: Day, text: string, told: Told, isTrouble = false): Account {
@@ -650,7 +652,8 @@ class Accountant {
         !BRING.test(one.title),
     );
     const missing = isMinding ? whileYouAreOut(day, Math.max(from, missed, fetched?.end ?? 0)) : null;
-    const start = news.from ? from : (missing?.start ?? from),
+    // Told the evening before, nobody has to be anywhere in the middle of the night.
+    const start = news.from ? from : (missing?.start ?? Math.max(from, nowIn(day))),
       until = minuteIn(news.until);
     const end = until === null ? (missing?.end ?? start + A_WHILE) : ends(start, until);
     if (others.length && others.every(({ role }) => role === "desk") && !isWork) {
@@ -768,9 +771,10 @@ class Accountant {
     const trips = day.things.filter(
       (one) => one.state === "on" && one.place === "school" && one.with.includes(child.key),
     );
-    const from = this.#from(news),
-      fetch = trips.findLast(({ title, end }) => FETCH.test(title) && end > from),
-      isThere = news.what === "needed" && news.place === "school";
+    const isThere = news.what === "needed" && news.place === "school",
+      // Told the evening before, "get Leo now" is once there is anybody at school to get.
+      from = isThere && !news.from ? Math.max(this.#from(news), SCHOOL_BEGINS) : this.#from(news),
+      fetch = trips.findLast(({ title, end }) => FETCH.test(title) && end > from);
     if (!isThere && !trips.length) return false;
     let home = trips[0] && !isThere ? Math.max(Math.min(from, trips[0].start), this.#now) : from;
     if (isThere) {

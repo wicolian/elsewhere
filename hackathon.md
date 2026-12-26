@@ -9,12 +9,12 @@
 - **Frontend:** Convex static hosting
 - **Convex deployment:** https://mellow-iguana-961.convex.cloud
 - **Components:** convex-elsewhere (ours, written for this event), @convex-dev/rate-limiter, @photon-ai/convex, @convex-dev/static-hosting
-- **Partner stack:** convex, workos, composio, mastra, assemblyai, hedra
+- **Partner stack:** convex, workos, composio, mastra, assemblyai, hedra, photon
 - **Convex features:** schema, indexes, queries, mutations, actions, internal functions, realtime queries, scheduled functions, HTTP actions, crons, static hosting, the AI gateway, a component of our own
 - **Auth:** WorkOS
 - **AI models:** openai/gpt-6-luna, through Convex's AI gateway; deepseek-v4.1-flash-1017-fast and hedra-avatar, at Hedra
 - **Started:** 2026-12-25T15:05:24Z
-- **Last updated:** 2026-12-26T12:00:00Z
+- **Last updated:** 2026-12-26T14:00:00Z
 
 ## The part to look at first: live copies of a running database
 
@@ -74,11 +74,10 @@ did that. How we measured is at https://elsewhere.kelashik.in/docs/numbers.
 - **Composio:** your own Google Calendar comes in, and the new day goes back out (`apps/day/convex/google/composio.ts`, `apps/day/convex/google/sync.ts`)
 - **Mastra:** each of the eight is a Mastra agent with eleven tools, and every tool works inside that agent's copy (`apps/day/convex/agents/planner.ts`). The agents of the dry run and the one that reads a typed day are Mastra agents too (`apps/day/convex/shop/think.ts`, `apps/day/convex/words/careful.ts`)
 - **AssemblyAI:** say your day out loud, or talk to a planner about its plan, streamed from the browser with a token that lasts a minute (`apps/day/convex/voice.ts`)
-- **Hedra:** the characters are the product. All eight planners, the school that calls and the people who answer are toys that talk, 33 films made with Hedra, with lips and voice together, also for the plan the best one tells you (`apps/day/public/pitch`, `apps/day/public/crew`, `apps/day/public/talk`, `apps/day/src/pages/day/Crew.tsx`). On your own day Hedra makes a new film on the spot: a toy reads your message out loud (`apps/day/convex/agents/film.ts`). If a film fails, the voice still plays. Two of the eight planners also think with a model at Hedra (`apps/day/convex/agents/hedra.ts`)
+- **Hedra:** the characters are the product. All eight planners, the school that calls and the people who answer are toys that talk, 45 films made with Hedra, with lips and voice together (`apps/day/public/pitch`, `apps/day/public/crew`, `apps/day/public/talk`, `apps/day/src/pages/day/Crew.tsx`). On your own day Hedra makes a new film on the spot: a toy reads your message out loud (`apps/day/convex/agents/film.ts`). If a film fails, the voice still plays. Two of the eight planners also think with a model at Hedra (`apps/day/convex/agents/hedra.ts`)
+- **Photon:** text what went wrong, get the ways out back, answer with a number to keep one. Tried on a real phone over WhatsApp (`apps/day/convex/phone/inbox.ts`, `apps/day/convex/phone/photon.ts`)
 
-All of these run on the live site. The voices of the planners are by ElevenLabs (`apps/day/convex/talk/speak.ts`). The code can also take your day as a text message with Photon (`apps/day/convex/phone/photon.ts`)
-and send errors to Sentry (`apps/day/convex/report.ts`). We don't count those two: no real phone has
-tried the first yet, and the second has no key.
+All of these run on the live site. The planners' voices are by ElevenLabs (`apps/day/convex/talk/speak.ts`).
 
 ## Log
 
@@ -87,8 +86,7 @@ tried the first yet, and the second has no key.
 Built the engine first: a Convex component that gives a running app live copies of itself, called worlds. A world
 opens with at most two small writes and copies no rows. Your own functions run in it unchanged, what it wants to send is held
 back, and one transaction merges it. A script proves the claims against a real local Convex, and Convex's Tour Chat
-demo runs on it with one import changed. The first story around it was a pretend market. It was thrown away for a
-problem people really have: a day that falls apart. Convex features: components, schema, indexes, mutations, scheduled
+demo runs on it with one import changed. Its first story, a pretend market, made way for a real problem: a day that falls apart. Convex features: components, schema, indexes, mutations, scheduled
 functions (`packages/elsewhere/src`, `examples/convex-tour-chat`).
 
 ### 2026-12-25 - ff8a7aa
@@ -134,8 +132,13 @@ up to fourteen. Convex features: HTTP actions, crons, scheduled functions, actio
 
 The eight became characters: a face, a voice and a belief each, on film with Hedra. Answer the school's call, and the
 best one tells you its plan. Then talk to it. A row says what a plan costs next to our pick, and equal rows are one.
-You can say several things that went wrong at once, and what no plan can solve is named instead of forgotten. The dry run
-shows first what an agent did that nobody asked for, and keeps it out unless you tick it.
-Thirty people can start in the same second. Convex features: realtime queries,
+What no plan can solve is named instead of forgotten. The dry run
+keeps out what nobody asked for unless you tick it. Convex features: realtime queries,
 actions, file storage (`apps/day/src/pages/day/Crew.tsx`, `apps/day/convex/talk/plain.ts`, `apps/day/convex/words/check.ts`,
 `packages/day-rules/src/unsolved.ts`, `apps/day/convex/shop/runs.ts`).
+
+### 2026-12-26 - 058933c
+
+Drag dinner and Dad answers with his face, live on both phones (`/what-if`). A deadline is kept, two planners argue on film,
+and a real phone did a whole day by text. Convex features: realtime queries, mutations, scheduled functions
+(`apps/day/convex/weekend`, `apps/day/convex/phone`).

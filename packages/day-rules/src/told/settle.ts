@@ -11,7 +11,13 @@ import { Words } from "./words.ts";
 /** A day read as well as it can be, and in `unsure` everything that was not, in sentences for whoever typed it. */
 export type Settled = Account & { unsure: string[] };
 
-const HALF_DAY = 12 * 60;
+const HALF_DAY = 12 * 60,
+  ABOUT_ME = /\b(?:i|i'm|i'd|i'll|me|we|us)\b/i;
+const isNamedIn = (said: string, name: string) =>
+  said
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}'-]+/u)
+    .includes(bareName(name).split(" ").at(-1)!.toLowerCase());
 
 /**
  * The reader has had its second go. What the words still do not bear out is taken out again, and what they say and nobody
@@ -105,6 +111,18 @@ export function settle(
       strangers.add(bareName(name));
       unsure.add(`Nobody called ${name} is on this day, so no plan asks ${name}.`);
       return [];
+    }
+    // "Dad must not drive" is about Dad. The wish is about you, and would put you in taxis all day.
+    if (wish.what === "noDriving" && !ABOUT_ME.test(wish.said)) {
+      const other = [...told.people, ...day.people.filter(({ role }) => role !== "you")].find(({ name }) =>
+        isNamedIn(wish.said, name),
+      );
+      if (other) {
+        unsure.add(
+          `I can't keep ${inside(other.name)} from driving. Look at who drives before you pick a plan.`,
+        );
+        return [];
+      }
     }
     // Somebody made it up. What they did say is among the words that nobody used.
     if (is.has("quote")) return [];

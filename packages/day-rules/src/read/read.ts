@@ -48,6 +48,7 @@ import { titleOf } from "./title.ts";
 import type { Named } from "./title.ts";
 import { hurtBy, hurtByVisit } from "./hurt.ts";
 import type { Hurt } from "./hurt.ts";
+import { isSameNews } from "./same-news.ts";
 import { asOneVisit } from "./visit.ts";
 import { asVisit, atTheShop, isAtWork, isForToday, isTheirsToBring, runsIt, visitsIn } from "./window.ts";
 import type { Visit } from "./window.ts";
@@ -465,7 +466,11 @@ function readWith(
       if (from < to && !next?.startsWith("so"))
         troubles.push({ from, to, ...hurtBy(day, trouble.each[i]!, trouble.guessedWay[i]) });
     }
-    for (const g of trouble.guessed) ask(wrong[g.clause]!, "guessed", g.says);
+    // Leo is ill, and has a fever: both keep him at home, and that is said once.
+    for (const g of trouble.guessed.filter(
+      ({ says }, i, all) => all.findIndex((one) => one.says === says) === i,
+    ))
+      ask(wrong[g.clause]!, "guessed", g.says);
     if (trouble.missed.length < wrong.length) shock = trouble.shock;
   }
   // What broke, and who comes for it and when, is one trouble: "the fridge died, and the repairman can only come from 12 to 2".
@@ -502,6 +507,16 @@ function readWith(
     shock = shock
       ? { ...shock, says: `${shock.says} ${says}` }
       : { says, blocks: [], add: [], move: [], stuck: [], travel: null };
+  }
+  // Told twice is still one trouble.
+  for (const one of [...troubles].sort(inOrder)) {
+    const said = ({ from, to }: Span) => text.slice(from, to),
+      first = troubles.find((other) => other.from < one.from && isSameNews(said(other), said(one)));
+    if (!first || !troubles.includes(one)) continue;
+    troubles.splice(troubles.indexOf(one), 1);
+    const breaks = [...new Set([...first.breaks, ...one.breaks])],
+      to = isNextTo(text, first, one) ? one.to : first.to;
+    troubles[troubles.indexOf(first)] = { ...(first.acts ? first : one), breaks, from: first.from, to };
   }
   // Whoever takes the news in gives the thing what they said about it.
   for (const one of open)

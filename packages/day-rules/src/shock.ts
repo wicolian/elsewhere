@@ -29,10 +29,14 @@ export function applyShock(day: Day, shock: Shock): Day {
   const moves = new Map(shock.move.map((m) => [m.thing, goesOn(m) ? m : shift(m)]));
   const stuck = new Map(shock.stuck.map((s) => [s.thing, s.why])),
     rides = new Set(shock.rides),
+    // The car is gone, and the bus is not.
+    byBus = (t: Thing) => (rides.has(t.key) && !stuck.has(t.key) && t.stuck === null ? { ride: "bus" } : {}),
+    isSlower = !!shock.rides?.length && shock.travel !== null && shock.travel > day.travel,
     gone = new Set(shock.gone);
   const after: Day = {
     ...day,
     travel: shock.travel ?? day.travel,
+    ...(isSlower ? { usual: day.usual ?? day.travel } : {}),
     wrong: shock.says,
     ...(day.wrong !== null && day.wrong !== shock.says ? { several: true as const } : {}),
     blocks: [
@@ -47,12 +51,13 @@ export function applyShock(day: Day, shock: Shock): Day {
         const to = moves.get(t.key),
           why = stuck.get(t.key);
         if (gone.has(t.key)) return { ...t, state: "off" as const, firm: [] };
-        if (!to && why === undefined) return t;
+        if (!to && why === undefined) return rides.has(t.key) && t.stuck === null ? { ...t, ...byBus(t) } : t;
         return {
           ...t,
+          ...byBus(t),
           ...(to ? { start: to.start, end: to.end, ...hoursNow(day, t, to) } : {}),
           ...(why === undefined ? {} : { stuck: why }),
-          ...(rides.has(t.key) ? { ride: "lost" } : {}),
+          ...(rides.has(t.key) && why !== undefined ? { ride: "lost" } : {}),
         };
       }),
       ...shock.add.map(shift),

@@ -106,6 +106,7 @@ import {
   waitsFor,
   wantsMe,
 } from "./wrong-things.ts";
+import { isWhyNoDriving, once } from "./same-news.ts";
 
 export type Trouble = {
   shock: Shock;
@@ -132,7 +133,11 @@ export function wrongWith(day: Day, clauses: readonly News[], people: People): T
     const was = { ...shock, add: [...shock.add], move: [...shock.move], stuck: [...shock.stuck] },
       had = shock.blocks.length,
       others = othersIn(shock);
-    let isHeard = isUnderstood(clause);
+    const isOnlyWhy = isWhyNoDriving(
+      news.said,
+      clauses.map(({ said }) => said),
+    );
+    let isHeard = isOnlyWhy || isUnderstood(clause);
     const strangers = shock.blocks.slice(had).filter((b) => !day.people.some((p) => p.key === b.who));
     // Nobody in this day needs Marco, so when he can't come only they know what that changes.
     if (isHeard && strangers.length && othersIn(shock) === others) {
@@ -152,7 +157,7 @@ export function wrongWith(day: Day, clauses: readonly News[], people: People): T
       if (isGuessed) [each[i], guessedWay[i]] = [{ ...each[i]!, blocks: late.blocks, travel: null }, false];
     shock.travel = Math.max(0, ...each.map((one) => one?.travel ?? 0)) || null;
   }
-  shock.says = [...new Set(heard)].join(" ");
+  shock.says = once(heard).join(" ");
   return { shock, each, guessedWay, missed, guessed };
 }
 

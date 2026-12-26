@@ -1,5 +1,6 @@
 // Bad news about things: another hour, longer, not ready, called off. And about the ways between them.
 import { isDoneBy } from "../due.ts";
+import { isRide } from "../journey.ts";
 import { isAhead } from "../problems.ts";
 import { HOME } from "../types.ts";
 import type { Minute, Thing } from "../types.ts";
@@ -9,6 +10,7 @@ import { BRINGS, MIDNIGHT, NOON, RIDE_MINUTES } from "./clause.ts";
 import type { Clause } from "./clause.ts";
 import {
   ANOTHER_DAY,
+  hasNoWheels,
   IN_REPAIR,
   MISSED,
   NEEDS_A_LIFT,
@@ -460,10 +462,26 @@ export function slower(c: Clause): boolean {
         ? travel * 2
         : Math.max(travel * 2.5, travel + 30);
   c.shock.travel = Math.max(c.shock.travel ?? 0, Math.ceil(ride / 5) * 5);
+  if (hasNoWheels(low)) c.shock.rides = [...new Set([...(c.shock.rides ?? []), ...drivenTo(c)])];
   // A strike does not only slow you down. The train itself is off.
   if (!/\b(?:slow|mess|chaos|delays?|delayed)\b/.test(low)) allOff(c);
   return true;
 }
+
+/** Everything you would have driven to. A plane or a run in the park needs no car. */
+const drivenTo = ({ day }: Clause): string[] =>
+  day.things
+    .filter(
+      (t) =>
+        t.state === "on" &&
+        t.doer === "you" &&
+        isAhead(day, t) &&
+        isAway(t) &&
+        !isRide(t) &&
+        !ON_FOOT.test(t.title),
+    )
+    .map(({ key }) => key);
+const ON_FOOT = /\b(?:run|jog|walk|hike|ride|cycle|cycling)\b/i;
 
 /** The train is cancelled, and the next one gets you there at ten. Until then you are nowhere. */
 export function nowhereUntil(c: Clause): true {

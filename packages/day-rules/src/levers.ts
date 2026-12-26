@@ -59,9 +59,14 @@ const CAN_BE_AT_HOME: ReadonlySet<PlaceKind> = new Set(["food", "cafe", "party"]
 export const canHelp = (person: Person | undefined) => person?.role === "you" || person?.role === "adult";
 /** Whoever does it cannot get there any more. Another time does not help: they need a taxi, or somebody who drives them. */
 export const hasNoRide = (thing: Thing) => thing.ride === "lost" && thing.stuck !== null;
+/** Without a car, and still on the way there: slower than a taxi, or somebody who drives them. */
+export const takesTheBus = (thing: Thing) =>
+  thing.ride === "bus" && thing.whose === undefined && thing.place !== "online" && thing.where !== HOME;
 /** It goes to somebody who has their own way there. */
 export const theirOwnWay = (thing: Thing): Thing =>
-  thing.ride === undefined ? thing : { ...thing, ride: "lost", stuck: hasNoRide(thing) ? null : thing.stuck };
+  thing.ride === undefined || thing.ride === "bus"
+    ? thing
+    : { ...thing, ride: "lost", stuck: hasNoRide(thing) ? null : thing.stuck };
 /** Somebody you know could drive you, unless they are the one who can't get there. */
 export const canDrive = (thing: Thing, person: Person) =>
   person.role === "adult" && person.side === "home" && person.key !== thing.doer && !isCrowd(person);
@@ -453,7 +458,8 @@ const ride = lever({
   act(day, { thing: key, to }) {
     const thing = open(day, key);
     const isAsked = day.wishes?.some(({ kind }) => kind === "drive") && needsDriving(day, thing);
-    if (!isAsked && (thing.ride === undefined || (thing.ride === "lost" && thing.stuck === null)))
+    const isTheirs = thing.ride === "bus" && !takesTheBus(thing);
+    if (!isAsked && (thing.ride === undefined || (thing.ride === "lost" && thing.stuck === null) || isTheirs))
       refuse(`${whoIn(day, thing.doer)} can still get to ${nameThing(thing)}.`);
     if (to === thing.ride) refuse(`${nameThing(thing)} ${agree(thing, "has")} that already.`);
     if (to !== "taxi" && !canDrive(thing, grownUp(day, thing, to)))

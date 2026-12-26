@@ -12,6 +12,7 @@ import {
   canSplit,
   comesFirst,
   hasNoRide,
+  takesTheBus,
   isOffToday,
   otherSide,
   theirOwnWay,
@@ -25,6 +26,7 @@ import {
   isBusiness,
   canDoNothing,
   saidNoTo,
+  lengthOfWay,
   wayBetween,
   wayTo,
 } from "../problems.ts";
@@ -78,7 +80,7 @@ function changes(day: Day, thing: Thing, was: Thing): Outcome[] {
     if ((missed || isAsking) && !isPromised(day, thing)) found.push([{ ...thing, state: "off" }]);
   }
 
-  if (hasNoRide(thing)) found.push(...rides(day, thing));
+  if (hasNoRide(thing) || takesTheBus(thing)) found.push(...rides(day, thing));
 
   const places = [thing];
   const inPlace = thing.where === was.where;
@@ -200,7 +202,7 @@ export function busy(day: Day, who: string, thing: Thing): Span[] {
     if (block.who === who && saidNoTo(block, thing)) return [{ from: -Infinity, to: Infinity }];
     if (block.who !== who || (block.until <= day.minute && !isHere(day, block)) || fitsBlock(thing, block))
       continue;
-    const travel = block.where === null || thing.place === "online" ? 0 : day.travel;
+    const travel = block.where === null || thing.place === "online" ? 0 : lengthOfWay(day, thing);
     spans.push({ from: block.from - travel, to: block.until + travel });
   }
   return spans.sort((a, b) => a.from - b.from);

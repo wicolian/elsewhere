@@ -163,12 +163,18 @@ export const NO_SERVICE = any(
   "(?:train|bus|tram|tube|metro|rail|ferry|airport|air traffic(?: control)?) (?:drivers? )?strikes?",
 );
 const VEHICLE = "(?:car|van|truck|bike|motorbike|moped|scooter)";
+/** Nothing wrong with the car, but nobody can drive it. */
+export const NO_DRIVING = new RegExp(
+  "\\b(?:i|we|i'm|we're)(?: am| are)? (?:can't|cannot|mustn't|shouldn't|won't be able to|(?:not|never) (?:safe|allowed|fit|able|meant|supposed) to) drive(?= (?:today|until|till|this|for|at|all|now|tonight|anywhere|anything|myself|so|and|because)\\b|$)",
+);
 const NO_WHEELS = any(
   "punctured?|(?:flat|burst|blown) (?:tyres?|tires?)|(?:tyres?|tires?) (?:is |are |has |have |just |went |got )*(?:flat|burst|blew|gone|slashed)",
   `${VEHICLE}(?:'s| is| still| has been|'s still)* in the shop|(?:broke|broken|breaking) down on|(?:i|we|i've|we've) (?:just |have )*(?:broke|broken) down`,
   `(?:stole|took|clamped|towed|crashed|hit|totall?ed|wrecked) (?:my|our|the) ${VEHICLE}|${VEHICLE} (?:keys|(?:is |was |has |got |been |just )+(?:gone|clamped|crashed|totall?ed|vandali[sz]ed|broken into))`,
   `(?:don't|can't|shouldn't|not (?:safe|allowed|fit) to) drive (?:it|the ${VEHICLE})|making a (?:funny|weird|strange|horrible) noise`,
-  `(?:out of|no) (?:petrol|gas|fuel|diesel)|no ${VEHICLE}(?= (?:until|till|today|tomorrow|this|for|all|now)\\b|$)`,
+  `(?:out of|no) (?:petrol|gas|fuel|diesel)|(?:no|without (?:a|the|my|our)) ${VEHICLE}(?= (?:until|till|today|tomorrow|this|for|all|now|and|so)\\b|$)`,
+  NO_DRIVING.source,
+  "lost my (?:driving )?licen[cs]e",
 );
 const FIXING = /^(?:(?:get|got to|need to) )?(?:fix|change|repair|mend)\b|\b(?:repair|fixed)\b/,
   HAS_A_BATTERY =
@@ -178,6 +184,14 @@ export const isStranded = (said: string): boolean =>
   !FIXING.test(said) &&
   (NO_WHEELS.test(said) ||
     (/\bbattery\b/.test(said) && /\b(?:flat|dead|died|gone)\b/.test(said) && !HAS_A_BATTERY.test(said)));
+const WHEELS = /\b(?:car|van|motor|engine|bike|motorbike|scooter)\b/,
+  SHARED = /\b(?:buse?s?|trains?|tube|metro|trams?|traffic|roads?|motorway|highway|bridge|driver)\b/,
+  NO_USE = any(
+    "won't start|broke\\w*|died|dead|flat|stolen|towed|not running|isn't running|down|taken|took|has the|won't be ready|(?:needs|got) (?:the|my|our)",
+  );
+/** What they drive themselves is of no use today. A strike or a jam is no such thing: a taxi stands in the same queue. */
+export const hasNoWheels = (said: string): boolean =>
+  isStranded(said) || IN_REPAIR.test(said) || (WHEELS.test(said) && NO_USE.test(said) && !SHARED.test(said));
 /** "It's at the repair shop": people only say that about what they drive. */
 export const IN_REPAIR =
   /(?:\bis|'s|\bstill) (?:at|in|with) (?:the )?(?:garage|mechanics?|repair shop|body shop|workshop)\b/;

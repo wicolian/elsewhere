@@ -31,10 +31,18 @@ const overlap = (a: { start: Minute; end: Minute }, b: { start: Minute; end: Min
 /** Two things one person can do at once: one of them only needs you there, and the other is there too, or online. */
 export const fitTogether = (a: Thing, b: Thing) =>
   (a.light || b.light) && (online(a) || online(b) || samePlace(a, b));
-export const travelBetween = (day: Pick<Day, "travel">, a: Thing, b: Thing) =>
-  online(a) || online(b) || samePlace(a, b) ? 0 : day.travel;
+type Ways = Pick<Day, "travel" | "usual">;
+/** A taxi, a lift, or somebody who has a car of their own. */
+const isDriven = ({ ride, whose }: Pick<Thing, "ride" | "whose">) =>
+  ride !== undefined && (ride !== "bus" || whose !== undefined);
+/** How long it takes to get to this thing. */
+export const lengthOfWay = (day: Ways, thing: Pick<Thing, "ride" | "whose">) =>
+  isDriven(thing) ? (day.usual ?? day.travel) : day.travel;
+/** From one thing to the next. Whoever took a taxi there takes one home. */
+export const travelBetween = (day: Ways, a: Thing, b: Thing) =>
+  online(a) || online(b) || samePlace(a, b) ? 0 : lengthOfWay(day, same(b.where, HOME) ? a : b);
 /** What has to lie between two things: the way, and at an airport the time you have to be there before it leaves. */
-export const wayBetween = (day: Pick<Day, "travel">, first: Thing, next: Thing) => {
+export const wayBetween = (day: Ways, first: Thing, next: Thing) => {
   const travel = travelBetween(day, first, next);
   return travel && travel + (next.early ?? 0);
 };
@@ -112,7 +120,7 @@ export function troubles(day: Day, before?: Day): Trouble[] {
       const time = { start: block.from, end: block.until };
       if (overlap(thing, time) && !found.some((one) => one.block === block && one.things[0] === thing))
         add("blocked", [thing], block.who, Math.max(thing.start, block.from), { block });
-      else if (block.where !== null && !online(thing) && room(thing, time) < day.travel)
+      else if (block.where !== null && !online(thing) && room(thing, time) < lengthOfWay(day, thing))
         add("travel", [thing], block.who, Math.max(thing.start, block.from), { block });
     }
   }
@@ -157,8 +165,8 @@ const isLeft = (was: Thing | undefined, now: Thing, who: string) =>
 export const driverOf = (day: Day, { ride }: Thing): Person | undefined =>
   ride === undefined ? undefined : day.people.find(({ key }) => key === ride);
 /** The time it takes to get there. */
-export const wayTo = (day: Pick<Day, "travel">, { start }: Thing) => ({
-  start: start - day.travel,
+export const wayTo = (day: Ways, { start }: Thing) => ({
+  start: start - (day.usual ?? day.travel),
   end: start,
 });
 
@@ -224,7 +232,7 @@ function say(day: Day, { kind, things, who, block, whose, stray }: Trouble): str
           : [place(block), nameThing(a), a.start - block.until]
         : [nameThing(a), nameThing(b!), room(a, b!)];
       const time = minutes > 0 ? `only ${minutes} minutes` : "no time";
-      return `${name} ${who === "you" || name === "you" ? "have" : "has"} ${time} to get from ${from} to ${to}, and it takes ${day.travel}${minutes > 0 ? "" : " minutes"}${b?.early ? `. You have to be there ${b.early} minutes before` : ""}.`;
+      return `${name} ${who === "you" || name === "you" ? "have" : "has"} ${time} to get from ${from} to ${to}, and it takes ${b ? travelBetween(day, a, b) : lengthOfWay(day, a)}${minutes > 0 ? "" : " minutes"}${b?.early ? `. You have to be there ${b.early} minutes before` : ""}.`;
     }
     case "blocked": {
       const why = noStop(block!.why);

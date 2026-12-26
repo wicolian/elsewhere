@@ -7,9 +7,11 @@ import {
   besideRules,
   choiceIn,
   hasActed,
+  headline,
   heeded,
   isInNews,
   isOnlyThen,
+  isSameNews,
   isToldAgain,
   HOME,
   isAsking,
@@ -233,7 +235,7 @@ function withTroubles(before: Day, now: Day, shock: Shock | null, text: string):
     // What they ask for is kept as a wish, or they hear that nobody understood it. It never went wrong.
     .filter(
       ({ says, isIn }, i, all) =>
-        says && (isIn || !isAsking(says)) && all.findIndex((one) => one.says === says) === i,
+        says && (isIn || !isAsking(says)) && all.findIndex((one) => isSameNews(one.says, says)) === i,
     )
     .map(({ says, acts, isIn }, _, all) => {
       const others = all.filter((one) => !acts && one.acts).map((one) => one.says);
@@ -241,7 +243,7 @@ function withTroubles(before: Day, now: Day, shock: Shock | null, text: string):
     });
   const had = before.troubles ?? [],
     kept = had.filter((old) => !fresh.some((one) => isToldAgain(before, old, one))),
-    added = fresh.filter(({ says }) => !kept.some((one) => one.says === says));
+    added = fresh.filter(({ says }) => !kept.some((one) => isSameNews(one.says, says)));
   return added.length ? { ...now, troubles: [...kept, ...added].slice(-TROUBLES) } : now;
 }
 
@@ -383,8 +385,8 @@ function together(one: Shock, two: Shock): Shock {
   const hit = new Set([...two.stuck, ...two.move].map(({ thing }) => thing)),
     isLeft = ({ thing }: { thing: string }) => !hit.has(thing);
   return {
-    // Both readers can bring the same sentence.
-    says: one.says.includes(two.says) ? one.says : `${one.says} ${two.says}`,
+    // Both readers can bring the same trouble, each in words of its own.
+    says: headline(one.says, two.says),
     blocks: [...one.blocks, ...two.blocks],
     add: [...one.add, ...two.add],
     move: [...one.move.filter(isLeft), ...two.move],

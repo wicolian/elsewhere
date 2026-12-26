@@ -13,7 +13,7 @@
 - **Auth:** WorkOS
 - **AI models:** openai/gpt-6-luna, through Convex's AI gateway; deepseek-v4.1-flash-1017-fast and hedra-avatar, at Hedra
 - **Started:** 2026-12-25T15:05:24Z
-- **Last updated:** 2026-12-26T04:50:00Z
+- **Last updated:** 2026-12-26T06:30:00Z
 
 ## The part to look at first: live copies of a running database
 
@@ -46,10 +46,13 @@ await worlds.merge(ctx, world); // keep it, in one transaction
   (`apps/day/convex/agents/copies.ts`, `apps/day/convex/agents/planner.ts`, `apps/day/convex/crew.ts`). You watch all eight
   live, walk into one, change it, tell all eight something, and keep one. Then the messages go, and people answer from a link.
   A no breaks the day again, and the eight go to work on what is left.
-- **The toys talk.** The school calls you, Dad says no out loud, and on a day of your own a toy can ask a person for you, by
-  video, in the words of your message (`apps/day/convex/agents/film.ts`, `apps/day/src/pages/day/Talk.tsx`).
+- **The planners are people you meet.** Each of the eight is a toy with a face, a voice and one belief: "A promise is a
+  promise", "Shh. The fewer people hear about this, the better." Tap one and it says so on film, then reads you its plan
+  (`apps/day/src/pages/day/Crew.tsx`, `apps/day/public/crew`). The school calls you, Dad says no out loud, and on a day of
+  your own a toy can ask a person for you, by video, in the words of your message (`apps/day/convex/agents/film.ts`).
 - **Talk to a planner.** Open a plan and say "can the dentist be at three?". It tries that on its own copy, keeps it only when
-  the day still works, and answers out loud, each planner in its own voice (`apps/day/convex/talk`). One tap undoes it.
+  the day still works, and answers out loud in its own voice, while its face talks (`apps/day/convex/talk`). When it can't, it offers two ways that
+  work. One tap undoes it.
 - **A calendar that mends itself** (`/connect/calendar`): your Google Calendar stays in step with your day. When two things
   collide, the fixes are worked out before you ask. Writing back happens only when you say so (`apps/day/convex/google`).
 - **A whole team in one town** (`/team`): see where everybody is, and let one plan move several days at once
@@ -60,8 +63,8 @@ await worlds.merge(ctx, world); // keep it, in one transaction
 
 **Code decides what works, not the model.** `packages/day-rules` knows who is where, who may look after a child and how long
 the way takes. Before each turn it lists what can be done, and after each turn it says what is still broken. In our test, all
-eight plans worked on 927 of the 928 made-up days that can be saved, and 72 more were proven impossible. That test used the
-rules alone. What we measured, and how, is at https://elsewhere.kelashik.in/docs/numbers.
+eight plans worked on 927 of the 928 made-up days that can be saved, and 72 more were proven impossible. The rules alone
+did that. How we measured is at https://elsewhere.kelashik.in/docs/numbers.
 
 ## Partner evidence
 
@@ -70,11 +73,11 @@ rules alone. What we measured, and how, is at https://elsewhere.kelashik.in/docs
 - **Composio:** your own Google Calendar comes in, and the new day goes back out (`apps/day/convex/google/composio.ts`, `apps/day/convex/google/sync.ts`)
 - **Mastra:** each of the eight is a Mastra agent with eleven tools, and every tool works inside that agent's copy (`apps/day/convex/agents/planner.ts`). The agents of the dry run and the one that reads a typed day are Mastra agents too (`apps/day/convex/shop/think.ts`, `apps/day/convex/words/careful.ts`)
 - **AssemblyAI:** say your day out loud, or talk to a planner about its plan, streamed from the browser with a token that lasts a minute (`apps/day/convex/voice.ts`)
-- **Hedra:** the people of the town are toys that talk. Every toy face, voice and film is made with Hedra (`apps/day/public/talk`), and on your own day Hedra makes a new film on the spot: it reads your message out loud and moves the toy's mouth to it (`apps/day/convex/agents/film.ts`). If the film fails, the voice still plays, and the words are always there. Two of the eight planners also think with a model at Hedra (`apps/day/convex/agents/hedra.ts`)
+- **Hedra:** the characters are the product. All eight planners, the school that calls and the people who answer are toys that talk, 27 films made with Hedra (`apps/day/public/crew`, `apps/day/public/talk`, `apps/day/src/pages/day/Crew.tsx`). On your own day Hedra makes a new film on the spot: it reads your message out loud and moves the toy's mouth to it (`apps/day/convex/agents/film.ts`). If a film fails, the voice still plays, and the words are always there. Two of the eight planners also think with a model at Hedra (`apps/day/convex/agents/hedra.ts`)
 
 All of these run on the live site. The voices of the planners are by ElevenLabs (`apps/day/convex/talk/speak.ts`). The code can also take your day as a text message with Photon (`apps/day/convex/phone/photon.ts`)
-and send errors to Sentry (`apps/day/convex/report.ts`). We don't count those two: the first has not been tried with a real
-phone yet, and the second has no key.
+and send errors to Sentry (`apps/day/convex/report.ts`). We don't count those two: no real phone has
+tried the first yet, and the second has no key.
 
 ## Log
 
@@ -125,3 +128,12 @@ collide, and a team can share one town. The best plan now shows about two second
 up to fourteen. And you can talk to each planner: it changes its plan and answers in its own voice. Convex features: HTTP actions, crons, scheduled functions, actions, realtime queries
 (`apps/day/convex/agents/film.ts`, `apps/day/convex/shop/guest.ts`, `apps/day/convex/google/sync.ts`, `apps/day/convex/team`,
 `apps/day/convex/compare.ts`, `apps/day/convex/talk`, `examples`).
+
+### 2026-12-26 - 655e141
+
+The eight became characters: a face, a voice and a belief each, on film with Hedra. You meet them on the front page, on the
+plan we pick, and when you talk to one. A row now says what a plan costs next to our pick, and rows that say the same are one.
+You can say several things that went wrong at once, and what no plan can solve is named instead of forgotten. The dry run
+shows first what an agent did that nobody asked for, and keeps it out unless you tick it. Convex features: realtime queries,
+actions, file storage (`apps/day/src/pages/day/Crew.tsx`, `apps/day/convex/talk/plain.ts`, `apps/day/convex/words/check.ts`,
+`packages/day-rules/src/unsolved.ts`, `apps/day/convex/shop/runs.ts`).

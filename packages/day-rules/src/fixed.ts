@@ -61,12 +61,17 @@ export const goesOnWithoutYou = ({ title }: Pick<Thing, "title">) => isEvent(tit
 const isArrival = (thing: Thing) =>
   (thing.place === "station" || thing.place === "airport") && isLift(thing.title) && thing.with.length > 0;
 
-const MEETS = /^(?:pick(?:ing)? up|fetch|collect|meet|get)\b/i;
+const MEETS = /^(?:pick up|fetch|collect|meet|get) (?:my |your )?/i;
 /** Whoever is picked up at the airport at ten is on a plane until then, and picks up nobody else. */
-const isOnTheirWay = (day: Day, thing: Thing, who: string) =>
-  day.things.some(
-    (one) => one.with.includes(who) && MEETS.test(one.title) && isArrival(one) && thing.start < one.end,
+const isOnTheirWay = (day: Day, thing: Thing, who: string) => {
+  const name = personOf(day, who)?.name.toLowerCase() ?? "";
+  // "Pick up Sam with Dad": Dad comes along, and Sam is on the train.
+  const isMet = ({ title }: Thing) =>
+    MEETS.test(title) && title.replace(MEETS, "").toLowerCase().startsWith(name);
+  return day.things.some(
+    (one) => one.with.includes(who) && thing.start < one.end && isArrival(one) && isMet(one),
   );
+};
 
 /** Only a colleague can do it for you. Your dad does not give your pitch, and he can't run your cafe. */
 export const isJob = (thing: Thing) => kindOf(thing.title)?.job ?? false;

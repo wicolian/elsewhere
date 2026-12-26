@@ -263,7 +263,7 @@ function toldApart(things: Thing[]): Thing[] {
 
 /** What stands around a thing while they first tell their day: where it was before, who asked what, and how they feel about it. */
 const SMALL_TALK =
-  /\b(?:moved from|asked (?:me |us )?(?:if|whether|to)|(?:haven['’]?t|have not|not) (?:answered|replied|decided)|(?:i['’]?d|i would|i) feel|instead|\d+ ?% done)\b|% done/i;
+  /\b(?:moved from|asked (?:me |us )?(?:if|whether|to)|(?:haven['’]?t|have not|not) (?:answered|replied|decided)|(?:i['’]?d|i would|i) feel|instead|(?:rang|called|phoned|texted)$|\d+ ?% done)\b|% done/i;
 
 /** "Haven't slept", "no food in the house": true, and nothing that a plan leaves unsolved. */
 const isHowTheyAre = (says: string) =>

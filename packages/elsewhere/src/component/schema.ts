@@ -89,11 +89,17 @@ export default defineSchema({
     readsKey: v.optional(v.string()),
     /** When it was merged or discarded. This row says what became of it for a week, and then goes too. */
     closedAt: v.optional(v.number()),
+    /**
+     * The epoch of reality in its `forks`, once more, for the index that knows how far back anybody still looks. A world
+     * that an older version of this component opened has none until it is refreshed.
+     */
+    since: v.optional(v.number()),
     ...looking,
   })
     .index("by_parent", ["parent"])
     .index("by_parent_state", ["parent", "state"])
     .index("by_state", ["state"])
+    .index("by_since", ["state", "since"])
     .index("by_closed", ["closedAt"]),
 
   /**

@@ -14,7 +14,7 @@ import { Ruler } from "./Ruler";
 import { askedIn, canBeKept, inOneBreath, reasons } from "./captions";
 import { rowBox, topBox, useSize } from "./measure";
 import { useStill } from "./still";
-import { decision, differing, insteadOf, trade, whyThis, type Trade } from "./trade";
+import { differing, insteadOf, lead, trade, whyThis, type Trade } from "./trade";
 import { Versus, type Speaker } from "./Versus";
 import { bestOf, count, headline, isCompared, madeBy } from "./words";
 
@@ -90,12 +90,10 @@ export function Eight(props: Props) {
   // While they look again you keep seeing the day you had.
   const had = useRef<Had>(undefined);
   if (first && top) had.current = { plan: first, day: top, real };
-  // On a sample day somebody argues with our pick. Whoever you side with stays, even when our pick changes after that.
+  // Somebody argues with our pick, on a day of your own as well. Whoever you side with stays, even when our pick changes after that.
   const rival =
-    app.state!.sample && ours
-      ? first !== ours
-        ? first!.key
-        : rivalOf(ours, plans, isGood, props.past)
+    done || app.state!.sample
+      ? ours && (first !== ours ? first!.key : rivalOf(ours, plans, isGood, props.past, !app.state!.sample))
       : null;
   const speaker = (plan: Plan): Speaker => {
     const day = plan.doing === null && days[plan.key];
@@ -412,7 +410,7 @@ function Best(props: BestProps) {
         <h2 data-says={part === "decision"}>
           {pending
             ? "Finding a new way"
-            : (isHere && ((isOnlyWay && doThis(then, day)) || decision(then, day))) || plan.name}
+            : (isHere && ((isOnlyWay && doThis(then, day)) || lead(then, day, plan.key))) || plan.name}
         </h2>
         {pending ? (
           <p role="status">{fresh.doing}</p>

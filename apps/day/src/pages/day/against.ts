@@ -22,11 +22,16 @@ export function rivalOf(
   plans: Plan[],
   isGood: (plan: Plan) => boolean,
   past: readonly string[],
+  /** On a day of your own the two who believe the opposite may agree. Then whoever still made another day speaks for it. */
+  orAnybody = false,
 ): string | null {
   if (past.includes(pick.key)) return null;
   const could = (key: string) =>
     plans.some(
       (p) => p.key === key && (p.doing !== null || (isGood(p) && !p.unkept.length && p.shape !== pick.shape)),
     );
-  return AGAINST[pick.key as TemperKey].find((key) => !past.includes(key) && could(key)) ?? null;
+  const others = orAnybody ? plans.map(({ key }) => key) : [];
+  return (
+    [...AGAINST[pick.key as TemperKey], ...others].find((key) => !past.includes(key) && could(key)) ?? null
+  );
 }

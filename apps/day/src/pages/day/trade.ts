@@ -5,6 +5,7 @@ import {
   changes,
   clock,
   doesThing,
+  doThis,
   doThing,
   inside,
   list,
@@ -121,6 +122,14 @@ export function decision(real: Day, day: Day): string | null {
   return worst ? loss(day, worst.was, worst.now) : null;
 }
 
+/** Above a plan: what you do or what changes. That the big thing stays is the news of whoever protects it, and of nobody else. */
+export function lead(real: Day, day: Day, planner: string): string | null {
+  const says = decision(real, day);
+  return planner !== "big" && real.things.some((t) => itStays(t) === says)
+    ? (doThis(real, day) ?? says)
+    : says;
+}
+
 /** Who does now what somebody said no to: "You have Leo now, not Dad". */
 export function insteadOf(real: Day, day: Day, who: string): string | null {
   const gone = shifts(real).filter(({ doer }) => doer === who);
@@ -171,16 +180,19 @@ function loss(day: Day, was: Thing, now: Thing): string {
 function gain(was: Thing, now: Thing, there: Thing): string {
   const it = upper(nameThing(now));
   // Another day is better than never, and it is still not today.
-  if (now.state !== "on") return `${it} ${agree(now, "waits")}, and ${agree(now, "is")} not off`;
+  if (now.state !== "on") return `${it} ${agree(now, "waits")} for another day`;
   if (there.state !== "on") return `${it} still ${agree(now, "happens")}, at ${clock(now.start)}`;
   if (there.doer !== was.doer) return `You ${doThing(now) ?? `do ${nameThing(now)}`} yourself`;
-  if (there.place === "online" && now.place !== "online") return `${it} ${agree(now, "is")} not online`;
+  if (there.place === "online" && now.place !== "online")
+    return now.start === was.start
+      ? `${it} ${agree(now, "happens")} in person`
+      : `${it} ${agree(now, "moves")} to ${clock(now.start)}`;
   // It was at one all along. That it still is, is what you get.
   if (there.start !== was.start)
     return now.start === was.start ? itStays(now) : `${it} ${agree(now, "is")} at ${clock(now.start)}`;
   return there.where !== was.where
     ? `${title(now)} ${agree(now, "stays")} put`
-    : `${it} ${agree(now, "is")} not cut short`;
+    : `${it} ${agree(now, "goes")} on until ${clock(now.end)}`;
 }
 
 type Visit = { minutes: number; until: number; says: string; longer: string };

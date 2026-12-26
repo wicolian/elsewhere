@@ -173,6 +173,7 @@ export const isArrival = (low: string) => ARRIVES.test(low);
 export const arrivesAfter = (low: string) => low.search(ARRIVES) > 0;
 
 const HOUSE = /^(?:out of )?(?:the |my |our )?(?:house|home|flat|apartment|door|bed)$/,
+  CARE = /\b(?:vet|hospital|doctor|clinic|dentist|a&e|emergency room)\b/,
   SMALL = /^(?:(?:in|into|to|at|on|back|the|my|our|over|up|down|inside|near|for|with|from|of|out|a) )*/,
   /** No place in particular, so all of them. */
   ANYWHERE = /^(?:|there|here|in|back|out|over|anywhere|anything|it|that|this|town|on time|today)$/,
@@ -219,13 +220,16 @@ export function notThere(c: Clause): boolean {
     return c.block(you, Math.max(now, leaves < hour ? leaves : now), hour, null, HOME);
   }
   const meant = placesIn(said.place, out);
-  if (said.how === "at")
+  if (said.how === "at") {
+    const until = hourIn(c, time, out, "before");
+    // The day has no stop at the vet, but whoever sits there can only do what can be done from anywhere.
+    if (!meant) return CARE.test(said.place) && c.block(you, now, until, null, null);
     return (
-      !!meant &&
       meant !== "all" &&
       !c.jobs().some(({ where }) => meant.includes(where)) &&
-      c.block(you, now, hourIn(c, time, out, "before"), meant[0]!)
+      c.block(you, now, until, meant[0]!)
     );
+  }
   // A call has no place, and an hour that somebody can't do is an hour they can't do.
   if (!meant || (said.how === "shut" && meant === "all")) return false;
   const about = meant === "all" ? out : out.filter((t) => meant.includes(t.where)),

@@ -1,4 +1,4 @@
-import { asksWhen, type Problem } from "day-rules";
+import { asksWhen, byBus, type Problem } from "day-rules";
 import { redIn, Strip } from "../../land";
 import { Link } from "wouter";
 import type { DayApp, OwnPhone } from "../../live/types";
@@ -35,6 +35,7 @@ export function Original({ app, found, wants, solve, asking, phone }: Props) {
   const text = red === 1 ? "One thing" : count(red) + " things";
   const works = red === 1 ? "works" : "work";
   const broken = !!found.length;
+  const buses = byBus(day).length;
   const isSmall = !sample && day.things.length <= FEW;
   if (!day.things.length && !reading)
     return (
@@ -89,6 +90,7 @@ export function Original({ app, found, wants, solve, asking, phone }: Props) {
           </p>
         )}
         {!broken && isClear && sample && <p>{sample.says}</p>}
+        {!broken && isClear && !!buses && <p>There is time to take the bus.</p>}
       </div>
       <ReadDay day={day} view="day" found={found} open={notAgreed(app.state!)} />
       {unsure.map((one) =>

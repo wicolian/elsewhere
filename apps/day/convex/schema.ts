@@ -194,6 +194,8 @@ export default defineSchema({
     sample: maybe,
     midnight: v.number(),
     travel: v.number(),
+    /** The same by taxi, while `travel` is what the bus takes. Left out when nobody has lost their car. */
+    usual: v.optional(v.number()),
     /** The last thing that went wrong, in a sentence, and which of a sample's troubles have happened. */
     wrong: maybe,
     /** The letter somebody said no to, while that is the last thing that went wrong. */

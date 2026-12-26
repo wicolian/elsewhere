@@ -221,6 +221,8 @@ export const problems = (day: Day, before?: Day): Problem[] =>
 function say(day: Day, { kind, things, who, block, whose, stray }: Trouble): string {
   const [a, b] = things as [Thing, Thing | undefined];
   const name = whoIn(day, who);
+  // Fifty minutes across town are news to somebody who drives. Only the bus takes that long.
+  const byBus = (thing: Thing) => (thing.ride === "bus" && !isDriven(thing) ? " by bus" : "");
   switch (kind) {
     case "clash":
       return `${name} can't ${both(day, a, b!, who!)} at the same time.`;
@@ -232,7 +234,7 @@ function say(day: Day, { kind, things, who, block, whose, stray }: Trouble): str
           : [place(block), nameThing(a), a.start - block.until]
         : [nameThing(a), nameThing(b!), room(a, b!)];
       const time = minutes > 0 ? `only ${minutes} minutes` : "no time";
-      return `${name} ${who === "you" || name === "you" ? "have" : "has"} ${time} to get from ${from} to ${to}, and it takes ${b ? travelBetween(day, a, b) : lengthOfWay(day, a)}${minutes > 0 ? "" : " minutes"}${b?.early ? `. You have to be there ${b.early} minutes before` : ""}.`;
+      return `${name} ${who === "you" || name === "you" ? "have" : "has"} ${time} to get from ${from} to ${to}, and it takes ${b ? travelBetween(day, a, b) : lengthOfWay(day, a)}${minutes > 0 ? "" : " minutes"}${byBus(b && !same(b.where, HOME) ? b : a)}${b?.early ? `. You have to be there ${b.early} minutes before` : ""}.`;
     }
     case "blocked": {
       const why = noStop(block!.why);

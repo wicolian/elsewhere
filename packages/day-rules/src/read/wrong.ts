@@ -169,6 +169,7 @@ const since = (was: Shock, had: number, now: Shock, says: string): Shock => ({
   move: now.move.slice(was.move.length),
   stuck: now.stuck.slice(was.stuck.length),
   travel: now.travel === was.travel ? null : now.travel,
+  ...(now.rides && now.rides !== was.rides ? { rides: now.rides } : {}),
 });
 
 type Check = {

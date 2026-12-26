@@ -16,7 +16,7 @@ import {
   ways,
 } from "day-rules";
 import type { Change, Day, Minute, Problem, Pull, Temper, Thing } from "day-rules";
-import { nameAt, pullsFor } from "./plain";
+import { nameAt, plainly, pullsFor } from "./plain";
 import type { Wish } from "./plain";
 
 /** `real`: before any plan. `asked`: the same with what they have just asked of it. `now`: in this plan. */
@@ -186,6 +186,21 @@ export function offersAbout(days: Days, about: string[], { temper, can }: May): 
       if (found.length === ENOUGH) return found;
     }
   return found;
+}
+
+/** One thing to say about this plan that is sure to work, for whoever doesn't know what to say. */
+export function worthSaying(real: Day, now: Day): string | null {
+  const days = { real, asked: real, now };
+  for (const how of ["later", "earlier"] as const)
+    for (const thing of now.things)
+      if (thing.state === "on" && !thing.light && thing.start >= 11 * 60 && pullsOf(days, { thing, how })) {
+        // "Can lunch be later?" is enough when there is one lunch, and fits on a phone.
+        const short = nameThing({ title: thing.title.replace(/ (?:with|for) .+$/, "") }),
+          says = (name: string) => `Can ${name} be ${how}?`;
+        const isPlain = plainly(now, says(short))?.thing === thing;
+        if (isPlain || plainly(now, says(nameThing(thing)))) return says(isPlain ? short : nameThing(thing));
+      }
+  return null;
 }
 
 /** What comes of it when they keep the plan like this: who has to say yes, and who only hears about it. */

@@ -81,6 +81,8 @@ import type * as sweep from "../sweep.js";
 import type * as talk_aloud from "../talk/aloud.js";
 import type * as talk_answer from "../talk/answer.js";
 import type * as talk_desk from "../talk/desk.js";
+import type * as talk_plain from "../talk/plain.js";
+import type * as talk_rules from "../talk/rules.js";
 import type * as talk_speak from "../talk/speak.js";
 import type * as team_asks from "../team/asks.js";
 import type * as team_door from "../team/door.js";
@@ -177,6 +179,8 @@ declare const fullApi: ApiFromModules<{
   "talk/aloud": typeof talk_aloud;
   "talk/answer": typeof talk_answer;
   "talk/desk": typeof talk_desk;
+  "talk/plain": typeof talk_plain;
+  "talk/rules": typeof talk_rules;
   "talk/speak": typeof talk_speak;
   "team/asks": typeof team_asks;
   "team/door": typeof team_door;

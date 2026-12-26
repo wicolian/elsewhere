@@ -466,8 +466,9 @@
 }
 .day .speech {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 4px 14px;
+  gap: 4px 12px;
   min-height: 72px;
   padding: 10px 18px 4px 14px;
   text-align: left;
@@ -479,26 +480,56 @@
 .day .speech.saying .face {
   animation: nod 0.62s ease-in-out infinite alternate;
 }
-.day .speech p {
+.day .speech .says {
   flex: 1;
   min-width: 0;
+}
+.day .speech p {
   margin: 0;
   color: var(--ink);
   font-size: 16px;
   line-height: 1.35;
   text-wrap: pretty;
 }
+.day .speech .follows {
+  margin-top: 4px;
+  color: var(--ink-3);
+  font-size: 15px;
+}
 .day .speech .acts {
   display: flex;
-  flex: none;
-  flex-direction: row;
-  flex-wrap: nowrap;
-  gap: 16px;
+  flex: 1 0 100%;
+  flex-flow: row wrap;
+  justify-content: flex-start;
+  gap: 4px 16px;
   margin: 0;
+  padding-left: 58px;
+}
+.day .speech .acts:empty {
+  display: none;
 }
 .day .speech .acts .quiet {
   min-height: 44px;
   font-size: 15px;
+}
+/* An answer you can tap instead of writing it. */
+.day .planner .chip {
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 13px;
+  background: #e6e7e1;
+  color: var(--ink);
+  font-size: 15px;
+  line-height: 1.25;
+  text-align: left;
+}
+.day .planner .chip:hover {
+  background: #d9dad3;
+}
+.day .planner .offers {
+  display: grid;
+  gap: 8px;
+  padding: 6px 14px 8px 72px;
 }
 @keyframes nod {
   from {
@@ -564,36 +595,105 @@
   color: var(--ink-3);
   opacity: 1;
 }
+.day .with-planner .moved {
+  margin: 0;
+}
 @media (max-width: 759px) {
+  /* The talk and the button stay at the bottom, whatever part of the day you look at. */
   .day .with-planner {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 16px;
-    margin: 0 0 12px;
+    position: sticky;
+    bottom: 0;
+    z-index: 4;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: 6px 8px;
+    margin: 12px calc(var(--side) * -1) 0;
+    padding: 8px 12px calc(10px + env(safe-area-inset-bottom));
+    border-radius: 20px 20px 0 0;
+    background: var(--paper-lit);
+    box-shadow:
+      0 -1px 0 #0000000d,
+      0 -10px 28px -12px #36352f40;
   }
-  .day .planner {
-    flex: none;
+  .day main.open-plan {
+    padding-bottom: 0;
   }
-  .day .speech.answered .acts {
-    flex: 1 0 100%;
-    justify-content: flex-end;
-    margin-top: -6px;
+  .day .with-planner :is(.planner, .keep) {
+    display: contents;
   }
-  .day .with-planner .keep {
-    order: 0;
-    flex-direction: row;
+  .day .speech,
+  .day .planner .offers,
+  .day .with-planner .moved {
+    grid-column: 1 / -1;
+    order: 1;
+  }
+  .day .with-planner .moved {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-left: 6px;
+    color: var(--ink);
+    font-size: 15px;
+    text-align: left;
   }
   .day .speech {
-    min-height: 60px;
+    min-height: 44px;
+    padding: 0;
+    gap: 2px 8px;
   }
-  .day .speech.answered {
-    flex-wrap: wrap;
+  .day .speech .face {
+    width: 38px;
+    height: 44px;
   }
-  .day .speech.answered p {
-    flex-basis: calc(100% - 60px);
+  /* Before anybody has said anything, the thing to tap says it all. */
+  .day .planner:not(.answered):has(.chip) .says {
+    display: none;
   }
-  .day .speech p {
-    font-size: 15px;
+  .day .planner:not(.answered) .speech .acts {
+    flex: 1;
+    padding: 0;
+  }
+  .day .planner.answered .speech {
+    align-items: flex-start;
+    padding-top: 4px;
+  }
+  .day .planner.answered .speech .acts {
+    padding-left: 46px;
+  }
+  .day .planner .offers {
+    padding: 2px 0 4px 46px;
+  }
+  .day .planner .line {
+    order: 2;
+    min-width: 0;
+    padding: 0 4px 0 0;
+    border-radius: 14px;
+    background: var(--paper);
+    box-shadow: inset 0 0 0 1px var(--field);
+  }
+  .day .planner .line:focus-within {
+    box-shadow: 0 0 0 2px var(--focus);
+  }
+  .day .planner .line input {
+    padding: 0 4px 0 10px;
+    min-height: 50px;
+  }
+  .day .planner .line .mic + input {
+    padding-left: 0;
+  }
+  .day .planner .line:not(.written) .send {
+    display: none;
+  }
+  .day .with-planner .go {
+    order: 3;
+    width: auto;
+    min-height: 50px;
+    padding-inline: 20px;
+  }
+  .day .with-planner:not(:has(.line)) .go {
+    grid-column: 1 / -1;
   }
 }
 @media (prefers-reduced-motion: reduce) {

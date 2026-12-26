@@ -58,6 +58,8 @@ function all(day: Day, to: Person, items: News[]): Shown[] {
       continue;
     }
     const on = now.state === "on" && kind !== "released" && kind !== "off";
+    // Leo before lunch and Leo after lunch: once they need neither, that is said once.
+    if (!on && shows.some((one) => !one.on && one.what === what && one.how === how)) continue;
     shows.push({
       ...{ thing: now.key, what, how, place: now.place, on },
       ...{ start: now.start, end: now.end },

@@ -2,16 +2,23 @@ import { examples } from "./examples.ts";
 import { fixes } from "./fixes.ts";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import type { HtmlTagDescriptor, Plugin } from "vite";
+import { fileURLToPath } from "node:url";
+import { runnerImport, type HtmlTagDescriptor, type Plugin } from "vite";
 import { SITE } from "../src/docs/site.ts";
 import { NEXT } from "../src/pages/home/pitch.ts";
-import { First } from "../src/pages/weekend/First.tsx";
 
 /** The front page as it is without any script. The dry run keeps the bar on top, and other pages begin with nothing. */
-const FIRST_WORDS = `<div class="home weekend-page">
+const firstWords = (first: string) => `<div class="home weekend-page">
 <header class="top"><a href="/" class="brand"><img src="/icon.svg" width="34" height="34" alt="">Elsewhere</a><span class="made">Made with Convex</span><nav><a href="/docs">How it works</a></nav></header>
-<main>${renderToStaticMarkup(createElement(First))}<noscript><p class="weekend-lead"><a href="${NEXT.href.replace("&", "&amp;")}">${NEXT.says}</a></p></noscript></main></div>
+<main>${first}<noscript><p class="weekend-lead"><a href="${NEXT.href.replace("&", "&amp;")}">${NEXT.says}</a></p></noscript></main></div>
 <script>{const root=document.getElementById("root");if(/^\\/(engine\\/)?dry-run\\/?$/.test(location.pathname))root.querySelectorAll("main,.made").forEach((one)=>one.remove());else if(location.pathname!=="/")root.replaceChildren()}</script>`;
+
+const FIRST = fileURLToPath(new URL("../src/pages/weekend/First.tsx", import.meta.url));
+/** The site's own components, drawn once. Vite reads them the way it reads the rest of the site. */
+async function drawFirst(): Promise<string> {
+  const { module } = await runnerImport<typeof import("../src/pages/weekend/First")>(FIRST);
+  return renderToStaticMarkup(createElement(module.First));
+}
 
 /** Latin text and the largest model are visible on the first frame. */
 const AHEAD = [
@@ -36,7 +43,7 @@ export function head(): Plugin {
     },
     transformIndexHtml: {
       order: "post",
-      handler(html, { bundle }) {
+      async handler(html, { bundle }) {
         const files = Object.keys(bundle ?? {});
         const early = AHEAD.flatMap(({ is, attrs }) =>
           files.filter((file) => is.test(file)).map((file) => link({ ...attrs, href: `/${file}` })),
@@ -44,7 +51,7 @@ export function head(): Plugin {
         // A card needs a full address.
         const card = [meta("og:image", `${SITE}/card.jpg`), meta("og:url", SITE)];
         return {
-          html: html.replace("<!-- first words -->", FIRST_WORDS),
+          html: html.replace("<!-- first words -->", firstWords(await drawFirst())),
           tags: [...early, ...firstPictures(), ...card],
         };
       },

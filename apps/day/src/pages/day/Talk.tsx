@@ -46,6 +46,9 @@ export function fetchLine(line: Line): Promise<string> {
 const isCalm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 /** Time to read a line when nobody says it. */
 const READ_MS = 3400;
+/** A film that is not here by now stays out of it: nobody waits for a picture in the middle of a story. */
+const LATE_MS = 2500;
+const late = () => new Promise<never>((_, no) => setTimeout(() => no(new Error("late")), LATE_MS));
 
 /** Somebody says one line. The words stand under them, so it also works without sound, and without the film. */
 export function Talk({ line, done }: { line: Line; done(): void }) {
@@ -59,7 +62,7 @@ export function Talk({ line, done }: { line: Line; done(): void }) {
     const read = () => void (gone || (wait = setTimeout(() => end.current(), READ_MS)));
     if (isCalm()) read();
     else
-      fetchLine(line)
+      Promise.race([fetchLine(line), late()])
         .then(async (src) => {
           const node = film.current;
           if (gone || !node) return;

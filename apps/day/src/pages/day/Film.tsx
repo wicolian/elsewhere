@@ -14,6 +14,8 @@ export function Film({ toy, url }: { toy: Toy; url: string }) {
   const film = useRef<HTMLVideoElement>(null);
   const [src, load] = useState<string>();
   const [isPlaying, play] = useState(false);
+  // When the film did not work out there is only the voice, and the toy nods along.
+  const [isStill, hold] = useState(false);
   // As a whole and not in pieces: Safari plays no film from a server that cannot send it in pieces.
   useEffect(() => {
     let made = "",
@@ -34,10 +36,12 @@ export function Film({ toy, url }: { toy: Toy; url: string }) {
         src={src}
         poster={faceOf(toy)}
         playsInline
+        onLoadedMetadata={(event) => hold(event.currentTarget.videoWidth === 0)}
         onPlay={() => play(true)}
         onPause={() => play(false)}
         onEnded={() => play(false)}
       />
+      {isStill && <img src={faceOf(toy)} alt="" className={isPlaying ? "speaks" : undefined} />}
       {!isPlaying && (
         <button type="button" disabled={!src} onClick={() => void film.current?.play()}>
           Play the message

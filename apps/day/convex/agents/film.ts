@@ -88,7 +88,11 @@ export const shoot = internalAction({
           resolution: "540p",
         },
         FILM_MS,
-      );
+      ).catch(async (error) => {
+        // The voice is there already, so the toy still says it, only with its mouth shut.
+        await report("agents.film", error);
+        return voice;
+      });
       const got = await fetch(made.url);
       if (!got.ok) throw new Error("no film");
       file = await ctx.storage.store(await got.blob());

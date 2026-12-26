@@ -7,7 +7,8 @@
   background: #eeede8;
   box-shadow: var(--lift);
 }
-.film video {
+.film video,
+.film > img {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -74,6 +75,18 @@
   line-height: 1.35;
   text-wrap: pretty;
 }
+.film > img.speaks {
+  transform-origin: 50% 90%;
+  animation: nods 0.9s ease-in-out infinite alternate;
+}
+@keyframes nods {
+  from {
+    transform: scale(1.04) rotate(-1.2deg);
+  }
+  to {
+    transform: scale(1.04) rotate(1.2deg) translateY(1.5%);
+  }
+}
 @keyframes filming {
   to {
     opacity: 0.55;
@@ -85,6 +98,7 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .film > img.speaks,
   .filming[role="status"] img {
     animation: none;
   }

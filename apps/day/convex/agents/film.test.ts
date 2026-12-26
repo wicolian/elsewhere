@@ -76,3 +76,16 @@ test("a film never stands next to words it does not say", async () => {
   await a.t.run((ctx) => ctx.db.patch("letters", letter, { text: "Hi Sam. Never mind." }));
   expect((await a.t.query(api.replies.view, { token: "one" })).film).toBeNull();
 });
+
+test("when Hedra makes no film, the toy still says it", async () => {
+  const works = fetch;
+  vi.stubGlobal("fetch", async (to: URL | string, how?: RequestInit) =>
+    String(to).includes("hedra-avatar") ? new Response(null, { status: 504 }) : await works(to, how),
+  );
+  const letter = await asked(await a.ownDay(), "one");
+  await film(letter);
+  await shot();
+  const { film: heard } = await a.t.query(api.replies.view, { token: "one" });
+  expect(heard).toMatchObject({ state: "ready", url: expect.any(String) });
+  expect(await files()).toBe(1);
+});

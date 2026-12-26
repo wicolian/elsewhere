@@ -186,6 +186,7 @@
 }
 @media (max-width: 850px) {
   .invitation .address {
+    align-self: stretch;
     text-align: left;
     gap: 8px;
   }

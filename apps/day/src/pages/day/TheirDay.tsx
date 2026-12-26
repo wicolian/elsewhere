@@ -44,7 +44,7 @@ export function TheirStrip({ shows, ink, big = false, cant = [] }: Props) {
     return `${(hourPos({ ...land, u: big ? 78 : 50 }, span, minute) + 17.5) / 10}%`;
   };
   return (
-    <div className={"their-strip" + (big ? " big" : "")}>
+    <div className={"their-strip" + (big ? " big" : "") + (changed.size ? "" : " refused")}>
       <Canvas
         paint={({ width, height, brush }) => {
           const land = landIn(width, height);
@@ -118,7 +118,10 @@ const isName = (how: string) => how.endsWith(" does it") && !how.startsWith("Som
 /** The first thing a message says after hello: why. What it asks is in the picture. */
 export function whyIn(text: string): string | null {
   const said = text.match(/[^.!?]+(?:[.!?](?!\s|$)[^.!?]*)*[.!?]*/g)?.map((one) => one.trim()) ?? [];
-  const rest = /^(?:hi|hello|hey|dear)\b/i.test(said[0] ?? "") ? said.slice(1) : said;
+  // The date stands above it already.
+  const rest = (/^(?:hi|hello|hey|dear)\b/i.test(said[0] ?? "") ? said.slice(1) : said).filter(
+    (one) => !one.startsWith("This is about "),
+  );
   const asks = rest.findIndex((one) => one.endsWith("?"));
   const why = rest.slice(0, Math.min(asks < 0 ? 1 : asks, MOST)).join(" ");
   return why && why.length <= 140 ? why : null;

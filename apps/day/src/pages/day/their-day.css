@@ -7,6 +7,17 @@
   height: 132px;
   margin-bottom: 18px;
 }
+/* The shadow of the street ends softly, whatever it stands on. */
+.their-strip canvas {
+  mask-image:
+    linear-gradient(90deg, transparent, #000 4% 96%, transparent),
+    linear-gradient(0deg, transparent, #000 10%);
+  mask-composite: intersect;
+}
+/* A no to all of it. */
+.their-strip.refused canvas {
+  filter: grayscale(1);
+}
 /* From when to when, for what takes long. */
 .their-strip > i {
   position: absolute;

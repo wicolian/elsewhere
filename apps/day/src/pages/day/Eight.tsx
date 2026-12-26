@@ -143,7 +143,7 @@ export function Eight(props: Props) {
     }
   }
   const FEW = 3,
-    isShort = box.mobile && !!first && !all && shown.length > FEW + 1;
+    isShort = box.mobile && !!first && !all && shown.length > FEW;
   const works = (first ? 1 : 0) + shown.filter(({ plan }) => isGood(plan)).length;
   const never = new Set(
     plans.flatMap(({ unkept }) => unkept.filter((one) => !canBeKept(one)).map(({ wish }) => wish)),

@@ -409,8 +409,25 @@ html:has(.comparison) {
   margin: 6px 0 0;
   color: var(--ink-3);
 }
-.day .best.working :is(dl, .mini, .times, h2) {
-  opacity: 0.45;
+/* What it had to say was about the plan before. */
+.day .best.working .pitch {
+  pointer-events: none;
+}
+.day .best.working .pitch > span {
+  visibility: hidden;
+}
+/* The day it had before, until its new one is there. */
+.day .best.before :is(.mini, .times) {
+  opacity: 0.2;
+}
+/* As high as it was and will be, so that nothing under it jumps. */
+.day .best.working .why {
+  min-height: 170px;
+}
+@media (max-width: 759px) {
+  .day .best.working dl {
+    min-height: 130px;
+  }
 }
 .day .cannot {
   margin-top: 14px;

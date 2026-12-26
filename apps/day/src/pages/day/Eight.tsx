@@ -28,14 +28,16 @@ type Props = {
   /** Our pick may tell its plan without being asked. `heard`: it has, or they pressed stop. */
   listens: boolean;
   heard(isWelcome: boolean): void;
-  help(says: string): void;
+  /** what you have just told all eight */
+  said: string | undefined;
+  help(says: string): Promise<boolean>;
   takeBack(wish: string): void;
 };
 type Days = Record<string, Day>;
 type Had = { plan: Plan; day: Day; real: Day };
 
 export function Eight(props: Props) {
-  const { plans, app, real, without, back, help, takeBack } = props;
+  const { plans, app, real, without, back, said, help, takeBack } = props;
   const ready = plans.filter((p) => p.doing === null).length;
   const done = isCompared(plans);
   // It stays on top while the eight work on something you asked, so the page does not jump under your finger.
@@ -171,7 +173,7 @@ export function Eight(props: Props) {
           />
         </InCopy>
       )}
-      <Steer app={app} takeBack={takeBack} tell={done && first ? help : undefined} />
+      <Steer app={app} takeBack={takeBack} tell={done && first ? help : undefined} said={said} />
       {!!rows.length && (
         <section aria-label="Plans" className={"rows" + (top ? " next" : "")} {...list}>
           {top && (
@@ -251,8 +253,10 @@ function Best(props: OneProps & { why: string | null; had: Had | undefined }) {
   const live = useSeen(props);
   // Its day comes a moment after its plan. Until then it says nothing about it, and nobody can keep it.
   const pending = fresh.doing !== null || !live;
-  const { plan, day, real: then } = pending && had ? had : { plan: fresh, day: live ?? real, real };
+  // While it works you see the copy it works on, as in the rows. What it said before is no longer so.
+  const { plan, day, real: then } = pending && had && !live ? had : { plan: fresh, day: live ?? real, real };
   const isHere = !!live || !!had;
+  const lines = isHere && !pending ? reasons(then, day, plan) : [];
   const { width } = useSize();
   const box = topBox(width);
   const { land, w, line } = box;
@@ -261,31 +265,34 @@ function Best(props: OneProps & { why: string | null; had: Had | undefined }) {
   const missed = plan.unkept.find(canBeKept);
   const swap = without && !pending ? insteadOf(then, day, without.who) : null;
   return (
-    <article className={"best" + (pending ? " working" : "")} data-plan={plan.key}>
+    <article
+      className={"best" + (pending ? " working" : "") + (day !== live ? " before" : "")}
+      data-plan={plan.key}
+    >
       <Pitch key={plan.key} app={app} plan={plan} begins={props.listens && !pending} heard={props.heard} />
       <div className="why">
         <small>
           <b>{plan.name}</b> <q>{creedOf(plan.key)}</q>
         </small>
-        <h2>{(isHere && decision(then, day)) || plan.name}</h2>
+        <h2>{pending ? "Finding a new way" : (isHere && decision(then, day)) || plan.name}</h2>
         {pending ? (
           <p role="status">{fresh.doing}</p>
         ) : (
           (swap ?? why) && <p className="because">{swap ?? why}.</p>
         )}
         <dl>
-          {(isHere ? reasons(then, day, plan) : []).map(({ label, says }) => (
+          {lines.map(({ label, says }) => (
             <div key={label}>
               <dt>{label}</dt>
               <dd>{says}</dd>
             </div>
           ))}
         </dl>
-        {missed && <p className="warning">{missed.says}</p>}
-        {!!plan.unsolved.length && (
+        {missed && !pending && <p className="warning">{missed.says}</p>}
+        {!!plan.unsolved.length && !pending && (
           <p className="warning">You still have to solve this: {plan.unsolved.join(", ")}.</p>
         )}
-        {same.length > 0 && <small>{agree(same)}</small>}
+        {same.length > 0 && !pending && <small>{agree(same)}</small>}
       </div>
       <div className="take">
         {app.state!.mine && (

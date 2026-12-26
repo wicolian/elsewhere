@@ -1,7 +1,7 @@
 // Turning words into a day. The rules read them first, and the browser has shown what they made of it. Only when they were
 // not sure of something a model reads them too. The words are deleted as soon as that is done.
 // elsewhere-ignore-file: the plans of a day are closed first, and people's words must not live on in one
-import { canItMove, isAbout, loose, QUESTIONS } from "day-rules";
+import { canItMove, isAbout, loose, QUESTIONS, wishesIn } from "day-rules";
 import type { Day, Does, Question } from "day-rules";
 import type { MutationCtx } from "../_generated/server";
 import { v } from "convex/values";
@@ -57,10 +57,13 @@ export async function listen(
     await ctx.db.delete("readings", old._id);
 
   const reading = await ctx.db.insert("readings", { day: day._id, what, text, unsure: [] });
-  if (env.READER_MODEL) return await askTheReader(ctx, reading);
+  const now = await load(ctx, day);
+  // "Not Dad. Home by 5." is nothing to think about, and somebody waits for it.
+  if (env.READER_MODEL && !(what === "trouble" && isOnlyWishes(now, text)))
+    return await askTheReader(ctx, reading);
   const {
     found: { unsure },
-  } = byRulesOf(await load(ctx, day), text);
+  } = byRulesOf(now, text);
   if (
     !unsure.length ||
     !env.AGENT_MODEL ||
@@ -81,6 +84,12 @@ async function askTheReader(ctx: MutationCtx, reading: Id<"readings">): Promise<
   if (ok) await ctx.scheduler.runAfter(0, internal.words.careful.words, { reading });
   await ctx.scheduler.runAfter(ok ? READ_MS : 0, internal.words.read.carefully, { reading, read: null });
   return null;
+}
+
+/** They ask something of every plan, and the rules know every word of it. */
+function isOnlyWishes(day: Day, text: string): boolean {
+  const { wishes, rest } = day.things.length ? wishesIn(day, text) : { wishes: [], rest: text };
+  return !!wishes.length && !/[\p{L}\p{N}]/u.test(rest) && !byRulesOf(day, text).found.unsure.length;
 }
 
 const byRulesOf = (day: Day, text: string) => byRules(day, hear(day, text));

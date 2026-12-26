@@ -24,7 +24,7 @@ export function DayPage({ app, other, call }: Props) {
   const { state, plans, owning } = app;
   const [asking, ask] = useState(false);
   // Between what you ask and the next eight there are none for a moment. The ones you spoke to stay until then.
-  const [asked, hear] = useState<Plan[] | null>(null);
+  const [asked, hear] = useState<Asked | null>(null);
   const [see, look] = useSee(plans, !!asked && (!!state?.reading || asking));
   const [tools, show] = useState(false);
   /** Straight to the messages, without a walk through the plan first. */
@@ -116,7 +116,9 @@ export function DayPage({ app, other, call }: Props) {
   const [inside, enter] = useState<string>();
   const chosen = plans?.find((p) => p.key === at && !p.failed && (p.doing === null || p.key === inside));
   if (chosen?.key !== inside) enter(chosen?.key);
-  const eight = plans ?? (see === EIGHT ? asked : null);
+  // They start the moment you ask, and not when the server has closed the plans you had.
+  const isOver = !!asked?.world && plans?.[0]?.world === asked.world;
+  const eight = (isOver ? null : plans) ?? (see === EIGHT && asked ? asked.plans : null);
   const after =
     state &&
     (spoken || (!found.length && !state.questions.length)) &&
@@ -220,10 +222,13 @@ export function DayPage({ app, other, call }: Props) {
             }}
             open={select}
             back={() => look(null)}
-            help={(text) => {
+            said={asked?.says}
+            help={async (text) => {
               again.current = known(day);
-              hear(startingOver(eight));
-              app.tell(text);
+              hear(startingOver(eight, text));
+              const isHeard = await app.tell(text);
+              if (!isHeard) hear(null);
+              return isHeard;
             }}
             takeBack={(wish) => {
               again.current = 0;
@@ -287,5 +292,10 @@ export function DayPage({ app, other, call }: Props) {
 const known = ({ people, blocks, wishes = [] }: Day) => people.length + blocks.length + wishes.length;
 
 /** Their copies are gone by the time the next eight begin. */
-const startingOver = (plans: Plan[]): Plan[] =>
-  plans.map((plan) => ({ ...plan, doing: "Reading what you said", rank: null, world: null }));
+const startingOver = (plans: Plan[], says?: string): Asked => ({
+  plans: plans.map((plan) => ({ ...plan, doing: "Reading what you said", rank: null, world: null })),
+  world: plans[0]?.world ?? null,
+  says,
+});
+/** `world`: one of the copies that are over. `says`: what you told all eight, in your own words. */
+type Asked = { plans: Plan[]; world: string | null; says: string | undefined };

@@ -347,6 +347,31 @@
   font-size: 17px;
   line-height: 1;
 }
+.day .comparison .steer:not(.asking) {
+  margin-bottom: 26px;
+}
+/* What you have just told all eight, where you wrote it. */
+.day .steer .said {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 12px;
+  flex: 1 0 100%;
+  margin: 0;
+  animation: rise 0.26s var(--ease);
+}
+.day .steer .said q {
+  padding: 9px 15px;
+  border-radius: 16px 16px 4px;
+  background: var(--ink);
+  color: var(--paper-lit);
+  overflow-wrap: anywhere;
+}
+.day .steer .said small {
+  color: var(--ink-3);
+  font-size: 14px;
+}
 .day .steer.asking {
   flex: 1;
   max-width: 520px;

@@ -56,9 +56,8 @@ export function useLiveDay({ id, meanwhile, share, restart, rephrase, brought, t
   }, [seen, id, meanwhile, minute]);
 
   /** Do something to this day, once it is there. */
-  const act = (doing: (day: { day: Id<"days"> } & typeof who) => Promise<unknown>) => {
-    if (id) void orTell(tell, () => doing({ day: id, ...who }));
-  };
+  const act = async (doing: (day: { day: Id<"days"> } & typeof who) => Promise<unknown>) =>
+    !!id && (await orTell(tell, () => doing({ day: id, ...who })));
   const tokenOf = ({ id: letter }: Letter) => seen?.letters.find((one) => one.id === letter)?.token;
   return {
     ...{ state, owning, plans, restart, hears, talk },
@@ -73,7 +72,7 @@ export function useLiveDay({ id, meanwhile, share, restart, rephrase, brought, t
     },
     tell(text) {
       reached("broke a day");
-      act((day) => convex.mutation(api.shocks.tell, { ...day, text }));
+      return act((day) => convex.mutation(api.shocks.tell, { ...day, text }));
     },
     answer: (question, answer) =>
       act((day) => convex.mutation(api.words.read.answer, { ...day, question, answer })),

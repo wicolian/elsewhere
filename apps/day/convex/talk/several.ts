@@ -187,7 +187,7 @@ export async function neither(began: Began, parts: string[], did: Did, attempt: 
     if (one.changed && !one.isAfresh && one.pulls.length <= LEVERS_PER_OFFER)
       offers.push([
         {
-          says: job.whom ? asWish(text) : tell(changes(began.now, one.day), []),
+          says: asWish(job.whom ? text : tell(changes(began.now, one.day), [])),
           pulls: one.pulls as Offer["pulls"],
         },
       ]);

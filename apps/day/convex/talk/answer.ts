@@ -37,7 +37,7 @@ import { cant, mayIn, nothing, NOTHING_ELSE, saidNo, SO } from "./job";
 import type { Began, Did, Job } from "./job";
 import { cantGo, partsOf, thingsWith } from "./parts";
 import { hourIn, plainly, split, thingsIn, whoHas } from "./plain";
-import { missing, offersAbout, offersFor, whyNot, worst } from "./rules";
+import { after, missing, offersAbout, offersFor, whyNot, worst } from "./rules";
 import type { Offer } from "./rules";
 import { jobOf, neither, several } from "./several";
 import type { Try } from "./several";
@@ -119,7 +119,8 @@ const inPart =
   (bill: Bill): Try =>
   async (job) => {
     try {
-      return await one(job, bill);
+      const did = await one(job, bill);
+      return did.says === LOST ? null : did;
     } catch (error) {
       if (error instanceof ConvexError) return null;
       throw error;
@@ -143,7 +144,8 @@ async function byThinking(job: Job, bill: Bill): Promise<Did> {
   const again = problem || missing(job, tried.day).length ? planAgain(job) : null;
   if (problem && !again)
     refuse("I lost my train of thought. Say that again, or tap a building to change it yourself.");
-  const { day, pulls, isAfresh } = again ?? tried;
+  const { isAfresh } = again ?? tried;
+  const { day, pulls, why } = atItsHour(job, again ?? tried);
   // It may have done the rest of what they said, and forgotten whom they want left alone.
   if (job.whom && extra(job, day)) return byWhom(job, job.whom, again ?? tried);
   const named = thingsIn(now, text),
@@ -167,7 +169,8 @@ async function byThinking(job: Job, bill: Bill): Promise<Did> {
     return {
       ...{ day, pulls, isAfresh, changed: true, offers: [] },
       // Made again from the start, so it is told from the start too.
-      says: aloud(isAfresh && !job.whom ? changes(job.real, day) : made),
+      says: `${aloud(isAfresh && !job.whom ? changes(job.real, day) : made)}${why ? ` ${why}` : ""}`,
+      ...(why ? { no: why } : {}),
     };
   const words = wrong || other ? null : wordsAloud(tried.said, text);
   // Its own words for a no. The reason may be right, but nobody has looked yet for what does work.
@@ -181,6 +184,21 @@ async function byThinking(job: Job, bill: Bill): Promise<Did> {
       : offersAbout(job, about.length ? about : (wrong?.things ?? []), mayIn(job));
   const did = cant(job, no, offers);
   return words ? { ...did, says: offers.length ? words : `${words} ${NOTHING_ELSE}` } : did;
+}
+
+/**
+ * "Buy milk at 6", and it was put at 4. At 6 it goes when that works, and otherwise this says why not: what is at another
+ * hour than they said is not done.
+ */
+function atItsHour(job: Job, { day, pulls }: Tried): { day: Day; pulls: Pull[]; why?: string } {
+  const [thing, more] = day.things.filter(({ key }) => !job.now.things.some((one) => one.key === key));
+  const at = thing && !more ? hourIn(day, null, job.text) : null;
+  if (!thing || at === null || thing.start === at) return { day, pulls };
+  const move: Pull = { name: "move", args: { thing: thing.key, start: at } },
+    moved = after(day, [move]);
+  if (typeof moved === "string") return { day, pulls, why: moved };
+  const wrong = worst(missing(job, moved), [thing.key]);
+  return wrong ? { day, pulls, why: whyNot(moved, wrong) } : { day: moved, pulls: [...pulls, move] };
 }
 
 /** `no`: what was in the way of the thing they asked for. What it ran into with anything else is nothing they asked about. */

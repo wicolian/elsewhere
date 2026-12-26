@@ -19,8 +19,9 @@ export async function attempt(act: () => Promise<unknown>): Promise<string | nul
 /** Shows a sentence to whoever is looking. */
 export type Tell = (problem: string) => void;
 
-/** Do it, and if it was refused, tell them why. */
-export async function orTell(tell: Tell, act: () => Promise<unknown>) {
+/** Do it, and if it was refused, tell them why. Says whether it was done. */
+export async function orTell(tell: Tell, act: () => Promise<unknown>): Promise<boolean> {
   const problem = await attempt(act);
   if (problem) tell(problem);
+  return !problem;
 }

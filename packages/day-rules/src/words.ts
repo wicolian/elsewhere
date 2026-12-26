@@ -152,7 +152,8 @@ const BARE_FIRST =
 /** "The swimming lesson", "the breakfast meeting" */
 const EVENT_LAST =
   /^(?!\S+['’]s? )\S+ (?:lesson|class|test|meeting|session|match|appointment|party|club|rush|service|shift)$/;
-const BARE_LAST = /(^|\s)(practice|training|school|pizza|curry|sushi|yoga|coffee|homework|shopping|prep)$/;
+const BARE_LAST =
+  /(^|\s)(practice|training|school|pizza|curry|sushi|yoga|coffee|homework|shopping|prep|sleep)$/;
 
 /** "Doctor's" is about the doctor. */
 const ofWhom = (word: string) => word.replace(/s?['’]s?$/, "");

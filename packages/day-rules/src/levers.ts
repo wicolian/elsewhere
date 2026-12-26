@@ -123,7 +123,10 @@ export const canBeAtHome = (day: Day, thing: Thing) =>
 /** Nobody fetches half a child. */
 export const canSplit = (day: Day, thing: Thing) => forChild(day, thing) !== "run";
 export const canShorten = (day: Day, thing: Thing) =>
-  !isFixed(day, thing, "time") && !TAKES_WHAT_IT_TAKES.has(thing.place) && !isWaitedFor(day, thing);
+  !isFixed(day, thing, "time") &&
+  !TAKES_WHAT_IT_TAKES.has(thing.place) &&
+  !/^sleep\b/i.test(thing.title) &&
+  !isWaitedFor(day, thing);
 /** The plumber comes when they come, in the hours they gave. Whoever is home for them stays for all of it. */
 const isWaitedFor = (day: Day, thing: Thing) => {
   const kind = kindOf(thing.title);

@@ -76,6 +76,7 @@ export function whenOf(
   now: Minute,
   travel: Minute,
   before: readonly Thing[],
+  comes: ReadonlyMap<Draft, { isNew: boolean }> = new Map(),
 ): (When | null)[] {
   const timed = drafts.filter(hasTime);
   // Whoever writes 14:20 most likely also means the morning when they write 9:15.
@@ -102,6 +103,7 @@ export function whenOf(
       minutes: usual(d),
       is24,
       opens: d.piece.opens,
+      apart: comes.get(d)?.isNew,
     })),
     now,
   );

@@ -393,7 +393,7 @@ function readWith(
   const isShared = ({ with: all }: Thing) =>
     people.all.some(({ key, role }) => role !== "child" && role !== "you" && all.includes(key));
   const rows: { thing: Thing; draft: Draft; guessed: Guessed[] }[] = [];
-  for (const [i, when] of whenOf(drafts, before.minute, before.travel, before.things).entries()) {
+  for (const [i, when] of whenOf(drafts, before.minute, before.travel, before.things, comes).entries()) {
     const draft = drafts[i]!,
       { piece, thing } = draft,
       name = nameThing(thing),

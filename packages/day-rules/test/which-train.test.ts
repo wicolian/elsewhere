@@ -19,6 +19,11 @@ it.each([
   ["All trains are cancelled", [OUT, BACK]],
   ["There is no train today", [OUT, BACK]],
   ["Trains are on strike", [OUT, BACK]],
+  // By its hour, and by what it is.
+  ["and the 5:10 train is cancelled", [BACK]],
+  ["No 9:45 train today", [OUT]],
+  ["My 12:30 is off", ["Client meeting"]],
+  ["The 8pm thing is cancelled", ["Dinner with Sam"]],
 ])("%s", (says, off) => {
   const { day, shock } = read(DAY + says, { minute: 400 });
   expect(shock?.stuck.map((s) => day.things.find((t) => t.key === s.thing)?.title)).toEqual(off);

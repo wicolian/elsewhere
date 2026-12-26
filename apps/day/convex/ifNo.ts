@@ -1,6 +1,6 @@
 // What it means when somebody says no, in a sentence for the person whose day it is. It is worked out when the question is
 // asked, because only then the day before and the day after it are both there.
-import { clock, doThing, nameThing, without } from "day-rules";
+import { clock, doThing, nameThing, ofTheirs, without } from "day-rules";
 import type { Day } from "day-rules";
 
 /** From here on the rules say from when until when, and not just when. */
@@ -28,7 +28,7 @@ export function ifNo(before: Day, after: Day, to: string, about: string[]): IfNo
             ? "at home"
             : now.place === "online"
               ? "online"
-              : `at ${now.where}`
+              : ofTheirs(`at ${now.where}`, name, "their")
           : was.start !== now.start
             ? `at ${clock(now.start)}`
             : null;

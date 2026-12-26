@@ -196,6 +196,17 @@ const MATCHERS = KINDS.map((k) => ({
 /** On its own it is about the children. "Drop off the car" is not. */
 const BARE_RUN = /^(?:drop.?off|pick.?up)$/i;
 
+/** What people collect from a shop, and carry home in one hand or two. */
+export const SMALL_THINGS =
+  "cakes?|bouquets?|prescriptions?|medication|meds|suits?|dress|shirts?|jacket|coat|shoes|glasses|keys?|parcels?|packages?|dry cleaning|laundry|passports?|tickets?|laptop|phone|tablet|order|costumes?|uniform|present|gift|takeaway";
+/** Not a party, whatever the cake is for: you go in, pay and leave. */
+const FROM_A_SHOP = new RegExp(
+    `^(?:pick(?:ing)? up|collect(?:ing)?|fetch(?:ing)?|grab(?:bing)?) (?:[\\p{L}'’-]+ ){0,3}?(?:${SMALL_THINGS}|flowers|photos|prints)(?: (?:from|at|for|in)\\b.*)?$`,
+    "iu",
+  ),
+  ERRAND = kind("", "shop", 20, 8, 19.5);
+/** For whoever types it. The planner goes by `kindOf`, which knows one word and not what it is for. */
+export const errandIn = (title: string): Kind | null => (FROM_A_SHOP.test(title) ? ERRAND : null);
 const known = new Map<string, Kind | null>();
 export function kindOf(title: string): Kind | null {
   let found = known.get(title);

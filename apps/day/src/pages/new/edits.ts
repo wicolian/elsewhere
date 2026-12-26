@@ -21,7 +21,7 @@ export function withLength(text: string, { from, to }: Length, says: string): st
 
 /** The text without these words, and without the "and" or the comma that held them. */
 export function without(text: string, { from, to }: { from: number; to: number }): string {
-  const before = text.slice(0, from).replace(/(?:[\s,;]|\b(?:and|but|so|because)\s*$)+$/i, "");
+  const before = text.slice(0, from).replace(/(?:[\s,;]|\b(?:and|but|so|also|plus|because)\s*$)+$/i, "");
   let after = text.slice(to);
   if (!before || /[.!?\n]$/.test(before)) after = after.replace(/^[\s,;.!?]*(?:(?:and|but|so)\s+)?/i, "");
   return before && after && !/^[\s,;.!?]/.test(after) ? `${before} ${after}` : before + after;

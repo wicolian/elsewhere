@@ -164,7 +164,11 @@ export const SOMEBODY_NEW =
 export function cuts(low: string, span: Span, times: Time[]): Span[] {
   const at: number[] = [];
   const and = (from: number, to: number) => [...findAll(low, AND, { from, to })].at(-1);
-  const timeFirst = times.length > 0 && isOnlyTimes(low, { from: span.from, to: times[0]!.to }, [times[0]!]);
+  // "My 5:40 train got cancelled" is one sentence too, about the train that is called by its hour.
+  const timeFirst =
+    times.length > 0 &&
+    (isOnlyTimes(low, { from: span.from, to: times[0]!.to }, [times[0]!]) ||
+      /^\s*(?:(?:and|but|so|also|plus) )*(?:my|our|your|the)\s*$/.test(low.slice(span.from, times[0]!.from)));
   for (let i = 0; i + 1 < times.length; i++) {
     const [one, two] = [times[i]!, times[i + 1]!];
     // "I work 10 to 4 from home with a call at 11": the call is the second thing, from home belongs to the first.

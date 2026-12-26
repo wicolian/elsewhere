@@ -124,6 +124,8 @@ export type Day = {
   blocks: Block[];
   /** Left out when there is none. */
   wishes?: Wish[];
+  /** More than one thing went wrong, one after the other, and `wrong` is only the last. Left out when it is all there was. */
+  several?: true;
   /** Everything they said went wrong, one by one. Left out when nobody typed it. */
   troubles?: Trouble[];
 };

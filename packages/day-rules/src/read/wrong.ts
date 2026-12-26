@@ -1,6 +1,7 @@
 // What bad news does to a day. Here a sentence finds out which kind of news it is. What each kind does is in
 // `wrong-people.ts` and `wrong-things.ts`, and `clause.ts` knows who and what the sentence means.
 import type { Day, Shock } from "../types.ts";
+import { FULL } from "./by-its-hour.ts";
 import { Clause } from "./clause.ts";
 import type { News } from "./clause.ts";
 import type { People } from "./people.ts";
@@ -55,6 +56,7 @@ import {
 } from "./wrong-people.ts";
 import {
   calledIn,
+  atAnotherHour,
   hasNewTime,
   isOff,
   lasts,
@@ -129,6 +131,17 @@ type Check = {
   orGoOn?: true;
 };
 const orGoOn = true;
+const NOT_GOING = /\b(?:isn't|not|won't be|no longer) (?:running|going|happening|on)\b/,
+  POSTPONED = /\b(?:postponed|pushed back|moved|rescheduled|put off)\b/;
+/** Of what goes by its hour. "The 3 o'clock is ill" is whoever comes at three. When they name who, that person can't. */
+const isCalledOff = (c: Clause) =>
+  c.byHour!.none ||
+  c.sounds(STOPPED) ||
+  c.sounds(FULL) ||
+  c.sounds(NOT_GOING) ||
+  (c.sounds(POSTPONED) && !c.sounds(HAS_LENGTH)) ||
+  (c.byHour!.leads && c.sounds(CANT)) ||
+  (c.byHour!.leads && c.sounds(ILL) && !c.day.people.some((p) => p.role !== "you" && c.says(p)));
 const HAS_LENGTH = /\b(?:hours?|hrs?|minutes?|mins?|h|m)\b/;
 
 /**
@@ -137,6 +150,10 @@ const HAS_LENGTH = /\b(?:hours?|hrs?|minutes?|mins?|h|m)\b/;
  * to stand above the other. No sentence in `test/` tells the rest of the order apart.
  */
 const CHECKS: readonly Check[] = [
+  // Above everything: "the 5:40 train is cancelled" is about that train, and not about how long every way takes. One that is
+  // called off has no new hour, unless they name the next one.
+  { when: (c) => c.byHour && c.hasTime && !c.sounds(THERE_AT), does: atAnotherHour, orGoOn },
+  { when: (c) => c.byHour && !c.hasTime && isCalledOff(c), does: (c) => c.stuck(c.about!) },
   // Above every new time: in "dentist at 3 is running an hour late" the 3 is when it was.
   { when: (c) => c.about && c.sounds(LATE), does: (c) => shift(c) || notStarted(c) },
   { when: (c) => c.about && c.hasTime, does: (c) => hasNewTime(c, c.about!) },

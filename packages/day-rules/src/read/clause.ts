@@ -7,6 +7,8 @@ import { isAhead } from "../problems.ts";
 import type { Block, Day, Minute, Person, Shock, Thing } from "../types.ts";
 import { toYou, upper } from "../words.ts";
 import { settle } from "./halves.ts";
+import { byItsHour } from "./by-its-hour.ts";
+import type { ByHour } from "./by-its-hour.ts";
 import type { People } from "./people.ts";
 import { SCHOOL } from "./sounds.ts";
 import { lengthsIn, timesIn } from "./times.ts";
@@ -58,6 +60,8 @@ export class Clause {
   readonly times: Time[];
   /** The thing it is about, when we know that already. */
   readonly about: Thing | null;
+  /** The same, when they call it by its hour: "the 5:40 train". That hour is its name then, and none of the `times`. */
+  readonly byHour: ByHour<Thing> | null;
   readonly now: Minute;
   readonly day: Day;
   readonly people: People;
@@ -67,10 +71,14 @@ export class Clause {
   readonly guess: (says: string) => void;
   constructor(day: Day, shock: Shock, people: People, { said, about }: News, guess: (says: string) => void) {
     [this.day, this.shock, this.people, this.said, this.guess] = [day, shock, people, said, guess];
-    this.about = day.things.find((t) => t.key === about) ?? null;
-    this.why = sentenceOf(said);
-    this.low = said.toLowerCase().replace(/[’‘]/g, "'");
     this.now = nowIn(day);
+    this.byHour = byItsHour(
+      said,
+      day.things.filter((t) => t.state === "on" && isAhead(day, t) && (!about || t.key === about)),
+    );
+    this.about = this.byHour?.thing ?? day.things.find((t) => t.key === about) ?? null;
+    this.why = sentenceOf(said);
+    this.low = this.byHour?.rest ?? said.toLowerCase().replace(/[’‘]/g, "'");
     this.times = timesIn(this.low);
   }
 
@@ -159,6 +167,7 @@ export class Clause {
     at: Minute | null = this.called ?? this.times[0]?.start.minute ?? null,
     { onlyByName = false, people = false } = {},
   ): Thing | null {
+    if (this.byHour) return this.byHour.thing;
     const said = new Set(this.low.match(/[\p{L}\p{N}]+/gu)?.filter((w) => w.length > 2 && !FILLING.has(w))),
       kind = kindOf(this.low);
     const sameWord = (w: string) =>
@@ -290,7 +299,7 @@ const LEFT_OUT: readonly (readonly [RegExp, string])[] = [
 function sentenceOf(said: string): string {
   let rest = toYou(
     said.replace(
-      /^\s*(?:(?:and|but|so|now|then|because|sorry|unfortunately|also|actually|oh|ah|well)\s+)+/i,
+      /^\s*(?:(?:and|but|so|now|then|because|sorry|unfortunately|also|plus|actually|oh|ah|well)\s+)+/i,
       "",
     ),
   ).replace(/[\s,.;!]+$/, "");

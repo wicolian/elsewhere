@@ -1165,6 +1165,20 @@ export const HELP: readonly Typed[] = [
 /** A thing they told us about already, and its new time. Never a second stop. */
 export const NEWS: readonly Typed[] = [
   {
+    who: "called by its hour",
+    text: "yoga 7, call with Sam 9:30, train to Leeds 5:40 pm. The 9:30 call is at 11 now",
+    now: "6:30",
+    stops: ["7:00 yoga", "9:30 call with Sam", "17:40 train"],
+    wrong: ["call with Sam to 11:00-11:30"],
+  },
+  {
+    who: "my 3 o'clock, said later",
+    before: "standup 9, dentist 3, dinner 7",
+    text: "my 3 o'clock got moved to 4",
+    stops: [],
+    wrong: ["dentist to 16:00-16:40"],
+  },
+  {
     who: "my shift starts at 11 now",
     text: "I have an exam at 10, group project at 12, work shift from 2 to 6, then dinner with my parents at 7. My shift starts at 11 now",
     stops: ["10:00 exam", "12:00 group project", "14:00-18:00 shift", "19:00 dinner parents"],

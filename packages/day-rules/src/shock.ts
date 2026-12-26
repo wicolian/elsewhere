@@ -31,6 +31,7 @@ export function applyShock(day: Day, shock: Shock): Day {
     ...day,
     travel: shock.travel ?? day.travel,
     wrong: shock.says,
+    ...(day.wrong !== null && day.wrong !== shock.says ? { several: true as const } : {}),
     blocks: [
       ...day.blocks,
       ...shock.blocks.map((b) =>

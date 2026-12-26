@@ -298,6 +298,9 @@ export default defineSchema({
     rank: v.union(v.number(), v.null()),
     /** What it looked like next to the other seven. Only true as long as the plan still has this shape. */
     looked: v.optional(looked),
+    /** What it said last to whoever talks to it, and the day in its copy before that, to take it back. */
+    said: v.optional(v.string()),
+    was: v.optional(v.string()),
   })
     .index("by_day", ["day"])
     .index("by_ask", ["ask", "index"])

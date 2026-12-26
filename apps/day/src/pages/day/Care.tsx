@@ -1,13 +1,10 @@
 import { clock, nameOf, originOf, type Thing } from "day-rules";
 import { hourPos, type Model } from "../../land";
 
-export function Face({ ink }: { ink: number }) {
+/** People of a day are the first five toys. */
+export function Face({ ink = 0, toy = ink % 5 }: { ink?: number; toy?: number }) {
   return (
-    <span
-      aria-hidden="true"
-      className="face"
-      style={{ backgroundImage: `url(/toys/person${ink % 5}.webp)` }}
-    />
+    <span aria-hidden="true" className="face" style={{ backgroundImage: `url(/toys/person${toy}.webp)` }} />
   );
 }
 

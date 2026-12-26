@@ -9,12 +9,17 @@ type Options = {
   token: string;
   /** everything said so far. Called again and again while somebody speaks */
   heard(text: string): void;
+  /** they said something and stopped to breathe, so it may be all */
+  paused?(): void;
   /** it is over: you stopped, the time was up, or the line dropped */
   ended(problem: string | null): void;
 };
 
 /** From the microphone straight to the speech service, and the words back. No sound passes through our server. */
-export async function listen(microphone: MediaStream, { token, heard, ended }: Options): Promise<Listening> {
+export async function listen(
+  microphone: MediaStream,
+  { token, heard, paused, ended }: Options,
+): Promise<Listening> {
   const audio = new AudioContext();
   const turns: string[] = [];
   let over = false;
@@ -39,11 +44,17 @@ export async function listen(microphone: MediaStream, { token, heard, ended }: O
   audio.createMediaStreamSource(microphone).connect(tap);
 
   line.onmessage = ({ data }: MessageEvent<string>) => {
-    const message = JSON.parse(data) as { type: string; turn_order?: number; transcript?: string };
+    const message = JSON.parse(data) as {
+      type: string;
+      turn_order?: number;
+      transcript?: string;
+      end_of_turn?: boolean;
+    };
     if (message.type === "Turn") {
       // A turn is sent again whenever more of it is understood. The last one counts.
       turns[message.turn_order ?? 0] = message.transcript ?? "";
       heard(turns.filter(Boolean).join(" "));
+      if (message.end_of_turn && message.transcript) paused?.();
     }
     if (message.type === "Termination") end(null);
   };

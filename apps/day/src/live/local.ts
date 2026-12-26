@@ -180,6 +180,8 @@ export function useLocalDay({ sample = SAMPLES[0]!, broke = null, solved = false
         ...now,
         yours: now.yours.map((other) => (other === one ? { ...other, done } : other)),
       })),
+    hears: false,
+    talk: null,
     restart() {
       quiet();
       setRoom(fresh());

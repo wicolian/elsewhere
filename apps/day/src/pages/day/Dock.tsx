@@ -1,6 +1,8 @@
 import { nameOf } from "day-rules";
 import { useState } from "react";
 import type { DayApp, Letter } from "../../live/types";
+import { Mic } from "../../ui/Mic";
+import { Notice } from "../../ui/Notice";
 import { YourCalendar } from "./Calendar";
 import { AskByFilm } from "./Film";
 import { PassOn } from "./PassOn";
@@ -23,18 +25,25 @@ export function WhatHappened({ app }: { app: DayApp }) {
           ))}
         </ul>
       )}
-      <Tell tell={app.tell} act="Add change" hint={shocks.length ? "Or type another change" : HINT} />
+      <Tell app={app} act="Add change" hint={shocks.length ? "Or type another change" : HINT} />
     </section>
   );
 }
 
 const HINT = "My train is late.";
 
-type TellProps = { tell(text: string): void; hint: string; act: string; label?: string };
+type TellProps = { app: DayApp; tell?(text: string): void; hint: string; act: string; label?: string };
 
 /** Say in your own words what went wrong, or who could help. */
-export function Tell({ tell, hint, act, label = "What goes wrong, in your own words" }: TellProps) {
+export function Tell({
+  app,
+  tell = app.tell,
+  hint,
+  act,
+  label = "What goes wrong, in your own words",
+}: TellProps) {
   const [text, setText] = useState("");
+  const [problem, warn] = useState<string | null>(null);
   return (
     <form
       className="tell"
@@ -52,9 +61,11 @@ export function Tell({ tell, hint, act, label = "What goes wrong, in your own wo
         placeholder={hint}
         maxLength={280}
       />
+      {app.hears && <Mic heard={setText} tell={warn} />}
       <button type="submit" className="secondary" disabled={!text.trim()}>
         {act}
       </button>
+      <Notice says={problem} close={() => warn(null)} />
     </form>
   );
 }
@@ -73,7 +84,7 @@ export function Broken({ app, solve }: { app: DayApp; solve(): void }) {
           </button>
         )}
       </div>
-      {!sample && <Tell tell={app.tell} act="Add it" hint="What else changed?" />}
+      {!sample && <Tell app={app} act="Add it" hint="What else changed?" />}
     </section>
   );
 }
@@ -141,7 +152,7 @@ export function Answers({ app }: { app: DayApp }) {
         ))}
         {calendar && <YourCalendar calendar={calendar} />}
       </ul>
-      {mine && <Tell tell={app.tell} act="Add change" hint="Something else went wrong? Say it here" />}
+      {mine && <Tell app={app} act="Add change" hint="Something else went wrong? Say it here" />}
     </section>
   );
 }

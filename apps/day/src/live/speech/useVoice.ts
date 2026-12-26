@@ -1,0 +1,65 @@
+import { useEffect, useRef, useState } from "react";
+
+/** A moment of nothing. A browser only plays what a tap began, and the real sound is not there yet when they tap. */
+const NOTHING = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
+
+export type Voice = {
+  /** `getting` it, or saying it out loud. null: quiet */
+  state: "getting" | "saying" | null;
+  /** Call it in the tap itself, when the sound comes later than that */
+  ready(): void;
+  /** Rejects when there is no sound to get. A browser that does not want to play it only stays quiet */
+  say(get: () => Promise<ArrayBuffer>): Promise<void>;
+  hush(): void;
+};
+
+/** One voice on the page. What it says next takes the place of what it is saying. */
+export function useVoice(): Voice {
+  const [state, setState] = useState<Voice["state"]>(null);
+  const sound = useRef<HTMLAudioElement | null>(null);
+  /** Counts what it was asked to say, so that a slow answer never talks over a later one. */
+  const turn = useRef(0);
+  const here = () => (sound.current ??= new Audio());
+  const hush = () => {
+    turn.current += 1;
+    if (sound.current) {
+      sound.current.pause();
+      if (sound.current.src.startsWith("blob:")) URL.revokeObjectURL(sound.current.src);
+    }
+    setState(null);
+  };
+  useEffect(() => () => hush(), []);
+
+  return {
+    state,
+    hush,
+    ready() {
+      hush();
+      here().src = NOTHING;
+      void here()
+        .play()
+        .catch(() => {});
+    },
+    async say(get) {
+      hush();
+      const mine = turn.current;
+      const isOver = () => mine !== turn.current;
+      setState("getting");
+      try {
+        const bytes = await get();
+        if (isOver()) return;
+        const player = here();
+        player.src = URL.createObjectURL(new Blob([bytes], { type: "audio/mpeg" }));
+        player.onended = () => isOver() || hush();
+        await player.play().then(
+          () => isOver() || setState("saying"),
+          () => isOver() || hush(),
+        );
+      } catch (error) {
+        if (isOver()) return;
+        hush();
+        throw error;
+      }
+    },
+  };
+}

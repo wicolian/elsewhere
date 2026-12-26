@@ -24,6 +24,8 @@ const app = defineApp({
     HEDRA_MODEL: v.optional(v.string()),
     // Speaking your day out loud.
     ASSEMBLYAI_API_KEY: v.optional(v.string()),
+    // The voices of the planners.
+    ELEVENLABS_API_KEY: v.optional(v.string()),
     // Texting your day, over Photon. All three, and `APP_ORIGIN` for the links in a text, or it is off.
     PHOTON_PROJECT_ID: v.optional(v.string()),
     PHOTON_API_KEY: v.optional(v.string()),

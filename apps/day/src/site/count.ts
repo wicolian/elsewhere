@@ -15,6 +15,7 @@ export type Step =
   | "opened a plan"
   | "added a day to a calendar"
   | "changed a plan"
+  | "talked to a planner"
   | "kept a plan"
   | "sent a message"
   | "answered a message"

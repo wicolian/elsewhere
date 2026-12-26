@@ -52,10 +52,15 @@ export function Privacy() {
             </p>
           </details>
           <details>
-            <summary>Speaking your day</summary>
+            <summary>Speaking and listening</summary>
             <p>
               The sound goes from your browser straight to AssemblyAI, a speech service, which sends words
               back. It does not pass through us, and we don't keep it.
+            </p>
+            <p>
+              When a planner speaks, ElevenLabs, a voice company, gets the sentence it says and sends back the
+              sound. That can have first names in it. It only happens when you talk to a planner out loud or
+              press "Hear".
             </p>
           </details>
           <details>

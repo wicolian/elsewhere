@@ -11,12 +11,13 @@ import { visitor } from "../live/visitor";
 import { reached } from "../site/count";
 import { useTitle } from "../site/title";
 import { Header } from "../ui/Header";
+import { Microphone } from "../ui/Microphone";
 import { Notice } from "../ui/Notice";
 import { midnightOf } from "../ui/when";
 import { EXAMPLES, useTyping } from "./new/examples";
 import { Words } from "./new/Words";
 import { Preview } from "./new/Preview";
-import { Prompt, Microphone } from "./new/Prompt";
+import { Prompt } from "./new/Prompt";
 import "./new/compose.css";
 import type { Built } from "./DayRoute";
 

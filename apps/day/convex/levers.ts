@@ -91,6 +91,18 @@ export const byCrew = internalMutation({
   },
 });
 
+/** Back to how a copy was a moment ago, whatever has been pulled in it since. */
+export const backTo = internalMutation({
+  args: { day: v.id("days"), was: v.string() },
+  returns: outcome,
+  handler: async (ctx, { day, was }) => {
+    if (!ctx.world) throw new Error("The real day is not put back like this");
+    const { day: row } = await enter(ctx, day, CREW, "change");
+    const before = await load(ctx, row);
+    return await apply(ctx, row, before, { ...(JSON.parse(was) as Day), minute: before.minute });
+  },
+});
+
 /** What every lever is told. What it needs besides is checked by its own validators, and then by the rules. */
 type Told = Key & { day: string } & Record<string, unknown>;
 

@@ -42,7 +42,7 @@ export const dayIn = internalQuery({
 /** What not to hand to somebody. Null is everything. */
 type No = { who: string; titles: string[] | null };
 /** Who said no to what before, and who said no today. A model is not told, only that it has to ask somebody else. */
-async function noes(ctx: QueryCtx, id: Id<"days">): Promise<No[]> {
+export async function noes(ctx: QueryCtx, id: Id<"days">): Promise<No[]> {
   const day = (await ctx.db.get("days", id))!;
   const [contacts, today] = await Promise.all([contactsIn(ctx, day), saidNoToday(ctx, day)]);
   return [
@@ -222,7 +222,7 @@ export const noted = internalMutation({
   args: { world: v.string(), doing: v.string(), outcome },
   handler: async (ctx, { world, ...news }) => {
     const agent = await agentIn(ctx, world);
-    if (agent) await ctx.db.patch("agents", agent._id, news);
+    if (agent) await ctx.db.patch("agents", agent._id, { ...news, was: undefined });
   },
 });
 export const reword = internalMutation({
@@ -270,6 +270,7 @@ export async function handToRules(ctx: MutationCtx, agent: Doc<"agents">) {
     lease: taken.lease,
     mode: "rules",
     fixedByRules: agent.fixedByRules || agent.mode !== "rules",
+    was: undefined,
     begun: agent.begun || (agent.mode !== "rules" && !!agent.outcome?.changes.length),
     state: "working",
     todo: null,
@@ -288,7 +289,8 @@ export const catchUp = internalMutation({
     // Still at it: a plan the rules made for the day before is no good any more, and a model hears it from the next lever.
     if (agent.state === "working") return void (await ctx.db.patch("agents", agent._id, { todo: null }));
     const { outcome } = await pullFor(ctx, agent, []);
-    if (!outcome?.problems.length) return void (await ctx.db.patch("agents", agent._id, { outcome }));
+    if (!outcome?.problems.length)
+      return void (await ctx.db.patch("agents", agent._id, { outcome, was: undefined }));
     await handToRules(ctx, {
       ...agent,
       outcome,

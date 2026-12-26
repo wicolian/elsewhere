@@ -104,6 +104,8 @@ it("taken back, a wish leaves nothing behind", () => {
 
 it.each([
   ["Don't ask Dad.", ["Not Dad"], ""],
+  ["I don't want to bother Dad", ["Not Dad"], ""],
+  ["can we do it without Maya?", ["Not Maya"], ""],
   ["please don't move the dentist", ["The dentist stays"], ""],
   ["not Maya again and I'd rather not drive", ["Not Maya", "No driving"], ""],
   ["home by 5, whatever happens", ["Home by 5 pm"], ""],
@@ -112,6 +114,7 @@ it.each([
   // News, or nobody can know what it is about.
   ["Dad can't", [], "Dad can't"],
   ["not today", [], "not today"],
+  ["lunch without Dad", [], "lunch without Dad"],
   ["the meeting can wait", [], "the meeting can wait"],
   ["home at 5 with Leo", [], "home at 5 with Leo"],
 ])("the rules hear %s", (text, says, left) => {

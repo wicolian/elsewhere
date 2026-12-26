@@ -1,5 +1,6 @@
 import { useConvex, useQuery } from "convex/react";
 import { useQuery as useQueryHere, World } from "convex-elsewhere/react";
+import { ConvexError } from "convex/values";
 import type { Day } from "day-rules";
 import { useEffect, useMemo } from "react";
 import { api } from "../../convex/_generated/api";
@@ -11,7 +12,7 @@ import { useMinute } from "./clock";
 import { at, plansFrom, stateFrom } from "./fromServer";
 import { useOwning } from "./owning";
 import { attempt, orTell, type Tell } from "./problem";
-import type { DayApp, DayState, Letter, Plan } from "./types";
+import type { DayApp, DayState, Letter, Plan, Talk } from "./types";
 import { visitor } from "./visitor";
 
 type Options = {
@@ -46,6 +47,8 @@ export function useLiveDay({ id, meanwhile, share, restart, rephrase, brought, t
     ...{ rephrase, restart, brought, tell },
   });
   const { ask, plans, worldOf } = usePlans(mine, who);
+  const talk = useTalk(worldOf, who);
+  const hears = useQuery(api.voice.on) ?? false;
 
   const state = useMemo(() => {
     const isEmptyYet = seen?.reading && !seen.day.things.length;
@@ -58,7 +61,7 @@ export function useLiveDay({ id, meanwhile, share, restart, rephrase, brought, t
   };
   const tokenOf = ({ id: letter }: Letter) => seen?.letters.find((one) => one.id === letter)?.token;
   return {
-    ...{ state, owning, plans, restart },
+    ...{ state, owning, plans, restart, hears, talk },
     usePlanDay: useDayHere,
     useClashes(plan) {
       const world = worldOf(plan);
@@ -147,6 +150,31 @@ function usePlans(mine: { day: Id<"days"> } | "skip", who: { visitor: string; sh
   }, [isReady]);
   const worldOf = (plan: string | null) => work?.agents.find(({ key }) => key === plan)?.world;
   return { ask, plans, worldOf };
+}
+
+/** Talking to one of the eight about its own copy. */
+function useTalk(
+  worldOf: (plan: string) => string | undefined,
+  who: { visitor: string; share?: string },
+): Talk | null {
+  const convex = useConvex();
+  const here = useQuery(api.talk.desk.on);
+  if (!here?.answers) return null;
+  const at = (plan: string) => {
+    const world = worldOf(plan);
+    if (!world) throw new ConvexError("This plan is no longer open.");
+    return { world, ...who };
+  };
+  return {
+    async say(plan, text) {
+      reached("talked to a planner", { plan });
+      return await convex.action(api.talk.answer.say, { ...at(plan), text });
+    },
+    undo: (plan) => attempt(async () => convex.mutation(api.talk.desk.undo, at(plan))),
+    aloud: here.speaks
+      ? async (plan, what) => await convex.action(api.talk.speak.aloud, { ...at(plan), what })
+      : null,
+  };
 }
 
 /** Everything inside is about one plan's copy of the day. */

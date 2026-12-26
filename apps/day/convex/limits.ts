@@ -45,6 +45,10 @@ export const PRICE_PER_TOKEN = { input: 3, output: 15 };
 /** The most one agent may spend, about ten times what it does. The ask sets this aside for all eight at once, and they give back what is left. */
 export const SPEND_PER_RUN = 0.004 * DOLLAR;
 export const SPEND_PER_DAY = DOLLAR;
+/** Somebody says something to one planner, and it answers. */
+export const TALK_ROUNDS = 4,
+  TALK_MS = 20_000,
+  SPEND_PER_TALK = 0.006 * DOLLAR;
 export const HEDRA_RUNS_PER_DAY = 200;
 /** A film costs about 15 cents, so there is an end to them. */
 const FILMS_IN_ALL = 40,
@@ -73,7 +77,7 @@ const FOR_ALL = {
   day: 1_500,
   ask: 1_500,
   read: 2_000,
-  voice: 300,
+  voice: 600,
   pair: 150,
   shop: 500,
   job: 500,
@@ -81,6 +85,8 @@ const FOR_ALL = {
   teamPlan: 500,
   guest: 500,
   film: 10,
+  talk: 1_000,
+  speak: 1_500,
 };
 /** One address gets a fifth of it at most, so nobody can close the place for everybody else. An office is one address too. */
 const forOne = (rate: number) => ({ kind: "fixed window" as const, rate: rate / 5, period: DAY });
@@ -98,7 +104,7 @@ const LIMITS = {
   readPerAddress: forOne(FOR_ALL.read),
   readPerDay: forAll(FOR_ALL.read),
   changePerDay: { kind: "token bucket", rate: 60, period: MINUTE, capacity: 30 },
-  voicePerVisitor: { kind: "fixed window", rate: 10, period: HOUR },
+  voicePerVisitor: { kind: "fixed window", rate: 40, period: HOUR },
   voicePerAddress: forOne(FOR_ALL.voice),
   voicePerDay: forAll(FOR_ALL.voice, 4),
   pairPerVisitor: { kind: "fixed window", rate: 6, period: HOUR },
@@ -137,6 +143,12 @@ const LIMITS = {
   filmPerAddress: forOne(FOR_ALL.film),
   filmPerDay: forAll(FOR_ALL.film, 1),
   filmInAll: { kind: "fixed window", rate: FILMS_IN_ALL, period: 60 * DAY, start: FROM_CHRISTMAS },
+  talkPerVisitor: { kind: "fixed window", rate: 60, period: HOUR },
+  talkPerAddress: forOne(FOR_ALL.talk),
+  talkPerDay: forAll(FOR_ALL.talk),
+  speakPerVisitor: { kind: "fixed window", rate: 80, period: HOUR },
+  speakPerAddress: forOne(FOR_ALL.speak),
+  speakPerDay: forAll(FOR_ALL.speak),
   calendarPerAccount: { kind: "fixed window", rate: 60, period: HOUR },
   calendarPerDay: { kind: "fixed window", rate: 3_000, period: DAY },
   // Whoever leaves the page open all day is looked at less often by the evening, and never not at all.

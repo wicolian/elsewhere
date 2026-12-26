@@ -12,4 +12,8 @@ export const NAME_CHARS = 40,
   LETTER_CHARS = 600,
   /** About twenty seconds of talking. */
   FILM_CHARS = 320,
-  TEXT_CHARS = 4_000;
+  TEXT_CHARS = 4_000,
+  /** One thing said to a planner. */
+  TALK_CHARS = 300,
+  /** What a planner says back out loud, about twenty seconds. */
+  ALOUD_CHARS = 300;

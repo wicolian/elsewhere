@@ -125,11 +125,6 @@
 .speak[aria-pressed="true"] svg {
   animation: listen 1.35s ease-in-out infinite;
 }
-@keyframes listen {
-  50% {
-    transform: scale(1.12);
-  }
-}
 .compose-examples {
   display: flex;
   align-items: center;

@@ -188,4 +188,18 @@ export type DayApp = {
   /** you are still choosing for them, so the app does not answer over your head */
   holdOn(letter: Letter): void;
   restart(): void;
+  /** there is a microphone to offer */
+  hears: boolean;
+  /** null when nobody is here to talk to */
+  talk: Talk | null;
+};
+
+/** Talking to whoever made a plan. */
+export type Talk = {
+  /** Rejects with a sentence for a person. `changed`: the plan is different now, and that can be taken back */
+  say(plan: string, text: string): Promise<{ says: string; changed: boolean }>;
+  /** Says why not, when it is too late for that. */
+  undo(plan: string): Promise<string | null>;
+  /** the plan out loud, or its last answer. null when nobody here has a voice */
+  aloud: ((plan: string, what: "plan" | "answer") => Promise<ArrayBuffer>) | null;
 };

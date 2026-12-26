@@ -9,6 +9,7 @@ import { timesIn } from "./times.ts";
 const NOON = 12 * 60,
   EVENING = 18 * 60;
 const NOT = "(?:don'?t|do not|never|not)";
+const RATHER_NOT = `(?:${NOT}|i (?:don'?t|do not) want to|i(?:'d| would) rather not)`;
 const [WHO, WHAT, WHEN] = ["(?<who>[\\p{L}'-]+(?: [\\p{L}'-]+)?)", "(?<what>.+?)", "(?<when>.+)"];
 const says = (...all: string[]) => new RegExp(`^(?:${all.join("|")})$`, "u");
 /** Said around a wish, and no part of it. */
@@ -18,7 +19,8 @@ const AROUND =
 const ADDS_NOTHING = /^(?:whatever happens|no matter what|thanks|thank you|please|pls|that'?s (?:it|all))$/;
 
 const SPARE = [
-    says(`${NOT} (?:ask|bother|call|use|involve|text) ${WHO}`),
+    says(`${RATHER_NOT} (?:ask|bother|trouble|call|use|involve|text) ${WHO}`),
+    says(`(?:can (?:you|we|i) )?(?:do (?:it|this|that) |manage )?without ${WHO}`),
     says(`(?:not|no more) ${WHO}`),
     says(`(?:leave|keep) ${WHO} (?:alone|out of (?:this|it))`),
   ],

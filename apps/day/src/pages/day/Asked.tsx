@@ -1,6 +1,8 @@
 import { clock, nameOf, nameThing } from "day-rules";
 import { useState } from "react";
 import type { DayApp } from "../../live/types";
+import { Mic } from "../../ui/Mic";
+import { Notice } from "../../ui/Notice";
 
 /** What we have to know before the day can be right. One tap answers it. */
 export const Questions = ({ app }: { app: DayApp }) =>
@@ -19,6 +21,7 @@ type SteerProps = { app: DayApp; takeBack?(wish: string): void; tell?(text: stri
 /** One field for all eight. What you asked for so far stands in it, and one tap takes it back. */
 export function Steer({ app, takeBack = app.takeBack, tell }: SteerProps) {
   const [text, write] = useState("");
+  const [problem, warn] = useState<string | null>(null);
   const { day, mine } = app.state!;
   const { wishes = [] } = day;
   if (!mine || (!wishes.length && !tell)) return null;
@@ -48,6 +51,7 @@ export function Steer({ app, takeBack = app.takeBack, tell }: SteerProps) {
       }}
     >
       {tags}
+      {app.hears && <Mic heard={write} tell={warn} />}
       <input
         value={text}
         onChange={(event) => write(event.target.value)}
@@ -59,6 +63,7 @@ export function Steer({ app, takeBack = app.takeBack, tell }: SteerProps) {
       <button type="submit" className="send" disabled={!text.trim()}>
         Tell all eight
       </button>
+      <Notice says={problem} close={() => warn(null)} />
     </form>
   );
 }

@@ -103,7 +103,13 @@ function differences(day: Day, was: Thing, now: Thing, isPart: boolean): Change[
     if (was.state !== "on")
       return [
         one("back", `${does("is")} back on, at ${clock(now.start)}.`),
-        ...differences(day, { ...was, state: "on" }, now, isPart),
+        // Its time has just been said.
+        ...differences(
+          day,
+          { ...was, state: "on", start: now.start, end: now.start + was.end - was.start },
+          now,
+          isPart,
+        ),
       ];
   }
   if (now.state !== "on") return [];

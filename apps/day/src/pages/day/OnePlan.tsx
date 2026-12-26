@@ -4,6 +4,7 @@ import type { DayApp, Plan } from "../../live/types";
 import { Notice } from "../../ui/Notice";
 import { Change } from "./Change";
 import { Landscape, Where } from "./Landscape";
+import { Planner } from "./Planner";
 import { Review } from "./Review";
 import type { Move } from "./Signs";
 import { madeBy } from "./words";
@@ -74,17 +75,20 @@ export function OnePlan({ app, real, plan, straight = false, back }: Props) {
       )}
       {!why && plan.unkept.map(({ wish, says }) => <p key={wish}>{says}</p>)}
       {!why && plan.untrue && <p>{plan.untrue}</p>}
-      <div className="keep">
-        {undo && mine && (
-          <button className="quiet" onClick={() => void move(undo, true)}>
-            Undo move
-          </button>
-        )}
-        {mine && (
-          <button className="go" onClick={() => show(true)} disabled={!!why || plan.doing !== null}>
-            Keep this plan
-          </button>
-        )}
+      <div className="decide">
+        <div className="keep">
+          {undo && mine && (
+            <button className="quiet" onClick={() => void move(undo, true)}>
+              Undo move
+            </button>
+          )}
+          {mine && (
+            <button className="go" onClick={() => show(true)} disabled={!!why || plan.doing !== null}>
+              Keep this plan
+            </button>
+          )}
+        </div>
+        <Planner app={app} plan={plan} day={day} tell={warn} />
       </div>
       <p className="made-by">{madeBy(plan)}</p>
       {picked && mine && (

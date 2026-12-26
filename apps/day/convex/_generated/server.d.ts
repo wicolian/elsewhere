@@ -40,6 +40,7 @@ type Env = {
   readonly COMPOSIO_BASE_URL: string | undefined;
   readonly COMPOSIO_CALENDAR_AUTH: string | undefined;
   readonly COMPOSIO_GMAIL_AUTH: string | undefined;
+  readonly ELEVENLABS_API_KEY: string | undefined;
   readonly HEDRA_API_KEY: string | undefined;
   readonly HEDRA_MODEL: string | undefined;
   readonly PHOTON_API_KEY: string | undefined;

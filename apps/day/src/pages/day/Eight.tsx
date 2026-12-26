@@ -83,7 +83,7 @@ export function Eight(props: Props) {
         </div>
       </div>
       {done && !first && mine && (
-        <Tell tell={help} act="Try again" label="Who could help?" hint="Who could help?" />
+        <Tell app={app} tell={help} act="Try again" label="Who could help?" hint="Who could help?" />
       )}
       {first && (
         <InCopy plan={first} key={first.key}>

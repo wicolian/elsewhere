@@ -1,5 +1,6 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { Route, Switch, useLocation } from "wouter";
+import { api } from "../../convex/_generated/api";
 import { server, Server } from "../live/account";
 
 import { Home } from "../pages/Home";
@@ -24,6 +25,11 @@ const Docs = lazy(() => import("../docs/Docs"));
 
 export function Site() {
   const [place] = useLocation();
+  // The planners get up while you read, not when you ask them.
+  const isDoor = /^\/(?:new|demo)?\/?$/.test(place);
+  useEffect(() => {
+    if (isDoor) server?.mutation(api.days.wake, {}).catch(() => null);
+  }, [isDoor]);
   if (/^\/(engine\/)?dry-run\/?$/.test(place))
     return (
       <Server>

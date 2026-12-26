@@ -158,12 +158,9 @@ export function takeIn(before: Day, found: Found, text = ""): Read {
     after = heeded(shocked, trouble, isNews ? text : ""),
     // "It moved to 1 pm and I can't miss it" holds the thing itself, so a wish for the same would only repeat it.
     isHeld = (one: Wanted) => {
-      if (one.kind !== "keep") return false;
-      const firmIn = ({ things }: Day) => things.find(({ key }) => key === one.thing)?.firm ?? [];
-      return (
-        firmIn(after).length > firmIn(shocked).length &&
-        one.what.every((what) => firmIn(after).includes(what))
-      );
+      if (one.kind !== "keep" || !trouble?.move.some(({ thing }) => thing === one.thing)) return false;
+      const { firm = [] } = after.things.find(({ key }) => key === one.thing) ?? {};
+      return one.what.every((what) => firm.includes(what));
     },
     helps = hours.flatMap((one) => who(one.who) ?? []),
     now = { ...after, people: whoIsOnlyMet(before, after, text, helps) },

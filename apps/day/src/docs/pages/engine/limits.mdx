@@ -4,15 +4,17 @@ In a world your functions read, write, search, keep files, schedule, answer over
 
 ## What Convex does not allow
 
-| In a world                                                                 | Because                                                           | Do this                                                                   |
-| -------------------------------------------------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| A `fetch` stops with an error until you [allow it](/docs/engine/api#allow) | An action has no undo                                             | Hand it to `ctx.effect`, and it goes out if the world merges              |
-| An action of another component stops too                                   | It has no undo either                                             | The same                                                                  |
-| `generateUploadUrl` stops as well                                          | Only the browser learns which file came of it                     | `ctx.storage.store`, or upload in reality and pass the id                 |
-| Text search puts rows of the world among the others by a simpler measure   | Convex does not say how it ranks what it finds                    | [Allow it](/docs/engine/api#allow) if that is fine, or read with an index |
-| Other components, and jobs of others, are shown as they are now            | Their past is not kept, and a component's tables are closed to us | Copy what must hold still into a table of yours                           |
-| A row made in a world gets a new `_id` and `_creationTime` at the merge    | Convex sets both when it inserts                                  | `ids` in the result, and a field of your own from `ctx.now()`             |
-| A list you page by hand can lose rows when it grows                        | A query cannot remember where its page ended                      | Our `usePaginatedQuery`, or pass `endCursor`                              |
+| In a world                                                                 | Because                                                           | Do this                                                                                                                     |
+| -------------------------------------------------------------------------- | ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| A `fetch` stops with an error until you [allow it](/docs/engine/api#allow) | An action has no undo                                             | Hand it to `ctx.effect`, and it goes out if the world merges                                                                |
+| An action of another component stops too                                   | It has no undo either                                             | The same                                                                                                                    |
+| A scheduled action waits for the merge, also when its time has come        | It could reach outside                                            | Run it yourself with `ctx.runAction` and the `world`, [as in AI Town](/docs/engine/three-apps#a-town-that-lives-in-actions) |
+| A `fetch` in the browser goes out                                          | We only see what goes through Convex                              | Ask [`useWorld()`](/docs/engine/react#which-world-am-i-in) before it                                                        |
+| `generateUploadUrl` stops as well                                          | Only the browser learns which file came of it                     | `ctx.storage.store`, or upload in reality and pass the id                                                                   |
+| Text search puts rows of the world among the others by a simpler measure   | Convex does not say how it ranks what it finds                    | [Allow it](/docs/engine/api#allow) if that is fine, or read with an index                                                   |
+| Other components, and jobs of others, are shown as they are now            | Their past is not kept, and a component's tables are closed to us | Copy what must hold still into a table of yours                                                                             |
+| A row made in a world gets a new `_id` and `_creationTime` at the merge    | Convex sets both when it inserts                                  | `ids` in the result, and a field of your own from `ctx.now()`                                                               |
+| A list you page by hand can lose rows when it grows                        | A query cannot remember where its page ended                      | Our `usePaginatedQuery`, or pass `endCursor`                                                                                |
 
 ## Sizes
 

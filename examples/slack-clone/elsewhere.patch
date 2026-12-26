@@ -1,0 +1,748 @@
+diff --git a/convex/channels.ts b/convex/channels.ts
+index ded34ac..c2393e4 100644
+--- a/convex/channels.ts
++++ b/convex/channels.ts
+@@ -1,7 +1,7 @@
+ import { getAuthUserId } from '@convex-dev/auth/server';
+ import { v } from 'convex/values';
+ 
+-import { mutation, query } from './_generated/server';
++import { mutation, query } from './elsewhere';
+ 
+ export const remove = mutation({
+   args: {
+diff --git a/convex/conversations.ts b/convex/conversations.ts
+index 79c3078..06389b9 100644
+--- a/convex/conversations.ts
++++ b/convex/conversations.ts
+@@ -1,7 +1,7 @@
+ import { getAuthUserId } from '@convex-dev/auth/server';
+ import { v } from 'convex/values';
+ 
+-import { mutation } from './_generated/server';
++import { mutation } from './elsewhere';
+ 
+ export const createOrGet = mutation({
+   args: {
+diff --git a/convex/convex.config.ts b/convex/convex.config.ts
+new file mode 100644
+index 0000000..6f97316
+--- /dev/null
++++ b/convex/convex.config.ts
+@@ -0,0 +1,8 @@
++import { defineApp } from 'convex/server';
++import elsewhere from 'convex-elsewhere/convex.config';
++
++const app = defineApp();
++
++app.use(elsewhere);
++
++export default app;
+diff --git a/convex/drafts.ts b/convex/drafts.ts
+new file mode 100644
+index 0000000..c36cb49
+--- /dev/null
++++ b/convex/drafts.ts
+@@ -0,0 +1,77 @@
++import { getAuthUserId } from '@convex-dev/auth/server';
++import { ConvexError, v } from 'convex/values';
++import type { QueryCtx } from 'convex-elsewhere';
++
++import type { DataModel, Id } from './_generated/dataModel';
++import { mutation, query, worlds } from './elsewhere';
++
++/** Asks reality and not the draft, so somebody who is no admin any more cannot keep one. */
++const isAdmin = async (ctx: QueryCtx<DataModel>, workspaceId: Id<'workspaces'>) => {
++  const userId = await getAuthUserId(ctx);
++
++  if (!userId) return false;
++
++  const member = await ctx.real
++    .query('members')
++    .withIndex('by_workspace_id_user_id', (q) => q.eq('workspaceId', workspaceId).eq('userId', userId))
++    .unique();
++
++  return member?.role === 'admin';
++};
++
++const mustOwn = async (ctx: QueryCtx<DataModel>, id: string) => {
++  const draft = await worlds.get(ctx, id);
++
++  if (!draft || !(await isAdmin(ctx, draft.meta as Id<'workspaces'>))) throw new ConvexError('Unauthorized.');
++};
++
++export const open = mutation({
++  args: { workspaceId: v.id('workspaces'), name: v.string() },
++  handler: async (ctx, { workspaceId, name }) => {
++    if (!(await isAdmin(ctx, workspaceId))) throw new ConvexError('Unauthorized.');
++
++    return await worlds.open(ctx, { name, meta: workspaceId });
++  },
++});
++
++export const list = query({
++  args: { workspaceId: v.id('workspaces') },
++  handler: async (ctx, { workspaceId }) => {
++    if (!(await isAdmin(ctx, workspaceId))) return [];
++
++    const open = await worlds.list(ctx, { parent: null, state: 'open' });
++
++    return open.filter((draft) => draft.meta === workspaceId);
++  },
++});
++
++export const review = query({
++  args: { id: v.string() },
++  handler: async (ctx, { id }) => {
++    await mustOwn(ctx, id);
++
++    if ((await worlds.get(ctx, id))?.state !== 'open') return null;
++
++    const { changes } = await worlds.diff(ctx, id);
++    const { clashes } = await worlds.preview(ctx, id);
++
++    return { changes, clashes };
++  },
++});
++
++export const keep = mutation({
++  args: { id: v.string(), settle: v.optional(v.union(v.literal('world'), v.literal('reality'))) },
++  handler: async (ctx, { id, settle }) => {
++    await mustOwn(ctx, id);
++
++    return await worlds.merge(ctx, id, { settle: () => settle });
++  },
++});
++
++export const drop = mutation({
++  args: { id: v.string() },
++  handler: async (ctx, { id }) => {
++    await mustOwn(ctx, id);
++    await worlds.discard(ctx, id);
++  },
++});
+diff --git a/convex/elsewhere.ts b/convex/elsewhere.ts
+new file mode 100644
+index 0000000..b38b885
+--- /dev/null
++++ b/convex/elsewhere.ts
+@@ -0,0 +1,6 @@
++import { createElsewhere } from 'convex-elsewhere';
++
++import { components } from './_generated/api';
++import schema from './schema';
++
++export const { query, mutation, worlds } = createElsewhere(components.elsewhere, schema);
+diff --git a/convex/members.ts b/convex/members.ts
+index d93e9b4..3eaafd3 100644
+--- a/convex/members.ts
++++ b/convex/members.ts
+@@ -2,7 +2,8 @@ import { getAuthUserId } from '@convex-dev/auth/server';
+ import { v } from 'convex/values';
+ 
+ import type { Id } from './_generated/dataModel';
+-import { type QueryCtx, mutation, query } from './_generated/server';
++import type { QueryCtx } from './_generated/server';
++import { mutation, query } from './elsewhere';
+ 
+ const populateUser = (ctx: QueryCtx, id: Id<'users'>) => {
+   return ctx.db.get(id);
+diff --git a/convex/messages.ts b/convex/messages.ts
+index 9454510..58617e8 100644
+--- a/convex/messages.ts
++++ b/convex/messages.ts
+@@ -3,7 +3,8 @@ import { paginationOptsValidator } from 'convex/server';
+ import { v } from 'convex/values';
+ 
+ import type { Doc, Id } from './_generated/dataModel';
+-import { type QueryCtx, mutation, query } from './_generated/server';
++import type { QueryCtx } from './_generated/server';
++import { mutation, query } from './elsewhere';
+ 
+ const populateThread = async (ctx: QueryCtx, messageId: Id<'messages'>) => {
+   const messages = await ctx.db
+diff --git a/convex/reactions.ts b/convex/reactions.ts
+index 4d17c71..7e5953a 100644
+--- a/convex/reactions.ts
++++ b/convex/reactions.ts
+@@ -2,7 +2,8 @@ import { getAuthUserId } from '@convex-dev/auth/server';
+ import { v } from 'convex/values';
+ 
+ import type { Id } from './_generated/dataModel';
+-import { type QueryCtx, mutation } from './_generated/server';
++import type { QueryCtx } from './_generated/server';
++import { mutation } from './elsewhere';
+ 
+ const getMember = async (ctx: QueryCtx, workspaceId: Id<'workspaces'>, userId: Id<'users'>) => {
+   return await ctx.db
+diff --git a/convex/upload.ts b/convex/upload.ts
+index 379b0c1..c696fe9 100644
+--- a/convex/upload.ts
++++ b/convex/upload.ts
+@@ -1,4 +1,4 @@
+-import { mutation } from './_generated/server';
++import { mutation } from './elsewhere';
+ 
+ export const generateUploadUrl = mutation(async (ctx) => {
+   return await ctx.storage.generateUploadUrl();
+diff --git a/convex/users.ts b/convex/users.ts
+index 267e393..d3741a0 100644
+--- a/convex/users.ts
++++ b/convex/users.ts
+@@ -1,6 +1,6 @@
+ import { getAuthUserId } from '@convex-dev/auth/server';
+ 
+-import { query } from './_generated/server';
++import { query } from './elsewhere';
+ 
+ export const current = query({
+   args: {},
+diff --git a/convex/workspaces.ts b/convex/workspaces.ts
+index c5e5997..af42bcb 100644
+--- a/convex/workspaces.ts
++++ b/convex/workspaces.ts
+@@ -1,7 +1,7 @@
+ import { getAuthUserId } from '@convex-dev/auth/server';
+ import { v } from 'convex/values';
+ 
+-import { mutation, query } from './_generated/server';
++import { mutation, query } from './elsewhere';
+ 
+ const generateCode = () => {
+   const code = Array.from({ length: 6 }, () => '0123456789abcdefghijklmnopqrstuvwxyz'[Math.floor(Math.random() * 36)]).join('');
+diff --git a/package.json b/package.json
+index 4142366..d5925c0 100644
+--- a/package.json
++++ b/package.json
+@@ -31,6 +31,7 @@
+     "clsx": "^2.1.1",
+     "cmdk": "1.1.1",
+     "convex": "^1.49.0",
++    "convex-elsewhere": "https://elsewhere.kelashik.in/get/elsewhere-0.1.0.tgz",
+     "date-fns": "^4.1.0",
+     "emoji-picker-react": "^5.1.4",
+     "jotai": "^3.0.2",
+diff --git a/scripts/pip.mjs b/scripts/pip.mjs
+new file mode 100644
+index 0000000..8e8a14e
+--- /dev/null
++++ b/scripts/pip.mjs
+@@ -0,0 +1,66 @@
++// Pip is a helper with an account of its own. It uses the app's own functions, but in a draft.
++//   node --env-file=.env.local scripts/pip.mjs seed    makes Maya, Pip and a workspace
++//   node --env-file=.env.local scripts/pip.mjs         Pip prepares the launch in a draft
++import { ConvexHttpClient } from 'convex/browser';
++import { anyApi as api } from 'convex/server';
++
++const url = process.env.NEXT_PUBLIC_CONVEX_URL;
++const people = {
++  maya: { name: 'Maya', email: 'maya@example.com', password: 'a-made-up-password' },
++  pip: { name: 'Pip', email: 'pip@example.com', password: 'a-made-up-password' },
++};
++const text = (insert) => JSON.stringify({ ops: [{ insert: `${insert}\n` }] });
++const wait = (ms) => new Promise((done) => setTimeout(done, ms));
++
++async function as(person, flow) {
++  const client = new ConvexHttpClient(url);
++  const { tokens } = await client.action(api.auth.signIn, { provider: 'password', params: { ...person, flow } });
++  client.setAuth(tokens.token);
++  return client;
++}
++
++async function seed() {
++  const maya = await as(people.maya, 'signUp');
++  const pip = await as(people.pip, 'signUp');
++  const workspaceId = await maya.mutation(api.workspaces.create, { name: 'Paper Kites' });
++  const { joinCode } = await maya.query(api.workspaces.getById, { id: workspaceId });
++  await pip.mutation(api.workspaces.join, { workspaceId, joinCode });
++  const helper = (await maya.query(api.members.get, { workspaceId })).find((member) => member.user.name === 'Pip');
++  await maya.mutation(api.members.update, { id: helper._id, role: 'admin' });
++  const [general] = await maya.query(api.channels.get, { workspaceId });
++  const say = (body) => maya.mutation(api.messages.create, { workspaceId, channelId: general._id, body: text(body) });
++  await say('The new kite flies on Friday.');
++  await say('Pip, can you set up a channel for the launch? I want to read it before anybody else does.');
++  console.log(`http://localhost:3000/workspace/${workspaceId}/channel/${general._id}`);
++}
++
++async function work() {
++  const pip = await as(people.pip, 'signIn');
++  const [{ _id: workspaceId }] = await pip.query(api.workspaces.get, {});
++  const world = await pip.mutation(api.drafts.open, { workspaceId, name: "Pip's launch plan" });
++  console.log(`draft ${world}`);
++
++  // From here on it is the app as it is, with one more argument.
++  const channels = await pip.query(api.channels.get, { workspaceId, world });
++  const general = channels.find((channel) => channel.name === 'general');
++  const channelId = await pip.mutation(api.channels.create, { workspaceId, name: 'launch week', world });
++  const say = async (body, more = { channelId }) => {
++    await wait(Number(process.env.PACE ?? 1500));
++    return await pip.mutation(api.messages.create, { workspaceId, body: text(body), ...more, world });
++  };
++  await say('Monday: last test flight at the hill.');
++  const photos = await say('Tuesday: photos.');
++  await say('Friday: we open the shop at ten.');
++  await pip.mutation(api.messages.update, { id: photos, body: text('Tuesday: photos, if there is wind.'), world });
++  await say('Maya, who carries the spare string?', { parentMessageId: photos, channelId });
++  const { page } = await pip.query(api.messages.get, {
++    channelId: general._id,
++    paginationOpts: { numItems: 5, cursor: null },
++    world,
++  });
++  await pip.mutation(api.reactions.toggle, { messageId: page[0]._id, value: '👍', world });
++  await say('Done. The plan is in # launch-week.', { channelId: general._id });
++  console.log('ready');
++}
++
++await (process.argv[2] === 'seed' ? seed() : work());
+diff --git a/src/app/layout.tsx b/src/app/layout.tsx
+index fa90c7e..0a06b58 100644
+--- a/src/app/layout.tsx
++++ b/src/app/layout.tsx
+@@ -5,6 +5,7 @@ import { NuqsAdapter } from 'nuqs/adapters/next/app';
+ import { PropsWithChildren } from 'react';
+ 
+ import { ConvexClientProvider } from '@/components/convex-client-provider';
++import { Draft } from '@/components/draft';
+ import { JotaiProvider } from '@/components/jotai-provider';
+ import { ModalProvider } from '@/components/modal-provider';
+ import { Toaster } from '@/components/ui/sonner';
+@@ -27,9 +28,11 @@ const RootLayout = ({ children }: Readonly<PropsWithChildren>) => {
+             <NuqsAdapter>
+               <JotaiProvider>
+                 <Toaster theme="light" richColors closeButton />
+-                <ModalProvider />
++                <Draft>
++                  <ModalProvider />
+ 
+-                {children}
++                  {children}
++                </Draft>
+               </JotaiProvider>
+             </NuqsAdapter>
+           </ConvexClientProvider>
+diff --git a/src/app/workspace/[workspaceId]/layout.tsx b/src/app/workspace/[workspaceId]/layout.tsx
+index fcbf718..2647613 100644
+--- a/src/app/workspace/[workspaceId]/layout.tsx
++++ b/src/app/workspace/[workspaceId]/layout.tsx
+@@ -28,7 +28,7 @@ const WorkspaceIdLayout = ({ children }: Readonly<PropsWithChildren>) => {
+     <div className="h-full">
+       <Toolbar />
+ 
+-      <div className="flex h-[calc(100vh_-_40px)]">
++      <div className="flex h-[calc(100%_-_40px)]">
+         <Sidebar />
+ 
+         <ResizablePanelGroup orientation="horizontal" defaultLayout={defaultLayout} onLayoutChange={onLayoutChange}>
+diff --git a/src/components/draft.tsx b/src/components/draft.tsx
+new file mode 100644
+index 0000000..17882d4
+--- /dev/null
++++ b/src/components/draft.tsx
+@@ -0,0 +1,141 @@
++'use client';
++
++import { useMutation, useQuery } from 'convex/react';
++import { World } from 'convex-elsewhere/react';
++import { useParams, usePathname, useRouter } from 'next/navigation';
++import { type PropsWithChildren, useState } from 'react';
++import { toast } from 'sonner';
++
++import { api } from '@/../convex/_generated/api';
++import type { Id } from '@/../convex/_generated/dataModel';
++
++import { Button } from './ui/button';
++import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
++
++type Review = NonNullable<(typeof api.drafts.review)['_returnType']>;
++
++/** The whole app, in the real workspace or in a draft of it. The bar on top is always real. */
++export const Draft = ({ children }: PropsWithChildren) => {
++  const [id, setId] = useState<string | null>(null);
++
++  return (
++    <div className="flex h-full flex-col">
++      <DraftBar id={id} onChange={setId} />
++      <div className="relative min-h-0 flex-1">
++        <World id={id} closed={<Closed onBack={() => setId(null)} />}>
++          {children}
++        </World>
++      </div>
++    </div>
++  );
++};
++
++const DraftBar = ({ id, onChange }: { id: string | null; onChange: (id: string | null) => void }) => {
++  const { workspaceId } = useParams<{ workspaceId?: Id<'workspaces'> }>();
++  const router = useRouter();
++  const pathname = usePathname();
++
++  const drafts = useQuery(api.drafts.list, workspaceId ? { workspaceId } : 'skip');
++  const review = useQuery(api.drafts.review, id ? { id } : 'skip');
++  const keep = useMutation(api.drafts.keep);
++  const drop = useMutation(api.drafts.drop);
++
++  const draft = drafts?.find((draft) => draft.id === id);
++
++  if (!id) {
++    const waiting = drafts?.[0];
++
++    if (!waiting) return null;
++
++    return (
++      <div className="flex items-center justify-center gap-3 border-b bg-amber-50 px-4 py-2 text-sm">
++        <span className="truncate">{waiting.name} is waiting for you</span>
++        <Button size="sm" onClick={() => onChange(waiting.id)}>
++          Open draft
++        </Button>
++      </div>
++    );
++  }
++
++  if (!draft || !review) return null;
++
++  /** To the same page in the real workspace. A row that was new in the draft has another id now. */
++  const leave = (ids: Record<string, string> = {}) => {
++    const path = pathname.split('/').map((part) => ids[part] ?? part);
++    const isGone = review.changes.some((change) => change.op === 'added' && path.includes(change.id));
++
++    router.replace(isGone ? `/workspace/${workspaceId}` : path.join('/'));
++    onChange(null);
++  };
++
++  const handleKeep = async () => {
++    const result = await keep({ id, settle: review.clashes.length ? 'world' : undefined });
++
++    if (!result.ok) return void toast.error('Somebody changed the same thing just now. Look again.');
++
++    leave(result.ids);
++    toast.success(`${draft.name} is live.`);
++  };
++
++  const handleDrop = async () => {
++    leave();
++    await drop({ id });
++    toast.success('Draft thrown away.');
++  };
++
++  return (
++    <div className="flex flex-wrap items-center justify-center gap-2 border-b bg-amber-100 px-4 py-2 text-sm">
++      <span className="font-medium">{draft.name}</span>
++      <span className="text-muted-foreground">Only admins see this</span>
++
++      <Popover>
++        <PopoverTrigger asChild>
++          <Button size="sm" variant="outline">
++            {review.changes.length} changes
++          </Button>
++        </PopoverTrigger>
++        <PopoverContent className="max-h-80 w-80 space-y-2 overflow-y-auto text-sm">
++          {review.changes.map((change) => (
++            <p key={change.id} className="line-clamp-2">
++              {sentence(change)}
++            </p>
++          ))}
++        </PopoverContent>
++      </Popover>
++
++      <Button size="sm" variant="ghost" onClick={handleDrop}>
++        Throw away
++      </Button>
++      <Button size="sm" onClick={handleKeep}>
++        {review.clashes.length ? 'Keep the draft over newer changes' : 'Make it live'}
++      </Button>
++    </div>
++  );
++};
++
++const Closed = ({ onBack }: { onBack: () => void }) => (
++  <div className="flex h-full flex-col items-center justify-center gap-3 text-sm">
++    <p>This draft is over.</p>
++    <Button onClick={onBack}>Back to the workspace</Button>
++  </div>
++);
++
++const verb = { added: 'New', changed: 'Changed', removed: 'Removed' };
++
++const sentence = (change: Review['changes'][number]) => {
++  if (change.table === 'messages') return `${verb[change.op]} message: ${plain(change.doc.body)}`;
++  if (change.table === 'channels')
++    return change.fields.name?.from && change.op === 'changed'
++      ? `# ${change.fields.name.from} is called # ${change.doc.name}`
++      : `${verb[change.op]} channel: # ${change.doc.name}`;
++  if (change.table === 'reactions') return `${verb[change.op]} reaction: ${change.doc.value}`;
++
++  return `${verb[change.op]} in ${change.table}`;
++};
++
++/** A message is stored as what its editor made. */
++const plain = (body: string) =>
++  (JSON.parse(body) as { ops: { insert: unknown }[] }).ops
++    .map(({ insert }) => (typeof insert === 'string' ? insert : ''))
++    .join('')
++    .trim();
+diff --git a/src/features/auth/api/use-current-user.ts b/src/features/auth/api/use-current-user.ts
+index c18c8ce..cf33579 100644
+--- a/src/features/auth/api/use-current-user.ts
++++ b/src/features/auth/api/use-current-user.ts
+@@ -1,4 +1,4 @@
+-import { useQuery } from 'convex/react';
++import { useQuery } from 'convex-elsewhere/react';
+ 
+ import { api } from '@/../convex/_generated/api';
+ 
+diff --git a/src/features/channels/api/use-create-channel.ts b/src/features/channels/api/use-create-channel.ts
+index 27e3ccb..e65ac41 100644
+--- a/src/features/channels/api/use-create-channel.ts
++++ b/src/features/channels/api/use-create-channel.ts
+@@ -1,4 +1,4 @@
+-import { useMutation } from 'convex/react';
++import { useMutation } from 'convex-elsewhere/react';
+ import { useCallback, useMemo, useState } from 'react';
+ 
+ import { api } from '@/../convex/_generated/api';
+diff --git a/src/features/channels/api/use-get-channel.ts b/src/features/channels/api/use-get-channel.ts
+index 939d50c..bd0d65a 100644
+--- a/src/features/channels/api/use-get-channel.ts
++++ b/src/features/channels/api/use-get-channel.ts
+@@ -1,4 +1,4 @@
+-import { useQuery } from 'convex/react';
++import { useQuery } from 'convex-elsewhere/react';
+ 
+ import { api } from '@/../convex/_generated/api';
+ import type { Id } from '@/../convex/_generated/dataModel';
+diff --git a/src/features/channels/api/use-get-channels.ts b/src/features/channels/api/use-get-channels.ts
+index 0cb38ea..af9e275 100644
+--- a/src/features/channels/api/use-get-channels.ts
++++ b/src/features/channels/api/use-get-channels.ts
+@@ -1,4 +1,4 @@
+-import { useQuery } from 'convex/react';
++import { useQuery } from 'convex-elsewhere/react';
+ 
+ import { api } from '@/../convex/_generated/api';
+ import type { Id } from '@/../convex/_generated/dataModel';
+diff --git a/src/features/channels/api/use-remove-channel.ts b/src/features/channels/api/use-remove-channel.ts
+index cc8f421..ef44045 100644
+--- a/src/features/channels/api/use-remove-channel.ts
++++ b/src/features/channels/api/use-remove-channel.ts
+@@ -1,4 +1,4 @@
+-import { useMutation } from 'convex/react';
++import { useMutation } from 'convex-elsewhere/react';
+ import { useCallback, useMemo, useState } from 'react';
+ 
+ import { api } from '@/../convex/_generated/api';
+diff --git a/src/features/channels/api/use-update-channel.ts b/src/features/channels/api/use-update-channel.ts
+index f6985d5..0c250ba 100644
+--- a/src/features/channels/api/use-update-channel.ts
++++ b/src/features/channels/api/use-update-channel.ts
+@@ -1,4 +1,4 @@
+-import { useMutation } from 'convex/react';
++import { useMutation } from 'convex-elsewhere/react';
+ import { useCallback, useMemo, useState } from 'react';
+ 
+ import { api } from '@/../convex/_generated/api';
+diff --git a/src/features/conversations/api/use-create-or-get-conversation.ts b/src/features/conversations/api/use-create-or-get-conversation.ts
+index e21269b..267e5be 100644
+--- a/src/features/conversations/api/use-create-or-get-conversation.ts
++++ b/src/features/conversations/api/use-create-or-get-conversation.ts
+@@ -1,4 +1,4 @@
+-import { useMutation } from 'convex/react';
++import { useMutation } from 'convex-elsewhere/react';
+ import { useCallback, useMemo, useState } from 'react';
+ 
+ import { api } from '@/../convex/_generated/api';
+diff --git a/src/features/members/api/use-current-member.ts b/src/features/members/api/use-current-member.ts
+index de04f60..9a41fdf 100644
+--- a/src/features/members/api/use-current-member.ts
++++ b/src/features/members/api/use-current-member.ts
+@@ -1,6 +1,6 @@
+ 'use client';
+ 
+-import { useQuery } from 'convex/react';
++import { useQuery } from 'convex-elsewhere/react';
+ 
+ import { api } from '@/../convex/_generated/api';
+ import type { Id } from '@/../convex/_generated/dataModel';
+diff --git a/src/features/members/api/use-get-member.ts b/src/features/members/api/use-get-member.ts
+index 808fa48..7fec572 100644
+--- a/src/features/members/api/use-get-member.ts
++++ b/src/features/members/api/use-get-member.ts
+@@ -1,6 +1,6 @@
+ 'use client';
+ 
+-import { useQuery } from 'convex/react';
++import { useQuery } from 'convex-elsewhere/react';
+ 
+ import { api } from '@/../convex/_generated/api';
+ import type { Id } from '@/../convex/_generated/dataModel';
+diff --git a/src/features/members/api/use-get-members.ts b/src/features/members/api/use-get-members.ts
+index bb23cb1..f3aec74 100644
+--- a/src/features/members/api/use-get-members.ts
++++ b/src/features/members/api/use-get-members.ts
+@@ -1,6 +1,6 @@
+ 'use client';
+ 
+-import { useQuery } from 'convex/react';
++import { useQuery } from 'convex-elsewhere/react';
+ 
+ import { api } from '@/../convex/_generated/api';
+ import type { Id } from '@/../convex/_generated/dataModel';
+diff --git a/src/features/members/api/use-remove-member.ts b/src/features/members/api/use-remove-member.ts
+index f4e0a74..51f8e41 100644
+--- a/src/features/members/api/use-remove-member.ts
++++ b/src/features/members/api/use-remove-member.ts
+@@ -1,4 +1,4 @@
+-import { useMutation } from 'convex/react';
++import { useMutation } from 'convex-elsewhere/react';
+ import { useCallback, useMemo, useState } from 'react';
+ 
+ import { api } from '@/../convex/_generated/api';
+diff --git a/src/features/members/api/use-update-member.ts b/src/features/members/api/use-update-member.ts
+index c4d365e..b733842 100644
+--- a/src/features/members/api/use-update-member.ts
++++ b/src/features/members/api/use-update-member.ts
+@@ -1,4 +1,4 @@
+-import { useMutation } from 'convex/react';
++import { useMutation } from 'convex-elsewhere/react';
+ import { useCallback, useMemo, useState } from 'react';
+ 
+ import { api } from '@/../convex/_generated/api';
+diff --git a/src/features/messages/api/use-create-message.ts b/src/features/messages/api/use-create-message.ts
+index 5e771f5..f0215be 100644
+--- a/src/features/messages/api/use-create-message.ts
++++ b/src/features/messages/api/use-create-message.ts
+@@ -1,4 +1,4 @@
+-import { useMutation } from 'convex/react';
++import { useMutation } from 'convex-elsewhere/react';
+ import { useCallback, useMemo, useState } from 'react';
+ 
+ import { api } from '@/../convex/_generated/api';
+diff --git a/src/features/messages/api/use-get-message.ts b/src/features/messages/api/use-get-message.ts
+index 602a57a..137e3b6 100644
+--- a/src/features/messages/api/use-get-message.ts
++++ b/src/features/messages/api/use-get-message.ts
+@@ -1,4 +1,4 @@
+-import { useQuery } from 'convex/react';
++import { useQuery } from 'convex-elsewhere/react';
+ 
+ import { api } from '@/../convex/_generated/api';
+ import type { Id } from '@/../convex/_generated/dataModel';
+diff --git a/src/features/messages/api/use-get-messages.ts b/src/features/messages/api/use-get-messages.ts
+index 426ebda..41a5f03 100644
+--- a/src/features/messages/api/use-get-messages.ts
++++ b/src/features/messages/api/use-get-messages.ts
+@@ -1,4 +1,4 @@
+-import { usePaginatedQuery } from 'convex/react';
++import { usePaginatedQuery } from 'convex-elsewhere/react';
+ 
+ import { api } from '@/../convex/_generated/api';
+ import type { Id } from '@/../convex/_generated/dataModel';
+diff --git a/src/features/messages/api/use-remove-message.ts b/src/features/messages/api/use-remove-message.ts
+index 313855b..3289727 100644
+--- a/src/features/messages/api/use-remove-message.ts
++++ b/src/features/messages/api/use-remove-message.ts
+@@ -1,4 +1,4 @@
+-import { useMutation } from 'convex/react';
++import { useMutation } from 'convex-elsewhere/react';
+ import { useCallback, useMemo, useState } from 'react';
+ 
+ import { api } from '@/../convex/_generated/api';
+diff --git a/src/features/messages/api/use-update-message.ts b/src/features/messages/api/use-update-message.ts
+index 6d4cf72..7773e2e 100644
+--- a/src/features/messages/api/use-update-message.ts
++++ b/src/features/messages/api/use-update-message.ts
+@@ -1,4 +1,4 @@
+-import { useMutation } from 'convex/react';
++import { useMutation } from 'convex-elsewhere/react';
+ import { useCallback, useMemo, useState } from 'react';
+ 
+ import { api } from '@/../convex/_generated/api';
+diff --git a/src/features/reactions/api/use-toggle-reaction.ts b/src/features/reactions/api/use-toggle-reaction.ts
+index 33f3e9a..f57f86b 100644
+--- a/src/features/reactions/api/use-toggle-reaction.ts
++++ b/src/features/reactions/api/use-toggle-reaction.ts
+@@ -1,4 +1,4 @@
+-import { useMutation } from 'convex/react';
++import { useMutation } from 'convex-elsewhere/react';
+ import { useCallback, useMemo, useState } from 'react';
+ 
+ import { api } from '@/../convex/_generated/api';
+diff --git a/src/features/workspaces/api/use-create-workspace.ts b/src/features/workspaces/api/use-create-workspace.ts
+index 12eb4de..7cb667b 100644
+--- a/src/features/workspaces/api/use-create-workspace.ts
++++ b/src/features/workspaces/api/use-create-workspace.ts
+@@ -1,4 +1,4 @@
+-import { useMutation } from 'convex/react';
++import { useMutation } from 'convex-elsewhere/react';
+ import { useCallback, useMemo, useState } from 'react';
+ 
+ import { api } from '@/../convex/_generated/api';
+diff --git a/src/features/workspaces/api/use-get-workspace-info.ts b/src/features/workspaces/api/use-get-workspace-info.ts
+index fbd7505..2c3996b 100644
+--- a/src/features/workspaces/api/use-get-workspace-info.ts
++++ b/src/features/workspaces/api/use-get-workspace-info.ts
+@@ -1,4 +1,4 @@
+-import { useQuery } from 'convex/react';
++import { useQuery } from 'convex-elsewhere/react';
+ 
+ import { api } from '@/../convex/_generated/api';
+ import type { Id } from '@/../convex/_generated/dataModel';
+diff --git a/src/features/workspaces/api/use-get-workspace.ts b/src/features/workspaces/api/use-get-workspace.ts
+index f6e1844..7c111d7 100644
+--- a/src/features/workspaces/api/use-get-workspace.ts
++++ b/src/features/workspaces/api/use-get-workspace.ts
+@@ -1,4 +1,4 @@
+-import { useQuery } from 'convex/react';
++import { useQuery } from 'convex-elsewhere/react';
+ 
+ import { api } from '@/../convex/_generated/api';
+ import type { Id } from '@/../convex/_generated/dataModel';
+diff --git a/src/features/workspaces/api/use-get-workspaces.ts b/src/features/workspaces/api/use-get-workspaces.ts
+index b994eda..10363fd 100644
+--- a/src/features/workspaces/api/use-get-workspaces.ts
++++ b/src/features/workspaces/api/use-get-workspaces.ts
+@@ -1,4 +1,4 @@
+-import { useQuery } from 'convex/react';
++import { useQuery } from 'convex-elsewhere/react';
+ 
+ import { api } from '@/../convex/_generated/api';
+ 
+diff --git a/src/features/workspaces/api/use-join.ts b/src/features/workspaces/api/use-join.ts
+index 982d810..9a64903 100644
+--- a/src/features/workspaces/api/use-join.ts
++++ b/src/features/workspaces/api/use-join.ts
+@@ -1,4 +1,4 @@
+-import { useMutation } from 'convex/react';
++import { useMutation } from 'convex-elsewhere/react';
+ import { useCallback, useMemo, useState } from 'react';
+ 
+ import { api } from '@/../convex/_generated/api';
+diff --git a/src/features/workspaces/api/use-new-join-code.ts b/src/features/workspaces/api/use-new-join-code.ts
+index 8961e18..f58d9a1 100644
+--- a/src/features/workspaces/api/use-new-join-code.ts
++++ b/src/features/workspaces/api/use-new-join-code.ts
+@@ -1,4 +1,4 @@
+-import { useMutation } from 'convex/react';
++import { useMutation } from 'convex-elsewhere/react';
+ import { useCallback, useMemo, useState } from 'react';
+ 
+ import { api } from '@/../convex/_generated/api';
+diff --git a/src/features/workspaces/api/use-remove-workspace.ts b/src/features/workspaces/api/use-remove-workspace.ts
+index b0b574e..8e4c55b 100644
+--- a/src/features/workspaces/api/use-remove-workspace.ts
++++ b/src/features/workspaces/api/use-remove-workspace.ts
+@@ -1,4 +1,4 @@
+-import { useMutation } from 'convex/react';
++import { useMutation } from 'convex-elsewhere/react';
+ import { useCallback, useMemo, useState } from 'react';
+ 
+ import { api } from '@/../convex/_generated/api';
+diff --git a/src/features/workspaces/api/use-update-workspace.ts b/src/features/workspaces/api/use-update-workspace.ts
+index 8f5ec13..43dd953 100644
+--- a/src/features/workspaces/api/use-update-workspace.ts
++++ b/src/features/workspaces/api/use-update-workspace.ts
+@@ -1,4 +1,4 @@
+-import { useMutation } from 'convex/react';
++import { useMutation } from 'convex-elsewhere/react';
+ import { useCallback, useMemo, useState } from 'react';
+ 
+ import { api } from '@/../convex/_generated/api';

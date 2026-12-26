@@ -27,10 +27,15 @@ import { replay } from "./pulls.ts";
 const MOST_STEPS = 20_000;
 /** When it is already clear that not everything can be saved, a quick look at each half will do. */
 export const FEW_STEPS = 1_000;
+/** How many ways to look at for every step, on average, before a thing just counts as one that may still fit. */
+const LOOKS_PER_STEP = 20;
 
 /** The day before anything was taken out of it. It still knows who is around, and when things end. */
-type Whole = { day: Day; ends: Minute[] };
-const wholeOf = (day: Day): Whole => ({ day, ends: endsOf(day) });
+type Whole = { day: Day; ends: Minute[]; looks: number };
+const wholeOf = (day: Day, steps: number): Whole => ({
+  ...{ day, ends: endsOf(day) },
+  looks: steps * LOOKS_PER_STEP,
+});
 
 /**
  * The last resort, when no sensible plan works: clear the day down to what has to happen, find any way to do that,
@@ -51,7 +56,7 @@ export function rescue(before: Day, lost: Lost = NOTHING, most = MOST_STEPS): Da
   const waiting = before.things.filter(must).sort((a, b) => freedom(a) - freedom(b));
   const base = { ...cleared, things: cleared.things.filter((t) => !waiting.includes(t)) };
 
-  const whole = wholeOf(before);
+  const whole = wholeOf(before, most);
   let steps = 0,
     inTurns = false;
   const settle = (day: Day, left: Thing[]): Day | null => {
@@ -76,7 +81,7 @@ export function rescue(before: Day, lost: Lost = NOTHING, most = MOST_STEPS): Da
   let settled = settle(base, waiting);
   // Only when no person can do a whole thing do people take turns. There are thousands of ways to do that.
   if (!settled) {
-    [steps, inTurns] = [0, true];
+    [steps, inTurns, whole.looks] = [0, true, most * LOOKS_PER_STEP];
     settled = settle(base, waiting);
   }
   return settled ? putBack(before, settled, lost) : steps > most ? undefined : null;
@@ -86,7 +91,9 @@ export function rescue(before: Day, lost: Lost = NOTHING, most = MOST_STEPS): Da
 export function givenUp(before: Day): Lost {
   const alone = { ...before, things: before.things.filter((t) => !isAhead(before, t)) };
   const must = before.things.filter((t) => hasToHappen(before, t)).sort((a, b) => a.weight - b.weight);
-  const lost = new Set(must.filter((t) => !hasRoom(alone, t, NOTHING, wholeOf(before))).map((t) => t.key));
+  const lost = new Set(
+    must.filter((t) => !hasRoom(alone, t, NOTHING, wholeOf(before, FEW_STEPS))).map((t) => t.key),
+  );
   while (!rescue(before, lost, FEW_STEPS)) {
     const left = must.filter((t) => !lost.has(t.key));
     const next = left.find((t) => rescue(before, new Set([...lost, t.key]), FEW_STEPS)) ?? left[0];
@@ -100,9 +107,10 @@ const hasToHappen = (day: Day, thing: Thing) => isAhead(day, thing) && isFixed(d
 
 const place = (day: Day, thing: Thing, rows: Outcome) =>
   put({ ...day, things: [...day.things, thing] }, thing, rows);
+/** False is certain. True may only mean that there were too many ways to look at all of them. */
 function hasRoom(day: Day, thing: Thing, lost: Lost, whole: Whole): boolean {
   for (const rows of ways(day, thing, whole))
-    if (!open(troubles(place(day, thing, rows)), lost).length) return true;
+    if (whole.looks-- <= 0 || !open(troubles(place(day, thing, rows)), lost).length) return true;
   return false;
 }
 

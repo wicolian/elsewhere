@@ -16,10 +16,14 @@ export const instructions = (index: number) =>
     .join("\n");
 
 export const tell = (says: string, customers: Listed[], now: number) =>
-  `The customers:\n${customers
+  `The customers:\n${tellAll(customers, now)}\n\nThe owner says: ${says}`;
+
+/** The list in words, one customer on each line. */
+export const tellAll = (customers: Listed[], now: number) =>
+  customers
     .filter(({ removed }) => !removed)
     .map((one) => tellCustomer(one, now))
-    .join("\n")}\n\nThe owner says: ${says}`;
+    .join("\n");
 
 function tellCustomer(one: Listed, now: number): string {
   const days = (at: number) => Math.floor((now - at) / DAY);

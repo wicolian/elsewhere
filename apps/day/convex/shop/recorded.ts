@@ -2,6 +2,7 @@
 // down by `scripts/record-shop.ts`: the calls it made, in its order. They go through the same functions as a live agent,
 // and the page says that they were recorded. Customers 7 and 8 have other names in `stock.ts` since then: a call that wrote
 // the old name down again writes the new one here, and two answers that said the old name aloud are left out.
+// Nor did customer 16 have a note.
 import type { Infer } from "convex/values";
 import type { called } from "./tables";
 

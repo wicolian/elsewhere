@@ -292,3 +292,24 @@ test("what a model leaves behind may be beyond repair, and then the rules begin 
   const { agents } = await done(await ask(day));
   expect(agents.map(({ problems }) => problems)).toEqual(Array(8).fill([]));
 }, 30_000);
+
+test("a plan may begin again after a taxi was called in it, and the taxi is gone with the rest", async () => {
+  // Nobody wants to drive, so the model calls a taxi, and then goes for a dinner that cannot be. The rules begin again.
+  const day = await a.brokenDay();
+  await a.t.mutation(api.words.read.intoDay, { day, visitor: ME, text: "no driving" });
+  model = ({ messages }) =>
+    messages.length > 2
+      ? Response.json({}, { status: 400 })
+      : pulls(["ride", { thing: "pitch", to: "taxi" }], ["ride", { thing: "dinner", to: "taxi" }]);
+  const { agents } = await done(await ask(day));
+  expect(agents.map(({ problems, unkept }) => ({ problems, unkept }))).toEqual(
+    Array(8).fill({ problems: [], unkept: [] }),
+  );
+  expect(said.filter((line) => line.includes("schema"))).toEqual([]);
+  // What a plan says it changes is what is in its copy.
+  for (const { world, changes } of agents) {
+    const { things } = (await a.view(day, { world, visitor: ME })).day;
+    const isTold = (title: RegExp) => changes.some(({ says }) => /taxi/.test(says) && title.test(says));
+    expect(things.find(({ key }) => key === "pitch")!.ride === "taxi").toBe(isTold(/pitch/));
+  }
+}, 30_000);

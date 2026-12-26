@@ -25,6 +25,8 @@ export function liveClient(t: ReturnType<typeof start>) {
     for (const one of some) for (const tell of one.listeners) tell();
   };
   const client = {
+    query: t.query,
+    mutation: t.mutation,
     watchQuery(query: Query, args: object = {}) {
       const key = getFunctionName(query) + JSON.stringify(args);
       const one = watched.get(key) ?? { query, args, listeners: new Set<() => void>() };

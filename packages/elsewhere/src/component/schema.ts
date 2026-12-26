@@ -162,4 +162,39 @@ export default defineSchema({
     "world",
     "file",
   ]),
+
+  /**
+   * Agents of other people that were let in, each by an address of its own. `key` is a fingerprint of that address, so
+   * whoever reads this table cannot use it. `given`: arguments that every call gets and the agent never hears of.
+   */
+  guests: defineTable({
+    key: v.string(),
+    name: v.string(),
+    given: v.any(),
+    meta: v.any(),
+    /** From then on the address opens nothing. Its last world stays a little longer, for a person to decide about. */
+    expiresAt: v.number(),
+    world: v.union(v.id("worlds"), v.null()),
+    /** What the program of the agent calls itself. Nobody has checked that. */
+    client: v.union(v.string(), v.null()),
+    /** The words with which the agent asks a person to make its world real. */
+    asked: v.union(v.string(), v.null()),
+    /** How often it changed something in this world. */
+    moves: v.number(),
+  })
+    .index("by_key", ["key"])
+    .index("by_expiry", ["expiresAt"]),
+
+  /** What an agent called in a world, for people to follow. Shortened, so that no agent can fill the table. */
+  guestCalls: defineTable({
+    guest: v.id("guests"),
+    world: v.id("worlds"),
+    tool: v.string(),
+    args: v.string(),
+    says: v.string(),
+    ok: v.boolean(),
+    at: v.number(),
+  })
+    .index("by_guest", ["guest"])
+    .index("by_world", ["world"]),
 });

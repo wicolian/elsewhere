@@ -3,7 +3,7 @@ import { ConvexError } from "convex/values";
 import type { ElsewhereCode, MutationCtx, QueryCtx } from "convex-elsewhere";
 import { api } from "./_generated/api";
 import type { DataModel, Id } from "./_generated/dataModel";
-import { mutation, query, worlds } from "./elsewhere";
+import { action, mutation, query, worlds } from "./elsewhere";
 
 const HOUR = 60 * 60 * 1000;
 
@@ -77,6 +77,14 @@ export const calls = mutation({
     return { open, careful, effects, counts };
   },
 });
+
+// #region in-action
+/** Seven of the helpers work in an action too. */
+export const isStillOpen = action({
+  args: { id: v.string() },
+  handler: async (ctx, { id }): Promise<boolean> => (await worlds.get(ctx, id))?.state === "open",
+});
+// #endregion
 
 // #region own-world
 /** It has a `world` argument of its own, so it runs in reality and gets the id as a value. */

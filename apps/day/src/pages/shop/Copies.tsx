@@ -92,7 +92,7 @@ export function Found({
   finds,
   onPoint,
 }: {
-  agent: Agent;
+  agent: Pick<Agent, "state" | "said">;
   finds: Finds;
   /** Inside a copy there is room for all of it, and a sentence shows whom it is about. */
   onPoint?: (who: number[]) => void;

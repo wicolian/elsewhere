@@ -56,11 +56,23 @@ export async function save(ctx: Pick<MutationCtx, "db">, row: Doc<"days">, befor
     for (const { key } of gone) await ctx.db.delete(ids.get(key)!);
     for (const one of changed) {
       const id = ids.get(one.key);
-      if (id) await ctx.db.patch(id, one);
+      if (id)
+        await ctx.db.patch(id, {
+          ...withoutExtras(before[part].find(({ key }) => key === one.key)!),
+          ...one,
+        });
       else await ctx.db.insert(part, { ...one, day: row._id } as WithoutSystemFields<Doc<typeof part>>);
     }
   }
 }
+
+/** A field that not every row has. When a row has one no longer, it must go from the database too. */
+const EXTRAS = ["ride", "early", "sure", "whose", "about", "met"] as const;
+const withoutExtras = (row: object) =>
+  Object.fromEntries(EXTRAS.filter((field) => field in row).map((field) => [field, undefined]));
+/** A diff says null for what a row did not have. Only `whose` can also be null: a thing that was nobody's. */
+const notThere = (field: string, from: unknown) =>
+  from === null && EXTRAS.some((one) => one === field) ? undefined : from;
 
 /** The day as it was before anybody changed anything in this copy: what the letters and the sentences compare with. */
 export async function asItWas(ctx: QueryCtx & { world: { id: string } | null }, after: Day): Promise<Day> {
@@ -79,7 +91,9 @@ export async function asItWas(ctx: QueryCtx & { world: { id: string } | null }, 
           now.key,
           bare({
             ...now,
-            ...Object.fromEntries(Object.entries(fields).map(([field, { from }]) => [field, from])),
+            ...Object.fromEntries(
+              Object.entries(fields).map(([field, { from }]) => [field, notThere(field, from)]),
+            ),
           }),
         );
     }

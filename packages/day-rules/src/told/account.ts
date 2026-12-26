@@ -61,6 +61,7 @@ const CAR = /\b(?:car|van|bike|motorbike)\b/i;
 const SITTER = /^(?:the |our |my )?(?:baby.?sitter|sitter|nanny|au pair|child.?minder|carer)$/i;
 const BE_THERE = /\b(?:has|have|needs?|must|got)(?: to)? be (?:at|in|on|there)\b/i;
 const FOR_WORK = /\b(?:van|truck|lorry|trailer)\b/i;
+const STILL_ENDS = /\b(?:still (?:end|finish|over|done|until|till)|same end|longer|extra)/i;
 /** They have told us that it can't, in so many words. */
 const CANT_MOVE =
   /\b(?:can(?:no|['’])?t|cannot|not|neither|nor) (?:be )?(?:mov|miss|chang|reschedul)|\bneither\b/i;
@@ -529,14 +530,16 @@ class Accountant {
             shock.move.push({ thing: key, start: begins, end: begins + end - start });
             continue;
           }
+          // "The match moved to ten" says no end. Models write the old one down, and an hour becomes three.
+          const stops = until === end && !this.#saysEnd(news.said, end) ? null : until;
           // A deadline that moves is when it has to be done, and not when you start.
-          if (from !== null && until === null && DEADLINE.test(news.said)) {
+          if (from !== null && stops === null && DEADLINE.test(news.said)) {
             shock.move.push({ thing: key, start: Math.max(begins - (end - start), 0), end: begins });
             continue;
           }
           // A meeting that moves takes as long as before. A shift that starts at another time still ends when it ends.
           const same = end - start >= A_SHIFT && end > begins ? end : begins + end - start;
-          shock.move.push({ thing: key, start: begins, end: until === null ? same : ends(begins, until) });
+          shock.move.push({ thing: key, start: begins, end: stops === null ? same : ends(begins, stops) });
         }
         return;
       case "off": {
@@ -825,6 +828,9 @@ class Accountant {
   }
 
   /** From when, as far as they said. */
+  /** They name the hour it ends, or say that the end stays where it was. */
+  #saysEnd = (said: string, end: Minute): boolean =>
+    STILL_ENDS.test(said) || new Words(said).hours().has(end % HALF_DAY);
   #from = (news: ToldNews): Minute =>
     minuteIn(news.from) ??
     (/\b(?:tonight|evening)\b/i.test(news.said) ? Math.max(this.#now, EVENING) : this.#now);

@@ -1,6 +1,6 @@
 // "Clean up my customer list." Every agent gets a copy of the shop, and at most one of the copies becomes real.
 import { v } from "convex/values";
-import type { Clash } from "convex-elsewhere";
+import type { Clash, MergeResult } from "convex-elsewhere";
 import { refuse } from "../access";
 import type { Doc } from "../_generated/dataModel";
 import { env, query } from "../_generated/server";
@@ -9,6 +9,8 @@ import { internal } from "../_generated/api";
 import { mutation, worlds } from "../elsewhere";
 import { atMostForAll, limiter, SHOP_LIFE_MS, SHOP_THINK_MS, SPEND_PER_JOB } from "../limits";
 import { all, customer, enter, shopOf, visitor } from "./door";
+import type { Writing } from "./door";
+import { sendOff } from "./guest";
 import { AGENTS, MANNERS } from "./job";
 import { EARLIER } from "./recorded";
 
@@ -33,6 +35,7 @@ export const start = mutation({
       refuse("There is no model to ask right now. The sentences below play an earlier run.");
     const before = await openRun(ctx, shop._id);
     if (before) await closeRun(ctx, before, null);
+    await sendOff(ctx, shop._id);
 
     const mode = live ? ("live" as const) : ("earlier" as const);
     const run = await ctx.db.insert("shopRuns", {
@@ -123,29 +126,39 @@ export const keep = mutation({
     // #endregion
     if (!merged.ok)
       return { ok: false as const, clashes: merged.clashes.length, about: about(merged.clashes) };
-    const came = (await all(ctx, "shopOrders", shop._id)).filter(({ _creationTime }) => _creationTime > asOf);
-    // Who ordered in the meantime may be gone now. Whoever orders is a customer, and what somebody who is one with
-    // another customer orders goes to that one.
-    const stay: string[] = [];
-    for (const order of came) {
-      const { _id, name, removed, into } = await customer(ctx, shop._id, order.customer);
-      if (into !== null) await ctx.db.patch("shopOrders", order._id, { customer: into });
-      else if (removed !== null) {
-        await ctx.db.patch("shopCustomers", _id, { removed: null });
-        stay.push(name);
-      }
-    }
     await closeRun(ctx, run, world);
-    return {
-      ok: true as const,
-      changed: merged.added + merged.changed + merged.removed,
-      sent: merged.sent,
-      came: came.map(({ no }) => no),
-      stay,
-    };
+    return await nowReal(ctx, shop, asOf, merged);
   },
 });
-const about = (clashes: Clash[]) => [...new Set(clashes.map(({ field }) => field ?? "customer"))];
+
+/** What just became real, together with what came in since the copy was made. */
+export async function nowReal(
+  ctx: Writing,
+  shop: Doc<"shops">,
+  asOf: number,
+  merged: Extract<MergeResult, { ok: true }>,
+) {
+  const came = (await all(ctx, "shopOrders", shop._id)).filter(({ _creationTime }) => _creationTime > asOf);
+  // Who ordered in the meantime may be gone now. Whoever orders is a customer, and what somebody who is one with
+  // another customer orders goes to that one.
+  const stay: string[] = [];
+  for (const order of came) {
+    const { _id, name, removed, into } = await customer(ctx, shop._id, order.customer);
+    if (into !== null) await ctx.db.patch("shopOrders", order._id, { customer: into });
+    else if (removed !== null) {
+      await ctx.db.patch("shopCustomers", _id, { removed: null });
+      stay.push(name);
+    }
+  }
+  return {
+    ok: true as const,
+    changed: merged.added + merged.changed + merged.removed,
+    sent: merged.sent,
+    came: came.map(({ no }) => no),
+    stay,
+  };
+}
+export const about = (clashes: Clash[]) => [...new Set(clashes.map(({ field }) => field ?? "customer"))];
 
 /** Throw all three away. It never happened. */
 export const throwAway = mutation({

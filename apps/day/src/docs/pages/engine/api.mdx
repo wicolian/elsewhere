@@ -36,7 +36,7 @@ These three stop with an error in a world until you say how you want them:
 
 Every function you build takes one more argument, `world`. Leave it out, and the function runs in reality and does what it always did. With the id of a world, everything it reads and writes is in that world.
 
-- A function without any arguments takes it too, but TypeScript does not offer it there. Inside a `<World>` the hooks pass it for you.
+- A function without any arguments takes it too, but TypeScript does not offer it there. Inside a `<World>` the hooks pass it for you. From another function, write `{ world } as {}`.
 - A function that has a `world` argument of its own runs in reality, and gets the id as a value:
 
 ```ts sample=convex/reference.ts show=own-world
@@ -95,6 +95,12 @@ These are plain helpers and nothing public. Call them in your own functions, and
 | [`discard`](#discard)   | throws it away                    | mutation, action        |
 | [`setClock`](#setclock) | sets its clock                    | mutation, action        |
 | [`advance`](#advance)   | lets time pass in it              | mutation, action        |
+
+In an action:
+
+```ts sample=convex/reference.ts show=in-action
+
+```
 
 ### open
 
@@ -231,13 +237,40 @@ It runs up to 50 jobs in one call, and returns `{ ran, done }`. While `done` is 
 
 From `convex-elsewhere/react`:
 
-|                                                             |                                                                                                             |
-| ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `<World id closed>`                                         | Everything inside shows this world. An `id` of `null` is reality. `closed` is shown once the world is over. |
-| `useQuery`, `usePaginatedQuery`, `useMutation`, `useAction` | Convex's own hooks, for the nearest `<World>`.                                                              |
-| `useWorld()`                                                | The id of the nearest world, or `null`.                                                                     |
+|                                                                          |                                                                                                             |
+| ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
+| `<World id closed>`                                                      | Everything inside shows this world. An `id` of `null` is reality. `closed` is shown once the world is over. |
+| `useQuery`, `usePaginatedQuery`, `useMutation`, `useAction`, `useConvex` | Convex's own hooks, for the nearest `<World>`.                                                              |
+| `useWorld()`                                                             | The id of the nearest world, or `null`.                                                                     |
 
 [Worlds on the screen](/docs/engine/react) shows them at work.
+
+## A door for agents
+
+From `convex-elsewhere/mcp`. `createDoor(components.elsewhere, options)` lets agents in over MCP, each into a world of its own. [Let any agent practise on your app](/docs/engine/mcp) shows it at work.
+
+| Option        |                                                                                                                 |
+| ------------- | --------------------------------------------------------------------------------------------------------------- |
+| `name`        | What your app is called.                                                                                        |
+| `worlds`      | From `createElsewhere`.                                                                                         |
+| `tools`       | By name: what it `says` it does, its `args`, and a `query` or a `mutation`. `about` explains an argument.       |
+| `about`       | What a model should know about your app before it begins.                                                       |
+| `whatChanged` | Your own query for the tool `what_changed`. It runs in the world.                                               |
+| `before`      | An internal mutation that takes `guest` and `tool`. It runs for real before every call, and a throw refuses it. |
+| `chars`       | The most letters in one request. The default is 20,000.                                                         |
+| `origins`     | Web pages that may call. The default is Claude and ChatGPT. Programs send no origin and always may.             |
+| `path`        | The default is `/mcp/`.                                                                                         |
+
+|                                           |                                                                                                          |
+| ----------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `invite(ctx, { name, given, meta, ttl })` | Returns `id`, `token`, `path` and `expiresAt`. The token is shown this once.                             |
+| `look(ctx, id)`                           | Its `client`, `world`, `calls`, `moves`, what it `asked`, and when it `expiresAt`. Null once forgotten.  |
+| `keep(ctx, id, { seen, settle })`         | Merges, and returns what [`merge`](#merge) does, or `moved: true` if `seen` is not its `moves` any more. |
+| `throwAway(ctx, id)`                      | Throws its world away. It can start over.                                                                |
+| `close(ctx, id)`                          | Its address stops working. Its world stays.                                                              |
+| `addRoutes(http)`                         | Puts the door into your router.                                                                          |
+
+A tool that does not take everything in `given` says which it takes, with a `given` of its own: `given: []` for none.
 
 ## Errors
 

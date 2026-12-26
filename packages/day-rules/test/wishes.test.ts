@@ -209,3 +209,20 @@ it("whoever they don't want to ask gets no question at all, not even about their
     { wish: "wish-0", says: "Jo gets asked about the birthday dinner for Jo.", never: false },
   ]);
 });
+
+it("somebody who drives you is not at home meanwhile, and three wishes are looked at in a moment", () => {
+  // Leo is ill, the pitch stays at the office and only Dad can drive there. Every turn that he could take with Leo ran into
+  // that drive, and trying all of them took minutes: people saw "0 of 8 ready".
+  const asked = asking(
+    broken("parent", "fever"),
+    { kind: "home", from: 17 * 60 },
+    { kind: "drive" },
+    { kind: "keep", thing: "pitch", what: ["place", "today"] },
+  );
+  const began = performance.now();
+  for (const one of eight(asked)) {
+    expect(problems(one.day, asked)).toEqual([]);
+    expect(unkept(asked, one.day)).toEqual([]);
+  }
+  expect(performance.now() - began).toBeLessThan(20_000);
+}, 30_000);

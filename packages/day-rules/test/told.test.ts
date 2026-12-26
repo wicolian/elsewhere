@@ -403,3 +403,20 @@ it("a car that is ready at six is fetched at six, and was still dropped off befo
   expect(titled(now, /pick up/i)).toMatchObject({ title: "Pick up the car", start: at(18) });
   expect(problems(now)).toEqual([]);
 });
+
+it("a match that moves takes as long as before, unless they say when it ends", () => {
+  const day = dayOf("football match 11:30 to 12:30, dinner at 7"),
+    { key } = titled(day, /match/i)!;
+  const moved = (said: string) =>
+    titled(
+      after(
+        day,
+        // Models write the old end down as if somebody had said it.
+        hear(day, said, { news: [news("newTime", said, { things: [key], from: "10:00", until: "12:30" })] }),
+      ),
+      /match/i,
+    );
+  expect(moved("The match moved to 10.")).toMatchObject({ start: at(10), end: at(11) });
+  expect(moved("The match is 10 to 12:30 now")).toMatchObject({ start: at(10), end: at(12, 30) });
+  expect(moved("The match starts at 10 and still ends when it did")).toMatchObject({ end: at(12, 30) });
+});

@@ -10,6 +10,7 @@
 
 import type * as allowed from "../allowed.js";
 import type * as bench from "../bench.js";
+import type * as door from "../door.js";
 import type * as elsewhere from "../elsewhere.js";
 import type * as http from "../http.js";
 import type * as lab from "../lab.js";
@@ -30,6 +31,7 @@ import type {
 declare const fullApi: ApiFromModules<{
   allowed: typeof allowed;
   bench: typeof bench;
+  door: typeof door;
   elsewhere: typeof elsewhere;
   http: typeof http;
   lab: typeof lab;

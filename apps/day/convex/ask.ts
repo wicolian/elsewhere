@@ -68,8 +68,9 @@ export async function startAsk(ctx: MutationCtx, id: Id<"days">, who: Who): Prom
       state: "working",
       fixedByRules: false,
       doing: "Reading your day",
-      // The rules make all eight in one go, so it is done here once and not by every agent.
-      todo: model ? null : (run ?? (plan(seen, temper.key).pulls as Pull[])),
+      // The rules make all eight in one go, so it is done here once and not by every agent. With wishes to keep that can
+      // take too long for a mutation, and then each of them looks for itself.
+      todo: model || now.wishes ? null : (run ?? (plan(seen, temper.key).pulls as Pull[])),
       plans: 0,
       again: 0,
       outcome: null,

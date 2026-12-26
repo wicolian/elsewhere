@@ -1,8 +1,10 @@
 // The game with Dad. You drag, he looks at it with his own weekend, and says what he thinks. On a wide screen his weekend stands
 // next to yours. On a phone there is one board, and for as long as he explains himself you see it with his eyes.
 import { useEffect, useState } from "react";
+import { Link } from "wouter";
 import { DAY } from "../../../convex/weekend/fit";
 import type { Tell } from "../../live/problem";
+import { NEXT } from "../home/pitch";
 import { Board, type Toy } from "./Board";
 import { Dad, DADS_FACE } from "./Dad";
 import { overThere, sceneOf, useDad, useNews, useSource, useTrying, type Scene } from "./look";
@@ -10,7 +12,7 @@ import { upon } from "./places";
 import { usePress, type Side, type Thing, type ThingId } from "./side";
 import { settled, whatIf, yours } from "./words";
 
-export function Alone({ mia, dad, isSmall, beDad, tell }: Props) {
+export function Alone({ mia, dad, isReady, isSmall, tell }: Props) {
   const seen = mia.seen!,
     his = dad.seen!;
   const idea = seen.ifs.find(({ by }) => by === "mia") ?? null,
@@ -27,6 +29,9 @@ export function Alone({ mia, dad, isSmall, beDad, tell }: Props) {
   const [isHis, look] = useState(false);
   useEffect(() => look(line === "choir" || line === "again"), [line, turn]);
   const isWithHisEyes = isSmall && isHis && mine.isIf;
+  // Next to yours stands his weekend, without what he has not told you.
+  const hasTold = his.refused > 0 || line === "choir" || line === "again";
+  const cake = useMeanwhile(news, mine.isIf);
 
   const own = mine.inWay.find((one) => one.isPrivate) ?? null;
   const isYes = !!idea?.yes.other && !trying;
@@ -49,7 +54,7 @@ export function Alone({ mia, dad, isSmall, beDad, tell }: Props) {
     ghosts: mine.ghosts,
     source,
     carrier: line === "choir" || line === "again" || line === "moved" ? DADS_FACE : undefined,
-    holding,
+    holding: isReady ? holding : null,
     wag: isUntouched ? dinner.id : null,
   };
   const film = <Dad line={line} n={turn} next={next} lean={trying ? atOfDay(trying.at) : 0} />;
@@ -67,7 +72,14 @@ export function Alone({ mia, dad, isSmall, beDad, tell }: Props) {
                   ? "Drag dinner to Sunday."
                   : "Drag anything somewhere else."}
           </h2>
-          <Under scene={mine} own={own?.name ?? null} news={news} isReal={isReal} />
+          <Under
+            scene={mine}
+            own={own?.name ?? null}
+            news={news}
+            cake={cake}
+            isReal={isReal}
+            isHis={isWithHisEyes}
+          />
         </div>
         <Board
           {...board}
@@ -103,9 +115,9 @@ export function Alone({ mia, dad, isSmall, beDad, tell }: Props) {
             </>
           ) : isReal ? (
             <>
-              <button type="button" className="go" onClick={beDad}>
-                Now be Dad yourself
-              </button>
+              <Link className="go" href={NEXT.href}>
+                {NEXT.says}
+              </Link>
               {seen.last!.canUndo && (
                 <button
                   type="button"
@@ -128,31 +140,38 @@ export function Alone({ mia, dad, isSmall, beDad, tell }: Props) {
           <Board
             {...board}
             label="Dad’s weekend"
-            toys={theirs.toys}
+            toys={theirs.toys.map((one) => (one.isPrivate && !hasTold ? { ...one, isHidden: true } : one))}
             isIf={theirs.isIf}
             ghosts={theirs.ghosts}
             hand={dad.hand}
             wag={null}
           />
+          <div className="weekend-does">
+            <p>
+              {hasTold
+                ? "Dad’s weekend. You still can’t see it on yours."
+                : "Dad’s weekend, as far as you know it."}
+            </p>
+          </div>
         </section>
       )}
     </div>
   );
 }
-type Props = { mia: Side; dad: Side; isSmall: boolean; beDad(): void; tell: Tell };
+type Props = { mia: Side; dad: Side; isReady: boolean; isSmall: boolean; tell: Tell };
 
 /** One line under the question. What Dad thinks is his to say, so it is only about you. */
-function Under({
-  scene,
-  own,
-  news,
-  isReal,
-}: {
+type About = {
   scene: Scene;
   own: string | null;
   news: Thing | null;
+  cake: Thing | null;
   isReal: boolean;
-}) {
+  isHis: boolean;
+};
+function Under({ scene, own, news, cake, isReal, isHis }: About) {
+  if (isHis) return <p className="news">You see Dad’s weekend now.</p>;
+  if (cake) return <p className="news">Jo just added {yours(cake.name)}. It is in your copy, too.</p>;
   if (news)
     return (
       <p className="news">
@@ -162,6 +181,16 @@ function Under({
   if (own) return <p className="bad">You have {yours(own)} then. It would be off.</p>;
   if (isReal) return <p>For everybody, in one step.</p>;
   return <p>{scene.isIf ? "Nothing has changed yet." : "Then see what Dad says."}</p>;
+}
+
+/** What came while you were still thinking. It is said until that is over, because it is easy to miss. */
+function useMeanwhile(news: Thing | null, isIf: boolean): Thing | null {
+  const [came, set] = useState<Thing | null>(null);
+  useEffect(() => {
+    if (!isIf) set(null);
+    else if (news) set(news);
+  }, [news, isIf]);
+  return came;
 }
 
 /** One board for two people: what they share stands still, and what only one of them has comes and goes. */

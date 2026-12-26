@@ -4,7 +4,7 @@ import { orTell, type Tell } from "../../live/problem";
 import { Code } from "../../ui/Code";
 import type { Side } from "./side";
 
-export function Lend({ dad, tell }: { dad: Side; tell: Tell }) {
+export function Lend({ dad, isPlayed, tell }: { dad: Side; isPlayed: boolean; tell: Tell }) {
   const [link, set] = useState<string | null>(null);
   const [isCopied, copied] = useState(false);
   const { phones } = dad.seen!;
@@ -24,16 +24,17 @@ export function Lend({ dad, tell }: { dad: Side; tell: Tell }) {
       return void navigator.share({ title: "What if?", url: link! }).catch(() => {});
     if (await orTell(tell, () => navigator.clipboard.writeText(link!))) copied(true);
   };
+  const isLent = phones > 1 && !isPlayed;
   if (!link)
     return (
       <div className="weekend-lend">
         <p>
-          {phones > 1
-            ? "Dad’s side is open on another phone. Drag, and it moves there."
+          {isLent
+            ? "Dad’s side is on another phone. Drag something, then show Dad."
             : "Is somebody next to you?"}
         </p>
         <button type="button" className="secondary" onClick={() => void make()}>
-          {phones > 1 ? "One more phone" : "Let them be Dad"}
+          {isLent ? "One more phone" : "Let them be Dad"}
         </button>
       </div>
     );

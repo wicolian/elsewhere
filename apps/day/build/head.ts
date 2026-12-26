@@ -1,13 +1,12 @@
 import { examples } from "./examples.ts";
 import type { HtmlTagDescriptor, Plugin } from "vite";
 import { SITE } from "../src/docs/site.ts";
-import { HEADLINE, PITCH, START } from "../src/pages/home/pitch.ts";
+import { GAME, NEXT } from "../src/pages/home/pitch.ts";
 
 /** The front page as it is without any script. The dry run keeps the bar on top, and other pages begin with nothing. */
-const FIRST_WORDS = `<div class="home">
+const FIRST_WORDS = `<div class="home weekend-page">
 <header class="top"><a href="/" class="brand"><img src="/icon.svg" width="34" height="34" alt="">Elsewhere</a><span class="made">Made with Convex</span><nav><a href="/docs">How it works</a></nav></header>
-<main><section class="hero"><h1>${HEADLINE[0]}<br>${HEADLINE[1]}</h1>
-<div class="film"></div><div class="entry"><a href="${START.href.replace("&", "&amp;")}" class="go">${START.says}</a><p>${PITCH}</p></div></section></main></div>
+<main><h1>${GAME.title}</h1><p class="weekend-lead">${GAME.lead}</p><p class="weekend-calm"><a href="${NEXT.href.replace("&", "&amp;")}" class="go">${NEXT.says}</a></p></main></div>
 <script>{const root=document.getElementById("root");if(/^\\/(engine\\/)?dry-run\\/?$/.test(location.pathname))root.querySelectorAll("main,.made").forEach((one)=>one.remove());else if(location.pathname!=="/")root.replaceChildren()}</script>`;
 
 /** Latin text and the largest model are visible on the first frame. */
@@ -42,7 +41,7 @@ export function head(): Plugin {
         const card = [meta("og:image", `${SITE}/card.jpg`), meta("og:url", SITE)];
         return {
           html: html.replace("<!-- first words -->", FIRST_WORDS),
-          tags: [...early, link({ rel: "preload", as: "image", href: "/toys/office.webp" }), ...card],
+          tags: [...early, link({ rel: "preload", as: "image", href: "/talk/show-hello.webp" }), ...card],
         };
       },
     },

@@ -2,6 +2,7 @@
 // turns back.
 import { useEffect, useRef, useState } from "react";
 import type { Tell } from "../../live/problem";
+import { NEXT } from "../home/pitch";
 import { Face, Phone } from "./Phone";
 import type { Side } from "./side";
 
@@ -43,8 +44,8 @@ export function Pair({ mia, dad, isSmall, tell }: { mia: Side; dad: Side; isSmal
         </div>
       )}
       <div className="weekend-pair" data-front={front}>
-        {(!isSmall || front === "mia") && <Phone side={mia} isFront tell={tell} />}
-        {(!isSmall || front === "dad") && <Phone side={dad} isFront tell={tell} />}
+        {(!isSmall || front === "mia") && <Phone side={mia} isFront onward={NEXT} tell={tell} />}
+        {(!isSmall || front === "dad") && <Phone side={dad} isFront onward={NEXT} tell={tell} />}
       </div>
     </>
   );

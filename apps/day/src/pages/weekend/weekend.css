@@ -75,7 +75,8 @@
   padding-inline: 12px;
 }
 /* Three answers fit side by side on the smallest phone. */
-.weekend-does button {
+.weekend-does button,
+.weekend-does a {
   white-space: nowrap;
 }
 @media (max-width: 400px) {
@@ -568,6 +569,10 @@
 }
 
 @media (max-width: 859px) {
+  /* The first screen of a phone belongs to the two of them. The foot says it too. */
+  .weekend-page .made {
+    display: none;
+  }
   .weekend-page h1 {
     font-size: 31px;
   }

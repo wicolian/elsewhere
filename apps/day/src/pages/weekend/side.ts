@@ -37,6 +37,11 @@ const keep = (key: string, value: unknown) => {
   }
 };
 
+/** Whoever comes back after this long begins with a new weekend, and not in the middle of the last one. */
+const STALE_MS = 20 * 60_000;
+const KEPT = `${KEY}.at`;
+const lately = () => Date.now() - (read<number>(KEPT) ?? 0) < STALE_MS;
+
 let starting: Promise<Secrets> | null = null;
 /** A new weekend, and both of its phones. */
 function begin(visitor: string): Promise<Secrets> {
@@ -51,7 +56,7 @@ function begin(visitor: string): Promise<Secrets> {
 
 /** The weekend of this browser, or a new one when there is none or it is over. */
 export function useOwnWeekend(visitor: string) {
-  const [secrets, set] = useState(() => read<Secrets>(KEY));
+  const [secrets, set] = useState(() => (lately() ? read<Secrets>(KEY) : null));
   const [problem, fail] = useState<string | null>(null);
   const [tries, tryAgain] = useState(0);
   const mia = useSide(server!, secrets?.mia ?? null),
@@ -67,6 +72,12 @@ export function useOwnWeekend(visitor: string) {
     );
     return () => void (gone = true);
   }, [isMissing, tries, visitor]);
+  useEffect(() => {
+    const stamp = () => keep(KEPT, Date.now());
+    stamp();
+    const timer = setInterval(stamp, 60_000);
+    return () => clearInterval(timer);
+  }, []);
   return { mia, dad, problem, retry: () => tryAgain(tries + 1) };
 }
 

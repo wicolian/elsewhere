@@ -81,7 +81,8 @@ export function Board({ toys, isIf, ghosts, source, hand, carrier, wag, holding,
     let frame = requestAnimationFrame(() => {
       frame = requestAnimationFrame(() => delete node.dataset.fresh);
     });
-    const look = () => measure(node.clientWidth);
+    // While the window changes it can be no width at all for a moment, and everything would run to the edge and back.
+    const look = () => node.clientWidth && measure(node.clientWidth);
     look();
     const watch = new ResizeObserver(look);
     watch.observe(node);

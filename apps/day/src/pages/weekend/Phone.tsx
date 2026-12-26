@@ -1,5 +1,6 @@
 // One phone in somebody's hand. It knows one side of the weekend, and it works the same on this screen and on a real phone.
 import { useEffect, useState, type ReactNode } from "react";
+import { Link } from "wouter";
 import { NAMES } from "../../../convex/weekend/fit";
 import type { Tell } from "../../live/problem";
 import { Board } from "./Board";
@@ -9,7 +10,11 @@ import { hour, onAt, upon } from "./places";
 import { usePress, type Idea, type Seen, type Side } from "./side";
 import { howItEnded, inside, upper, whatIf, yours } from "./words";
 
-export function Phone({ side, isFront, tell }: { side: Side; isFront: boolean; tell: Tell }) {
+/** Where to go once this weekend is settled. */
+export type Onward = { href: string; says: string };
+type Props = { side: Side; isFront: boolean; onward: Onward; tell: Tell };
+
+export function Phone({ side, isFront, onward, tell }: Props) {
   const seen = side.seen!;
   const { ifs, me } = seen;
   const mine = ifs.find(({ by }) => by === me) ?? null,
@@ -98,14 +103,19 @@ export function Phone({ side, isFront, tell }: { side: Side; isFront: boolean; t
           </button>
         ))}
         {canUndo && (
-          <button
-            type="button"
-            className="secondary wide"
-            disabled={isBusy}
-            onClick={() => press(() => side.act.undo(seen.last!.id))}
-          >
-            Undo it for everybody
-          </button>
+          <>
+            <Link className="go" href={onward.href}>
+              {onward.says}
+            </Link>
+            <button
+              type="button"
+              className="quiet"
+              disabled={isBusy}
+              onClick={() => press(() => side.act.undo(seen.last!.id))}
+            >
+              Undo
+            </button>
+          </>
         )}
         {!can.length && !canUndo && (
           <p>

@@ -1,57 +1,49 @@
 import { useQuery } from "convex/react";
-import { TEMPERS, type Day } from "day-rules";
-import { useMemo, useState } from "react";
+import { TEMPERS } from "day-rules";
+import { useState } from "react";
 import { useLocation } from "wouter";
 import { api } from "../../../convex/_generated/api";
 import { Canvas } from "../../land";
 import { server } from "../../live/account";
 import type { Given } from "../New";
 import { Mugshot } from "../day/Crew";
-import { projection } from "./film";
+import { fallsApart } from "./film";
 import { HEADLINE, PITCH, START } from "./pitch";
 
 function Planners() {
   const status = useQuery(api.ask.planners);
   return (
     <>
-      {status?.live
+      {!status || status.live
         ? PITCH
-        : status?.earlier
+        : status.earlier
           ? "Eight planners can replay a previous AI run."
           : "Eight planners try it out. Nothing changes until you pick one."}
     </>
   );
 }
-export function Hero({ days }: { days: Day[] }) {
+/** The second thing on the front page, right after the weekend with Dad: a whole day, and somebody's own. */
+export function Hero() {
   const [, go] = useLocation();
   const [text, set] = useState("");
-  const paint = useMemo(() => projection(days), [days]);
-  const [replay, play] = useState(0);
   function start() {
     if (!text.trim()) go(START.href);
     else go("/new", { state: { said: text.trim(), start: true } satisfies Given });
   }
   return (
     <section className="hero" aria-labelledby="promise">
-      <h1 id="promise">
+      <h2 id="promise">
         {HEADLINE[0]}
         <br />
         {HEADLINE[1]}
-      </h1>
+      </h2>
       <div className="film">
-        <Canvas
-          key={replay}
-          paint={paint}
-          label="The school run breaks the day. Eight plaster copies open, with a different repair in colour on each."
-        />
+        <Canvas paint={fallsApart} label="One call from school, and half of the day is red." />
         <div className="scale" aria-hidden="true">
           {["8 am", "10", "12 pm", "2", "4", "6", "8", "10 pm"].map((t) => (
             <span key={t}>{t}</span>
           ))}
         </div>
-        <button type="button" className="replay quiet" onClick={() => play((n) => n + 1)}>
-          Replay
-        </button>
       </div>
       <div className="entry">
         <form

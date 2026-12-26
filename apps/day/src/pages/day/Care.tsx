@@ -136,7 +136,7 @@ export function Care({ model, row = false, than, open, names = false }: Props) {
   const first = care[0]!;
   return (
     <div className="care">
-      <strong>{child(first)?.name ? child(first)!.name + " at home" : first.title}</strong>
+      <strong>{child(first)?.name ? "Who stays with " + child(first)!.name : first.title}</strong>
       <div>
         {together(care).map((t) => (
           <span key={t.key} className={unavailable(t) ? "unavailable" : ""}>

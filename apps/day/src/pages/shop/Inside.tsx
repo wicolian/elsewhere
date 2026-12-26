@@ -1,7 +1,6 @@
 // Inside a copy. It is the same list with the same buttons, and the way to make it real.
 import { at } from "./at";
 import { useEffect, useRef, useState } from "react";
-import { useMutation as useRealMutation } from "convex/react";
 import { useQuery } from "convex-elsewhere/react";
 import type { FunctionReturnType } from "convex/server";
 import { api } from "../../../convex/_generated/api";
@@ -15,20 +14,24 @@ import { sorry } from "./sorry";
 export type Kept = Extract<FunctionReturnType<typeof api.shop.runs.keep>, { ok: true }>;
 type Clash = Extract<FunctionReturnType<typeof api.shop.runs.keep>, { ok: false }>;
 type Props = {
-  agent: Agent;
+  agent: Pick<Agent, "name" | "state" | "said" | "calls">;
+  /** Ask for it to become real. What changed in both places is only settled when you say how. */
+  keep: (settle?: "world" | "reality") => Promise<Kept | Clash>;
+  /** The other way out. */
+  other: { says: string; go: () => void };
+  /** Said while the copy is still like the shop. There is nothing to make real then. */
+  nothing?: string;
   order: number[];
   now: number;
   open: number | null;
   onOpen: (no: number | null) => void;
-  onBack: () => void;
   onKept: (kept: Kept) => void;
 };
 
-export function Inside({ agent, order, now, open, onOpen, onBack, onKept }: Props) {
+export function Inside({ agent, keep, other, nothing, order, now, open, onOpen, onKept }: Props) {
   const me = { visitor: visitor() };
   const rows = useQuery(api.shop.counter.view, me),
     look = useQuery(api.shop.look.look, me);
-  const keep = useRealMutation(api.shop.runs.keep);
   const [about, setAbout] = useState<number[]>([]);
   const [clash, setClash] = useState<Clash | null>(null);
   const [state, setState] = useState<{ busy: boolean; trouble: string | null }>({
@@ -41,7 +44,7 @@ export function Inside({ agent, order, now, open, onOpen, onBack, onKept }: Prop
   const makeReal = async (settle?: "world" | "reality") => {
     setState({ busy: true, trouble: null });
     try {
-      const kept = await keep({ ...me, world: agent.world, ...(settle && { settle }) });
+      const kept = await keep(settle);
       if (kept.ok) return onKept(kept);
       setClash(kept);
       setState({ busy: false, trouble: null });
@@ -51,7 +54,8 @@ export function Inside({ agent, order, now, open, onOpen, onBack, onKept }: Prop
   };
   const nameOf = (no: number) => rows?.find((row) => row.no === no)?.name ?? "";
   const point = (who: number[]) => setAbout(who);
-  const isWorking = agent.state === "working";
+  const isWorking = agent.state === "working",
+    isLikeTheShop = !!nothing && !look?.finds.length;
 
   return (
     <section className={at("plaster inside")} aria-label={`Inside the copy of ${agent.name}`}>
@@ -85,13 +89,13 @@ export function Inside({ agent, order, now, open, onOpen, onBack, onKept }: Prop
               <button
                 type="button"
                 className={at("go")}
-                disabled={isWorking || state.busy}
+                disabled={isWorking || isLikeTheShop || state.busy}
                 onClick={() => void makeReal()}
               >
                 Make it real
               </button>
-              <button type="button" className={at("secondary small")} onClick={onBack}>
-                Back to all three
+              <button type="button" className={at("secondary small")} onClick={other.go}>
+                {other.says}
               </button>
             </>
           )}
@@ -105,6 +109,8 @@ export function Inside({ agent, order, now, open, onOpen, onBack, onKept }: Prop
         {!isWorking && !!look?.finds.length && <small className={at("ours")}>Our checks found</small>}
         {isWorking ? (
           <p className={at("does")}>{agent.calls.at(-1)?.says ?? "Reading the list."}</p>
+        ) : isLikeTheShop ? (
+          <p className={at("does")}>{nothing}</p>
         ) : (
           <Found agent={agent} finds={look?.finds ?? []} onPoint={point} />
         )}

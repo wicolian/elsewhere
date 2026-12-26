@@ -161,6 +161,29 @@ createElsewhere(components.elsewhere, schema, {
 });
 ```
 
+## A door for any agent
+
+`createDoor` from `convex-elsewhere/mcp` lets other people's agents in over [MCP](https://modelcontextprotocol.io): Claude, ChatGPT, Cursor and the rest. You say which functions are tools. Each agent gets an address of its own, and behind it is a world. It can work, look at what it changed, start over, and ask a person. It has no tool that merges.
+
+```ts
+export const door = createDoor(components.elsewhere, {
+  name: "The kitchen",
+  worlds,
+  tools: {
+    set_load: {
+      says: "Change how many orders a courier carries.",
+      args: { courier: v.id("couriers"), load: v.number() },
+      mutation: api.shop.setLoad,
+    },
+  },
+});
+door.addRoutes(http); // in http.ts
+await door.invite(ctx, { name: "A guest" }); // in a mutation: the address, shown once
+await door.keep(ctx, id, { seen }); // in a mutation for a person, who saw so many moves
+```
+
+[Let any agent practise on your app](https://elsewhere.kelashik.in/docs/engine/mcp) has the whole of it.
+
 ## How it works
 
 **Opening writes a number.** History has numbered stretches, called epochs. A world remembers the epoch it left in, for each scope on the way up to reality. If something was kept since the last world left, a new epoch begins. If not, the two share one, so eight worlds that open together write that number once at most. Refreshing gives a world a new list. Nobody else's list changes. A child world also copies each pending job due in its parent.

@@ -5,6 +5,7 @@ import type { Id } from "../_generated/dataModel";
 import { internalMutation } from "../_generated/server";
 import type { MutationCtx } from "../_generated/server";
 import { SHOP_LIFE_MS } from "../limits";
+import { sendOff } from "./guest";
 import { closeRun, openRun } from "./runs";
 
 const TABLES = [
@@ -16,6 +17,7 @@ const TABLES = [
   "shopRefunds",
   "shopRuns",
   "shopAgents",
+  "shopGuests",
   "shopVisits",
 ] as const;
 const BATCH = 300;
@@ -24,6 +26,7 @@ const BATCH = 300;
 export async function drop(ctx: MutationCtx, shop: Id<"shops">) {
   const run = await openRun(ctx, shop);
   if (run) await closeRun(ctx, run, null);
+  await sendOff(ctx, shop);
   if (await ctx.db.get("shops", shop)) await ctx.db.delete("shops", shop);
   await ctx.scheduler.runAfter(0, internal.shop.sweep.wipe, { shop });
 }

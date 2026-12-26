@@ -1,13 +1,14 @@
 import { useQuery } from "convex/react";
-import type { Day } from "day-rules";
+import { TEMPERS, type Day } from "day-rules";
 import { useMemo, useState } from "react";
-import { Link, useLocation } from "wouter";
+import { useLocation } from "wouter";
 import { api } from "../../../convex/_generated/api";
 import { Canvas } from "../../land";
 import { server } from "../../live/account";
 import type { Given } from "../New";
+import { Mugshot } from "../day/Crew";
 import { projection } from "./film";
-import { ALSO, HEADLINE, PITCH, START } from "./pitch";
+import { HEADLINE, PITCH, START } from "./pitch";
 
 function Planners() {
   const status = useQuery(api.ask.planners);
@@ -17,7 +18,7 @@ function Planners() {
         ? PITCH
         : status?.earlier
           ? "Eight planners can replay a previous AI run."
-          : "Eight planners, each in its own copy of your day."}
+          : "Eight planners try it out. Nothing changes until you pick one."}
     </>
   );
 }
@@ -83,12 +84,12 @@ export function Hero({ days }: { days: Day[] }) {
           )}
           {!server && <button className="go">{START.says}</button>}
         </form>
+        <div className="faces" aria-hidden="true">
+          {TEMPERS.map(({ key }) => (
+            <Mugshot of={key} key={key} />
+          ))}
+        </div>
         <p>{server ? <Planners /> : "Eight planners work in your browser."}</p>
-        {server && (
-          <Link className="also" href={ALSO.href}>
-            {ALSO.says}
-          </Link>
-        )}
       </div>
     </section>
   );

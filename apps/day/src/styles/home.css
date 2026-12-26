@@ -82,19 +82,19 @@
   margin: 20px 0 0;
   font-size: 15px;
 }
-.entry .also {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  color: var(--ink-3);
-  font-size: 15px;
-  text-decoration: underline;
-  text-decoration-color: var(--rule);
-  text-underline-offset: 4px;
+.faces {
+  display: flex;
+  justify-content: center;
+  margin-top: 22px;
 }
-.entry .also:hover {
-  color: var(--ink);
-  text-decoration-color: currentColor;
+.faces img {
+  width: 40px;
+  height: 40px;
+  margin-inline: -4px;
+  box-shadow: 0 0 0 3px var(--paper);
+}
+.entry .faces + p {
+  margin-top: 10px;
 }
 .compose {
   display: flex;
@@ -154,15 +154,49 @@
 .moments article > .land {
   height: 210px;
 }
-.miniatures {
+.crew {
   width: 100%;
-  height: 368px;
   display: grid;
-  grid-template-rows: repeat(8, 1fr);
+  grid-template-columns: repeat(4, 1fr);
+  gap: 20px 14px;
+  align-items: start;
 }
-.miniatures canvas {
-  min-height: 0;
-  min-width: 0;
+.crew button {
+  display: block;
+  text-align: center;
+  font-size: 15px;
+  font-weight: 560;
+  line-height: 1.25;
+}
+.crew .frame {
+  display: block;
+  position: relative;
+  aspect-ratio: 1;
+  margin-bottom: 8px;
+  border-radius: 22px;
+  overflow: hidden;
+  isolation: isolate;
+}
+.crew :is(img, video) {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: scale 0.3s var(--ease);
+}
+.crew button:hover :is(img, video) {
+  scale: 1.04;
+}
+.crew q {
+  position: absolute;
+  inset: auto 6px 6px;
+  padding: 7px 8px;
+  border-radius: 14px;
+  background: rgb(255 255 255 / 92%);
+  font-size: 13px;
+  line-height: 1.25;
+  font-weight: 540;
+  text-wrap: balance;
 }
 .town-picture {
   width: 100%;
@@ -207,6 +241,11 @@
 }
 .builders {
   text-align: center;
+}
+.builders > p {
+  margin-top: 12px;
+  color: var(--ink-3);
+  font-size: 18px;
 }
 .builders pre {
   width: min(100%, 730px);
@@ -253,9 +292,6 @@
   .compose textarea {
     min-height: 70px;
   }
-  .entry .also {
-    font-size: 14px;
-  }
   .entry p {
     font-size: 14px;
     margin: 18px auto 0;
@@ -277,6 +313,13 @@
   }
   .moments article > .land {
     height: 138px;
+  }
+  .crew {
+    grid-template-columns: 1fr 1fr;
+    gap: 18px 12px;
+  }
+  .crew q {
+    font-size: 14px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

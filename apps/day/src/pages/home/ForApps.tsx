@@ -17,6 +17,7 @@ export function ForApps() {
   return (
     <section className="builders" aria-label="For builders">
       <h2>Three agents. One live shop.</h2>
+      <p>Nobody asked for what is red. See it before it is real.</p>
       <table className="shop-preview">
         <caption>“{store.job}”</caption>
         <thead>
@@ -33,8 +34,8 @@ export function ForApps() {
           {store.rows.map((row) => (
             <tr key={row.name}>
               <th scope="row">{row.name}</th>
-              {row.removed.map((removed, i) => (
-                <td key={i}>{removed ? <span>Removed, {row.reason}</span> : "Kept"}</td>
+              {row.did.map((says, i) => (
+                <td key={i}>{says ? <span>{says}</span> : "Left alone"}</td>
               ))}
             </tr>
           ))}

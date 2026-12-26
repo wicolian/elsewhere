@@ -13,7 +13,7 @@ export function Home() {
       <Header home />
       <main>
         <Hero days={film.days} />
-        <Moments {...film} />
+        <Moments letter={film.letter} />
         <ForApps />
       </main>
       <Footer />

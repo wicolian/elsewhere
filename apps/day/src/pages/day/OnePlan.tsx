@@ -105,7 +105,7 @@ export function OnePlan({ app, real, plan, straight = false, back }: Props) {
               onClick={() => show(true)}
               disabled={!!why || plan.doing !== null}
             >
-              Keep<span className="wide">&nbsp;this plan</span>
+              Keep<span className="wide">this plan</span>
             </button>
           )}
         </div>

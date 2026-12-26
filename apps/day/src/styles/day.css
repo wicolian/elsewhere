@@ -437,7 +437,19 @@
   align-items: center;
   justify-content: center;
   gap: 32px;
-  margin: 12px 0 20px;
+  margin: 12px 0 0;
+  /* It stays in sight, so nobody has to look for whoever made this plan. */
+  position: sticky;
+  bottom: 16px;
+  z-index: 4;
+}
+/* What scrolls behind it fades out, and is there again further down. */
+.day .with-planner::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -14px 0 -16px;
+  background: linear-gradient(transparent, var(--paper) 14px);
 }
 .day .with-planner .keep {
   order: 1;
@@ -447,6 +459,7 @@
   margin: 0;
 }
 .day .with-planner .go {
+  gap: 0.28em;
   white-space: nowrap;
   padding-inline: 24px;
 }
@@ -590,6 +603,9 @@
   margin: 0;
 }
 @media (max-width: 759px) {
+  .day .with-planner::before {
+    display: none;
+  }
   /* The talk and the button stay at the bottom, whatever part of the day you look at. */
   .day .with-planner {
     position: sticky;

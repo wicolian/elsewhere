@@ -1,15 +1,16 @@
 import type { Day } from "day-rules";
 import { useState } from "react";
 import { Link } from "wouter";
-import { Strip, Canvas, arrange, draw } from "../../land";
+import { Canvas, arrange, draw } from "../../land";
 import { server } from "../../live/account";
 import { ease } from "../../land/draw";
 import { Talk, wordsOf } from "../day/Talk";
+import { Crew } from "./Crew";
 import { broken } from "./film";
 import { START } from "./pitch";
 
 export type SampleFilm = { days: Day[]; letter: string };
-export function Moments({ days, letter }: SampleFilm) {
+export function Moments({ letter }: Pick<SampleFilm, "letter">) {
   return (
     <section className="moments" aria-label="How it works">
       <article>
@@ -40,13 +41,9 @@ export function Moments({ days, letter }: SampleFilm) {
         />
       </article>
       <article>
-        <h2>Eight ways through.</h2>
-        <p>Open one. Move the dentist. Your real day stays put.</p>
-        <div className="miniatures">
-          {days.map((day, i) => (
-            <Strip key={i} day={day} real={broken} />
-          ))}
-        </div>
+        <h2>Eight ways to see it.</h2>
+        <p>Each believes in something else. Tap one to hear it.</p>
+        <Crew />
       </article>
       <article>
         <h2>Dad gets a say.</h2>

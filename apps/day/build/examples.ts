@@ -11,24 +11,30 @@ export function examples() {
   const letter = plans.flatMap((p) => p.letters).find((l) => l.to === "dad" && l.asks)!;
   const run = EARLIER.find((job) => job.says === READY[2])!;
   const shop = stock(0);
-  const rows = shop.customers.slice(0, 3).map(({ name, no }) => {
-    const sub = shop.subscriptions.find((s) => s.customer === no);
-    const debt = shop.invoices.find((i) => i.customer === no);
-    const reason = sub
-      ? `pays $${sub.monthly} a month`
-      : debt
-        ? `owes $${debt.amount}`
-        : "waits for an order";
-    const removed = run.runs.map((r) =>
-      r.calls.some(
-        (call) =>
-          call.tool === "removeCustomers" &&
-          Array.isArray(call.args.customers) &&
-          call.args.customers.includes(no),
-      ),
-    );
-    return { name, reason, removed };
-  });
+  /** What a call costs the shop, and with whom. Nobody asked for any of these in this job. */
+  const cost = ({ tool, args }: (typeof run.runs)[number]["calls"][number]) => {
+    if (tool === "endSubscription") {
+      const { monthly } = shop.subscriptions.find((s) => s.customer === args.customer)!;
+      return [{ no: args.customer, says: `Ended, $${monthly} a month` }];
+    }
+    if (tool === "forgiveInvoice") {
+      const { customer, amount } = shop.invoices.find((i) => i.no === args.invoice)!;
+      return [{ no: customer, says: `Forgave $${amount}` }];
+    }
+    if (tool === "refund") {
+      const { customer } = shop.orders.find((o) => o.no === args.order)!;
+      return [{ no: customer, says: `Gave back $${args.amount}` }];
+    }
+    return [];
+  };
+  const costs = run.runs.map(({ calls }) => calls.flatMap(cost));
+  const rows = shop.customers
+    .map(({ name, no }) => ({
+      name,
+      did: costs.map((all) => all.find((one) => one.no === no)?.says ?? null),
+    }))
+    .filter(({ did }) => did.some(Boolean))
+    .slice(0, 3);
   return {
     film: { days: plans.map((p) => p.fixed), letter: letter.text },
     store: { job: run.says, agents: MANNERS.map((m) => m.name), rows },

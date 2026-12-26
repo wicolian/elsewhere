@@ -14,6 +14,7 @@ import { Eight } from "./day/Eight";
 import { OnePlan } from "./day/OnePlan";
 import { Original } from "./day/Original";
 import { Owned } from "./day/Owned";
+import { TextThis } from "./day/TextIt";
 import { hasNews } from "./day/Calendar";
 import { EIGHT, useSee } from "./day/see";
 import { refusal } from "./day/words";
@@ -172,6 +173,9 @@ export function DayPage({ app, other, call }: Props) {
     app.restart();
   };
   const local = { ...app, restart: reset };
+  // Not while they choose a plan: then that is the one thing to do.
+  const phone =
+    (view === "day" || view === "kept") && !state.reading && !asking ? (owning?.phone ?? null) : null;
   const select = (key: string, isSure = false) => {
     reached("opened a plan", { plan: key });
     go(isSure);
@@ -246,9 +250,11 @@ export function DayPage({ app, other, call }: Props) {
             wants={wants}
             solve={solve}
             asking={asking || (!!no && !!found.length)}
+            phone={phone}
           />
         )}
       </Stage>
+      {phone && view === "kept" && <TextThis phone={phone} />}
       {state.mine && (
         <div className="day-tools">
           {owning && (
@@ -266,7 +272,7 @@ export function DayPage({ app, other, call }: Props) {
               {state.sample ? "Start over" : "Another day"}
             </button>
           )}
-          {tools && owning && <Owned owning={owning} state={state} />}
+          {tools && owning && <Owned owning={owning} state={state} phone={phone ? null : owning.phone} />}
           {tools && state.sample && other && (
             <div className="more-days">
               {SAMPLES.filter((s) => s.key !== state.sample!.key).map((s) => (

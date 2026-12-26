@@ -8,7 +8,7 @@ const NOW = 8 * 60 + 45;
 
 /** The reader of the app, in the docs: change the words and see what it makes of them. */
 export function Reader() {
-  const [text, setText] = useState(EXAMPLES[0]!.says);
+  const [text, setText] = useState(`${EXAMPLES[0]!.day} ${EXAMPLES[0]!.broke}`);
   const { day, shock, unsure } = useMemo(() => {
     const heard = read(text, { minute: NOW });
     return { ...heard, day: heard.shock ? applyShock(heard.day, heard.shock) : heard.day };

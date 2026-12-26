@@ -7,6 +7,46 @@ import { Code } from "../../ui/Code";
 
 type Props = { phone: OwnPhone; close(): void };
 
+/** "WhatsApp or iMessage": people look for the app they have, and not for "your phone". */
+export const appsOf = ({ apps }: OwnPhone) => apps.map((app) => APP[app]).join(" or ");
+
+/** The way there, under the day itself. */
+export function TextThis({ phone }: { phone: OwnPhone }) {
+  const [open, show] = useState(false);
+  const { link } = phone;
+  return (
+    <section
+      className="text-this"
+      aria-label="This day on your phone"
+      // The whole form, and not only the field that has the keyboard.
+      ref={(node) => {
+        if (node && open) node.scrollIntoView({ block: "center" });
+      }}
+    >
+      {open || link?.state === "waiting" ? (
+        <TextIt phone={phone} close={() => show(false)} />
+      ) : (
+        <button type="button" className="quiet" onClick={() => show(true)}>
+          <Bubble />
+          {link ? `Linked to ${APP[link.app]}` : `Text this day from ${appsOf(phone)}`}
+        </button>
+      )}
+    </section>
+  );
+}
+
+const Bubble = () => (
+  <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
+    <path
+      d="M10 3.2c4.1 0 7.2 2.8 7.2 6.4s-3.1 6.4-7.2 6.4c-.9 0-1.8-.1-2.6-.4L3.6 17l.9-3.2c-1.1-1.1-1.7-2.6-1.7-4.2 0-3.6 3.1-6.4 7.2-6.4Z"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinejoin="round"
+    />
+  </svg>
+);
+
 /** Your day on your phone: say which phone, send it three words, and from then on text it what goes wrong. */
 export function TextIt({ phone, close }: Props) {
   const { link } = phone;

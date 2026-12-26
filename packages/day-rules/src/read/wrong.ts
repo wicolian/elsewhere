@@ -9,7 +9,10 @@ import {
   CALLED_IN,
   CAN_THEN,
   CANT,
+  CHILD_OUT,
   FETCH_NOW,
+  HALF_DAY,
+  HAS_TO_BE,
   HELD,
   HURT,
   ILL,
@@ -23,12 +26,17 @@ import {
   NEVER_CAME,
   NO_SERVICE,
   NEEDS_A_LIFT,
+  NEEDS_ME,
+  NO_SCHOOL,
   NOT_FREE,
+  NOT_OUT_BEFORE,
   NOT_READY,
   NOT_STARTED,
   NOT_THERE,
   OFF_SCHOOL,
+  ONLY_LEFT,
   ONLY_WHEN,
+  ON_THE_ROAD,
   ON_THE_WAY,
   OVER,
   OVERSLEPT,
@@ -54,6 +62,7 @@ import {
   away,
   fetch,
   hasNewPickup,
+  careFor,
   held,
   hurt,
   ill,
@@ -73,6 +82,9 @@ import {
   lasts,
   missed,
   needsALift,
+  needsMe,
+  notOutBefore,
+  onlyLeft,
   neverCame,
   newTime,
   noService,
@@ -171,6 +183,8 @@ const HAS_LENGTH = /\b(?:hours?|hrs?|minutes?|mins?|h|m)\b/;
 const CHECKS: readonly Check[] = [
   // Above every other hour: in "the client can't do 2, only 4" the last one counts, and "after 4" is no hour yet.
   { when: (c) => c.hasTime && c.sounds(ONLY_WHEN), does: onlyThen, orGoOn },
+  { when: (c) => c.hasTime && c.sounds(ONLY_LEFT), does: onlyLeft },
+  { when: (c) => c.hasTime && c.sounds(NOT_OUT_BEFORE), does: notOutBefore, orGoOn },
   { when: (c) => c.times.length > 1 && c.sounds(CAN_THEN), does: newTime, orGoOn },
   { when: (c) => c.times[0]?.end && c.sounds(STAY_IN), does: stayIn },
   // Above everything: "the 5:40 train is cancelled" is about that train, and not about how long every way takes. One that is
@@ -198,6 +212,9 @@ const CHECKS: readonly Check[] = [
   { when: (c) => c.sounds(WAITING_FOR), does: waitsFor, orGoOn },
   // Above everything about the ways: in "my brother's car broke down" yours is fine.
   { when: (c) => c.sounds(THEIR_RIDE), does: theirRide, orGoOn },
+  // Above the rides: a strike of teachers stops no bus.
+  { when: (c) => c.sounds(NO_SCHOOL) && c.child(), does: (c) => careFor(c, c.child()!, c.now), orGoOn },
+  { when: (c) => c.sounds(ON_THE_ROAD), does: slower },
   { when: (c) => c.sounds(/\bdriver\b/) && c.sounds(RIDE_TROUBLE), does: slower },
   { when: (c) => c.sounds(HURT), does: hurt },
   { when: (c) => c.sounds(ILL) || (c.sounds(OFF_SCHOOL) && c.child()), does: ill },
@@ -221,11 +238,14 @@ const CHECKS: readonly Check[] = [
   {
     when: (c) =>
       c.hasTime &&
-      (c.sounds(MOVED) || ((c.sounds(LATE) || c.sounds(/\b(?:he|she|it|they)\b/)) && c.thing(null))),
+      (c.sounds(MOVED) ||
+        ((c.sounds(LATE) || c.sounds(/\b(?:he|she|it|they)\b/)) && c.thing(null, { people: true }))),
     does: newTime,
     orGoOn,
   },
-  { when: (c) => c.hasTime && c.sounds(THEN_NOW), does: newTime, orGoOn },
+  { when: (c) => c.hasTime && (c.sounds(THEN_NOW) || c.sounds(HAS_TO_BE)), does: newTime, orGoOn },
+  { when: (c) => c.hasTime && (c.sounds(CHILD_OUT) || c.sounds(HALF_DAY)), does: hasNewPickup, orGoOn },
+  { when: (c) => c.hasTime && c.sounds(NEEDS_ME), does: needsMe, orGoOn },
   { when: (c) => c.sounds(MISSED), does: missed },
   { when: (c) => c.sounds(IN_REPAIR), does: notReady },
   // Above the rides: "no trains back after 4" does not make the trips before 4 slow. Above STOPPED: "the airport is

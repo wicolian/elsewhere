@@ -5,7 +5,7 @@ const any = (...lists: string[]) => new RegExp(`\\b(?:${lists.join("|")})\\b`);
 
 /** "My son is sick", "think I've got flu". "Visiting Grandad in hospital" is only a visit. */
 export const ILL = any(
-  "sick(?! of)|ill|tonsillitis|bronchitis|pneumonia|appendicitis|under the weather|unwell|poorly|fever|flu|temperature|migraine|covid|hungover|concussion|chicken ?pox|norovirus|food poisoning|(?:stomach|tummy) bug",
+  "not (?:very |too |so |at all )?well(?! done)|(?:not|isn't|doesn't|don't|didn't) feel(?:ing)? (?:very |too |so |at all )?(?:well|great|good|right)|sick(?! of)|ill|tonsillitis|bronchitis|pneumonia|appendicitis|under the weather|unwell|poorly|fever|flu|temperature|migraine|covid|hungover|concussion|chicken ?pox|norovirus|food poisoning|(?:stomach|tummy) bug",
   "throwing up|threw up|vomiting|been sick|lost my voice|can't get out of bed|coming down with",
   "feel(?:ing|s)? (?:so |really |very |a bit |pretty )?(?:awful|terrible|rough|dreadful|horrible|rubbish|crap|like death)",
   "(?:is|are|am|i'm|been|he's|she's|rushed|taken) (?:in|to) hospital",
@@ -177,6 +177,8 @@ export const isStranded = (said: string): boolean =>
 /** "It's at the repair shop": people only say that about what they drive. */
 export const IN_REPAIR =
   /(?:\bis|'s|\bstill) (?:at|in|with) (?:the )?(?:garage|mechanics?|repair shop|body shop|workshop)\b/;
+export const ON_THE_ROAD =
+  /\b(?:accident|crash|pile-?up|roadworks?|road works?|diversions?|lorry|breakdown|jack-?knifed)\b.*\b(?:road|motorway|highway|bridge|tunnel|way|[am]\d{1,3}|street|roundabout)\b|\b(?:roads?|motorway|highway|bridge|tunnel)(?:'s| is| are) (?:all )?(?:shut|closed|blocked|jammed|packed|flooded)\b/;
 export const WEATHER =
   /\b(?:strike|snow(?:ing|ed)?|storm|blizzard|traffic (?:is|jam)|stuck in (?:traffic|a jam))\b/;
 
@@ -202,6 +204,31 @@ const BROKE = any(
 );
 /** "Delivery comes at 3 now", "the lesson is at 4 now" */
 export const THEN_NOW = /\b(?:at|for|until|till|from) \d[\d:.]*(?: ?[ap]m)? (?:now|instead)$/;
+/** "The restaurant is full, only a table at 9": what is left is the new hour. */
+export const ONLY_LEFT = new RegExp(
+  `\\bonly (?:(?:a|one|the|had|have|has|got) )*(?:table|slot|space|place|seats?|appointment|gap|opening|thing)s?(?: left| free| available)* (?:is |was )?(?:at |for |from )?${AN_HOUR}`,
+);
+/** "Lunch has to be at 1", "dinner needs to be earlier, 5:30", "now 4:30" */
+export const HAS_TO_BE = new RegExp(
+  `\\b(?:has|have|needs?|had|must|got)(?: to)? be (?:moved |done |over )?(?:at |to |earlier|later|sooner)\\W*(?:at |by |to )?${AN_HOUR}|^(?!(?:i|we)\\b).*\\bnow (?:at )?\\d[\\d:.]*(?: ?[ap]m)?$|\\basked (?:if|whether) we (?:can|could) (?:do|make it|meet|say|have it)(?: at)? ${AN_HOUR}|\\b(?:has|have|had|needs?) to (?:push|move|shift|bump) (?:me|us|it) (?:back )?to ${AN_HOUR}`,
+);
+/** "My boss needs me until 3", "can't leave work before 1", "work won't be done before 1:30": it ends then. */
+export const NOT_OUT_BEFORE = new RegExp(
+  `\\b(?:needs?|wants?|has|have|keeping|keeps) (?:me|us) (?:here |there |in |at work |at the office )?(?:until|till|til) ${AN_HOUR}|\\b(?:can't|cannot|won't|not) (?:be able to )?(?:leave|get out of|get away from|be out of|be done (?:at|with)|finish|get off) ?(?:work|the office|here|my shift|the shift)? ?(?:before|until|till|til) ${AN_HOUR}|\\b(?:runn?(?:s|ing)|going|goes) over\\b.*\\b(?:done|over|out|finished) (?:before|until|till|til|by|at) ${AN_HOUR}`,
+);
+/** "No school today", "the teachers are on strike" */
+export const NO_SCHOOL =
+  /\bno (?:school|nursery|daycare|kindergarten|preschool)(?: today| now| this)?\b|\bteachers?(?:'s|'| are| is|'re)? (?:all )?(?:on )?(?:strike|striking)\b/;
+/** "Mum fell and needs me at 4": somebody wants you there, and says no more. */
+export const NEEDS_ME = new RegExp(
+  `\\b(?:needs?|wants?) (?:me|us) (?:there |to come |to be there |over )?(?:at|from|by) ${AN_HOUR}`,
+);
+/** "Leo has a half day, pick up at 12:30" */
+export const HALF_DAY = /\b(?:half[- ]day|early (?:finish|pick-?up|closing|dismissal))\b/;
+/** "Leo's out at 2:30": of school. */
+export const CHILD_OUT = new RegExp(
+  `(?:'s| is| are| gets?| comes?| will be) (?:out|done|finished)(?: of school)? (?:at|by|from) ${AN_HOUR}`,
+);
 /** "Anton took an earlier train" */
 export const OTHER_RIDE =
   /\b(?:took|takes?|taking|got|gets|getting|caught|catching|is on|'s on) (?:an|the|a) (?:earlier|later|next|other|different|slower|faster) (?:train|bus|flight|plane|ferry|coach|one)\b/;
@@ -286,6 +313,13 @@ export const soundsWrong = (said: string): boolean =>
     MISHAP,
     LEFT_BEHIND,
     THEN_NOW,
+    ONLY_LEFT,
+    HALF_DAY,
+    HAS_TO_BE,
+    NOT_OUT_BEFORE,
+    NO_SCHOOL,
+    NEEDS_ME,
+    ON_THE_ROAD,
     OTHER_RIDE,
     WANTS_ME,
     NEEDS_A_LIFT,

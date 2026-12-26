@@ -52,7 +52,7 @@ const FILLING = new Set(
 );
 /** "Jo is stuck at work": a name, when what follows is what people do. */
 const NAME_FIRST =
-  /^\s*(?:(?:and|but|so|now|because|the)\s+)*(?<who>(?:my |our )?[\p{L}-]+)(?='s | is| has| can't| cannot| won't| isn't| hasn't| didn't| just| bailed| cancel| call| says| said| wants| needs| got| pulled| dropped| backed| broke| threw| feels| woke| will| and )/iu;
+  /^\s*(?:(?:and|but|so|now|because|the)\s+)*(?<who>(?:my |our )?[\p{L}-]+)(?='s | is| has| had| fell| slipped| hurt| took| caught| can't| cannot| won't| isn't| hasn't| didn't| just| bailed| cancel| call| says| said| wants| needs| got| pulled| dropped| backed| broke| threw| feels| woke| will| and )/iu;
 
 export class Clause {
   /** The sentence as we say it back. */

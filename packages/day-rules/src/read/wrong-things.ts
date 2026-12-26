@@ -72,6 +72,10 @@ const ENDS_THEN = /\b(?:finish\w*|ends?|over|overr[ua]n\w*|lasts?|longer|done|go
   /** "At 4 instead of 11:15": the last hour is the old one. */
   INSTEAD_OF = /\b(?:instead of|rather than)(?: at)? *$/;
 
+/** "The call moved from 9:30 to 11" */
+const FROM_THEN =
+  /\b(?:moved?|pushed?|shift(?:ed)?|chang(?:ed?|ing)|switch(?:ed)?|brought|bumped|put|postponed|rescheduled|delayed|goes|went|gone)\b[^\d]*\bfrom \d[\d:.]*(?: ?[ap]m)? (?:to|until|till)\b/;
+
 /** "The others want to start at 1": it is what they do together, when there is one such thing. */
 const EVERYBODY =
     /^\s*(?:(?:and|but|so) )?(?:the others|the rest|they|everyone|everybody|the (?:group|team|class))\b/,
@@ -79,7 +83,9 @@ const EVERYBODY =
 const onlyOne = (all: readonly Thing[]) => (all.length === 1 ? all[0] : undefined);
 
 export function newTime(c: Clause): boolean {
-  const to = c.times.findLast(({ from }) => !INSTEAD_OF.test(c.low.slice(0, from))) ?? c.times.at(-1)!;
+  const last = c.times.findLast(({ from }) => !INSTEAD_OF.test(c.low.slice(0, from))) ?? c.times.at(-1)!;
+  // "Moved from 9:30 to 11" is no call of an hour and a half.
+  const to = last.end && FROM_THEN.test(c.low) ? { ...last, start: last.end, end: null } : last;
   const isSchool = SCHOOL.test(c.low) && /\b(?:finish|clos|let|end)/.test(c.low);
   const thing =
     c.about ??
@@ -248,6 +254,55 @@ export function wantsMe(c: Clause): boolean {
     }),
   );
   return true;
+}
+
+/** "Mum fell and needs me at 4": you are with her then, for an hour as far as anybody knows. */
+export function needsMe(c: Clause): boolean {
+  const who = c.named(),
+    [time] = c.times;
+  if (!who || who.role !== "adult" || who.side === "work" || !time) return false;
+  const start = c.settled(time, c.now),
+    name = c.nameIn(who).replace(/^Your /, "your ");
+  if (c.day.things.some((t) => t.with.includes(who.key) && t.start === start)) return false;
+  c.guess(`You did not say for how long ${name} needs you. I took one hour.`);
+  c.shock.add.push(
+    newThing({
+      key: keyFor(c, `be-with-${who.key}`),
+      title: `Be with ${name}`,
+      place: "other",
+      where: `${upper(name)}'s`,
+      start,
+      end: start + 60,
+      with: [who.key],
+      weight: 3,
+      firm: ["time", "today"],
+    }),
+  );
+  return true;
+}
+
+/** "Fully booked, only a table at 9" is about dinner, whatever else there is at nine. */
+export function onlyLeft(c: Clause): boolean {
+  const to = c.times.at(-1)!,
+    isFood = /\b(?:table|restaurant|bistro)\b/.test(c.low);
+  const meals = isFood
+    ? c.day.things.filter((t) => t.state === "on" && isAhead(c.day, t) && t.place === "food")
+    : [];
+  const thing = c.about ?? c.thing(null, { people: true }) ?? meals.at(-1);
+  if (!thing) return false;
+  const start = c.nearest(to, thing);
+  return c.reschedule(thing, start, start + thing.end - thing.start);
+}
+
+/** Work that ends later than they thought, by the hour at which it does. */
+export function notOutBefore(c: Clause): boolean {
+  const named = c.thing(null, { onlyByName: true }),
+    thing = named ?? c.jobs().at(-1);
+  if (!thing || thing.doer !== "you") return false;
+  const until = c.times.at(-1)!,
+    said = c.settled(until, thing.end),
+    end = said <= thing.end && !until.start.sure && said + NOON <= MIDNIGHT ? said + NOON : said;
+  return end > thing.end && c.reschedule(thing, thing.start, end);
 }
 
 /** Dad has to be at the hospital at two, and somebody goes with him. */

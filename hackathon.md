@@ -62,8 +62,8 @@ await worlds.merge(ctx, world); // keep it, in one transaction
   do the job too: the page gives it a link, and it works over MCP in a copy of its own (`apps/day/convex/shop/guest.ts`).
 
 **Code decides what works, not the model.** `packages/day-rules` knows who is where, who may look after a child and how long
-the way takes. Before each turn it lists what can be done, and after each turn it says what is still broken. In our test, all
-eight plans worked on 927 of the 928 made-up days that can be saved, and 72 more were proven impossible. The rules alone
+the way takes. Before each turn it lists what can be done, and after each turn it says what is still broken. In our test on
+1,000 new days, all eight plans worked on every day that can be saved: 919, and 81 were proven impossible. The rules alone
 did that. How we measured is at https://elsewhere.kelashik.in/docs/numbers.
 
 ## Partner evidence

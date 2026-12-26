@@ -66,7 +66,7 @@ function plansTable(records: DayRecord[]): Table {
       "A plan works when nobody is in two places at once, everybody has time for the trip, nothing that has to happen today is left out, no shop is closed, and nobody does what only you can do. A second checker decides that. It shares no code with the planner, and it knows opening hours and other things the planner is never told.",
       `All eight plans together take ${at(0.5)} milliseconds on a normal day and ${at(0.95)} on a hard one (1 in 20 takes longer), on a busy shared server.`,
       "We made up the days and wrote the second checker too, so this shows that the plans hold together. It does not show that you will like them.",
-      "No rule was changed after looking at these days. This is the third time we measure, and each time the 1,000 days were new. All eight plans worked on 921 of the 925 days that could be saved the first time, and on 922 of 924 the second time. After both we changed rules, so we moved on to days nobody had seen.",
+      "No rule was changed after looking at these days. This is the fourth time we measure, and each time the 1,000 days were new. All eight plans worked on 921 of the 925 days that could be saved the first time, on 922 of 924 the second and on 927 of 928 the third. After each we changed rules, so we moved on to days nobody had seen.",
     ],
     columns: [
       "Plan",

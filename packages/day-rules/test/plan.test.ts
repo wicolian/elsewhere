@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { applyShock, measure, plan, problems, pull, SAMPLES, TEMPERS } from "../src/index.ts";
+import { applyShock, measure, plan, problems, pull, read, SAMPLES, TEMPERS } from "../src/index.ts";
 import type { Day } from "../src/index.ts";
 
 const shocked = SAMPLES.flatMap((s) =>
@@ -55,4 +55,18 @@ it("every temper keeps its word on the front page", () => {
   expect(by.room!.slack).toBe(Math.max(...all.map((m) => m.slack)));
   expect(by.evening!.endsAt).toBe(least((m) => m.endsAt));
   expect(by.people!.work).toBe(least((m) => m.work));
+});
+
+it("a friend who is late for dinner has it later, as long as a kitchen is still open", () => {
+  const late = (words: string) => {
+    const { day, shock } = read(words, { minute: 8 * 60 }),
+      broken = applyShock(day, shock!);
+    return TEMPERS.filter(({ key }) => key !== "evening").map(({ key }) =>
+      plan(broken, key).day.things.find(({ title }) => title.startsWith("Dinner"))!,
+    );
+  };
+  for (const { state, start } of late("yoga at 6 pm, dinner with Noor at 7. Noor is stuck at work until 8"))
+    expect([state, start]).toEqual(["on", 20.5 * 60]);
+  for (const { state } of late("dinner with Noor at 8. Noor is stuck at work until 10"))
+    expect(state).toBe("later");
 });

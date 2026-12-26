@@ -43,6 +43,8 @@ const NOTICE = 20;
 const SHORTEST_TURN = 30;
 const BEDTIME = 20 * 60;
 const HOUR = 60;
+const DINNERTIME = 17 * 60,
+  LAST_ORDERS = 23 * 60;
 /** A bank picks up the phone between these. */
 const OPEN: Span = { from: 9 * 60, to: 18 * 60 };
 
@@ -204,8 +206,13 @@ const allBusy = (day: Day, thing: Thing) => everybody(day, thing).flatMap((who) 
 const freeFor = (day: Day, thing: Thing) => thing.stuck === null && free(allBusy(day, thing), thing);
 
 /** When people start such a thing. Work that we know nothing about happens in the daytime. */
-export const hoursOf = (day: Day, thing: Thing): [Minute, Minute] =>
-  kindOf(thing.title)?.hours ?? [8 * 60, isWork(day, thing) ? 17 * 60 : 19 * 60];
+export function hoursOf(day: Day, thing: Thing): [Minute, Minute] {
+  const kind = kindOf(thing.title),
+    [from, to] = kind?.hours ?? [8 * 60, isWork(day, thing) ? 17 * 60 : 19 * 60];
+  // Nobody books a table for nine, but with a friend who is stuck at work until eight you may eat then.
+  const isLate = kind?.place === "food" && thing.start >= DINNERTIME && thing.with.length > 0;
+  return [from, isLate ? Math.max(to, LAST_ORDERS - length(thing)) : to];
+}
 
 /** The gaps between busy spans, inside a window. */
 function gaps(spans: Span[], window: Span): Span[] {
@@ -264,7 +271,11 @@ function otherTimes(day: Day, thing: Thing): Thing[] {
       if (start !== thing.start && !otherSide(day, thing, start) && !comesFirst(day, thing, start))
         starts.add(start);
   }
+  // Later than people usually eat is only for when it has to be, so not a minute later than that.
+  const usual = Math.max(kindOf(thing.title)?.hours[1] ?? hours[1], thing.start),
+    soonestLate = Math.min(...[...starts].filter((start) => start > usual));
   const moved = [...starts]
+    .filter((start) => start <= usual || start === soonestLate)
     .sort((a, b) => Math.abs(a - thing.start) - Math.abs(b - thing.start))
     .slice(0, 4)
     .map((start) => ({ ...thing, start, end: start + length(thing), stuck: null }));

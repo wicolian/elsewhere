@@ -54,6 +54,8 @@ export const outcome = v.object({
   shape: v.string(),
   /** What they asked of every plan and this one does not do, in a sentence. `never`: no plan can. Not there when it does it all. */
   unkept: v.optional(v.array(v.object({ wish: v.string(), says: v.string(), never: v.boolean() }))),
+  /** What they said went wrong and this plan does nothing about, in their own words. Not there when it solves it all. */
+  unsolved: v.optional(v.array(v.string())),
 });
 const thing = v.object({
   key: v.string(),
@@ -181,6 +183,8 @@ export default defineSchema({
     shocks: v.array(v.string()),
     /** What they ask of every plan. Each can be taken back by its key. */
     wishes: v.optional(v.array(wish)),
+    /** Everything they typed that went wrong, one by one, and whether it changes anything in the day. */
+    troubles: v.optional(v.array(v.object({ says: v.string(), acts: v.boolean() }))),
     /** Whether the letters of a kept plan leave by themselves, through the owner's own mail. */
     byMail: v.optional(v.boolean()),
     /** The name its owner signs the messages with. */

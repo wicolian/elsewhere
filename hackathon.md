@@ -2,9 +2,10 @@
 
 - **Project:** Elsewhere
 - **Event:** Build Break
-- **What it does:** When one thing breaks your day, eight planners each mend the whole day in a live copy of the database, and only the copy you keep becomes real. Until then nobody hears a word.
+- **What it does:** When one thing breaks your day, eight planners each mend the whole day in a live copy of the database, and only the copy you keep becomes real.
 - **Live app:** https://elsewhere.kelashik.in
 - **Repo:** https://github.com/wicolian/elsewhere
+- **Film:** https://youtu.be/6czl_vZS85E
 - **Frontend:** Convex static hosting
 - **Convex deployment:** https://mellow-iguana-961.convex.cloud
 - **Components:** convex-elsewhere (ours, written for this event), @convex-dev/rate-limiter, @photon-ai/convex, @convex-dev/static-hosting
@@ -13,7 +14,7 @@
 - **Auth:** WorkOS
 - **AI models:** openai/gpt-6-luna, through Convex's AI gateway; deepseek-v4.1-flash-1017-fast and hedra-avatar, at Hedra
 - **Started:** 2026-12-25T15:05:24Z
-- **Last updated:** 2026-12-26T08:45:00Z
+- **Last updated:** 2026-12-26T10:04:00Z
 
 ## The part to look at first: live copies of a running database
 

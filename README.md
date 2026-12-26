@@ -4,7 +4,7 @@
 
 School calls: Leo has a fever. The dentist, the pitch, lunch with Dad and the birthday dinner no longer fit. Eight AI planners each fix the whole day, each in its own live copy of the database. Open one, change it, keep it. Only then does anybody get a message, with a link to say yes or no.
 
-**[Break a day now](https://elsewhere.kelashik.in/demo?broke=fever&see=eight)**. No account, nothing to install.
+**[Break a day now](https://elsewhere.kelashik.in/demo?broke=fever&see=eight)**. No account, nothing to install. Or [watch the film](https://youtu.be/6czl_vZS85E), two minutes.
 
 ![A day as a small town. Leo has a fever, and six things in it have turned red.](apps/day/public/card.jpg)
 
@@ -24,7 +24,7 @@ await worlds.merge(ctx, world); // keep it, in one transaction
 - Screens show a world live, like anything else on Convex.
 - Texts, mails and scheduled jobs wait inside it until you merge.
 
-[Put it into your own app](https://elsewhere.kelashik.in/docs/engine) with one install line. [`examples/convex-tour-chat`](examples/convex-tour-chat) is Convex's own demo app with that import changed. [Three bigger apps](https://elsewhere.kelashik.in/docs/engine/three-apps) that other people wrote run on it too: a team chat, a task board and a small town.
+[Put it into your own app](https://elsewhere.kelashik.in/docs/engine) with one install line. [`examples/convex-tour-chat`](examples/convex-tour-chat) is Convex's own demo app with that import changed. We also put it into [three bigger apps](https://elsewhere.kelashik.in/docs/engine/three-apps) that other people wrote: a team chat, a task board and a small town.
 
 ## Try it in two minutes
 

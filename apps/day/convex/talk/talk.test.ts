@@ -145,6 +145,22 @@ test("the rules do what they know when the model is gone", async () => {
   expect((await things(mine.world)).filter(({ doer, whose }) => doer === "dad" && whose)).toEqual([]);
 });
 
+test("two wishes in one message: each is done, or it says why not and what would work", async () => {
+  const both = await say("Cancel lunch and send Leo to school");
+  expect(both.changed).toBe(true);
+  expect(both.says).toMatch(/lunch with dad is off today\. leo can’t go to school with a fever\./i);
+  expect(both.says).not.toMatch(/done/i);
+  expect((await things(mine.world)).find(({ key }) => key === "lunch")!.state).toBe("off");
+  await a.t.mutation(api.talk.desk.undo, mine);
+
+  const { says, offers } = await say("Skip lunch and move the dentist to 11:30");
+  expect(says).toMatch(/lunch with dad is off today\. .*the dentist is 11:30 am/i);
+  expect(offers.length).toBeGreaterThan(0);
+  await a.t.mutation(api.talk.desk.take, { ...mine, pulls: offers[0]!.pulls });
+  // What it did already stays done.
+  expect((await things(mine.world)).find(({ key }) => key === "lunch")!.state).toBe("off");
+});
+
 test("the voice says what is on the screen, word for word", async () => {
   expect(await refusal(a.t.action(api.talk.speak.aloud, { ...mine, what: "answer" }))).toMatch(
     /nothing to say/,

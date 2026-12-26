@@ -120,7 +120,8 @@ const inPart =
   async (job) => {
     try {
       const did = await one(job, bill);
-      return did.says === LOST ? null : did;
+      // "Order pizza for dinner": it did something, and not that. Only they know what they meant.
+      return did.says === LOST || did.no?.startsWith("That would leave") ? null : did;
     } catch (error) {
       if (error instanceof ConvexError) return null;
       throw error;

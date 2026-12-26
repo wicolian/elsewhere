@@ -94,8 +94,6 @@ const forOne = (rate: number) => ({ kind: "fixed window" as const, rate: rate / 
 const forAll = (rate: number, shards = 20) => ({ kind: "fixed window" as const, rate, period: DAY, shards });
 
 const LIMITS = {
-  // For everybody together: once it is awake, it is awake for all of them.
-  wake: { kind: "token bucket", rate: 1, period: 2 * MINUTE },
   dayPerVisitor: { kind: "fixed window", rate: 60, period: HOUR },
   dayPerAddress: forOne(FOR_ALL.day),
   dayPerDay: forAll(FOR_ALL.day),

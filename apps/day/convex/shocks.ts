@@ -2,8 +2,7 @@
 // elsewhere-ignore-file: the plans of a day are closed first
 import { applyShock, SAMPLES } from "day-rules";
 import { v } from "convex/values";
-import { internal } from "./_generated/api";
-import { env, mutation } from "./_generated/server";
+import { mutation } from "./_generated/server";
 import { enter, key, refuse } from "./access";
 import { openAsk } from "./desk";
 import { stopAsk } from "./agents/copies";
@@ -26,7 +25,6 @@ export const sample = mutation({
     const before = await load(ctx, day);
     await save(ctx, day, before, applyShock(before, shock));
     await ctx.db.patch("days", day._id, { shocks: [...day.shocks, which] });
-    if (env.AGENT_MODEL) await ctx.scheduler.runAfter(0, internal.think.warmUp, {});
     return shock.says;
   },
 });

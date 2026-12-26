@@ -15,6 +15,7 @@ import type * as agents_film from "../agents/film.js";
 import type * as agents_hedra from "../agents/hedra.js";
 import type * as agents_planner from "../agents/planner.js";
 import type * as ask from "../ask.js";
+import type * as awake from "../awake.js";
 import type * as brief from "../brief.js";
 import type * as clashes from "../clashes.js";
 import type * as compare from "../compare.js";
@@ -120,6 +121,7 @@ declare const fullApi: ApiFromModules<{
   "agents/hedra": typeof agents_hedra;
   "agents/planner": typeof agents_planner;
   ask: typeof ask;
+  awake: typeof awake;
   brief: typeof brief;
   clashes: typeof clashes;
   compare: typeof compare;

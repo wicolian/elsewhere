@@ -42,7 +42,7 @@ export const words = internalAction({
     }),
 });
 
-/** The first call after a quiet hour waits ten seconds for all of this to be loaded. So that happens while you still type. */
+/** Does nothing but load all of this, see `awake.ts`. */
 export const warm = internalAction({
   args: {},
   returns: v.null(),

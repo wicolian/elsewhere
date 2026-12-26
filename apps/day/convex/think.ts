@@ -32,10 +32,7 @@ export const work = internalAction({
     }),
 });
 
-/**
- * Does nothing but load this file. Something has just gone wrong, so somebody is about to ask, and loading the agents takes
- * longer than their first thought.
- */
+/** Does nothing but load this file, see `awake.ts`. */
 export const warmUp = internalAction({ args: {}, handler: async () => {} });
 
 export type Model = {

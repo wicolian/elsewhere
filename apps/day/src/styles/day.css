@@ -633,7 +633,7 @@
   color: var(--paper-lit);
 }
 /* Before anybody has said anything, the thing to tap says it all. */
-.day .planner:not(.answered):has(.chip) .says {
+.day .planner.hinted .says {
   display: none;
 }
 .day .planner:not(.answered) .speech .acts {

@@ -71,7 +71,7 @@ export function Planner({ app, plan, real, day, tell }: Props) {
 
   return (
     <section
-      className={`planner ${answer || isThinking ? "answered" : ""}`}
+      className={`planner ${answer || isThinking ? "answered" : canTalk && hint ? "hinted" : ""}`}
       aria-label="Talk to this planner"
     >
       <div className={`speech ${voice.state === "saying" ? "saying" : ""}`}>
@@ -102,7 +102,7 @@ export function Planner({ app, plan, real, day, tell }: Props) {
               Undo
             </button>
           )}
-          {!answer && !isThinking && canTalk && hint && (
+          {!answer && !isThinking && !voice.state && canTalk && hint && (
             <button type="button" className="chip" onClick={() => void ask(hint, false)}>
               {hint}
             </button>

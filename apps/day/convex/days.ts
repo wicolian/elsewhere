@@ -6,12 +6,11 @@ import type { Day } from "day-rules";
 import { v } from "convex/values";
 import { filmOf } from "./agents/film";
 import { accountOf, checkVisitor, enter, key, newToken, refuse } from "./access";
-import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
-import { env, mutation } from "./_generated/server";
+import { mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import { query } from "./elsewhere";
-import { atMostForAll, limiter } from "./limits";
+import { atMostForAll } from "./limits";
 import { load, rowsOf, save } from "./rows";
 import { NAME_CHARS } from "./sizes";
 import { titlesOf } from "./same";
@@ -55,23 +54,6 @@ export async function begin(
   return day;
 }
 
-/**
- * Somebody came in. After a quiet spell the first call to a model waits ten seconds for its code to be loaded, so that
- * happens while they look around. It says and changes nothing.
- */
-// elsewhere-ignore: it touches no day
-export const wake = mutation({
-  args: {},
-  returns: v.null(),
-  handler: async (ctx) => {
-    if (!env.READER_MODEL && !env.AGENT_MODEL) return null;
-    if (!(await limiter.limit(ctx, "wake")).ok) return null;
-    if (env.READER_MODEL) await ctx.scheduler.runAfter(0, internal.words.careful.warm, {});
-    if (env.AGENT_MODEL) await ctx.scheduler.runAfter(0, internal.think.warmUp, {});
-    return null;
-  },
-});
-
 // elsewhere-ignore: nobody has a plan yet for a day that is only just there
 export const start = mutation({
   args: { visitor: v.string(), sample: v.optional(v.string()), midnight: v.optional(v.number()) },
@@ -100,7 +82,6 @@ export const start = mutation({
       sample?.day ?? EMPTY,
     );
     if (!account) await ctx.db.insert("visits", { day, at: now });
-    if (env.READER_MODEL) await ctx.scheduler.runAfter(0, internal.words.careful.warm, {});
     return day;
   },
 });

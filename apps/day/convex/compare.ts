@@ -41,41 +41,55 @@ export type ToCompare = {
 
 export const plans = internalAction({
   args: { ask: v.id("asks") },
-  handler: (ctx, { ask }) =>
-    watched("compare.plans", async () => {
-      const seen: ToCompare = await ctx.runQuery(internal.crew.toCompare, { ask });
-      if (!seen) return void (await compared(ctx, { ask, marks: [], ways: [], best: [] }));
-      const { real, first, isSample, startedAt } = seen;
-      await traced({ ask, isSample, name: "Compare the eight", op: "day.compare" }, async (its) => {
-        const made: Made[] = await its.piece({ name: "read the eight days", op: "day.copy" }, () =>
-          Promise.all(
-            seen.made.map(async ({ at, ...one }) => ({
-              ...one,
-              day: await ctx.runQuery(internal.crew.dayIn, at),
-            })),
-          ),
-        );
-        const { ways, best } = its.piece({ name: "is any of them the same?", op: "day.rules" }, () => {
-          const ways = waysOn(real, made, first);
-          return { ways, best: ways.length ? early(real, made, ways) : lookAt(real, made) };
-        });
-        its.note({
-          "compare.sent_back": ways.length,
-          "compare.who": ways.map(({ agent }) => made.find((one) => one.agent === agent)!.key).join(),
-        });
-        const marks = made.map(({ mark }) => mark);
-        await its.piece({ name: "say who is first", op: "day.copy" }, () =>
-          compared(ctx, { ask, marks, ways, best }),
-        );
-        // Nobody goes again, so this is what somebody was waiting for.
-        if (!ways.length)
-          its.told({
-            ...{ name: "asked for eight to eight ready", op: "day.ask" },
-            ...{ from: new Date(startedAt), to: new Date() },
-          });
-      });
-    }),
+  handler: (ctx, { ask }) => watched("compare.plans", () => compareThem(ctx, ask)),
 });
+
+/** The same day is the same object. What the rules find out about a day is kept with the object, and it takes them long. */
+export type Known = (day: Day) => Day;
+export function known(): Known {
+  const days = new Map<string, Day>();
+  return (day) => {
+    const all = JSON.stringify(day),
+      had = days.get(all);
+    if (!had) days.set(all, day);
+    return had ?? day;
+  };
+}
+
+export async function compareThem(ctx: ActionCtx, ask: Id<"asks">, same: Known = known()): Promise<void> {
+  const seen: ToCompare = await ctx.runQuery(internal.crew.toCompare, { ask });
+  if (!seen) return void (await compared(ctx, { ask, marks: [], ways: [], best: [] }));
+  const { first, isSample, startedAt } = seen,
+    real = same(seen.real);
+  await traced({ ask, isSample, name: "Compare the eight", op: "day.compare" }, async (its) => {
+    const made: Made[] = await its.piece({ name: "read the eight days", op: "day.copy" }, () =>
+      Promise.all(
+        seen.made.map(async ({ at, ...one }) => ({
+          ...one,
+          day: await ctx.runQuery(internal.crew.dayIn, at),
+        })),
+      ),
+    );
+    const { ways, best } = its.piece({ name: "is any of them the same?", op: "day.rules" }, () => {
+      const ways = waysOn(real, made, first);
+      return { ways, best: ways.length ? early(real, made, ways) : lookAt(real, made) };
+    });
+    its.note({
+      "compare.sent_back": ways.length,
+      "compare.who": ways.map(({ agent }) => made.find((one) => one.agent === agent)!.key).join(),
+    });
+    const marks = made.map(({ mark }) => mark);
+    await its.piece({ name: "say who is first", op: "day.copy" }, () =>
+      compared(ctx, { ask, marks, ways, best }),
+    );
+    // Nobody goes again, so this is what somebody was waiting for.
+    if (!ways.length)
+      its.told({
+        ...{ name: "asked for eight to eight ready", op: "day.ask" },
+        ...{ from: new Date(startedAt), to: new Date() },
+      });
+  });
+}
 const compared = (ctx: ActionCtx, news: FunctionArgs<typeof internal.crew.compared>) =>
   patiently(() => ctx.runMutation(internal.crew.compared, news));
 

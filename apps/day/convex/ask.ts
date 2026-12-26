@@ -63,6 +63,7 @@ export async function startAsk(
     kept: null,
     startedAt: Date.now(),
     readyAt: null,
+    ...(model ? { watched: true } : {}),
     ...(life === ASK_LIFE_MS ? {} : { life }),
   });
   const recorded = model ? undefined : recordingOf(day, now);

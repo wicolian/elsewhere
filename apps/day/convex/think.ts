@@ -3,12 +3,17 @@
 // does is in `agents/planner.ts`. How the model is reached, and what it cost, is here.
 import { getServiceToken } from "convex/server";
 import { v } from "convex/values";
+import { canBeOutdone, plan, promise, TEMPERS } from "day-rules";
+import type { Day } from "day-rules";
 import { internal } from "./_generated/api";
 import { internalAction } from "./_generated/server";
+import type { Id } from "./_generated/dataModel";
 import type { ActionCtx } from "./_generated/server";
 import { onHedra } from "./agents/hedra";
-import { plan } from "./agents/planner";
+import { plan as letPlan } from "./agents/planner";
 import type { Brief, Job } from "./agents/planner";
+import { compareThem, known } from "./compare";
+import type { Known } from "./compare";
 import { GATEWAY } from "./gateway";
 import { DOLLAR, PRICE_PER_TOKEN, SPEND_PER_RUN } from "./limits";
 import { report, watched } from "./report";
@@ -16,43 +21,93 @@ import { traced } from "./trace";
 import type { Piece } from "./trace";
 
 const loadedAt = Date.now();
+/**
+ * The eight think, and are compared, and whoever has the same day as somebody else thinks again. All in one action: another
+ * one would have to be started, and would find out about the day all over again what this one knows already.
+ */
 export const work = internalAction({
   args: { ask: v.id("asks") },
-  handler: (ctx, args) =>
+  handler: (ctx, { ask }) =>
     watched("think.work", async () => {
-      const began = Date.now();
-      const [found, model] = await Promise.all([ctx.runQuery(internal.crew.briefs, args), theModel()]);
-      if (!found) return;
-      const { takenIn, ...rest } = found;
-      const taken = await Promise.all(takenIn.map((at) => ctx.runQuery(internal.crew.dayIn, at)));
-      const brief: Brief = { ...rest, taken };
-      const hedra = await onHedra(ctx, brief);
-      const { isSample, startedAt } = brief,
-        isAgain = brief.jobs.every(({ others }) => others);
-      const what = isAgain ? "Another go" : "Eight planners";
-      await traced(
-        {
-          ...{ ask: args.ask, isSample, name: what, op: "day.plan", since: isAgain ? began : startedAt },
-          facts: { "day.planners": brief.jobs.length, "day.things": brief.day.things.length },
-        },
-        (its) => {
-          // Nothing of ours runs before this file is loaded, so only the clock can tell that somebody waited for it.
-          if (!isAgain)
-            its.told({
-              ...{ name: "wait for a server", op: "day.queue", from: new Date(startedAt), to: new Date(began) },
-              facts: { "server.cold": loadedAt > startedAt },
-            });
-          its.told({ name: "read the day", op: "day.copy", from: new Date(began), to: new Date() });
-          return Promise.all(
-            brief.jobs.map((job) => {
-              const own = hedra.get(job.agent);
-              return think(ctx, brief, job, [...(own ? [own] : []), ...(model ? [model] : [])], its);
-            }),
-          );
-        },
-      );
+      const began = Date.now(),
+        same = known();
+      try {
+        for (let isFirst = true; await round(ctx, ask, same, isFirst ? began : null); isFirst = false);
+      } finally {
+        await ctx.runMutation(internal.crew.letGo, { ask });
+      }
     }),
 });
+
+/** Everybody who has to think does, and then all eight are compared. False when that was the last time. */
+async function round(ctx: ActionCtx, ask: Id<"asks">, same: Known, began: number | null): Promise<boolean> {
+  const from = new Date(began ?? Date.now());
+  const [found, model] = await Promise.all([ctx.runQuery(internal.crew.briefs, { ask }), theModel()]);
+  if (found) {
+    const { takenIn, ...rest } = found;
+    const taken = await Promise.all(takenIn.map((at) => ctx.runQuery(internal.crew.dayIn, at)));
+    const brief: Brief = { ...rest, day: same(rest.day), taken };
+    const hedra = await onHedra(ctx, brief);
+    const { isSample, startedAt, jobs, day } = brief;
+    await traced(
+      {
+        ...{ ask, isSample, name: began ? "Eight planners" : "Another go", op: "day.plan" },
+        since: began ? startedAt : from.getTime(),
+        facts: { "day.planners": jobs.length, "day.things": day.things.length },
+      },
+      async (its) => {
+        // Nothing of ours runs before this file is loaded, so only the clock can tell that somebody waited for it.
+        if (began)
+          its.told({
+            ...{ name: "wait for a server", op: "day.queue", from: new Date(startedAt), to: from },
+            facts: { "server.cold": loadedAt > startedAt },
+          });
+        its.told({ name: "read the day", op: "day.copy", from, to: new Date() });
+        const thinking = Promise.all(
+          jobs.map((job) => {
+            const own = hedra.get(job.agent);
+            return think(ctx, brief, job, [...(own ? [own] : []), ...(model ? [model] : [])], its);
+          }),
+        );
+        if (began) await lookAhead(day, its);
+        await thinking;
+      },
+    );
+  }
+  const isMine = await whenAllAreDone(ctx, ask);
+  if (isMine) await compareThem(ctx, ask, same);
+  return isMine;
+}
+
+/** So long until all eight have sent their question off. Then nobody needs this machine until the first answer is there. */
+const SENT_MS = 350;
+/**
+ * What comes after the thinking needs a long look at every way the day can go. It is taken now, while all eight wait for the
+ * model, and kept with the day.
+ */
+async function lookAhead(day: Day, its: Piece) {
+  await soon(SENT_MS);
+  its.piece({ name: "look ahead", op: "day.rules" }, () => {
+    for (const { key } of TEMPERS) {
+      const { day: made } = plan(day, key);
+      promise(key, day, made);
+      canBeOutdone(day, { key, day: made });
+    }
+  });
+}
+const soon = (ms: number) => new Promise((done) => setTimeout(done, ms));
+
+/** The rules may still be at it, for whoever they took over from. They need a second or two. */
+const LOOK_MS = 100,
+  RULES_NEED_MS = 10_000;
+async function whenAllAreDone(ctx: ActionCtx, ask: Id<"asks">): Promise<boolean> {
+  for (const since = Date.now(); Date.now() - since < RULES_NEED_MS; await soon(LOOK_MS)) {
+    const isMine = await ctx.runMutation(internal.crew.claim, { ask });
+    if (isMine === null) return false;
+    if (isMine) return true;
+  }
+  return false;
+}
 
 /** Does nothing but load this file, see `awake.ts`. */
 export const warmUp = internalAction({ args: {}, handler: async () => {} });
@@ -136,7 +191,7 @@ async function think(ctx: ActionCtx, brief: Brief, job: Job, models: Model[], it
       };
       spent = await its.piece(
         { name: `invoke_agent ${job.temper}`, op: "gen_ai.invoke_agent", facts },
-        (its) => plan(ctx, brief, job, model, so, its),
+        (its) => letPlan(ctx, brief, job, model, so, its),
       );
       [by, problem] = [model.name, null];
       break;

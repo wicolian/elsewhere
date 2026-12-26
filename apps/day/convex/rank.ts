@@ -11,7 +11,7 @@ import { limiter, SPEND_PER_RUN } from "./limits";
 type Agent = Doc<"agents">;
 
 /** Everybody with a better way than the day they made goes again: a model once, and after that the rules. */
-export async function sendBack(ctx: MutationCtx, ask: Id<"asks">, agents: Agent[], ways: Again[]) {
+export async function sendBack(ctx: MutationCtx, ask: Doc<"asks">, agents: Agent[], ways: Again[]) {
   let isThinking = false;
   for (const { agent: id, pulls: todo, doing, byRules } of ways) {
     const agent = agents.find(({ _id }) => _id === id);
@@ -22,7 +22,8 @@ export async function sendBack(ctx: MutationCtx, ask: Id<"asks">, agents: Agent[
     if (mode === "ai") isThinking = true;
     else await ctx.scheduler.runAfter(0, internal.crew.step, { agent: id, lease });
   }
-  if (isThinking) await ctx.scheduler.runAfter(0, internal.think.work, { ask });
+  // The action that thought for them the first time sees it by itself, when it is still there.
+  if (isThinking && !ask.watched) await ctx.scheduler.runAfter(0, internal.think.work, { ask: ask._id });
 }
 
 const canPay = async (ctx: MutationCtx) =>

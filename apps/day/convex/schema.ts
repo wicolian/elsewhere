@@ -298,6 +298,8 @@ export default defineSchema({
     readyAt: v.union(v.number(), v.null()),
     /** All eight are done, and one step is comparing them. */
     comparing: v.optional(v.boolean()),
+    /** The action that thinks for them is still there, and compares them itself as soon as nobody is at work. */
+    watched: v.optional(v.boolean()),
     /** The best of those that are settled, while the others try again. Nobody waits for those, and it stays our pick. */
     first: v.optional(v.id("agents")),
     /** How long it is of use, when that is longer than usual. */

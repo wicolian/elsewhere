@@ -332,12 +332,33 @@ export const ready = internalMutation({
   args: { ask: v.id("asks") },
   handler: async (ctx, { ask: id }) => {
     const ask = await ctx.db.get("asks", id);
-    if (ask?.state !== "working" || ask.comparing) return;
-    if ((await agentsOf(ctx, id)).some(isWorking)) return;
-    await ctx.db.patch("asks", id, { comparing: true });
+    if (!ask || ask.watched || !(await mayCompare(ctx, ask))) return;
     await ctx.scheduler.runAfter(0, internal.compare.plans, { ask: id });
   },
 });
+/** The same, for the action that has been there all along: true when it is to compare them now, and null when nobody waits. */
+export const claim = internalMutation({
+  args: { ask: v.id("asks") },
+  handler: async (ctx, { ask: id }): Promise<boolean | null> => {
+    const ask = await ctx.db.get("asks", id);
+    return ask?.state === "working" && ask.watched ? await mayCompare(ctx, ask) : null;
+  },
+});
+/** The action that thinks is about to end. Whoever is still at work gets compared the other way. */
+export const letGo = internalMutation({
+  args: { ask: v.id("asks") },
+  handler: async (ctx, { ask: id }) => {
+    const ask = await ctx.db.get("asks", id);
+    if (!ask?.watched) return;
+    await ctx.db.patch("asks", id, { watched: undefined, comparing: undefined });
+    if (ask.state === "working") await ctx.scheduler.runAfter(0, internal.crew.ready, { ask: id });
+  },
+});
+async function mayCompare(ctx: MutationCtx, { _id, state, comparing }: Doc<"asks">): Promise<boolean> {
+  if (state !== "working" || comparing || (await agentsOf(ctx, _id)).some(isWorking)) return false;
+  await ctx.db.patch("asks", _id, { comparing: true });
+  return true;
+}
 const isWorking = ({ state }: Doc<"agents">) => state === "working";
 
 /** Says whether a plan is still the one that was looked at. */
@@ -384,7 +405,7 @@ export const compared = internalMutation({
     ),
     best: v.array(v.object({ agent: v.id("agents"), ...looked.fields })),
   },
-  handler: async (ctx, { ask: id, marks, ways, best }) => {
+  handler: async (ctx, { ask: id, marks, ways, best }): Promise<void> => {
     const ask = await ctx.db.get("asks", id);
     if (ask?.state !== "working") return;
     const agents = await agentsOf(ctx, id);
@@ -395,7 +416,7 @@ export const compared = internalMutation({
       const first =
         ask.first ?? best.find(({ agent }) => isGood(agents.find(({ _id }) => _id === agent)!))?.agent;
       await ctx.db.patch("asks", id, { first });
-      await sendBack(ctx, id, agents, ways);
+      await sendBack(ctx, ask, agents, ways);
     } else await ctx.scheduler.runAfter(0, internal.crew.ready, { ask: id });
   },
 });

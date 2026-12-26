@@ -432,21 +432,21 @@
 }
 
 /* What to do with a plan: keep it, or have it changed. On a phone, keeping it comes first. */
-.day .decide {
+.day .with-planner {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 32px;
   margin: 12px 0 20px;
 }
-.day .decide .keep {
+.day .with-planner .keep {
   order: 1;
   flex: none;
   flex-direction: column;
   gap: 4px;
   margin: 0;
 }
-.day .decide .go {
+.day .with-planner .go {
   white-space: nowrap;
   padding-inline: 24px;
 }
@@ -565,7 +565,7 @@
   opacity: 1;
 }
 @media (max-width: 759px) {
-  .day .decide {
+  .day .with-planner {
     flex-direction: column;
     align-items: stretch;
     gap: 16px;
@@ -579,7 +579,7 @@
     justify-content: flex-end;
     margin-top: -6px;
   }
-  .day .decide .keep {
+  .day .with-planner .keep {
     order: 0;
     flex-direction: row;
   }

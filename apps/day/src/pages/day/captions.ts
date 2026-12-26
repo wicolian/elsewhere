@@ -1,4 +1,4 @@
-import { clock, nameOf, type Day, type Thing } from "day-rules";
+import { clock, nameOf, type Day, type Thing, type Unkept } from "day-rules";
 import { apart } from "../../../convex/phone/wording";
 import type { Plan } from "../../live/types";
 import { clamp, type Model, place } from "../../land/layout";
@@ -19,11 +19,15 @@ export function difference(day: Day, t: Thing, was?: Thing) {
   return lost ? "Without " + nameOf(day, lost) : "";
 }
 
+/** What no plan can do is said once, above them, and not in every row. */
+export const canBeKept = ({ never }: Unkept) => !never;
+
 /** Start with what sets the plan apart, using the same ordering as the text message. */
 export function cost(day: Day, plan: Plan, plans: Plan[]) {
   if (plan.failed) return plan.problems[0] ?? "No repair found";
   if (plan.problems.length) return plan.problems[0];
-  if (plan.unkept.length) return plan.unkept[0]!.says;
+  const missed = plan.unkept.find(canBeKept);
+  if (missed) return missed.says;
   const deltas = apart(
     plan.changes,
     plans.map((p) => p.changes),

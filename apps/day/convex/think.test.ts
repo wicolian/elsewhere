@@ -220,3 +220,15 @@ test("a model that does what they asked every plan not to do hears it, and else 
   expect(JSON.stringify(agents.map(({ changes }) => changes))).not.toContain("Maya");
   expect(JSON.stringify(heard)).toContain("asked something of every plan");
 }, 30_000);
+
+test("what a model leaves behind may be beyond repair, and then the rules begin again from the day as it broke", async () => {
+  const day = await a.t.mutation(api.days.start, { visitor: ME, sample: "student" });
+  await a.t.mutation(api.shocks.sample, { day, visitor: ME, shock: "exam" });
+  // Two hours of revision, moved to eight in the morning. No lever brings that day back into shape for whoever asks for help.
+  model = ({ messages }) =>
+    messages.some(({ role }) => role === "tool")
+      ? Response.json(answer({ messages: Array(9).fill({ role: "assistant", content: "" }) }))
+      : pulls(["move", { thing: "revise", start: 480 }]);
+  const { agents } = await done(await ask(day));
+  expect(agents.map(({ problems }) => problems)).toEqual(Array(8).fill([]));
+}, 30_000);

@@ -8,7 +8,7 @@ import { Steer } from "./Asked";
 import { Care } from "./Care";
 import { Tell } from "./Dock";
 import { Ruler } from "./Ruler";
-import { cost } from "./captions";
+import { canBeKept, cost } from "./captions";
 import { rowBox, useSize } from "./measure";
 import { daysOf, madeBy } from "./words";
 
@@ -43,6 +43,10 @@ export function Eight(props: Props) {
           ? `${ai} by AI, ${finished} by rules`
           : "Eight AI planners, finished by rules"
         : "Eight AI planners";
+  const never = new Set(
+    plans.flatMap(({ unkept }) => unkept.filter((one) => !canBeKept(one)).map(({ wish }) => wish)),
+  );
+  const lost = (real.wishes ?? []).filter(({ key }) => never.has(key)).map(({ says }) => says);
   return (
     <main className="comparison">
       <div className="compare-head">
@@ -55,6 +59,7 @@ export function Eight(props: Props) {
               : `${ready} of ${plans.length} ready`}
           </h1>
           <p>{summary}. Colour shows changes.</p>
+          {!!lost.length && <p className="warning">No plan can keep to this: {lost.join(", ")}</p>}
         </div>
         <Steer app={app} takeBack={takeBack} tell={done && successes.length ? help : undefined} />
         <div className="another">
@@ -111,7 +116,9 @@ function Row({ app, real, plan, same, box, span, order, plans, open }: RowProps)
       <button disabled={pending || plan.failed} onClick={() => open(plan.key)} title={madeBy(plan)}>
         <span className="row-name" style={{ width: mobile ? "100%" : names }}>
           <strong>{plan.name}</strong>
-          <span className={!pending && (plan.problems.length || plan.unkept.length) ? "warning" : ""}>
+          <span
+            className={!pending && (plan.problems.length || plan.unkept.some(canBeKept)) ? "warning" : ""}
+          >
             {says}
           </span>
           {same > 0 && <small>{same === 1 ? "One more agrees" : same + " more agree"}</small>}

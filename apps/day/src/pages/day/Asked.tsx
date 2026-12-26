@@ -26,7 +26,7 @@ export function Steer({ app, takeBack = app.takeBack, tell }: SteerProps) {
     <button
       key={key}
       type="button"
-      className="tag"
+      className="wish"
       aria-label={`Take back: ${says}`}
       onClick={() => takeBack(key)}
     >
@@ -42,7 +42,7 @@ export function Steer({ app, takeBack = app.takeBack, tell }: SteerProps) {
     );
   return (
     <form
-      className="steer field"
+      className="steer asking"
       onSubmit={(event) => {
         event.preventDefault();
         if (text.trim()) tell(text.trim());

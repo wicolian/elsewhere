@@ -82,8 +82,9 @@ export const step = internalMutation({
     const agent = await atWork(ctx, args);
     if (!agent) return;
     let { todo, plans } = agent;
-    // From a copy in which Dad has been asked already, there is no way to a day in which nobody asks Dad.
-    const isAfresh = !todo && missesAWish(agent);
+    // From a copy in which Dad has been asked already, there is no way to a day in which nobody asks Dad. And what a model
+    // left behind may be beyond repair: when it is still broken after one plan, the next one is for the day as it broke.
+    const isAfresh = !todo && (missesAWish(agent) || (plans > 0 && isBroken(agent)));
     if (!todo) {
       const row = (await ctx.db.get("days", agent.day))!;
       const day: Day = isAfresh
@@ -93,7 +94,12 @@ export const step = internalMutation({
       plans++;
     }
     // Nothing they know helps here. What is still broken is worth telling all the same.
-    if (!todo.length) return void (await finishAgent(ctx, { ...agent, ...(await pullFor(ctx, agent, [])) }));
+    if (!todo.length) {
+      const now = { ...agent, ...(await pullFor(ctx, agent, [])) };
+      if (plans !== 1 || !isBroken(now)) return void (await finishAgent(ctx, now));
+      await ctx.db.patch("agents", agent._id, { outcome: now.outcome, plans });
+      return void (await ctx.scheduler.runAfter(STEP_MS, internal.crew.step, args));
+    }
     const { told, outcome, doing } = await pullFor(ctx, agent, todo.slice(0, LEVERS_PER_STEP), {
       strict: true,
       isAfresh,
@@ -104,7 +110,7 @@ export const step = internalMutation({
     // What a model did before may not fit any more. Then the rules go on from here, as they do for a live one.
     if (agent.mode === "replay" && (refused || (!rest.length && outcome?.problems.length)))
       return void (await handToRules(ctx, now));
-    const again = refused || (!rest.length && missesAWish(now));
+    const again = refused || (!rest.length && (missesAWish(now) || (plans === 1 && isBroken(now))));
     if (again ? plans >= PLANS : !rest.length) return void (await finishAgent(ctx, now));
     // After a refusal the day has moved on under the plan. Look again and make a new one from here.
     await ctx.db.patch("agents", agent._id, { outcome, doing, plans, todo: again ? null : rest });
@@ -181,6 +187,7 @@ export const thought = internalMutation({
   },
 });
 
+const isBroken = ({ outcome }: Pick<Doc<"agents">, "outcome">) => !!outcome?.problems.length;
 /** Something they asked of every plan that this one could do, and does not. */
 const missesAWish = ({ outcome }: Pick<Doc<"agents">, "outcome">) =>
   outcome?.unkept?.some(({ never }) => !never) ?? false;

@@ -16,29 +16,38 @@ const WHY: Partial<Record<TemperKey, [whole: string, partly: string]>> = {
 
 /**
  * What a plan calls off although nothing was wrong with it, and why: "To free your evening, dinner with Jo waits for another
- * day." It belongs first, before anything else the plan says. Null when all that it gives up had to give way.
+ * day." It belongs first, before anything else the plan says. `things` are the keys of what it is about. Null when all that it
+ * gives up had to give way.
  */
-export function forItsName(temper: TemperKey, real: Day, made: Day): string | null {
+export function forItsName(
+  temper: TemperKey,
+  real: Day,
+  made: Day,
+): { says: string; things: string[] } | null {
   const [before, after] = granted(real, made) as [Day, Day],
     why = WHY[temper];
   if (!why) return null;
-  const isTrue = TEMPERS.find(({ key }) => key === temper)!.keeps(measure(before, after));
+  const { does, keeps } = TEMPERS.find(({ key }) => key === temper)!,
+    did = measure(before, after);
+  /** Nothing else would break with it back on the day, and the name would be less true. A call never kept anybody from staying in. */
+  const isFor = (was: Thing) => {
+    const back = { ...after, things: after.things.map((t) => (t.key === was.key ? was : t)) };
+    return !troubles(back, before).length && does(measure(before, back)) < does(did);
+  };
   const inTrouble = new Set(troubles(before, before).flatMap(({ things }) => things.map(({ key }) => key)));
   const given = before.things.flatMap((was) => {
     const now = after.things.filter((t) => cameFrom(before, t) === was);
     if (was.state !== "on" || !isAhead(before, was) || inTrouble.has(was.key)) return [];
-    return now[0] && now.every((t) => t.state !== "on") && couldStay(before, after, was) ? [now[0]] : [];
+    return now[0] && now.every((t) => t.state !== "on") && isFor(was) ? [now[0]] : [];
   });
   const says = [
     those(given, "later", "waits", "for another day"),
     those(given, "off", "is", "off today"),
   ].filter(Boolean);
-  return says.length ? `${why[isTrue ? 0 : 1]}, ${says.join(", and ")}.` : null;
+  return says.length
+    ? { says: `${why[keeps(did) ? 0 : 1]}, ${says.join(", and ")}`, things: given.map(({ key }) => key) }
+    : null;
 }
-
-/** Nothing else would break with it back on the day. */
-const couldStay = (before: Day, after: Day, was: Thing) =>
-  !troubles({ ...after, things: after.things.map((t) => (t.key === was.key ? was : t)) }, before).length;
 
 function those(all: Thing[], state: Thing["state"], verb: string, rest: string): string | null {
   const some = all.filter((t) => t.state === state),

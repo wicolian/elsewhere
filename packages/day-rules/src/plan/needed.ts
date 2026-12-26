@@ -3,6 +3,7 @@ import type { Measure } from "../measure.ts";
 import { troubles } from "../problems.ts";
 import type { Temper } from "../tempers.ts";
 import type { Day } from "../types.ts";
+import { hoursOf } from "./options.ts";
 import { follow } from "./pulls.ts";
 import type { Plan, Pull } from "./pulls.ts";
 
@@ -36,6 +37,7 @@ export function trimmer(before: Day): Trim {
         less &&
         less.problems <= now.problems &&
         !hasReason(now.measure, less.measure, temper) &&
+        !isTooLate(before, now.plan.day, less.plan.day) &&
         fine(less.plan)
       )
         return trim(less.plan, temper, fine);
@@ -43,6 +45,15 @@ export function trimmer(before: Day): Trim {
     return plan;
   };
 }
+
+/** A dinner that begins late was made shorter because the kitchen closes, and no checker knows when that is. */
+const isTooLate = (before: Day, now: Day, less: Day) =>
+  less.things.some((t) => {
+    const short = now.things.find(({ key }) => key === t.key),
+      was = before.things.find(({ key }) => key === t.key);
+    if (!short || !was || t.state !== "on" || t.start === was.start) return false;
+    return t.start === short.start && t.end > short.end && t.start > hoursOf(before, was)[1];
+  });
 
 /** The plan does clearly more of what its name says, or it asks less of whoever helps most: you take Leo back when Dad had him for hours. */
 const hasReason = (now: Measure, less: Measure, temper: Temper) =>

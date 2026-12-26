@@ -3,8 +3,9 @@ import { isDear, personOf, toMe } from "./words.ts";
 
 const ILL =
   /\b(?:fevers?|sick|ill|unwell|flu|cold|cough\w*|temperature|vomit\w*|thr[eo]w(?:ing)? up|stomach|tummy|bug|pox|covid|rash|infection|headache|migraine|dizzy|lice|poorly|pain|injur\w*|hurt|sprain\w*|depress\w*|anxi\w*|panic|period|pregnan\w*|hung ?over|exhausted)\b/i;
-/** A sprained ankle is no illness. */
-const HURT = /\b(?:injur\w*|hurt|sprain\w*|twist\w*)\b/i;
+/** A sprained ankle is no illness, and a broken one is none either. */
+const HURT =
+  /\b(?:injur\w*|hurt|sprain\w*|twist\w*|fractur\w*|(?:broke|broken|tore|pulled|cut|burnt|burned) your)\b/i;
 const WORSE =
   /\b(?:hospital|ambulance|emergency|a ?& ?e|accident|surgery|operation|died|dead|death|passed away|funeral|cancer|stroke|heart attack|broke (?:his|her|their|my|your|an?) (?:arm|leg|wrist|foot|ankle|hip|hand|finger|nose|back))\b/i;
 const CHILD = /\b(?:child|children|kids?|son|daughter|baby|toddler)\b/i;

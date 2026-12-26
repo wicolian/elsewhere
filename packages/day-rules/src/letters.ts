@@ -1,7 +1,10 @@
+import { causeOf, FELL_APART } from "./cause.ts";
 import { kindOf } from "./kinds.ts";
 import { literal } from "./literal.ts";
 import { news, ASKS } from "./news.ts";
 import type { News } from "./news.ts";
+import { originOf } from "./parts.ts";
+import { inThing } from "./problems.ts";
 import { isLaterOne, laterOne } from "./rebook.ts";
 import { reason } from "./reason.ts";
 import { HOME } from "./types.ts";
@@ -15,6 +18,7 @@ import {
   inside,
   list,
   nameThing,
+  ofTheirs,
   personOf,
   takenAlong,
   upper,
@@ -24,18 +28,30 @@ import {
 
 export type Letter = { to: string; asks: boolean; about: string[]; text: string };
 
-/** `why` is the reason you give, when it is not the last thing that went wrong. `noes` said no before this, and get a thank you. */
+/** `why` is the reason you give everybody. Without it each of them hears what broke the thing they are in. `noes` said no before this, and get a thank you. */
 export type Said = { why?: string | null; noes?: readonly string[] };
 
 /** What you would text everybody the change touches. One letter a person, never two. */
-export function letters(before: Day, after: Day, { why = after.wrong, noes = [] }: Said = {}): Letter[] {
+export function letters(before: Day, after: Day, { why, noes = [] }: Said = {}): Letter[] {
   const byPerson = new Map<string, News[]>();
   for (const item of news(before, after)) byPerson.set(item.who, [...(byPerson.get(item.who) ?? []), item]);
   return [...byPerson].map(([to, items]) => ({
     to,
     asks: items.some((n) => needsYes(n, personOf(after, to)!)),
     about: [...new Set(items.map((n) => n.now.key))],
-    text: write({ ...after, wrong: why }, personOf(after, to)!, items, noes.includes(to)),
+    text: write(
+      after,
+      personOf(after, to)!,
+      items,
+      noes.includes(to),
+      why !== undefined || after.wrong === null
+        ? [why ?? after.wrong].flatMap((one) => one ?? [])
+        : causeOf(
+            before,
+            after.wrong,
+            items.map(({ was, now }) => was ?? now),
+          ),
+    ),
   }));
 }
 
@@ -44,26 +60,31 @@ const needsYes = ({ kind }: News, to: Person) => ASKS.has(kind) && !(kind === "l
 
 /** You know it because they told you. */
 const CANT = /\bcan(?:['’]?t|not)\b|\bnot coming\b|\bcancel/i,
-  THANKS = "Thank you for telling me.";
+  THANKS = "Thank you for telling me.",
+  CHANGED = "My day just changed.";
 
-function write(day: Day, to: Person, items: News[], saidNo: boolean): string {
-  const said = sentences(day, to, items).map((s, i) =>
-    i === 0 || !/^(Could|Can) /.test(s) ? s : `And ${s.charAt(0).toLowerCase()}${s.slice(1)}`,
-  );
+/** `causes`: empty when nothing went wrong, and null when nobody can tell which of the troubles it was. */
+function write(day: Day, to: Person, items: News[], saidNo: boolean, causes: string[] | null): string {
+  const said = sentences(day, to, items)
+    .map((s) => ofTheirs(s, to.name, "your"))
+    .map((s, i) =>
+      i === 0 || !/^(Could|Can) /.test(s) ? s : `And ${s.charAt(0).toLowerCase()}${s.slice(1)}`,
+    );
   if (to.role === "desk") return ["Hello.", ...said, "Thank you."].join(" ");
   // Nobody has to tell Priya that her call was moved.
-  const isTheirs = items.some(
-    (n) =>
-      n.kind !== "take" && kindOf(n.now.title) !== null && kindOf(n.now.title) === kindOf(day.wrong ?? ""),
-  );
-  const why =
-    !day.wrong || isTheirs
-      ? "My day just changed."
-      : !day.wrong.includes(to.name)
-        ? reason(day, to, day.wrong)
-        : CANT.test(day.wrong)
+  const isTheirs = (wrong: string) =>
+    items.some(
+      (n) => n.kind !== "take" && kindOf(n.now.title) !== null && kindOf(n.now.title) === kindOf(wrong),
+    );
+  const whyOf = (wrong: string) =>
+    isTheirs(wrong)
+      ? CHANGED
+      : !wrong.includes(to.name)
+        ? reason(day, to, wrong)
+        : CANT.test(wrong)
           ? THANKS
-          : "My day just changed.";
+          : CHANGED;
+  const why = !causes ? FELL_APART : [...new Set(causes.map(whyOf))].join(" ") || CHANGED;
   const bye = items.some((n) => n.kind === "take" || n.kind === "drive")
     ? "It would save my day."
     : items.some((n) => needsYes(n, to))
@@ -89,9 +110,23 @@ function sentences(day: Day, to: Person, items: News[]): string[] {
     ...new Set(
       items
         .filter((n) => n.kind !== "take" && !(n.kind === "handed" && isSaid(to, n, items)))
-        .map((n) => sentence(day, to, n)),
+        .map((n, _, all) => together(day, to, n, all)),
     ),
   ];
+}
+/** What two others do now, one after the other, is one sentence: "I will, and Jo from 12:50 pm." */
+function together(day: Day, to: Person, news: News, all: News[]): string {
+  const { kind, was, now } = news;
+  if (kind !== "released" && kind !== "handed") return sentence(day, to, news);
+  const parts = all
+      .filter((n) => n.kind === kind && n.was === was && n.now.title === now.title)
+      .sort((a, b) => a.now.start - b.now.start),
+    [first, ...rest] = parts.filter((n, i) => n.now.doer !== parts[i - 1]?.now.doer);
+  const more = rest.map(
+    ({ now: { doer, start } }) => `${doer === "you" ? "I" : whoIn(day, doer)} from ${clock(start)}`,
+  );
+  const says = sentence(day, to, first!);
+  return more.length ? `${says.replace(/\.$/, "")}, ${more.length < 2 ? "and " : ""}${list(more)}.` : says;
 }
 /** "Could Dad come at 3 pm instead of me at 10 am?" says who comes as well. */
 const isSaid = (to: Person, { now }: News, items: News[]) =>
@@ -152,6 +187,12 @@ function released(day: Day, to: Person, thing: Thing): string {
   if (child) return `take ${inside(child.name)} to ${nameThing({ title: childless(thing.title, child) })}`;
   return `${verb === "be" ? "be home for" : verb} ${theirs(to, thing)}`;
 }
+
+/** Jo takes the afternoon, and Dad still has the morning. He is not to go home. */
+const hasTheRest = (day: Day, to: Person, thing: Thing): boolean =>
+  day.things.some(
+    (t) => t !== thing && t.state === "on" && originOf(t.key) === originOf(thing.key) && inThing(t, to.key),
+  );
 
 /** They come to you: the plumber, or the health visitor. */
 const isVisit = (to: Person, thing: Thing) =>
@@ -214,7 +255,7 @@ function sentence(day: Day, to: Person, { kind, was, now }: News): string {
       return `Could you give ${who === "I" ? "me" : who} a lift? ${who} ${has} to ${goal} at ${clock(now.start)}.`;
     }
     case "released":
-      return `You don't need to ${released(day, to, now)} any more. ${now.doer === "you" ? "I" : upper(whoIn(day, now.doer))} will.`;
+      return `You don't need to ${released(day, to, now)} ${hasTheRest(day, to, now) ? `from ${clock(now.start)} to ${clock(now.end)}` : "any more"}. ${now.doer === "you" ? "I" : upper(whoIn(day, now.doer))} will.`;
     case "short":
       return `I have to leave ${it} at ${clock(now.end)}.`;
     default: {

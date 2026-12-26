@@ -28,6 +28,7 @@ export async function load(ctx: Reader, row: Doc<"days">): Promise<Day> {
     rowsOf(ctx, "things", row._id),
     rowsOf(ctx, "blocks", row._id),
   ]);
+  const typed = row.troubles?.filter(({ acts }) => acts).length ?? 0;
   return {
     minute: minuteOf(row.midnight, ctx.now?.() ?? Date.now()),
     travel: row.travel,
@@ -36,6 +37,7 @@ export async function load(ctx: Reader, row: Doc<"days">): Promise<Day> {
     things: things.map(bare),
     blocks: blocks.map(bare),
     ...(row.wishes?.length ? { wishes: row.wishes } : {}),
+    ...(row.shocks.length + typed > 1 ? { several: true as const } : {}),
     ...(row.troubles?.length ? { troubles: row.troubles } : {}),
   };
 }

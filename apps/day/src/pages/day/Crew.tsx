@@ -65,7 +65,7 @@ export function OnFilm({ of, does, ended }: OnFilmProps) {
   );
 }
 
-type PitchProps = { app: DayApp; plan: Plan; begins: boolean; heard(): void };
+type PitchProps = { app: DayApp; plan: Plan; begins: boolean; heard(isWelcome: boolean): void };
 /**
  * Tap a planner, and it tells you what it believes in, and then its plan. `begins`: it tells you the plan in one breath
  * without a tap, because you have just been on the phone.
@@ -87,10 +87,14 @@ export function Pitch({ app, plan, begins, heard }: PitchProps) {
   const said = useRef(false);
   useEffect(() => {
     if (voice.state === "saying") said.current = isMine.current;
-    else if (said.current && voice.state === null) heard();
+    else if (said.current && voice.state === null) {
+      said.current = false;
+      heard(true);
+    }
   }, [voice.state, heard]);
   const stop = () => {
-    heard();
+    said.current = false;
+    heard(false);
     voice.hush();
     next.current = undefined;
     act(null);

@@ -32,6 +32,8 @@ export function DayPage({ app, other, call }: Props) {
   const [kept, keep] = useState(false);
   /** They took the call with the sound on, so whoever has the best plan may tell them, once. */
   const [listens, listen] = useState(false);
+  /** And whoever has the best plan after a no may tell them too, unless they have pressed stop. */
+  const hears = useRef(false);
   const [spoken, speak] = useState<Spoken | null>(null);
   /** Who could not help, and that in a sentence, so that the next eight begin with that. */
   const [without, blame] = useState<{ who: string; says: string } | null>(null);
@@ -75,6 +77,7 @@ export function DayPage({ app, other, call }: Props) {
     const id = setTimeout(
       () => {
         history.current.delete(no.id ?? no.to);
+        listen(hears.current);
         blame({ who: no.to, says: refusal(nameOf(state.day, no.to), no.partly) });
         solve();
       },
@@ -139,6 +142,7 @@ export function DayPage({ app, other, call }: Props) {
           <Call
             ready={!!plans && plans.length > 0}
             done={(isHeard) => {
+              hears.current = isHeard;
               listen(isHeard);
               call();
             }}
@@ -168,6 +172,7 @@ export function DayPage({ app, other, call }: Props) {
   const select = (key: string, isSure = false) => {
     reached("opened a plan", { plan: key });
     go(isSure);
+    listen(false);
     hear(null);
     look(key);
   };
@@ -209,7 +214,10 @@ export function DayPage({ app, other, call }: Props) {
             plans={eight}
             without={without}
             listens={listens}
-            heard={() => listen(false)}
+            heard={(isWelcome) => {
+              hears.current &&= isWelcome;
+              listen(false);
+            }}
             open={select}
             back={() => look(null)}
             help={(text) => {

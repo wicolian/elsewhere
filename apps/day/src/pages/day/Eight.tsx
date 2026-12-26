@@ -25,9 +25,9 @@ type Props = {
   /** `isSure`: on to the messages */
   open(key: string, isSure?: boolean): void;
   back(): void;
-  /** Our pick may tell its plan without being asked. `heard`: it has, or they did not want it. */
+  /** Our pick may tell its plan without being asked. `heard`: it has, or they pressed stop. */
   listens: boolean;
-  heard(): void;
+  heard(isWelcome: boolean): void;
   help(says: string): void;
   takeBack(wish: string): void;
 };

@@ -1,7 +1,7 @@
 // The game with Dad. You drag, he looks at it with his own weekend, and says what he thinks. On a wide screen his weekend stands
 // next to yours. On a phone there is one board, and for as long as he explains himself you see it with his eyes.
 import { useQuery } from "convex/react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "wouter";
 import { api } from "../../../convex/_generated/api";
 import { DAY } from "../../../convex/weekend/fit";
@@ -16,6 +16,9 @@ import { overThere, sceneOf, useDad, useNews, useSource, useTrying, type Scene }
 import { MORE } from "../../../convex/weekend/lines";
 import { sayLine, usePress, type Side, type Thing, type ThingId } from "./side";
 import { brings, settled, whatIf, yours } from "./words";
+
+/** As long as his answer can take from the server to the page. */
+const ANSWER_MS = 1500;
 
 export function Alone({ mia, dad, isReady, isSmall, tell }: Props) {
   const seen = mia.seen!,
@@ -69,7 +72,15 @@ export function Alone({ mia, dad, isReady, isSmall, tell }: Props) {
   };
   const voice = useVoice(),
     canTalk = useQuery(api.weekend.chat.on);
-  const [isAsked, ask] = useState(false);
+  // The server is done a moment before his answer is on the page. He thinks until it is, so what he said before never comes back.
+  const [asked, wait] = useState<number | null>(null);
+  const late = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const ask = (is: boolean) => {
+    clearTimeout(late.current);
+    if (is) wait(turn);
+    else late.current = setTimeout(() => wait(null), ANSWER_MS);
+  };
+  const isAsked = asked === turn;
   const [isLoud, setLoud] = useState(false);
   // He says goodbye first, and then the story goes on: his phone rings. Whoever talks to him has him back.
   const isRinging = useAfter(isReal && words === null, GOODBYE_MS);

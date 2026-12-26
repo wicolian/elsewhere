@@ -52,7 +52,9 @@ export function OnePlan({ app, real, plan, straight = false, back }: Props) {
           All plans
         </button>
         <h1>{plan.name}</h1>
-        <p>{mine ? "Drag a building to change its time." : "Walk through the plan."}</p>
+        <p role="status">
+          {plan.doing ?? (mine ? "Drag a building to change its time." : "Walk through the plan.")}
+        </p>
       </div>
       <Landscape
         id={plan.key}
@@ -78,7 +80,7 @@ export function OnePlan({ app, real, plan, straight = false, back }: Props) {
           </button>
         )}
         {mine && (
-          <button className="go" onClick={() => show(true)} disabled={!!why}>
+          <button className="go" onClick={() => show(true)} disabled={!!why || plan.doing !== null}>
             Keep this plan
           </button>
         )}

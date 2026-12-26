@@ -155,15 +155,18 @@ export function Review({ app, real, day, plan, clashes, back }: Props) {
             disabled={
               saving ||
               unresolved ||
+              plan.doing !== null ||
               !!plan.problems.length ||
               letters.some((l) => !(drafts[l.to] ?? l.text).trim())
             }
           >
             {saving
               ? "Keeping the plan"
-              : sends && letters.length
-                ? `Keep and send ${letters.length} sample ${letters.length === 1 ? "message" : "messages"}`
-                : "Make this my day"}
+              : plan.doing !== null
+                ? plan.doing
+                : sends && letters.length
+                  ? `Keep and send ${letters.length} sample ${letters.length === 1 ? "message" : "messages"}`
+                  : "Make this my day"}
           </button>
         </div>
       </form>

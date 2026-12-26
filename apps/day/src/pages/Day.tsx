@@ -105,7 +105,10 @@ export function DayPage({ app, other, call }: Props) {
     for (const l of state?.letters ?? []) if (l.state === "sent") history.current.add(l.id ?? l.to);
   }, [state]);
   const at = see ?? (state?.mine ? null : EIGHT);
-  const chosen = plans?.find((p) => p.key === at && !p.failed && p.doing === null);
+  // A planner may start again on a plan that you have open. You stay where you are, and see what it does.
+  const [inside, enter] = useState<string>();
+  const chosen = plans?.find((p) => p.key === at && !p.failed && (p.doing === null || p.key === inside));
+  if (chosen?.key !== inside) enter(chosen?.key);
   const after =
     state &&
     (spoken || (!found.length && !state.questions.length)) &&

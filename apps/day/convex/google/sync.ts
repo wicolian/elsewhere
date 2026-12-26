@@ -350,7 +350,11 @@ export async function settle(
   if (ask) await stopAsk(ctx, ask);
   // It only counts as trouble when it is. Of a day that is followed from now on, it is all new.
   const isBroken = now.says.length > 0 && problems(now.day).length > 0,
-    wrong = isFollowed ? headline(now.says) : before.things.length ? "Your calendar came in." : now.day.wrong;
+    wrong = isFollowed
+      ? headline(now.says)
+      : before.things.length
+        ? "Your calendar came in."
+        : "Some plans overlap.";
   await save(ctx, row, before, isBroken ? { ...now.day, wrong } : now.day);
   return true;
 }
@@ -369,5 +373,16 @@ async function isTouched(ctx: MutationCtx, id: Id<"days">): Promise<boolean> {
     .query("letters")
     .withIndex("by_day", (q) => q.eq("day", id))
     .first();
-  return !!(letter || day.share || day.yours?.length || day.wishes?.length);
+  if (letter || day.share || day.yours?.length || day.wishes?.length) return true;
+  // A plan that was kept, a thing that was added, and one that is not where the calendar had it.
+  const last = await ctx.db
+    .query("asks")
+    .withIndex("by_day", (q) => q.eq("day", id))
+    .order("desc")
+    .first();
+  if (last?.state === "kept") return true;
+  const rows = new Map((await eventsOf(ctx, id)).map((row) => [row.thing, row]));
+  return (await rowsOf(ctx, "things", id)).some(
+    (one) => one.state !== "on" || one.start !== rows.get(one.key)?.from,
+  );
 }

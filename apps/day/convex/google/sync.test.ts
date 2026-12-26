@@ -193,6 +193,19 @@ test("what you typed before you brought your calendar in is the same thing as it
   expect(await ann.query(api.google.adding.open, { day })).toEqual({ fresh: [], added: 0 });
 });
 
+test("a day it made goes when it is over, unless somebody did anything with it", async () => {
+  const [today, tomorrow] = await followed();
+  await ann.mutation(api.levers.move, { day: today, thing: "gym", start: 20 * 60 });
+  // They come back every day, and what is long over is cleared away.
+  for (let n = 0; n < 5; n++) {
+    vi.advanceTimersByTime(24 * HOUR);
+    await arrive();
+  }
+  const left = (await ann.query(api.account.days, {})).map(({ day }) => day);
+  expect(left).toContain(today);
+  expect(left).not.toContain(tomorrow);
+});
+
 test("there is an end to how often it asks, and nobody is followed who has stopped coming", async () => {
   await followed();
   // The page stays open all day.

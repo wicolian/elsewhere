@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { api, internal } from "../_generated/api";
 import { FakeComposio } from "../../scripts/fake-composio";
-import { app, HOUR, MORNING } from "../test.setup";
+import { app, HOUR, ME, MORNING, STRANGER } from "../test.setup";
 import type { App } from "../test.setup";
 
 const MINUTE = 60_000,
@@ -111,4 +111,28 @@ test("tomorrow is rehearsed once, in the evening, by rules, and the fixes are st
   const { world } = agents.find(({ problems, rank }) => rank !== null && !problems.length)!;
   expect(await ann.mutation(api.ask.keep, { world })).toMatchObject({ ok: true });
   expect(await news()).toEqual([]);
+});
+
+test("the made-up calendar breaks and heals for a visitor, stays theirs, and asks and tells no calendar", async () => {
+  const asked = google.reads.length;
+  const day = await a.t.mutation(api.google.pretend.start, { visitor: ME });
+  await expect(a.t.mutation(api.google.pretend.move, { day, visitor: STRANGER })).rejects.toThrow();
+  await a.t.mutation(api.google.pretend.move, { day, visitor: ME });
+  await a.pass(12_000, 500);
+  const { day: broken, choice } = await a.view(day);
+  expect([broken.wrong, choice]).toEqual(["Big pitch moved to 3 pm.", null]);
+  const ask = (await a.t.query(api.ask.current, { day, visitor: ME }))!;
+  const { state, agents } = await a.t.query(api.ask.view, { ask, visitor: ME });
+  expect(state).toBe("ready");
+  expect(agents.filter(({ problems }) => !problems.length).length).toBeGreaterThan(1);
+  expect(google.reads.length).toBe(asked);
+
+  // Whoever signs in afterwards takes the day along, and still no calendar has anything to do with it.
+  await ann.mutation(api.account.claim, { visitor: ME });
+  await arrive();
+  expect(await a.t.run((ctx) => ctx.db.query("events").collect())).toEqual([]);
+  expect(await ann.query(api.google.calendar.due, { day })).toMatchObject({ changes: [], waiting: [] });
+  expect((await ann.query(api.google.sync.state, {}))!.days).not.toContain(day);
+  vi.stubEnv("CALENDAR_SYNC", "");
+  await expect(a.t.mutation(api.google.pretend.start, { visitor: ME })).rejects.toThrow();
 });

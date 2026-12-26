@@ -32,6 +32,7 @@ import type * as google_follow from "../google/follow.js";
 import type * as google_following from "../google/following.js";
 import type * as google_heal from "../google/heal.js";
 import type * as google_mail from "../google/mail.js";
+import type * as google_pretend from "../google/pretend.js";
 import type * as google_services from "../google/services.js";
 import type * as google_sync from "../google/sync.js";
 import type * as google_zones from "../google/zones.js";
@@ -113,6 +114,7 @@ declare const fullApi: ApiFromModules<{
   "google/following": typeof google_following;
   "google/heal": typeof google_heal;
   "google/mail": typeof google_mail;
+  "google/pretend": typeof google_pretend;
   "google/services": typeof google_services;
   "google/sync": typeof google_sync;
   "google/zones": typeof google_zones;

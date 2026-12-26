@@ -390,6 +390,9 @@
   color: var(--danger);
 }
 @media (max-width: 759px) {
+  .day .replying .day-heading {
+    padding-inline: 20px;
+  }
   .talk {
     margin-top: 0;
   }

@@ -65,7 +65,7 @@ const why = (
 const table = {
   title: "Can a chat with an AI do this too?",
   says: [
-    `${works === judged.length ? "Yes, a strong one can." : `Not always. It made a plan that works on ${works} of ${judged.length} days.`} We gave ${model} the first ${judged.length} of the days that can be saved, as plain text, twenty in one go. It had time to think, one try each, and no tools. The same second checker judged its plans and ours.`,
+    `${works === judged.length ? "Yes, a strong one can." : `Not always. It made a plan that works on ${works} of ${judged.length} days.`} We gave ${model} ${judged.length} days that can be saved from our third 1,000, as plain text, twenty in one go. It had time to think, one try each, and no tools. The same second checker judged its plans and ours.`,
     ...why,
     "The text spelled out every rule and where everybody is, which you would have to type yourself. You would get one plan, and you would write the messages. Here you get eight, you can walk into each of them and change it, and the messages go out once you pick one.",
   ],

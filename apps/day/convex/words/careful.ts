@@ -10,7 +10,7 @@ import type { Amiss, Day, Told } from "day-rules";
 import { z } from "zod";
 import { internal } from "../_generated/api";
 import { internalAction } from "../_generated/server";
-import { LOOK_AGAIN_MS, READ_MS, SPEND_PER_READING, TOKENS_PER_READING } from "../limits";
+import { ASK_TWICE_MS, LOOK_AGAIN_MS, READ_MS, SPEND_PER_READING, TOKENS_PER_READING } from "../limits";
 import { report, watched } from "../report";
 import { costOf, howWeAsk, theModel } from "../think";
 import { asShown } from "./check";
@@ -27,7 +27,7 @@ export const words = internalAction({
       const answer: Answer = { last: null };
       try {
         if (!model) throw new Error("There is no model to ask");
-        spent = await ask(model, job, answer);
+        spent = await askTwice(model, job, answer);
       } catch (error) {
         // The kind of error and nothing else: the message may quote what they said.
         console.warn(
@@ -65,11 +65,40 @@ export type Job = { what: "day" | "trouble"; text: string; day: Day; asked: numb
 /** What the model wrote last, and what is wrong with it. When its time runs out in the second turn, the first one counts. */
 export type Answer = { last: { told: Told; wrong: Amiss[] } | null };
 
+/**
+ * Most answers are there in three seconds, and now and then one takes twenty. When nothing has come after a while, the same is
+ * asked a second time, and whoever is done first counts. Nobody pays for that with their time.
+ */
+async function askTwice(model: Parameters<typeof ask>[0], job: Job, answer: Answer): Promise<number> {
+  const over = new AbortController();
+  const again = new AbortController();
+  let isTwice = false;
+  const first = ask(model, job, answer, undefined, over.signal);
+  const second = new Promise<void>((go) => {
+    setTimeout(go, ASK_TWICE_MS);
+    again.signal.addEventListener("abort", () => go());
+  }).then(() => {
+    if (answer.last || again.signal.aborted) return first;
+    isTwice = true;
+    return ask(model, job, answer, undefined, over.signal);
+  });
+  try {
+    const spent = await Promise.any([first, second]);
+    return isTwice ? 2 * spent : spent;
+  } catch (error) {
+    throw error instanceof AggregateError ? error.errors[0] : error;
+  } finally {
+    again.abort();
+    over.abort();
+  }
+}
+
 export async function ask(
   model: NonNullable<Awaited<ReturnType<typeof theModel>>>,
   job: Job,
   answer: Answer,
   how: object = howWeAsk(model),
+  over?: AbortSignal,
 ): Promise<number> {
   const write = createTool({
     id: "write",
@@ -101,7 +130,10 @@ export async function ask(
     toolChoice: "required",
     modelSettings: { maxOutputTokens: TOKENS_PER_READING },
     // When a row was made is told in parts of a millisecond, and a timer only takes whole ones.
-    abortSignal: AbortSignal.timeout(Math.max(1_000, Math.round(job.asked + READ_MS - 1_000 - Date.now()))),
+    abortSignal: AbortSignal.any([
+      AbortSignal.timeout(Math.max(1_000, Math.round(job.asked + READ_MS - 1_000 - Date.now()))),
+      ...(over ? [over] : []),
+    ]),
     ...how,
   });
   return costOf(await totalUsage);

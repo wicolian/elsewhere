@@ -33,11 +33,16 @@ export function isFixed(day: Day, thing: Thing, what: Firm): boolean {
 }
 
 /** Nobody bakes, nurses or waits at tables from their kitchen. The team meeting there is another matter. */
-export const isByHand = ({ title, where }: Thing) =>
-  /^(?:work|working|shift|\S+ shift|work shift)\b/i.test(title) &&
-  /\b(?:shift|bak\w+|caf[eé]|shop|store|market|restaurant|kitchen|bar|pub|warehouse|factory|hospital|clinic|surgery|ward|farm|site|garage|salon|hotel|kennels?|nursery|school|depot|studio|stall|lab)\b/i.test(
-    `${title} ${where}`,
-  );
+const byHand = byTitle(
+  (said) =>
+    /^(?:work(?!(?:ing)? (?:dinner|lunch|breakfast|drinks?|party|do|meeting|calls?|trip|stuff)\b)|working|shift|\S+ shift|work shift)\b/i.test(
+      said,
+    ) &&
+    /\b(?:shift|bak\w+|caf[eé]|shop|store|market|restaurant|kitchen|bar|pub|warehouse|factory|hospital|clinic|surgery|ward|farm|site|garage|salon|hotel|kennels?|nursery|school|depot|studio|stall|lab)\b/i.test(
+      said,
+    ),
+);
+export const isByHand = ({ title, where }: Pick<Thing, "title" | "where">) => byHand(`${title} ${where}`);
 /** A yoga class starts when it starts, and the others are there. Yoga alone can wait. */
 const TIMETABLE = /\b(?:class(?:es)?|lessons?|course|tournament|game)\b/i;
 
@@ -108,13 +113,16 @@ export function isNamedIn({ title }: Thing, { name }: Person): boolean {
   return answer;
 }
 
-const CARE =
-  /^(?:give|visit|check on|look after|wash|bathe|dress|feed|treat|examine)\b|\b(?:insulin|injection|medicine|medication|meds|jab)\b/i;
+const isCare = byTitle((title) =>
+  /^(?:give|visit|check on|look after|wash|bathe|dress|feed|treat|examine)\b|\b(?:insulin|injection|medicine|medication|meds|jab)\b/i.test(
+    title,
+  ),
+);
 /** The nurse gives Mr Okafor his insulin. He does none of her visits. */
 const isCaredFor = (day: Day, person: Person) =>
   person.role === "adult" &&
   person.side === "work" &&
-  day.things.some((one) => one.with.includes(person.key) && CARE.test(one.title) && isNamedIn(one, person));
+  day.things.some((one) => one.with.includes(person.key) && isCare(one.title) && isNamedIn(one, person));
 
 /** Can this person do it instead of whoever does it now? Priya can't do your call with Priya, and Sam can't pick up Sam. */
 export function canTake(day: Day, thing: Thing, who: string): boolean {

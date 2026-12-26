@@ -21,6 +21,7 @@ import {
   atThing,
   clock,
   doThing,
+  byTitle,
   inside,
   isAction,
   isErrand,
@@ -85,12 +86,14 @@ export const isOffToday = (thing: Thing) =>
       thing.stuck,
     ));
 /** You ship, restock and write on your own, and nobody is there to talk to online. */
-const isAlone = ({ title }: Thing) =>
-  /^(?:restock|stocktake|deploy|errands|laundry|packing)\b/i.test(title) ||
-  (isAction(title) &&
-    !/^(?:meet|see|teach|talk|speak|present|interview|coach|watch|visit|call|phone|ring|pay|book|go)\b/i.test(
-      title,
-    ));
+const isAlone = byTitle(
+  (title) =>
+    /^(?:restock|stocktake|deploy|errands|laundry|packing)\b/i.test(title) ||
+    (isAction(title) &&
+      !/^(?:meet|see|teach|talk|speak|present|interview|coach|watch|visit|call|phone|ring|pay|book|go)\b/i.test(
+        title,
+      )),
+);
 /** What went wrong took the screen with it. */
 const NO_SCREEN =
   /\b(?:laptop|computer|internet|wi-?fi|broadband|router|no power|power(?:['’]s| is| has)? (?:gone|out|cut)|power cut|blackout|docker|database|db|servers?)\b/i;
@@ -101,8 +104,8 @@ export const canGoOnline = (day: Day, thing: Thing) =>
   !isErrand(thing.title) &&
   !isDeskWork(thing.title) &&
   !isByHand(thing) &&
-  !isAlone(thing) &&
-  !NO_SCREEN.test(thing.stuck ?? "") &&
+  !isAlone(thing.title) &&
+  !(thing.stuck !== null && NO_SCREEN.test(thing.stuck)) &&
   !runsIt(thing) &&
   CAN_GO_ONLINE.has(thing.place) &&
   CAN_GO_ONLINE.has(kindOf(thing.title)?.place ?? thing.place);

@@ -28,14 +28,14 @@ jobs:
     timeout-minutes: 30
     strategy:
       fail-fast: false
-      matrix: { part: [1, 2, 3, 4, 5, 6, 7, 8] }
+      matrix: { part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] }
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
-      - run: npx vitest run --shard=${{ matrix.part }}/8
+      - run: npx vitest run --shard=${{ matrix.part }}/12 --maxWorkers=2
         working-directory: packages/day-rules
   app:
     runs-on: ubuntu-latest

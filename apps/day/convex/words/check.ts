@@ -239,6 +239,13 @@ export function takeIn(before: Day, found: Found, text = ""): Read {
   };
 }
 
+/** "Haven't slept", "no food in the house": true, and nothing that a plan leaves unsolved. */
+const isHowTheyAre = (says: string) =>
+  !/\d/.test(says) &&
+  /\b(?:slept|sleep|tired|exhausted|shattered|knackered|hungry|starving|eaten|nervous|anxious|scared|worried|stressed|overwhelmed|sad|lonely|grumpy|no (?:food|money)|a mess|miss (?:him|her|them)|died|passed away)\b/i.test(
+    says,
+  );
+
 /**
  * Everything they say went wrong stays with the day, one by one, also what nobody can do anything about. The rules find it,
  * whoever read the rest, and it counts as acted on only when it is in what the day makes of the news. What they had to say
@@ -255,7 +262,9 @@ function withTroubles(before: Day, now: Day, shock: Shock | null, text: string):
     // What they ask for is kept as a wish, or they hear that nobody understood it. It never went wrong.
     .filter(
       ({ says, isIn }, i, all) =>
-        says && (isIn || !isAsking(says)) && all.findIndex((one) => isSameNews(one.says, says)) === i,
+        says &&
+        (isIn || !(isAsking(says) || isHowTheyAre(says))) &&
+        all.findIndex((one) => isSameNews(one.says, says)) === i,
     )
     .map(({ says, acts, isIn }, _, all) => {
       const others = all.filter((one) => !acts && one.acts).map((one) => one.says);

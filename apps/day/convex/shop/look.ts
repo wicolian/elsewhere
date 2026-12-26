@@ -1,7 +1,7 @@
 // What is different in a copy. The screen asks this inside the copy, so it answers for the copy it is asked in, and says
 // something new the moment an agent or a person changes anything there.
-import type { DataModel } from "../_generated/dataModel";
-import type { Change } from "convex-elsewhere";
+import type { DataModel, Doc } from "../_generated/dataModel";
+import type { Change, QueryCtx } from "convex-elsewhere";
 import { query, worlds } from "../elsewhere";
 import { listOf } from "./counter";
 import { enter, visitor } from "./door";
@@ -12,12 +12,16 @@ export const look = query({
   args: visitor,
   handler: async (ctx, { visitor }) => {
     const shop = await enter(ctx, visitor);
-    if (!ctx.world) return null;
-    const { changes } = await worlds.diff(ctx);
-    const deeds = deedsIn(changes);
-    return { deeds, finds: finds(await listOf(ctx, shop._id), deeds, ctx.now()) };
+    return ctx.world ? await lookAt(ctx, shop) : null;
   },
 });
+
+/** What was done in the copy this is asked in, and what our checks say about it. */
+export async function lookAt(ctx: QueryCtx<DataModel>, shop: Doc<"shops">) {
+  const { changes } = await worlds.diff(ctx);
+  const deeds = deedsIn(changes);
+  return { deeds, finds: finds(await listOf(ctx, shop._id), deeds, ctx.now()) };
+}
 
 const TOLD = ["name", "email", "town", "note"] as const;
 

@@ -55,6 +55,7 @@ import type * as shop_counter from "../shop/counter.js";
 import type * as shop_crew from "../shop/crew.js";
 import type * as shop_door from "../shop/door.js";
 import type * as shop_finds from "../shop/finds.js";
+import type * as shop_guest from "../shop/guest.js";
 import type * as shop_job from "../shop/job.js";
 import type * as shop_look from "../shop/look.js";
 import type * as shop_pace from "../shop/pace.js";
@@ -131,6 +132,7 @@ declare const fullApi: ApiFromModules<{
   "shop/crew": typeof shop_crew;
   "shop/door": typeof shop_door;
   "shop/finds": typeof shop_finds;
+  "shop/guest": typeof shop_guest;
   "shop/job": typeof shop_job;
   "shop/look": typeof shop_look;
   "shop/pace": typeof shop_pace;

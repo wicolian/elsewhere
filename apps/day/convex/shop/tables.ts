@@ -1,4 +1,4 @@
-// The tables of the made-up shop. The first seven are the shop, and every copy has its own. The last three are about
+// The tables of the made-up shop. The first seven are the shop, and every copy has its own. The last four are about
 // copies and visits, so they only exist for real. People, orders and invoices go by the number on their paper.
 import { defineTable } from "convex/server";
 import { v } from "convex/values";
@@ -96,6 +96,8 @@ export const shopTables = {
     .index("by_shop", ["shop"])
     .index("by_run", ["run", "index"])
     .index("by_world", ["world"]),
+  /** An agent from outside, that the visitor let in. The door keeps its address and what it does, see `guest.ts`. */
+  shopGuests: defineTable({ shop, guest: v.string() }).index("by_shop", ["shop"]),
   /** When the visitor was last here, and the orders that came in while they looked. */
   shopVisits: defineTable({ shop, at: v.number(), next: v.number(), came: v.number() })
     .index("by_shop", ["shop"])

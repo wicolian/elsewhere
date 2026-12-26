@@ -75,9 +75,14 @@ export function Eight(props: Props) {
     if (first && top && day && isGood(plan)) trades.set(plan.key, trade(real, top, day, used));
   }
   // Nobody can choose between two rows that say the same.
-  const shown: typeof rows = [];
+  const shown: typeof rows = [],
+    alike = ways.find(({ plan }) => plan === first)?.same.slice() ?? [];
   for (const way of rows) {
     const mine = trades.get(way.plan.key);
+    if (mine?.isSame) {
+      alike.push(way.plan, ...way.same);
+      continue;
+    }
     const like = mine && shown.find(({ plan }) => isLike(mine, trades.get(plan.key)));
     if (like) like.same = [...like.same, way.plan, ...way.same];
     else shown.push({ ...way });
@@ -155,7 +160,7 @@ export function Eight(props: Props) {
             plan={first}
             span={span}
             seen={seen}
-            same={ways.find(({ plan }) => plan === first)?.same ?? []}
+            same={alike}
             had={had.current}
             why={done && top ? whyThis(top, first, othersOf(rows, days)) : null}
           />

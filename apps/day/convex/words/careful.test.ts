@@ -218,3 +218,34 @@ test("somebody the model wrote down without a thing to do gets the thing that th
   expect(day.people.map(({ name }) => name).sort()).toEqual(["Grandma", "Tim", "You"]);
   expect(unsure).toEqual([]);
 });
+
+test("a date stays a date when the model takes them for a colleague, and what nobody can solve stays unsolved", async () => {
+  const day = await blank();
+  const text = "client call 11 to 12, pitch at 2:30, date with Ravi at 7:30";
+  const { day: made } = await tell(day, "day", text, {
+    people: [{ name: "Ravi", role: "adult", side: "work" }],
+    things: [
+      { key: "call", said: "client call 11 to 12", title: "Client call", place: "online", start: "11:00" },
+      { key: "pitch", said: "pitch at 2:30", title: "Pitch", place: "other", start: "14:30" },
+      {
+        ...{ key: "date", said: "date with Ravi at 7:30", title: "Date", place: "food", start: "19:30" },
+        with: ["Ravi"],
+      },
+    ],
+  });
+  expect(made.people.find(({ name }) => name === "Ravi")).toMatchObject({ side: "home", met: true });
+
+  const [car, laptop] = ["My car just died", "the demo laptop is at the office"];
+  const read = {
+    news: [
+      { what: "noRide", said: car, why: `Your car just died and ${laptop}.`, things: ["pitch", "date"] },
+    ],
+    things: [{ key: "laptop", said: laptop, title: "Demo laptop at the office", place: "work" }],
+  };
+  const seen = await tell(day, "trouble", `${car} and ${laptop}`, read, read);
+  expect(seen.day.troubles).toEqual([
+    { says: car, acts: true },
+    { says: laptop, acts: false },
+  ]);
+  expect(seen.questions.map(({ says }) => says).join()).not.toMatch(/laptop/);
+});

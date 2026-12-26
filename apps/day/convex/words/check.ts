@@ -79,8 +79,16 @@ export function takeIn(before: Day, found: Found, text = ""): Read {
   // Somebody the day knows already is that person, whatever the reader calls them.
   const known = new Map(before.people.map(({ key }) => [key, key]));
   const all: Person[] = [...before.people];
-  for (const { key, name: given, role, side } of people) {
-    const name = line(given, NAME_CHARS);
+  // A date is nobody from work, and never does your client call. A model can take them for a colleague.
+  const canHelp = (name: string) => text.toLowerCase().includes(`${name.toLowerCase()} can `);
+  const met = new Set(
+    (text ? hear(before, text).day.people : []).flatMap(({ met, name }) =>
+      met && !canHelp(name) ? [name.toLowerCase()] : [],
+    ),
+  );
+  for (const { key, name: given, role, side: said } of people) {
+    const name = line(given, NAME_CHARS),
+      side = met.has(name.toLowerCase()) ? "home" : said;
     const same = all.find((one) => one.name.toLowerCase() === name.toLowerCase());
     if (same) known.set(key, same.key);
     if (same || !name || role === "you") continue;
@@ -171,9 +179,15 @@ function withTroubles(before: Day, now: Day, shock: Shock | null, text: string):
   if (!text) return now;
   const had = before.troubles ?? [];
   const fresh = hear(before, text)
-    .troubles.map(({ from, to }) => line(text.slice(from, to), WHY_CHARS))
-    .filter((says, i, all) => says && all.indexOf(says) === i && !had.some((one) => one.says === says))
-    .map((says) => ({ says, acts: hasActed(says, shock) }));
+    .troubles.map(({ from, to, acts }) => ({ says: line(text.slice(from, to), WHY_CHARS), acts }))
+    .filter(
+      ({ says }, i, all) =>
+        says && all.findIndex((one) => one.says === says) === i && !had.some((one) => one.says === says),
+    )
+    .map(({ says, acts }, _, all) => {
+      const others = all.filter((one) => !acts && one.acts).map((one) => one.says);
+      return { says, acts: hasActed(says, shock, others) };
+    });
   return fresh.length ? { ...now, troubles: [...had, ...fresh].slice(-TROUBLES) } : now;
 }
 

@@ -17,17 +17,20 @@ const wordsOf = (said: string) =>
     ).filter((word) => !SMALL.has(word)),
   );
 /** Most of what they said comes back in it. A model puts it in other words than the rules do. */
-function isAbout(said: string, answer: string): boolean {
+export function isAbout(said: string, answer: string): boolean {
   const all = [...wordsOf(said)],
     there = wordsOf(answer);
   return all.length > 0 && all.filter((word) => there.has(word)).length * 2 >= all.length;
 }
 
-/** Whether what they said has changed anything in the day, whoever read it. */
-export const hasActed = (said: string, shock: Shock | null): boolean =>
+/**
+ * Whether what they said has changed anything in the day, whoever read it. "Your car died and the laptop is at the office"
+ * names two troubles and is why the car is gone, so news that is about one of the `others` says nothing about this one.
+ */
+export const hasActed = (said: string, shock: Shock | null, others: string[] = []): boolean =>
   !!shock &&
-  [shock.says, ...shock.blocks.map(({ why }) => why), ...shock.stuck.map(({ why }) => why)].some((why) =>
-    isAbout(said, why),
+  [shock.says, ...shock.blocks.map(({ why }) => why), ...shock.stuck.map(({ why }) => why)].some(
+    (why) => isAbout(said, why) && !others.some((other) => isAbout(other, why)),
   );
 
 /** What they told us went wrong and this day does nothing about, in their own words: nobody could, or it still breaks something. */

@@ -47,7 +47,7 @@ export type { Unkept } from "./wishes/unkept.ts";
 export { read } from "./read/read.ts";
 export type { Guessed, Reading } from "./read/read.ts";
 export { sayHurt } from "./read/hurt.ts";
-export { hasActed, unsolved } from "./unsolved.ts";
+export { hasActed, isAbout, unsolved } from "./unsolved.ts";
 export { isCrowd } from "./crowd.ts";
 export { account, canItMove, loose } from "./told/account.ts";
 export type { Account } from "./told/account.ts";

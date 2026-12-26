@@ -20,6 +20,7 @@ import { title } from "./captions";
 export type Trade = {
   gives: string;
   gets: string | null;
+  /** nothing about it is worth choosing */ isSame: boolean;
   /** the same for two that differ in nothing */ mark: string;
 };
 type Say = { says: string; heavy: number };
@@ -53,11 +54,16 @@ export function trade(real: Day, pick: Day, day: Day, used: Set<string>): Trade 
   const first = gives.find(({ says }) => !used.has(says)) ?? gives[0];
   if (first) {
     used.add(first.says);
-    return { gives: first.says, gets: gets[0]?.says ?? null, mark };
+    return { gives: first.says, gets: gets[0]?.says ?? null, isSame: false, mark };
   }
   // It costs nothing more. Then what is better is what there is to say.
   const [better, ...more] = gets;
-  return { gives: better?.says ?? "Nearly the same day", gets: more[0]?.says ?? null, mark };
+  return {
+    gives: better?.says ?? "Nearly the same day",
+    gets: more[0]?.says ?? null,
+    isSame: !better,
+    mark,
+  };
 }
 
 /** The things that are not what they are in our pick. Those get the paint. */

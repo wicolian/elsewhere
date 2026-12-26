@@ -1,7 +1,7 @@
 // Turning words into a day. The rules read them first, and the browser has shown what they made of it. Only when they were
 // not sure of something a model reads them too. The words are deleted as soon as that is done.
 // elsewhere-ignore-file: the plans of a day are closed first, and people's words must not live on in one
-import { canItMove, loose, QUESTIONS } from "day-rules";
+import { canItMove, isAbout, loose, QUESTIONS } from "day-rules";
 import type { Day, Does, Question } from "day-rules";
 import type { MutationCtx } from "../_generated/server";
 import { v } from "convex/values";
@@ -169,7 +169,13 @@ async function close(
 ) {
   await save(ctx, row, before, day);
   const canMove = canItMove(day, reading.text);
-  const questions = [...asked, ...(canMove ? [canMove] : [])].slice(0, QUESTIONS);
+  // "When is the demo laptop at the office?" Nobody has an hour for what only went wrong.
+  const isTrouble = ({ kind, about }: Question) =>
+    kind === "when" && day.troubles?.some(({ says, acts }) => !acts && isAbout(about, says));
+  const questions = [...asked.filter((one) => !isTrouble(one)), ...(canMove ? [canMove] : [])].slice(
+    0,
+    QUESTIONS,
+  );
   if (!changed && !unsure.length && !questions.length)
     unsure.push(
       reading.what === "day"

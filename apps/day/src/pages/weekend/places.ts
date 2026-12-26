@@ -18,6 +18,9 @@ export function atOf(x: number, y: number, width: number): number {
   const hour = Math.round(FIRST + ((x - EDGE) / (width - 2 * EDGE)) * (LAST - FIRST));
   return (y > LANE + 24 ? DAY : 0) + Math.min(LAST, Math.max(FIRST, hour)) * 60;
 }
+/** Boards are not all as wide. Between them, a finger is so far from the first hour to the last. */
+export const shareOf = (x: number, width: number) => (x - EDGE) / (width - 2 * EDGE);
+export const xAt = (share: number, width: number) => EDGE + share * (width - 2 * EDGE);
 export const nudged = (at: number, days: number, hours: number) =>
   Math.min(1, Math.max(0, dayOf(at) + days)) * DAY + Math.min(LAST, Math.max(FIRST, hourOf(at) + hours)) * 60;
 

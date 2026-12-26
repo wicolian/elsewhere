@@ -14,7 +14,8 @@ export const upper = (text: string) => text[0]!.toUpperCase() + text.slice(1);
 /** "What if dinner is Sunday, 7 pm?" */
 export function whatIf(moved: Thing[], now: Thing[]): string {
   const [one, ...more] = moved;
-  if (!one) return "As it was";
+  // It has just been lifted, or it is back where it came from.
+  if (!one) return "What if?";
   if (more.length) return `What if ${moved.length} things move?`;
   const was = now.find(({ id }) => id === one.id)?.at;
   const isSameDay = was !== undefined && dayOf(was) === dayOf(one.at);

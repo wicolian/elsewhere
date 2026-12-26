@@ -77,6 +77,7 @@ export const weekendTables = {
     tab: v.string(),
     on: v.union(v.id("weekendIfs"), v.null()),
     thing: v.id("weekendThings"),
+    /** From the first hour to the last, and from the top of Saturday to the end of Sunday: 0 to 1. */
     x: v.number(),
     y: v.number(),
     at: v.number(),

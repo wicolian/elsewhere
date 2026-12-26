@@ -2,7 +2,22 @@
 // to another hour does the page think again.
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { isCalm } from "../day/films";
-import { atOf, dayAndHour, DAYS, GROUND, HEIGHT, hour, LANE, nudged, onAt, place, xOf, yOf } from "./places";
+import {
+  atOf,
+  dayAndHour,
+  DAYS,
+  GROUND,
+  HEIGHT,
+  hour,
+  LANE,
+  nudged,
+  onAt,
+  place,
+  shareOf,
+  xAt,
+  xOf,
+  yOf,
+} from "./places";
 import type { Hand, ThingId } from "./side";
 
 export type Toy = {
@@ -124,7 +139,7 @@ export function Board({ toys, isIf, ghosts, source, hand, carrier, wag, holding,
   // Somebody else's finger comes a few times a second. In between, the toy glides after it.
   const glide = useRef({ x: 0, y: 0 });
   const target = useRef({ x: 0, y: 0 });
-  if (others) target.current = { x: others.x * width, y: others.y * HEIGHT };
+  if (others) target.current = { x: xAt(others.x, width), y: others.y * HEIGHT };
   const theirs = others?.thing;
   useEffect(() => {
     const node = theirs && nodes.current.get(theirs);
@@ -184,7 +199,7 @@ export function Board({ toys, isIf, ghosts, source, hand, carrier, wag, holding,
       navigator.vibrate?.(6);
       holding.onTry(one.id, at);
     }
-    holding.onHold({ thing: one.id, x: x / width, y: y / HEIGHT });
+    holding.onHold({ thing: one.id, x: shareOf(x, width), y: y / HEIGHT });
   };
   const letGo = (isDrop: boolean) => {
     const now = drag.current;
@@ -298,7 +313,7 @@ export function Board({ toys, isIf, ghosts, source, hand, carrier, wag, holding,
           </span>
           <span className="bubble" aria-hidden="true">
             {dayAndHour(
-              one.id === theirs && others ? atOf(others.x * width, others.y * HEIGHT, width) : one.at,
+              one.id === theirs && others ? atOf(xAt(others.x, width), others.y * HEIGHT, width) : one.at,
             )}
           </span>
         </button>

@@ -209,7 +209,9 @@ export const close = mutation({
   handler: async (ctx, args) => {
     const id = ctx.db.normalizeId("guests", args.id),
       guest = id && (await ctx.db.get("guests", id));
-    if (guest && guest.expiresAt > Date.now()) await ctx.db.patch("guests", id, { expiresAt: Date.now() });
+    // A minute ago and not now: the door looks at another clock, and closed means closed there too.
+    const expiresAt = Date.now() - 60_000;
+    if (guest && guest.expiresAt > expiresAt) await ctx.db.patch("guests", id, { expiresAt });
     return null;
   },
 });

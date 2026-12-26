@@ -68,7 +68,12 @@ export function Care({ model, row = false, than, names = false }: Props) {
     let last = -APART;
     const named = !names
       ? []
-      : stops.filter((p) => p.paint && p.t.state === "on" && p.pos - last >= APART && ((last = p.pos), true));
+      : stops.filter((p) => {
+          // Over the tallest one there are words already.
+          const fits = p.paint && p.t.state === "on" && above(p) > 0 && p.pos - last >= APART;
+          if (fits) last = p.pos;
+          return fits;
+        });
     return (
       <>
         {shifts

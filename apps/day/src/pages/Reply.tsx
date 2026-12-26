@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "wouter";
 import { api } from "../../convex/_generated/api";
 import { useTitle } from "../site/title";
+import { Film } from "./day/Film";
 import { Header } from "../ui/Header";
 import { dateOf } from "../ui/when";
 import { actorOf, TheirPart, type Letter } from "./reply/Part";
@@ -35,7 +36,7 @@ export function Reply() {
 }
 
 function Message({ letter, token }: { letter: Letter; token: string }) {
-  const { to, from, text, asks, state, things, midnight, sample } = letter;
+  const { to, from, text, asks, state, things, midnight, sample, film } = letter;
   const [changing, setChanging] = useState(false);
   const [cant, select] = useState<string[] | null>(null);
   const actor = actorOf(letter);
@@ -71,6 +72,7 @@ function Message({ letter, token }: { letter: Letter; token: string }) {
       </div>
       <TheirPart letter={letter} cant={canAnswer ? cant : null} />
       <div className="message">
+        {film?.url && canAnswer && <Film toy={film.toy} url={film.url} />}
         <p className="bubble">{text}</p>
         {canAnswer ? (
           <YesOrNo token={token} things={needed} cant={cant} pick={select} changing={changing} done={close} />

@@ -46,6 +46,9 @@ export const PRICE_PER_TOKEN = { input: 3, output: 15 };
 export const SPEND_PER_RUN = 0.004 * DOLLAR;
 export const SPEND_PER_DAY = DOLLAR;
 export const HEDRA_RUNS_PER_DAY = 200;
+/** A film costs about 15 cents, so there is an end to them. */
+const FILMS_IN_ALL = 40,
+  FROM_CHRISTMAS = Date.UTC(2026, 11, 26);
 
 /** The shop of a visitor (`shop/`) closes this long after they were last there. Its agents have a purse of their own. */
 export const SHOP_LIFE_MS = HOUR;
@@ -56,7 +59,7 @@ export const SPEND_PER_JOB = 0.01 * DOLLAR,
   SHOP_SPEND_PER_DAY = 0.5 * DOLLAR;
 
 /** What all visitors share in a day. */
-const FOR_ALL = { day: 1_500, ask: 1_500, read: 2_000, voice: 300, pair: 150, shop: 500, job: 500 };
+const FOR_ALL = { day: 1_500, ask: 1_500, read: 2_000, voice: 300, pair: 150, shop: 500, job: 500, film: 10 };
 /** One address gets a fifth of it at most, so nobody can close the place for everybody else. An office is one address too. */
 const forOne = (rate: number) => ({ kind: "fixed window" as const, rate: rate / 5, period: DAY });
 /** Counted in a few places at once. In one place, visitors who arrive in the same second would stand in each other's way. */
@@ -93,6 +96,10 @@ const LIMITS = {
   modelSpend: forAll(SPEND_PER_DAY, 4),
   // A run there costs a third of a cent.
   hedraPerDay: forAll(HEDRA_RUNS_PER_DAY, 4),
+  filmPerVisitor: { kind: "fixed window", rate: 2, period: DAY },
+  filmPerAddress: forOne(FOR_ALL.film),
+  filmPerDay: forAll(FOR_ALL.film, 1),
+  filmInAll: { kind: "fixed window", rate: FILMS_IN_ALL, period: 60 * DAY, start: FROM_CHRISTMAS },
   calendarPerAccount: { kind: "fixed window", rate: 60, period: HOUR },
   calendarPerDay: { kind: "fixed window", rate: 3_000, period: DAY },
   mailPerAccount: { kind: "fixed window", rate: 40, period: DAY },

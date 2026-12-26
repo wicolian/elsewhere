@@ -24,6 +24,7 @@ export function useOwning({ day, byMail, rephrase, restart, brought, tell }: Opt
   const calendar = useOwnCalendar(day, brought, tell);
   const mail = useOwnMail(day, byMail, tell);
   const phone = useOwnPhone(day, tell);
+  const films = useQuery(api.agents.film.on, day ? {} : "skip");
   if (!day) return null;
   const mine = { day, visitor: visitor() };
   return {
@@ -44,6 +45,14 @@ export function useOwning({ day, byMail, rephrase, restart, brought, tell }: Opt
       if (letter)
         void orTell(tell, () => convex.mutation(api.letters.passOn, { letter, visitor: mine.visitor }));
     },
+    film: films
+      ? ({ id: letter }, toy) => {
+          if (letter)
+            void orTell(tell, () =>
+              convex.mutation(api.agents.film.make, { letter, toy, visitor: mine.visitor }),
+            );
+        }
+      : null,
   };
 }
 

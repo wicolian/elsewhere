@@ -45,6 +45,13 @@ export function Privacy() {
             </p>
           </details>
           <details>
+            <summary>A toy that asks for you</summary>
+            <p>
+              Only when you press the button. Hedra then gets the words of that one message, reads them out
+              loud and makes the video. The video is kept with your day and deleted with it.
+            </p>
+          </details>
+          <details>
             <summary>Speaking your day</summary>
             <p>
               The sound goes from your browser straight to AssemblyAI, a speech service, which sends words

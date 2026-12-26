@@ -15,7 +15,7 @@ export function Together() {
       <title id="together-says">
         The page in your browser is live on Convex. Convex holds your real day and eight worlds that leave it.
         One of them comes back. Next to Convex, Mastra runs the planners that are AI agents, WorkOS signs you
-        in, Composio reaches your calendar and your mail, and Photon texts your phone. AssemblyAI is connected
+        in, Composio reaches your calendar and your mail, Photon texts your phone, and Hedra makes the toys talk. AssemblyAI is connected
         to your browser and not to Convex.
       </title>
       <rect className="ground" width="560" height="62" />
@@ -47,7 +47,7 @@ export function Together() {
         your real day
       </text>
 
-      <path className="wire" d="M44 62V96M44 302V338M220 302V338M380 302V338M298 302V408M514 62V408" />
+      <path className="wire" d="M44 62V96M44 302V338M220 302V338M380 302V338M140 302V408M298 302V408M514 62V408" />
       <text x="0" y="364">
         Mastra
       </text>
@@ -65,6 +65,12 @@ export function Together() {
       </text>
       <text className="does" x="330" y="392">
         calendar, mail
+      </text>
+      <text x="140" y="434" textAnchor="middle">
+        Hedra
+      </text>
+      <text className="does" x="140" y="462" textAnchor="middle">
+        makes toys talk
       </text>
       <text x="298" y="434" textAnchor="middle">
         Photon

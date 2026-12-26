@@ -65,9 +65,11 @@ export type Job = { what: "day" | "trouble"; text: string; day: Day; asked: numb
 /** What the model wrote last, and what is wrong with it. When its time runs out in the second turn, the first one counts. */
 export type Answer = { last: { told: Told; wrong: Amiss[] } | null };
 
+/** Who is asked next to the first one. Another model on other machines, so when one provider is slow, the other is not. */
+const SPARE_READER = "deepseek/deepseek-v4.1-flash-1214";
 /**
- * Most answers are there in three seconds, and now and then one takes twenty. When nothing has come after a while, the same is
- * asked a second time, and whoever is done first counts. Nobody pays for that with their time.
+ * Most answers are there in three seconds, and now and then one takes twenty. When nothing has come after a while, somebody
+ * else is asked the same, and whoever is done first counts. Nobody pays for that with their time.
  */
 async function askTwice(model: Parameters<typeof ask>[0], job: Job, answer: Answer): Promise<number> {
   const over = new AbortController();
@@ -77,10 +79,11 @@ async function askTwice(model: Parameters<typeof ask>[0], job: Job, answer: Answ
   const second = new Promise<void>((go) => {
     setTimeout(go, ASK_TWICE_MS);
     again.signal.addEventListener("abort", () => go());
-  }).then(() => {
+  }).then(async () => {
     if (answer.last || again.signal.aborted) return first;
     isTwice = true;
-    return ask(model, job, answer, undefined, over.signal);
+    const spare = model.providerId === "gateway" ? await theModel(SPARE_READER) : null;
+    return ask(spare ?? model, job, answer, undefined, over.signal);
   });
   try {
     const spent = await Promise.any([first, second]);

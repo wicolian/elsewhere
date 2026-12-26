@@ -97,6 +97,15 @@ export const KINDS: readonly Kind[] = [
   kind("stand-up, standup, stand up, daily, scrum", "online", 15, 8, 12, { routine: true, job: true }),
   kind("photo shoot, photoshoot, photos", "work", 90, 9, 18, { weight: 2 }),
   kind("job interview, interview", "work", 60, 8, 18, { weight: 3, ...YOURS }),
+  // Your supervisor wants to see you, and not whoever has time.
+  kind(
+    "supervisor meeting, meeting with my supervisor, viva, viva practice, thesis defence, thesis defense, performance review, one-to-one, 1:1",
+    "work",
+    45,
+    8,
+    18,
+    { weight: 2, ...YOURS },
+  ),
   kind("pitch, presentation, board meeting, launch, keynote, talk", "work", 60, 8, 18, { weight: 3 }),
   kind(
     "parents evening, parents' evening, parent teacher, school play, sports day, recital",

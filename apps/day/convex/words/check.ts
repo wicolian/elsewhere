@@ -10,14 +10,16 @@ import {
   hasDied,
   headline,
   heeded,
+  HOME,
+  isAsking,
   isInNews,
   isOnlyThen,
   isSameNews,
   isToldAgain,
-  HOME,
-  isAsking,
   missedIn,
   nameOf,
+  nameThing,
+  originOf,
   read,
   settle,
   whoIsOnlyMet,
@@ -199,7 +201,7 @@ export function takeIn(before: Day, found: Found, text = ""): Read {
     ...before,
     travel: wayOf(travel) ?? before.travel,
     people: all,
-    things: [...before.things, ...accept(things)],
+    things: [...before.things, ...toldApart(accept(things))],
     blocks: before.blocks.filter((one) => !busy.some(({ who: key }) => who(key) === one.who)),
   };
   const hours = busy.flatMap(({ blocks }) => blocks);
@@ -239,6 +241,30 @@ export function takeIn(before: Day, found: Found, text = ""): Read {
   };
 }
 
+const NTH = ["First", "Second", "Third", "Fourth", "Fifth", "Sixth"];
+/** Three home visits are the first, the second and the third one. "The home visit waits" says of none of them which it is. */
+function toldApart(things: Thing[]): Thing[] {
+  const same = (one: Thing) => [
+    ...new Set(
+      things
+        .filter(({ title }) => title.toLowerCase() === one.title.toLowerCase())
+        .sort((a, b) => a.start - b.start)
+        .map(({ key }) => originOf(key)),
+    ),
+  ];
+  return things.map((one) => {
+    const all = same(one),
+      nth = NTH[all.indexOf(originOf(one.key))];
+    return all.length < 2 || all.length > NTH.length || !nth || !nameThing(one).startsWith("the ")
+      ? one
+      : { ...one, title: line(`${nth} ${nameThing(one).slice(4)}`, TITLE_CHARS) };
+  });
+}
+
+/** What makes a sentence bad news, when nothing in the day changes by it. While somebody first tells their day, the rest is only talk. */
+const BAD_NEWS =
+  /\b(?:brok(?:e|en)|breaks?|cancell?ed|sick|ill|fever|late|delay(?:ed)?|lost|locked|stuck|dead|flat|closed|shut|down|gone|forgot(?:ten)?|hurts?|leak(?:s|ing)?|flood(?:ed)?|strike|crash(?:ed)?|fail(?:ed|s)?|out|off|can['’]?t|cannot|won['’]?t|isn['’]?t|not|no|nobody|never|without)\b/i;
+
 /** "Haven't slept", "no food in the house": true, and nothing that a plan leaves unsolved. */
 const isHowTheyAre = (says: string) =>
   !/\d/.test(says) &&
@@ -253,6 +279,7 @@ const isHowTheyAre = (says: string) =>
  */
 function withTroubles(before: Day, now: Day, shock: Shock | null, text: string): Day {
   if (!text) return now;
+  const isFirst = !before.things.length;
   const fresh = hear(before, text)
     .troubles.map((one) => ({
       says: line(text.slice(one.from, one.to), WHY_CHARS),
@@ -263,7 +290,7 @@ function withTroubles(before: Day, now: Day, shock: Shock | null, text: string):
     .filter(
       ({ says, isIn }, i, all) =>
         says &&
-        (isIn || !(isAsking(says) || isHowTheyAre(says))) &&
+        (isIn || !(isAsking(says) || isHowTheyAre(says) || (isFirst && !BAD_NEWS.test(says)))) &&
         all.findIndex((one) => isSameNews(one.says, says)) === i,
     )
     .map(({ says, acts, isIn }, _, all) => {

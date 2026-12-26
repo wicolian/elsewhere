@@ -19,6 +19,8 @@ export type Letter = {
   state: "held" | "sent" | "yes" | "no";
   /** a no to one part of it, so the rest is a yes */
   partly: boolean;
+  /** what that part is called */
+  refused: string[];
   /** you have sent it on yourself */
   passed: boolean;
   /** how far your own mail got with it. null: it is yours to pass on */

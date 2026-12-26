@@ -4,7 +4,7 @@
 
 School calls: Leo has a fever. The dentist, the pitch, lunch with Dad and the birthday dinner no longer fit. Eight AI planners each fix the whole day, each in its own live copy of the database. Open one, change it, keep it. Only then does anybody get a message, with a link to say yes or no.
 
-**[Break a day now](https://elsewhere.kelashik.in/demo?broke=fever)**. No account, nothing to install.
+**[Break a day now](https://elsewhere.kelashik.in/demo?broke=fever&see=eight)**. No account, nothing to install.
 
 ![A day as a small town. Leo has a fever, and six things in it have turned red.](apps/day/public/card.jpg)
 
@@ -28,7 +28,7 @@ await worlds.merge(ctx, world); // keep it, in one transaction
 
 ## Try it in two minutes
 
-1. [Break a sample day](https://elsewhere.kelashik.in/demo?broke=fever) and ask for a day that works.
+1. [Break a sample day](https://elsewhere.kelashik.in/demo?broke=fever&see=eight) and ask for a day that works.
 2. Tap a planner and it tells you its plan. Each of the eight has a face, filmed with Hedra, and a voice of its own.
 3. Look inside and say what you want different: "Can the dentist be at four?" It changes its own copy, and takes it back with one tap.
 4. Keep it. On this made-up day you get the phone of one of the people. Say no, and all eight go again around them.

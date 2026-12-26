@@ -95,9 +95,14 @@ function waysOn(real: Day, made: Made[], first: Id<"agents"> | null): Again[] {
  * come back with: whoever nobody can outdo comes first. How few people it takes shows only when all are done.
  */
 function early(real: Day, made: Made[], ways: Again[]): Looked[] {
+  // Better no pick for another second than one that gives up a birthday that somebody else has already kept.
+  const least = Math.min(...made.map(givesUp));
   const settled = made.filter(
     (one) =>
-      one.key !== "quiet" && !ways.some(({ agent }) => agent === one.agent) && !isOutdone(real, one, made),
+      one.key !== "quiet" &&
+      givesUp(one) < least + MANY &&
+      !ways.some(({ agent }) => agent === one.agent) &&
+      !isOutdone(real, one, made),
   );
   const isOpen = new Set(settled.filter((one) => canBeOutdone(real, one)).map(({ agent }) => agent));
   return lookAt(real, settled).sort((a, b) => +isOpen.has(a.agent) - +isOpen.has(b.agent));
@@ -113,6 +118,10 @@ function lookAt(real: Day, made: Made[]): Looked[] {
   );
   return best.map(({ agent, day, untrue }, i) => ({ agent, shape: shapeOf(day), like: likes[i]!, untrue }));
 }
+
+/** So many more things that do not happen today */
+const MANY = 2;
+const givesUp = ({ measure }: Marked) => measure.dropped + measure.later;
 
 /** So often at most, and then a plan says itself that it is not all its name says. */
 const OFTEN = 3;

@@ -115,6 +115,8 @@ function brief(day: Day, kind: Plan["changes"][number]["kind"], t: Thing): strin
   }
 }
 
+/** So many fit in two lines on a phone. */
+const FEW = 3;
 /** In the middle of a line "You" is not the start of anything. */
 const inLine = (says: string[]) => says.map((one, i) => (i ? one.replace(/^You\b/, "you") : one));
 const some = (words: string[], most: number) =>
@@ -150,8 +152,9 @@ export function inOneBreath(real: Day, day: Day, { changes, letters }: Told): st
     .join(" ");
 }
 
+type Reason = { label: string; says: string; /** so many are left out */ more?: number };
 /** Why this plan, in the same few lines for every plan: what stays, what it costs, and who has to agree. */
-export function reasons(real: Day, day: Day, plan: Plan): { label: string; says: string }[] {
+export function reasons(real: Day, day: Day, plan: Plan, isWhole: boolean): Reason[] {
   const touched = new Set(plan.changes.map(({ thing }) => originOf(thing)));
   const stays = real.things
     // The big one stands above these lines already.
@@ -177,9 +180,14 @@ export function reasons(real: Day, day: Day, plan: Plan): { label: string; says:
   );
   const tells = plan.letters.length - asks.length,
     yours = tellsOf(real, day);
+  const few = (label: string, all: string[]): Reason => {
+    const most = isWhole || all.length <= FEW + 1 ? all.length : FEW;
+    const more = all.length - most;
+    return { label, says: more ? all.slice(0, most).join(", ") : list(all), more };
+  };
   return [
-    { label: "Stays", says: stays.length ? list(some(stays, 3)) : "" },
-    { label: "Changes", says: list(inLine(some([...care.slice(0, 1), ...gives, ...care.slice(1)], 3))) },
+    few("Stays", stays),
+    few("Changes", inLine([...care.slice(0, 1), ...gives, ...care.slice(1)])),
     { label: "Not today", says: list(lost.map(title)) },
     asks.length
       ? { label: "Works if", says: `${upper(list(asks))} ${asks.length > 1 ? "say" : "says"} yes` }

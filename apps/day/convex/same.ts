@@ -39,3 +39,7 @@ export function once<Plan>(plans: Plan[], shape: (plan: Plan) => string | null) 
   }
   return days;
 }
+
+/** What the things are called that somebody said no to. */
+export const titlesOf = (things: { key: string; title: string }[], keys: readonly string[] = []) =>
+  things.filter(({ key }) => keys.includes(key)).map(({ title }) => title);

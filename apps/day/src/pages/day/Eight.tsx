@@ -1,4 +1,4 @@
-import { type Day } from "day-rules";
+import { inside, type Day } from "day-rules";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { once } from "../../../convex/same";
 import { arrange, bounds, type Span } from "../../land";
@@ -7,10 +7,10 @@ import { InCopy } from "../../live/day";
 import type { DayApp, Plan } from "../../live/types";
 import { Steer } from "./Asked";
 import { Care } from "./Care";
-import { creedOf, Mugshot, Pitch } from "./Crew";
+import { creedOf, Mugshot, Pitch, type Part } from "./Crew";
 import { Tell } from "./Dock";
 import { Ruler } from "./Ruler";
-import { askedIn, canBeKept, reasons } from "./captions";
+import { askedIn, canBeKept, inOneBreath, reasons } from "./captions";
 import { rowBox, topBox, useSize } from "./measure";
 import { useStill } from "./still";
 import { decision, differing, insteadOf, trade, whyThis, type Trade } from "./trade";
@@ -118,7 +118,7 @@ export function Eight(props: Props) {
                     ? "Do this instead."
                     : top && !isMostlyThere(real, top)
                       ? "This much can be saved."
-                      : "Here is your day, fixed."
+                      : "This can save your day."
                 : "Still a conflict"}
           </h1>
           <p>
@@ -256,7 +256,6 @@ function Best(props: OneProps & { why: string | null; had: Had | undefined }) {
   // While it works you see the copy it works on, as in the rows. What it said before is no longer so.
   const { plan, day, real: then } = pending && had && !live ? had : { plan: fresh, day: live ?? real, real };
   const isHere = !!live || !!had;
-  const lines = isHere && !pending ? reasons(then, day, plan) : [];
   const { width } = useSize();
   const box = topBox(width);
   const { land, w, line } = box;
@@ -264,27 +263,58 @@ function Best(props: OneProps & { why: string | null; had: Had | undefined }) {
   const ref = useTrack({ model, id: plan.key, view: "row" });
   const missed = plan.unkept.find(canBeKept);
   const swap = without && !pending ? insteadOf(then, day, without.who) : null;
+  /** On a sample day the best part comes after the button: they may say no. */
+  const asks =
+    app.state!.sample &&
+    plan.letters
+      .filter((letter) => letter.asks)
+      .map(({ to }) => day.people.find(({ key }) => key === to))
+      .find((person) => person?.role === "adult");
+  /** What its planner is telling you right now */
+  const [part, point] = useState<Part>(null);
+  const [isLong, unfold] = useState(false);
+  const lines = isHere && !pending ? reasons(then, day, plan, isLong || !box.mobile) : [];
   return (
     <article
       className={"best" + (pending ? " working" : "") + (day !== live ? " before" : "")}
       data-plan={plan.key}
     >
-      <Pitch key={plan.key} app={app} plan={plan} begins={props.listens && !pending} heard={props.heard} />
-      <div className="why">
+      <Pitch
+        key={plan.key}
+        app={app}
+        plan={plan}
+        words={pending ? null : inOneBreath(then, day, plan)}
+        begins={props.listens && !pending}
+        heard={props.heard}
+        tells={point}
+      />
+      <div className={"why" + (part ? " told" : "")}>
         <small>
-          <b>{plan.name}</b> <q>{creedOf(plan.key)}</q>
+          <b>{plan.name}</b> <q data-says={part === "creed"}>{creedOf(plan.key)}</q>
         </small>
-        <h2>{pending ? "Finding a new way" : (isHere && decision(then, day)) || plan.name}</h2>
+        <h2 data-says={part === "decision"}>
+          {pending ? "Finding a new way" : (isHere && decision(then, day)) || plan.name}
+        </h2>
         {pending ? (
           <p role="status">{fresh.doing}</p>
         ) : (
           (swap ?? why) && <p className="because">{swap ?? why}.</p>
         )}
         <dl>
-          {lines.map(({ label, says }) => (
-            <div key={label}>
+          {lines.map(({ label, says, more }) => (
+            <div key={label} data-says={part === label}>
               <dt>{label}</dt>
-              <dd>{says}</dd>
+              <dd>
+                {says}
+                {!!more && (
+                  <>
+                    {" "}
+                    <button type="button" className="unfold" onClick={() => unfold(true)}>
+                      and {more} more
+                    </button>
+                  </>
+                )}
+              </dd>
             </div>
           ))}
         </dl>
@@ -303,9 +333,12 @@ function Best(props: OneProps & { why: string | null; had: Had | undefined }) {
         <button className="secondary" disabled={pending} onClick={() => open(plan.key)}>
           Look inside
         </button>
+        {app.state!.mine && (
+          <small>Nobody is told yet.{asks && !pending && ` Next you answer for ${inside(asks.name)}.`}</small>
+        )}
       </div>
       <div className="mini" ref={ref} style={{ width: w, height: line }}>
-        <Care row model={model} />
+        <Care row model={model} names={!box.mobile} />
       </div>
       <div className="times">
         <Ruler span={span} land={land} table />
@@ -341,9 +374,14 @@ function Row(props: RowProps) {
       data-planner={plan.earlier ? "recorded" : plan.by}
       data-plan={plan.key}
       className={"plan-row" + (pending ? " working" : "")}
-      style={{ height: line }}
+      style={{ minHeight: line }}
     >
-      <button disabled={pending || plan.failed} onClick={() => open(plan.key)} title={madeBy(plan)}>
+      <button
+        disabled={pending || plan.failed}
+        style={{ minHeight: line }}
+        onClick={() => open(plan.key)}
+        title={madeBy(plan)}
+      >
         <span className="row-name" style={{ width: mobile ? "100%" : names }}>
           <Mugshot of={plan.key} />
           <small>{plan.name}</small>
@@ -365,7 +403,7 @@ function Row(props: RowProps) {
           </span>
         </span>
       </button>
-      <div className="mini" ref={ref} style={{ left: names, width: w }}>
+      <div className="mini" ref={ref} style={{ left: names, width: w, height: line }}>
         <Care row model={model} than={pending ? undefined : top} />
       </div>
     </article>

@@ -89,7 +89,7 @@ export function Eight(props: Props) {
     app.state!.sample && ours ? (first !== ours ? first!.key : rivalOf(ours, plans, isGood)) : null;
   const speaker = (plan: Plan): Speaker => {
     const day = plan.doing === null && days[plan.key];
-    return { plan, words: day ? inOneBreath(real, day, plan) : null };
+    return { plan, words: day ? inOneBreath(plan.key, real, day, plan) : null };
   };
   const other = plans.find(({ key }) => key === rival);
   /** What the one who talks above the card is telling you right now */
@@ -335,7 +335,7 @@ function Best(props: BestProps) {
           key={plan.key}
           app={app}
           plan={plan}
-          words={pending ? null : inOneBreath(then, day, plan)}
+          words={pending ? null : inOneBreath(plan.key, then, day, plan)}
           begins={props.listens && !pending}
           heard={props.heard}
           tells={point}

@@ -190,6 +190,14 @@ test("a day nobody in it can save is never offered as one that works, until some
   expect(things.find(({ title }) => title.includes("Leo"))!.doer).toBe(sam);
 });
 
+test("words that break nothing are answered with what they did to the day", async () => {
+  await link(await family());
+  expect(await text("Lunch is moved to 12")).toEqual([
+    "Lunch with Sam is at noon now. Your day still works.",
+  ]);
+  expect(await text("Coffee with Ana at 5")).toEqual(["Coffee with Ana is at 5 pm. Your day still works."]);
+});
+
 test("only a number is a number: no one is nobody, and not the first plan", () => {
   expect(meaningOf("No one")).toEqual({ is: "trouble", text: "No one" });
   expect(meaningOf("No. 3 please")).toEqual({ is: "number", number: 3 });

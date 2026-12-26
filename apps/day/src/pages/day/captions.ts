@@ -1,6 +1,7 @@
 import {
   clock,
   doesThing,
+  forItsName,
   inside,
   list,
   nameOf,
@@ -8,6 +9,7 @@ import {
   toTell,
   upper,
   type Day,
+  type TemperKey,
   type Thing,
   type Unkept,
 } from "day-rules";
@@ -132,16 +134,21 @@ const helpIn = (day: Day, touched: Set<string>) =>
 
 type Told = { changes: { thing: string }[]; letters: { to: string; asks: boolean }[] };
 /** The same as on its card, short enough to say out loud. The server says it too, so nobody can make a planner say anything else. */
-export function inOneBreath(real: Day, day: Day, { changes, letters }: Told): string {
+export function inOneBreath(temper: string, real: Day, day: Day, { changes, letters }: Told): string {
+  // Whoever calls off something that was fine says so first, and why. Then nobody has to hear it again.
+  const given = forItsName(temper as TemperKey, real, day);
+  const isTold = ({ key }: { key: string }) => !!given?.things.includes(originOf(key));
   const touched = new Set(changes.map(({ thing }) => originOf(thing)));
-  const lost = day.things.filter((t) => t.state !== "on" && !t.light && touched.has(originOf(t.key)));
+  const lost = day.things.filter(
+    (t) => t.state !== "on" && !t.light && touched.has(originOf(t.key)) && !isTold(t),
+  );
   const asks = named(
     day,
     letters.filter((l) => l.asks),
   );
   return [
-    "I have a plan",
-    decision(real, day),
+    given?.says ?? "I have a plan",
+    decision({ ...real, things: real.things.filter((t) => !isTold(t)) }, day),
     // The hours are on the card. Nobody remembers two of them.
     helpIn(day, touched)[0]?.replace(/ from .*/, ""),
     lost.length && `Not today: ${list(some(lost.map(title), 2))}`,

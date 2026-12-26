@@ -180,9 +180,10 @@ async function link(ctx: MutationCtx, space: string, code: string): Promise<stri
 
 async function trouble(ctx: MutationCtx, phone: Doc<"phones">, text: string): Promise<null> {
   await photon.setSpaceTyping(ctx, { spaceId: phone.space! });
-  // Before it is read, because the rules are done reading before the next line.
-  await ctx.db.patch("phones", phone._id, { waits: "reading", offer: null, lead: null });
   const { things } = await load(ctx, (await ctx.db.get("days", phone.day))!);
+  const was = things.map(({ key, start, state }) => ({ key, start, state }));
+  // Before it is read, because the rules are done reading before the next line.
+  await ctx.db.patch("phones", phone._id, { waits: "reading", offer: null, lead: null, was });
   return await listen(ctx, phone.day, asPhone(phone), text, things.length ? "trouble" : "day");
 }
 

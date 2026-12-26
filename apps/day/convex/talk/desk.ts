@@ -156,6 +156,7 @@ export const lines = internalMutation({
     const { agent, day, outcome } = await plan(ctx, world, who, "see");
     const pitch = async (): Promise<string> =>
       inOneBreath(
+        temperOf(agent).key,
         await load(ctx, day),
         await ctx.runQuery(internal.crew.dayIn, { world, day: day._id }),
         outcome,

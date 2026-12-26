@@ -13,6 +13,30 @@ export const count = (n: number) => NUMBERS[n] ?? String(n);
 const LOUD: Change["kind"][] = ["handed", "split", "ride", "online", "home", "moved", "later", "dropped"];
 type Told = { kind: string; thing: string; says: string };
 
+type Was = { key: string; start: number; state: string };
+/** A day with less on it than this is hardly begun, so there is something to ask back. */
+const BEGUN = 3;
+
+/** Nothing broke. So say what their words did to the day, and they see that they were understood. */
+export function stillWorks(day: Day, was: Was[]): string {
+  const old = new Map(was.map((one) => [one.key, one]));
+  const heard = day.things.flatMap(({ key, title, start, state, light }) => {
+    const before = old.get(key);
+    if (light || (before?.start === start && before.state === state)) return [];
+    if (state !== "on") return before?.state === "on" ? [`${title} is not today any more.`] : [];
+    return [`${title} is at ${clock(start)}${before ? " now" : ""}.`];
+  });
+  const rest = heard.length - 2;
+  return [
+    ...(heard.length ? heard.slice(0, 2) : ["Noted."]),
+    ...(rest > 0 ? [`And ${rest} more.`] : []),
+    "Your day still works.",
+    ...(day.things.filter(({ state, light }) => state === "on" && !light).length < BEGUN
+      ? ["What else is on it? Text me, like: lunch with Sam at 1."]
+      : []),
+  ].join(" ");
+}
+
 /** What a plan changes, beginning with what sets it apart from the others. */
 export function apart<One extends Told>(changes: One[], plans: Told[][]): One[] {
   const shared = (one: Told) =>

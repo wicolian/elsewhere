@@ -16,7 +16,7 @@ import { phoneOf, stillTalking } from "./phones";
 import { page, photon, say } from "./photon";
 import { load, rowsOf } from "../rows";
 import { lookOf, once } from "../same";
-import { broken, nothingWorks, offer as offerText } from "./wording";
+import { broken, nothingWorks, offer as offerText, stillWorks } from "./wording";
 import type { Offered } from "./wording";
 
 type Linked = Doc<"phones"> & { space: string };
@@ -72,9 +72,10 @@ export const read = internalMutation({
       ...(asked.length ? [`Tap the answer: ${lookAt(phone)}`] : []),
     ].join(" ");
     const day = await load(ctx, row);
+    await ctx.db.patch("phones", id, { was: undefined });
     if (!needsPlan(day)) {
       await ctx.db.patch("phones", id, { waits: null });
-      await say(ctx, phone.space, note || "Noted. Your day still works.");
+      await say(ctx, phone.space, note || stillWorks(day, phone.was ?? []));
       return null;
     }
     const isLong = note.length > NOTE;

@@ -38,7 +38,7 @@ export async function tellPhone(ctx: MutationCtx, day: Id<"days">, what: "readin
 
 /** From here on nobody texts for this day with it. `goodbye` is for whoever has not heard it another way. */
 export async function end(ctx: MutationCtx, phone: Doc<"phones">, goodbye: string | null) {
-  const nothing = { number: null, code: null, waits: null, lead: null, offer: null };
+  const nothing = { number: null, code: null, waits: null, lead: null, offer: null, was: undefined };
   await ctx.db.patch("phones", phone._id, { ...nothing, state: "ending", at: Date.now() });
   if (goodbye && phone.state === "linked") await say(ctx, phone.space!, goodbye);
   await ctx.scheduler.runAfter(0, internal.phone.phones.letGo, { phone: phone._id });

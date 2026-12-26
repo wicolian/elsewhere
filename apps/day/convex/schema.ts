@@ -353,6 +353,8 @@ export default defineSchema({
     /** What it was promised news of, and how that news begins. */
     waits: v.union(v.literal("reading"), v.id("asks"), v.null()),
     lead: maybe,
+    /** The day as it stood when the last words came, so the answer can say what they changed. Gone with that answer. */
+    was: v.optional(v.array(v.object({ key: v.string(), start: v.number(), state: v.string() }))),
     /** The plans it can choose from by number. A plan with another shape than was told is not the one they chose. */
     offer: v.union(
       v.null(),

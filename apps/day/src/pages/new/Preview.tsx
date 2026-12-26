@@ -1,20 +1,18 @@
-import { clock, problems, type Day } from "day-rules";
-import { useMemo } from "react";
+import { clock, problems, type Day, type Thing } from "day-rules";
+import { useMemo, useState } from "react";
 import { bounds, Strip } from "../../land";
+import { LENGTHS, type Length } from "./edits";
+
+const useProblems = (day: Day) => useMemo(() => problems(day), [day]);
 
 /** Every tick and building belongs to the day the reader actually found. */
-export function Preview({ day, open }: { day: Day; open: number }) {
+export function Town({ day }: { day: Day }) {
   const { start, end } = bounds([day]);
   const times = Array.from({ length: (end - start) / 60 + 1 }, (_, i) => start + i * 60);
-  const { found, broken } = useMemo(() => {
-    const found = problems(day);
-    return { found, broken: new Set(found.flatMap((p) => p.things)) };
-  }, [day]);
-  const n = day.things.length,
-    // While a part of the words is not understood, nobody can say how many there are.
-    events = `${n === 1 ? "1 event" : `${n} events`}${open ? ` so far, ${open} more to sort out` : ""}`;
+  const found = useProblems(day);
+  const broken = useMemo(() => new Set(found.flatMap((p) => p.things)), [found]);
   return (
-    <figure className="compose-preview">
+    <div className="compose-town">
       <Strip day={day} broken={broken} className="reading-strip" />
       <div className="compose-ruler" aria-hidden="true">
         {times.map((time, i) => (
@@ -23,34 +21,98 @@ export function Preview({ day, open }: { day: Day; open: number }) {
           </time>
         ))}
       </div>
-      <figcaption>
-        <span role="status" className="unseen">
-          {n ? `${events}${open ? "" : " so far"}.` : "Your day will appear here as you type."}
-        </span>
-        {n > 0 && (
-          <details>
-            <summary>
-              {events}
-              {found.length > 0 && (
-                <span> with {found.length === 1 ? "1 conflict" : `${found.length} conflicts`}</span>
-              )}
-            </summary>
-            <ol>
-              {day.things
-                .toSorted((a, b) => a.start - b.start)
-                .map((t) => (
-                  <li key={t.key}>
-                    <time>{clock(t.start)}</time>
-                    <b>{t.title}</b>
-                  </li>
-                ))}
-            </ol>
-            {found.map((p, i) => (
-              <p key={i}>{p.says}</p>
-            ))}
-          </details>
-        )}
-      </figcaption>
-    </figure>
+    </div>
   );
+}
+
+type Props = {
+  day: Day;
+  open: number;
+  lengths?: Record<string, Length>;
+  disabled?: boolean;
+  pick?(length: Length, says: string): void;
+};
+
+/** What the words became, one row for each thing. A length that is only a guess says so, and a tap changes it. */
+export function Preview({ day, open, lengths = {}, disabled, pick }: Props) {
+  // What a trouble does stands on its tag.
+  const found = useProblems(day).filter(({ kind }) => kind !== "blocked" && kind !== "stuck");
+  const [asked, setAsked] = useState<string | null>(null);
+  const n = day.things.length,
+    // While a part of the words is not understood, nobody can say how many there are.
+    events = `${n === 1 ? "1 event" : `${n} events`}${open ? ` so far, ${open} more to sort out` : ""}`;
+  return (
+    <div className="compose-preview">
+      <span role="status" className="unseen">
+        {n ? `${events}${open ? "" : " so far"}.` : "Your day will appear here as you type."}
+      </span>
+      {n > 0 && (
+        <details open>
+          <summary>
+            {events}
+            {found.length > 0 && (
+              <span> with {found.length === 1 ? "1 conflict" : `${found.length} conflicts`}</span>
+            )}
+          </summary>
+          <ol>
+            {day.things
+              .toSorted((a, b) => a.start - b.start)
+              .map((t) => {
+                const length = lengths[t.key];
+                return (
+                  <li key={t.key}>
+                    {length && pick ? (
+                      <button
+                        type="button"
+                        className="row"
+                        disabled={disabled}
+                        aria-expanded={asked === t.key}
+                        onClick={() => setAsked(asked === t.key ? null : t.key)}
+                      >
+                        <time>{span(t)}</time>
+                        <b>{t.title}</b>
+                        <span className="guess">{length.guessed ? "guessed" : "change"}</span>
+                      </button>
+                    ) : (
+                      <div className="row">
+                        <time>{span(t)}</time>
+                        <b>{t.title}</b>
+                      </div>
+                    )}
+                    {length && pick && asked === t.key && (
+                      <div className="how-long" role="group" aria-label={`How long is ${t.title}?`}>
+                        {LENGTHS.map(({ says, minutes }) => (
+                          <button
+                            key={says}
+                            type="button"
+                            disabled={disabled}
+                            aria-pressed={t.end - t.start === minutes}
+                            onClick={() => {
+                              pick(length, says);
+                              setAsked(null);
+                            }}
+                          >
+                            {says}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+          </ol>
+          {found.map((p, i) => (
+            <p key={i}>{p.says}</p>
+          ))}
+        </details>
+      )}
+    </div>
+  );
+}
+
+/** "2:30 to 3:30 pm" */
+function span({ start, end }: Thing): string {
+  const [from, to] = [clock(start), clock(end)],
+    [hour, half] = from.split(" ");
+  return `${half && to.endsWith(half) ? hour : from} to ${to}`;
 }

@@ -143,9 +143,8 @@
 .compose-examples button:hover {
   text-decoration-color: var(--ink);
 }
-.compose-preview {
+.compose-town {
   width: 100%;
-  position: relative;
   min-width: 0;
 }
 .reading-strip {
@@ -175,38 +174,109 @@
   flex: none;
   margin-bottom: 4px;
 }
-.compose-preview figcaption {
-  min-height: 44px;
-  text-align: center;
+.troubles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+.troubles li {
+  display: flex;
+  max-width: 100%;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--danger) 10%, var(--paper-lit));
+}
+.troubles .stays {
+  background: var(--paper);
+  box-shadow: inset 0 0 0 1px var(--rule);
+}
+.troubles .words {
+  display: grid;
+  min-width: 0;
+  min-height: 48px;
+  padding: 6px 0 6px 14px;
+  align-content: center;
+  text-align: left;
+  font-size: 15px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.troubles b {
+  font-weight: 570;
+}
+.troubles .words span {
+  font-size: 14px;
+  color: var(--ink-2);
+}
+.troubles .remove {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  color: var(--ink-2);
+}
+.troubles .remove:hover {
+  color: var(--danger);
+}
+.compose-preview {
+  margin-top: 8px;
+  padding-inline: 24px;
   font-size: 15px;
   color: var(--ink-2);
-  margin-top: 4px;
 }
 .compose-preview summary span,
 .compose-preview p {
   color: var(--danger);
 }
-.compose-preview details {
-  width: min(100%, 560px);
-  margin: auto;
+.compose-preview p {
+  padding-top: 8px;
 }
 .compose-preview ol {
   font-variant-numeric: tabular-nums;
-  padding-block: 8px;
 }
 .compose-preview li {
-  display: flex;
-  gap: 12px;
-  text-align: left;
-  padding: 8px 0;
-  border-block-end: 1px solid var(--rule);
+  border-block-start: 1px solid var(--rule);
 }
-.compose-preview li time {
-  width: 88px;
+.compose-preview .row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  text-align: left;
+}
+.compose-preview .row time {
+  width: 148px;
   flex: none;
 }
 .compose-preview b {
+  flex: 1;
+  min-width: 0;
+  color: var(--ink);
+  font-weight: 570;
   overflow-wrap: anywhere;
+}
+.compose-preview .guess {
+  color: var(--ink-3);
+  text-decoration: underline dotted var(--field);
+  text-underline-offset: 4px;
+}
+.how-long {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  padding-block: 4px 12px;
+}
+.how-long button {
+  min-height: 44px;
+  border-radius: 12px;
+  background: var(--paper-lit);
+  box-shadow: inset 0 0 0 1px var(--rule);
+  color: var(--ink);
+}
+.how-long button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--paper-lit);
 }
 @media (max-width: 759px) {
   .day-compose main {
@@ -230,6 +300,13 @@
   }
   .compose-box {
     padding: 16px;
+  }
+  .compose-preview {
+    padding-inline: 16px;
+    font-size: 14px;
+  }
+  .compose-preview .row time {
+    width: 124px;
   }
   .dictation {
     min-height: 4.8em;

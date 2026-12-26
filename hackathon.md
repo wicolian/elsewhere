@@ -68,7 +68,7 @@ await worlds.merge(ctx, world); // keep it, in one transaction
 
 **Code decides what works, not the model.** `packages/day-rules` knows who is where, who may look after a child and how long
 the way takes. Before each turn it lists what can be done, and after each turn it says what is still broken. In our test on
-1,000 new days, all eight plans worked on every day that can be saved: 935, and 65 were proven impossible. How we measured is at https://elsewhere.kelashik.in/docs/numbers.
+1,000 made-up days, all eight plans worked on every day that can be saved: 935, and 65 were proven impossible. How we measured is at https://elsewhere.kelashik.in/docs/numbers.
 
 ## Partner evidence
 

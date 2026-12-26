@@ -38,7 +38,6 @@ export function Planner({ app, plan, real, day, tell }: Props) {
     try {
       setAnswer(await answer());
       move(true);
-      write("");
       return true;
     } catch (error) {
       tell(sentence(error));
@@ -49,8 +48,10 @@ export function Planner({ app, plan, real, day, tell }: Props) {
   };
   const ask = async (asked: string, isSpoken: boolean) => {
     if (!asked.trim() || isThinking) return;
-    write(asked);
+    // The line is free at once: what they type while it thinks is what they say next.
+    write("");
     const isAnswered = await wait(() => talk.say(plan.key, asked.trim()));
+    if (!isAnswered) write((next) => next || asked);
     // Out loud only to somebody who spoke. Whoever typed may sit in a quiet room.
     if (isAnswered && isSpoken && aloud) void speak("own");
   };
@@ -173,7 +174,6 @@ export function Planner({ app, plan, real, day, tell }: Props) {
             placeholder="Tell me what to change"
             maxLength={280}
             enterKeyHint="send"
-            readOnly={isThinking}
           />
           <button type="submit" className="send" disabled={isThinking || !text.trim()}>
             Tell it

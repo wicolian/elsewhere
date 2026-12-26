@@ -1,8 +1,10 @@
 import type { Typed } from "./days.ts";
 
 /**
- * Thirty days that nothing was changed for. They were written with their answers when the reader was finished with phone.ts and
- * second.ts, and committed before it saw one of them. This is the number to believe: node scripts/typed.ts fresh
+ * The last thirty, written with their answers after the reader had learned from phone.ts and second.ts, and committed before it
+ * saw one of them. The first time: 20 of 30 days right, 119 of 122 stops right and 4 made up, 21 of 31 troubles understood. Those
+ * are the numbers to quote. What was wrong got mended after that, so what `node scripts/typed.ts fresh` says now says less. To see the
+ * first time again, run it on commit 7177a0f.
  */
 export const FRESH: readonly Typed[] = [
   {

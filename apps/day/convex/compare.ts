@@ -171,8 +171,9 @@ function waysBack(real: Day, all: Made[], first: Id<"agents"> | null): Again[] {
   const order = made.toSorted((a, b) => place(a) - place(b));
   const ways: Again[] = [];
   for (const one of order) {
-    // Eight times the same is no choice. The first who finds another day that works keeps it, also when it does a bit less.
-    const isOnly = isOneDay(real, made);
+    // Eight times the same is no choice. Whoever was sent back once and has it still gets another day from the rules, also when
+    // that does a bit less.
+    const isOnly = one.again > 0 && isOneDay(real, made);
     if (one.again >= (isOnly ? OFTEN : 2) || one.agent === first) continue;
     const temper = temperOf(one.key),
       others = made.filter((other) => other !== one).map(({ day }) => day);
@@ -191,7 +192,7 @@ function waysBack(real: Day, all: Made[], first: Id<"agents"> | null): Again[] {
     const way = apart ?? (isUntrue ? trueWay(real, temper, others) : null);
     if (!way) continue;
     const after = made.map((each) => (each === one ? { ...one, day: way.day, problems: 0 } : each));
-    if (!isOnly && isOneDay(real, after)) continue;
+    if (!isOneDay(real, made) && isOneDay(real, after)) continue;
     one.day = way.day;
     const doing = apart
       ? "Same as another plan, so trying again"

@@ -71,6 +71,8 @@ const SAID_AS: readonly (readonly [RegExp, string])[] = [
   [/^with (?:a |an |my )(?=\p{L}+$)/iu, ""],
   [/^(?:to )?(?:leave|set off|head off|heading off)(?= (?:for|to)\b|$)/i, "leaving"],
   [/^(?:start|starting|begin) (?=work|my shift|the shift)/i, ""],
+  // "Plumber ONLY between 11 and 2"
+  [/(?<=\p{L}) only$/iu, ""],
   // "A 10 o'clock with my manager"
   [/^(?:(?:i've |i |have |had |got )*(?:a |an )?)?with (?=\p{L})/iu, "meeting with "],
 ];
@@ -235,6 +237,8 @@ export function isTitle(title: string): boolean {
   return said.split(/ (?:with|at|in|on|for|to|of|from|by|and|near) /)[0]!.split(/\s+/).length <= MOST_WORDS;
 }
 
+const DOES_THE_RUN =
+  /^(?<who>(?:my |our )?[\p{L}'-]+?)(?:'s| is)? (?:does|do|doing|has|handles|handling|covers|covering) (?:the |our |my )?(?<what>(?:school|nursery|daycare|kindergarten) (?:run|pick[ -]?up|drop[ -]?off))\b/iu;
 export type Named = { title: string; doer: Person };
 
 /** What the words are about, as it would stand in a calendar, and who does it. Null when it is not such a thing. */
@@ -274,7 +278,13 @@ function named(said: string, people: People): Named | null {
   if (whose && whose.role !== "you") rest = `${ownerOf(whose.name)} ${has!.groups!.what}`;
   const does = SOMEBODY_DOES.exec(rest),
     who = does && people.find(does.groups!.who!);
-  if (guest && guest.role !== "you" && guest.role !== "desk")
+  // "My husband does the school run": it is a thing of the day, and it is his.
+  const run = DOES_THE_RUN.exec(rest),
+    runs = run && people.find(run.groups!.who!);
+  if (runs && runs.role === "adult") {
+    doer = runs;
+    rest = run!.groups!.what!;
+  } else if (guest && guest.role !== "you" && guest.role !== "desk")
     rest = coming!.groups!.what
       ? `${coming!.groups!.what} with ${guest.name} at home`
       : `${guest.name}'s visit`;

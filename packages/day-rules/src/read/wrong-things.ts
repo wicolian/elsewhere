@@ -13,6 +13,7 @@ import {
   MISSED,
   NEEDS_A_LIFT,
   SCHOOL,
+  SEES_US,
   SOONER_LATER,
   STOPPED,
   WANTS_ME,
@@ -256,6 +257,31 @@ export function wantsMe(c: Clause): boolean {
   return true;
 }
 
+/** "The vet can see us at 11:30": the appointment they had, or a new one. */
+export function seesUs(c: Clause): boolean {
+  const who = SEES_US.exec(c.low)!.groups!.who!,
+    time = c.times.at(-1)!;
+  if (c.about ?? c.thing(null, { onlyByName: true })) return newTime(c);
+  const start = c.settled(time, c.now),
+    isTheirs = /\b(?:cat|dog|puppy|kitten|rabbit)\b/.test(c.low) || who === "vet";
+  const name = isTheirs ? "Vet" : upper(who),
+    child = c.people.all.find((p) => p.role === "child" && c.says(p));
+  c.shock.add.push(
+    newThing({
+      key: keyFor(c, who),
+      title: name,
+      place: "clinic",
+      where: name,
+      start,
+      end: start + 40,
+      with: [c.people.desk(`The ${who}`, "home").key, ...(child ? [child.key] : [])],
+      weight: 3,
+      firm: ["time", "place", "today"],
+    }),
+  );
+  return true;
+}
+
 /** "Mum fell and needs me at 4": you are with her then, for an hour as far as anybody knows. */
 export function needsMe(c: Clause): boolean {
   const who = c.named(),
@@ -269,8 +295,9 @@ export function needsMe(c: Clause): boolean {
     newThing({
       key: keyFor(c, `be-with-${who.key}`),
       title: `Be with ${name}`,
-      place: "other",
-      where: `${upper(name)}'s`,
+      ...(/\b(?:hospital|a&e|clinic)\b/.test(c.low)
+        ? { place: "clinic" as const, where: "Hospital" }
+        : { place: "other" as const, where: `${upper(name)}'s` }),
       start,
       end: start + 60,
       with: [who.key],
@@ -396,6 +423,9 @@ export function stayOn(c: Clause): boolean {
     more = c.length();
   if (!job || (!until && !more)) return false;
   const said = until ? c.settled(until, job.end) : job.end + more!;
+  // "Do the late instead, 2 to 10"
+  if (until?.end)
+    return c.reschedule(job, c.nearest(until, job), firstAfter(c.nearest(until, job), until.end));
   // "Working till 10", in a shift that ends at two, is ten in the evening.
   const end = said <= job.end && until && !until.start.sure && said + NOON <= MIDNIGHT ? said + NOON : said;
   if (end <= job.end) return false;

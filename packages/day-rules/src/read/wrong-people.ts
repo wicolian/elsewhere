@@ -148,6 +148,16 @@ export function away(c: Clause): boolean {
 /** None of them is there for the rest of the day. */
 function eachOf(c: Clause, all: Person[]): true {
   const said = c.why;
+  // Lunch at Betty's is with Betty, also when nobody said so.
+  for (const one of all)
+    for (const t of c.day.things)
+      if (
+        t.state === "on" &&
+        isAhead(c.day, t) &&
+        t.where.toLowerCase() === `${one.name}'s`.toLowerCase() &&
+        !inThing(t, one.key)
+      )
+        c.stuck(t);
   for (const one of all) {
     // Each of them hears it about themselves: "Kim bailed".
     if (all.length > 1)

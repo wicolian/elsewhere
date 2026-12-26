@@ -621,6 +621,10 @@ function goesOn(low: string, all: Span[]): Span[] {
       (LATE.test(saidLast) && NOT_STARTED.test(said));
     const isMore =
       isTold ||
+      // "Mara is running late, 7.15", "they need me to do the late instead, 2 to 10"
+      (/^\d[\d:.]*(?: ?[ap]m)?(?: ?(?:to|till|until|-) ?\d[\d:.]*(?: ?[ap]m)?)?$/.test(said) &&
+        soundsWrong(saidLast) &&
+        !timesIn(low, last!).length) ||
       (last !== undefined && NOW_THEN.test(said) && (/\bnow\b/.test(said) || soundsWrong(saidLast))) ||
       (HALF_DAY.test(saidLast) && timesIn(low, c).length > 0) ||
       (/\b(?:earlier|later|sooner)$/.test(saidLast) && /^(?:at |to )?\d[\d:.]*(?: ?[ap]m)?$/.test(said)) ||

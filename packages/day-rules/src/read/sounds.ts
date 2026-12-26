@@ -5,7 +5,7 @@ const any = (...lists: string[]) => new RegExp(`\\b(?:${lists.join("|")})\\b`);
 
 /** "My son is sick", "think I've got flu". "Visiting Grandad in hospital" is only a visit. */
 export const ILL = any(
-  "not (?:very |too |so |at all )?well(?! done)|(?:not|isn't|doesn't|don't|didn't) feel(?:ing)? (?:very |too |so |at all )?(?:well|great|good|right)|sick(?! of)|ill|tonsillitis|bronchitis|pneumonia|appendicitis|under the weather|unwell|poorly|fever|flu|temperature|migraine|covid|hungover|concussion|chicken ?pox|norovirus|food poisoning|(?:stomach|tummy) bug",
+  "(?:not|isn't|aren't) (?:very |too |so |at all )?well(?! done)|(?:not|isn't|doesn't|don't|didn't) feel(?:ing)? (?:very |too |so |at all )?(?:well|great|good|right)|sick(?! of)|ill|tonsillitis|bronchitis|pneumonia|appendicitis|under the weather|unwell|poorly|fever|flu|temperature|migraine|covid|hungover|concussion|chicken ?pox|norovirus|food poisoning|(?:stomach|tummy) bug",
   "throwing up|threw up|vomiting|been sick|lost my voice|can't get out of bed|coming down with",
   "feel(?:ing|s)? (?:so |really |very |a bit |pretty )?(?:awful|terrible|rough|dreadful|horrible|rubbish|crap|like death)",
   "(?:is|are|am|i'm|been|he's|she's|rushed|taken) (?:in|to) hospital",
@@ -15,6 +15,7 @@ export const ILL = any(
 /** Hurt is a bit less than ill: some people hobble on. */
 export const HURT = any(
   "injured|(?:sprained|twisted|broke|broken|pulled|hurt|fractured|tore|strained|cracked|burned|burnt|cut|slipped|threw|thrown|done|put) (?:my|his|her) (?:\\w+ )?(?:arm|leg|foot|ankle|wrist|knee|back|neck|hip|shoulder|toe|finger|hand|ribs?|hamstring)",
+  "(?:has|have|had|got|with) (?:got )?a (?:very |really )?(?:bad|sore|dodgy|stiff|broken|sprained|twisted|swollen|trapped) (?:\\w+ )?(?:back|knee|neck|hip|shoulder|ankle|foot|leg|arm|wrist|hand|finger|toe|nerve|rib)",
   "(?:knee|back|neck|hip|shoulder|ankle)(?:'s| is| has)? (?:gone|gave out|given out|gave way|playing up|killing me|out again)",
 );
 const SCHOOL_WORD = "\\b(?:school|nursery|daycare|kindergarten|preschool|childminder)\\b";
@@ -51,11 +52,11 @@ export const STAY_ON = any(
 );
 
 export const MOVED = any(
-  "(?:move|push|shift|switch|change) (?:it |back |forward )*(?:to|until|till)|cut|now (?:coming|arriving|starting)|moved|pushed|pulled|brought|bumped|shifted|changed|switched|rescheduled|postponed|(?:it's|is) now|now at|starts?|instead|want|wants|finish\\w*|ends?|lets? out|clos(?:es|ing)|next one|rebooked|(?:take|taking|get|getting|catch|catching) the (?=\\d)|(?:can|could|shall) we (?:do|make it|say|try)|how about|what about",
+  "(?:move|push|shift|switch|change) (?:it |back |forward )*(?:to|until|till)|cut|now (?:coming|arriving|starting)|moved|pushed|pulled|brought|bumped|shifted|changed|switched|rescheduled|postponed|(?:it's|is) now|now at|starts?|instead|want|wants|finish\\w*|ends?|let'?s? out|clos(?:es|ing)|next one|rebooked|(?:take|taking|get|getting|catch|catching) the (?=\\d)|(?:can|could|shall) we (?:do|make it|say|try)|how about|what about",
 );
 export const SOONER_LATER = /\b(?<way>earlier|early|sooner|forward|later|back|late|delayed|behind)\b/;
 export const OVER =
-  /\b(?:runs?|running|goes|going|went|ran) over\b|\boverr[ua]n\w*\b|\b(?:(?:is|are|'s) going to|gonna|will|'ll) (?:go|run|last|carry)(?: on)? (?:until|till|til|for)\b|\blonger\b/;
+  /\b(?:is|are|was|'s|'re) (?:still )?(?:going|running|carrying|dragging) on (?:until|till|til|for)\b|\b(?:runs?|running|goes|going|went|ran) over\b|\boverr[ua]n\w*\b|\b(?:(?:is|are|'s) going to|gonna|will|'ll) (?:go|run|last|carry)(?: on)? (?:until|till|til|for)\b|\blonger\b/;
 export const STOPPED = any(
   "cancell?ed|cancels|called off|closed|shut|fell through|falls through|flooded|not happening|burned down|out of order|sold out|no longer|(?<!i'm |we're |am |are )(?:fully|double) booked(?! (?:us|me))|booked (?:up|out|solid)|(?:'s|is|are) off(?=$| then| again| after all| because| as| since)",
 );
@@ -203,7 +204,8 @@ const BROKE = any(
   "failed|(?:going to|gonna|will|it'll) (?:rain|snow|pour)|rain(?:s|ing)? all|broke|broken|broken down|died|smashed|burst|leaking|leaked|stolen|power cut|power(?:'s| is) (?:out|off|down)|no (?:power|water|internet|wifi|electricity|sleep)|won't stop|locked out|pouring|(?:chucking|tipping|bucketing|hammering) (?:it )?down|raining|lost (?:my|the|our)|on fire|overnight",
 );
 /** "Delivery comes at 3 now", "the lesson is at 4 now" */
-export const THEN_NOW = /\b(?:at|for|until|till|from) \d[\d:.]*(?: ?[ap]m)? (?:now|instead)$/;
+export const THEN_NOW =
+  /\b(?:at|for|until|till|from) \d[\d:.]*(?: ?[ap]m)? (?:now|instead|already|after all)$/;
 /** "The restaurant is full, only a table at 9": what is left is the new hour. */
 export const ONLY_LEFT = new RegExp(
   `\\bonly (?:(?:a|one|the|had|have|has|got) )*(?:table|slot|space|place|seats?|appointment|gap|opening|thing)s?(?: left| free| available)* (?:is |was )?(?:at |for |from )?${AN_HOUR}`,
@@ -219,9 +221,13 @@ export const NOT_OUT_BEFORE = new RegExp(
 /** "No school today", "the teachers are on strike" */
 export const NO_SCHOOL =
   /\bno (?:school|nursery|daycare|kindergarten|preschool)(?: today| now| this)?\b|\bteachers?(?:'s|'| are| is|'re)? (?:all )?(?:on )?(?:strike|striking)\b/;
+/** "The vet can see us at 11:30" */
+export const SEES_US = new RegExp(
+  `(?<who>vet|doctor|dentist|gp|physio|optician|hospital|clinic|nurse|specialist)(?:'s| has| is)? (?:can|could|will|'ll) (?:only |now )?(?:see|fit|squeeze|take|do) (?:us|me|him|her|them|it)(?: in)?(?: at| from| around)? ${AN_HOUR}`,
+);
 /** "Mum fell and needs me at 4": somebody wants you there, and says no more. */
 export const NEEDS_ME = new RegExp(
-  `\\b(?:needs?|wants?) (?:me|us) (?:there |to come |to be there |over )?(?:at|from|by) ${AN_HOUR}`,
+  `\\b(?:needs?|wants?) (?:me|us) (?:there |to come |to be there |over )?(?:at|from|by) ${AN_HOUR}|\\b(?:hospital|a&e|clinic)\\b.*\\bi (?:want|need|have|'ve got) to (?:be|go|get) (?:there|with \\w+|in) (?:at|from|by) ${AN_HOUR}`,
 );
 /** "Leo has a half day, pick up at 12:30" */
 export const HALF_DAY = /\b(?:half[- ]day|early (?:finish|pick-?up|closing|dismissal))\b/;
@@ -234,7 +240,7 @@ export const OTHER_RIDE =
   /\b(?:took|takes?|taking|got|gets|getting|caught|catching|is on|'s on) (?:an|the|a) (?:earlier|later|next|other|different|slower|faster) (?:train|bus|flight|plane|ferry|coach|one)\b/;
 /** "My boss wants me on a call at 3:15" */
 export const WANTS_ME = new RegExp(
-  `\\b(?:wants?|needs?|asked for|expects?|has|have) (?:me|us) (?:to (?:be |join |come |do )?)?(?:on|in|at|for|to)? ?(?:a |an |the )?(?:\\w+ )?(?<what>call|video call|meeting|review|interview|briefing|presentation|demo|workshop|session|handover|inspection)\\b.*${AN_HOUR}`,
+  `\\b(?:wants?|needs?|asked for|expects?|has|have) (?:me|us) (?:to (?:be |join |come |do )?)?(?:on|in|at|for|to)? ?(?:a |an |the )?(?:\\w+ )?(?<what>call|video call|office|meeting|review|interview|briefing|presentation|demo|workshop|session|handover|inspection)\\b.*${AN_HOUR}`,
 );
 /** "Dad has to go to the hospital at 2 and needs me with him" */
 export const NEEDS_A_LIFT = new RegExp(
@@ -319,6 +325,7 @@ export const soundsWrong = (said: string): boolean =>
     NOT_OUT_BEFORE,
     NO_SCHOOL,
     NEEDS_ME,
+    SEES_US,
     ON_THE_ROAD,
     OTHER_RIDE,
     WANTS_ME,
@@ -334,7 +341,7 @@ export const soundsWrong = (said: string): boolean =>
   READY_THEN.test(said) ||
   START_NOW.test(said) ||
   THEIR_RIDE.test(said) ||
-  (SCHOOL.test(said) && /\b(?:finish\w*|clos\w*|lets out|ends) (?:early )?(?:at )?\b/.test(said));
+  (SCHOOL.test(said) && /\b(?:finish\w*|clos\w*|let'?s out|ends) (?:early )?(?:at )?\b/.test(said));
 
 /** "Lecture already missed": over before the day began, so there is nothing left to save. */
 export const IS_OVER =

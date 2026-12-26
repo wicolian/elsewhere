@@ -98,9 +98,9 @@ const THEN_A_TIME = new RegExp(
   `^\\s*(?:-|to|until|till|til|through)\\s*(?:\\d|(?:${HOUR_WORD}|noon|midnight)\\b)`,
 );
 
-/** Things with a number in them that are not times. */
+/** Things with a number in them that are not times. "Clean the flat 9" is at nine, and "flat 9" is a door. */
 const NAMES =
-  /\b(?:(?:\d+|five|six|seven|eight)[ -]a[ -]side|1:1|1-1|1 ?(?:to|on|2) ?1|one (?:to|on) one|24\/7|9\/11|\d+(?:st|nd|rd|th)|(?:room|gate|terminal|platform|flat|number|line|level|floor|year|yr|grade|chapter|part|phase) \d+)\b(?![:.]\d)/g;
+  /\b(?:(?:\d+|five|six|seven|eight)[ -]a[ -]side|1:1|1-1|1 ?(?:to|on|2) ?1|one (?:to|on) one|24\/7|9\/11|\d+(?:st|nd|rd|th)|(?:room|gate|terminal|platform|(?<!\b(?:the|my|our) )flat|number|line|level|floor|year|yr|grade|chapter|part|phase) \d+)\b(?![:.]\d)/g;
 
 const OPENS = /^[\s,;:.\-*•(/]*(?:(?:and|then|so|but|tomorrow|today|tonight)\s+)*$/;
 /** "Vet 10 my car broke down" */

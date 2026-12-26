@@ -1,7 +1,8 @@
+import { holds, isDoneBy, latestStart } from "../due.ts";
 import { canTake, isFixed } from "../fixed.ts";
 import { soonest } from "../here.ts";
 import { canGoOnline } from "../levers.ts";
-import { troubles } from "../problems.ts";
+import { travelBetween, troubles } from "../problems.ts";
 import type { Day, Thing } from "../types.ts";
 import { agree, clock, doThing, nameThing, noStop, upper } from "../words.ts";
 import { nobodyMoves } from "./nobody-moves.ts";
@@ -28,6 +29,24 @@ const isTooLate = (day: Day, thing: Thing) =>
   thing.start < soonest(day, thing, "you") &&
   day.people.every(({ key }) => key === "you" || key === thing.doer || !canTake(day, thing, key));
 
+const onlyYou = (day: Day, thing: Thing) =>
+  thing.doer === "you" && day.people.every(({ key }) => key === "you" || !canTake(day, thing, key));
+/** Before your shift there is no time for the form, and when it ends the form is late. */
+function isTooLongFor(day: Day, long: Thing, form: Thing): boolean {
+  const way = travelBetween(day, long, form),
+    minutes = form.end - form.start;
+  return (
+    onlyYou(day, long) &&
+    onlyYou(day, form) &&
+    isFixed(day, long, "time") &&
+    isFixed(day, long, "today") &&
+    isDoneBy(form) &&
+    holds(day, form) &&
+    long.start - way - minutes < day.minute &&
+    long.end + way > latestStart(day, form)
+  );
+}
+
 /** The first thing about this day that nobody can solve for you. Null when there is a way, or when it is worth looking for one. */
 export function choiceIn(day: Day): Choice | null {
   for (const { kind, things, who, block } of troubles(day, day)) {
@@ -36,6 +55,13 @@ export function choiceIn(day: Day): Choice | null {
       return {
         says: `This day can't be saved as it is. ${upper(noStop(block.why))}, and nobody else can ${doThing(a) ?? `be at ${nameThing(a)}`} by ${clock(a.start)}: it is ${clock(day.minute)} now, and it takes ${day.travel} minutes to get there.`,
         things: [a.key],
+      };
+    const [long, form] =
+      a && b ? (isTooLongFor(day, a, b) ? [a, b] : isTooLongFor(day, b, a) ? [b, a] : []) : [];
+    if (long && form)
+      return {
+        says: `This day can't be saved as it is. ${upper(nameThing(long))} ${agree(long, "goes")} on until ${clock(long.end)}, and ${doThing(form) ? `you have to ${doThing(form)}` : `${nameThing(form)} ${agree(form, "has")} to be done`} by ${clock(form.due!.by)}. Nobody can do either of them for you.`,
+        things: [long.key, form.key],
       };
     if (who !== "you" || !a || !things.every((one) => isRock(day, one))) continue;
     if (b && (kind === "clash" || kind === "travel"))

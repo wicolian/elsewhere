@@ -7,7 +7,7 @@ import { Choose, Questions, Steer } from "./Asked";
 import { ReadDay } from "./ReadDay";
 import { WhatHappened, Broken } from "./Dock";
 import { AddToCalendar } from "./AddToCalendar";
-import { CameAlong } from "./Calendar";
+import { CameAlong, IntoCalendar } from "./Calendar";
 
 type Props = { app: DayApp; found: Problem[]; wants: boolean; solve(): void; asking: boolean };
 export function Original({ app, found, wants, solve, asking }: Props) {
@@ -94,6 +94,7 @@ export function Original({ app, found, wants, solve, asking }: Props) {
               <AddToCalendar state={app.state!} />
             </div>
           )}
+          {isClear && app.owning?.calendar && <IntoCalendar calendar={app.owning.calendar} />}
         </>
       )}
     </main>

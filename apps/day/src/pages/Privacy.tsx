@@ -62,9 +62,12 @@ export function Privacy() {
             <summary>Your calendar</summary>
             <p>
               Only if you connect it. We read the one day you ask for and keep the things in it as part of
-              that day. We write to it only when you press the button, and only to things of your own. What we
-              changed, one button puts back. Google's keys stay with Composio, the service that connects us.
-              We never see them.
+              that day. Where you see the switch "Keep today and tomorrow in sync", we also read those two
+              days every few minutes while you are here and for three days after, until you turn it off. A day
+              made that way, and never used by you, is deleted two days later. We write to it only when you
+              press the button, and only to things of your own. What we changed, one button puts back. We
+              never delete anything there. Google's keys stay with Composio, the service that connects us. We
+              never see them.
             </p>
           </details>
           <details>

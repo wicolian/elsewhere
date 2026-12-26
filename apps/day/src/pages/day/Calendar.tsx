@@ -13,31 +13,36 @@ export const hasNews = ({ changes, waiting, byHand, written }: Due) =>
 
 /** Your calendar, among the people who have to hear about it. It hears nothing until you press the button. */
 export function YourCalendar({ calendar }: { calendar: OwnCalendar }) {
-  const { changes, waiting, byHand, written, writing } = calendar.due;
-  const [left, setLeft] = useState<string[]>([]);
-  const [pressed, setPressed] = useState(false);
+  const { due, fresh, added } = calendar;
+  const { changes, waiting, byHand, written } = due;
+  const { busy, left, press } = usePress(calendar);
   const [all, setAll] = useState(false);
-  const busy = pressed || writing;
-  const press = async (act: () => Promise<string[]>) => {
-    setPressed(true);
-    setLeft(await act());
-    setPressed(false);
-  };
-  const says = [...new Set([...left, ...[...changes, ...byHand, ...waiting].map((one) => one.says)])];
+  if (!hasNews(due) && !fresh.length && !added && !left.length) return null;
+  // One thing at a time: first what is wrong in it, then what is missing.
+  const isMissing = fresh.length > 0 && !changes.length;
+  const says = [
+    ...new Set([
+      ...left,
+      ...[...changes, ...byHand, ...waiting].map((one) => one.says),
+      ...(isMissing ? fresh : []),
+    ]),
+  ];
   const shown = all ? says : says.slice(0, LINES);
   return (
-    <li className={`calendar ${changes.length ? "" : "yes"}`}>
+    <li className={`calendar ${changes.length || isMissing ? "" : "yes"}`}>
       <b>Your calendar</b>
       <span className="stand" role="status">
         {busy
           ? "Changing it"
           : changes.length
             ? "Still the old day"
-            : byHand.length
-              ? "Yours to do"
-              : waiting.length
-                ? "Waiting"
-                : "Up to date"}
+            : isMissing
+              ? "Not in it yet"
+              : byHand.length
+                ? "Yours to do"
+                : waiting.length
+                  ? "Waiting"
+                  : "Up to date"}
       </span>
       {shown.length > 0 && (
         <ul>
@@ -62,6 +67,11 @@ export function YourCalendar({ calendar }: { calendar: OwnCalendar }) {
             Change my calendar
           </button>
         )}
+        {isMissing && (
+          <button type="button" className="go small" disabled={busy} onClick={() => void press(calendar.add)}>
+            Add to my calendar
+          </button>
+        )}
         {written > 0 && (
           <button
             type="button"
@@ -75,6 +85,38 @@ export function YourCalendar({ calendar }: { calendar: OwnCalendar }) {
       </span>
     </li>
   );
+}
+
+/** A day that works as you typed it, and your calendar does not know of it. */
+export function IntoCalendar({ calendar }: { calendar: OwnCalendar }) {
+  const { fresh, added } = calendar;
+  const { busy, left, press } = usePress(calendar);
+  if (!fresh.length && !added) return null;
+  return (
+    <p className="left" role="status">
+      {left.length > 0 && `${left.slice(0, LINES).join(" ")} `}
+      {fresh.length > 0 ? (
+        <button type="button" className="quiet" disabled={busy} onClick={() => void press(calendar.add)}>
+          {busy ? "Adding it" : `Add ${count(fresh.length)} to my calendar`}
+        </button>
+      ) : (
+        "This day is in your calendar."
+      )}
+    </p>
+  );
+}
+const count = (things: number) => (things === 1 ? "this" : `these ${things} things`);
+
+/** A button that asks the calendar for something, and what could not be done afterwards. */
+function usePress({ due }: OwnCalendar) {
+  const [left, setLeft] = useState<string[]>([]);
+  const [pressed, setPressed] = useState(false);
+  const press = async (act: () => Promise<string[]>) => {
+    setPressed(true);
+    setLeft(await act());
+    setPressed(false);
+  };
+  return { busy: pressed || due.writing, left, press };
 }
 
 /** Right after a day came out of a calendar: what stayed behind, and who was in it that you don't keep yet. */

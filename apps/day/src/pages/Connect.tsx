@@ -1,5 +1,5 @@
 import { SAMPLES } from "day-rules";
-import { useAction } from "convex/react";
+import { useAction, useQuery } from "convex/react";
 import { useEffect, useRef, useState } from "react";
 import { Link, Redirect, useLocation, useParams, useSearch } from "wouter";
 import { api } from "../../convex/_generated/api";
@@ -8,6 +8,11 @@ import { connecting, useService, type Service } from "../live/calendar";
 import { sentence } from "../live/problem";
 import { useTitle } from "../site/title";
 import { Invitation, Moment } from "./account/Invitation";
+import { MadeUp } from "./account/MadeUp";
+
+/** Where a calendar is followed, that is said first. */
+const FOLLOWED =
+  "Today and tomorrow follow your calendar here, until you turn that off. We write to it only when you press a button, and never to events with guests.";
 
 const PITCH = {
   calendar: {
@@ -34,12 +39,14 @@ export function Connect() {
   const then = within(search.get("then"));
   const proof = search.get("arrived");
   const { possible, connected } = useService(service);
+  const isFollowed = useQuery(api.google.sync.on) && service === "calendar";
   const { state, signIn } = useAccount();
   const [, go] = useLocation();
   const [leaving, setLeaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const connect = useAction(api.google.calendar.connect);
   const arrived = useAction(api.google.calendar.arrived);
+  const [isPretending, setPretending] = useState(false);
   const { title, promise, button } = PITCH[service];
   const example = SAMPLES[service === "calendar" ? 2 : 1]!.day;
   useTitle(button);
@@ -56,6 +63,12 @@ export function Connect() {
       });
   }, [proof, state, arrived, go, service, then]);
 
+  if (isPretending) return <MadeUp back={() => setPretending(false)} />;
+  const pretend = isFollowed && (
+    <button type="button" className="quiet" onClick={() => setPretending(true)}>
+      Watch a made-up calendar first
+    </button>
+  );
   if (connected && !proof) return <Redirect to={then} replace />;
   if (state === "loading" || possible === undefined || (proof && state === "in"))
     return <Moment says={proof ? "Letting Google finish" : "One moment"} />;
@@ -71,6 +84,7 @@ export function Connect() {
         <Link className="go" href={service === "calendar" ? "/new" : then === "/days" ? "/" : then}>
           {service === "calendar" ? "Type your day" : "Go back"}
         </Link>
+        {pretend}
       </Invitation>
     );
 
@@ -87,7 +101,7 @@ export function Connect() {
   };
   return (
     <Invitation title={title} day={example}>
-      <p>{promise}</p>
+      <p>{isFollowed ? FOLLOWED : promise}</p>
       {problem && (
         <p className="issue" role="alert">
           {problem}
@@ -105,6 +119,7 @@ export function Connect() {
           <p>Only you can connect your Google account.</p>
         </>
       )}
+      {pretend}
     </Invitation>
   );
 }

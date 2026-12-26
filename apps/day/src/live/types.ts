@@ -92,6 +92,11 @@ export type OwnCalendar = {
   /** Both say what could not be done, in sentences. */
   write(): Promise<string[]>;
   putBack(): Promise<string[]>;
+  /** your own things that are not in it, as "Dentist at 10 am", and how many we have put there */
+  fresh: string[];
+  added: number;
+  /** puts those in as new events. Says what could not be done, too */
+  add(): Promise<string[]>;
   /** read it again: what is new comes along */
   again(): Promise<void>;
 };

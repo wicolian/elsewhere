@@ -35,6 +35,7 @@ type Env = {
   readonly AGENT_MODEL: string | undefined;
   readonly APP_ORIGIN: string | undefined;
   readonly ASSEMBLYAI_API_KEY: string | undefined;
+  readonly CALENDAR_SYNC: string | undefined;
   readonly COMPOSIO_API_KEY: string | undefined;
   readonly COMPOSIO_BASE_URL: string | undefined;
   readonly COMPOSIO_CALENDAR_AUTH: string | undefined;

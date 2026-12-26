@@ -62,6 +62,12 @@ export const SPEND_PER_JOB = 0.01 * DOLLAR,
 export const GUEST_LIFE_MS = 30 * MINUTE,
   GUEST_CHARS = 8_000;
 
+/** How often we look into calendars that are followed, all of them together. Composio's free plan has about three times that. */
+const SYNCS_PER_DAY = 1_000;
+
+/** How often the eight start by themselves, for everybody together. */
+const HEALS_PER_DAY = 300;
+
 /** What all visitors share in a day. */
 const FOR_ALL = {
   day: 1_500,
@@ -133,6 +139,11 @@ const LIMITS = {
   filmInAll: { kind: "fixed window", rate: FILMS_IN_ALL, period: 60 * DAY, start: FROM_CHRISTMAS },
   calendarPerAccount: { kind: "fixed window", rate: 60, period: HOUR },
   calendarPerDay: { kind: "fixed window", rate: 3_000, period: DAY },
+  // Whoever leaves the page open all day is looked at less often by the evening, and never not at all.
+  syncPerAccount: { kind: "token bucket", rate: 100, period: DAY, capacity: 60 },
+  syncPerDay: { kind: "fixed window", rate: SYNCS_PER_DAY, period: DAY },
+  healPerAccount: { kind: "fixed window", rate: 4, period: DAY },
+  healPerDay: { kind: "fixed window", rate: HEALS_PER_DAY, period: DAY },
   mailPerAccount: { kind: "fixed window", rate: 40, period: DAY },
   mailPerDay: { kind: "fixed window", rate: 1_000, period: DAY },
   answerPerLetter: { kind: "token bucket", rate: 6, period: MINUTE, capacity: 4 },

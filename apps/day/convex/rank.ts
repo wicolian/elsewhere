@@ -35,11 +35,12 @@ async function startOver(
   how: Pick<Agent, "mode" | "todo" | "doing">,
 ): Promise<string> {
   await worlds.discard(ctx, agent.world);
+  const ask = await ctx.db.get("asks", agent.ask);
   const lease = newToken();
   await ctx.db.patch("agents", agent._id, {
     ...how,
     lease,
-    world: await openCopy(ctx, agent.day, agent.index),
+    world: await openCopy(ctx, agent.day, agent.index, ask?.life),
     state: "working",
     again: agent.again + 1,
     outcome: null,

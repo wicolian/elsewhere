@@ -54,6 +54,13 @@ export class FakeComposio {
   readonly mails: { from: string; raw: string }[] = [];
   /** Every change that reached the calendar, with whether Google would have told people about it. */
   readonly patches: { id: string; body: unknown; tellsPeople: boolean }[] = [];
+  /** Every event that was made through us. */
+  readonly inserts: { id: string; body: Record<string, unknown>; tellsPeople: boolean }[] = [];
+  /** Every time the list was read, and whether it was only about what is new. */
+  readonly reads: ("all" | "changes")[] = [];
+  /** Words for "since then" from before this one are forgotten. */
+  oldest = 0;
+  pageSize = Infinity;
   /** Do the work of the next request that goes to Google and changes something, and then stay silent. */
   silentAfter = 0;
   #count = 0;
@@ -193,16 +200,44 @@ export class FakeComposio {
         ? { ...event, attendees: event.attendees.filter(({ self }) => self), attendeesOmitted: true }
         : event;
     if (endpoint === CALENDAR && method === "GET") {
+      this.reads.push(query.has("syncToken") ? "changes" : "all");
+      const since = query.get("syncToken");
+      if (since !== undefined) {
+        if (["timeMin", "timeMax", "orderBy", "q"].some((one) => query.has(one)))
+          return refused(400, "Sync token cannot be combined with this.");
+        if (Number(since) < this.oldest)
+          return refused(410, "Sync token is no longer valid.", "fullSyncRequired");
+        // What is cancelled is a change as well.
+        const items = [...this.events.values()].filter(({ etag }) => versionOf(etag) > Number(since));
+        return { status: 200, data: { items: items.map(seen), nextSyncToken: String(this.#count) } };
+      }
       const from = Date.parse(query.get("timeMin") ?? ""),
         until = Date.parse(query.get("timeMax") ?? "");
       if (!(from < until)) return refused(400, "The specified time range is empty.", "timeRangeEmpty");
       const items = [...this.events.values()].filter(
         (event) => event.status !== "cancelled" && moment(event.end) > from && moment(event.start) < until,
       );
+      items.sort((a, b) => moment(a.start) - moment(b.start));
+      if (query.get("orderBy")) return { status: 200, data: { items: items.map(seen) } };
+      const first = Number(query.get("pageToken") ?? 0),
+        next = first + Math.min(Number(query.get("maxResults") ?? 250), this.pageSize);
       return {
         status: 200,
-        data: { items: items.sort((a, b) => moment(a.start) - moment(b.start)).map(seen) },
+        data: {
+          items: items.slice(first, next).map(seen),
+          ...(next < items.length ? { nextPageToken: String(next) } : { nextSyncToken: String(this.#count) }),
+        },
       };
+    }
+    if (endpoint === CALENDAR && method === "POST") {
+      const id = String(body.id ?? `made${++this.#count}`);
+      if (!/^[a-v0-9]{5,1024}$/.test(id)) return refused(400, "Invalid resource id value.");
+      if (this.events.has(id)) return refused(409, "The requested identifier already exists.", "duplicate");
+      const { start, end } = body as Pick<Event, "start" | "end">;
+      if (!start || !end || !(moment(start) < moment(end)))
+        return refused(400, "The specified time range is empty.", "timeRangeEmpty");
+      this.inserts.push({ id, body, tellsPeople: query.get("sendUpdates") !== "none" });
+      return { status: 200, data: seen(this.add({ ...(body as Partial<Event>), id, start, end })) };
     }
     const event = this.events.get(decodeURIComponent(endpoint.slice(CALENDAR.length + 1)));
     if (!event) return refused(404, "Not Found", "notFound");
@@ -223,6 +258,7 @@ export class FakeComposio {
     return `"${(3_500_000_000_000_000 + ++this.#count).toString()}"`;
   }
 }
+const versionOf = (etag: string) => Number(etag.replaceAll('"', "")) - 3_500_000_000_000_000;
 const moment = ({ dateTime, date }: When) => Date.parse(dateTime ?? `${date}T00:00:00Z`);
 
 /** A day with one of everything that comes up. `at` turns an hour of that day into a moment. */
@@ -287,6 +323,8 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
         connections: [...fake.connections.values()],
         events: [...fake.events.values()],
         patches: fake.patches,
+        inserts: fake.inserts,
+        reads: fake.reads,
         mails: fake.mails,
       });
     if (path === "/behind/fill") {

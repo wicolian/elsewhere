@@ -8,6 +8,7 @@ import { env, internalAction, internalMutation, internalQuery } from "../_genera
 import type { ActionCtx, MutationCtx, QueryCtx } from "../_generated/server";
 import { isOn, newLink, remove, stateOf } from "./composio";
 import type { Link, What } from "./composio";
+import { isFollowing, startFollowing, stopFollowing } from "./following";
 import { atMost } from "../limits";
 import { report } from "../report";
 
@@ -167,9 +168,10 @@ export const settled = internalMutation({
     const service = await serviceOf(ctx, await signedIn(ctx));
     const which = (["calendar", "mail"] as const).find((one) => service?.[one]?.proof === proof);
     if (!service || !which) return false;
-    if (isOpen)
+    if (isOpen) {
       await ctx.db.patch("services", service._id, { [which]: { ...service[which]!, state: "connected" } });
-    else await letGo(ctx, service, which);
+      if (which === "calendar" && isFollowing()) await startFollowing(ctx, service.account);
+    } else await letGo(ctx, service, which);
     return true;
   },
 });
@@ -180,6 +182,7 @@ export async function letGo(ctx: MutationCtx, service: Doc<"services">, which: W
     other = service[which === "calendar" ? "mail" : "calendar"];
   if (!one) return;
   await ctx.db.patch("services", service._id, { [which]: null });
+  if (which === "calendar") await stopFollowing(ctx, service.account);
   // Google takes a permission back for the whole app at once, so the other one would stop as well.
   await ctx.scheduler.runAfter(0, internal.google.services.cut, {
     id: one.id,

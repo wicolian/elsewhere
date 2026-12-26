@@ -255,6 +255,10 @@ export default defineSchema({
     want: v.union(v.null(), slot),
     /** Why we left it alone the last time. */
     note: maybe,
+    /** It was not in the calendar before we put it there. */
+    ours: v.optional(v.boolean()),
+    /** The connection it was last seen through. Another one may be somebody's other calendar. */
+    link: v.optional(v.string()),
   }).index("by_day", ["day", "thing"]),
   visits: defineTable({ day, at: v.number() }).index("by_day", ["day"]).index("by_at", ["at"]),
   asks: defineTable({
@@ -265,6 +269,8 @@ export default defineSchema({
     readyAt: v.union(v.number(), v.null()),
     /** All eight are done, and one step is comparing them. */
     comparing: v.optional(v.boolean()),
+    /** How long it is of use, when that is longer than usual. */
+    life: v.optional(v.number()),
   }).index("by_day", ["day"]),
   agents: defineTable({
     day,
@@ -361,4 +367,29 @@ export default defineSchema({
     .index("by_letter", ["letter"]),
   ...shopTables,
   ...teamTables,
+  /** A calendar that is followed (`google/sync.ts`): when we looked, and when we look again. One for each account. */
+  syncs: defineTable({
+    account: v.string(),
+    on: v.boolean(),
+    /** Where they are, as their browser says. Without it we don't know when their day begins. */
+    zone: maybe,
+    /** When they were last here. Nobody's calendar is read for somebody who has stopped coming. */
+    seenAt: v.number(),
+    syncedAt: v.union(v.null(), v.number()),
+    /** When to look again. Null: not before they are back. */
+    nextAt: v.union(v.null(), v.number()),
+    /** The look that is under way. What any other one brings back is out of date. */
+    run: maybe,
+    /** Google's word for "since the last time", and when and for which day we last read all of it. */
+    since: maybe,
+    readAt: v.number(),
+    from: v.number(),
+    noRoom: maybe,
+    /** The evening before this day we went through it once. */
+    rehearsed: v.optional(v.number()),
+    /** The days it follows. One that is deleted here is not made again. */
+    days: v.array(v.object({ midnight: v.number(), day, isOurs: v.boolean() })),
+  })
+    .index("by_account", ["account"])
+    .index("by_next", ["nextAt"]),
 });

@@ -21,7 +21,7 @@ import {
   wishesIn,
   withWishes,
 } from "day-rules";
-import type { Day, Temper } from "day-rules";
+import type { Day, Minute, Temper } from "day-rules";
 import { key, refuse } from "../access";
 import { internal } from "../_generated/api";
 import { action } from "../_generated/server";
@@ -42,6 +42,8 @@ import { after, asksTrust, missing, offersAbout, offersFor, whyNot, worst } from
 import type { Offer } from "./rules";
 import { jobOf, neither, several } from "./several";
 import type { Try } from "./several";
+import { aboutNamed, aboutPlan, isOnlyAsking, isPlain } from "./why";
+import type { Asked } from "./why";
 import { doerIn, handIn, isNeverSo, notDone, thingsNotPeople, whoAgrees, whoIsAsked, whomIn } from "./whom";
 
 type Answer = { says: string; changed: boolean; follows: string; offers: Offer[] };
@@ -83,7 +85,7 @@ export const say = action({
         if (wants && asks) {
           const wish = parts.length > 1 ? null : plainly(job.now, wants);
           const start = day.things.find(({ key }) => key === wish?.thing.key)?.start ?? null;
-          did.says += ` ${whoHas(day, asks, (did.changed ? start : wish?.at) ?? null) ?? (await talkTo(job, bill).tell(day, asks))}`;
+          did.says += ` ${await answerTo(job, day, asks, (did.changed ? start : wish?.at) ?? null, bill)}`;
         }
       } finally {
         // Nobody knows what an answer that never came has cost.
@@ -110,10 +112,10 @@ async function one(job: Job, bill: Bill): Promise<Did> {
   const { real, now, text, whom } = job;
   const { wants } = split(text),
     { wishes, rest } = wishesIn(real, text);
-  if (!wants) {
-    const known = whoHas(now, text, null) ?? whoAgrees(real, now, text);
-    return known ? { ...nothing(job), says: known } : await byThinking(job, bill);
-  }
+  if (!wants)
+    return isOnlyAsking(text)
+      ? { ...nothing(job), says: await answerTo(job, now, text, null, bill) }
+      : await byThinking(job, bill);
   const isPlain = !wishes.length && !whom;
   const wish = isPlain ? plainly(now, wants) : null;
   if (wish) return byRules(job, wish);
@@ -143,6 +145,19 @@ const inPart =
     }
   };
 
+/** A question gets an answer, whoever has one: the rules when they are sure, then the model, and then what the rules do know. */
+async function answerTo(job: Job, day: Day, asks: string, at: Minute | null, bill: Bill): Promise<string> {
+  const about = { real: job.real, now: day, temper: job.temper };
+  const sure =
+    whoHas(day, asks, at) ??
+    whoAgrees(job.real, day, asks) ??
+    (isPlain(asks) && isOnlyAsking(asks) ? aboutNamed(about, asks) : null);
+  // An answer to all they said may take as long as anything else they say.
+  const patience = split(job.text).wants ? TELL_MS : TALK_MS;
+  return sure ?? (await talkTo(job, bill).tell(day, asks, patience)) ?? inAnyCase(about, asks);
+}
+const inAnyCase = (about: Asked, asks: string) => aboutNamed(about, asks) ?? aboutPlan(about, asks);
+
 /** Everything else is for the model. What it did is only true when the rules say that it works. */
 async function byThinking(job: Job, bill: Bill): Promise<Did> {
   const { now, text } = job,
@@ -158,6 +173,12 @@ async function byThinking(job: Job, bill: Bill): Promise<Did> {
   }
   const tried = mind.end();
   const again = problem || missing(job, tried.day).length ? planAgain(job) : null;
+  const isQuestion = !split(text).wants;
+  const answered = (): Did => ({
+    ...nothing(job),
+    says: inAnyCase({ real: job.real, now, temper: job.temper }, text),
+  });
+  if (problem && !again && isQuestion) return answered();
   if (problem && !again)
     refuse("I lost my train of thought. Say that again, or tap a building to change it yourself.");
   const { isAfresh } = again ?? tried;
@@ -193,7 +214,7 @@ async function byThinking(job: Job, bill: Bill): Promise<Did> {
   const isNo = !!words && REFUSES.test(words) && !words.endsWith("?") && !!split(text).wants;
   if (words && !isNo) return { ...nothing(job), says: words };
   const no = words ?? (tried.no || other || (wrong ? whyNot(day, wrong) : ""));
-  if (!no) return { ...nothing(job), says: LOST };
+  if (!no) return isQuestion ? answered() : { ...nothing(job), says: LOST };
   const who = doerIn(now, text),
     trust = who && thing && !another && asksTrust(job, thing.key, who);
   if (trust) return { ...nothing(job), ...trust };
@@ -323,18 +344,17 @@ function talkTo(job: Job, bill: Bill) {
       at.said = await ask(told(real, now, text), true, TALK_MS);
     },
     /** Answers a question about a day, and can change nothing. */
-    async tell(day: Day, question: string): Promise<string> {
+    async tell(day: Day, question: string, patience: number): Promise<string | null> {
       try {
-        return wordsAloud(await ask(told(real, day, question), false, TELL_MS), question) ?? ASK_AGAIN;
+        return wordsAloud(await ask(told(real, day, question), false, patience), question);
       } catch (error) {
         await report("talk.say", error);
-        return ASK_AGAIN;
+        return null;
       }
     },
   };
 }
-const ASK_AGAIN = "Ask me the rest again.",
-  TOO_MUCH = "That was a lot at once. Say the rest again.";
+const TOO_MUCH = "That was a lot at once. Say the rest again.";
 const isOddHand = ({ people }: Day, { args }: Pull) =>
   people.some(({ key, role }) => key === args.to && role !== "adult" && role !== "you");
 

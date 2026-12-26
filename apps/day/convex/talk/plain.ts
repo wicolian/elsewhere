@@ -35,13 +35,19 @@ export function thingsIn(day: Day, text: string): Thing[] {
 }
 
 const ASKS =
-  /^(?:and |but |so |then )*(?:who|what|when|where|how|why|which|is|are|does|do(?! (?:not|it|this|that)\b| (?:the|my|our) [^?]*$)|did|will)\b/i;
+    /^(?:(?:and|but|so|then|wait|hey|hi|sorry|please|ok|okay|hmm|well),? )*(?:who|whom|whose|what|when|where|how|why|which|is|are|am i|was|were|does|do(?! (?:not|it|this|that)\b| (?:the|my|our) [^?]*$)|did|will|have (?:you|they|we|i)|has|should i|any (?:reason|idea)|explain|tell me (?:why|what|who|when|where|how|about)|(?:can|could|would) you (?:tell|explain|say|show)|i (?:don't|do not|can't) (?:understand|get|see|know) (?:why|what|who|when|where|how)|i wonder)(?!\p{L})/iu,
+  /** "The swim is off, why?" */
+  ASKS_LAST = /(?:^|[\s,])(?:why|how come|what happened|what for)\W*$/i,
+  /** "You dropped the swim?", "so no lunch with Dad then?" */
+  IS_SURPRISED =
+    /^(?:(?:and|but|wait),? )*(?:(?:so,? )?you (?!can|could|should)|so,? (?!can|could|should|let|move|put|make|what)).*\?\W*$|\b(?:right|correct)\?\W*$/i;
 /** What they want done, and what they want to know. */
 export function split(text: string): { wants: string; asks: string } {
   const parts = text
     .split(/(?<=[?!;])\s*|(?<=\.)\s+|,?\s+(?=(?:and|but) (?:who|what|when|where|how|why|which)\b)/i)
     .filter((part) => /[\p{L}\d]/u.test(part));
-  const isAsked = (part: string) => ASKS.test(part.trim());
+  const isAsked = (part: string) =>
+    [ASKS, ASKS_LAST, IS_SURPRISED].some((one) => one.test(part.trim().replace(/’/g, "'")));
   const [wants, asks] = [parts.filter((part) => !isAsked(part)), parts.filter(isAsked)];
   return { wants: wants.join(" ").trim(), asks: asks.join(" ").trim() };
 }

@@ -1,6 +1,8 @@
 // What a planner says out loud. What it did comes from the rules, word for word, so it never claims what it did not do.
+import { upper } from "day-rules";
 import type { Change } from "day-rules";
 import { ALOUD_CHARS } from "../sizes";
+import { split } from "./plain";
 
 type Said = Pick<Change, "says"> & { kind?: string };
 
@@ -42,6 +44,8 @@ function briefly(changes: Said[]): string {
 export const cantAloud = (problem: string | undefined) =>
   `I can’t make that work. ${problem ?? "Ask me for something else."}`;
 
+/** The word it was told to say after it did something. After a question it has done nothing, and that is no answer. */
+const DONE = /^(?:done|all set|got it|sure|ok(?:ay)?)\b[\s.,!:]*/i;
 const CLAIMS =
   /^(ok(ay)?|sure|done|all set|got it)\b|\bI(['’]ve| have|['’]ll| will| just)? (moved?|changed?|set|put|made|asked|told|sent|booked|cancell?ed|added|dropped)\b/i;
 /** "What did you change?" is about the plan it made before, so there it may say what it did. */
@@ -49,11 +53,12 @@ const ABOUT_THE_PLAN = /^\W*(what|why|which|how|who|when|where)\b/i;
 export const LOST = "I didn’t get that. Say what should change, such as “Lunch at 2”.";
 /** What it says when it did nothing. null when that is nothing, or only that it did something: it is not believed. */
 export function wordsAloud(text: string, asked: string): string | null {
-  const plain = text
+  const whole = text
     .replace(/[*_`#]/g, "")
     .replace(/\s*[—–]\s*/g, ", ")
     .replace(/\s+/g, " ")
     .trim();
+  const plain = split(asked).wants ? whole : upper(whole.replace(DONE, ""));
   if (!plain || (CLAIMS.test(plain) && !ABOUT_THE_PLAN.test(asked))) return null;
   if (plain.length <= ALOUD_CHARS) return plain;
   const cut = plain.slice(0, ALOUD_CHARS);

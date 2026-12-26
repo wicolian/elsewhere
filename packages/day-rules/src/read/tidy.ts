@@ -156,6 +156,16 @@ const CLOCK_TIME = `(?:half |quarter (?:past|to) )?(?:\\d{1,2}(?:[:.]\\d\\d)?(?:
 const FILLERS =
   /(?<![\d.!?\n,] ?)\bactually\b,?\s*|\bactually(?=\s*(?:[,.!?\n]|$))|\b(?:um+|uh+|erm+|er|hmm+|lol|haha+|you know|i mean|basically|literally|obviously|oh yeah|oh yes)\b,?\s*|\blike,\s*|(?<=\b(?:then|so|and|at|is|for|by) )like\s+/gi;
 const FIXES: readonly Fix[] = [
+  // "Ill be late" is no illness.
+  [
+    /\bill (?=(?:be|get|make|have|need|come|arrive|only|not|never|probably|miss|start|leave)\b)/gi,
+    () => "I'll ",
+  ],
+  // "My husband Olu picks up Kit": Olu does.
+  [
+    /\b(?:my|our) (?:husband|wife|partner|boyfriend|girlfriend|brother|sister) (?=\p{Lu}\p{Ll}+ (?:picks?|takes?|brings?|drives?|collects?|fetches|gets?|drops?|cooks?|does|is|has|will|can)\b)/gu,
+    () => "",
+  ],
   // The dot in "Dr. Shah" ends no sentence.
   [/\b(dr|mr|mrs|ms|prof|st)\.(?= ?\p{Lu})/giu, (m) => m[1]!],
   [/\bw\/\s*/gi, () => "with "],

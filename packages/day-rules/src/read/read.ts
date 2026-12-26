@@ -35,6 +35,7 @@ import {
   STAY_IN,
   STAY_ON,
 } from "./sounds.ts";
+import { isArrival, isAwayNews } from "./wrong-places.ts";
 import { isStillOn, soonIn } from "./soon.ts";
 import { isTalk } from "./talk.ts";
 import { flat, inside } from "./text.ts";
@@ -65,6 +66,8 @@ export type Reading = {
 };
 /** half: morning or evening. start: right after the thing before. end: how long such a thing takes. */
 export type Guessed = "half" | "start" | "end";
+
+const SAYS_WHAT = /^[\s,.;!]*(so i can't\b|that changes nothing\b)/;
 
 /** Longer than any day somebody types in. The rest is not read. */
 const MOST = 4000;
@@ -129,6 +132,7 @@ function readWith(
   const isBad = (said: string) =>
     (soundsWrong(said) && !isAsking(said)) ||
     (ONLY_WHEN.test(said) && namedIn(said, agreed) !== null) ||
+    isAwayNews(said, agreed) ||
     (!!before.things.length && STAY_IN.test(said));
   const all = [
     ...goesOn(
@@ -398,11 +402,14 @@ function readWith(
       const isElsewhen = before.things.length > 0 && /\btomorrow\b/.test(inside(low, c));
       if (moved && !isElsewhen && !planned.some(({ title }) => kindOf(title) === kindOf(moved)))
         firsts.push(c.from);
-      if (trouble.missed.includes(i))
-        ask(c, "left out", `What does "${bare(quoted(c))}" change in your day?`);
+      const isMissed = trouble.missed.includes(i),
+        // "My laptop died. So I can't do the call": they say what it changes in the next breath.
+        next = isMissed ? SAYS_WHAT.exec(low.slice(c.to))?.[1] : undefined;
+      if (isMissed && !next) ask(c, "left out", `What does "${bare(quoted(c))}" change in your day?`);
       else pieces.push({ ...typed(c), thing: null, guessed: [] });
       const { from, to } = alone(c);
-      if (from < to) troubles.push({ from, to, ...hurtBy(day, trouble.each[i]!, trouble.guessedWay[i]) });
+      if (from < to && !next?.startsWith("so"))
+        troubles.push({ from, to, ...hurtBy(day, trouble.each[i]!, trouble.guessedWay[i]) });
     }
     for (const g of trouble.guessed) ask(wrong[g.clause]!, "guessed", g.says);
     if (trouble.missed.length < wrong.length) shock = trouble.shock;
@@ -634,7 +641,7 @@ function goesOn(low: string, all: Span[]): Span[] {
         !NOT_OUT_BEFORE.test(saidLast)) ||
       (last !== undefined && SAME_ONE.test(said) && THEY_DID.test(saidLast) && isBadOrFell(saidLast)) ||
       (HAS_A_SLOT.test(saidLast) && CAN_I.test(said)) ||
-      (soundsWrong(saidLast) && isSame);
+      (soundsWrong(saidLast) && (isSame || (isArrival(said) && !timesIn(low, last!).length)));
     if (last && isMore) found[found.length - 1] = { from: last.from, to: c.to };
     else found.push(c);
   }

@@ -1,4 +1,4 @@
-import { clock, nameOf, originOf, type Day, type Thing } from "day-rules";
+import { clock, canDoNothing, nameOf, originOf, type Day, type Thing } from "day-rules";
 import { hourPos, type Model } from "../../land";
 import { title } from "./captions";
 
@@ -30,7 +30,7 @@ export function Care({ model, row = false, than, open, names = false }: Props) {
   const x = (m: number) => hourPos(land, span, m);
   const unavailable = (t: Thing) =>
     !model.copy &&
-    day.blocks.some((b) => b.who === t.doer && b.where === null && b.from < t.end && b.until > t.start);
+    day.blocks.some((b) => b.who === t.doer && canDoNothing(b) && b.from < t.end && b.until > t.start);
   // Two adjoining shifts with the same person are one uninterrupted visit.
   const together = (things: Thing[]) => {
     const visits: Thing[] = [];

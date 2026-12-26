@@ -9,6 +9,7 @@ import { MIDNIGHT, NOON, RIDE_MINUTES } from "./clause.ts";
 import type { Clause } from "./clause.ts";
 import { FETCH_NOW, HURT, ILL, OFF_SCHOOL, OVERSLEPT, RIDE, SCHOOL, THEIR_RIDE } from "./sounds.ts";
 import type { Time } from "./times.ts";
+import { isAway } from "./wrong-places.ts";
 
 const EVENING = 18 * 60;
 /** What stands before "ill" when people leave themselves out: "still feeling a bit". */
@@ -56,14 +57,16 @@ export function late(c: Clause): boolean {
   if (until) return c.block(who, c.now, c.settled(until, c.now, undefined, 5), null);
   if (!c.length()) c.guess("You did not say how late. I took half an hour.");
   // Late for the next thing, also when that is still hours away.
-  const next = Math.min(
-    ...c.day.things
-      .filter((t) => t.state === "on" && inThing(t, who.key) && t.start >= c.now)
-      .map((t) => t.start),
-  );
+  const [next] = c.day.things
+    .filter((t) => t.state === "on" && inThing(t, who.key) && t.start >= c.now)
+    .sort((a, b) => a.start - b.start);
   // Whoever got up late is up by lunch.
-  const isFar = next === Infinity || (OVERSLEPT.test(c.low) && next > c.now + 2 * 60);
-  return c.block(who, c.now, (next > c.now + minutes && !isFar ? next : c.now) + minutes, null);
+  const isFar = !next || (OVERSLEPT.test(c.low) && next.start > c.now + 2 * 60);
+  // Late is late for something: with a meeting at ten, two hours late is twelve, whatever time it is now. Until then they are
+  // on their way, so what needs no way still goes on.
+  if (!isFar && who.role === "you" && isAway(next))
+    return c.block(who, Math.max(c.day.minute, 0), next.start + minutes, null, null);
+  return c.block(who, c.now, (!isFar && next.start > c.now + minutes ? next.start : c.now) + minutes, null);
 }
 
 /** Rob is late, not you. What you do with him alone starts when he is there. The others start without him. */

@@ -141,6 +141,9 @@ export const ANOTHER_DAY =
 
 export const RIDE =
   /\b(?:car|van|motor|engine|bike|motorbike|scooter|buse?s?|trains?|tube|metro|underground|subway|trams?|traffic|roads?|motorway|highway|expressway|bridge|signal|[am]\d{1,3}|driver|drive|driving|getting (?:around|anywhere)|everything)\b/;
+/** Whoever says how late they are, or how late the one train is that they are on. */
+export const LATE_BY_RIDE =
+  /\b(?:trains?|bus(?:es)?|tube|metro|tram|car|traffic|roads?|motorway|ferry|coach|bike|everything)\b.*\b(?:i|i'm|i'll|we|we're|we'll|me|us|gonna be|going to be)\b[^,]*\blate\b|\b(?:my|the|our) (?:train|bus|coach|tram|ferry)(?:'s| is| was| got| has been| just| now| running| going to be| gonna be)* (?:[^,]*\blate|delayed|[^,]*\bbehind)\b/;
 export const RIDE_TROUBLE = any(
   "won't start|broke\\w*|died|dead|flat|stolen|towed|strike|not running|isn't running|aren't running|no|cancell?ed|jam|jammed|awful|terrible|closed|slow|longer|twice|double|takes?|snow\\w*|flood\\w*|suspended",
   "failures?|faults?|(?:minute|min|hour|long|big|huge|major|severe) delays|mess|chaos|nightmare|down|on leave|off (?:today|sick)|taken|took|has the|won't be ready|stuck in",

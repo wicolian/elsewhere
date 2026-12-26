@@ -90,13 +90,13 @@ export class Clause {
   }
 
   /** Somebody can't from here until then, or only at `where`. */
-  block(who: Person, from: Minute, said: Minute, where: string | null): true {
+  block(who: Person, from: Minute, said: Minute, where: string | null, not?: string | null): true {
     // "Until 8", said at 8 in the morning, is 8 in the evening.
     const until = said <= from && said + NOON <= MIDNIGHT ? said + NOON : said;
     // "Feeling awful, think I've got flu" is said twice and keeps you at home once.
     if (
       this.shock.blocks.some(
-        (b) => b.who === who.key && b.where === where && b.from <= from && b.until >= until,
+        (b) => b.who === who.key && b.where === where && b.not === not && b.from <= from && b.until >= until,
       )
     )
       return true;
@@ -106,6 +106,7 @@ export class Clause {
       from,
       until,
       where,
+      ...(not === undefined ? {} : { not }),
       why: this.why,
     };
     this.shock.blocks.push(block);

@@ -94,9 +94,10 @@ export function Eight(props: Props) {
   if (first && top) had.current = { plan: first, day: top, real };
   /** Does this plan do what its planner believes in? Nobody can say so before its day is there. */
   const isTrue = (plan: Plan) => !days[plan.key] || stands(plan.key, real, days[plan.key]!, plan);
-  // On a sample day somebody argues with our pick. Whoever you side with stays, even when our pick changes after that.
+  // Somebody argues with our pick. Whoever you side with stays, even when our pick changes after that. On a day of your own
+  // the pick is made once all eight are there.
   const rival =
-    app.state!.sample && ours
+    ours && (done || app.state!.sample)
       ? first !== ours
         ? first!.key
         : isTrue(ours)

@@ -3,7 +3,7 @@ export { SAMPLES } from "./samples/index.ts";
 export { applyShock } from "./shock.ts";
 export { nowIn } from "./now.ts";
 export { dueOf, expectedBy, isWaitingFor, needsMoreTime } from "./due.ts";
-export { problems } from "./problems.ts";
+export { canDoNothing, problems } from "./problems.ts";
 export {
   agree,
   clock,
@@ -56,6 +56,8 @@ export { sayWish, withoutWish, withWishes } from "./wishes/join.ts";
 export { needsPlan, unkept } from "./wishes/unkept.ts";
 export type { Unkept } from "./wishes/unkept.ts";
 export { read } from "./read/read.ts";
+export { after, whatFor, whatForIn } from "./read/what-for.ts";
+export type { WhatFor } from "./read/what-for.ts";
 export type { Guessed, Reading } from "./read/read.ts";
 export { isInNews, sayHurt } from "./read/hurt.ts";
 export { isOnlyThen } from "./read/sounds.ts";

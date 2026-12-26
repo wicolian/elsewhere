@@ -4,6 +4,7 @@ import { whereYouAre } from "./here.ts";
 import { isRide } from "./journey.ts";
 import { comesFirst } from "./levers.ts";
 import { nightEnds, nowIn } from "./now.ts";
+import { canDoNothing } from "./problems.ts";
 import { isJob as canKeepYou } from "./read/clause.ts";
 import { HOME } from "./types.ts";
 import type { Block, Day, Firm, Shock, Thing } from "./types.ts";
@@ -163,9 +164,7 @@ function withoutThem(day: Day, { blocks }: Shock, thing: Thing): Thing {
       p.role !== "you" &&
       thing.with.includes(p.key) &&
       isNamedIn(thing, p) &&
-      blocks.some(
-        (b) => b.who === p.key && b.where === null && b.from <= thing.start && b.until >= thing.end,
-      ),
+      blocks.some((b) => b.who === p.key && canDoNothing(b) && b.from <= thing.start && b.until >= thing.end),
   );
   return missing
     ? {

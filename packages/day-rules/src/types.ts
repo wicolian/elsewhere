@@ -100,6 +100,11 @@ export type Block = {
   from: Minute;
   until: Minute;
   where: string | null;
+  /**
+   * The only place where they can't be, so everywhere else goes on: "I can't get to the office before 12". Null: they can be at
+   * home and nowhere else, and nobody says that they are at home. `where` is null as well then.
+   */
+  not?: string | null;
   why: string;
   /** The thing this person said no to. No plan asks them for it again today, at any hour. */
   about?: string;

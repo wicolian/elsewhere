@@ -104,6 +104,8 @@ const block = v.object({
   from: v.number(),
   until: v.number(),
   where: maybe,
+  /** The only place where they can't be. Null: they can be at home and nowhere else. */
+  not: v.optional(maybe),
   why: v.string(),
   /** The thing they said no to, when it is a no. */
   about: v.optional(v.string()),

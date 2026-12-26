@@ -23,6 +23,7 @@ import {
   isAhead,
   isAtIt,
   isBusiness,
+  canDoNothing,
   saidNoTo,
   wayBetween,
   wayTo,
@@ -139,7 +140,7 @@ export const takenOver = (day: Day, thing: Thing, was: Thing): Outcome[] =>
 
 /** Can do nothing at all just then. That is also how a no is written down. */
 const hasSaidNo = (day: Day, thing: Thing, who: string) =>
-  day.blocks.some((b) => b.who === who && b.where === null && b.from < thing.end && b.until > thing.start);
+  day.blocks.some((b) => b.who === who && canDoNothing(b) && b.from < thing.end && b.until > thing.start);
 /** Your stand-up, your run, or lunch on your own. */
 const isRoutine = (thing: Thing) =>
   (kindOf(thing.title)?.routine ?? false) ||

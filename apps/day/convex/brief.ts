@@ -50,9 +50,16 @@ export function tellDay(day: Day): string {
     "",
     "Who cannot do what:",
     ...(day.blocks.length
-      ? day.blocks.map(({ who: whose, from, until, where, why }) => {
+      ? day.blocks.map(({ who: whose, from, until, where, not, why }) => {
           const at = from === until ? "right now" : when(from, until);
-          return `- ${who(whose)}, ${at}: ${where ? `has to be at ${quote(where)}` : "can do nothing"}. ${quote(why)}`;
+          const can = where
+            ? `has to be at ${quote(where)}`
+            : not === undefined
+              ? "can do nothing"
+              : not === null
+                ? "can only be at home or online"
+                : `cannot be at ${quote(not)}`;
+          return `- ${who(whose)}, ${at}: ${can}. ${quote(why)}`;
         })
       : ["- nothing"]),
     "",

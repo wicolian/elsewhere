@@ -414,6 +414,7 @@ function blocksIn(day: Day, blocks: Block[], who: Find): Block[] {
       who: key,
       key: free(block.key || "told", taken),
       where: block.where && line(block.where, TITLE_CHARS),
+      ...(block.not ? { not: line(block.not, TITLE_CHARS) } : {}),
       why,
     };
     taken.push(own);

@@ -1,4 +1,4 @@
-import { changes, problems, type Day, type Thing } from "day-rules";
+import { changes, canDoNothing, problems, type Day, type Thing } from "day-rules";
 
 export type Land = { x: number; y: number; w: number; u: number; angle: number };
 export type Span = { start: number; end: number };
@@ -130,7 +130,7 @@ export function arrange(
       const alone = !stops.some((s) => s.bad && s.t.start < t.end && s.t.end > t.start);
       if (
         alone ||
-        day.blocks.some((b) => b.who === t.doer && b.where === null && b.from < t.end && b.until > t.start)
+        day.blocks.some((b) => b.who === t.doer && canDoNothing(b) && b.from < t.end && b.until > t.start)
       ) {
         for (const p of stops) if (p.at >= from && p.at < to) p.bad = true;
         damage.push([from, to]);

@@ -23,11 +23,14 @@ export const planAloud = (name: string, changes: Said[]) =>
   )}`;
 
 /** What it has just done because somebody asked. */
-export const doneAloud = (changes: Said[]) =>
-  `Done. ${few(
+export const doneAloud = (changes: Said[]) => `Done. ${briefly(changes)}`;
+/** Something works, at another hour than they said. */
+export const nearlyAloud = (changes: Said[]) => `That is as close as I can get. ${briefly(changes)}`;
+const briefly = (changes: Said[]) =>
+  few(
     changes.map(({ says }) => says),
     ALOUD_CHARS / 2,
-  )}`;
+  );
 
 /** It tried, and this is what would go wrong. */
 export const cantAloud = (problem: string | undefined) =>
@@ -35,14 +38,17 @@ export const cantAloud = (problem: string | undefined) =>
 
 const CLAIMS =
   /^(ok(ay)?|sure|done|all set|got it)\b|\bI(['’]ve| have|['’]ll| will| just)? (moved?|changed?|set|put|made|asked|told|sent|booked|cancell?ed|added|dropped)\b/i;
-/** What it says when it did nothing. A model that only says it did something is not believed. */
-export function wordsAloud(text: string): string {
+/** "What did you change?" is about the plan it made before, so there it may say what it did. */
+const ABOUT_THE_PLAN = /^\W*(what|why|which|how|who|when|where)\b/i;
+export const LOST = "I didn’t get that. Say what should change, such as “Lunch at 2”.";
+/** What it says when it did nothing. null when that is nothing, or only that it did something: it is not believed. */
+export function wordsAloud(text: string, asked: string): string | null {
   const plain = text
     .replace(/[*_`#]/g, "")
     .replace(/\s*[—–]\s*/g, ", ")
     .replace(/\s+/g, " ")
     .trim();
-  if (!plain || CLAIMS.test(plain)) return "I didn’t get that. Say what should change, such as “Lunch at 2”.";
+  if (!plain || (CLAIMS.test(plain) && !ABOUT_THE_PLAN.test(asked))) return null;
   if (plain.length <= ALOUD_CHARS) return plain;
   const cut = plain.slice(0, ALOUD_CHARS);
   const end = Math.max(cut.lastIndexOf(". "), cut.lastIndexOf("? "));

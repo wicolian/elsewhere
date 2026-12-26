@@ -9,6 +9,7 @@ import { v } from "convex/values";
 import type { FunctionReturnType } from "convex/server";
 import {
   changes,
+  hourNotIn,
   LEVERS,
   LeverError,
   plan,
@@ -29,7 +30,7 @@ import type { Pull } from "../crew";
 import { SPEND_PER_TALK, TALK_MS, TALK_ROUNDS, TOKENS_PER_REPLY } from "../limits";
 import { report, watched } from "../report";
 import { costOf, howWeAsk, theModel } from "../think";
-import { cantAloud, doneAloud, wordsAloud } from "./aloud";
+import { cantAloud, doneAloud, LOST, nearlyAloud, wordsAloud } from "./aloud";
 
 export const say = action({
   args: { world: v.string(), ...key, text: v.string() },
@@ -76,14 +77,10 @@ export const say = action({
         ? cantAloud(wrong)
         : did.length
           ? // Made again from the start, so it is told from the start too.
-            doneAloud(isAfresh ? changes(job.real, day) : did)
-          : tried.said
-            ? wordsAloud(tried.said)
-            : tried.no
-              ? cantAloud(tried.no)
-              : isSo
-                ? "This plan does that already."
-                : "That changes nothing in this plan. Say it another way.";
+            (hourNotIn(day, args.text) ? nearlyAloud : doneAloud)(isAfresh ? changes(job.real, day) : did)
+          : isSo
+            ? "This plan does that already."
+            : (wordsAloud(tried.said, args.text) ?? (tried.no ? cantAloud(tried.no) : LOST));
       await ctx.runMutation(internal.talk.desk.answered, { agent, said: says });
       return { says, changed };
     }),
@@ -103,7 +100,7 @@ function missing({ real, asked, now }: Job, day: Day): string[] {
   return all(asked, day).flatMap(({ says }) => (before.has(says) ? [] : [says]));
 }
 
-/** `no`: why the last lever was refused, or what went wrong because of it. */
+/** `no`: the last thing in the way, also when it was put back after that. */
 type Tried = { day: Day; pulls: Pull[]; said: string; no: string; isAfresh: boolean };
 /** "Not Dad" can be too much to mend in a plan that leans on Dad. Then the rules make this planner's plan again, without him. */
 function afresh(job: Job): Tried | null {
@@ -112,6 +109,9 @@ function afresh(job: Job): Tried | null {
   return missing(job, day).length ? null : { day, pulls: pulls as Pull[], said: "", no: "", isAfresh: true };
 }
 
+/** "I can't do the dentist today", about a dentist that waits already, is no wish to have it back. */
+const WANTS_IT_OFF = /\b(can['’]?t|cannot|won['’]?t|skip|cancel|drop|without)\b/i;
+const WANTS_IT_BACK = /\b(back|after all|instead|don['’]?t|do not)\b/i;
 const IS_MESSAGE = /^(tell|text|message|thank|write to|let) /i;
 
 function talkTo(job: Job) {
@@ -125,15 +125,26 @@ function talkTo(job: Job) {
       return "They can't take this one. Ask somebody else.";
     if (one.name === "add" && IS_MESSAGE.test(String(one.args.title)))
       return "That is a message and not a thing to do. Messages write themselves when they keep this plan. Tell them so.";
+    if (one.name === "restore" && WANTS_IT_OFF.test(text) && !WANTS_IT_BACK.test(text))
+      return "They don't want it today, and it is off already. Leave it, and tell them your plan does that.";
+    const same =
+      one.name === "add" &&
+      real.things.find(({ title }) => title.toLowerCase() === String(one.args.title).toLowerCase());
+    if (same) return `That is in the day already, with the key "${same.key}". Bring it back, or move it.`;
+    const last = at.pulls.at(-1);
+    if (last && JSON.stringify(last) === JSON.stringify(one)) return "You have just done that. It is done.";
     try {
       const { day, says } = pull(at.day, one.name, one.args);
       at.day = day;
       at.pulls.push(one);
       const left = missing(job, day);
-      at.no = left[0] ?? "";
-      return [...tellPulled([says], left), ...(left.length ? [tellWays(ways(real, day, temper))] : [])].join(
-        "\n",
-      );
+      at.no = left[0] ?? at.no;
+      const hour = hourNotIn(day, text);
+      return [
+        ...tellPulled([says], left),
+        ...(hour ? [`They said ${hour}, and nothing starts then yet.`] : []),
+        ...(left.length ? [tellWays(ways(real, day, temper))] : []),
+      ].join("\n");
     } catch (error) {
       if (error instanceof LeverError) return (at.no = error.message);
       throw error;
@@ -165,8 +176,6 @@ function talkTo(job: Job) {
       planner.__setLogger(noopLogger);
       const { text: said, totalUsage } = await planner.generate(told(real, now, text), {
         maxSteps: TALK_ROUNDS,
-        // The rules say what was done, better than it could. So when that works there is nothing left to say.
-        stopWhen: () => at.pulls.length > 0 && !missing(job, at.day).length,
         toolCallConcurrency: 1,
         modelSettings: { maxOutputTokens: TOKENS_PER_REPLY },
         abortSignal: AbortSignal.timeout(TALK_MS),
@@ -182,8 +191,8 @@ const instructions = ({ name, says }: Temper) =>
   `You are one of eight small planners. A day fell apart, and this is your plan for it: "${name}". ${says}
 The person whose day it is talks to you about your plan.
 
-When they want something changed, do it with the tools, all in one turn. Do what they ask and nothing else. When that breaks something, mend it with as few levers as you can. When what they ask is refused, do nothing else in its place: stop, and say why in one sentence.
-When they only ask something, such as "who", "when", "what about" or "would you", use no tool. Answer from the day in one or two short sentences, in plain words, the way you would say it out loud, to them as "you". Say so when the day does not tell you. Say times like "3 pm", and never a key or a minute.
+When they want something changed, do it with the tools, all in one turn. Do what they ask and nothing else. When your plan does it already, use no tool and say so. When a tool did it and something doesn't work because of that, you are not finished: mend it with as few levers as you can, such as having it at home. Check that the hour and the person are the ones they said. A thing that is off today or waits for another day has to be brought back before you can move it. Only once your tools did it, answer "Done" and nothing more. When there is no way to do what they ask, do nothing else in its place: stop, and say why in one sentence.
+"Can Maya do it?" and "can it be at 3?" ask you to do it, so try. When they only ask something, such as "who", "when", "what about" or "would you", use no tool. Answer from the day in one or two short sentences, in plain words, the way you would say it out loud, to them as "you". Say so when the day does not tell you. Say times like "3 pm", and never a key or a minute.
 The messages to people write themselves from the plan, so you can't send or write one.
 Nothing has been sent, booked or changed for real. That only happens when they keep this plan.
 When you can't tell what they mean, use no tool and ask one short question. When it is not about their day, use no tool and say in one sentence that you only know this day.

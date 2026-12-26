@@ -39,6 +39,7 @@ export { truer, untrue } from "./plan/truer.ts";
 export { tidied, ways } from "./plan/ways.ts";
 export type { Way, Ways } from "./plan/ways.ts";
 export { whoIsOnlyMet } from "./read/only-met.ts";
+export { hourNotIn } from "./read/hour.ts";
 export { wishesIn } from "./read/wishes.ts";
 export { withoutWish, withWishes } from "./wishes/join.ts";
 export { needsPlan, unkept } from "./wishes/unkept.ts";

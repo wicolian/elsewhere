@@ -46,7 +46,7 @@ export const PRICE_PER_TOKEN = { input: 3, output: 15 };
 export const SPEND_PER_RUN = 0.004 * DOLLAR;
 export const SPEND_PER_DAY = DOLLAR;
 /** Somebody says something to one planner, and it answers. */
-export const TALK_ROUNDS = 4,
+export const TALK_ROUNDS = 6,
   TALK_MS = 20_000,
   SPEND_PER_TALK = 0.006 * DOLLAR;
 export const HEDRA_RUNS_PER_DAY = 200;

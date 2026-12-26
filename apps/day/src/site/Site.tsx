@@ -3,13 +3,13 @@ import { Route, Switch, useLocation } from "wouter";
 import { server, Server } from "../live/account";
 
 import { Home } from "../pages/Home";
-import { Lost } from "../pages/Lost";
 // Not a file of its own like the others: it is small, and it stands there at once while its shop still opens.
 import DryRun from "../pages/shop/DryRun";
 
 import { Paper } from "../ui/Paper";
 import { Mishap } from "./Mishap";
 
+const Lost = lazy(() => import("../pages/Lost").then((m) => ({ default: m.Lost })));
 const Callback = lazy(() => import("../pages/Account").then((m) => ({ default: m.Callback })));
 const Days = lazy(() => import("../pages/Account").then((m) => ({ default: m.Days })));
 const SignIn = lazy(() => import("../pages/Account").then((m) => ({ default: m.SignIn })));

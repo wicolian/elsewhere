@@ -7,6 +7,7 @@ import type { Toy } from "./Board";
 import { atOf, xAt, HEIGHT } from "./places";
 import type { Hand, Idea, Seen, Side, Thing, ThingId } from "./side";
 import { sentence, type Tell } from "../../live/problem";
+import { nameOf } from "./words";
 
 export type Trying = { thing: ThingId; at: number };
 
@@ -78,8 +79,8 @@ export function sceneOf(seen: Seen, idea: Idea | null, trying: Trying | null, fr
       : one.off || (isIf && !isMoved && one.id !== fresh)
         ? "plaster"
         : "paint";
-    const { id, name, toy, at, off, isPrivate } = one;
-    return { id, name, toy, at, off, isPrivate, isMoved, look, isHidden: false };
+    const { id, toy, at, off, isPrivate } = one;
+    return { id, name: nameOf(one), toy, at, off, isPrivate, isMoved, look, isHidden: false };
   });
   return { toys, isIf, moved, inWay, ghosts: moved.map(({ id }) => was.get(id)!) };
 }

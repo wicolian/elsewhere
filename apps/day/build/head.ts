@@ -1,12 +1,16 @@
 import { examples } from "./examples.ts";
+import { fixes } from "./fixes.ts";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import type { HtmlTagDescriptor, Plugin } from "vite";
 import { SITE } from "../src/docs/site.ts";
-import { GAME, NEXT } from "../src/pages/home/pitch.ts";
+import { NEXT } from "../src/pages/home/pitch.ts";
+import { First } from "../src/pages/weekend/First.tsx";
 
 /** The front page as it is without any script. The dry run keeps the bar on top, and other pages begin with nothing. */
 const FIRST_WORDS = `<div class="home weekend-page">
 <header class="top"><a href="/" class="brand"><img src="/icon.svg" width="34" height="34" alt="">Elsewhere</a><span class="made">Made with Convex</span><nav><a href="/docs">How it works</a></nav></header>
-<main><h1>${GAME.title}</h1><p class="weekend-lead">${GAME.lead}</p><p class="weekend-calm"><a href="${NEXT.href.replace("&", "&amp;")}" class="go">${NEXT.says}</a></p></main></div>
+<main>${renderToStaticMarkup(createElement(First))}<noscript><p class="weekend-lead"><a href="${NEXT.href.replace("&", "&amp;")}">${NEXT.says}</a></p></noscript></main></div>
 <script>{const root=document.getElementById("root");if(/^\\/(engine\\/)?dry-run\\/?$/.test(location.pathname))root.querySelectorAll("main,.made").forEach((one)=>one.remove());else if(location.pathname!=="/")root.replaceChildren()}</script>`;
 
 /** Latin text and the largest model are visible on the first frame. */
@@ -28,7 +32,7 @@ export function head(): Plugin {
     },
     load(id) {
       if (id === "\0virtual:examples")
-        return `export const { film, store, install } = ${JSON.stringify(examples())};`;
+        return `export const { store, install, fixes } = ${JSON.stringify({ ...examples(), fixes: fixes() })};`;
     },
     transformIndexHtml: {
       order: "post",

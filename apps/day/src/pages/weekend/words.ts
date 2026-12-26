@@ -1,9 +1,14 @@
 // The few words of this page.
-import { dayAndHour, hour, onAt } from "./places";
-import { dayOf } from "../../../convex/weekend/fit";
+import { dayAndHour, hour, onAt, upon } from "./places";
+import { dayOf, NAMES } from "../../../convex/weekend/fit";
 import type { Seen, Thing } from "./side";
 
 const SAYS: Record<string, string> = { Swim: "the swim", Cake: "the cake" };
+/** What Jo brings says so on the board, for as long as it stands there. */
+export const nameOf = ({ name, by }: Pick<Thing, "name" | "by">) =>
+  by ? `${NAMES[by]}’s ${name.toLowerCase()}` : name;
+export const brings = ({ name, by, at }: Thing) =>
+  `${by && NAMES[by]} is bringing ${yours(name)} ${upon(at)}.`;
 /** "dinner", "the swim": the way it is said in a sentence. */
 export const inside = (name: string) => SAYS[name] ?? name.toLowerCase();
 /** "a haircut", "choir": something you have. */
@@ -39,10 +44,10 @@ export function howItEnded(last: Last, me: Seen["me"], them: string): { title: s
         title: settled(last),
         under: last.skipped.length
           ? `${last.skipped.join(" and ")} goes on without you.`
-          : "For everybody, in one step.",
+          : `It is on ${them}’s weekend, too.`,
       };
     case "undone":
-      return { title: settled(last), under: `${isByMe ? "You" : them} took it back, for everybody.` };
+      return { title: settled(last), under: `${isByMe ? "You" : them} took it back, for both of you.` };
     case "no":
       return { title: isByMe ? "You said no." : `${them} says no.`, under: "Everything is as it was." };
     case "over":

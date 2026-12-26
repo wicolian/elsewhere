@@ -226,7 +226,12 @@
   width: 66px;
   height: 66px;
   margin-left: -33px;
+}
+.weekend-board .plaster .plank i {
   background-size: 100% 400%;
+}
+.weekend-board .paint .plank i {
+  background-size: 100%;
 }
 .weekend-board .ghost {
   position: absolute;
@@ -287,6 +292,9 @@
   background-size: 100% 400%;
   opacity: 0;
   transition: opacity 0.42s;
+}
+.weekend-toy .art .paint {
+  background-size: 100%;
 }
 .weekend-toy .art :is(.paint, .plaster) {
   transition-delay: var(--wait, 0ms);
@@ -408,6 +416,25 @@
   }
 }
 
+/* Drawn while the site was built. It knows no width yet, and fetches only what is in sight. */
+.first .weekend-toy {
+  left: calc(36px + var(--hour) * (100% - 72px));
+  top: calc(var(--day) * 160px + 82px);
+}
+.first :is(.plaster, .broken) {
+  display: none;
+}
+@media (min-width: 860px) {
+  .first .weekend-phone:not(.dads) .dad {
+    display: none;
+  }
+}
+@media (max-width: 859px) {
+  .first .dads {
+    display: none;
+  }
+}
+
 /* Two phones in hand */
 .weekend-who {
   display: flex;
@@ -426,8 +453,20 @@
   border-radius: 50%;
   object-fit: cover;
 }
-.weekend-face.mia {
-  background: #f1dccb url("/toys/person2.webp") -45px -35px / 124px auto no-repeat;
+.weekend-from {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 560;
+  animation: rise 0.32s var(--ease);
+}
+.weekend-says .weekend-from {
+  margin: 0 0 5px;
+  color: var(--ink);
+}
+.weekend-from .weekend-face {
+  width: 26px;
+  height: 26px;
 }
 .weekend-views,
 .weekend-turn {
@@ -455,7 +494,7 @@
   box-shadow: var(--lift);
 }
 .weekend-who + .weekend-says {
-  height: 116px;
+  height: 132px;
   margin-bottom: 8px;
 }
 .weekend-who + .weekend-says h2 {
@@ -573,19 +612,31 @@
   .weekend-page .made {
     display: none;
   }
+  .weekend-page .top {
+    padding-block: 8px 4px;
+  }
+  .weekend-page main {
+    padding-top: 0;
+  }
   .weekend-page h1 {
     font-size: 31px;
   }
+  .weekend-lead {
+    margin-top: 5px;
+    font-size: 16px;
+    line-height: 1.3;
+    text-wrap: balance;
+  }
   .weekend-pair {
     grid-template-columns: minmax(0, 1fr);
-    padding: 12px 8px 0;
+    padding: 10px 8px 0;
   }
   .weekend-phone {
-    padding: 12px 14px 14px;
+    padding: 10px 14px 10px;
     border-radius: 28px;
   }
   .dad {
-    grid-template-columns: 132px minmax(0, 1fr);
+    grid-template-columns: 116px minmax(0, 1fr);
     gap: 14px;
     margin-bottom: 0;
   }
@@ -597,8 +648,8 @@
   }
   .weekend-says {
     display: block;
-    height: 62px;
-    margin: 12px 0 0;
+    height: 56px;
+    margin: 10px 0 0;
   }
   .weekend-says h2 {
     font-size: 21px;
@@ -611,7 +662,7 @@
     margin-inline: -6px;
   }
   .weekend-who + .weekend-says {
-    height: 84px;
+    height: 98px;
     margin: 4px 0;
   }
   .weekend-who + .weekend-says h2 {

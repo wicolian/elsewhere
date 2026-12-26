@@ -1,4 +1,4 @@
-import { clock, nameOf, nameThing } from "day-rules";
+import { clock, inside, isCrowd, nameOf, nameThing } from "day-rules";
 import { useState } from "react";
 import type { DayApp } from "../../live/types";
 import { Mic } from "../../ui/Mic";
@@ -72,9 +72,11 @@ export function Steer({ app, takeBack = app.takeBack, tell }: SteerProps) {
 function hintFor(app: DayApp): string {
   const { day } = app.state!;
   const plans = JSON.stringify((app.plans ?? []).map(({ letters }) => letters.map(({ to }) => to)));
-  const helper = day.people.find(({ key, role }) => role === "adult" && plans.includes(`"${key}"`));
+  const helper = day.people.find(
+    (one) => one.role === "adult" && !isCrowd(one) && plans.includes(`"${one.key}"`),
+  );
   return helper
-    ? `Not ${nameOf(day, helper.key)}. Home by ${clock(17 * 60).split(" ")[0]}.`
+    ? `Not ${inside(nameOf(day, helper.key))}. Home by ${clock(17 * 60).split(" ")[0]}.`
     : "Home by 5. No driving.";
 }
 

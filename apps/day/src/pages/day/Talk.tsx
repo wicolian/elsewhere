@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { fetchFilm, isCalm } from "./films";
 
 /** The lines our toy people can say, word for word as in the recording. The sample days only. */
 const LINES = {
@@ -30,20 +31,8 @@ export function lineOf(sample: string | undefined, to: string, yes: boolean, hel
   return sample && (helps || yes) && line in LINES ? (line as Line) : null;
 }
 
-// As a whole and not in pieces: Safari plays no film from a server that cannot send it in pieces.
-const films = new Map<Line, Promise<string>>();
-export function fetchLine(line: Line): Promise<string> {
-  const film =
-    films.get(line) ??
-    fetch(`/talk/${line}.mp4`)
-      .then((got) => (got.ok ? got.blob() : Promise.reject(new Error("no film"))))
-      .then((blob) => URL.createObjectURL(blob));
-  films.set(line, film);
-  film.catch(() => films.delete(line));
-  return film;
-}
+export const fetchLine = (line: Line) => fetchFilm(`/talk/${line}.mp4`);
 
-const isCalm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 /** Time to read a line when nobody says it. */
 const READ_MS = 3400;
 /** A film that is not here by now stays out of it: nobody waits for a picture in the middle of a story. */

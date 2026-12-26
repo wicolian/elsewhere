@@ -7,6 +7,7 @@ import { InCopy } from "../../live/day";
 import type { DayApp, Plan } from "../../live/types";
 import { Steer } from "./Asked";
 import { Care } from "./Care";
+import { creedOf, Mugshot, Pitch } from "./Crew";
 import { Tell } from "./Dock";
 import { Ruler } from "./Ruler";
 import { askedIn, canBeKept, reasons } from "./captions";
@@ -241,8 +242,11 @@ function Best(props: OneProps & { why: string | null; had: Had | undefined }) {
   const swap = without && !pending ? insteadOf(then, day, without.who) : null;
   return (
     <article className={"best" + (pending ? " working" : "")} data-plan={plan.key}>
+      <Pitch app={app} plan={plan} />
       <div className="why">
-        <small>{plan.name}</small>
+        <small>
+          <b>{plan.name}</b> <q>{creedOf(plan.key)}</q>
+        </small>
         <h2>{decision(then, day) ?? plan.name}</h2>
         {pending ? (
           <p role="status">{fresh.doing}</p>
@@ -258,6 +262,9 @@ function Best(props: OneProps & { why: string | null; had: Had | undefined }) {
           ))}
         </dl>
         {missed && <p className="warning">{missed.says}</p>}
+        {!!plan.unsolved.length && (
+          <p className="warning">You still have to solve this: {plan.unsolved.join(", ")}.</p>
+        )}
         {same.length > 0 && <small>{agree(same)}</small>}
       </div>
       <div className="take">
@@ -311,7 +318,10 @@ function Row(props: RowProps) {
     >
       <button disabled={pending || plan.failed} onClick={() => open(plan.key)} title={madeBy(plan)}>
         <span className="row-name" style={{ width: mobile ? "100%" : names }}>
-          <small>{plan.name}</small>
+          <small className="who">
+            <Mugshot of={plan.key} />
+            {plan.name}
+          </small>
           {pending ? (
             <span>{plan.doing}</span>
           ) : (

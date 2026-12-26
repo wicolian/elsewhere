@@ -31,6 +31,13 @@ export const letterState = words("held", "unneeded", "sending", "sent", "replace
  */
 export const looked = v.object({ shape: v.string(), like: v.string(), untrue: maybe });
 
+/** One thing that is different for one person: what, and how in a few words, with what it takes to draw it. `was`: where it stood before. */
+export const shown = v.object({
+  ...{ thing: v.string(), what: v.string(), how: v.string(), place },
+  ...{ start: v.number(), end: v.number(), on: v.boolean() },
+  was: v.union(v.number(), v.null()),
+});
+
 /** What a plan comes to, worked out in its copy after every change. */
 export const outcome = v.object({
   problems: v.array(v.string()),
@@ -189,6 +196,8 @@ export default defineSchema({
     wrong: maybe,
     /** The letter somebody said no to, while that is the last thing that went wrong. */
     wrongBy: v.optional(v.id("letters")),
+    /** What had gone wrong before somebody said no. It is still the reason for whatever is asked after that. */
+    because: v.optional(v.string()),
     shocks: v.array(v.string()),
     /** What they ask of every plan. Each can be taken back by its key. */
     wishes: v.optional(v.array(wish)),
@@ -221,6 +230,8 @@ export default defineSchema({
     at: v.number(),
     /** What a no to each thing in it means, in a sentence. */
     ifNo: v.optional(v.array(v.object({ thing: v.string(), says: v.string() }))),
+    /** What is different for them, to be drawn on a day of their own. */
+    shows: v.optional(v.array(shown)),
     /** The things they said no to, when that was not all of it. */
     cant: v.optional(v.array(v.string())),
     /** The owner has sent it on, with whatever they talk to that person. */

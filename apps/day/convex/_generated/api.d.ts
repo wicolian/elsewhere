@@ -80,6 +80,7 @@ import type * as shop_think from "../shop/think.js";
 import type * as shop_tools from "../shop/tools.js";
 import type * as shop_visits from "../shop/visits.js";
 import type * as shop_words from "../shop/words.js";
+import type * as shows from "../shows.js";
 import type * as sizes from "../sizes.js";
 import type * as sweep from "../sweep.js";
 import type * as talk_aloud from "../talk/aloud.js";
@@ -200,6 +201,7 @@ declare const fullApi: ApiFromModules<{
   "shop/tools": typeof shop_tools;
   "shop/visits": typeof shop_visits;
   "shop/words": typeof shop_words;
+  shows: typeof shows;
   sizes: typeof sizes;
   sweep: typeof sweep;
   "talk/aloud": typeof talk_aloud;

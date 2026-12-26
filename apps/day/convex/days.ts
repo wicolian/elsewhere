@@ -132,7 +132,21 @@ export const view = query({
       yours: owner ? (row.yours ?? []) : [],
       letters: await Promise.all(
         letters.map(
-          async ({ _id, to, asks, about, text, state, note, at, mail, cant, waits, passed = false }) => ({
+          async ({
+            _id,
+            to,
+            asks,
+            about,
+            text,
+            state,
+            note,
+            at,
+            mail,
+            cant,
+            waits,
+            shows = [],
+            passed = false,
+          }) => ({
             id: _id,
             to,
             asks,
@@ -141,6 +155,7 @@ export const view = query({
             state,
             note,
             at,
+            shows,
             passed,
             /** They said no to a part of it, so the rest is a yes. */
             partly: state === "no" && cant !== undefined,

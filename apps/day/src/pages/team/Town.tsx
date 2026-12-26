@@ -38,11 +38,16 @@ export function Town({ spots, mates, bad, minute, picked, pick, onPoint, childre
           </span>
         </div>
       ))}
-      {placed(spots, mates).map(({ mate, x, y }) => (
+      {placed(spots, mates).map(({ mate, isCrowd, x, y }) => (
         <button
           type="button"
           key={mate.key}
-          className={`mate is-${mate.is}` + (mate.bad ? " bad" : "") + (picked === mate.key ? " picked" : "")}
+          className={
+            `mate is-${mate.is}` +
+            (mate.bad ? " bad" : "") +
+            (picked === mate.key ? " picked" : "") +
+            (isCrowd ? " crowd" : "")
+          }
           style={{ left: `${x}%`, top: `${y}%`, zIndex: 20 + Math.round(y) }}
           disabled={!pick}
           aria-pressed={pick && picked === mate.key}
@@ -62,6 +67,10 @@ export function Town({ spots, mates, bad, minute, picked, pick, onPoint, childre
   );
 }
 
+/** More than this at one place stand closer together, and their names are read in the rows of hours. */
+const CROWD = 6,
+  CROWD_ON_GREEN = 10;
+
 /** Whoever is at the same place stands next to each other, in the order of the team. */
 function placed(spots: readonly Spot[], mates: readonly Mate[]) {
   const groups = new Map<string, Mate[]>();
@@ -71,13 +80,15 @@ function placed(spots: readonly Spot[], mates: readonly Mate[]) {
       i = group.indexOf(mate);
     const spot = spots.find(({ key }) => key === mate.spot) ?? GREEN;
     const isGreen = spot === GREEN,
-      wide = isGreen ? 5 : 3;
+      isCrowd = group.length > (isGreen ? CROWD_ON_GREEN : CROWD),
+      wide = isCrowd ? 8 : isGreen ? 5 : 3,
+      apart = isCrowd ? 4.6 : 8.5;
     const row = Math.floor(i / wide),
       inRow = Math.min(wide, group.length - row * wide);
     return {
-      mate,
-      x: spot.x + ((i % wide) - (inRow - 1) / 2) * 8.5,
-      y: spot.y + (isGreen ? row * 8 : -1 - row * 5),
+      ...{ mate, isCrowd },
+      x: spot.x + ((i % wide) - (inRow - 1) / 2) * apart,
+      y: spot.y + (isGreen ? row * (isCrowd ? 4.5 : 8) : -1 - row * 5),
     };
   });
 }

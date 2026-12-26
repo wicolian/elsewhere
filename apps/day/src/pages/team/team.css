@@ -126,6 +126,7 @@
   top: 4px;
   transform: translateX(-50%);
   font-size: clamp(11px, 1.6cqw, 13px);
+  white-space: nowrap;
   font-weight: 630;
   line-height: 1.2;
   text-shadow:
@@ -133,6 +134,9 @@
     0 0 3px #fff,
     0 0 2px #fff;
   pointer-events: none;
+}
+.one-town .mate.crowd:not(.picked, :hover, :focus-visible) b {
+  display: none;
 }
 .one-town .mate.bad b {
   color: var(--danger);
@@ -223,6 +227,8 @@
   letter-spacing: -0.04em;
 }
 .hours-grid {
+  /* One row and the gap under it. */
+  --row: 23.6px;
   position: relative;
   display: grid;
   gap: 4px;
@@ -238,7 +244,15 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.hours-row small {
+  grid-area: 1 / 2;
+  z-index: 1;
+  padding-left: 8px;
+  color: var(--ink-3);
+  font-size: 12px;
+}
 .hours-row ul {
+  grid-area: 1 / 2;
   position: relative;
   height: 18px;
   border-radius: 6px;
@@ -313,7 +327,7 @@
   z-index: 2;
   bottom: 28px;
   width: 2px;
-  height: 160px;
+  height: calc(var(--rows) * var(--row) + 4px);
   margin-left: -1px;
   background: var(--ink);
   pointer-events: none;
@@ -336,7 +350,7 @@
   z-index: 3;
   inset: auto -8px 0;
   width: calc(100% + 16px);
-  height: 190px;
+  height: calc(var(--rows) * var(--row) + 32px);
   margin: 0;
   opacity: 0;
   cursor: ew-resize;
@@ -693,11 +707,8 @@
   .hours-track {
     margin-left: 48px;
   }
-  .hours-track .hand {
-    height: 124px;
-  }
-  .hours-track input {
-    height: 156px;
+  .hours-grid {
+    --row: 22.2px;
   }
   .hours-track .half {
     display: none;

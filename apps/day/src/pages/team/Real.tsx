@@ -248,7 +248,11 @@ function Inside({ team }: { team: string }) {
       <Header />
       <main className="team real">
         <div className="team-town">
-          <Town spots={BUSY} mates={seen.members.map((one) => toMate(one, minute))} minute={minute} />
+          <Town
+            spots={BUSY}
+            mates={seen.members.filter(({ day }) => day).map((one) => toMate(one, minute))}
+            minute={minute}
+          />
           <Hours rows={seen.members.map(toRow)} from={FROM} until={UNTIL} minute={minute} walk={walk} />
         </div>
         <section className="team-side">
@@ -342,26 +346,17 @@ function Inside({ team }: { team: string }) {
   );
 }
 
+/** Somebody whose day is not here is not in town either: nobody knows if they are free. */
 function toMate({ id, name, ink, day }: Member, minute: number): Mate {
   const part = day?.find(({ from, until }) => from <= minute && minute < until);
-  const says = !day
-    ? "has no day here today."
-    : part
-      ? `is busy until ${clock(part.until)}.${part.title ? ` ${part.title}.` : ""}`
-      : "is free.";
-  return {
-    key: id,
-    name,
-    ink,
-    spot: part ? "Busy" : "free",
-    is: part ? "at" : day ? "free" : "out",
-    bad: false,
-    says,
-  };
+  const says = part
+    ? `is busy until ${clock(part.until)}.${part.title ? ` ${part.title}.` : ""}`
+    : "is free.";
+  return { key: id, name, ink, spot: part ? "Busy" : "free", is: part ? "at" : "free", bad: false, says };
 }
 
 const toRow = ({ id, name, ink, day }: Member): Row => ({
-  ...{ key: id, name, ink, out: !day },
+  ...{ key: id, name, ink, out: false, note: day ? undefined : "No day here today" },
   bars: (day ?? []).map(({ from, until, title }) => ({
     ...{ key: `${from}-${until}-${title ?? ""}`, from, until, title: title ?? null, kind: "was" as const },
   })),

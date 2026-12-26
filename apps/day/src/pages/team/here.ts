@@ -1,8 +1,10 @@
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
+import { ConvexError } from "convex/values";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { TeamWay } from "day-rules";
 import { api } from "../../../convex/_generated/api";
+import { sentence } from "../../live/problem";
 import { visitor } from "../../live/visitor";
 
 export type Guest = FunctionReturnType<typeof api.team.town.guests>["all"][number];
@@ -17,16 +19,18 @@ export function useHere(town: string) {
     leave = useMutation(api.team.town.leave),
     send = useMutation(api.team.town.point);
   const seen = useQuery(api.team.town.guests, { town, visitor: me });
-  const [ahead, setAhead] = useState<number | null>(null),
-    [now, setNow] = useState(0);
+  // The time of the server when it last heard of us.
+  const [now, setNow] = useState(0),
+    [problem, setProblem] = useState<string | null>(null);
 
   useEffect(() => {
     let over = false;
     const say = () => {
       if (document.hidden) return;
       here({ town, visitor: me }).then(
-        (at) => !over && (setAhead(at - Date.now()), setNow(at)),
-        () => {}, // the next one tries again
+        (at) => !over && setNow(at),
+        // A lost connection comes back by itself. A town that is full says so.
+        (error: unknown) => !over && error instanceof ConvexError && setProblem(sentence(error)),
       );
     };
     const go = () => void leave({ town, visitor: me }).catch(() => {});
@@ -73,5 +77,5 @@ export function useHere(town: string) {
     [flush],
   );
   useEffect(() => () => clearTimeout(waiting.current), []);
-  return { guests, others, you: guests.find(({ you }) => you), isIn: ahead !== null, point, look };
+  return { guests, others, you: guests.find(({ you }) => you), isIn: now > 0, problem, point, look };
 }

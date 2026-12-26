@@ -26,7 +26,7 @@ export function Made({ town }: { town: string }) {
   const me = visitor();
   const real = useQuery(api.team.town.view, { town }),
     desk = useQuery(api.team.plans.desk, { town });
-  const { others, you, isIn, point, look } = useHere(town);
+  const { others, you, isIn, problem, point, look } = useHere(town);
   const round = desk?.round;
   const isOpen = round?.state === "working" || round?.state === "ready";
   const [chosen, setChosen] = useState<{ round: string; way: TeamWay } | null>(null);
@@ -156,6 +156,11 @@ export function Made({ town }: { town: string }) {
               >
                 Ana is out sick
               </button>
+              {problem && !isIn && (
+                <p role="alert">
+                  {problem} <Link href="/team">Open a new town</Link>
+                </p>
+              )}
               <p className="hint">
                 Or tap anybody in town. Where they are comes from their day, not from a phone.
               </p>

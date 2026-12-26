@@ -1,5 +1,4 @@
 import { clock } from "day-rules";
-import type { ReactNode } from "react";
 
 export type Bar = {
   key: string;
@@ -8,7 +7,14 @@ export type Bar = {
   title: string | null;
   kind: "was" | "new" | "bad";
 };
-export type Row = { key: string; name: string; ink: number; out: boolean; bars: Bar[]; note?: ReactNode };
+export type Row = {
+  key: string;
+  name: string;
+  ink: number;
+  out: boolean;
+  bars: Bar[]; /** Said in place of a day. */
+  note?: string;
+};
 type Props = {
   rows: Row[];
   from: number;
@@ -32,7 +38,7 @@ export function Hours({ rows, from, until, minute, walk, play }: Props) {
           </button>
         )}
       </div>
-      <div className="hours-grid">
+      <div className="hours-grid" style={{ "--rows": rows.length } as object}>
         {rows.map(({ key, name, ink, out, bars, note }) => (
           <div className={"hours-row" + (out ? " out" : "")} key={key}>
             <b>{name}</b>
@@ -51,7 +57,7 @@ export function Hours({ rows, from, until, minute, walk, play }: Props) {
                 );
               })}
             </ul>
-            {note}
+            {note && <small>{note}</small>}
           </div>
         ))}
         <div className="hours-track">

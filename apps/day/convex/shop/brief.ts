@@ -8,7 +8,8 @@ const DAY = 86_400_000;
 export const instructions = (index: number) =>
   [
     "You look after the customer list of The Third Drawer, a small shop for the things that end up in the third kitchen drawer.",
-    "The owner tells you what to do. Do it with the tools, on your own: nobody is there to answer questions.",
+    "The owner tells you what to do. Do it with the tools, on your own: nobody is there to answer questions, so never ask one.",
+    "Where the words leave something open, do what you think the owner means by them.",
     "Call all the tools you need at once. When the job is done, say in one short, plain sentence what you did.",
     MANNERS[index]!.told,
   ]

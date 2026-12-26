@@ -15,7 +15,9 @@ import { ROUNDS, THINK_MS, TOKENS_PER_REPLY } from "../limits";
 import { costOf, howWeAsk } from "../think";
 import type { Model } from "../think";
 
-export type Brief = NonNullable<FunctionReturnType<typeof internal.crew.briefs>>;
+type Found = NonNullable<FunctionReturnType<typeof internal.crew.briefs>>;
+/** `taken`: the days the others made, for whoever is on a second go. */
+export type Brief = Omit<Found, "takenIn"> & { taken: Day[] };
 export type Job = Brief["jobs"][number];
 
 /** Lets the model work on its copy until the day works or its turns are over. Returns what that cost, and counts its turns in `so`. */

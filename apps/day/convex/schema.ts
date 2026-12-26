@@ -269,6 +269,8 @@ export default defineSchema({
     readyAt: v.union(v.number(), v.null()),
     /** All eight are done, and one step is comparing them. */
     comparing: v.optional(v.boolean()),
+    /** The best of those that are settled, while the others try again. Nobody waits for those, and it stays our pick. */
+    first: v.optional(v.id("agents")),
     /** How long it is of use, when that is longer than usual. */
     life: v.optional(v.number()),
   }).index("by_day", ["day"]),

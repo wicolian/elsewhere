@@ -155,6 +155,7 @@ export const view = query({
         const { unkept = [], ...result } = outcome ?? { ...NOTHING_YET };
         return {
           ...{ key, name, says, world, state, mode, fixedByRules, doing, rank, ...result },
+          isFirst: ask.first === agent._id,
           /** The model that thought for it, when it has a name of its own. */
           mind: by ?? null,
           /** Plans with one shape are shown as one. */

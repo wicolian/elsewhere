@@ -31,7 +31,9 @@ export function Eight(props: Props) {
   const done = isCompared(plans);
   // It stays on top while the eight work on something you asked, so the page does not jump under your finger.
   const [best, pick] = useState<string>();
-  const now = done ? bestOf(plans)?.key : best;
+  // Our pick is there before the last ones have made theirs different. Nobody has to wait for those.
+  const early = done ? undefined : plans.find((p) => p.isFirst && p.doing === null);
+  const now = done ? bestOf(plans)?.key : (early?.key ?? best);
   if (now !== best) pick(now);
   // Two that came to the same day try again. The count does not run backwards for that.
   const [wasFull, fill] = useState(false);
@@ -53,7 +55,7 @@ export function Eight(props: Props) {
         <div aria-live="polite">
           <h1>
             {without && <span>{without} </span>}
-            {!done
+            {!done && !early
               ? isFull
                 ? "Making all eight different"
                 : `${ready} of ${plans.length} ready`
@@ -63,7 +65,10 @@ export function Eight(props: Props) {
                   : "Here is your day, fixed."
                 : "Still a conflict"}
           </h1>
-          <p>{whoPlanned(plans)}. Colour shows changes, red shows what goes.</p>
+          <p>
+            {early ? others(plans.length - ready) : whoPlanned(plans)}. Colour shows changes, red shows what
+            goes.
+          </p>
           {!!lost.length && <p className="warning">No plan can keep to this: {lost.join(", ")}</p>}
         </div>
         <div className="another">
@@ -107,6 +112,11 @@ export function Eight(props: Props) {
     </main>
   );
 }
+
+const others = (busy: number) =>
+  busy > 0
+    ? `${count(busy)} ${busy === 1 ? "planner still makes its plan" : "planners still make theirs"} different`
+    : "Looking at all eight once more";
 
 function whoPlanned(plans: Plan[]): string {
   if (plans.some((p) => p.earlier)) return "Includes recorded AI runs";

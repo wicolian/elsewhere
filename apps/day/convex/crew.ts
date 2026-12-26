@@ -140,7 +140,6 @@ export const briefs = rawQuery({
     const day = await load(ctx, row);
     const done = all.filter(({ state }) => state === "done");
     const others = done.map(({ outcome }) => outcome!.changes.map(({ says }) => says));
-    const again = agents.some((agent) => agent.again);
     const jobs = agents.map((agent) => ({
       agent: agent._id,
       lease: agent.lease,
@@ -148,10 +147,10 @@ export const briefs = rawQuery({
       others: agent.again ? tellOthers(others, agent.todo as Parameters<typeof tellOthers>[1]) : null,
     }));
     // What a planner on its second go made has to stay different from these, also when it is tidied up.
-    const taken: Day[] = again
-      ? await Promise.all(done.map(({ world }) => ctx.runQuery(internal.crew.dayIn, { world, day: row._id })))
+    const takenIn = agents.some((agent) => agent.again)
+      ? done.map(({ world }) => ({ world, day: row._id }))
       : [];
-    return { day, jobs, taken, isSample: !!row.sample };
+    return { day, jobs, takenIn, isSample: !!row.sample };
   },
 });
 
@@ -335,7 +334,10 @@ const toRank = (agent: Done): Marked => ({
   measure: agent.outcome.measure,
 });
 
-/** The day as it is, and what the eight made of it. Null while somebody is at work, and when nobody waits. */
+/**
+ * The day as it is, and where to find what the eight made of it. Null while somebody is at work, and when nobody waits. Eight
+ * copies are a lot for one query, so whoever asks reads them next to each other, and a copy that is as it was costs nothing.
+ */
 export const toCompare = rawQuery({
   args: { ask: v.id("asks") },
   handler: async (ctx, { ask: id }): Promise<ToCompare> => {
@@ -344,13 +346,12 @@ export const toCompare = rawQuery({
     if (ask?.state !== "working" || agents.some(isWorking)) return null;
     const row = (await ctx.db.get("days", ask.day))!;
     const real = await toPlan(ctx, row, await load(ctx, row));
-    const made = await Promise.all(
-      agents.filter(isDone).map(async (agent) => {
-        const day: Day = await ctx.runQuery(internal.crew.dayIn, { world: agent.world, day: agent.day });
-        return { ...toRank(agent), day, mark: markOf(agent) };
-      }),
-    );
-    return { real, made };
+    const made = agents.filter(isDone).map((agent) => ({
+      ...toRank(agent),
+      mark: markOf(agent),
+      at: { world: agent.world, day: agent.day },
+    }));
+    return { real, made, first: ask.first ?? null };
   },
 });
 
@@ -371,8 +372,12 @@ export const compared = internalMutation({
     const isSame = !agents.some(isWorking) && agents.filter(isDone).map(markOf).join() === marks.join();
     if (isSame && !ways.length) return void (await rank(ctx, ask, best));
     await ctx.db.patch("asks", id, { comparing: undefined });
-    if (isSame) await sendBack(ctx, id, agents, ways);
-    else await ctx.scheduler.runAfter(0, internal.crew.ready, { ask: id });
+    if (isSame) {
+      const first =
+        ask.first ?? best.find(({ agent }) => isGood(agents.find(({ _id }) => _id === agent)!))?.agent;
+      await ctx.db.patch("asks", id, { first });
+      await sendBack(ctx, id, agents, ways);
+    } else await ctx.scheduler.runAfter(0, internal.crew.ready, { ask: id });
   },
 });
 
@@ -392,9 +397,16 @@ export const rankPlainly = internalMutation({
   },
 });
 
-async function rank(ctx: MutationCtx, { _id, day }: Doc<"asks">, best: (Looked | Pick<Looked, "agent">)[]) {
+const isGood = (agent: Doc<"agents">) => isDone(agent) && !isBroken(agent) && !missesAWish(agent);
+
+type Placed = Looked | Pick<Looked, "agent">;
+async function rank(ctx: MutationCtx, { _id, day, first }: Doc<"asks">, places: Placed[]) {
+  // Somebody may be looking at our pick by now, so it stays that.
+  const best = places.toSorted((a, b) => +(b.agent === first) - +(a.agent === first));
   for (const [place, { agent, ...looked }] of best.entries())
     await ctx.db.patch("agents", agent, { rank: place + 1, looked: "shape" in looked ? looked : undefined });
-  await ctx.db.patch("asks", _id, { state: "ready", readyAt: Date.now(), comparing: undefined });
+  await ctx.db.patch("asks", _id, {
+    ...{ state: "ready", readyAt: Date.now(), comparing: undefined, first: undefined },
+  });
   await tellPhone(ctx, day, _id);
 }

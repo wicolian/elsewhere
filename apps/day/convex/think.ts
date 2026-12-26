@@ -17,8 +17,11 @@ export const work = internalAction({
   args: { ask: v.id("asks") },
   handler: (ctx, args) =>
     watched("think.work", async () => {
-      const [brief, model] = await Promise.all([ctx.runQuery(internal.crew.briefs, args), theModel()]);
-      if (!brief) return;
+      const [found, model] = await Promise.all([ctx.runQuery(internal.crew.briefs, args), theModel()]);
+      if (!found) return;
+      const { takenIn, ...rest } = found;
+      const taken = await Promise.all(takenIn.map((at) => ctx.runQuery(internal.crew.dayIn, at)));
+      const brief: Brief = { ...rest, taken };
       const hedra = await onHedra(ctx, brief);
       await Promise.all(
         brief.jobs.map((job) => {

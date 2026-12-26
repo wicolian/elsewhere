@@ -130,6 +130,8 @@ export type Plan = {
   doing: string | null;
   /** no day that works could be found this way */
   failed: boolean;
+  /** our pick already, while the others still make theirs different */
+  isFirst?: boolean;
   /** 1 is the best, null while working */
   rank: number | null;
   /** two plans with the same shape are the same day, give or take an hour. null while working, and when it failed */

@@ -26,19 +26,33 @@ export type Made = Marked & { day: Day; mark: string };
 export type Again = { agent: Id<"agents">; pulls: Pull[]; doing: string; byRules: boolean };
 /** What the eight look like next to each other. `like` is the shape of the first plan that comes to the same day. */
 export type Looked = { agent: Id<"agents">; shape: string; like: string; untrue: string | null };
-export type ToCompare = { real: Day; made: Made[] } | null;
+export type ToCompare = {
+  real: Day;
+  /** Our pick already. It is not asked for another day. */
+  first: Id<"agents"> | null;
+  made: (Omit<Made, "day"> & { at: { world: string; day: Id<"days"> } })[];
+} | null;
 
 export const plans = internalAction({
   args: { ask: v.id("asks") },
   handler: (ctx, { ask }) =>
     watched("compare.plans", async () => {
       const seen: ToCompare = await ctx.runQuery(internal.crew.toCompare, { ask });
-      const ways = seen ? waysOn(seen.real, seen.made) : [];
+      const made: Made[] = await Promise.all(
+        (seen?.made ?? []).map(async ({ at, ...one }) => ({
+          ...one,
+          day: await ctx.runQuery(internal.crew.dayIn, at),
+        })),
+      );
+      const ways = seen ? waysOn(seen.real, made, seen.first) : [];
+      const settled = made.filter(
+        ({ agent, key }) => key !== "quiet" && !ways.some((way) => way.agent === agent),
+      );
       await ctx.runMutation(internal.crew.compared, {
         ask,
-        marks: seen?.made.map(({ mark }) => mark) ?? [],
+        marks: made.map(({ mark }) => mark),
         ways,
-        best: seen && !ways.length ? lookAt(seen.real, seen.made) : [],
+        best: seen ? lookAt(seen.real, ways.length ? settled : made) : [],
       });
     }),
 });
@@ -46,8 +60,8 @@ export const plans = internalAction({
 const temperOf = (key: TemperKey) => TEMPERS.find((one) => one.key === key)!;
 
 /** Who goes again, and how. Whoever tells the fewest people is looked at last, when the others are what they will be. */
-function waysOn(real: Day, made: Made[]): Again[] {
-  const ways = waysBack(real, made);
+function waysOn(real: Day, made: Made[], first: Id<"agents"> | null): Again[] {
+  const ways = waysBack(real, made, first);
   return ways.length ? ways : fewerMessages(real, made);
 }
 
@@ -80,7 +94,7 @@ function fewerMessages(real: Day, made: Made[]): Again[] {
  * The others agree. A day with few ways out gets fewer than eight plans, and not one that is only different. And for whoever
  * does not do what the name says: a way that does.
  */
-function waysBack(real: Day, all: Made[]): Again[] {
+function waysBack(real: Day, all: Made[], first: Id<"agents"> | null): Again[] {
   const made = all.map(({ agent, key, again, day, problems }) => ({ agent, key, again, day, problems }));
   // One of them keeps the day they share: whoever wants to tell the fewest people, or else the last who finds nothing better.
   // When it takes more messages than it has to, that is the first who should not keep it.
@@ -89,7 +103,7 @@ function waysBack(real: Day, all: Made[]): Again[] {
   const order = made.toSorted((a, b) => place(a) - place(b));
   const ways: Again[] = [];
   for (const one of order) {
-    if (one.again > 1) continue;
+    if (one.again > 1 || one.agent === first) continue;
     const temper = temperOf(one.key),
       others = made.filter((other) => other !== one).map(({ day }) => day);
     const apart = others.some((day) => isAlike(real, day, one.day))

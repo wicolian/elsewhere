@@ -119,6 +119,37 @@ test("eight models with one idea are asked for another, once, and then the rules
   expect(again).toHaveLength(7);
 }, 30_000);
 
+test("our pick is there before the last ones have made theirs different, and it stays the same one", async () => {
+  model = () =>
+    heard.length % 2
+      ? pulls(
+          ["later", { thing: "dentist" }],
+          ["drop", { thing: "swim" }],
+          ["later", { thing: "lunch" }],
+          ["goOnline", { thing: "pitch" }],
+          ["later", { thing: "dinner" }],
+        )
+      : pulls(
+          ["hand", { thing: "care", to: "dad" }],
+          ["later", { thing: "dentist" }],
+          ["drop", { thing: "swim" }],
+          ["atHome", { thing: "lunch" }],
+        );
+  const id = await ask(await a.brokenDay());
+  const early = await vi.waitFor(
+    async () => {
+      const { state, agents } = await see(id);
+      const first = agents.find(({ isFirst }) => isFirst);
+      expect(first).toMatchObject({ state: "done", problems: [] });
+      expect(state).toBe("working");
+      return first!;
+    },
+    { timeout: 20_000, interval: 5 },
+  );
+  const best = (await done(id)).agents.find(({ rank }) => rank === 1)!;
+  expect(best).toMatchObject({ world: early.world, changes: early.changes });
+}, 30_000);
+
 test("after a no there is little left to repair, and whoever has the same plan as somebody else goes further instead", async () => {
   const day = await a.brokenDay();
   model = () =>

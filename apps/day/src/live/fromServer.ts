@@ -48,9 +48,19 @@ const planFrom = ({
   mind,
   doing,
   rank,
+  isFirst,
   ...result
 }: Agent): Omit<Plan, "earlier"> => ({
-  ...{ key, name, says, world, rank, changes: result.changes as Plan["changes"], problems: result.problems },
+  ...{
+    key,
+    name,
+    says,
+    world,
+    rank,
+    isFirst,
+    changes: result.changes as Plan["changes"],
+    problems: result.problems,
+  },
   doing: state === "working" ? doing : null,
   shape: state === "done" ? result.shape : null,
   failed: state === "failed",

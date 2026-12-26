@@ -2,7 +2,7 @@
 
 - **Project:** Elsewhere
 - **Event:** Build Break
-- **What it does:** When one thing breaks your day, eight planners each mend the whole day in a live copy of the database, and only the copy you keep becomes real.
+- **What it does:** Show people a change to your plans instead of asking about it. It is a live copy of the database until everybody says yes. When a whole day breaks, eight planners each mend it in a copy of their own, and you keep one.
 - **Live app:** https://elsewhere.kelashik.in
 - **Repo:** https://github.com/wicolian/elsewhere
 - **Film:** https://youtu.be/FolxBHMc8mY
@@ -14,7 +14,7 @@
 - **Auth:** WorkOS
 - **AI models:** openai/gpt-6-luna, through Convex's AI gateway; deepseek-v4.1-flash-1017-fast and hedra-avatar, at Hedra
 - **Started:** 2026-12-25T15:05:24Z
-- **Last updated:** 2026-12-26T14:00:00Z
+- **Last updated:** 2026-12-26T14:45:00Z
 
 ## The part to look at first: live copies of a running database
 
@@ -43,12 +43,14 @@ await worlds.merge(ctx, world); // keep it, in one transaction
 
 ## What we built on it
 
+- **Don't ask. Show them** (`/`, the front page): drag dinner to Sunday, and Dad sees it move in his own weekend, where he has
+  choir. He says so with his face and voice, and puts it at five. That is one world with two people in it. One transaction makes
+  it real. Or lend his side to a second phone (`apps/day/convex/weekend`, `apps/day/src/pages/weekend`).
 - **Your day fell apart** (`/demo`): eight planners mend the same day at the same time, each in a world of its own
-  (`apps/day/convex/agents/copies.ts`, `apps/day/convex/agents/planner.ts`, `apps/day/convex/crew.ts`). You watch all eight
-  live, walk into one, change it, tell all eight something, and keep one. Then the messages go, and people answer from a link.
-  A no breaks the day again, and the eight go to work on what is left.
+  (`apps/day/convex/agents/copies.ts`, `apps/day/convex/agents/planner.ts`, `apps/day/convex/crew.ts`). Walk
+  into one, change it, keep it. Then the messages go, people answer from a link, and a no sets the eight to work again.
 - **The planners are people you meet.** Each of the eight is a toy with a face, a voice and one belief: "A promise is a
-  promise", "Shh. The fewer people hear about this, the better." Two who disagree
+  promise" Two who disagree
   argue on film and you say who is right: that one makes your day (`apps/day/src/pages/day/Versus.tsx`, `apps/day/public/crew`). The school calls you, Dad says no out loud, and on a day of
   your own a toy can ask a person for you, by video, in the words of your message (`apps/day/convex/agents/film.ts`).
 - **Talk to a planner.** Open a plan and say "can the dentist be at three?". It tries that on its own copy, keeps it only when
@@ -85,8 +87,7 @@ All of these run on the live site. The planners' voices are by ElevenLabs (`apps
 
 Built the engine first: a Convex component that gives a running app live copies of itself, called worlds. A world
 opens with at most two small writes and copies no rows. Your own functions run in it unchanged, what it wants to send is held
-back, and one transaction merges it. A script proves the claims against a real local Convex, and Convex's Tour Chat
-demo runs on it with one import changed. Its first story, a pretend market, made way for a real problem: a day that falls apart. Convex features: components, schema, indexes, mutations, scheduled
+back, and one transaction merges it. Convex's Tour Chat demo runs on it with one import changed. Convex features: components, schema, indexes, mutations, scheduled
 functions (`packages/elsewhere/src`, `examples/convex-tour-chat`).
 
 ### 2026-12-25 - ff8a7aa
@@ -100,21 +101,15 @@ day itself. Convex features: realtime queries, actions, crons, scheduled functio
 
 ### 2026-12-25 - 38d608b
 
-Type or say your own day and watch the town being built, with the same reader in the browser and on the server. Twelve
-pages of docs with samples that compile. The site is live, served by Convex next to its backend. Your own Google Calendar
-comes in, the new day goes back when you say so, and your own Gmail can send the messages, all through Composio and
-rehearsed against a stand-in. The engine got a second look: a write by one visitor no longer makes the copies of another
-run again. Convex features: static hosting, internal
+Type or say your own day and watch the town being built, with the same reader in the browser and on the server. Docs with samples that compile. The site is live, served by Convex next to its backend. Your own Google Calendar
+comes in, the new day goes back when you say so, and your own Gmail can send the messages, all through Composio. Convex features: static hosting, internal
 functions (`apps/day/convex/google/calendar.ts`, `apps/day/convex/google/mail.ts`, `apps/day/src/docs`, `packages/elsewhere/src/component`).
 
 ### 2026-12-26 - ecb4423
 
 The engine lost its limits: text and vector search, files, other components and HTTP actions now work in a world, and a bigger
-merge fits. A second thing to do with it: the dry run, where three agents work on a live shop in copies. A new face, with the
-day as a toy town. After somebody says no, a second round starts by
-itself with what is left. One field tells all eight something, such as "not Dad, and home by 5": it is kept as a wish, every
-plan is checked against it, and what no plan can do is said once. A plan has to do what its name says. When a model leaves a
-copy broken beyond repair, the rules start again from the day as it broke. Convex features: components, scheduled functions,
+merge fits. A second thing to do with it: the dry run, where three agents work on a live shop in copies. The day became a toy town. After a no, a second round starts by itself with what is left. One field tells all eight something, such as "not Dad, and home by 5": it is kept as a wish, every
+plan is checked against it, and what no plan can do is said once. Convex features: components, scheduled functions,
 realtime queries, actions, the AI gateway (`packages/elsewhere/src/client`, `apps/day/convex/shop`, `apps/day/convex/crew.ts`,
 `apps/day/convex/words/read.ts`, `packages/day-rules/src/wishes`).
 
@@ -123,8 +118,7 @@ realtime queries, actions, the AI gateway (`packages/elsewhere/src/client`, `app
 The toys got voices and faces with Hedra: the call from the school, Dad's no, and a film made on the spot for your own
 message. Your own AI can take part in the dry run over MCP. We put the engine into three open source apps we did not write.
 WorkOS sign-in and Google Calendar went live. A calendar can stay in step with your day and has the fixes ready when two things
-collide, and a team can share one town. The best plan now shows about two seconds after all eight are done, where it took
-up to fourteen. Convex features: HTTP actions, crons, scheduled functions, actions, realtime queries
+collide, and a team can share one town. Convex features: HTTP actions, crons, scheduled functions, actions, realtime queries
 (`apps/day/convex/agents/film.ts`, `apps/day/convex/shop/guest.ts`, `apps/day/convex/google/sync.ts`, `apps/day/convex/team`,
 `apps/day/convex/compare.ts`, `apps/day/convex/talk`, `examples`).
 
@@ -142,3 +136,8 @@ actions, file storage (`apps/day/src/pages/day/Crew.tsx`, `apps/day/convex/talk/
 Drag dinner and Dad answers with his face, live on both phones (`/what-if`). A deadline is kept, two planners argue on film,
 and a real phone did a whole day by text. Convex features: realtime queries, mutations, scheduled functions
 (`apps/day/convex/weekend`, `apps/day/convex/phone`).
+
+### 2026-12-26 - 44c35d3
+
+The game with Dad opens the front page and leads on to the planners. You can be Dad yourself, lend his side to a second
+phone, and get him back. Convex features: realtime queries, mutations, components (`apps/day/src/pages/weekend/Own.tsx`).

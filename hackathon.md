@@ -5,7 +5,7 @@
 - **What it does:** Show people a change to your plans instead of asking about it. It is a live copy of the database until everybody says yes. When a whole day breaks, eight planners each mend it in a copy of their own, and you keep one.
 - **Live app:** https://elsewhere.kelashik.in
 - **Repo:** https://github.com/wicolian/elsewhere
-- **Film:** https://youtu.be/QK6-AczsRRk
+- **Film:** https://youtu.be/G-lAXI0rcPE
 - **Frontend:** Convex static hosting
 - **Convex deployment:** https://mellow-iguana-961.convex.cloud
 - **Components:** convex-elsewhere (ours, written for this event), @convex-dev/rate-limiter, @photon-ai/convex, @convex-dev/static-hosting

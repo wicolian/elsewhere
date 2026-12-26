@@ -23,6 +23,7 @@ const COURT_READ = {
     },
   ],
 };
+const ONLY_LATE = "Ana can only make it at 9:30";
 const MOVED = "The court moved my hearing to 2 pm";
 const moved = (from: string) => ({
   news: [{ what: "newTime", said: MOVED, why: MOVED, things: ["court-hearing"], from }],
@@ -240,6 +241,21 @@ test("the hour somebody has is not lost when the model only writes down the car"
     { says: "The car broke down", acts: true },
     { says: "Ana can only make it at 8", acts: true },
   ]);
+});
+
+test.each([
+  ["free until then", { people: [{ ...COURT_READ.people[0], until: "21:30" }] }],
+  [
+    "busy from then on",
+    {
+      news: [{ what: "cannot", said: ONLY_LATE, why: "Ana can't after 9:30 pm.", who: "Ana", from: "21:30" }],
+    },
+  ],
+])("the one hour somebody has is when it happens, also when the model has them %s", async (_, more) => {
+  const read = { ...COURT_READ, ...more },
+    seen = await tell(await blank(), "day", `${COURT}. The car broke down and ${ONLY_LATE}`, read, read);
+  expect(startOf(seen, "Dinner with Ana")).toBe(21 * 60 + 30);
+  expect(seen.day.blocks.filter(({ who }) => who === "ana")).toEqual([]);
 });
 
 test("a date stays a date when the model takes them for a colleague, and what nobody can solve stays unsolved", async () => {

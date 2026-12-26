@@ -271,10 +271,28 @@ export function hearMissed(before: Day, read: Found, text = ""): Found {
   }, read);
   // "And Bruno can only talk at 5" is easily lost next to a car that broke down.
   return hear(before, text).troubles.reduce((all: Found, one): Found => {
-    const says = text.slice(one.from, one.to),
-      more = isOnlyThen(says) && !isInNews(one, all.shock) ? newsIn(before, all, says) : null;
-    return more ? withShock(all, more.shock) : all;
+    const says = text.slice(one.from, one.to);
+    if (!isOnlyThen(says)) return all;
+    const more = isInNews(one, all.shock) ? null : newsIn(before, all, says);
+    return withoutDoubt(before, more ? withShock(all, more.shock) : all);
   }, heard);
+}
+/** "Bruno can only talk at 5" is easily taken for "Bruno is busy from 5" as well. The hour of the call is what they said. */
+function withoutDoubt(before: Day, all: Found): Found {
+  if (!all.shock) return all;
+  const { move, blocks } = all.shock,
+    things = new Map([...before.things, ...all.things].map((one) => [one.key, one]));
+  const isMet = ({ who, from, until }: Block) =>
+    move.some(({ thing, start, end }) => {
+      const met = things.get(thing);
+      return start < until && end > from && (met?.doer === who || met?.with.includes(who));
+    });
+  const left = (some: Block[]) => some.filter((one) => !isMet(one));
+  return {
+    ...all,
+    busy: all.busy.map((one) => ({ ...one, blocks: left(one.blocks) })),
+    shock: { ...all.shock, blocks: left(blocks) },
+  };
 }
 /** What the rules make of a sentence on the day that was read. Null when it is more than news, or not understood in full. */
 function newsIn(before: Day, all: Found, said: string): { shock: Shock; guesses: string[] } | null {

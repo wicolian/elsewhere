@@ -28,6 +28,8 @@ export type Given = { said?: string; start?: boolean; instead?: string };
 
 /** From this hour on you probably mean tomorrow. */
 const EVENING = 20;
+/** And from this one on when half of what you typed would be over already: a dentist at 11:30, typed at 3. */
+const AFTERNOON = 13;
 /** The scene waits for a pause or the end of a part, so it does not build a house for every letter. */
 const PAUSE_MS = 280;
 const PART = /[,.;!\n]\s*$/;
@@ -45,7 +47,7 @@ export function New() {
   const [early, setEarly] = useState(false);
   const box = useRef<HTMLTextAreaElement>(null);
 
-  const later = picked ?? dayIn(text) ?? (new Date().getHours() >= EVENING ? 1 : 0);
+  const later = useMemo(() => picked ?? dayIn(text) ?? guess(text), [picked, text]);
   const midnight = midnightOf(later);
   const { day, marks, notes, open, troubles, lengths } = useMemo(
     () => understand(text, blank(midnight)),
@@ -218,6 +220,15 @@ export function New() {
 function dayIn(text: string): 0 | 1 | null {
   if (/\btomorrow\b/i.test(text)) return 1;
   return /\b(today|tonight|this (morning|afternoon|evening))\b/i.test(text) ? 0 : null;
+}
+
+/** Which day they mean when they don't say. */
+function guess(text: string): 0 | 1 {
+  const hour = new Date().getHours();
+  if (hour >= EVENING) return 1;
+  if (hour < AFTERNOON) return 0;
+  const { things, minute } = understand(text, blank(midnightOf(0))).day;
+  return things.length && things.filter(({ end }) => end <= minute).length * 2 >= things.length ? 1 : 0;
 }
 
 /** The last value that stayed the same for this long. */

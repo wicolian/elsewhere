@@ -153,7 +153,9 @@ export function Eight(props: Props) {
   if (done) shown.sort((a, b) => +!isTrue(a.plan) - +!isTrue(b.plan));
   const FEW = 3,
     isShort = box.mobile && !!first && !all && shown.length > FEW;
-  const works = (first ? 1 : 0) + shown.filter(({ plan }) => isGood(plan)).length;
+  const kept = shown.filter(({ plan }) => isGood(plan) && isTrue(plan)).length;
+  const works = (first ? 1 : 0) + kept,
+    broke = shown.length - kept;
   const never = new Set(
     plans.flatMap(({ unkept }) => unkept.filter((one) => !canBeKept(one)).map(({ wish }) => wish)),
   );
@@ -198,7 +200,7 @@ export function Eight(props: Props) {
             {early
               ? others(plans.length - ready)
               : done && works > 1
-                ? `${whoPlanned(plans)} found ${count(works).toLowerCase()} different days`
+                ? `${whoPlanned(plans).replace(/,$/, "")}, ${count(works).toLowerCase()} ways out${broke ? `. ${count(broke)} could not keep ${broke > 1 ? "their" : "its"} word` : ""}`
                 : done
                   ? whoPlanned(plans).replace(/,$/, "")
                   : "Each one in a copy of your day. Nothing changes yet"}

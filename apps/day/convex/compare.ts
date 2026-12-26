@@ -148,7 +148,7 @@ function trades(real: Day, all: Made[], first: Id<"agents"> | null): Again[] {
     ways.push({
       agent: one.agent,
       pulls: way.pulls as Pull[],
-      doing: `${doing}, so trying again`,
+      doing: `${doing}. Still thinking`,
       byRules: true,
     });
   }
@@ -193,8 +193,8 @@ function waysBack(real: Day, all: Made[], first: Id<"agents"> | null): Again[] {
     if (!isOneDay(real, made) && isOneDay(real, after)) continue;
     one.day = way.day;
     const doing = apart
-      ? "Same as another plan, so trying again"
-      : `This is not yet "${temper.name}", so trying again`;
+      ? "Somebody else has this one. Still thinking"
+      : "Not good enough yet. Still thinking";
     ways.push({ agent: one.agent, pulls: way.pulls as Pull[], doing, byRules: isOnly });
   }
   return ways;

@@ -77,6 +77,21 @@ it("a plan does what its name says, or one plain sentence says why not", () => {
     }
 });
 
+it("no plan that works needs fewer messages than the one that is called that", () => {
+  const days = [
+    ...SAMPLES.flatMap((s) => s.shocks.map((shock) => applyShock(s.day, shock))),
+    ...Array.from({ length: 60 }, (_, i) => madeUp(i).day),
+  ];
+  for (const before of days) {
+    const count = (key: TemperKey) => letters(before, plan(before, key).day).length;
+    const works = TEMPERS.filter(({ key }) => !problems(plan(before, key).day, before).length);
+    if (works.length)
+      expect(count("quiet"), before.wrong!).toBeLessThanOrEqual(
+        Math.min(...works.map(({ key }) => count(key))),
+      );
+  }
+});
+
 it("says that there was no other way only when there was none", () => {
   const sick = broken("9 standup, 12 lunch with Sam, 6pm flight to Rome. I woke up sick.");
   expect(promise("big", sick, plan(sick, "big").day)).toBe(

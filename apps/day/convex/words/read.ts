@@ -120,9 +120,10 @@ export const carefully = internalMutation({
     const { reading, row } = await stillOpen(ctx, id);
     if (!reading) return;
     const before = await load(ctx, row);
-    if (read) await close(ctx, reading, row, before, takeIn(before, read), read.questions ?? []);
+    if (read)
+      await close(ctx, reading, row, before, takeIn(before, read, reading.text), read.questions ?? []);
     else {
-      const taken = takeIn(before, byRulesOf(before, reading.text).found);
+      const taken = takeIn(before, byRulesOf(before, reading.text).found, reading.text);
       taken.unsure.push("I could not read this as carefully as I wanted to. Check that the day is right.");
       await close(ctx, reading, row, before, taken, []);
     }
@@ -134,7 +135,14 @@ async function finishReading(ctx: MutationCtx, id: Id<"readings">, more: Found |
   if (!reading) return;
   const before = await load(ctx, row),
     sure = byRulesOf(before, reading.text);
-  await close(ctx, reading, row, before, takeIn(before, more ? mergeReadings(sure, more) : sure.found), []);
+  await close(
+    ctx,
+    reading,
+    row,
+    before,
+    takeIn(before, more ? mergeReadings(sure, more) : sure.found, reading.text),
+    [],
+  );
 }
 
 type Open = Omit<Doc<"readings">, "text"> & { text: string };

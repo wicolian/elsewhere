@@ -27,7 +27,9 @@ export function promise(temper: TemperKey, real: Day, made: Day): string | null 
   if (TEMPERS.find((t) => t.key === temper)!.keeps(m)) return null;
   switch (temper) {
     case "ask":
-      return yours(before).some((t) => before.people.some((p) => !p.saidNo && canTake(before, t, p.key)))
+      return yours(before).some((t) =>
+        before.people.some((p) => p.key !== t.doer && !p.saidNo && canTake(before, t, p.key)),
+      )
         ? "Nobody takes anything over from you here."
         : "There is nothing in your day that somebody else could take over.";
     case "big":

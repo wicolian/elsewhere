@@ -1,5 +1,3 @@
-import { measure } from "../measure.ts";
-import type { Measure } from "../measure.ts";
 import { inThing, isAhead, troubles } from "../problems.ts";
 import { promise } from "../promise.ts";
 import type { Temper } from "../tempers.ts";
@@ -8,12 +6,13 @@ import type { Day, Thing } from "../types.ts";
 import { asAsked } from "../wishes/as-asked.ts";
 import { granted } from "../wishes/possible.ts";
 import { isAlike } from "./apart.ts";
+import { candidates, on, seen } from "./candidates.ts";
+import type { Found } from "./candidates.ts";
 import { withYourPeople } from "./keeping.ts";
 import { trimmer } from "./needed.ts";
 import { plan } from "./plan.ts";
 import { replay } from "./pulls.ts";
 import type { Plan } from "./pulls.ts";
-import { search } from "./search.ts";
 
 /** Fewer minutes than this and nobody notices that the plan does more of what its name says. */
 const CLEARLY = 15;
@@ -74,35 +73,3 @@ function doing(before: Day, { day, more }: Found, temper: Temper): number {
       return temper.does(more);
   }
 }
-
-type Found = { day: Day; more: Measure };
-const seen = (before: Day, day: Day): Found => ({ day, more: measure(before, day) });
-/** Eight planners ask about one day at the same moment. A day never changes, so keep what was found. */
-const kept = new WeakMap<Day, Found[]>();
-/** Every finished day the search comes across, from the day as it is, and with one thing that was given up back on it. */
-function candidates(before: Day, asking: Day): Found[] {
-  let found = kept.get(asking);
-  if (!found) {
-    const starts = [
-      asking,
-      ...before.things
-        .filter((was) => was.state !== "on" && isAhead(before, was) && !was.stuck)
-        .map((was) => ({ ...asking, things: asking.things.map((t) => (t.key === was.key ? on(t) : t)) })),
-    ];
-    found = starts
-      .flatMap((start) => search(start))
-      .map(({ day }) => {
-        // What came back and was given up again on the way is as it was.
-        const things = day.things.map((t) => {
-          const was = before.things.find(({ key }) => key === t.key);
-          return was && was.state !== "on" && t.state !== "on" ? was : t;
-        });
-        const real = { ...before, things };
-        return seen(before, real);
-      })
-      .filter(({ more }) => !more.problems);
-    kept.set(asking, found);
-  }
-  return found;
-}
-const on = (thing: Thing): Thing => ({ ...thing, state: "on" });

@@ -1,14 +1,14 @@
 // When all eight are done: whoever made the same day as somebody else gets another go, and then the best comes first.
 // The rules look at thousands of days for this. A mutation is stopped after a second, so it is an action.
 import { v } from "convex/values";
-import { further, promise, TEMPERS } from "day-rules";
+import { further, isAlike, promise, quieter, TEMPERS, trueWay } from "day-rules";
 import type { Day, TemperKey } from "day-rules";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalAction } from "./_generated/server";
 import type { Pull } from "./crew";
 import { watched } from "./report";
-import { shapeOf } from "./same";
+import { shapeOf, shapesOf } from "./same";
 
 type Outcome = NonNullable<Doc<"agents">["outcome"]>;
 export type Marked = {
@@ -22,6 +22,10 @@ export type Marked = {
 };
 /** `mark` changes when the plan does. */
 export type Made = Marked & { day: Day; mark: string };
+/** `byRules`: these levers and no others. `doing` is what a person reads meanwhile. */
+export type Again = { agent: Id<"agents">; pulls: Pull[]; doing: string; byRules: boolean };
+/** What the eight look like next to each other. `like` is the shape of the first plan that comes to the same day. */
+export type Looked = { agent: Id<"agents">; shape: string; like: string; untrue: string | null };
 export type ToCompare = { real: Day; made: Made[] } | null;
 
 export const plans = internalAction({
@@ -29,40 +33,77 @@ export const plans = internalAction({
   handler: (ctx, { ask }) =>
     watched("compare.plans", async () => {
       const seen: ToCompare = await ctx.runQuery(internal.crew.toCompare, { ask });
-      const ways = seen ? waysApart(seen.real, seen.made) : [];
+      const ways = seen ? waysOn(seen.real, seen.made) : [];
       await ctx.runMutation(internal.crew.compared, {
         ask,
         marks: seen?.made.map(({ mark }) => mark) ?? [],
         ways,
-        best:
-          seen && !ways.length
-            ? bestFirst(seen.made, ({ key, day }) => promise(key, seen.real, day) === null)
-            : [],
+        best: seen && !ways.length ? lookAt(seen.real, seen.made) : [],
       });
     }),
 });
 
 const temperOf = (key: TemperKey) => TEMPERS.find((one) => one.key === key)!;
 
+/** Who goes again, and how. Whoever tells the fewest people is looked at last, when the others are what they will be. */
+function waysOn(real: Day, made: Made[]): Again[] {
+  const ways = waysBack(real, made);
+  return ways.length ? ways : fewerMessages(real, made);
+}
+
+/** The best first, with who came to the same day as somebody before them, and why the name of a plan is not true when no plan can make it so. */
+function lookAt(real: Day, made: Made[]): Looked[] {
+  const all = made.map((one) => ({ ...one, untrue: promise(one.key, real, one.day) }));
+  const best = bestFirst(all, ({ untrue }) => !untrue).map((id) => all.find(({ agent }) => agent === id)!);
+  const likes = shapesOf(
+    real,
+    best.map(({ day, problems }) => ({ day, works: !problems })),
+  );
+  return best.map(({ agent, day, untrue }, i) => ({ agent, shape: shapeOf(day), like: likes[i]!, untrue }));
+}
+
+/** So often at most, and then the plan says itself that another one needs fewer messages. */
+const OFTEN = 3;
+function fewerMessages(real: Day, made: Made[]): Again[] {
+  const mine = made.find(({ key }) => key === "quiet");
+  if (!mine || mine.again >= OFTEN) return [];
+  const others = made.filter((one) => one !== mine).map(({ day }) => day);
+  const way =
+    quieter(real, mine.day, others) ??
+    (promise("quiet", real, mine.day) && trueWay(real, temperOf("quiet"), others));
+  const doing = "Another plan needs fewer messages, so trying again";
+  return way ? [{ agent: mine.agent, pulls: way.pulls as Pull[], doing, byRules: true }] : [];
+}
+
 /**
  * For whoever has the same day as somebody else: a way to go further with what the name of their plan says, if there is one.
- * The others agree. A day with few ways out gets fewer than eight plans, and not one that is only different.
+ * The others agree. A day with few ways out gets fewer than eight plans, and not one that is only different. And for whoever
+ * does not do what the name says: a way that does.
  */
-function waysApart(real: Day, all: Made[]): { agent: Id<"agents">; pulls: Pull[] }[] {
-  const made = all.map(({ agent, key, again, day }) => ({ agent, key, again, day, shape: shapeOf(day) }));
+function waysBack(real: Day, all: Made[]): Again[] {
+  const made = all.map(({ agent, key, again, day, problems }) => ({ agent, key, again, day, problems }));
   // One of them keeps the day they share: whoever wants to tell the fewest people, or else the last who finds nothing better.
-  const order = made.toSorted((a, b) => +(a.key === "quiet") - +(b.key === "quiet"));
-  const ways: { agent: Id<"agents">; pulls: Pull[] }[] = [];
+  // When it takes more messages than it has to, that is the first who should not keep it.
+  const place = ({ key, day }: { key: TemperKey; day: Day }) =>
+    key !== "quiet" ? 0 : promise(key, real, day) ? -1 : 1;
+  const order = made.toSorted((a, b) => place(a) - place(b));
+  const ways: Again[] = [];
   for (const one of order) {
-    if (one.again > 1 || !made.some((other) => other !== one && other.shape === one.shape)) continue;
-    const way = further(
-      real,
-      temperOf(one.key),
-      made.map(({ day }) => day),
-    );
+    if (one.again > 1) continue;
+    const temper = temperOf(one.key),
+      others = made.filter((other) => other !== one).map(({ day }) => day);
+    const apart = others.some((day) => isAlike(real, day, one.day))
+      ? further(real, temper, [...others, one.day])
+      : null;
+    // Whoever tells the fewest people is only right next to the others, so that one comes last.
+    const isUntrue = one.key !== "quiet" && !one.problems && promise(one.key, real, one.day) !== null;
+    const way = apart ?? (isUntrue ? trueWay(real, temper, others) : null);
     if (!way) continue;
-    [one.day, one.shape] = [way.day, shapeOf(way.day)];
-    ways.push({ agent: one.agent, pulls: way.pulls as Pull[] });
+    one.day = way.day;
+    const doing = apart
+      ? "Same as another plan, so trying again"
+      : `This is not yet "${temper.name}", so trying again`;
+    ways.push({ agent: one.agent, pulls: way.pulls as Pull[], doing, byRules: false });
   }
   return ways;
 }

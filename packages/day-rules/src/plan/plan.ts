@@ -6,11 +6,12 @@ import { considerate } from "../their-day.ts";
 import type { Day } from "../types.ts";
 import { granted } from "../wishes/possible.ts";
 import { needsDriving, wished } from "../wishes/wished.ts";
-import { apart, endings, looksAlike } from "./apart.ts";
+import { apart, endings, isAlike, looksAlike } from "./apart.ts";
 import { trimmer } from "./needed.ts";
 import type { Trim } from "./needed.ts";
-import { follow, replay } from "./pulls.ts";
+import { follow, replay, withReturns } from "./pulls.ts";
 import type { Plan } from "./pulls.ts";
+import { messages, quietWays } from "./quieter.ts";
 import { givenUp, rescue } from "./rescue.ts";
 import { idOf, search, variants } from "./search.ts";
 import type { Idea } from "./search.ts";
@@ -45,7 +46,7 @@ function asTheyWish(day: Day): Map<TemperKey, Plan> {
   let plain: Map<TemperKey, Plan> | undefined;
   return new Map(
     [...plans].map(([temper, { pulls }]) => {
-      const plan = withLifts(day, follow(day, pulls)),
+      const plan = withLifts(day, follow(day, withReturns(day, asked, pulls))),
         left = plan && troubles(plan.day, day).length;
       if (left === 0) return [temper, plan!];
       const other = (plain ??= eight(wished(day, []))).get(temper)!,
@@ -155,15 +156,38 @@ function pick(before: Day, asking: Day, ideas: Idea[], trim: Trim, isRoomy: bool
       picks[i] = mine;
     }
   }
-  if (!isRoomy) return picks;
-  if (picks.some((p, i) => looksAlike(p.ends, others(i)))) return null;
-  // Now that all of them are different, take out what is not even needed for that.
-  for (const [i, temper] of TEMPERS.entries())
-    picks[i] = choiceOf(
-      trim(picks[i]!.plan!, temper, (less) => !looksAlike(endings(before, less.day), others(i))),
-      temper,
-    );
+  const quieten = () => {
+    const way = fewerMessages(before, ideas, picks, isRoomy);
+    if (way) picks[QUIET] = choiceOf(way, TEMPERS[QUIET]!);
+    return way !== null;
+  };
+  if (!isRoomy) return (quieten(), picks);
+  // Now that all of them are different, take out what is not even needed for that. A plan with less in it may need fewer messages.
+  for (let round = 0; quieten() || !round; round++) {
+    if (round === ROUNDS || picks.some((p, i) => looksAlike(p.ends, others(i)))) return null;
+    for (const [i, temper] of TEMPERS.entries())
+      picks[i] = choiceOf(
+        trim(picks[i]!.plan!, temper, (less) => !looksAlike(endings(before, less.day), others(i))),
+        temper,
+      );
+  }
   return picks;
+}
+
+const QUIET = TEMPERS.findIndex(({ key }) => key === "quiet");
+/** Another plan for whoever tells the fewest people, when one of the other seven that works needs fewer messages. */
+function fewerMessages(before: Day, ideas: Idea[], picks: Choice[], isRoomy: boolean): Plan | null {
+  const count = ({ day }: Choice) => messages(measure(before, day)),
+    others = picks.filter(({ problems }, i) => i !== QUIET && !problems),
+    least = Math.min(...others.map(count));
+  if (count(picks[QUIET]!) <= least) return null;
+  const ends = others.map((one) => one.ends);
+  const closeness = (day: Day) =>
+    +looksAlike(endings(before, day), ends) + +others.some((other) => isAlike(before, day, other.day));
+  const found = ideas.map(({ day, measure }) => ({ day, more: measure }));
+  const days = others.map(({ day }) => day);
+  const [first] = quietWays(before, found, days, least, closeness, isRoomy);
+  return first ?? null;
 }
 
 type Measure = ReturnType<typeof measure>;

@@ -1,0 +1,26 @@
+// What the words of a new day come to in the browser, up to the eight plans that are made of it.
+import { originOf, plan, TEMPERS } from "day-rules";
+import { expect, test } from "vitest";
+import { blank, understand } from "./understand";
+
+const DAY = `9am standup, dentist 10:30, pitch 11-12 (can't move), lunch with Pip at 12:30, pick up Zuzu from school at 3, train at 5:15pm.`;
+/** Who fetches Zuzu, plan by plan, when the dentist moves on top of the pitch. */
+function fetching(more: string) {
+  const { day } = understand(`${DAY}${more} dentist just moved to 11!`, {
+    ...blank(Date.now()),
+    minute: 480,
+  });
+  const pickup = day.things.find(({ start }) => start === 900)!;
+  expect(pickup.with).toContain(day.people.find(({ name }) => name === "Zuzu")!.key);
+  const pip = day.people.find(({ name }) => name === "Pip")!.key;
+  return TEMPERS.filter(({ key }) =>
+    plan(day, key).day.things.some(
+      (t) => originOf(t.key) === pickup.key && t.state === "on" && t.doer === pip,
+    ),
+  ).map(({ key }) => key);
+}
+
+test("nobody is handed a child who is only there for lunch, unless the words say that they help", () => {
+  expect(fetching("")).toEqual([]);
+  expect(fetching(" Pip can help.")).toContain("ask");
+});

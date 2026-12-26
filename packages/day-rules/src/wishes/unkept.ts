@@ -1,3 +1,6 @@
+import { isPartOf, needsNoWay, ownerOf, staysWith } from "../favours.ts";
+import { news } from "../news.ts";
+import type { News } from "../news.ts";
 import { cameFrom, originOf } from "../parts.ts";
 import { isAhead, problems, troubles } from "../problems.ts";
 import type { Day, Firm, Thing, Wish } from "../types.ts";
@@ -40,7 +43,7 @@ function whyNot(before: Day, after: Day, wish: Wish): Why | null {
     case "wait":
       return null;
     case "spare":
-      return asksThem(before, after, wish.who);
+      return asksThem(before, after, wish);
     case "keep":
       return changesIt(before, after, wish);
     case "drive": {
@@ -65,17 +68,27 @@ function whyNot(before: Day, after: Day, wish: Wish): Why | null {
   }
 }
 
-/** Something that was not theirs, or a lift. */
-function asksThem(before: Day, after: Day, who: string): Why | null {
+/** Something that is not their own, or a lift. What an earlier plan asked of them is not their own either. */
+function asksThem(before: Day, after: Day, { who, asIs }: Extract<Wish, { kind: "spare" }>): Why | null {
+  const wishes = before.wishes ?? [];
   for (const thing of after.things) {
     if (thing.state !== "on" || !isAhead(after, thing)) continue;
     const was = cameFrom(before, thing);
-    if (thing.doer === who && was?.doer !== who) return { thing, says: doesThing(after, thing) };
-    if (thing.ride === who && was?.ride !== who)
+    if (was && staysWith(was, wishes)) continue;
+    const isTheirs = was && (ownerOf(was) === who || (asIs && was.doer === who));
+    if (thing.doer === who && !isTheirs) return { thing, says: doesThing(after, thing) };
+    if (thing.ride === who && !(asIs && was?.ride === who) && !needsNoWay(thing))
       return { thing, says: `${whoIn(before, who)} drives you to ${nameThing(thing)}` };
   }
-  return null;
+  // Another time, place or day for what they are part of is a question too.
+  const asked = news(before, after).find(
+    (one) => one.who === who && ABOUT_THEIRS.has(one.kind) && isPartOf(before, one.was ?? one.now, who),
+  );
+  return asked
+    ? { thing: asked.now, says: `${whoIn(before, who)} gets asked about ${nameThing(asked.now)}` }
+    : null;
 }
+const ABOUT_THEIRS: ReadonlySet<News["kind"]> = new Set(["move", "later", "back"]);
 
 function changesIt(before: Day, after: Day, wish: Extract<Wish, { kind: "keep" }>): Why | null {
   const was = before.things.find(({ key }) => key === wish.thing);

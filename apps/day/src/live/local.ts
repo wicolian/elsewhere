@@ -19,7 +19,7 @@ import {
   type Sample,
 } from "day-rules";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { shapeOf } from "../../convex/same";
+import { shapesOf } from "../../convex/same";
 import { HELD } from "./held";
 import type { DayApp, Letter, Plan, Yours } from "./types";
 import { understand } from "./understand";
@@ -230,7 +230,7 @@ function answered(now: Room, to: string, answer: "yes" | "no", note?: string, ca
   );
   const blocks = lost.map(({ key, start, end }) => ({
     ...{ key: `no-${to}-${key}-${now.real.blocks.length}` },
-    ...{ who: to, from: start, until: end, where: null, why },
+    ...{ who: to, from: start, until: end, where: null, why, about: key },
   }));
   return {
     ...{ ...now, letters: all, copies: null },
@@ -243,13 +243,18 @@ function rank(real: Day, copies: Record<string, Copy>): Plan[] {
     const copy = copies[temper.key]!;
     const m = measure(real, copy.day);
     const left = problems(copy.day, real).map(({ says }) => says);
-    const word = promise(temper.key, real, copy.day) ? 0 : KEEPS_ITS_WORD;
+    const untrue = promise(temper.key, real, copy.day);
     const missed = unkept(real, copy.day);
-    const score = general(m) + word - left.length * STILL_BROKEN - missed.length * NOT_AS_ASKED;
-    return { temper, copy, left, missed, score };
+    const score =
+      general(m) + (untrue ? 0 : KEEPS_ITS_WORD) - left.length * STILL_BROKEN - missed.length * NOT_AS_ASKED;
+    return { temper, copy, left, missed, untrue, score };
   });
   const done = all.every(({ copy }) => copy.doing === null);
   const order = [...all].sort((a, b) => b.score - a.score);
+  const shapes = shapesOf(
+    real,
+    order.map(({ copy, left }) => ({ day: copy.day, works: !left.length })),
+  );
   return all.map((one) => ({
     ...{ key: one.temper.key, name: one.temper.name, says: one.temper.says, doing: one.copy.doing },
     ...{
@@ -261,9 +266,10 @@ function rank(real: Day, copies: Record<string, Copy>): Plan[] {
       failed: false,
       problems: one.left,
       unkept: one.missed,
+      untrue: one.copy.doing === null ? one.untrue : null,
     },
     ...{ changes: changes(real, one.copy.day), letters: lettersOf(real, one.copy) },
-    shape: one.copy.doing === null ? shapeOf(one.copy.day) : null,
+    shape: one.copy.doing === null ? shapes[order.indexOf(one)]! : null,
   }));
 }
 

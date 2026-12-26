@@ -17,7 +17,7 @@ import { AGENTS, ASK_LIFE_MS, atMostForAll, limiter, RULES_MS, SPEND_PER_RUN, TH
 import { tellClash } from "./clashes";
 import { RECORDINGS } from "./recordings";
 import { load } from "./rows";
-import { shapeOf } from "./same";
+import { lookOf, shapeOf } from "./same";
 
 const OVER = "These plans are no longer open. Ask for eight new ones.";
 
@@ -138,13 +138,18 @@ export const view = query({
       kept: ask.kept,
       startedAt: ask.startedAt,
       readyAt: ask.readyAt,
-      agents: agents.map(({ index, world, state, mode, fixedByRules, by, doing, outcome, rank }) => {
+      agents: agents.map((agent) => {
+        const { index, world, state, mode, fixedByRules, by, doing, outcome, rank } = agent;
         const { key, name, says } = TEMPERS[index]!;
         const { unkept = [], ...result } = outcome ?? { ...NOTHING_YET };
         return {
           ...{ key, name, says, world, state, mode, fixedByRules, doing, rank, ...result },
           /** The model that thought for it, when it has a name of its own. */
           mind: by ?? null,
+          /** Plans with one shape are shown as one. */
+          shape: lookOf(agent).like,
+          /** Why it is not what its name says, when no plan can be that today. */
+          untrue: lookOf(agent).untrue,
           /** What they asked of every plan and this one does not do. Not for guests: it may be about them. */
           unkept: owner ? unkept : [],
         };

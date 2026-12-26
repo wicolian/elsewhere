@@ -57,5 +57,6 @@ const planFrom = ({
   by: mode === "rules" ? "rules" : fixedByRules ? "helped" : "ai",
   mind,
   unkept: result.unkept,
+  untrue: state === "done" ? result.untrue : null,
   letters: result.letters.map((letter) => ({ ...HELD, ...letter })),
 });

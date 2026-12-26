@@ -27,7 +27,7 @@ export const blank = (midnight: number): Day => ({
 export function understand(text: string, before: Day): Understood {
   const reading = hear(before, text);
   const { found } = byRules(before, reading);
-  const { day, unsure } = takeIn(before, { ...found, unsure: [] });
+  const { day, unsure } = takeIn(before, { ...found, unsure: [] }, text);
   return {
     day,
     open: reading.unsure.filter(({ kind }) => kind === "left out").length + unsure.length,

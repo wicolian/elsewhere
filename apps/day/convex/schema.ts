@@ -20,6 +20,12 @@ export const mailState = words("queued", "sending", "sent", "unsure", "failed");
 export const toy = words("blue", "pink");
 export const letterState = words("held", "unneeded", "sending", "sent", "replaced", "yes", "no");
 
+/**
+ * `like`: the shape of the first plan that comes to the same day, give or take an hour, which is its own when it is the first.
+ * `untrue`: why the name of the plan does not hold, when no plan could make it so.
+ */
+export const looked = v.object({ shape: v.string(), like: v.string(), untrue: maybe });
+
 /** What a plan comes to, worked out in its copy after every change. */
 export const outcome = v.object({
   problems: v.array(v.string()),
@@ -56,6 +62,7 @@ const thing = v.object({
   start: v.number(),
   end: v.number(),
   doer: maybe,
+  whose: v.optional(maybe),
   with: v.array(v.string()),
   weight: words(1, 2, 3),
   firm: v.array(words(...FIRM)),
@@ -72,6 +79,7 @@ const person = v.object({
   role,
   side: words("home", "work"),
   ink: v.number(),
+  met: v.optional(v.boolean()),
 });
 const block = v.object({
   key: v.string(),
@@ -80,6 +88,8 @@ const block = v.object({
   until: v.number(),
   where: maybe,
   why: v.string(),
+  /** The thing they said no to, when it is a no. */
+  about: v.optional(v.string()),
 });
 const shock = v.object({
   says: v.string(),
@@ -275,6 +285,8 @@ export default defineSchema({
     again: v.number(),
     outcome: v.union(outcome, v.null()),
     rank: v.union(v.number(), v.null()),
+    /** What it looked like next to the other seven. Only true as long as the plan still has this shape. */
+    looked: v.optional(looked),
   })
     .index("by_day", ["day"])
     .index("by_ask", ["ask", "index"])

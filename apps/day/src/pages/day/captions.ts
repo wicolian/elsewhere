@@ -7,6 +7,7 @@ import {
   originOf,
   toTell,
   upper,
+  wayThere,
   type Day,
   type Thing,
   type Unkept,
@@ -32,7 +33,7 @@ export function difference(day: Day, t: Thing, was?: Thing) {
     return driver ? `${driver.name} drives` : "By taxi";
   }
   const lost = was.with.find((k) => !t.with.includes(k));
-  return lost ? "Without " + nameOf(day, lost) : "";
+  return lost ? "Without " + nameOf(day, lost) : upper(wayThere(day, t) ?? "");
 }
 
 /** What no plan can do is said once, above them, and not in every row. */
@@ -137,7 +138,7 @@ export function reasons(real: Day, day: Day, plan: Plan, isWhole: boolean, said:
   // What today is about, when it stays and its planner has not just said so. The rest that stays is no news.
   const stays = real.things
     .filter((t) => t.state === "on" && t.weight === 3 && !t.light && !touched.has(originOf(t.key)))
-    .filter((t) => !said.includes(itStays(t)))
+    .filter((t) => !said.includes(itStays(t, day)))
     .map(title);
   const care = helpIn(day, touched);
   // What does not happen is the dearest part of a plan. It is never hidden in "2 more".

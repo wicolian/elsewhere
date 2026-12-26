@@ -62,13 +62,23 @@ export const KINDS: readonly Kind[] = [
   }),
   // Before the clinics and the food: a shift at the hospital is a job, and so is closing the cafe.
   kind("shift", "work", 480, 6, 22, { weight: 2, firm: ["time", "place"], routine: true }),
+  kind("open the, close the, open up, close up, opening up, closing up", "work", 60, 6, 22, {
+    weight: 2,
+    firm: CARE,
+  }),
+  // Nobody serves dinner at six in the morning.
+  kind("lunch hours, lunch service, lunch rush", "work", 60, 11, 16, { weight: 2, firm: CARE }),
+  kind("dinner service, dinner rush, evening service", "work", 180, 16, 23, { weight: 2, firm: CARE }),
+  // The first thing a baker does, long before anybody is up.
+  kind("dough", "work", 60, 3, 9, { firm: ["place", "today"] }),
+  // The last one home. It waits for nobody, and there is no other.
   kind(
-    "open the, close the, opening up, closing up, lunch hours, lunch service, lunch rush, dinner service",
-    "work",
-    60,
-    6,
-    22,
-    { weight: 2, firm: CARE },
+    "last bus, last train, last tube, last tram, last ferry, last metro, last boat",
+    "station",
+    30,
+    15,
+    25,
+    { firm: ["time", "who", "place", "today"] },
   ),
   kind("flight, plane, fly", "airport", 180, 5, 22, { weight: 3, ...TICKET }),
   kind("train, coach to, ferry", "station", 120, 5, 22, { weight: 2, ...TICKET }),

@@ -116,6 +116,9 @@ const OTHER_HOURS = /\bcut (?:my|the|our) (?:shift|hours)\b|\bswapped (?:shifts?
 /** "The keys won't be ready until 3", "it won't be done til tomorrow". */
 export const NOT_READY =
   /\b(?:won't|can't|don't|doesn't) (?:have|get|finish|let me have) (?:the |my |our |your |it |them )?(?:\p{L}+ )?(?:ready |done )?(?:before|until|till)\b|\b(?:won't|not|isn't|can't) (?:be )?(?:ready|available|done|finished|fixed|open|here|back|arriv\w*|deliver\w*)\b|\p{L} (?:is |are |only )?not (?:before|until|till)\b/u;
+/** "I don't get the keys until 11", "we only get the keys at noon", "can't get into the flat till 10" */
+export const NO_KEYS =
+  /\b(?:(?:don't|won't|can't|not|only|now) (?:\w+ )?(?:get|getting|have|pick up|collect|given) (?:the |my |our )?(?:new )?keys|keys (?:only|aren't|won't|are not|not|now)|(?:can't|won't|only|not) (?:be able to )?(?:get|move|let) (?:us |me )?in(?:to (?:the |my |our )?(?:new )?(?:flat|house|place|home|apartment|studio|office))?)\b.*\d/;
 /** What people have made, mended or put aside for them, and then have to go and get. */
 export const FETCHABLE =
   "car|van|bike|motorbike|scooter|truck|prescriptions?|medicines?|medication|meds|tablets|cakes?|flowers|bouquets?|suits?|dress|shoes|glasses|keys?|parcels?|packages?|laptop|phone|tablet|watch|ring|photos|prints|passports?|dry cleaning|laundry|tyres|tires|costumes?|curtains|order";
@@ -163,12 +166,20 @@ export const NO_SERVICE = any(
   "(?:train|bus|tram|tube|metro|rail|ferry|airport|air traffic(?: control)?) (?:drivers? )?strikes?",
 );
 const VEHICLE = "(?:car|van|truck|bike|motorbike|moped|scooter)";
+/** Nothing wrong with the car, but nobody can drive it. */
+export const NO_DRIVING = new RegExp(
+  "\\b(?:i|we|i'm|we're)(?: am| are)? (?:can't|cannot|mustn't|shouldn't|won't be able to|(?:not|never) (?:safe|allowed|fit|able|meant|supposed) to) drive(?= (?:today|until|till|this|for|at|all|now|tonight|anywhere|anything|myself|so|and|because)\\b|$)",
+);
 const NO_WHEELS = any(
   "punctured?|(?:flat|burst|blown) (?:tyres?|tires?)|(?:tyres?|tires?) (?:is |are |has |have |just |went |got )*(?:flat|burst|blew|gone|slashed)",
   `${VEHICLE}(?:'s| is| still| has been|'s still)* in the shop|(?:broke|broken|breaking) down on|(?:i|we|i've|we've) (?:just |have )*(?:broke|broken) down`,
   `(?:stole|took|clamped|towed|crashed|hit|totall?ed|wrecked) (?:my|our|the) ${VEHICLE}|${VEHICLE} (?:keys|(?:is |was |has |got |been |just )+(?:gone|clamped|crashed|totall?ed|vandali[sz]ed|broken into))`,
   `(?:don't|can't|shouldn't|not (?:safe|allowed|fit) to) drive (?:it|the ${VEHICLE})|making a (?:funny|weird|strange|horrible) noise`,
-  `(?:out of|no) (?:petrol|gas|fuel|diesel)|no ${VEHICLE}(?= (?:until|till|today|tomorrow|this|for|all|now)\\b|$)`,
+  `(?:out of|no) (?:petrol|gas|fuel|diesel)|(?:no|without (?:a|the|my|our)) ${VEHICLE}(?= (?:until|till|today|tomorrow|this|for|all|now|and|so)\\b|$)`,
+  NO_DRIVING.source,
+  "lost my (?:driving )?licen[cs]e",
+  // "My husband's got the car today". Whoever has got it themselves can drive.
+  `(?:'s|\\bhas) (?:got|borrowed|taken|took|nicked) (?:the|my|our) ${VEHICLE}|\\bneeds (?:the|my|our) ${VEHICLE} (?:today|this|for|until|till|all)`,
 );
 const FIXING = /^(?:(?:get|got to|need to) )?(?:fix|change|repair|mend)\b|\b(?:repair|fixed)\b/,
   HAS_A_BATTERY =
@@ -178,6 +189,14 @@ export const isStranded = (said: string): boolean =>
   !FIXING.test(said) &&
   (NO_WHEELS.test(said) ||
     (/\bbattery\b/.test(said) && /\b(?:flat|dead|died|gone)\b/.test(said) && !HAS_A_BATTERY.test(said)));
+const WHEELS = /\b(?:car|van|motor|engine|bike|motorbike|scooter)\b/,
+  SHARED = /\b(?:buse?s?|trains?|tube|metro|trams?|traffic|roads?|motorway|highway|bridge|driver)\b/,
+  NO_USE = any(
+    "won't start|broke\\w*|died|dead|flat|stolen|towed|not running|isn't running|down|taken|took|has the|won't be ready|(?:needs|got) (?:the|my|our)",
+  );
+/** What they drive themselves is of no use today. A strike or a jam is no such thing: a taxi stands in the same queue. */
+export const hasNoWheels = (said: string): boolean =>
+  isStranded(said) || IN_REPAIR.test(said) || (WHEELS.test(said) && NO_USE.test(said) && !SHARED.test(said));
 /** "It's at the repair shop": people only say that about what they drive. */
 export const IN_REPAIR =
   /(?:\bis|'s|\bstill) (?:at|in|with) (?:the )?(?:garage|mechanics?|repair shop|body shop|workshop)\b/;
@@ -223,7 +242,7 @@ export const NOT_OUT_BEFORE = new RegExp(
 );
 /** "No school today", "the teachers are on strike" */
 export const NO_SCHOOL =
-  /\bno (?:school|nursery|daycare|kindergarten|preschool)(?: today| now| this)?\b|\bteachers?(?:'s|'| are| is|'re)? (?:all )?(?:on )?(?:strike|striking)\b/;
+  /\b(?:school|nursery|daycare|kindergarten|preschool|childminder) (?:won't|can't|will not|cannot|refuses? to) (?:take|have|let) (?:her|him|them|\p{L}+)(?: in| back)?(?! (?:until|till|before|at|after)\b)|\bno (?:school|nursery|daycare|kindergarten|preschool)(?: today| now| this)?\b|\bteachers?(?:'s|'| are| is|'re)? (?:all )?(?:on )?(?:strike|striking)\b/u;
 /** "The vet can see us at 11:30" */
 export const SEES_US = new RegExp(
   `(?<who>vet|doctor|dentist|gp|physio|optician|hospital|clinic|nurse|specialist)(?:'s| has| is)? (?:can|could|will|'ll) (?:only |now )?(?:see|fit|squeeze|take|do) (?:us|me|him|her|them|it)(?: in)?(?: at| from| around)? ${AN_HOUR}`,
@@ -264,6 +283,7 @@ const MISHAP = any(
   "(?:is|are|'s|'re|has|have) (?:gone|dead|smashed|cracked|frozen|missing|jammed|ruined|stuck)|(?:not|isn't|aren't|doesn't|don't|won't|stopped) (?:turn(?:ing)? on|charg(?:e|ing)|load(?:ing)?|print(?:ing)?|work(?:ing)?(?= *$| any ?more| again))",
   "spill?ed|spilt|crashed|got hacked|had a fall|fell(?= *$| over| down| off| ill)|swallowed|ate (?:the |my |some |a )?(?:chocolate|sock|homework)",
   "(?:power|electricity|internet|wifi|wi-fi|heating|water|gas|signal)(?:'s| is| has been)? (?:out|off|gone|cut)|got a (?:parking |speeding )?(?:ticket|fine)",
+  "(?<!lunch |lunches |bags? )packed in(?= *$| and| again| overnight)|conked out|packed up(?= *$)|on the blink|given up the ghost|locked (?:myself|ourselves|himself|herself) out|(?:gas|water|oil) leak|leak (?:under|in|from|behind|through)|(?:dripping|pouring|coming) through the (?:ceiling|roof|floor|wall)|(?:sink|toilet|loo|drain|pipe)(?:'s| is| are) (?:blocked|clogged|overflowing)|blocked (?:sink|toilet|loo|drain)|no (?:hot water|heating|gas)",
   "up all night|slept (?:so |really |very )?(?:badly|terribly|awfully)|(?:barely|hardly|didn't) (?:slept|sleep)|ran out of|(?:wifi|wi-fi|internet|network|server|website|site|system)(?:'s| is)? down",
 );
 /** "The demo laptop is at the office", and they are not. */
@@ -336,6 +356,7 @@ export const soundsWrong = (said: string): boolean =>
   ].some((sound) => sound.test(said)) ||
   (RIDE.test(said) && NO_RIDE.test(said)) ||
   (WANTED_NOW.test(said) && !BY_AN_HOUR.test(said)) ||
+  NO_KEYS.test(said) ||
   isStranded(said) ||
   NO_SERVICE.test(said) ||
   (LATE.test(said) && /\b(?:running|i'm|is|are|be|was|been|by)\b/.test(said)) ||

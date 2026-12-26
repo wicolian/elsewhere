@@ -7,9 +7,11 @@ import {
   besideRules,
   choiceIn,
   hasActed,
+  headline,
   heeded,
   isInNews,
   isOnlyThen,
+  isSameNews,
   isToldAgain,
   HOME,
   isAsking,
@@ -48,7 +50,14 @@ export function hear(before: Day, text: string): Reading & { wishes: Wanted[] } 
   const minute = before.minute < 0 ? MORNING : before.minute;
   // While somebody types a new day there is nothing yet that could stay or wait.
   const { wishes, rest } = before.things.length ? wishesIn(before, text) : { wishes: [], rest: text };
-  const heard = read(rest, { minute, day: { ...before, minute } }),
+  const said = read(rest, { minute, day: { ...before, minute } }),
+    // "The boiler broke, and the man comes from 1 to 3": they said what it changes.
+    heard = {
+      ...said,
+      unsure: said.unsure.filter(
+        (one) => !said.troubles.some((why) => why.comes && why.from < one.to && why.to > one.from),
+      ),
+    },
     day = { ...heard.day, minute: before.minute };
   if (before.things.length || !day.things.length) return { ...heard, wishes, day };
   // Now there is a day. "I can't miss the pitch" was in no thing of it, and it is about one.
@@ -70,6 +79,19 @@ export function hear(before: Day, text: string): Reading & { wishes: Wanted[] } 
     unsure: heard.unsure.filter((one) => one.kind !== "left out" || !isAsked(one)),
     troubles: heard.troubles.filter((one) => one.acts || !isAsked(one)),
   };
+}
+
+/**
+ * How far the rules got by themselves. "all": the day, and everything that went wrong with it, down to the hours. "guessed": all
+ * of it, with an hour that could be another one. "left out": something nobody has made sense of yet.
+ */
+export function understood({ unsure, troubles, pieces }: Reading): "all" | "guessed" | "left out" {
+  if (unsure.some(({ kind }) => kind === "left out") || troubles.some(({ acts }) => !acts)) return "left out";
+  // How long the bus takes nobody can tell them, and a model can't either.
+  const isGuessed =
+    troubles.some((one) => one.isWayGuessed && !one.isByBus) ||
+    pieces.some(({ guessed }) => guessed.some((what) => what !== "end"));
+  return isGuessed ? "guessed" : "all";
 }
 
 /** What the rules read in it, and the keys of the things whose time was a guess that could as well have been another. */
@@ -226,7 +248,7 @@ function withTroubles(before: Day, now: Day, shock: Shock | null, text: string):
     // What they ask for is kept as a wish, or they hear that nobody understood it. It never went wrong.
     .filter(
       ({ says, isIn }, i, all) =>
-        says && (isIn || !isAsking(says)) && all.findIndex((one) => one.says === says) === i,
+        says && (isIn || !isAsking(says)) && all.findIndex((one) => isSameNews(one.says, says)) === i,
     )
     .map(({ says, acts, isIn }, _, all) => {
       const others = all.filter((one) => !acts && one.acts).map((one) => one.says);
@@ -234,7 +256,7 @@ function withTroubles(before: Day, now: Day, shock: Shock | null, text: string):
     });
   const had = before.troubles ?? [],
     kept = had.filter((old) => !fresh.some((one) => isToldAgain(before, old, one))),
-    added = fresh.filter(({ says }) => !kept.some((one) => one.says === says));
+    added = fresh.filter(({ says }) => !kept.some((one) => isSameNews(one.says, says)));
   return added.length ? { ...now, troubles: [...kept, ...added].slice(-TROUBLES) } : now;
 }
 
@@ -376,8 +398,8 @@ function together(one: Shock, two: Shock): Shock {
   const hit = new Set([...two.stuck, ...two.move].map(({ thing }) => thing)),
     isLeft = ({ thing }: { thing: string }) => !hit.has(thing);
   return {
-    // Both readers can bring the same sentence.
-    says: one.says.includes(two.says) ? one.says : `${one.says} ${two.says}`,
+    // Both readers can bring the same trouble, each in words of its own.
+    says: headline(one.says, two.says),
     blocks: [...one.blocks, ...two.blocks],
     add: [...one.add, ...two.add],
     move: [...one.move.filter(isLeft), ...two.move],
@@ -435,7 +457,11 @@ function whatIsLeft(day: Day, shock: Shock, who: Find, what: Find): Shock | null
   const travel = wayOf(shock.travel);
   const rides = (shock.rides ?? []).flatMap((one) => what(one) ?? []);
   const gone = (shock.gone ?? []).flatMap((one) => what(one) ?? []);
-  if (!gone.length && !blocks.length && !move.length && !stuck.length && !shock.add.length && travel === null)
+  // What broke and brings somebody to the door changes nothing else: that visit is a stop of the day already.
+  const isOnlyTold =
+    ![shock.blocks, shock.move, shock.stuck, shock.gone ?? []].some((all) => all.length) &&
+    shock.travel === null;
+  if (!isOnlyTold && ![gone, blocks, move, stuck, shock.add].some((all) => all.length) && travel === null)
     return null;
   return {
     says: line(shock.says, WHY_CHARS) || "My day just changed.",

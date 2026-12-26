@@ -1,5 +1,6 @@
 // Bad news about things: another hour, longer, not ready, called off. And about the ways between them.
 import { isDoneBy } from "../due.ts";
+import { isRide } from "../journey.ts";
 import { isAhead } from "../problems.ts";
 import { HOME } from "../types.ts";
 import type { Minute, Thing } from "../types.ts";
@@ -9,6 +10,7 @@ import { BRINGS, MIDNIGHT, NOON, RIDE_MINUTES } from "./clause.ts";
 import type { Clause } from "./clause.ts";
 import {
   ANOTHER_DAY,
+  hasNoWheels,
   IN_REPAIR,
   MISSED,
   NEEDS_A_LIFT,
@@ -395,11 +397,15 @@ export function neverCame(c: Clause): boolean {
   return thing ? c.stuck(thing) : late(c);
 }
 
+const SUPPLY =
+  /\b(?:gas|water|power|electricity|electric|internet|wifi|broadband|heating|hot water|phone|signal)(?:'s| is| has| went| gone)* (?:off|out|down|gone|cut)\b/;
 export function isOff(c: Clause): boolean {
   const child = c.child();
   if (SCHOOL.test(c.low) && child && !/\b(?:play|concert|trip|run|club)\b/.test(c.low))
     return careFor(c, child, c.now);
   const thing = c.thing() ?? c.taught();
+  // "Gas is off, the gas man says not before 1": he is the one who still comes.
+  if (thing?.light && SUPPLY.test(c.low)) return false;
   if (thing) return c.stuck(thing);
   const who = c.named();
   return who !== null && who.role === "adult" && c.block(who, c.now, MIDNIGHT, null);
@@ -460,10 +466,45 @@ export function slower(c: Clause): boolean {
         ? travel * 2
         : Math.max(travel * 2.5, travel + 30);
   c.shock.travel = Math.max(c.shock.travel ?? 0, Math.ceil(ride / 5) * 5);
+  if (hasNoWheels(low)) c.shock.rides = [...new Set([...(c.shock.rides ?? []), ...drivenTo(c)])];
   // A strike does not only slow you down. The train itself is off.
   if (!/\b(?:slow|mess|chaos|delays?|delayed)\b/.test(low)) allOff(c);
   return true;
 }
+
+/** Everything you would have driven to. A plane or a run in the park needs no car. */
+const drivenTo = ({ day }: Clause): string[] =>
+  day.things
+    .filter(
+      (t) =>
+        t.state === "on" &&
+        t.doer === "you" &&
+        isAhead(day, t) &&
+        isAway(t) &&
+        !isRide(t) &&
+        !ON_FOOT.test(t.title),
+    )
+    .map(({ key }) => key);
+const ON_FOOT = /\b(?:run|jog|walk|hike|ride|cycle|cycling)\b/i;
+
+/** Whoever moves in, or has things brought there, waits for the keys. Nobody else has them either. */
+export function notInYet(c: Clause): boolean {
+  // "Get the keys at 1" is on the day. Then that is what is later.
+  if (c.thing(null, { onlyByName: true })) return false;
+  const moving = c.day.things.filter(
+    (t) => t.state === "on" && isAhead(c.day, t) && (MOVES_IN.test(t.title) || /^New /.test(t.where)),
+  );
+  const [first] = moving;
+  if (!first) return false;
+  const until = c.settled(c.times.at(-1)!, c.now);
+  const places = new Set(moving.filter(({ start }) => start < until).map(({ where }) => where));
+  for (const place of places.size ? places : [first.where])
+    for (const who of c.people.all.filter(({ role }) => role !== "desk"))
+      c.block(who, c.now, until, null, place);
+  return true;
+}
+const MOVES_IN =
+  /\b(?:movers?|removals?|moving (?:in|van)|unpack\w*|new (?:flat|house|place|home|apartment|studio|office))\b/i;
 
 /** The train is cancelled, and the next one gets you there at ten. Until then you are nowhere. */
 export function nowhereUntil(c: Clause): true {

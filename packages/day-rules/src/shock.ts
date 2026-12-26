@@ -29,10 +29,14 @@ export function applyShock(day: Day, shock: Shock): Day {
   const moves = new Map(shock.move.map((m) => [m.thing, goesOn(m) ? m : shift(m)]));
   const stuck = new Map(shock.stuck.map((s) => [s.thing, s.why])),
     rides = new Set(shock.rides),
+    // The car is gone, and the bus is not.
+    byBus = (t: Thing) => (rides.has(t.key) && !stuck.has(t.key) && t.stuck === null ? { ride: "bus" } : {}),
+    isSlower = !!shock.rides?.length && shock.travel !== null && shock.travel > day.travel,
     gone = new Set(shock.gone);
   const after: Day = {
     ...day,
     travel: shock.travel ?? day.travel,
+    ...(isSlower ? { usual: day.usual ?? day.travel } : {}),
     wrong: shock.says,
     ...(day.wrong !== null && day.wrong !== shock.says ? { several: true as const } : {}),
     blocks: [
@@ -47,12 +51,13 @@ export function applyShock(day: Day, shock: Shock): Day {
         const to = moves.get(t.key),
           why = stuck.get(t.key);
         if (gone.has(t.key)) return { ...t, state: "off" as const, firm: [] };
-        if (!to && why === undefined) return t;
+        if (!to && why === undefined) return rides.has(t.key) && t.stuck === null ? { ...t, ...byBus(t) } : t;
         return {
           ...t,
+          ...byBus(t),
           ...(to ? { start: to.start, end: to.end, ...hoursNow(day, t, to) } : {}),
           ...(why === undefined ? {} : { stuck: why }),
-          ...(rides.has(t.key) ? { ride: "lost" } : {}),
+          ...(rides.has(t.key) && why !== undefined ? { ride: "lost" } : {}),
         };
       }),
       ...shock.add.map(shift),
@@ -76,7 +81,9 @@ function hoursNow(day: Day, was: Thing, to: { start: number; end: number }): Pic
     due = was.due && to.end !== was.end && to.start !== was.start ? { due: { ...was.due, by } } : {};
   return isDoneBy(was)
     ? { firm: was.firm, ...due }
-    : { firm: [...new Set([...was.firm, ...firmOnce(day, was, to)])], ...due };
+    : isInExam(day, was, to)
+      ? { firm: was.firm.filter((what) => what !== "time"), ...due }
+      : { firm: [...new Set([...was.firm, ...firmOnce(day, was, to)])], ...due };
 }
 
 /**
@@ -89,6 +96,20 @@ function firmOnce(day: Day, was: Thing, to: { end: number }): Firm[] {
     : isJob(was) && was.start < nowIn(day) && to.end > was.end;
   return was.doer === "you" && isKept ? ["time", "today"] : ["time"];
 }
+
+/** They call you in at two, and you are in your exam until three. No boss gets you out of there, so you come when it is over. */
+const isInExam = (day: Day, was: Thing, to: { start: number; end: number }) =>
+  isJob(was) &&
+  day.things.some(
+    (one) =>
+      one !== was &&
+      one.state === "on" &&
+      one.doer === was.doer &&
+      one.weight === 3 &&
+      (["time", "who", "today"] as const).every((what) => one.firm.includes(what)) &&
+      one.start < to.end &&
+      one.end > to.start,
+  );
 
 /** Work had a hole in it for the school run, and now they need you all day: the second half is in there already. */
 function isSwallowed(

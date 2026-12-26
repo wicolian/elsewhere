@@ -32,6 +32,7 @@ export async function load(ctx: Reader, row: Doc<"days">): Promise<Day> {
   const day: Day = {
     minute: minuteOf(row.midnight, ctx.now?.() ?? Date.now()),
     travel: row.travel,
+    ...(row.usual === undefined ? {} : { usual: row.usual }),
     wrong: row.wrong,
     people: people.map(bare),
     things: things.map(bare),
@@ -52,6 +53,7 @@ export async function load(ctx: Reader, row: Doc<"days">): Promise<Day> {
 /** Write what is different, and only that. The rules hand back an untouched row as the very same object. */
 export async function save(ctx: Pick<MutationCtx, "db">, row: Doc<"days">, before: Day, after: Day) {
   if (before.travel !== after.travel) await ctx.db.patch("days", row._id, { travel: after.travel });
+  if (before.usual !== after.usual) await ctx.db.patch("days", row._id, { usual: after.usual });
   // Only `replies.ts` knows of a letter behind it. Whatever else went wrong is nobody's answer.
   if (before.wrong !== after.wrong)
     await ctx.db.patch("days", row._id, { wrong: after.wrong, wrongBy: undefined });

@@ -1,4 +1,4 @@
-import { clock, list, nameOf, upper, type Day, type Problem } from "day-rules";
+import { clock, list, nameOf, upper, wayThere, type Day, type Problem } from "day-rules";
 import { useState } from "react";
 import { outside } from "../../ui/outside";
 import { Landscape, locationLabel } from "./Landscape";
@@ -20,6 +20,7 @@ export function ReadDay({ day, found = [], visitor, open, view }: Props) {
         .filter((k) => k && k !== picked.doer && day.people.find((p) => p.key === k)?.role !== "desk")
         .map((k) => nameOf(day, k))
     : [];
+  const way = picked && wayThere(day, picked);
   return (
     <>
       <Landscape id="real" day={day} view={view} visitor={visitor} open={open} pick={(t) => inspect(t.key)} />
@@ -36,6 +37,7 @@ export function ReadDay({ day, found = [], visitor, open, view }: Props) {
           <h2 id="event-title">{picked.title}</h2>
           <p>
             {clock(picked.start)} to {clock(picked.end)} {locationLabel(picked.where)}
+            {way && `, ${way}`}
           </p>
           {picked.doer !== "you" && (
             <p>

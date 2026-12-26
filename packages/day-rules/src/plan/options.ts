@@ -12,6 +12,7 @@ import {
   canSplit,
   comesFirst,
   hasNoRide,
+  takesTheBus,
   isOffToday,
   otherSide,
   theirOwnWay,
@@ -25,9 +26,11 @@ import {
   isBusiness,
   canDoNothing,
   saidNoTo,
+  lengthOfWay,
   wayBetween,
   wayTo,
 } from "../problems.ts";
+import { isTheirsToBring } from "../read/window.ts";
 import { HOME } from "../types.ts";
 import type { Day, Minute, Person, Thing } from "../types.ts";
 
@@ -77,7 +80,7 @@ function changes(day: Day, thing: Thing, was: Thing): Outcome[] {
     if ((missed || isAsking) && !isPromised(day, thing)) found.push([{ ...thing, state: "off" }]);
   }
 
-  if (hasNoRide(thing)) found.push(...rides(day, thing));
+  if (hasNoRide(thing) || takesTheBus(thing)) found.push(...rides(day, thing));
 
   const places = [thing];
   const inPlace = thing.where === was.where;
@@ -86,10 +89,15 @@ function changes(day: Day, thing: Thing, was: Thing): Outcome[] {
   if (inPlace && thing.where !== HOME && canBeAtHome(day, thing)) places.push(broughtHome(day, thing));
   for (const at of places) {
     if (at !== thing) found.push([at]);
-    if (at === thing || !freeFor(day, at)) for (const moved of otherTimes(day, at)) found.push([moved]);
+    if (at === thing || !freeFor(day, at))
+      for (const moved of otherTimes(day, at)) if (isStillInTime(moved, was)) found.push([moved]);
   }
   return found;
 }
+
+/** They wait for the cake at the other end, so it comes a little sooner or later and not at any hour. */
+const isStillInTime = (moved: Thing, was: Thing) =>
+  !isTheirsToBring(was) || was.where === HOME || Math.abs(moved.start - was.start) <= 2 * HOUR;
 
 /** A taxi always comes. Somebody you know only drives when nothing is in their way. */
 export const rides = (day: Day, thing: Thing): Outcome[] =>
@@ -194,7 +202,7 @@ export function busy(day: Day, who: string, thing: Thing): Span[] {
     if (block.who === who && saidNoTo(block, thing)) return [{ from: -Infinity, to: Infinity }];
     if (block.who !== who || (block.until <= day.minute && !isHere(day, block)) || fitsBlock(thing, block))
       continue;
-    const travel = block.where === null || thing.place === "online" ? 0 : day.travel;
+    const travel = block.where === null || thing.place === "online" ? 0 : lengthOfWay(day, thing);
     spans.push({ from: block.from - travel, to: block.until + travel });
   }
   return spans.sort((a, b) => a.from - b.from);

@@ -1,6 +1,6 @@
 import { problems } from "../problems.ts";
 import { applyShock } from "../shock.ts";
-import type { Day, Minute, Shock } from "../types.ts";
+import type { Day, Minute, Shock, Thing } from "../types.ts";
 import { list, nameThing } from "../words.ts";
 
 /** What one trouble does to the day, by itself. */
@@ -17,6 +17,10 @@ export type Hurt = {
   way: Minute | null;
   /** They did not say how long, so nobody knows what the ways come to. */
   isWayGuessed?: true;
+  /** Somebody comes to mend it, and that is a stop of the day. So nobody asks what it changes. */
+  comes?: true;
+  /** The car is gone, and there is a bus. */
+  isByBus?: true;
 };
 
 /**
@@ -41,6 +45,23 @@ export function hurtBy(day: Day, shock: Shock | null, isWayGuessed = false): Hur
     adds: shock.add.map(({ title }) => title),
     way: shock.travel,
     ...(isWayGuessed ? { isWayGuessed: true as const } : {}),
+    ...(shock.rides?.length && !shock.stuck.length ? { isByBus: true as const } : {}),
+  };
+}
+
+/** The same for what broke and brings somebody to the door: whatever does not fit next to the visit. */
+export function hurtByVisit(day: Day, visit: Thing): Hurt {
+  const had = new Set(
+      problems({ ...day, things: day.things.filter((one) => one !== visit) }).map(({ says }) => says),
+    ),
+    hit = new Set(problems(day).flatMap(({ things, says }) => (had.has(says) ? [] : things)));
+  return {
+    acts: true,
+    hits: [visit.key],
+    breaks: [...new Set(day.things.filter((one) => one !== visit && hit.has(one.key)).map(nameThing))],
+    adds: [visit.title],
+    way: null,
+    comes: true,
   };
 }
 
@@ -51,19 +72,21 @@ const keysIn = ({ stuck, move, blocks }: Shock) =>
  * Whether a trouble is in what the day makes of the news. Whoever read that has words of their own for it, so it counts when
  * the same thing, the same person or every way is different now.
  */
-export const isInNews = ({ acts, hits, way }: Hurt, shock: Shock | null): boolean =>
+export const isInNews = ({ acts, hits, way, comes }: Hurt, shock: Shock | null): boolean =>
   acts &&
   shock !== null &&
-  (hits.some((key) => keysIn(shock).has(key)) ||
+  (comes === true ||
+    hits.some((key) => keysIn(shock).has(key)) ||
     (way !== null && (shock.travel !== null || !!shock.rides?.length)));
 
 /** The same in one short line. Only for a day with something in it: before that, nobody can say what it does. */
-export function sayHurt({ acts, breaks, adds, way, isWayGuessed }: Hurt): string {
+export function sayHurt({ acts, breaks, adds, way, isWayGuessed, isByBus }: Hurt): string {
   if (!acts) return "Heard, but it moves nothing on your day";
   if (breaks.length)
     return `Hits ${breaks.length > 3 ? `${breaks.slice(0, 2).join(", ")} and ${breaks.length - 2} more` : list(breaks)}`;
   if (adds.length)
     return `New today: ${list(adds.map((title) => title.charAt(0).toLowerCase() + title.slice(1)))}`;
+  if (isByBus) return "You need a bus, a taxi or a lift";
   if (way === null) return "Your day still works";
   return isWayGuessed ? "Every way takes longer now" : `Every way takes ${way} minutes now`;
 }

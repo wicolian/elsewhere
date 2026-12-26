@@ -9,6 +9,8 @@ import type { Minute, Thing } from "../types.ts";
 import { BRINGS, MIDNIGHT, NOON } from "./clause.ts";
 import type { Clause } from "./clause.ts";
 import { namedIn } from "./new-times.ts";
+import { isDoneThere } from "./deadline.ts";
+import { timesIn } from "./times.ts";
 import type { Time } from "./times.ts";
 
 type Away = {
@@ -167,6 +169,24 @@ export function isAwayNews(low: string, agreed: readonly { title: string; of: un
     (place !== undefined && agreed.some(({ title }) => kindOf(title)?.place === place))
   );
 }
+/**
+ * "The cake shop shuts at 5" is so every day, and it is news when they were going to fetch the cake at six. `planned`: what
+ * they said before it, with its hour.
+ */
+export function shutsBefore(low: string, planned: readonly { title: string; start: Minute }[]): boolean {
+  const { place = "" } = CLOSES.exec(low)?.groups ?? {},
+    [time] = timesIn(low);
+  if (!place || !time) return false;
+  const own = wordsIn(place);
+  return planned.some(
+    ({ title, start }) =>
+      byDay(start) > byDay(time.start.minute) &&
+      (isDoneThere(place, title) || wordsIn(title).some((word) => own.some((one) => isSame(one, word)))),
+  );
+}
+/** Shops shut in the afternoon, and "6" after that is six in the evening. */
+const byDay = (minute: Minute) => (minute < 7 * 60 ? minute + 12 * 60 : minute);
+
 /** "I'll be there around 12", after they said what went wrong. */
 export const isArrival = (low: string) => ARRIVES.test(low);
 /** The same, when it stands behind what went wrong. */
@@ -181,10 +201,23 @@ const HOUSE = /^(?:out of )?(?:the |my |our )?(?:house|home|flat|apartment|door|
   INTO_WORK = /^(?:back )?in(?:to work| work)?$/;
 export const isAway = (thing: Thing) => thing.place !== "online" && thing.where !== HOME;
 
+/** A shop that shuts at its hour, when something was planned there after it. */
+export function shutAsAlways({ low, day }: Clause): Away | null {
+  const place = CLOSES.exec(low)?.groups!.place?.trim();
+  return place &&
+    shutsBefore(
+      low,
+      day.things.filter((t) => t.state === "on"),
+    )
+    ? { side: "after", place, how: "shut", isMaybe: true }
+    : null;
+}
 /** The sentence and what it does to the day. False when it names a place that nothing of the day is at. */
 export function notThere(c: Clause): boolean {
   const said =
-    awayIn(c.low) ?? (isArrival(c.low) ? ({ side: "before", place: "", how: "gone" } as const) : null);
+    awayIn(c.low) ??
+    shutAsAlways(c) ??
+    (isArrival(c.low) ? ({ side: "before", place: "", how: "gone" } as const) : null);
   const time = c.times.findLast(({ from }) => !INSTEAD_OF.test(c.low.slice(0, from))) ?? c.times.at(-1);
   if (!said || !time) return false;
   const ahead = c.day.things.filter((t) => t.state === "on" && isAhead(c.day, t)),

@@ -206,9 +206,13 @@ export function ill(c: Clause): boolean {
   return careFor(c, who, c.now);
 }
 
+const SOMEBODY_OF_MINE =
+  /^\W*(?:(?:and|but|so|because|cos|now) )*(?:my|our|the) (?!back|neck|knee|leg|foot|ankle|hip|shoulder|arm|wrist|hand|head|eyes?|stomach|tummy|throat|voice|skin|nose|chest|whole|fever|flu|temperature|migraine|cold|cough|doctor|gp|same|bad|sick)[\p{L}-]+ (?:\p{L}+ )?(?:has |is |'s |just )*(?:called|rang|phoned|texted|got|been|has|is|feels?|woke|off|ill|sick)\b/u;
 /** "Feeling rough", "still got a fever", "my fever is back". But "Lena who covers the till is off sick" is about Lena. */
 function isYours(c: Clause): boolean {
   if (c.subject) return IS_YOURS.test(c.subject);
+  // "My assistant Lea called in sick": it is Lea who is ill. My back is me.
+  if (SOMEBODY_OF_MINE.test(c.low)) return false;
   const before = c.low.slice(
     0,
     [ILL, HURT, OFF_SCHOOL]

@@ -61,6 +61,8 @@ export const WHERE: Record<PlaceKind, string> = {
 const FETCHING = /^(?:pick|collect|fetch|drop|get|bring)\b/i;
 
 /** Where it happens. What the person said comes first, then what everybody knows about such a thing. */
+const ON_A_SCREEN =
+  /^(?:online|virtual|remote|zoom) (?!shop|order|bank)|^zoom$|\b(?:on|over|via) (?:zoom|teams|skype)$/;
 export function placeOf(
   title: string,
   child: Person | undefined,
@@ -89,6 +91,8 @@ export function placeOf(
     const spot = isLift(title) ? / (?:to|at|from) (?:the )?(.+)$/i.exec(title)?.[1] : undefined;
     return { place, where: place === "other" && where === WHERE.other ? upper(spot ?? title) : where };
   };
+  // "Online class", "lesson on Zoom": it happens there already, and nobody has to say so again.
+  if (ON_A_SCREEN.test(low)) return settled("online");
   if (FETCHING.test(low) && !/^(?:drop|pick).?(?:off|up)$/.test(low)) {
     const spot = / (?:from|at|to) (.+)$/.exec(low)?.[1];
     if (spot) {

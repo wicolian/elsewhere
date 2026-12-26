@@ -60,6 +60,8 @@ export { after, whatFor, whatForIn } from "./read/what-for.ts";
 export type { WhatFor } from "./read/what-for.ts";
 export type { Guessed, Reading } from "./read/read.ts";
 export { isInNews, sayHurt } from "./read/hurt.ts";
+export { byBus, wayThere } from "./way-there.ts";
+export { headline, isSameNews } from "./read/same-news.ts";
 export { isOnlyThen } from "./read/sounds.ts";
 export { answersFirst, waitsFor } from "./waits.ts";
 export { answersTo, askAgain, asksWhen, asOneVisit, isOnlyHours } from "./read/visit.ts";

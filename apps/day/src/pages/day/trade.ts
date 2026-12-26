@@ -13,6 +13,7 @@ import {
   originOf,
   problems,
   upper,
+  wayThere,
   type Day,
   type Thing,
 } from "day-rules";
@@ -39,7 +40,7 @@ export function trade(real: Day, pick: Day, day: Day, used: Set<string>): Trade 
       lostThere = price(was, there);
     if (lost > lostThere) gives.push({ says: loss(day, was, now), heavy: (lost - lostThere) * now.weight });
     else if (lost < lostThere)
-      gets.push({ says: gain(was, now, there), heavy: (lostThere - lost) * now.weight });
+      gets.push({ says: gain(day, was, now, there), heavy: (lostThere - lost) * now.weight });
     // Just as dear, and still another day: a different hour, or somebody else.
     else if (lost && loss(day, was, now) !== loss(pick, was, there))
       gives.push({ says: loss(day, was, now), heavy: 0.4 * now.weight });
@@ -98,26 +99,35 @@ export function differing(real: Day, pick: Day, day: Day): Set<string> {
   );
 }
 
-export const itStays = (t: Thing) => `${upper(nameThing(t))} stays at ${clock(t.start)}`;
+export const itStays = (t: Thing, day: Day) =>
+  `${upper(nameThing(t))} stays at ${clock(t.start)}${byWay(day, t)}`;
+/** ", by taxi". Without a car nothing is saved until they know how they get there. */
+const byWay = (day: Day, t: Thing) => {
+  const way = wayThere(day, t);
+  return way ? `, ${way}` : "";
+};
 /** What the plan decides, in one line: the big thing that stays, or else what it costs. */
 export function decision(real: Day, day: Day): string | null {
   const pairs = real.things
     .filter((t) => t.state === "on" && !t.light)
     .flatMap((was) => {
       const now = day.things.find(({ key }) => key === was.key);
-      return now ? [{ was, now, lost: price(was, now) }] : [];
+      const lost = now ? price(was, now) : 0;
+      // It happens as planned, and they only get there in another way.
+      return now ? [{ was, now, lost: lost === A_RIDE ? 0 : lost }] : [];
     });
   // A big thing that stays is news when it was in trouble, and else when nothing else has to give.
   const wrong = new Set(problems(real).flatMap(({ things }) => things));
   const big = pairs.find(
     ({ was, lost }) => was.weight === 3 && !lost && (wrong.has(was.key) || !pairs.some(({ lost }) => lost)),
   );
-  if (big) return itStays(big.now);
+  if (big) return itStays(big.now, day);
   // What matters most is what they look for first.
   const [worst] = pairs
     .filter(({ lost }) => lost)
     .sort((a, b) => b.was.weight - a.was.weight || b.lost - a.lost);
-  return worst ? loss(day, worst.was, worst.now) : null;
+  const driven = pairs.find(({ was, now }) => price(was, now) === A_RIDE);
+  return worst ? loss(day, worst.was, worst.now) : driven ? loss(day, driven.was, driven.now) : null;
 }
 
 /** Who does now what somebody said no to: "You have Leo now, not Dad". */
@@ -136,6 +146,8 @@ export function insteadOf(real: Day, day: Day, who: string): string | null {
   return `${upper(list(names))} ${has} now, not ${inside(nameOf(day, who))}`;
 }
 
+const A_RIDE = 0.5;
+const isDriven = ({ ride }: Thing) => ride !== undefined && ride !== "bus" && ride !== "lost";
 /** How much of a thing is gone, from nothing to all of it. */
 function price(was: Thing, now: Thing): number {
   if (now.state === "off") return 5;
@@ -144,7 +156,8 @@ function price(was: Thing, now: Thing): number {
   if (now.place !== was.place && now.place === "online") return 2.5;
   if (now.start !== was.start) return 2;
   if (now.where !== was.where) return 1.5;
-  return now.end < was.end ? 1 : 0;
+  if (now.end < was.end) return 1;
+  return isDriven(now) && now.ride !== was.ride ? A_RIDE : 0;
 }
 
 /** "The big pitch goes online." */
@@ -161,23 +174,28 @@ function loss(day: Day, was: Thing, now: Thing): string {
     return now.place === "home"
       ? `${it} ${agree(now, "happens")} at home`
       : `${it} ${agree(now, "is")} at ${now.where}`;
-  return `${it} ${agree(now, "ends")} at ${clock(now.end)}`;
+  if (now.end < was.end) return `${it} ${agree(now, "ends")} at ${clock(now.end)}`;
+  const driver = day.people.find(({ key }) => key === now.ride),
+    goal = doThing(now) ?? nameThing(now);
+  return driver ? `${upper(nameOf(day, driver.key))} drives you to ${goal}` : `You take a taxi to ${goal}`;
 }
 
 /** Said of what the other plan would cost you: "The dentist still happens, at 2:30 pm." */
-function gain(was: Thing, now: Thing, there: Thing): string {
-  const it = upper(nameThing(now));
+function gain(day: Day, was: Thing, now: Thing, there: Thing): string {
+  const it = upper(nameThing(now)),
+    way = byWay(day, now);
   // Another day is better than never, and it is still not today.
   if (now.state !== "on") return `${it} ${agree(now, "waits")} for another day`;
-  if (there.state !== "on") return `${it} still ${agree(now, "happens")}, at ${clock(now.start)}`;
+  if (there.state !== "on") return `${it} still ${agree(now, "happens")}, at ${clock(now.start)}${way}`;
   if (there.doer !== was.doer) return `You ${doThing(now) ?? `do ${nameThing(now)}`} yourself`;
   if (there.place === "online" && now.place !== "online")
     return now.start === was.start
-      ? `${it} ${agree(now, "happens")} in person`
-      : `${it} ${agree(now, "moves")} to ${clock(now.start)}`;
+      ? `${it} ${agree(now, "happens")} in person${way}`
+      : `${it} ${agree(now, "moves")} to ${clock(now.start)}${way}`;
   // It was at one all along. That it still is, is what you get.
   if (there.start !== was.start)
-    return now.start === was.start ? itStays(now) : `${it} ${agree(now, "is")} at ${clock(now.start)}`;
+    return now.start === was.start ? itStays(now, day) : `${it} ${agree(now, "is")} at ${clock(now.start)}`;
+  if (there.where === was.where && there.end >= was.end && isDriven(there)) return itStays(now, day);
   return there.where !== was.where
     ? `${title(now)} ${agree(now, "stays")} put`
     : `${it} ${agree(now, "goes")} on until ${clock(now.end)}`;

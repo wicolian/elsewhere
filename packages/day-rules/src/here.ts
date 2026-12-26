@@ -1,4 +1,5 @@
 import { isIn, journeys } from "./journey.ts";
+import { lengthOfWay } from "./problems.ts";
 import { HOME } from "./types.ts";
 import type { Block, Day, Minute, Thing } from "./types.ts";
 
@@ -48,11 +49,12 @@ function lookFor(day: Day): Block | null {
  * The first minute this person can be at the place of a thing. When the day has you there sooner than that, you may be on your way or at the door.
  * Everybody else can be there any minute, because nobody knows where they are.
  */
-export function soonest(day: Day, { place, where }: Thing, who: string | null): Minute {
+export function soonest(day: Day, thing: Thing, who: string | null): Minute {
+  const { place, where } = thing;
   const here = whereYouAre(day);
   if (!here || here.who !== who || place === "online" || same(where, here.where!)) return -Infinity;
   const there = day.things.filter(
     (t) => t.place !== "online" && t.end > day.minute && isIn(t, who) && same(t.where, where),
   );
-  return Math.min(day.minute + day.travel, ...there.map((t) => t.start));
+  return Math.min(day.minute + lengthOfWay(day, thing), ...there.map((t) => t.start));
 }

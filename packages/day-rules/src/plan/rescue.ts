@@ -8,6 +8,7 @@ import {
   canSplit,
   comesFirst,
   hasNoRide,
+  takesTheBus,
   isOffToday,
   otherSide,
   SHORTEST,
@@ -157,7 +158,7 @@ function* ways(day: Day, given: Thing, whole: Whole, inTurns = true): Generator<
   if (spare.length)
     places.push(...places.map((at) => ({ ...at, with: at.with.filter((p) => !spare.includes(p)) })));
 
-  if (hasNoRide(thing)) yield* rides(whole.day, thing);
+  if (hasNoRide(thing) || takesTheBus(thing)) yield* rides(whole.day, thing);
 
   for (const at of places) {
     for (const who of [thing.doer, ...helpers(whole.day, thing)]) {

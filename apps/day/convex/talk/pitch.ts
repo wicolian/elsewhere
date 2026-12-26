@@ -80,6 +80,7 @@ function factsOf(key: TemperKey, real: Day, day: Day, made: Made) {
     .filter((t) => real.things.find((was) => originOf(was.key) === originOf(t.key))?.doer !== t.doer)
     .sort((a, b) => b.end - b.start - (a.end - a.start));
   const names = (those: Thing[]) => list(those.map(nameThing));
+  const big = pairs.find(({ was, now }) => was.weight === 3 && now.state === "on");
   return {
     m,
     /** One each: "Dad looks after Leo". */
@@ -89,7 +90,7 @@ function factsOf(key: TemperKey, real: Day, day: Day, made: Made) {
     lostPeople: lost.map(({ now }) => now).filter(dear),
     names,
     lostTonight: lost.map(({ now }) => now).filter(({ start }) => start >= TONIGHT),
-    big: pairs.find(({ was, now }) => was.weight === 3 && now.state === "on"),
+    bigStays: big ? whereIs(big, day) : null,
     isBigTouched: pairs.some(({ was }) => was.weight === 3) && !m.keptBig,
     online: pairs.find(
       ({ was, now }) => now.state === "on" && now.place === "online" && was.place !== "online",
@@ -105,9 +106,9 @@ function factsOf(key: TemperKey, real: Day, day: Day, made: Made) {
   };
 }
 /** "The big pitch stays at 11:30 am", and only when that is where it was. */
-const whereIs = ({ was, now }: { was: Thing; now: Thing }) =>
+const whereIs = ({ was, now }: { was: Thing; now: Thing }, day: Day) =>
   now.start === was.start
-    ? itStays(now)
+    ? itStays(now, day)
     : `${upper(nameThing(now))} ${agree(now, "moves")} to ${clock(now.start)}`;
 type Facts = ReturnType<typeof factsOf>;
 
@@ -152,8 +153,8 @@ const SAYS: Record<TemperKey, Says> = {
     after: (who) => `${who} is out. We play on!`,
     did: (f) =>
       [
-        f.big ? `${whereIs(f.big)}.` : "No big match today, so I kept the rest in shape.",
-        f.big && f.lost[0] && !f.given && `${upper(nameThing(f.lost[0]))} sits this one out.`,
+        f.bigStays ? `${f.bigStays}.` : "No big match today, so I kept the rest in shape.",
+        f.bigStays && f.lost[0] && !f.given && `${upper(nameThing(f.lost[0]))} sits this one out.`,
       ]
         .filter(Boolean)
         .join(" "),
@@ -254,8 +255,8 @@ export function inShort(key: string, real: Day, day: Day, made: Made): string {
           : `Couldn’t keep ${f.names(f.lost)}`;
     case "big":
       return isKept
-        ? f.big
-          ? whereIs(f.big)
+        ? f.bigStays
+          ? f.bigStays
           : "Nothing big today"
         : `Couldn’t: ${f.decision?.replace(/^The /, "the ") ?? "it had to move"}`;
     case "quiet":

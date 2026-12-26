@@ -26,6 +26,7 @@ export type Timed = {
   minutes: number;
   /** They write 14:20 for the afternoon, so 9:15 is in the morning. */ is24?: boolean;
   /** It begins a sentence. */ opens?: boolean;
+  /** Somebody who comes in hours of their own, said after the day was. It says nothing about the row. */ apart?: boolean;
   /** When this happens, whatever the kind says. */ hours?: readonly [from: number, to: number];
 };
 export type Settled = {
@@ -69,7 +70,7 @@ export function settle(items: readonly Timed[], now: number): Settled[] {
   };
   // "Before 11" says how long there is time for it. It can stand anywhere in the list. A new sentence may go back in time.
   const after = (before: number, i: number, at: number) =>
-    at >= before ? 0 : items[i]!.time.role === "by" ? 0.5 : items[i]!.opens ? 1 : 2;
+    at >= before || items[i]!.apart ? 0 : items[i]!.time.role === "by" ? 0.5 : items[i]!.opens ? 1 : 2;
 
   // The cheapest row of times, found one thing at a time.
   let rows = [{ cost: 0, picks: [] as number[] }];

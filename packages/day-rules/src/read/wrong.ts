@@ -37,6 +37,7 @@ import {
   OFF_SCHOOL,
   ONLY_LEFT,
   ONLY_WHEN,
+  NO_KEYS,
   ON_THE_ROAD,
   ON_THE_WAY,
   OVER,
@@ -60,7 +61,7 @@ import {
   WANTS_ME,
   WEATHER,
 } from "./sounds.ts";
-import { arrivesAfter, awayIn, isArrival, notThere } from "./wrong-places.ts";
+import { arrivesAfter, awayIn, isArrival, notThere, shutAsAlways } from "./wrong-places.ts";
 import {
   away,
   fetch,
@@ -91,6 +92,7 @@ import {
   neverCame,
   newTime,
   noService,
+  notInYet,
   notReady,
   notStarted,
   nowhereUntil,
@@ -106,6 +108,7 @@ import {
   waitsFor,
   wantsMe,
 } from "./wrong-things.ts";
+import { isMoreOnTheCar, isWhyNoDriving, once } from "./same-news.ts";
 
 export type Trouble = {
   shock: Shock;
@@ -132,7 +135,17 @@ export function wrongWith(day: Day, clauses: readonly News[], people: People): T
     const was = { ...shock, add: [...shock.add], move: [...shock.move], stuck: [...shock.stuck] },
       had = shock.blocks.length,
       others = othersIn(shock);
-    let isHeard = isUnderstood(clause);
+    const isOnlyWhy = isWhyNoDriving(
+      news.said,
+      clauses.map(({ said }) => said),
+    );
+    let isHeard =
+      isOnlyWhy ||
+      isUnderstood(clause) ||
+      isMoreOnTheCar(
+        news.said,
+        clauses.map(({ said }) => said),
+      );
     const strangers = shock.blocks.slice(had).filter((b) => !day.people.some((p) => p.key === b.who));
     // Nobody in this day needs Marco, so when he can't come only they know what that changes.
     if (isHeard && strangers.length && othersIn(shock) === others) {
@@ -152,7 +165,7 @@ export function wrongWith(day: Day, clauses: readonly News[], people: People): T
       if (isGuessed) [each[i], guessedWay[i]] = [{ ...each[i]!, blocks: late.blocks, travel: null }, false];
     shock.travel = Math.max(0, ...each.map((one) => one?.travel ?? 0)) || null;
   }
-  shock.says = [...new Set(heard)].join(" ");
+  shock.says = once(heard).join(" ");
   return { shock, each, guessedWay, missed, guessed };
 }
 
@@ -164,6 +177,7 @@ const since = (was: Shock, had: number, now: Shock, says: string): Shock => ({
   move: now.move.slice(was.move.length),
   stuck: now.stuck.slice(was.stuck.length),
   travel: now.travel === was.travel ? null : now.travel,
+  ...(now.rides && now.rides !== was.rides ? { rides: now.rides } : {}),
 });
 
 type Check = {
@@ -194,7 +208,7 @@ const HAS_LENGTH = /\b(?:hours?|hrs?|minutes?|mins?|h|m)\b/;
  */
 const CHECKS: readonly Check[] = [
   // Above every other hour: "I can't get to the office before 12" is about where they are, and moves nothing by itself.
-  { when: (c) => c.hasTime && awayIn(c.low), does: notThere, orGoOn },
+  { when: (c) => c.hasTime && (awayIn(c.low) || shutAsAlways(c)), does: notThere, orGoOn },
   {
     when: (c) =>
       c.hasTime && !c.about && isArrival(c.low) && (c.sounds(/\binstead\b/) || arrivesAfter(c.low)),
@@ -247,6 +261,8 @@ const CHECKS: readonly Check[] = [
   { when: (c) => c.sounds(FETCH_NOW) && !c.hasTime, does: (c) => fetch(c, c.child()) },
   { when: (c) => c.sounds(FETCH_NOW), does: hasNewPickup, orGoOn },
   // Above HELD, NOT_FREE and CANT: "the plumber got held up and won't be here till 2" says when he comes.
+  // Above NOT_READY: nobody gets into the new flat without its keys, and the movers are at the door.
+  { when: (c) => c.hasTime && c.sounds(NO_KEYS), does: notInYet, orGoOn },
   { when: (c) => c.sounds(NOT_READY), does: notReady, orGoOn },
   { when: (c) => !c.about && c.hasTime && c.sounds(READY_AT), does: readyAt, orGoOn },
   { when: (c) => c.hasTime && c.sounds(READY_THEN), does: readyThen, orGoOn },

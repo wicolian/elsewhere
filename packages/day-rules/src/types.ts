@@ -74,7 +74,8 @@ export type Thing = {
   /** Why it cannot happen as it stands ("The flight is cancelled"). A problem until its time or place changes. */
   stuck: string | null;
   /**
-   * How they get there, once their own way is gone: "lost", "taxi", or the key of whoever drives them. It stays "lost" when
+   * How they get there, once their own way is gone: "lost", "bus", "taxi", or the key of whoever drives them. The bus is slow,
+   * and it is what they take when there is time enough. It stays "lost" when
    * the thing needs no way there any more, because somebody else does it or it is online. Only a thing that is stuck waits for one.
    */
   ride?: string;
@@ -131,6 +132,8 @@ export type Day = {
   minute: Minute;
   /** Minutes between two places. */
   travel: number;
+  /** The same for whoever gets a taxi or a lift, while `travel` is what it takes without their own car. Left out when they have it. */
+  usual?: number;
   /** What went wrong, in the words it was told in. Letters start with it. */
   wrong: string | null;
   people: Person[];
@@ -154,7 +157,7 @@ export type Shock = {
   move: { thing: string; start: Minute; end: Minute }[];
   stuck: { thing: string; why: string }[];
   travel: number | null;
-  /** The stuck things that are only stuck because you can't get there. */
+  /** The things you can't drive to any more. When they are not stuck as well, there is a slower way: `travel` says how slow. */
   rides?: string[];
   /** Things that just don't happen now, and nobody misses them: the sitter who cancelled does not come at seven. */
   gone?: string[];

@@ -4,13 +4,56 @@
   <meta name="viewport" content="width=device-width" />
   <title>The phone at the other end</title>
   <style>
-    body { margin: 0; font: 16px/1.4 system-ui, sans-serif; background: #ddd; }
-    main { box-sizing: border-box; max-width: 400px; height: 100vh; margin: auto; padding: 12px; background: #fff; display: flex; flex-direction: column; }
-    ol { list-style: none; margin: 0; padding: 0; flex: 1; overflow: auto; display: flex; flex-direction: column; gap: 6px; }
-    li { max-width: 80%; padding: 8px 12px; border-radius: 16px; background: #eee; white-space: pre-wrap; overflow-wrap: anywhere; }
-    li.mine { align-self: end; background: #1d2a78; color: #fff; }
-    form { display: flex; gap: 8px; padding-top: 8px; }
-    input { flex: 1; font: inherit; padding: 8px; }
+    body {
+      margin: 0;
+      font:
+        16px/1.4 system-ui,
+        sans-serif;
+      background: #ddd;
+    }
+    main {
+      box-sizing: border-box;
+      max-width: 400px;
+      height: 100vh;
+      margin: auto;
+      padding: 12px;
+      background: #fff;
+      display: flex;
+      flex-direction: column;
+    }
+    ol {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      flex: 1;
+      overflow: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    li {
+      max-width: 80%;
+      padding: 8px 12px;
+      border-radius: 16px;
+      background: #eee;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    li.mine {
+      align-self: end;
+      background: #1d2a78;
+      color: #fff;
+    }
+    form {
+      display: flex;
+      gap: 8px;
+      padding-top: 8px;
+    }
+    input {
+      flex: 1;
+      font: inherit;
+      padding: 8px;
+    }
   </style>
   <main>
     <p id="who">No phone has a number yet. Link one on the page of a day.</p>
@@ -19,15 +62,20 @@
   </main>
   <script type="module">
     const [who, list, form] = ["#who", "ol", "form"].map((one) => document.querySelector(one));
-    let phone, seen = "";
+    let phone,
+      seen = "";
     async function look() {
       const { phones } = await (await fetch("/phone")).json();
       phone = phones.at(-1) ?? phone;
       if (phone && JSON.stringify(phone) !== seen) {
         seen = JSON.stringify(phone);
         who.textContent = `${phone.handle} texts ${phone.line} on ${phone.platform}`;
-        const bubble = (text, mine) => Object.assign(document.createElement("li"), { textContent: text, className: mine ? "mine" : "" });
-        list.replaceChildren(...phone.talk.map(({ text, mine }) => bubble(text, mine)), ...(phone.typing ? [bubble("...")] : []));
+        const bubble = (text, mine) =>
+          Object.assign(document.createElement("li"), { textContent: text, className: mine ? "mine" : "" });
+        list.replaceChildren(
+          ...phone.talk.map(({ text, mine }) => bubble(text, mine)),
+          ...(phone.typing ? [bubble("...")] : []),
+        );
         list.lastElementChild?.scrollIntoView();
       }
       setTimeout(look, 300);
@@ -35,7 +83,10 @@
     form.addEventListener("submit", (event) => {
       event.preventDefault();
       const { platform, handle } = phone;
-      fetch("/phone/send", { method: "POST", body: JSON.stringify({ platform, handle, text: form.text.value }) });
+      fetch("/phone/send", {
+        method: "POST",
+        body: JSON.stringify({ platform, handle, text: form.text.value }),
+      });
       form.reset();
     });
     look();

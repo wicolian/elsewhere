@@ -14,6 +14,8 @@ export type Settled = Account & { unsure: string[] };
 
 const CHANGES =
   /\b(?:now|instead|cancell?ed|off|late|later|delayed|running|sick|ill|closed|shut|broken?|(?:moved|pushed|changed) (?:to|it))\b/i;
+const SO_I_MUST =
+  /^[\s,.]*(?:and )?so (?:now )?(?:i|we)(?:[\u2019\x27](?:ve|ll))? (?:also )?(?:must|have to|need to|got to|gotta|should|will|had to)\b/i;
 const HALF_DAY = 12 * 60,
   ABOUT_ME = /\b(?:i|i'm|i'd|i'll|me|we|us)\b/i;
 const isNamedIn = (said: string, name: string) =>
@@ -68,16 +70,41 @@ export function settle(
     return [is.has("night") ? { ...thing, start: later(thing.start), end: later(thing.end) } : thing];
   });
   const keys = new Set([...day.things, ...things].map(({ key }) => key));
+  const overlaps = (a: string, b: string) =>
+    words.spansOf(a).some((x) => words.spansOf(b).some((y) => x.from < y.to && x.to > y.from));
+  /**
+   * "The oven is broken, so I must phone the repair man" is why there is a call to make, and not what stops it. "Mum wants me to
+   * call her" is that call, and nobody has to go to her.
+   */
+  const isReasonFor = (one: ToldNews) => {
+    if (one.what === "needed")
+      return things.some(
+        ({ said, with: along }) =>
+          overlaps(said, one.said) &&
+          (along ?? []).some((name) => [one.who, ...(one.with ?? [])].includes(name)),
+      );
+    if (one.what !== "off" || !one.things?.length) return false;
+    const about = things.filter(({ key }) => one.things!.includes(key));
+    return (
+      about.length === one.things.length &&
+      about.every(
+        ({ said }) =>
+          said.trim() === one.said.trim() ||
+          words
+            .spansOf(one.said)
+            .some(({ to }) =>
+              words
+                .spansOf(said)
+                .some(
+                  ({ from, to: end }) => end > to && from <= to + 8 && SO_I_MUST.test(text.slice(to, end)),
+                ),
+            ),
+      )
+    );
+  };
   const news = told.news.flatMap((one): ToldNews[] => {
     const is = of(one);
-    // "The oven broke, so I must phone the repair man" is why there is a call to make, and not what stops it.
-    if (
-      !isTrouble &&
-      one.what === "off" &&
-      one.things?.length &&
-      one.things.every((key) => things.some((t) => t.key === key && t.said.trim() === one.said.trim()))
-    )
-      return [];
+    if (!isTrouble && isReasonFor(one)) return [];
     if (is.has("who") && (!one.who || one.who === "you")) {
       const someone = told.people.find(({ name }) => one.said.toLowerCase().includes(name.toLowerCase()));
       if (someone) return [{ ...one, who: someone.name }];

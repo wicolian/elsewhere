@@ -8,3 +8,5 @@ results
 examples/convex-tour-chat
 # Written by the people of Build Break
 .agents
+# Answers of people, one a line
+packages/day-rules/test/said/said.json

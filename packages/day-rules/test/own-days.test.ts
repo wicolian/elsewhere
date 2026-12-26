@@ -86,6 +86,19 @@ it("takes the reason for a call for a reason, and not for trouble with the call"
   expect(unsure).toEqual([]);
 });
 
+it("takes the call that Mum asks for as that call, and sends nobody to her", () => {
+  const said = "mum wants me to call her about her knee";
+  const { day } = dayOf(`gym at 6, ${said}`, {
+    people: [somebody("mum")],
+    things: [
+      thing("gym at 6", "Gym", { start: "18:00", place: "gym" }),
+      thing(said, "Call Mum about her knee", { place: "online", with: ["mum"] }),
+    ],
+    news: [news("needed", said, { with: ["mum"] })],
+  });
+  expect(day.things.map(({ title }) => title)).toEqual(["Gym"]);
+});
+
 it("knows from their words who is no longer alive, and who only has a funeral to go to", () => {
   expect(hasDied("Tomorrow is one year since Willem died. Lunch with Pieter", "Willem")).toBe(true);
   expect(hasDied("Tomorrow is one year since Willem died. Lunch with Pieter", "Pieter")).toBe(false);

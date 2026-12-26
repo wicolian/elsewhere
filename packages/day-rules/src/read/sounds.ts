@@ -85,6 +85,14 @@ const OTHER_HOURS = /\bcut (?:my|the|our) (?:shift|hours)\b|\bswapped (?:shifts?
 /** "The keys won't be ready until 3", "it won't be done til tomorrow". */
 export const NOT_READY =
   /\b(?:won't|not|isn't|can't) (?:be )?(?:ready|available|done|finished|fixed|open|here|back|arriv\w*|deliver\w*)\b|\p{L} (?:is |are |only )?not (?:before|until|till)\b/u;
+/** What people have made, mended or put aside for them, and then have to go and get. */
+export const FETCHABLE =
+  "car|van|bike|motorbike|scooter|truck|prescriptions?|medicines?|medication|meds|tablets|cakes?|flowers|bouquets?|suits?|dress|shoes|glasses|keys?|parcels?|packages?|laptop|phone|tablet|watch|ring|photos|prints|passports?|dry cleaning|laundry|tyres|tires|costumes?|curtains|order";
+export const IS_READY = "(?:'s|'ll be|'re| is| are| will be| won'?t be| isn'?t| aren'?t| can'?t be)";
+/** "My prescription is ready after 5": bad news or not, somebody has to go there then. */
+export const READY_AT = new RegExp(
+  `\\b(?:${FETCHABLE})${IS_READY} (?:only |now |just )*(?:ready|done|finished|fixed)(?: for (?:collection|pick-?up))?(?: only)? (?:at|after|from|by|around|about) (?:\\d|noon|midday|half|quarter|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)`,
+);
 export const ANOTHER_DAY =
   /\b(?:tomorrow|next week|next month|days?|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/;
 
@@ -165,6 +173,7 @@ export const soundsWrong = (said: string): boolean =>
     STAY_ON,
     NOT_FREE,
     NOT_READY,
+    READY_AT,
     STOPPED,
     CANT,
     HELD,

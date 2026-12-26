@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { problems, read, SAMPLES } from "../src/index.ts";
+import { applyShock, plan, problems, read, SAMPLES, TEMPERS } from "../src/index.ts";
 import { dice } from "./days.ts";
 import { dayOf, nowOf, SAID, score } from "./said/score.ts";
 
@@ -100,4 +100,73 @@ it.each([
   const named = day.people.filter((p) => p.role !== "you" && !p.name.startsWith("The "));
   expect(named.map((p) => `${p.name} ${p.role} ${p.side}`)).toEqual(people);
   expect(unsure).toEqual([]);
+});
+
+it.each([
+  ["school pickup 3 sharp for Zuzu, train at 5:15pm", "School pickup for Zuzu"],
+  ["school pickup 3 on the dot, train at 5:15pm", "School pickup"],
+  ["school pickup at 3 prompt, train at 5:15pm", "School pickup"],
+])("three sharp is three o'clock, and no part of the name: %s", (text, title) => {
+  const { day, unsure } = read(text, { minute: 480 });
+  expect(day.things).toMatchObject([
+    { title, start: 15 * 60 },
+    { title: "Train", start: 17 * 60 + 15 },
+  ]);
+  expect(unsure).toEqual([]);
+});
+
+it.each([
+  [
+    "drop the car at the garage before noon, dentist at 2, lunch with mum at 1, recital at 5",
+    "the garage says the car won't be ready til 6 and mum just cancelled lunch",
+    { title: "Pick up the car", earliest: 18 * 60 },
+    ["Lunch with Mum"],
+  ],
+  [
+    "order cake at 10, party at 5",
+    "the cake won't be ready until 4",
+    { title: "Pick up the cake", earliest: 16 * 60 },
+    [],
+  ],
+  [
+    "work 9 to 4, dinner at 7",
+    "my prescription is ready after 5",
+    { title: "Pick up your prescription", earliest: 17 * 60 },
+    [],
+  ],
+])("what is ready later is one more errand, and moves nothing: %s, %s", (text, news, errand, broken) => {
+  const { day } = read(text, { minute: 480 }),
+    { shock } = read(news, { minute: 480, day });
+  const now = applyShock(day, shock!),
+    added = now.things.filter(({ key }) => !day.things.some((one) => one.key === key));
+  expect(added.map(({ title }) => title)).toEqual([errand.title]);
+  expect(added[0]!.start).toBeGreaterThanOrEqual(errand.earliest);
+  expect(added[0]!.end - added[0]!.start).toBeLessThanOrEqual(30);
+  for (const { key, start, end } of day.things)
+    expect(now.things.find((one) => one.key === key)).toMatchObject({ start, end });
+  const about = problems(now).flatMap(({ things }) => things);
+  expect(now.things.filter(({ key }) => about.includes(key)).map(({ title }) => title)).toEqual(broken);
+});
+
+it("nobody goes for you to what you can't miss, and no plan moves it", () => {
+  const { day, unsure } = read("recital 5pm cant miss it, client call at 5, Sam can help", {
+    minute: 480,
+  });
+  expect(unsure).toEqual([]);
+  for (const { key } of TEMPERS)
+    expect(
+      plan(day, key).day.things.find(({ title }) => title === "Recital"),
+      key,
+    ).toMatchObject({ start: 17 * 60, doer: "you", state: "on" });
+});
+
+it("what moved twice already is not the first thing to put off", () => {
+  const { day, unsure } = read("dentist at 11, moved twice already, haircut at 11", {
+    minute: 480,
+  });
+  expect(unsure).toEqual([]);
+  expect(plan(day, "big").day.things).toMatchObject([
+    { title: "Dentist", state: "on" },
+    { title: "Haircut", state: "later" },
+  ]);
 });

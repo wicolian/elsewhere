@@ -1,4 +1,6 @@
 import { literal } from "../literal.ts";
+import { IS_DONE, isLeft } from "../read/collect.ts";
+import { remarksIn, withoutRemarks } from "../read/remarks.ts";
 import type { Span } from "../read/text.ts";
 import { HOME } from "../types.ts";
 import type { Day, Minute, Thing } from "../types.ts";
@@ -146,6 +148,8 @@ export function amiss(day: Day, text: string, told: Told, isTrouble: boolean): A
           `"${more.key}" is new and starts then. Does "${key}" really move there too? If not, leave the news out.`,
         );
       const moved = day.things.find((one) => one.key === key) ?? told.things.find((one) => one.key === key);
+      // "The car won't be ready until 6" is about the thing that brings it there. The code knows what to make of it.
+      if (moved && isLeft(moved.title) && IS_DONE.test(news.said)) continue;
       if (moved && from !== null && from === startOf(moved) && !sharesAWord(moved.title, news.said))
         add(
           "same",
@@ -306,13 +310,17 @@ export function amiss(day: Day, text: string, told: Told, isTrouble: boolean): A
   );
   const isAbout = (part: { from: number; to: number }, needsHours: boolean) =>
     help.some((one) => one.from < part.to && one.to > part.from && (one.hours || !needsHours));
+  // "Can't miss it" is about the thing before it, and the rules have heard that.
+  const unremarked = withoutRemarks(text, told.things.length ? remarksIn(text) : []);
+  const isRemark = ({ from, to }: { from: number; to: number }) => !unremarked.slice(from, to).trim();
   const left = new Map<string, string>();
   for (const span of [...words.numbers(), ...namesIn(text, told)])
-    if (!isUsed(span) && !isAbout(partAt(text, span), true))
+    if (!isUsed(span) && !isRemark(span) && !isAbout(partAt(text, span), true))
       left.set(around(text, span), text.slice(span.from, span.to));
   for (const { said, ...span } of partsOf(text))
     if (
       !left.has(said) &&
+      !isRemark(span) &&
       !isAbout(span, false) &&
       !used.some((one) => one.from < span.to && one.to > span.from)
     )

@@ -3,7 +3,18 @@ export { SAMPLES } from "./samples/index.ts";
 export { applyShock } from "./shock.ts";
 export { nowIn } from "./now.ts";
 export { problems } from "./problems.ts";
-export { clock, doThing, inside, list, nameOf, nameThing, without } from "./words.ts";
+export {
+  agree,
+  clock,
+  doesThing,
+  doThing,
+  inside,
+  list,
+  nameOf,
+  nameThing,
+  upper,
+  without,
+} from "./words.ts";
 export { LEVERS, LeverError, pull } from "./levers.ts";
 export type { Lever, LeverName } from "./levers.ts";
 export { changedRows, changes } from "./changes.ts";

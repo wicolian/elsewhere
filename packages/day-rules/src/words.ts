@@ -176,8 +176,22 @@ const gerund = (verb: string) =>
     : /^(?:[^aeiou]*[aeiou][bdgmnprt]|babysit)$/.test(verb)
       ? `${verb}${verb.slice(-1)}ing`
       : `${verb}ing`;
+/** People write "drop car at garage" and "take dog to vet", and say it with every "the". */
+const OWNED =
+    "(?:car|van|bike|dog|cat|puppy|baby|twins|kids?|children|boys|girls|suits?|dress|cake|keys|parcels?|packages?|laundry|dry cleaning|prescription|bins?|plants|buggy)",
+  VISITED =
+    "(?:garage|mechanic|vets?|dentist|doctor|hospital|clinic|airport|station|(?:dry )?cleaners?|tailor|bakery|florist|pharmacy|chemist|post office|bank|library|shops?|gym|pool|park|office|party|kennels?)";
+const NO_ARTICLE = new RegExp(
+    `^((?:pick|collect|fetch|drop|take|bring|return|walk|feed|wash|water)(?: (?:up|off|out|back|in|round))?) (?=${OWNED}(?: |$))`,
+    "i",
+  ),
+  NO_ARTICLE_THERE = new RegExp(
+    `(?<= (?:at|to|from|in|into)) (?=${VISITED}(?:$| (?:at|for|with|before|after)\\b))`,
+    "g",
+  );
+const said = (title: string) => title.replace(NO_ARTICLE, "$1 the ").replace(NO_ARTICLE_THERE, " the ");
 const onVerb = (title: string, change: (verb: string) => string) => {
-  const [first = "", ...rest] = asVerb(title).split(/\s+/);
+  const [first = "", ...rest] = said(asVerb(title)).split(/\s+/);
   return [change(first.toLowerCase()), ...rest].join(" ");
 };
 
@@ -189,7 +203,7 @@ const SINGULAR = /(ss|us|is|ics|pilates|bowls|tennis|maths|swimming lessons)$/;
 const MANY: Record<string, string> = { is: "are", goes: "go", does: "do", has: "have" };
 /** "Lunch waits", but "the party photos wait". Give the verb as it is for one thing. */
 export function agree(thing: Pick<Thing, "title">, verb: string): string {
-  const head = thing.title.split(/ (?:with|at|for|to|of|in) /)[0]!.toLowerCase();
+  const head = thing.title.split(/ (?:with|at|for|to|of|in|on|from|by|near|before|after) /)[0]!.toLowerCase();
   if (isAction(thing.title) || !/s$/.test(head) || /['’]s$/.test(head) || SINGULAR.test(head)) return verb;
   return MANY[verb] ?? verb.replace(/s$/, "");
 }
@@ -217,7 +231,7 @@ export function actingVerb(day: Day, thing: Thing): "do" | "be" | "go to" {
   return thing.place === "online" ||
     thing.place === "work" ||
     personOf(day, thing.doer)?.side === "work" ||
-    /\b(?:run|shop|shopping|groceries|errands)$/i.test(thing.title)
+    /\b(?:run|shop|shopping|groceries|errands)(?: (?:on|before|after) .*)?$/i.test(thing.title)
     ? "do"
     : "go to";
 }
@@ -232,10 +246,18 @@ const spot = (where: string) =>
     ? "at home"
     : `at ${/^[A-Z][a-z]+$/.test(where) && COMMON.has(where.toLowerCase()) ? `the ${where.toLowerCase()}` : where}`;
 
+/** Jo is at school, and not at Jo's school. */
+const spotFor = (where: string, person: Person | undefined) => {
+  const own = person && where.toLowerCase().startsWith(`${person.name.toLowerCase()}'s `);
+  if (!own) return spot(where);
+  const what = where.slice(person.name.length + 3);
+  return /^(?:school|nursery|work)$/i.test(what) ? `at ${what.toLowerCase()}` : `at their ${what}`;
+};
+
 /** Where a person is during a thing: "at the dentist", "in the stand-up". Somebody who is only taken along is at its place. */
 export function atThing(day: Day, thing: Thing, who: string): string {
   const person = personOf(day, who);
-  if (thing.doer !== who && isAction(thing.title)) return spot(thing.where);
+  if (thing.doer !== who && isAction(thing.title)) return spotFor(thing.where, person);
   const name =
     person && person.role !== "you"
       ? nameThing({ title: without(thing.title, person.name) })

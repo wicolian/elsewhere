@@ -1,6 +1,6 @@
 import type { Day } from "../types.ts";
 import { inside, nameThing, upper } from "../words.ts";
-import { account, isTheWay } from "./account.ts";
+import { account, isTheWay, whenIs } from "./account.ts";
 import type { Account } from "./account.ts";
 import { bareName } from "./amiss.ts";
 import type { Amiss } from "./amiss.ts";
@@ -129,7 +129,7 @@ export function settle(
     if (
       !all.questions.some(({ kind, about }) => kind === "when" && about.toLowerCase() === title.toLowerCase())
     )
-      unsure.add(`When is ${nameThing({ title })}?`);
+      unsure.add(whenIs({ title }));
   }
   return { ...all, unsure: [...unsure] };
 }

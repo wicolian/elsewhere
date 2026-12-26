@@ -357,3 +357,49 @@ describe("what they ask of every plan is a wish, and held against their words li
     expect(heard.unsure).toEqual(['I did not understand "make it nicer".']);
   });
 });
+
+describe("the times that are offered for a thing without one", () => {
+  const text = "dentist 11, dinner 7:30, groceries, pharmacy";
+  const { things, questions } = hear(
+    dayOf(""),
+    text,
+    {
+      things: [
+        thing("dentist 11", "Dentist", { start: "11:00", place: "clinic" }),
+        thing("dinner 7:30", "Dinner", { start: "19:30", place: "food" }),
+        thing("groceries", "Groceries", { place: "shop" }),
+        thing("pharmacy", "Pharmacy", { place: "shop" }),
+      ],
+    },
+    false,
+  );
+  const day: Day = { ...dayOf(""), things };
+  it("fit the day, each one of them", () => {
+    expect(questions.map(({ about }) => about)).toEqual(["Groceries", "Pharmacy"]);
+    for (const { answers } of questions) {
+      expect(answers.length).toBeGreaterThan(1);
+      for (const { says, does } of answers) expect(problems(applyShock(day, does.shock!)), says).toEqual([]);
+    }
+  });
+  it("fit each other when somebody taps the first of every question", () => {
+    const tapped = questions.reduce((now, { answers }) => applyShock(now, answers[0]!.does.shock!), day);
+    expect(tapped.things).toHaveLength(4);
+    expect(problems(tapped)).toEqual([]);
+  });
+});
+
+it("a car that is ready at six is fetched at six, and was still dropped off before noon", () => {
+  const day = dayOf("drop the car at the garage before noon, dentist at 2, recital at 7"),
+    said = "the car won't be ready til 6",
+    dropped = titled(day, /drop/i)!;
+  // Models stretch the drop-off to six. Then the dentist and the recital look broken.
+  const now = after(
+    day,
+    hear(day, `the garage says ${said}`, {
+      news: [news("newTime", said, { things: [dropped.key], from: "11:30", until: "18:00" })],
+    }),
+  );
+  expect(titled(now, /drop/i)).toMatchObject({ start: dropped.start, end: dropped.end });
+  expect(titled(now, /pick up/i)).toMatchObject({ title: "Pick up the car", start: at(18) });
+  expect(problems(now)).toEqual([]);
+});

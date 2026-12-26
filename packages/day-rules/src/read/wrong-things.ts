@@ -3,6 +3,7 @@ import { isAhead } from "../problems.ts";
 import { HOME } from "../types.ts";
 import type { Minute, Thing } from "../types.ts";
 import { agree, clock, nameThing, upper } from "../words.ts";
+import { fetchedAt, fetching, isLeft } from "./collect.ts";
 import { BRINGS, MIDNIGHT, NOON, RIDE_MINUTES } from "./clause.ts";
 import type { Clause } from "./clause.ts";
 import { ANOTHER_DAY, IN_REPAIR, MISSED, SCHOOL, SOONER_LATER } from "./sounds.ts";
@@ -119,9 +120,41 @@ export function notReady(c: Clause): boolean {
     c.why = c.why.replace(/^It(?:'s| is)\b/, "Your car is");
     slower(c);
   }
+  const left = thing && isLeft(thing.title) ? thing : undefined,
+    back = fetching(c.day, c.low, left);
+  // It is there already, or will be. What can't happen is getting it back.
+  if (left || (back && !c.about)) {
+    if (ANOTHER_DAY.test(c.low)) return back ? c.stuck(back) : IN_REPAIR.test(c.low);
+    if (c.times.length) return getsItBack(c, left, back);
+  }
   if (thing && ANOTHER_DAY.test(c.low)) return c.stuck(thing);
   if (thing && c.times.length) return newTime(c);
   return IN_REPAIR.test(c.low);
+}
+
+/** "The car won't be ready until 6": the errand they had for it is at six now, and without one there is one. */
+function getsItBack(c: Clause, left: Thing | undefined, back: Thing | undefined): boolean {
+  const time = c.times.at(-1)!;
+  if (back) {
+    const start = c.nearest(time, back);
+    return c.reschedule(back, start, start + back.end - back.start);
+  }
+  const ready = c.settled(time, left?.end ?? c.now),
+    errand = fetchedAt(c.day, c.shock, c.low, left && ready < left.end ? ready + NOON : ready, left);
+  if (!errand) return false;
+  c.shock.add.push({ ...errand, key: keyFor(c, errand.key) });
+  if (errand.start !== ready)
+    c.guess(`You are busy when it is ready, so I put ${nameThing(errand)} at ${clock(errand.start)}.`);
+  return true;
+}
+const keyFor = ({ day, shock }: Clause, key: string) => {
+  const taken = [...day.things, ...shock.add].map((one) => one.key);
+  return taken.includes(key) ? `${key}-back` : key;
+};
+
+/** "My prescription is ready after 5", and it is on nobody's list yet. */
+export function readyAt(c: Clause): boolean {
+  return getsItBack(c, undefined, fetching(c.day, c.low));
 }
 
 /** Nobody leaves before the plumber has been, and he comes when he comes. */

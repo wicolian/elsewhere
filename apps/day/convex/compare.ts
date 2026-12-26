@@ -83,19 +83,24 @@ function waysOn(real: Day, made: Made[], first: Id<"agents"> | null): Again[] {
 
 /**
  * Who may be our pick while others still make theirs different. It stays our pick, so its name has to hold whatever they
- * come back with: whoever nobody can outdo comes first. How few people it takes shows only when all are done.
+ * come back with: nobody can outdo it. How few people it takes shows only when all are done.
+ * When all came to the same day, one of them keeps it all the same.
  */
 function early(real: Day, made: Made[], ways: Again[]): Looked[] {
   // Better no pick for another second than one that gives up a birthday that somebody else has already kept.
   const least = Math.min(...made.map(givesUp));
+  const isOne = isOneDay(real, made);
   const settled = made.filter(
     (one) =>
       one.key !== "quiet" &&
       givesUp(one) < least + MANY &&
       !ways.some(({ agent }) => agent === one.agent) &&
-      !isOutdone(real, one, made),
+      !isOutdone(real, one, made) &&
+      // On top nobody says "I couldn't".
+      stands(one.key, real, one.day, { untrue: missedBeside(real, one, made) }) &&
+      (isOne || !canBeOutdone(real, one)),
   );
-  const isOpen = new Set(settled.filter((one) => canBeOutdone(real, one)).map(({ agent }) => agent));
+  const isOpen = new Set(settled.filter((one) => isOne && canBeOutdone(real, one)).map(({ agent }) => agent));
   return lookAt(real, settled).sort((a, b) => +isOpen.has(a.agent) - +isOpen.has(b.agent));
 }
 

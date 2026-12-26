@@ -63,9 +63,11 @@ export async function sendAsks(
   after: Day,
 ) {
   const touched = new Set(changedRows(before, after).things.map(({ key }) => key));
-  for (const old of await asksOf(ctx, town))
-    if (old.state === "told" || (old.state === "sent" && old.things.some((key) => touched.has(key))))
+  for (const old of await asksOf(ctx, town)) {
+    const isOpen = old.state === "sent" || old.state === "held";
+    if (old.state === "told" || (isOpen && old.things.some((key) => touched.has(key))))
       await ctx.db.patch("townAsks", old._id, { state: "replaced" });
+  }
   const extra = (who: string) => loads.find((one) => one.who === who)?.extra ?? 0;
   const [most] = asks.filter((one) => one.asks).sort((a, b) => extra(b.who) - extra(a.who));
   let wait = FIRST_MS;
@@ -73,12 +75,25 @@ export async function sendAsks(
     const waits = one === most;
     const ask = await ctx.db.insert("townAsks", {
       ...{ town, who: one.who, things: one.things, text: one.text, waits },
-      state: one.asks ? "sent" : "told",
+      // The supplier hears that Gia does it when Gia has said yes, and not before.
+      state: one.asks ? "sent" : most ? "held" : "told",
     });
     if (!one.asks || waits) continue;
     await ctx.scheduler.runAfter(wait, internal.team.asks.play, { ask });
     wait += NEXT_MS;
   }
+  await tellTheRest(ctx, town);
+}
+
+/** Those who only need to know hear it when everybody has said yes and the day works. */
+async function tellTheRest(ctx: MutationCtx, id: Id<"towns">) {
+  const all = await asksOf(ctx, id),
+    held = all.filter(({ state }) => state === "held");
+  if (!held.length || all.some(({ state }) => state === "sent")) return;
+  const town = (await ctx.db.get("towns", id))!,
+    { day } = await dayOf(ctx, town.day);
+  if (problems(day, day).length) return;
+  for (const { _id } of held) await ctx.db.patch("townAsks", _id, { state: "told" });
 }
 
 /** One of the made-up people answers for themselves. They never say no by themselves. */
@@ -86,7 +101,9 @@ export const play = internalMutation({
   args: { ask: v.id("townAsks") },
   handler: async (ctx, args) => {
     const ask = await ctx.db.get("townAsks", args.ask);
-    if (ask?.state === "sent") await ctx.db.patch("townAsks", ask._id, { state: "yes" });
+    if (ask?.state !== "sent") return;
+    await ctx.db.patch("townAsks", ask._id, { state: "yes" });
+    await tellTheRest(ctx, ask.town);
   },
 });
 
@@ -104,7 +121,10 @@ export const answer = mutation({
     const { day } = await dayOf(ctx, town.day);
     const { name, role } = day.people.find(({ key }) => key === ask.who)!;
     await tell(ctx, town._id, guest.cap, `answers for ${name}: ${yes ? "yes" : "no"}.`);
-    if (yes) return null;
+    if (yes) {
+      await tellTheRest(ctx, town._id);
+      return null;
+    }
     const says = `${name} said no.`;
     // Only what is still theirs. Somebody without a day of their own has no hours to block, it just does not work out.
     const theirs = day.things.filter(

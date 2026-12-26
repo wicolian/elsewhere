@@ -37,7 +37,7 @@ export function examples() {
     .slice(0, 3);
   return {
     film: { days: plans.map((p) => p.fixed), letter: letter.text },
-    store: { job: run.says, agents: MANNERS.map((m) => m.name), rows },
+    store: { job: run.says, agents: MANNERS.map((_, i) => `Agent ${i + 1}`), rows },
     install: "npm install convex-elsewhere@" + ENGINE_ADDRESS,
   };
 }

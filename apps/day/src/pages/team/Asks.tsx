@@ -3,7 +3,13 @@ import type { Person } from "day-rules";
 import type { Desk } from "./Plans";
 
 type Props = { asks: Desk["asks"]; people: Person[]; answer(ask: Id<"townAsks">, yes: boolean): void };
-const STATES = { sent: "Thinking", yes: "Said yes", no: "Said no", told: "Knows" } as const;
+const STATES = {
+  sent: "Thinking",
+  yes: "Said yes",
+  no: "Said no",
+  told: "Knows",
+  held: "Hears it last",
+} as const;
 
 /** Whoever you only have a call with is shown as where they are. */
 const DESKS: Record<string, string> = { school: "school", supplier: "online" };

@@ -150,6 +150,8 @@ function loss(day: Day, was: Thing, now: Thing): string {
 /** Said of what the other plan would cost you: "The dentist still happens, at 2:30 pm." */
 function gain(was: Thing, now: Thing, there: Thing): string {
   const it = upper(nameThing(now));
+  // Another day is better than never, and it is still not today.
+  if (now.state !== "on") return `${it} waits, and is not off`;
   if (there.state !== "on") return `${it} still happens, at ${clock(now.start)}`;
   if (there.doer !== was.doer) return `You do ${nameThing(now)} yourself`;
   if (there.place === "online" && now.place !== "online") return `${it} is not online`;

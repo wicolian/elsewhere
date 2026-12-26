@@ -111,7 +111,9 @@ export function Eight(props: Props) {
                   ? "This is as close as it gets."
                   : without
                     ? "Do this instead."
-                    : "Here is your day, fixed."
+                    : top && !isMostlyThere(real, top)
+                      ? "This much can be saved."
+                      : "Here is your day, fixed."
                 : "Still a conflict"}
           </h1>
           <p>
@@ -201,6 +203,14 @@ export function Eight(props: Props) {
   );
 }
 
+/** At least half of what they wanted to do today still happens, and they do it themselves. */
+function isMostlyThere(real: Day, day: Day): boolean {
+  const all = real.things.filter((t) => t.state === "on" && !t.light);
+  const there = all.filter(({ key, doer }) =>
+    day.things.some((t) => t.key === key && t.state === "on" && t.doer === doer),
+  );
+  return there.length * 2 >= all.length;
+}
 const isLike = (a: Trade, b: Trade | undefined) => a.mark === b?.mark;
 const isGood = ({ doing, failed, problems }: Plan) => doing === null && !failed && !problems.length;
 const othersOf = (rows: { plan: Plan }[], days: Days) =>

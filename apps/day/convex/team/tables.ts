@@ -82,13 +82,14 @@ export const teamTables = {
     day: v.string(),
     found: v.array(v.object({ way, pulls: v.array(pulled) })),
   }).index("by_day", ["day"]),
-  /** What people are asked once a plan is kept. `told` needs no answer. `replaced`: a later plan asks for something else. */
+  /** What people are asked once a plan is kept. `told` needs no answer. `replaced`: a later plan asks for something else.
+   * `held`: to be told once everybody who is asked has said yes. */
   townAsks: defineTable({
     town,
     who: v.string(),
     things: v.array(v.string()),
     text: v.string(),
-    state: words("sent", "yes", "no", "told", "replaced"),
+    state: words("sent", "yes", "no", "told", "replaced", "held"),
     /** Nobody answers for this one but a visitor. */
     waits: v.boolean(),
   }).index("by_town", ["town"]),

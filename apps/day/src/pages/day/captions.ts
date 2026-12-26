@@ -110,7 +110,7 @@ const inLine = (says: string[]) => says.map((one, i) => (i ? one.replace(/^You\b
 const some = (words: string[], most: number) =>
   words.length > most ? [...words.slice(0, most), `${words.length - most} more`] : words;
 
-/** Why this plan, in three lines that are there for every plan: what stays, what it costs, and who has to agree. */
+/** Why this plan, in the same few lines for every plan: what stays, what it costs, and who has to agree. */
 export function reasons(real: Day, day: Day, plan: Plan): { label: string; says: string }[] {
   const touched = new Set(plan.changes.map(({ thing }) => originOf(thing)));
   const stays = real.things
@@ -123,10 +123,18 @@ export function reasons(real: Day, day: Day, plan: Plan): { label: string; says:
     .map(
       ({ doer, what, from, until }) => `${nameOf(day, doer)} ${what} from ${clock(from)} to ${clock(until)}`,
     );
-  const short = briefly(day, plan.changes);
+  // What does not happen is the dearest part of a plan. It is never hidden in "2 more".
+  const lost = day.things.filter((t) => t.state !== "on" && !t.light && touched.has(originOf(t.key)));
+  const isLost = new Set(lost.map(({ key }) => key));
+  const short = briefly(
+    day,
+    plan.changes.filter(({ thing }) => !isLost.has(thing)),
+  );
   // Never a plan that is fixed without a word about how.
   const gives =
-    care.length || short.length ? short : plan.changes.slice(0, 2).map(({ says }) => says.replace(/\.$/, ""));
+    care.length || short.length || lost.length
+      ? short
+      : plan.changes.slice(0, 2).map(({ says }) => says.replace(/\.$/, ""));
   const asks = named(
     day,
     plan.letters.filter((l) => l.asks),
@@ -135,6 +143,7 @@ export function reasons(real: Day, day: Day, plan: Plan): { label: string; says:
   return [
     { label: "Stays", says: stays.length ? list(some(stays, 3)) : "" },
     { label: "Changes", says: list(inLine(some([...care.slice(0, 1), ...gives, ...care.slice(1)], 3))) },
+    { label: "Not today", says: list(lost.map(title)) },
     asks.length
       ? { label: "Works if", says: `${upper(list(asks))} ${asks.length > 1 ? "say" : "says"} yes` }
       : { label: "Asks", says: tells ? `Nobody, and tells ${tells}` : "Nobody" },

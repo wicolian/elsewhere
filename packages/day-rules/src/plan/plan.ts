@@ -23,6 +23,15 @@ const hasRoom = (day: Day) =>
   day.things.filter((t) => t.state === "on" && isAhead(day, t)).length +
     day.people.filter((p) => p.role !== "you").length >=
   ROOM_FOR_EIGHT;
+/** With one or two things in trouble there are not eight ways out of it, and nobody wants a kitchen that stays dirty only to have another plan. */
+const BADLY_BROKEN = 3;
+const isBadlyBroken = (day: Day) =>
+  new Set(troubles(day, day).flatMap(({ things }) => things.map(({ key }) => key))).size >= BADLY_BROKEN;
+/** What may happen to things that were fine, only to make a plan different: how many of them it would be too many to touch. */
+type Fine = (m: Measure) => number;
+const LEFT_ALONE: Fine = (m) => m.extra,
+  NOT_GIVEN_UP: Fine = (m) => m.spoiled,
+  ANYTHING: Fine = () => 0;
 /** What a lever costs that is only there to make a plan different. */
 const NEEDLESS = 6;
 
@@ -76,8 +85,14 @@ function eight(before: Day): Map<TemperKey, Plan> {
     ideas = search(asking);
   if (asking !== before && !ideas.some((idea) => !idea.measure.problems)) ideas = search((asking = before));
   const trim = trimmer(before);
-  const picks =
-    (hasRoom(before) && pick(before, asking, ideas, trim, true)) || pick(before, asking, ideas, trim, false);
+  const ways = hasRoom(before)
+    ? isBadlyBroken(before)
+      ? [LEFT_ALONE, NOT_GIVEN_UP, ANYTHING]
+      : [LEFT_ALONE]
+    : [];
+  const seen = lookOnce(before, asking);
+  let picks: Choice[] | null = null;
+  for (const fine of [...ways, null]) picks ??= pick(before, ideas, trim, seen, fine);
   if (picks) return forAll((i) => picks[i]!.plan!);
   // The levers could not reach any of these ideas. What the last resort finds, they can.
   const saved = rescue(before) ?? rescue(before, givenUp(before));
@@ -86,20 +101,56 @@ function eight(before: Day): Map<TemperKey, Plan> {
 }
 const forAll = (planOf: (i: number) => Plan) => new Map(TEMPERS.map((t, i) => [t.key, planOf(i)]));
 
-/** One plan for every temper. With `isRoomy` they are all clearly different, and it returns null when that can't be. Without, no plan holds a change that it does not need. */
-function pick(before: Day, asking: Day, ideas: Idea[], trim: Trim, isRoomy: boolean): Choice[] | null {
-  const choiceOf = (plan: Plan, temper: Temper, needless = 0): Choice => {
-    const m = measure(before, plan.day);
-    return {
-      id: idOf(plan.day),
-      day: plan.day,
-      plan,
-      problems: m.problems,
-      ends: endings(before, plan.day),
-      cost: temper.weigh(m) + needless * NEEDLESS,
+type Near = { id: string; day: Day; ends: string[]; measure: Measure };
+type Seen = {
+  of(day: Day): { id: string; ends: string[]; measure: Measure };
+  whole(choice: Choice): (Plan & { left: number }) | null;
+  near(choice: Choice): Near[];
+};
+/** The tempers come to the same days again and again, and so does every new round. What the levers make of a day, and what is next to it, never changes. */
+function lookOnce(before: Day, asking: Day): Seen {
+  const once = <T>(find: (choice: Choice) => T) => {
+    const known = new Map<string, T>();
+    return (choice: Choice): T => {
+      if (!known.has(choice.id)) known.set(choice.id, find(choice));
+      return known.get(choice.id)!;
     };
   };
-  const ends = new Map(ideas.map((idea) => [idea, endings(before, idea.day)]));
+  const looked = new WeakMap<Day, ReturnType<Seen["of"]>>();
+  return {
+    of(day) {
+      let found = looked.get(day);
+      if (!found)
+        looked.set(
+          day,
+          (found = { id: idOf(day), ends: endings(before, day), measure: measure(before, day) }),
+        );
+      return found;
+    },
+    whole: once(({ day }) => {
+      const plan = replay(before, day);
+      return plan && { ...plan, left: troubles(plan.day, before).length };
+    }),
+    near: once(({ day }) =>
+      [...variants(asking, { ...asking, things: day.things })].flatMap((day) => {
+        const more = measure(asking, day);
+        return more.problems ? [] : [{ id: idOf(day), day, ends: endings(before, day), measure: more }];
+      }),
+    ),
+  };
+}
+
+/** One plan for every temper. With `fine` they are all clearly different, and it returns null when that can't be. Without, no plan holds a change that it does not need. */
+function pick(before: Day, ideas: Idea[], trim: Trim, seen: Seen, fine: Fine | null): Choice[] | null {
+  const isRoomy = fine !== null;
+  const touched = (day: Day) => fine?.(seen.of(day).measure) ?? 0;
+  const choiceOf = (plan: Plan, temper: Temper, needless = 0): Choice => {
+    const { id, ends, measure } = seen.of(plan.day);
+    return {
+      ...{ id, day: plan.day, plan, problems: measure.problems, ends },
+      cost: temper.weigh(measure) + needless * NEEDLESS,
+    };
+  };
   const pools = TEMPERS.map(
     (temper) =>
       new Map(
@@ -108,7 +159,7 @@ function pick(before: Day, asking: Day, ideas: Idea[], trim: Trim, isRoomy: bool
           {
             id: idea.id,
             day: idea.day,
-            ends: ends.get(idea)!,
+            ends: seen.of(idea.day).ends,
             problems: idea.measure.problems,
             cost: temper.weigh(idea.measure),
           },
@@ -124,14 +175,19 @@ function pick(before: Day, asking: Day, ideas: Idea[], trim: Trim, isRoomy: bool
       const choice = cheapest([...pool.values()], others, isRoomy);
       if (choice.plan) return choice;
       pool.delete(choice.id);
-      const whole = replay(before, choice.day);
+      const whole = seen.whole(choice);
       // The levers have the last word, also on whether it still works when they made it.
-      if (!whole || troubles(whole.day, before).length > choice.problems) continue;
+      if (!whole || whole.left > choice.problems) continue;
       const least = choiceOf(trim(whole, temper), temper);
       if (!pool.get(least.id)?.plan) pool.set(least.id, least);
       // On a day with room a plan may keep more than it needs, when that is what makes it different.
       const needless = whole.pulls.length - least.plan!.pulls.length;
-      if (isRoomy && needless && isHarmless(measure(before, least.day), measure(before, whole.day), temper))
+      if (
+        isRoomy &&
+        needless &&
+        isHarmless(seen.of(least.day).measure, seen.of(whole.day).measure, temper) &&
+        touched(whole.day) <= touched(least.day)
+      )
         pool.set(choice.id, choiceOf(whole, temper, needless));
     }
     return undefined;
@@ -144,12 +200,9 @@ function pick(before: Day, asking: Day, ideas: Idea[], trim: Trim, isRoomy: bool
     for (const [i, temper] of TEMPERS.entries()) {
       let mine = choose(i, others(i));
       if (mine && isRoomy && looksAlike(mine.ends, others(i))) {
-        for (const day of variants(asking, { ...asking, things: mine.day.things })) {
-          const id = idOf(day),
-            m = measure(asking, day);
-          if (!pools[i]!.has(id) && !m.problems)
-            pools[i]!.set(id, { id, day, ends: endings(before, day), problems: 0, cost: temper.weigh(m) });
-        }
+        for (const { id, day, ends, measure } of seen.near(mine))
+          if (!pools[i]!.has(id))
+            pools[i]!.set(id, { id, day, ends, problems: 0, cost: temper.weigh(measure) });
         mine = choose(i, others(i));
       }
       if (!mine) return null;
@@ -165,13 +218,19 @@ function pick(before: Day, asking: Day, ideas: Idea[], trim: Trim, isRoomy: bool
   // Now that all of them are different, take out what is not even needed for that. A plan with less in it may need fewer messages.
   for (let round = 0; quieten() || !round; round++) {
     if (round === ROUNDS || picks.some((p, i) => looksAlike(p.ends, others(i)))) return null;
-    for (const [i, temper] of TEMPERS.entries())
+    for (const [i, temper] of TEMPERS.entries()) {
+      const most = touched(picks[i]!.day);
       picks[i] = choiceOf(
-        trim(picks[i]!.plan!, temper, (less) => !looksAlike(endings(before, less.day), others(i))),
+        trim(
+          picks[i]!.plan!,
+          temper,
+          (less) => touched(less.day) < most || !looksAlike(seen.of(less.day).ends, others(i)),
+        ),
         temper,
       );
+    }
   }
-  return picks;
+  return picks.some((p, i) => looksAlike(p.ends, others(i))) ? null : picks;
 }
 
 const QUIET = TEMPERS.findIndex(({ key }) => key === "quiet");

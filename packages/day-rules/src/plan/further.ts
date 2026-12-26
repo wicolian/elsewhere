@@ -9,7 +9,7 @@ import { isAlike } from "./apart.ts";
 import { candidates, on, seen } from "./candidates.ts";
 import type { Found } from "./candidates.ts";
 import { withYourPeople } from "./keeping.ts";
-import { trimmer } from "./needed.ts";
+import { isWorthIt, trimmer } from "./needed.ts";
 import { plan } from "./plan.ts";
 import { replay } from "./pulls.ts";
 import type { Plan } from "./pulls.ts";
@@ -35,7 +35,9 @@ function goFurther(before: Day, temper: Temper, others: readonly Day[]): Plan | 
     did = doing(before, least, temper),
     fails = promise(temper.key, before, own.day) !== null;
   const goesFurther = (one: Found) =>
-    one.more.gaveUpBig <= least.more.gaveUpBig && doing(before, one, temper) - did >= CLEARLY;
+    one.more.gaveUpBig <= least.more.gaveUpBig &&
+    isWorthIt(one.more, least.more, temper) &&
+    doing(before, one, temper) - did >= CLEARLY;
   const trim = trimmer(before);
   // Nobody is asked for a favour on their own birthday, unless asking is what the plan is about and there is nobody else.
   const kind = considerate(before);

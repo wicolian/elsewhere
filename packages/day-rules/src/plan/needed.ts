@@ -46,7 +46,12 @@ export function trimmer(before: Day): Trim {
 
 /** The plan does clearly more of what its name says, or it asks less of whoever helps most: you take Leo back when Dad had him for hours. */
 const hasReason = (now: Measure, less: Measure, temper: Temper) =>
-  temper.does(now) - temper.does(less) >= CLEARLY || less.heaviest > now.heaviest;
+  (temper.does(now) - temper.does(less) >= CLEARLY && isWorthIt(now, less, temper)) ||
+  less.heaviest > now.heaviest;
+/** Nothing that was fine is given up for a name that is not true after it either, and never what today is about. */
+export const isWorthIt = (now: Measure, less: Measure, temper: Temper) =>
+  !temper.allOrNothing ||
+  (now.gaveUpBig <= less.gaveUpBig && (temper.keeps(now) || now.spoiled <= less.spoiled));
 
 function make(before: Day, pulls: Pull[]): Tried {
   const plan = follow(before, pulls);

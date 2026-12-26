@@ -12,6 +12,8 @@ export type Temper = {
   keeps(m: Measure): boolean;
   /** How far it goes with what the name says, in minutes. Only for the sake of this may a plan touch what was fine. */
   does(m: Measure): number;
+  /** The name is true or it is not: whoever has to go out anyway gains nothing from a haircut that was given up. */
+  allOrNothing?: true;
   /** Lower is better. */
   weigh(m: Measure): number;
 };
@@ -25,6 +27,13 @@ const NO_ROOM = 12;
 /** Half an hour of room, and done by six. */
 export const ROOM = 30,
   EVENING_STARTS = 18 * 60;
+/** One trouble is no reason to call off the whole day, whatever the name of the plan. With more than two, the name has to be worth it. */
+const FEW_SPOILED = 2,
+  SPOILED = 25;
+/** Whoever stays in would rather have somebody else go than call it off. */
+const CALLED_OFF = 4;
+/** Nobody hands over a shift at the hospital only to have the evening off. */
+const NOT_THE_BIG_ONE = 45;
 /** Two changes of who looks after Leo are fine. With every one after that, nobody knows any more whose turn it is. */
 const RELAY = 4;
 /** What nobody likes, whatever they are after. Every temper bends some of these. */
@@ -67,6 +76,7 @@ const weigher =
       m.helped * d.helped +
       m.handovers * d.handovers +
       Math.max(0, m.handovers - 2) * RELAY +
+      Math.max(0, m.spoiled - FEW_SPOILED) * SPOILED +
       m.extra * d.extra +
       m.favours * d.favours +
       m.fidgets * d.fidgets +
@@ -125,7 +135,11 @@ const TEMPERAMENTS: readonly Temper[] = [
       "Leave the house as little as you can. Take meetings online, have meals at home, hand over what needs somebody outside.",
     keeps: (m) => m.trips === 0,
     does: (m) => -HOUR * m.trips,
-    weigh: weigher({ juggled: 0.2, big: 4.5 }, (m) => m.trips * 5),
+    allOrNothing: true,
+    weigh: weigher(
+      { juggled: 0.2, big: 4.5, gaveUpBig: NOT_THE_BIG_ONE },
+      (m) => m.trips * 5 + m.spoiled * CALLED_OFF,
+    ),
   },
   {
     key: "room",
@@ -134,7 +148,8 @@ const TEMPERAMENTS: readonly Temper[] = [
     brief:
       "Give up small things until there is a real gap between everything that is left. At least half an hour everywhere.",
     keeps: (m) => m.slack >= ROOM,
-    does: (m) => Math.min(m.slack, HOUR) + m.free / 2,
+    // Half an hour is enough, and it is not worth what today is about.
+    does: (m) => Math.min(m.slack, ROOM) - HOUR * m.gaveUpBig,
     weigh: weigher(
       { work: 0.8, home: 0.5, juggled: 4, extra: 1, big: 12 },
       (m) => -Math.min(m.slack, 60) / 6 - m.free / 50,
@@ -147,7 +162,11 @@ const TEMPERAMENTS: readonly Temper[] = [
     brief: "Nothing after about 5 pm. Bring things forward, leave the evening things for another day.",
     keeps: (m) => m.endsAt <= EVENING_STARTS,
     does: (m) => -Math.max(m.endsAt, 17 * HOUR),
-    weigh: weigher({ home: 0.6, extra: 1, fidgets: 1 }, (m) => Math.max(0, m.endsAt - 17 * 60) / 12),
+    allOrNothing: true,
+    weigh: weigher(
+      { home: 0.6, extra: 1, fidgets: 1, gaveUpBig: NOT_THE_BIG_ONE },
+      (m) => Math.max(0, m.endsAt - 17 * 60) / 12,
+    ),
   },
   {
     key: "people",

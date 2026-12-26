@@ -91,12 +91,22 @@ export const forget = internalMutation({
 /** A refreshed world has moved on, but worlds opened from it before may still look back. So ask all of them. */
 async function oldestEpochInUse(ctx: QueryCtx, scope: Scope) {
   let oldest = Infinity;
-  const below: Scope[] = [scope];
+  if (scope === "reality") {
+    // Everybody's worlds look back to reality, so there an index knows the oldest.
+    const open = () => ctx.db.query("worlds");
+    const first = await open()
+      .withIndex("by_since", (q) => q.eq("state", "open").gte("since", 0))
+      .first();
+    // Worlds without `since` are from before we noted it, and are gone after their `ttl`.
+    const unnoted = open().withIndex("by_since", (q) => q.eq("state", "open").eq("since", undefined));
+    for await (const { forks } of unnoted) oldest = Math.min(oldest, forks.at(-1)!.epoch);
+    return Math.min(oldest, first?.since ?? Infinity);
+  }
+  const below: Id<"worlds">[] = [scope];
   for (const above of below) {
-    const parent: Id<"worlds"> | null = above === "reality" ? null : above;
     const worlds = ctx.db
       .query("worlds")
-      .withIndex("by_parent_state", (q) => q.eq("parent", parent).eq("state", "open"));
+      .withIndex("by_parent_state", (q) => q.eq("parent", above).eq("state", "open"));
     for await (const { _id, forks } of worlds) {
       oldest = Math.min(oldest, forks.find((fork) => fork.scope === scope)!.epoch);
       below.push(_id);

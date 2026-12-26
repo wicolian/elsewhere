@@ -66,11 +66,13 @@ export const open = mutation({
   handler: async (ctx, { from, clock, checkReads, filedBy, ...given }) => {
     const parent = from && (await openWorld(ctx, from));
     const now = Date.now();
+    const forks = await leave(ctx, parent, filedBy);
     const id = await ctx.db.insert("worlds", {
       ...given,
       state: "open",
       parent: from,
-      forks: await leave(ctx, parent, filedBy),
+      forks,
+      since: sinceOf({ forks }),
       openedAt: now,
       asOf: now,
       clock: clock ?? parent?.clock ?? now,
@@ -91,9 +93,13 @@ export const refresh = mutation({
   handler: async (ctx, { id, filedBy }) => {
     const world = await openWorld(ctx, id);
     const parent = world.parent && (await openWorld(ctx, world.parent));
-    await ctx.db.patch("worlds", id, { forks: await leave(ctx, parent, filedBy), asOf: Date.now() });
-    if (parent) await inheritJobs(ctx, parent._id, id);
-    await ctx.scheduler.runAfter(0, internal.sweep.run, { scope: parent?._id ?? "reality" });
+    const forks = await leave(ctx, parent, filedBy);
+    await ctx.db.patch("worlds", id, { forks, since: sinceOf({ forks }), asOf: Date.now() });
+    if (parent) {
+      await inheritJobs(ctx, parent._id, id);
+      await ctx.scheduler.runAfter(0, internal.sweep.run, { scope: parent._id });
+    }
+    await sweepReality(ctx, [sinceOf(world)]);
     return null;
   },
 });
@@ -168,20 +174,52 @@ export const expire = internalMutation({
 async function closeWorld(ctx: MutationCtx, id: Id<"worlds">, state: "merged" | "discarded") {
   const world = await ctx.db.get("worlds", id);
   if (world?.state !== "open") return;
-  await closeAll(ctx, id, state);
-  if (!(await openFrom(ctx, world.parent).first())) {
+  const closed = await closeAll(ctx, world, state);
+  // While others look back to the same epoch, somebody is watching reality too. So that needs no second look.
+  const isLast = await sweepReality(ctx, closed.map(sinceOf));
+  if ((world.parent || isLast) && !(await openFrom(ctx, world.parent).first())) {
     const last = world.parent ?? (await ctx.db.query("reality").first())!._id;
     await ctx.db.patch(last, { watched: false });
   }
   // Every scope above may have kept history for this world alone.
-  for (const { scope } of world.forks) await ctx.scheduler.runAfter(0, internal.sweep.run, { scope });
+  for (const { scope } of world.forks)
+    if (scope !== "reality") await ctx.scheduler.runAfter(0, internal.sweep.run, { scope });
 }
 
-async function closeAll(ctx: MutationCtx, id: Id<"worlds">, state: "merged" | "discarded") {
+/** Returns every world it closed. */
+async function closeAll(
+  ctx: MutationCtx,
+  world: Doc<"worlds">,
+  state: "merged" | "discarded",
+): Promise<Doc<"worlds">[]> {
+  const { _id: id } = world;
   await ctx.db.patch("worlds", id, { state, watched: false, closedAt: Date.now() });
   await letGoOfFiles(ctx, id, state);
   await ctx.scheduler.runAfter(0, internal.sweep.run, { scope: id });
-  for (const child of await openFrom(ctx, id).collect()) await closeAll(ctx, child._id, "discarded");
+  const closed = [world];
+  for (const child of await openFrom(ctx, id).collect())
+    closed.push(...(await closeAll(ctx, child, "discarded")));
+  return closed;
+}
+
+/** The epoch of reality that a world looks back to. */
+const sinceOf = ({ forks }: Pick<Doc<"worlds">, "forks">) => forks.at(-1)!.epoch;
+
+/**
+ * Worlds have just left these epochs of reality. Only the last one to leave an epoch can free any history, so eight that
+ * opened together and close together ask for one clean-up and not for eight. Says whether one was the last.
+ */
+async function sweepReality(ctx: MutationCtx, epochs: number[]): Promise<boolean> {
+  for (const epoch of new Set(epochs)) {
+    const other = await ctx.db
+      .query("worlds")
+      .withIndex("by_since", (q) => q.eq("state", "open").eq("since", epoch))
+      .first();
+    if (other) continue;
+    await ctx.scheduler.runAfter(0, internal.sweep.run, { scope: "reality" });
+    return true;
+  }
+  return false;
 }
 
 const openFrom = (ctx: QueryCtx, parent: Id<"worlds"> | null) =>

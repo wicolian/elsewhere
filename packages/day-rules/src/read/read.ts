@@ -65,8 +65,19 @@ const MOST = 4000;
 /** Minutes between two places, when nobody said. */
 const TRAVEL = 20;
 
+type About = { minute: Minute; day?: Day };
 /** Plain words into a day, by rules only: "9 standup, 11 dentist, pick up Leo at 3". Never throws, and never hides a guess. */
-export function read(text: string, { minute, day: about }: { minute: Minute; day?: Day }): Reading {
+export function read(text: string, about: About): Reading {
+  const { firsts, ...reading } = readWith(text, about, []);
+  return firsts.length ? (({ firsts: _, ...again }) => again)(readWith(text, about, firsts)) : reading;
+}
+
+/** `firsts`: where they say that something moved, and that is the first we hear of it. Then it is a thing at its new hour. */
+function readWith(
+  text: string,
+  { minute, day: about }: About,
+  known: readonly number[],
+): Reading & { firsts: number[] } {
   const { text: tidied, typed } = tidy(asOneVisit(text.slice(0, MOST)), !about?.things.length),
     remarks = remarksIn(tidied),
     whole = withoutRemarks(tidied, remarks),
@@ -214,6 +225,13 @@ export function read(text: string, { minute, day: about }: { minute: Minute; day
     .filter((c) => isWrong(c) || news.has(c) || gone.includes(c as Gone))
     .filter((c) => {
       const [time] = timesIn(low, c);
+      if (known.includes(c.from)) {
+        const at = timesIn(low, c).at(-1)!,
+          // "From 11 to 1" is no two hours here. It is where it was, and where it is.
+          time = { ...at, role: "at" as const, start: at.end ?? at.start, end: null };
+        take({ ...c, words: movedIn(low, c)!, time, ...PLAIN });
+        return false;
+      }
       if (hasJob || !time || !CALLED_IN.test(inside(low, c))) return true;
       // It is still to come: "be in at 4", said in the morning, is this afternoon.
       const { start } = time,
@@ -222,11 +240,7 @@ export function read(text: string, { minute, day: about }: { minute: Minute; day
         ...c,
         words: "work",
         time: isAhead ? time : { ...time, start: { ...start, minute: start.minute + 12 * 60, sure: true } },
-        minutes: null,
-        part: null,
-        under: null,
-        isNext: false,
-        opens: false,
+        ...PLAIN,
       });
       return false;
     });
@@ -305,6 +319,7 @@ export function read(text: string, { minute, day: about }: { minute: Minute; day
   const aboutWhat = (of: Draft | Thing | undefined) =>
     of && "piece" in of ? (rows.find((r) => r.draft === of)?.thing.key ?? null) : (of?.key ?? null);
   let shock: Shock | null = null;
+  const firsts: number[] = [];
   // Each stands by itself now, so none of them starts with the "and" that joined it to the one before.
   const alone = (span: Span) => {
     const { from, to } = typed(span),
@@ -319,6 +334,12 @@ export function read(text: string, { minute, day: about }: { minute: Minute; day
       people,
     );
     for (const [i, c] of wrong.entries()) {
+      const moved = trouble.missed.includes(i) ? movedIn(low, c) : null;
+      // "The meeting moved to 3" may well be the sync they told us about. That is for them to say. And "to 3 tomorrow" is
+      // not on the day they are in the middle of.
+      const isElsewhen = before.things.length > 0 && /\btomorrow\b/.test(inside(low, c));
+      if (moved && !isElsewhen && !planned.some(({ title }) => kindOf(title) === kindOf(moved)))
+        firsts.push(c.from);
       if (trouble.missed.includes(i))
         ask(c, "left out", `What does "${bare(quoted(c))}" change in your day?`);
       else pieces.push({ ...typed(c), thing: null, guessed: [] });
@@ -343,12 +364,31 @@ export function read(text: string, { minute, day: about }: { minute: Minute; day
       says: "That is a lot of text. I stopped reading here.",
     });
   return {
+    firsts,
     day,
     shock,
     pieces: pieces.filter((p) => p.from < p.to).sort(inOrder),
     unsure: unsure.sort(inOrder),
     troubles: troubles.sort(inOrder),
   };
+}
+
+/** What stands around a thing in a list, when it is in none. */
+const PLAIN = { minutes: null, part: null, under: null, isNext: false, opens: false } as const;
+
+/** "My dentist is moved to 1", "the flight got pushed back from 4 to 6" */
+const MOVED_TO =
+  /^\W*(?:(?:and|but|so|also|oh|now) )*(?:(?:my|the|our) )?(?<what>[^\d,]+?)(?:'s| is| was| has| have| got| just| been| now)* (?:moved|rescheduled|pushed|postponed|shifted|changed|brought forward)(?: back| forward)?(?: from .*)? (?:to|until|till|for) /;
+/** What moved to another hour, when it is something people do at an hour. Nothing else may be said after that hour. */
+function movedIn(low: string, span: Span): string | null {
+  const what = MOVED_TO.exec(inside(low, span))?.groups!.what,
+    [first, second] = timesIn(low, span),
+    to = second ?? first;
+  const isAll =
+    to &&
+    /^\W*(?:(?:now|today|tonight|tomorrow|instead)\W*)*$/.test(low.slice(to.to, span.to)) &&
+    (!second || /\bfrom\W*$/.test(low.slice(span.from, first!.from)));
+  return what && isAll && kindOf(what) ? what : null;
 }
 
 const JOINS = /^\s*(?:(?:and|but|so|also|plus|then|oh|because)\b[\s,]*)*/i;

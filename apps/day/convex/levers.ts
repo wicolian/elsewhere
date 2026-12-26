@@ -13,7 +13,7 @@ import { internalMutation, mutation } from "./elsewhere";
 import { retell } from "./letters";
 import type { Ctx } from "./letters";
 import { THINGS } from "./sizes";
-import { asItWas, load, save } from "./rows";
+import { asItWas, asSaved, load, save } from "./rows";
 import { shapeOf } from "./same";
 import { outcome, place, pulled } from "./schema";
 
@@ -68,6 +68,8 @@ export const byCrew = internalMutation({
   returns: v.object({
     told: v.array(v.object({ says: v.string(), done: v.boolean() })),
     outcome: v.union(outcome, v.null()),
+    /** The day in the copy now, so whoever wants to know need not read it again. */
+    now: v.any(),
   }),
   handler: async (ctx, { day, pulls, strict, isAfresh, not }) => {
     if (!ctx.world) throw new Error("An agent only works in a copy");
@@ -89,7 +91,12 @@ export const byCrew = internalMutation({
         if (strict) break;
       }
     }
-    return { told, outcome: after === before && pulls.length ? null : await apply(ctx, row, before, after) };
+    const isSame = after === before && pulls.length > 0;
+    return {
+      told,
+      outcome: isSame ? null : await apply(ctx, row, before, after),
+      now: asSaved(before, after),
+    };
   },
 });
 

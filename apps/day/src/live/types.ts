@@ -175,6 +175,8 @@ export type DayApp = {
   shock(key: string): void;
   /** `answers`: the question on the screen that they answer with it. Then nothing else changes. */
   tell(text: string, answers?: string): Promise<boolean>;
+  /** more of what was on the day all along. It is no news, and goes around the rest where it can */
+  add(text: string): Promise<boolean>;
   /** tap an answer, by its number, to a question of the day */
   answer(question: string, answer: number): void;
   /** something you asked of all eight, by the key it has in `day.wishes`, does not count any more */

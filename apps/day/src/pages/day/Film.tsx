@@ -10,7 +10,15 @@ const TOYS: { key: Toy; name: string }[] = [
 export const faceOf = (toy: Toy) => `/talk/toy-${toy}.jpg`;
 
 /** A toy says the message. It never starts by itself: whoever opens a link may sit in a quiet room. */
-export function Film({ face, url }: { face: string; url: string }) {
+export function Film({
+  face,
+  url,
+  play: label = "Play the message",
+}: {
+  face: string;
+  url: string;
+  play?: string;
+}) {
   const film = useRef<HTMLVideoElement>(null);
   const [src, load] = useState<string>();
   const [isPlaying, play] = useState(false);
@@ -70,7 +78,7 @@ export function Film({ face, url }: { face: string; url: string }) {
             if (src) start();
           }}
         >
-          {isWanted ? "One moment" : wasSeen ? "Play again" : "Play the message"}
+          {isWanted ? "One moment" : wasSeen ? "Play again" : label}
         </button>
       )}
     </div>
@@ -128,9 +136,9 @@ export function AskByFilm({ name, letter: { film }, make }: Props) {
 /** When there can be no film of this message, whatever the reason: one that is there already, so that they see what it is like. */
 const Example = ({ again }: { again: (() => void) | null }) => (
   <span className="filmed">
-    <Film face="/talk/school.webp" url="/talk/school.mp4" />
+    <Film face="/talk/school.webp" url="/talk/school.mp4" play="Play an example" />
     <small>
-      Your toy can’t film right now. This one asked for Leo’s school. Your message works without a video.
+      No more videos right now. This is one we made before, for Leo’s school. Your message works without one.
     </small>
     {again && (
       <button type="button" className="quiet" onClick={again}>

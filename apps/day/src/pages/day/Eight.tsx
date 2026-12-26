@@ -7,6 +7,7 @@ import { InCopy } from "../../live/day";
 import type { DayApp, Plan } from "../../live/types";
 import { Steer } from "./Asked";
 import { Care } from "./Care";
+import { rivalOf } from "./against";
 import { creedOf, Mugshot, Pitch, type Part } from "./Crew";
 import { Tell } from "./Dock";
 import { Ruler } from "./Ruler";
@@ -14,6 +15,7 @@ import { askedIn, canBeKept, inOneBreath, reasons } from "./captions";
 import { rowBox, topBox, useSize } from "./measure";
 import { useStill } from "./still";
 import { decision, differing, insteadOf, trade, whyThis, type Trade } from "./trade";
+import { Versus, type Speaker } from "./Versus";
 import { bestOf, count, headline, isCompared, madeBy } from "./words";
 
 type Props = {
@@ -28,6 +30,9 @@ type Props = {
   /** Our pick may tell its plan without being asked. `heard`: it has, or they pressed stop. */
   listens: boolean;
   heard(isWelcome: boolean): void;
+  /** the planner they agree with, on a sample day. That one's plan stands on top then, and not our pick. */
+  sided: string | undefined;
+  side(key: string): void;
   /** what you have just told all eight */
   said: string | undefined;
   help(says: string): Promise<boolean>;
@@ -50,7 +55,10 @@ export function Eight(props: Props) {
   const [wasFull, fill] = useState(false);
   const isFull = !done && (wasFull || ready === plans.length);
   if (isFull !== wasFull) fill(isFull);
-  const first = plans.find(({ key }) => key === now);
+  const ours = plans.find(({ key }) => key === now);
+  // It counts at once, also while the last ones are still at work, and when this one goes back to work itself.
+  const theirs = ours && plans.find((p) => p.key === props.sided && (p.doing !== null || isGood(p)));
+  const first = theirs ?? ours;
   // Whoever came to the same day stands behind the one plan, so that every row is a choice of its own.
   const ways = done
     ? once(
@@ -76,6 +84,16 @@ export function Eight(props: Props) {
   // While they look again you keep seeing the day you had.
   const had = useRef<Had>(undefined);
   if (first && top) had.current = { plan: first, day: top, real };
+  // On a sample day somebody argues with our pick. Whoever you side with stays, even when our pick changes after that.
+  const rival =
+    app.state!.sample && ours ? (first !== ours ? first!.key : rivalOf(ours, plans, isGood)) : null;
+  const speaker = (plan: Plan): Speaker => {
+    const day = plan.doing === null && days[plan.key];
+    return { plan, words: day ? inOneBreath(real, day, plan) : null };
+  };
+  const other = plans.find(({ key }) => key === rival);
+  /** What the one who talks above the card is telling you right now */
+  const [told, point] = useState<Part>(null);
   const used = new Set<string>();
   const trades = new Map<string, Trade>();
   for (const { plan } of rows) {
@@ -163,6 +181,18 @@ export function Eight(props: Props) {
       {done && !first && mine && (
         <Tell app={app} tell={help} act="Try again" label="Who could help?" hint="Who could help?" />
       )}
+      {ours && other && (
+        <Versus
+          key={ours.key + other.key}
+          app={app}
+          pair={[speaker(ours), speaker(other)]}
+          sided={theirs?.key}
+          side={props.side}
+          begins={props.listens}
+          heard={props.heard}
+          tells={point}
+        />
+      )}
       {first && (
         <InCopy plan={first} key={first.key}>
           <Best
@@ -172,7 +202,15 @@ export function Eight(props: Props) {
             seen={seen}
             same={alike}
             had={had.current}
-            why={done && top ? whyThis(top, first, othersOf(rows, days)) : null}
+            argued={!!other}
+            told={told}
+            why={
+              theirs && ours && top && days[ours.key]
+                ? inWords(trade(real, days[ours.key]!, top, new Set()))
+                : done && top
+                  ? whyThis(top, first, othersOf(rows, days))
+                  : null
+            }
           />
         </InCopy>
       )}
@@ -182,7 +220,7 @@ export function Eight(props: Props) {
           {top && (
             <div className="rows-head">
               <h2>{done ? otherWays(shown.length) : "The others"}</h2>
-              <p>Colour shows what is different from our pick.</p>
+              <p>Colour shows what is different from {theirs ? "the plan above" : "our pick"}.</p>
             </div>
           )}
           {!box.mobile && (
@@ -204,7 +242,7 @@ export function Eight(props: Props) {
       )}
       {isAway && (
         <button type="button" className="go up" onClick={up}>
-          See our pick
+          See {theirs ? "your" : "our"} pick
         </button>
       )}
     </main>
@@ -226,6 +264,9 @@ const othersOf = (rows: { plan: Plan }[], days: Days) =>
 const otherWays = (n: number) =>
   n === 1 ? "Or this other way" : `Or one of these ${count(n).toLowerCase()}`;
 
+/** What you get for siding with somebody else than our pick. */
+const inWords = ({ gives, gets }: Trade) => `The difference: ${[gives, gets].filter(Boolean).join(". ")}`;
+
 const others = (busy: number) =>
   busy > 0
     ? `${count(busy)} ${busy === 1 ? "planner is" : "planners are"} trying another way`
@@ -233,7 +274,8 @@ const others = (busy: number) =>
 
 function whoPlanned(plans: Plan[]): string {
   if (plans.some((p) => p.earlier)) return "Eight planners, some of them recorded AI runs,";
-  return plans.every((p) => p.by === "rules") ? "Eight planners" : "Eight AI planners";
+  // One of them by rules, and "eight AI planners" would not be true.
+  return plans.some((p) => p.by === "rules") ? "Eight planners" : "Eight AI planners";
 }
 
 const agree = (same: Plan[]) => (same.length ? `${count(same.length + 1)} planners chose this` : null);
@@ -251,8 +293,15 @@ function useSeen({ app, plan, seen }: OneProps): Day | undefined {
 }
 
 /** The one we would keep, with the reasons next to it. One tap from here to the messages. */
-function Best(props: OneProps & { why: string | null; had: Had | undefined }) {
-  const { app, real, plan: fresh, span, open, same, why, without, had } = props;
+type BestProps = OneProps & {
+  why: string | null;
+  had: Had | undefined;
+  /** its planner stands above the card, next to one who disagrees */
+  argued: boolean;
+  told: Part;
+};
+function Best(props: BestProps) {
+  const { app, real, plan: fresh, span, open, same, why, without, had, argued } = props;
   const live = useSeen(props);
   // Its day comes a moment after its plan. Until then it says nothing about it, and nobody can keep it.
   const pending = fresh.doing !== null || !live;
@@ -270,26 +319,32 @@ function Best(props: OneProps & { why: string | null; had: Had | undefined }) {
   const next = app.state!.sample && answersFirst(day, plan.letters)?.to;
   const asks = day.people.find(({ key }) => key === next);
   /** What its planner is telling you right now */
-  const [part, point] = useState<Part>(null);
+  const [own, point] = useState<Part>(null);
+  const part = argued ? props.told : own;
   const [isLong, unfold] = useState(false);
   const lines = isHere && !pending ? reasons(then, day, plan, isLong || !box.mobile) : [];
   return (
     <article
-      className={"best" + (pending ? " working" : "") + (day !== live ? " before" : "")}
+      className={
+        "best" + (pending ? " working" : "") + (day !== live ? " before" : "") + (argued ? " argued" : "")
+      }
       data-plan={plan.key}
     >
-      <Pitch
-        key={plan.key}
-        app={app}
-        plan={plan}
-        words={pending ? null : inOneBreath(then, day, plan)}
-        begins={props.listens && !pending}
-        heard={props.heard}
-        tells={point}
-      />
+      {!argued && (
+        <Pitch
+          key={plan.key}
+          app={app}
+          plan={plan}
+          words={pending ? null : inOneBreath(then, day, plan)}
+          begins={props.listens && !pending}
+          heard={props.heard}
+          tells={point}
+        />
+      )}
       <div className={"why" + (part ? " told" : "")}>
         <small>
-          <b>{plan.name}</b> <q data-says={part === "creed"}>{creedOf(plan.key)}</q>
+          {argued && <Mugshot of={plan.key} />}
+          <b>{plan.name}</b> {!argued && <q data-says={part === "creed"}>{creedOf(plan.key)}</q>}
         </small>
         <h2 data-says={part === "decision"}>
           {pending ? "Finding a new way" : (isHere && decision(then, day)) || plan.name}

@@ -226,6 +226,17 @@
     gap: 12px;
   }
 }
+/* A toy that asks comes first, with the answers in reach of a thumb. What it is about comes after that. */
+@media (max-width: 850px) {
+  .invitation:has(.toy-film) .their-part {
+    order: 1;
+    margin-top: 12px;
+  }
+  .message .toy-film {
+    width: min(68vw, 32svh);
+    margin-bottom: 16px;
+  }
+}
 .address .actor {
   mask-image: radial-gradient(ellipse at center, black 52%, transparent 76%);
 }

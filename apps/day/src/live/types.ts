@@ -3,6 +3,7 @@ import type { Id } from "../../convex/_generated/dataModel";
 import type { Channel } from "../../convex/phone/photon";
 import type { Brought, Due } from "./calendar";
 
+export type Toy = "blue" | "pink";
 export type Letter = {
   /** null while it is only part of a plan */
   id: Id<"letters"> | null;
@@ -26,6 +27,8 @@ export type Letter = {
   waits: number | null;
   /** the page where they answer */
   link: string | null;
+  /** a toy that asks them by video, on the page behind the link */
+  film: { toy: Toy; state: "making" | "ready" | "failed"; url: string | null } | null;
   /** how to get it to them, for somebody you keep in your account */
   reach: { phone: string | null; email: string | null } | null;
 };
@@ -70,6 +73,8 @@ export type Owning = {
   sign(name: string): Promise<string | null>;
   /** you have sent this message on, so now it is their turn */
   passOn(letter: Letter): void;
+  /** let a toy ask them by video. null when there are no films here */
+  film: ((letter: Letter, toy: Toy) => void) | null;
   /** null when this day has nothing to do with a calendar */
   calendar: OwnCalendar | null;
   /** null when messages can't go out by mail here */

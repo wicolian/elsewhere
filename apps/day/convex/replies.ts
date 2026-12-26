@@ -5,6 +5,7 @@ import { onlyForReal, refuse } from "./access";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { QueryCtx } from "./_generated/server";
+import { filmOf } from "./agents/film";
 import { tellPlans } from "./desk";
 import { internalMutation, mutation, query } from "./elsewhere";
 import type { Ctx } from "./letters";
@@ -40,6 +41,7 @@ export const view = query({
       state: letter.state,
       note: letter.note,
       partly: letter.cant !== undefined,
+      film: day.sample === null ? await filmOf(ctx, letter._id, letter.text) : null,
       from: day.from ?? null,
       midnight: day.midnight,
       sample: day.sample !== null,

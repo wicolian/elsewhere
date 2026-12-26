@@ -16,6 +16,8 @@ export const place = words(...PLACE_KINDS);
 export const channel = words("whatsapp", "imessage");
 /** How far a mail of ours has come. `queued`: nobody has touched it. `sending`: it may be out already, so nobody sends it again. */
 export const mailState = words("queued", "sending", "sent", "unsure", "failed");
+/** The two toys that can ask for you by video. */
+export const toy = words("blue", "pink");
 export const letterState = words("held", "unneeded", "sending", "sent", "replaced", "yes", "no");
 
 /** What a plan comes to, worked out in its copy after every change. */
@@ -277,6 +279,17 @@ export default defineSchema({
     .index("by_day", ["day"])
     .index("by_ask", ["ask", "index"])
     .index("by_world", ["world"]),
+  /** A toy that says a letter out loud, made by Hedra. Only the words it was made of may stand next to it. */
+  films: defineTable({
+    day,
+    letter: v.id("letters"),
+    toy,
+    says: v.string(),
+    state: words("making", "ready", "failed"),
+    file: v.optional(v.id("_storage")),
+  })
+    .index("by_day", ["day"])
+    .index("by_letter", ["letter"]),
   /** Words on their way to becoming a day. They are deleted the moment they have been read. */
   readings: defineTable({
     day,

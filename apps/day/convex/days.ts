@@ -4,6 +4,7 @@
 import { choiceIn, loose, needsPlan, SAMPLES, withoutWish } from "day-rules";
 import type { Day } from "day-rules";
 import { v } from "convex/values";
+import { filmOf } from "./agents/film";
 import { accountOf, checkVisitor, enter, key, newToken, refuse } from "./access";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
@@ -150,6 +151,8 @@ export const view = query({
             waits: owner && !ctx.world && state === "sent" ? (waits ?? null) : null,
             /** The link this person answers with. Only the owner may pass it on. */
             token: owner && !ctx.world ? await tokenOf(_id) : null,
+            /** The toy that asks them by video. */
+            film: owner && !ctx.world && !sample ? await filmOf(ctx, _id, text) : null,
             /** How to get it to them, when this is somebody the account keeps. */
             reach: reach.get(to) ?? null,
           }),

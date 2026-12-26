@@ -23,6 +23,7 @@ const TABLES = [
   "asks",
   "replies",
   "readings",
+  "films",
   "events",
 ] as const;
 
@@ -36,7 +37,10 @@ export const wipe = internalMutation({
         .query(table)
         .withIndex("by_day", (q) => q.eq("day", day))
         .take(left);
-      for (const { _id } of rows) await ctx.db.delete(_id);
+      for (const row of rows) {
+        if ("file" in row && row.file) await ctx.storage.delete(row.file);
+        await ctx.db.delete(row._id);
+      }
       left -= rows.length;
       if (left === 0) return void (await ctx.scheduler.runAfter(0, internal.sweep.wipe, { day }));
     }

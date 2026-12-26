@@ -10,4 +10,6 @@ export const NAME_CHARS = 40,
   TITLE_CHARS = 80,
   NOTE_CHARS = 200,
   LETTER_CHARS = 600,
+  /** About twenty seconds of talking. */
+  FILM_CHARS = 320,
   TEXT_CHARS = 4_000;

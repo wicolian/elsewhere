@@ -1,0 +1,93 @@
+import { inside } from "day-rules";
+import { useEffect, useRef, useState } from "react";
+import type { Letter, Toy } from "../../live/types";
+import "./film.css";
+
+const TOYS: { key: Toy; name: string }[] = [
+  { key: "blue", name: "The toy with the blue cap" },
+  { key: "pink", name: "The toy in the pink shirt" },
+];
+const faceOf = (toy: Toy) => `/talk/toy-${toy}.jpg`;
+
+/** A toy says the message. It never starts by itself: whoever opens a link may sit in a quiet room. */
+export function Film({ toy, url }: { toy: Toy; url: string }) {
+  const film = useRef<HTMLVideoElement>(null);
+  const [src, load] = useState<string>();
+  const [isPlaying, play] = useState(false);
+  // As a whole and not in pieces: Safari plays no film from a server that cannot send it in pieces.
+  useEffect(() => {
+    let made = "",
+      gone = false;
+    fetch(url)
+      .then((got) => (got.ok ? got.blob() : Promise.reject(new Error("no film"))))
+      .then((blob) => gone || load((made = URL.createObjectURL(blob))))
+      .catch(() => {});
+    return () => {
+      gone = true;
+      if (made) URL.revokeObjectURL(made);
+    };
+  }, [url]);
+  return (
+    <div className="film">
+      <video
+        ref={film}
+        src={src}
+        poster={faceOf(toy)}
+        playsInline
+        onPlay={() => play(true)}
+        onPause={() => play(false)}
+        onEnded={() => play(false)}
+      />
+      {!isPlaying && (
+        <button type="button" disabled={!src} onClick={() => void film.current?.play()}>
+          Play the message
+        </button>
+      )}
+    </div>
+  );
+}
+
+type Props = { name: string; letter: Letter; make(toy: Toy): void };
+
+/** Let a toy ask for you. It is there when they open the link, and the message is fine without it. */
+export function AskByFilm({ name, letter: { film }, make }: Props) {
+  const [isChoosing, choose] = useState(false);
+  if (film?.state === "making")
+    return (
+      <span className="filming" role="status">
+        <img src={faceOf(film.toy)} alt="" />
+        <small>Making the video. It takes about half a minute.</small>
+      </span>
+    );
+  if (film?.state === "ready" && film.url)
+    return (
+      <span className="filmed">
+        <Film toy={film.toy} url={film.url} />
+        <small>{inside(name)} sees this first when the link opens.</small>
+      </span>
+    );
+  if (!isChoosing)
+    return (
+      <button type="button" className="quiet" onClick={() => choose(true)}>
+        {film ? "The video did not work. Try again" : "Let a toy ask by video"}
+      </button>
+    );
+  return (
+    <span className="filming">
+      {TOYS.map(({ key, name }) => (
+        <button
+          key={key}
+          type="button"
+          aria-label={name}
+          onClick={() => {
+            choose(false);
+            make(key);
+          }}
+        >
+          <img src={faceOf(key)} alt="" />
+        </button>
+      ))}
+      <small>Who should ask? Hedra makes the video from this message.</small>
+    </span>
+  );
+}

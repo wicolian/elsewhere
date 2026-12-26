@@ -40,8 +40,15 @@ export function Privacy() {
             </p>
             <p>
               On a sample day, two of the eight planners think with a model at Hedra, a company that makes
-              talking video. They see that made-up day and what you type into it. They never get a day of
-              your own.
+              talking video. They see that made-up day and what you type into it. They never get a day of your
+              own.
+            </p>
+          </details>
+          <details>
+            <summary>A toy that asks for you</summary>
+            <p>
+              Only when you press the button. Hedra then gets the words of that one message, reads them out
+              loud and makes the video. The video is kept with your day and deleted with it.
             </p>
           </details>
           <details>

@@ -22,11 +22,13 @@ export function Review({ app, real, day, plan, clashes, back }: Props) {
   const [from, setFrom] = useState(() => app.state!.from ?? account.name ?? lastName());
   const [drafts, set] = useState<Record<string, string>>({});
   const [settled, settle] = useState<Settled>({});
-  const [saving, busy] = useState(false);
-  const [saved, confirm] = useState(false);
+  const yours = toTell(real, day);
+  // Nobody to tell and nothing to settle: they said "Keep this plan", and that is that.
+  const [isPlain] = useState(!letters.length && !yours.length && !clashes.length);
+  const [saving, busy] = useState(isPlain);
+  const [saved, confirm] = useState(isPlain);
   const [error, warn] = useState("");
   const committed = useRef(false);
-  const yours = toTell(real, day);
   const changed = letters.filter((l) => drafts[l.to] !== undefined && drafts[l.to]!.trim() !== l.text);
   const unresolved = clashes.some((c) => !settled[c.key]);
   const sends = !!sample;
@@ -76,6 +78,13 @@ export function Review({ app, real, day, plan, clashes, back }: Props) {
     });
   }, [saved, app, changed.length, key, settled, unresolved, plan.problems.length]);
 
+  if (isPlain && saving)
+    return (
+      <main className="review" role="status">
+        <Landscape id={key} day={day} real={real} view="messages" />
+        <h1>Keeping the plan</h1>
+      </main>
+    );
   return (
     <main className="review">
       <Landscape id={key} day={day} real={real} view="messages" />

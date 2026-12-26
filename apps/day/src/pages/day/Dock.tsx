@@ -2,6 +2,7 @@ import { nameOf } from "day-rules";
 import { useState } from "react";
 import type { DayApp, Letter } from "../../live/types";
 import { hasNews, YourCalendar } from "./Calendar";
+import { AskByFilm } from "./Film";
 import { PassOn } from "./PassOn";
 import { isStuck, isYours } from "./words";
 
@@ -110,6 +111,13 @@ export function Answers({ app }: { app: DayApp }) {
             </p>
             {app.owning && letter.state === "sent" && (!letter.mail || isStuck(letter.mail)) && (
               <PassOn name={nameOf(day, letter.to)} letter={letter} sent={() => app.owning!.passOn(letter)} />
+            )}
+            {app.owning?.film && letter.asks && letter.state === "sent" && (
+              <AskByFilm
+                name={nameOf(day, letter.to)}
+                letter={letter}
+                make={(toy) => app.owning!.film!(letter, toy)}
+              />
             )}
           </li>
         ))}

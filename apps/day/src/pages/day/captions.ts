@@ -26,6 +26,10 @@ export function difference(day: Day, t: Thing, was?: Thing) {
   if (t.doer !== was.doer) return nameOf(day, t.doer);
   if (t.where !== was.where) return t.place === "home" ? "At home" : t.where;
   if (t.end !== was.end) return "Ends " + clock(t.end);
+  if (t.ride !== was.ride && t.ride && t.ride !== "lost") {
+    const driver = day.people.find(({ key }) => key === t.ride);
+    return driver ? `${driver.name} drives` : "By taxi";
+  }
   const lost = was.with.find((k) => !t.with.includes(k));
   return lost ? "Without " + nameOf(day, lost) : "";
 }
@@ -62,13 +66,20 @@ export function cost(day: Day, plan: Plan, plans: Plan[]) {
   );
   // One line fits two of them, and two say more about a day than one.
   const says = briefly(day, deltas).slice(0, 2);
-  return says.length ? says.join(", ") : (deltas[0]?.says ?? "No changes");
+  return says.length ? inLine(says).join(", ") : (deltas[0]?.says ?? "No changes");
 }
 
 /** Every thing that changes in a few words. What is too small to say is left out. */
 function briefly(day: Day, changes: Plan["changes"]): string[] {
-  const says = new Map<string, string>();
-  for (const { kind, thing } of changes) {
+  const says = new Map<string, string>(),
+    rides = new Map<string, string[]>();
+  for (const { kind, thing, says: full } of changes) {
+    // "You take a taxi to the gym and to Leo’s school" is one thing to know, and not two.
+    const [, way, goal] = (kind === "ride" && /^(.+?) to (.+)\.$/.exec(full)) || [];
+    if (way && goal) {
+      rides.set(way, [...(rides.get(way) ?? []), goal]);
+      continue;
+    }
     const t = day.things.find((t) => t.key === thing);
     const does = t && !t.light && brief(day, kind, t);
     if (!does) continue;
@@ -82,7 +93,7 @@ function briefly(day: Day, changes: Plan["changes"]): string[] {
         : (before ?? does),
     );
   }
-  return [...says.values()];
+  return [...says.values(), ...[...rides].map(([way, goals]) => `${way} to ${goals.join(" and to ")}`)];
 }
 function brief(day: Day, kind: Plan["changes"][number]["kind"], t: Thing): string | null {
   const label = title(t);
@@ -109,6 +120,8 @@ function brief(day: Day, kind: Plan["changes"][number]["kind"], t: Thing): strin
   }
 }
 
+/** In the middle of a line "You" is not the start of anything. */
+const inLine = (says: string[]) => says.map((one, i) => (i ? one.replace(/^You\b/, "you") : one));
 const some = (words: string[], most: number) =>
   words.length > most ? [...words.slice(0, most), `${words.length - most} more`] : words;
 
@@ -126,7 +139,10 @@ export function reasons(real: Day, day: Day, plan: Plan): { label: string; says:
       const what = child ? `has ${child.name}` : `covers ${title(t)}`;
       return `${nameOf(day, t.doer)} ${what} from ${clock(t.start)} to ${clock(t.end)}`;
     });
-  const gives = briefly(day, plan.changes);
+  const short = briefly(day, plan.changes);
+  // Never a plan that is fixed without a word about how.
+  const gives =
+    care.length || short.length ? short : plan.changes.slice(0, 2).map(({ says }) => says.replace(/\.$/, ""));
   const asks = named(
     day,
     plan.letters.filter((l) => l.asks),
@@ -134,7 +150,7 @@ export function reasons(real: Day, day: Day, plan: Plan): { label: string; says:
   const tells = plan.letters.length - asks.length;
   return [
     { label: "Stays", says: stays.length ? list(some(stays, 3)) : "" },
-    { label: "Changes", says: list([...some(care, 1), ...some(gives, 4)]) },
+    { label: "Changes", says: list(inLine([...some(care, 1), ...some(gives, 4)])) },
     {
       label: "Asks",
       says: asks.length

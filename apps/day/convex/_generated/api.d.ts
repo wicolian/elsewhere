@@ -11,6 +11,7 @@
 import type * as access from "../access.js";
 import type * as account from "../account.js";
 import type * as agents_copies from "../agents/copies.js";
+import type * as agents_film from "../agents/film.js";
 import type * as agents_hedra from "../agents/hedra.js";
 import type * as agents_planner from "../agents/planner.js";
 import type * as ask from "../ask.js";
@@ -86,6 +87,7 @@ declare const fullApi: ApiFromModules<{
   access: typeof access;
   account: typeof account;
   "agents/copies": typeof agents_copies;
+  "agents/film": typeof agents_film;
   "agents/hedra": typeof agents_hedra;
   "agents/planner": typeof agents_planner;
   ask: typeof ask;

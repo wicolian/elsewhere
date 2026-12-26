@@ -1,4 +1,4 @@
-import type { GenericDataModel, GenericMutationCtx, GenericQueryCtx } from "convex/server";
+import type { GenericActionCtx, GenericDataModel, GenericMutationCtx, GenericQueryCtx } from "convex/server";
 import type { Value } from "convex/values";
 import { ElsewhereError } from "../errors.js";
 import { advance } from "./advance.js";
@@ -13,8 +13,10 @@ import type { Env } from "./timeline.js";
 import type { Clash, Diff, MergeResult, Seen, Settle, WorldId, WorldInfo } from "./types.js";
 
 /** Each function asks only for what it uses, so most of them also work in an action. */
-type CanRead = Pick<GenericQueryCtx<any>, "runQuery">;
-type CanRun = Pick<GenericMutationCtx<any>, "runQuery" | "runMutation">;
+type CanRead = Pick<GenericQueryCtx<any>, "runQuery"> | Pick<GenericActionCtx<any>, "runQuery">;
+type CanRun =
+  | Pick<GenericMutationCtx<any>, "runQuery" | "runMutation">
+  | Pick<GenericActionCtx<any>, "runQuery" | "runMutation">;
 type CanReadRows<DataModel extends GenericDataModel> = Pick<GenericQueryCtx<DataModel>, "db" | "runQuery">;
 type CanWriteRows<DataModel extends GenericDataModel> = Pick<
   GenericMutationCtx<DataModel>,

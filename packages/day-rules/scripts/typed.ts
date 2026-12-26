@@ -1,13 +1,14 @@
-// How well the rules read ordinary days off a phone, and whether what they read can be saved: node scripts/typed.ts [phone | fresh] [bad]
+// How well the rules read ordinary days off a phone, and whether what they read can be saved: node scripts/typed.ts [phone | second | fresh] [bad]
 // The rules are what the page shows while somebody types, and what they read is the day that gets built. With "bad" it shows every
 // day with a mistake in it. The answers are in test/typed, and were written down before the rules saw the words.
 import { applyShock, choiceIn, plan, problems, TEMPERS } from "../src/index.ts";
 import { FRESH } from "../test/typed/fresh.ts";
 import { PHONE } from "../test/typed/phone.ts";
 import { score, troubleOf } from "../test/typed/score.ts";
+import { SECOND } from "../test/typed/second.ts";
 
 const [which = "phone", bad] = process.argv.slice(2);
-const days = which === "fresh" ? FRESH : PHONE;
+const days = which === "fresh" ? FRESH : which === "second" ? SECOND : PHONE;
 const time = (m: number) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`;
 
 const count = { right: 0, asked: 0, wrong: 0, saved: 0, explained: 0, stuck: 0 };

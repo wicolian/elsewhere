@@ -1,5 +1,6 @@
 // @vitest-environment node
 // Talking to a planner. Mastra, the worlds and the rules are the real ones. Only the model and the voice are not.
+import { letters } from "day-rules";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { api } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
@@ -116,6 +117,27 @@ test("an offer is only taken by its owner, and only while it works", async () =>
     await a.t.mutation(api.talk.desk.undo, mine);
     expect(await things(mine.world)).toEqual(before);
   }
+});
+
+test("whoever wants fewer people asked gets that, whatever the model says it did", async () => {
+  const asked = async () => {
+    const [real, copy] = await Promise.all(
+      [{}, { world: mine.world }].map((more) => a.view(day, { visitor: ME, ...more })),
+    );
+    return letters(real!.day, copy!.day).flatMap(({ asks, to }) => (asks ? [to] : []));
+  };
+  // It says that it is done, and asks one person more.
+  const askMaya: typeof turn = [["hand", { thing: "standup", to: "maya" }]];
+  turn = askMaya;
+  expect(await say("Lunch another day, and don’t ask Maya")).toMatchObject({ changed: false });
+  expect(await asked()).not.toContain("maya");
+
+  turn = askMaya;
+  expect(await say("This still asks four people. Can you ask only Dad?")).toMatchObject({
+    changed: true,
+    follows: "Only Dad has to say yes now.",
+  });
+  expect(await asked()).toEqual(["dad"]);
 });
 
 test("the rules do what they know when the model is gone", async () => {

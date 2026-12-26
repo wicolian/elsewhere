@@ -6,9 +6,9 @@ import { Agent } from "@mastra/core/agent";
 import { noopLogger } from "@mastra/core/logger";
 import { createTool } from "@mastra/core/tools";
 import { v } from "convex/values";
-import type { FunctionReturnType } from "convex/server";
 import {
   changes,
+  clock,
   hourNotIn,
   LEVERS,
   LeverError,
@@ -16,6 +16,7 @@ import {
   plan,
   pull,
   TEMPERS,
+  upper,
   ways,
   wishesIn,
   withWishes,
@@ -29,22 +30,15 @@ import type { Pull } from "../crew";
 import { SPEND_PER_TALK, TALK_MS, TALK_ROUNDS, TOKENS_PER_REPLY } from "../limits";
 import { report, watched } from "../report";
 import { costOf, howWeAsk, theModel } from "../think";
-import { cantAloud, doneAloud, LOST, nearlyAloud, wordsAloud } from "./aloud";
+import { cantAloud, changedAloud, doneAloud, LOST, nearlyAloud, wordsAloud } from "./aloud";
+import { byHand, byRules, byWhom, extra, follows } from "./known";
 import { answer } from "./desk";
+import { mayIn, nothing, saidNo, SO } from "./job";
+import type { Did, Job } from "./job";
 import { hourIn, plainly, split, thingsIn, whoHas } from "./plain";
-import type { Wish } from "./plain";
-import {
-  after,
-  followsFrom,
-  isSo as isLikeThat,
-  missing,
-  offersAbout,
-  offersFor,
-  pullsOf,
-  whyNot,
-  worst,
-} from "./rules";
+import { missing, offersAbout, offersFor, whyNot, worst } from "./rules";
 import type { Offer } from "./rules";
+import { doerIn, handIn, isNeverSo, notDone, thingsNotPeople, whoAgrees, whoIsAsked, whomIn } from "./whom";
 
 type Answer = { says: string; changed: boolean; follows: string; offers: Offer[] };
 
@@ -58,13 +52,22 @@ export const say = action({
       // "Can the dentist be at 3? And who has Leo then?" First the one, and then the other about the day that comes of it.
       const text = wants && asks ? wants : began.text;
       const { wishes, rest } = wishesIn(began.real, text);
-      const job: Job = { ...began, text, asked: withWishes(began.real, wishes) };
+      const whom = wants ? whomIn(began.now, wants) : null;
+      const spared = (whom?.not ?? []).map((who) => ({ kind: "spare" as const, who }));
+      const job: Job = { ...began, text, whom, asked: withWishes(began.real, [...spared, ...wishes]) };
       const mind = talkTo(job);
-      const wish = wants && !wishes.length ? plainly(job.now, wants) : null;
-      const known = wants ? null : whoHas(job.now, text, null);
+      const wish = wants && !wishes.length && !whom ? plainly(job.now, wants) : null;
+      const known = wants ? null : (whoHas(job.now, text, null) ?? whoAgrees(job.real, job.now, text));
       // What the rules know takes nobody to think about, and neither does a wish that this plan does already.
-      const isSo = !!wishes.length && !rest.trim() && !missing(job, job.now).length;
-      const isPlain = !!known || !!wish || isSo;
+      const isSo =
+        (!!wants && !whom && isNeverSo(job.now, wants)) ||
+        (!!wishes.length && !rest.trim() && !missing(job, job.now).length && !extra(job, job.now));
+      // Whom to ask is for the rules, when nothing else is said about a thing or an hour.
+      const people =
+        whom && !thingsNotPeople(job.now, wants).length && !hourIn(job.now, null, wants) ? whom : null;
+      const hand = wants && !wishes.length && !whom && !wish ? handIn(job.now, wants) : null;
+      const handed = hand && byHand(job, hand);
+      const isPlain = !!known || !!wish || isSo || !!people || !!handed;
       let did: Did;
       try {
         did = known
@@ -73,7 +76,9 @@ export const say = action({
             ? byRules(job, wish)
             : isSo
               ? { ...nothing(job), says: SO }
-              : await byThinking(job, mind);
+              : people
+                ? byWhom(job, people)
+                : (handed ?? (await byThinking(job, mind)));
         const { day } = did;
         if (did.changed)
           await ctx.runMutation(internal.talk.desk.change, {
@@ -87,47 +92,16 @@ export const say = action({
       } finally {
         // Nobody knows what an answer that never came has cost.
         const spent = mind.spent() || (isPlain ? 0 : SPEND_PER_TALK);
-        await ctx.runMutation(internal.crew.giveBack, { unused: Math.max(0, SPEND_PER_TALK - spent) });
+        // Others give back at the same moment. Without this one today has a cent less, and nobody loses their answer over it.
+        await ctx
+          .runMutation(internal.crew.giveBack, { unused: Math.max(0, SPEND_PER_TALK - spent) })
+          .catch((error: unknown) => report("talk.say", error));
       }
       const { says, changed, day, offers } = did;
       await ctx.runMutation(internal.talk.desk.answered, { agent: job.agent, said: says });
-      return { says, changed, offers, follows: changed ? followsFrom(job, day) : "" };
+      return { says, changed, offers, follows: changed ? follows(job, day) : "" };
     }),
 });
-
-type Began = FunctionReturnType<typeof internal.talk.desk.begin>;
-/** `asked`: the day before any plan, with what they have just asked for, when the rules know such a wish. */
-type Job = Began & { asked: Day };
-/** What became of it: the day in this plan now, and what to say about it. */
-type Did = { day: Day; pulls: Pull[]; isAfresh: boolean; says: string; changed: boolean; offers: Offer[] };
-
-const SO = "This plan does that already.";
-const nothing = ({ now }: Job): Did => ({
-  ...{ day: now, pulls: [], isAfresh: false, says: "", changed: false, offers: [] },
-});
-const mayIn = ({ temper, not, now }: Job) => ({
-  temper: TEMPERS.find(({ key }) => key === temper)!,
-  can: ({ args }: Pick<Pull, "args">) => !saidNo(not, now, args),
-});
-const saidNo = (not: Began["not"], day: Day, args: Pull["args"]) => {
-  const title = day.things.find(({ key }) => key === args.thing)?.title;
-  return !!title && not.some(({ who, titles }) => who === args.to && (titles?.includes(title) ?? true));
-};
-
-/** One thing at one hour. The rules do it as it was said or not at all, and then they know what does work. */
-function byRules(job: Job, wish: Wish): Did {
-  if (isLikeThat(wish)) return { ...nothing(job), says: SO };
-  const pulls = pullsOf(job, wish) as Pull[] | null;
-  const day = pulls ? after(job.now, pulls) : `No ${wish.how} hour works for ${nameThing(wish.thing)}.`;
-  const wrong = typeof day === "string" ? undefined : worst(missing(job, day), [wish.thing.key]);
-  if (typeof day !== "string" && !wrong)
-    return { ...nothing(job), day, pulls: pulls!, says: doneAloud(changes(job.now, day)), changed: true };
-  return {
-    ...nothing(job),
-    says: cantAloud(typeof day === "string" ? day : whyNot(day, wrong!)),
-    offers: offersFor(job, wish, mayIn(job)),
-  };
-}
 
 /** Everything else is for the model. What it did is only true when the rules say that it works. */
 async function byThinking(job: Job, mind: ReturnType<typeof talkTo>): Promise<Did> {
@@ -142,26 +116,39 @@ async function byThinking(job: Job, mind: ReturnType<typeof talkTo>): Promise<Di
     problem = error;
   }
   const tried = mind.end();
-  const again = problem || missing(job, tried.day).length ? afresh(job) : null;
+  const again = problem || missing(job, tried.day).length ? planAgain(job) : null;
   if (problem && !again)
     refuse("I lost my train of thought. Say that again, or tap a building to change it yourself.");
   const { day, pulls, isAfresh } = again ?? tried;
+  // It may have done the rest of what they said, and forgotten whom they want left alone.
+  if (job.whom && extra(job, day)) return byWhom(job, job.whom, again ?? tried);
   const named = thingsIn(now, text),
     about = named.map(({ key }) => key);
   const wrong = worst(missing(job, day), about);
   const did = changes(now, day);
-  if (did.length && !wrong)
+  const [thing, another] = named;
+  const at = thing && !another && hourIn(now, thing, text);
+  // It works, and it is not what they said. Then it is not done, whatever the model says.
+  const isLate =
+    at && !WANTS_IT_OFF.test(text) && !day.things.some(({ key, start }) => key === thing.key && start === at);
+  const other =
+    !did.length || wrong
+      ? null
+      : isLate
+        ? `${upper(nameThing(thing))} can’t be at ${clock(at)}.`
+        : notDone(now, day, text);
+  const canTell = named.length || job.whom || job.asked !== job.real || doerIn(now, text);
+  const aloud = hourNotIn(day, text) ? nearlyAloud : canTell ? doneAloud : changedAloud;
+  if (did.length && !wrong && !other)
     return {
       ...{ day, pulls, isAfresh, changed: true, offers: [] },
       // Made again from the start, so it is told from the start too.
-      says: (hourNotIn(day, text) ? nearlyAloud : doneAloud)(isAfresh ? changes(job.real, day) : did),
+      says: aloud(isAfresh && !job.whom ? changes(job.real, day) : did),
     };
-  const words = wrong ? null : wordsAloud(tried.said, text);
+  const words = wrong || other ? null : wordsAloud(tried.said, text);
   if (words) return { ...nothing(job), says: words };
-  const no = tried.no || (wrong ? whyNot(day, wrong) : "");
+  const no = tried.no || other || (wrong ? whyNot(day, wrong) : "");
   if (!no) return { ...nothing(job), says: LOST };
-  const [thing, another] = named;
-  const at = thing && hourIn(now, thing, text);
   const offers =
     thing && !another
       ? offersFor(job, at ? { thing, how: "at", at } : { thing, how: "later" }, mayIn(job))
@@ -172,7 +159,7 @@ async function byThinking(job: Job, mind: ReturnType<typeof talkTo>): Promise<Di
 /** `no`: what was in the way of the thing they asked for. What it ran into with anything else is nothing they asked about. */
 type Tried = { day: Day; pulls: Pull[]; said: string; no: string; isAfresh: boolean };
 /** "Not Dad" can be too much to mend in a plan that leans on Dad. Then the rules make this planner's plan again, without him. */
-function afresh(job: Job): Tried | null {
+function planAgain(job: Job): Tried | null {
   if (job.asked === job.real) return null;
   const { day, pulls } = plan(job.asked, job.temper);
   return missing(job, day).length ? null : { day, pulls: pulls as Pull[], said: "", no: "", isAfresh: true };
@@ -281,7 +268,7 @@ const instructions = ({ name, says }: Temper) =>
   `You are one of eight small planners. A day fell apart, and this is your plan for it: "${name}". ${says}
 The person whose day it is talks to you about your plan.
 
-When they want something changed, do it with the tools, all in one turn. Do what they ask and nothing else. When your plan does it already, use no tool and say so. When a tool did it and something doesn't work because of that, you are not finished: mend it with as few levers as you can, such as having it at home. Check that the hour and the person are the ones they said. A thing that is off today or waits for another day has to be brought back before you can move it. Only once your tools did it, answer "Done" and nothing more. When there is no way to do what they ask, do nothing else in its place: stop, and say why in one sentence.
+When they want something changed, do it with the tools, all in one turn. Do what they ask and nothing else. When your plan does it already, use no tool and say so. When a tool did it and something doesn't work because of that, you are not finished: mend it with as few levers as you can, such as having it at home. Check that the hour and the person are the ones they said. A thing that is off today or waits for another day has to be brought back before you can move it. When they want fewer people asked, or somebody left out, check who has to say yes afterwards. Only once your tools did it, answer "Done" and nothing more. When there is no way to do what they ask, do nothing else in its place: stop, and say why in one sentence.
 "Can Maya do it?" and "can it be at 3?" ask you to do it, so try. When they only ask something, such as "who", "when", "what about" or "would you", use no tool. Answer from the day in one or two short sentences, in plain words, the way you would say it out loud, to them as "you". Say so when the day does not tell you. Say times like "3 pm", and never a key or a minute.
 The messages to people write themselves from the plan, so you can't send or write one.
 Nothing has been sent, booked or changed for real. That only happens when they keep this plan.
@@ -294,5 +281,7 @@ const told = (real: Day, now: Day, text: string) => `The day in your plan:
 ${tellDay(now)}
 
 What your plan changed: ${JSON.stringify(changes(real, now).map(({ says }) => says))}
+
+Who has to say yes to it, all of them: ${JSON.stringify(whoIsAsked(real, now))}
 
 They say: ${JSON.stringify(text)}`;

@@ -4,7 +4,7 @@ import { clock, hourNotIn, inside, nameOf, nameThing, upper } from "day-rules";
 import type { Day, Minute, Pull, Thing } from "day-rules";
 
 const HALF_A_DAY = 720;
-const flat = (text: string) => text.toLowerCase().replace(/[’‘`´]/g, "'");
+export const flat = (text: string) => text.toLowerCase().replace(/[’‘`´]/g, "'");
 const wordsOf = (text: string): string[] =>
   flat(text)
     .replace(/(?<=\p{L})-(?=\p{L})/gu, "")
@@ -34,7 +34,8 @@ export function thingsIn(day: Day, text: string): Thing[] {
   return found.filter(({ fits }) => fits === most).map(({ thing }) => thing);
 }
 
-const ASKS = /^(?:and |but |so |then )*(?:who|what|when|where|how|why|which|is|are|does|do|did|will)\b/i;
+const ASKS =
+  /^(?:and |but |so |then )*(?:who|what|when|where|how|why|which|is|are|does|do(?! (?:not|it|this|that)\b| (?:the|my|our) [^?]*$)|did|will)\b/i;
 /** What they want done, and what they want to know. */
 export function split(text: string): { wants: string; asks: string } {
   const parts = text

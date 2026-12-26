@@ -4,9 +4,9 @@
 
 You want to move Saturday’s dinner. Drag it to Sunday, and Dad sees it move in his own weekend, next to the choir you did not know about. He puts it at five. Or just talk to him: say “You can sing for us!” and he answers out loud, gives up choir and moves dinner himself. Until you both say yes it is a live copy of the database, and nothing has changed for anybody. **[Drag dinner](https://elsewhere.kelashik.in)**, and Dad answers with a face and a voice.
 
-## Your day fell apart. Eight ways to fix it.
+## Now a whole day falls apart
 
-School calls: Leo has a fever. The dentist, the pitch, lunch with Dad and the birthday dinner no longer fit. Eight AI planners each fix the whole day, each in its own live copy of the database. Open one, change it, keep it. Only then does anybody get a message, with a link to say yes or no.
+School calls: Leo has a fever. The dentist, the pitch, lunch with Dad and the birthday dinner no longer fit. Eight AI planners each fix the whole day, each in its own live copy of the database. Open one, change it, and keep it. Then show everybody the way you showed Dad: each person sees their own day, with only their part in colour, and says yes or no.
 
 **[Break a day now](https://elsewhere.kelashik.in/demo?broke=fever&see=eight)**. No account, nothing to install. Or [watch the film](https://youtu.be/FolxBHMc8mY), two minutes ([download it](https://github.com/wicolian/elsewhere/raw/main/film/elsewhere.mp4)).
 
@@ -36,7 +36,7 @@ await worlds.merge(ctx, world); // keep it, in one transaction
 2. [Break a sample day](https://elsewhere.kelashik.in/demo?broke=fever&see=eight) and ask for a day that works.
 3. Two planners who disagree each say why. Tap who is right: that one makes your day, and tells you its plan. Each of the eight has a face, filmed with Hedra, and a voice of its own.
 4. Look inside and say what you want different: "Can the dentist be at four?" It changes its own copy, and takes it back with one tap.
-5. Keep it. On this made-up day you get the phone of one of the people. Say no, and all eight go again around them.
+5. Keep it, and see what each person is about to be shown. On this made-up day you then get the phone of one of them. Say no, and all eight go again around them.
 6. [Type or say your own day](https://elsewhere.kelashik.in/new), or [keep it in step with your Google calendar](https://elsewhere.kelashik.in/connect/calendar).
 7. [A whole team in one town](https://elsewhere.kelashik.in/team): somebody is out sick, and one plan moves several days at once.
 8. [Three agents, three copies of a shop](https://elsewhere.kelashik.in/dry-run): see what an agent would do before it does it, or let in an AI of your own over MCP.

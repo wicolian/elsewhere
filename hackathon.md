@@ -49,9 +49,9 @@ await worlds.merge(ctx, world); // keep it, in one transaction
 - **Or just talk to Dad.** Say "You can sing for us!" and he gives up choir, out loud, and moves dinner himself. He is an agent
   in the same copy, and rules check each move: never his choir without a reason from you, never a word he does not keep
   (`apps/day/convex/weekend/chat.ts`, `apps/day/convex/weekend/mouth.ts`).
-- **Your day fell apart** (`/demo`): eight planners mend the same day at the same time, each in a world of its own
+- **Now a whole day falls apart** (`/demo`): eight planners mend the same day at the same time, each in a world of its own
   (`apps/day/convex/agents/copies.ts`, `apps/day/convex/agents/planner.ts`, `apps/day/convex/crew.ts`). Walk
-  into one, change it, keep it. Then the messages go, people answer from a link, and a no sets the eight to work again.
+  into one, keep it, and each person is shown their own day with only their part in colour. A no sets the eight to work again.
 - **The planners are people you meet.** Each of the eight is a toy with a face, a voice and one belief: "A promise is a
   promise." Two who disagree argue on film and you say who is right: that one makes your day
   (`apps/day/src/pages/day/Versus.tsx`, `apps/day/public/crew`). The school calls you, Dad says no out loud, and on a day of

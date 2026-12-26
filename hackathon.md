@@ -5,7 +5,7 @@
 - **What it does:** Show people a change to your plans instead of asking about it. It is a live copy of the database until everybody says yes. When a whole day breaks, eight planners each mend it in a copy of their own, and you keep one.
 - **Live app:** https://elsewhere.kelashik.in
 - **Repo:** https://github.com/wicolian/elsewhere
-- **Film:** https://youtu.be/FolxBHMc8mY
+- **Film:** https://youtu.be/QK6-AczsRRk
 - **Frontend:** Convex static hosting
 - **Convex deployment:** https://mellow-iguana-961.convex.cloud
 - **Components:** convex-elsewhere (ours, written for this event), @convex-dev/rate-limiter, @photon-ai/convex, @convex-dev/static-hosting
@@ -14,7 +14,7 @@
 - **Auth:** WorkOS
 - **AI models:** openai/gpt-6-luna, through Convex's AI gateway; deepseek-v4.1-flash-1017-fast and hedra-avatar, at Hedra
 - **Started:** 2026-12-25T15:05:24Z
-- **Last updated:** 2026-12-26T14:45:00Z
+- **Last updated:** 2026-12-26T16:17:00Z
 
 ## The part to look at first: live copies of a running database
 

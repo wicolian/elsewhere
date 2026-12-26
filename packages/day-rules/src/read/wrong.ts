@@ -60,7 +60,7 @@ import {
   WANTS_ME,
   WEATHER,
 } from "./sounds.ts";
-import { isArrival, awayIn, notThere } from "./wrong-places.ts";
+import { arrivesAfter, awayIn, isArrival, notThere } from "./wrong-places.ts";
 import {
   away,
   fetch,
@@ -145,6 +145,13 @@ export function wrongWith(day: Day, clauses: readonly News[], people: People): T
     each.push(does);
     guessedWay.push(!!does && does.travel !== null && !clause.length());
   }
+  // "My train is cancelled and I will be two hours late": that is how long it takes them, so nobody guesses a longer way.
+  const late = each.find((one) => one?.blocks.some(({ not }) => not === null));
+  if (late && guessedWay.includes(true)) {
+    for (const [i, isGuessed] of guessedWay.entries())
+      if (isGuessed) [each[i], guessedWay[i]] = [{ ...each[i]!, blocks: late.blocks, travel: null }, false];
+    shock.travel = Math.max(0, ...each.map((one) => one?.travel ?? 0)) || null;
+  }
   shock.says = [...new Set(heard)].join(" ");
   return { shock, each, guessedWay, missed, guessed };
 }
@@ -189,7 +196,8 @@ const CHECKS: readonly Check[] = [
   // Above every other hour: "I can't get to the office before 12" is about where they are, and moves nothing by itself.
   { when: (c) => c.hasTime && awayIn(c.low), does: notThere, orGoOn },
   {
-    when: (c) => c.hasTime && !c.about && isArrival(c.low) && c.sounds(/\binstead\b/),
+    when: (c) =>
+      c.hasTime && !c.about && isArrival(c.low) && (c.sounds(/\binstead\b/) || arrivesAfter(c.low)),
     does: notThere,
     orGoOn,
   },

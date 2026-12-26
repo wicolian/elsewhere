@@ -97,6 +97,27 @@ test("what does not work is not done, and no planner says that it did it", async
   expect((await say("Is it all right like this?")).says).not.toMatch(/moved|told/);
 });
 
+test("an offer is only taken by its owner, and only while it works", async () => {
+  const before = await things(mine.world);
+  const take = (pulls: object[], more = {}) =>
+    a.t.mutation(api.talk.desk.take, { ...mine, pulls: pulls as never, ...more });
+  const { says, changed, offers } = await say("Dentist at 11:30");
+  expect(changed).toBe(false);
+  expect(says).toMatch(/the dentist is 11:30 am to 12:10 pm, and the big pitch is 11:30 am to 12:30 pm/);
+  expect(offers).toHaveLength(2);
+
+  expect(await refusal(take(offers[0]!.pulls, { visitor: STRANGER }))).not.toBe("nothing was refused");
+  // A browser can send what it likes: this is the clash the planner has just refused.
+  expect(await refusal(take([{ name: "move", args: { thing: "dentist", start: 690 } }]))).toMatch(/not work/);
+  expect(await things(mine.world)).toEqual(before);
+
+  for (const { pulls } of offers) {
+    expect((await take(pulls)).changed).toBe(true);
+    await a.t.mutation(api.talk.desk.undo, mine);
+    expect(await things(mine.world)).toEqual(before);
+  }
+});
+
 test("the rules do what they know when the model is gone", async () => {
   expect(await say("Not Dad")).toMatchObject({ changed: true });
   expect((await things(mine.world)).filter(({ doer, whose }) => doer === "dad" && whose)).toEqual([]);

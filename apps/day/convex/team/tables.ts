@@ -1,4 +1,4 @@
-// The tables of `/team`. The first six are a made-up team anybody with its link is in. Their day itself is a day like any
+// The tables of `/team`. The first seven are a made-up team anybody with its link is in. Their day itself is a day like any
 // other, in the tables of a day. The last two are real teams: people with an account, and what each lets the others see.
 import { defineTable } from "convex/server";
 import { v } from "convex/values";
@@ -77,6 +77,11 @@ export const teamTables = {
   })
     .index("by_town", ["town"])
     .index("by_round", ["round"]),
+  /** What came out the last time somebody thought about this very day. Everybody in these towns is made up. */
+  townThoughts: defineTable({
+    day: v.string(),
+    found: v.array(v.object({ way, pulls: v.array(pulled) })),
+  }).index("by_day", ["day"]),
   /** What people are asked once a plan is kept. `told` needs no answer. `replaced`: a later plan asks for something else. */
   townAsks: defineTable({
     town,

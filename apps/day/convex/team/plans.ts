@@ -83,6 +83,20 @@ export const dayIn = internalQuery({
   },
 });
 
+/** Another number here, and everything is thought about again. For when the rules make other plans of the same day. */
+const THOUGHTS = 1;
+/** Nearly everybody breaks the same day in the same way, and there is one answer to that. */
+async function nameOfDay(day: Day): Promise<string> {
+  const bytes = new TextEncoder().encode(JSON.stringify([THOUGHTS, day]));
+  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+  return [...hash].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+const thoughtOf = (ctx: Pick<QueryCtx, "db">, day: string) =>
+  ctx.db
+    .query("townThoughts")
+    .withIndex("by_day", (q) => q.eq("day", day))
+    .first();
+
 /** Not a mutation: those have a second, and on a slow day this takes longer. */
 export const think = internalAction({
   args: { round: v.id("townRounds") },
@@ -92,27 +106,44 @@ export const think = internalAction({
       { round },
     );
     if (!day) return;
+    const name = await nameOfDay(day);
+    if (await ctx.runMutation(internal.team.plans.remember, { round, day: name })) return;
     const found = TEAM_WAYS.map((way) => ({ way, pulls: teamPlan(day, way).pulls }));
-    await ctx.runMutation(internal.team.plans.thought, { round, found });
+    await ctx.runMutation(internal.team.plans.thought, { round, found, day: name });
   },
 });
 
-export const thought = internalMutation({
-  args: { round: v.id("townRounds"), found: v.array(v.object({ way, pulls: v.array(pulled) })) },
-  handler: async (ctx, { round, found }) => {
-    if ((await ctx.db.get("townRounds", round))?.state !== "working") return;
-    for (const [i, plan] of (await plansOf(ctx, round)).entries()) {
-      if (plan.state !== "working" || plan.todo) continue;
-      const todo = found.find((one) => one.way === plan.way)?.pulls ?? [];
-      if (!todo.length) await finish(ctx, plan, "failed");
-      else {
-        await ctx.db.patch("townPlans", plan._id, { todo, moved: Date.now() });
-        // Not all at the same moment: eight at once are slower than eight in a row.
-        await ctx.scheduler.runAfter(i * 200, internal.team.plans.step, { plan: plan._id });
-      }
-    }
+export const remember = internalMutation({
+  args: { round: v.id("townRounds"), day: v.string() },
+  handler: async (ctx, { round, day }): Promise<boolean> => {
+    const known = await thoughtOf(ctx, day);
+    if (known) await handOut(ctx, round, known.found);
+    return known !== null;
   },
 });
+
+const found = v.array(v.object({ way, pulls: v.array(pulled) }));
+export const thought = internalMutation({
+  args: { round: v.id("townRounds"), found, day: v.string() },
+  handler: async (ctx, { round, found, day }) => {
+    if (!(await thoughtOf(ctx, day))) await ctx.db.insert("townThoughts", { day, found });
+    await handOut(ctx, round, found);
+  },
+});
+
+async function handOut(ctx: MutationCtx, round: Id<"townRounds">, found: Doc<"townThoughts">["found"]) {
+  if ((await ctx.db.get("townRounds", round))?.state !== "working") return;
+  for (const [i, plan] of (await plansOf(ctx, round)).entries()) {
+    if (plan.state !== "working" || plan.todo) continue;
+    const todo = found.find((one) => one.way === plan.way)?.pulls ?? [];
+    if (!todo.length) await finish(ctx, plan, "failed");
+    else {
+      await ctx.db.patch("townPlans", plan._id, { todo, moved: Date.now() });
+      // Not all at the same moment: eight at once are slower than eight in a row.
+      await ctx.scheduler.runAfter(i * 200, internal.team.plans.step, { plan: plan._id });
+    }
+  }
+}
 
 /** One lever at a time, so that the change can be followed on the screen. */
 export const step = internalMutation({

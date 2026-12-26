@@ -72,10 +72,10 @@ export function Alone({ mia, dad, isReady, isSmall, tell }: Props) {
       n={turn}
       lean={trying ? atOfDay(trying.at) : 0}
       aloud={(n) => dad.act.aloud(n)}
-      talk={canTalk ? goTalk : undefined}
+      talk={canTalk === false ? undefined : goTalk}
     />
   );
-  const say = canTalk && (
+  const say = canTalk !== false && (
     <Say
       {...{ voice, ask, isReady }}
       hasChoir={hasTold && !hasGiven}

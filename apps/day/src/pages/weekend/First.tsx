@@ -33,6 +33,16 @@ const Dad = () => (
   </div>
 );
 
+/** Only its place, so that nothing moves when it comes. */
+const Say = () => (
+  <div className="weekend-say" aria-hidden="true">
+    <div className="weekend-field">
+      <input placeholder="Or just talk to Dad" disabled />
+    </div>
+    <div className="weekend-ideas" />
+  </div>
+);
+
 export const First = () => (
   <>
     <h1>{GAME.title}</h1>
@@ -48,10 +58,12 @@ export const First = () => (
         <div className="weekend-does">
           <p>A made-up weekend. Nothing is sent.</p>
         </div>
+        <Say />
       </section>
       <section className="weekend-phone dads">
         <Dad />
         <Weekend of="dad" />
+        <Say />
         <div className="weekend-does">
           <p>Dad’s weekend, as far as you know it.</p>
         </div>

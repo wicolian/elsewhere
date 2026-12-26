@@ -1,4 +1,4 @@
-import { clock, nameOf, type Thing } from "day-rules";
+import { clock, dueOf, nameOf, type Thing } from "day-rules";
 import { useRef, type PointerEvent } from "react";
 import { clamp, type Model, place, hourPos } from "../../land/layout";
 import { captions, difference, title } from "./captions";
@@ -45,7 +45,7 @@ export function Signs({ model, drag, open, setDrag, pick, move }: Props) {
           ? difference(day, t, before)
           : (t.state === "on" && open?.get(t.key)) || (t.doer === "you" ? "" : nameOf(day, t.doer));
         const canMove = move && t.state === "on" && !t.firm.includes("time");
-        const when = clock(active ? drag.minute : t.start);
+        const when = active ? clock(drag.minute) : (dueOf(t) ?? clock(t.start));
         const moving = active ? place(land, hourPos(land, span, drag.minute)) : undefined;
         const dense = gap < 105;
         const space = Math.min(

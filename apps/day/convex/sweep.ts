@@ -10,6 +10,7 @@ import { stopAsk } from "./agents/copies";
 import { DAY_LIFE_MS } from "./limits";
 import { endPhones } from "./phone/phones";
 import { cutOff } from "./google/services";
+import { leaveAll } from "./team/real";
 
 const BATCH = 200;
 /** Everything that hangs on a day. A new table goes in here, and the test that counts rows fails until it does. A phone has a line to hand back first. */
@@ -82,6 +83,7 @@ export const close = internalMutation({
       .withIndex("by_account", (q) => q.eq("account", args.account).lte("_creationTime", args.before))
       .take(10);
     for (const { _id } of days) await drop(ctx, _id);
+    await leaveAll(ctx, args.account, args.before);
     const people = await ctx.db
       .query("contacts")
       .withIndex("by_account", (q) => q.eq("account", args.account).lte("_creationTime", args.before))

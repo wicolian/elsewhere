@@ -59,7 +59,18 @@ export const SPEND_PER_JOB = 0.01 * DOLLAR,
   SHOP_SPEND_PER_DAY = 0.5 * DOLLAR;
 
 /** What all visitors share in a day. */
-const FOR_ALL = { day: 1_500, ask: 1_500, read: 2_000, voice: 300, pair: 150, shop: 500, job: 500, film: 10 };
+const FOR_ALL = {
+  day: 1_500,
+  ask: 1_500,
+  read: 2_000,
+  voice: 300,
+  pair: 150,
+  shop: 500,
+  job: 500,
+  film: 10,
+  town: 500,
+  teamPlan: 500,
+};
 /** One address gets a fifth of it at most, so nobody can close the place for everybody else. An office is one address too. */
 const forOne = (rate: number) => ({ kind: "fixed window" as const, rate: rate / 5, period: DAY });
 /** Counted in a few places at once. In one place, visitors who arrive in the same second would stand in each other's way. */
@@ -92,6 +103,15 @@ const LIMITS = {
   jobPerAddress: forOne(FOR_ALL.job),
   jobPerDay: forAll(FOR_ALL.job),
   changePerShop: { kind: "token bucket", rate: 120, period: MINUTE, capacity: 60 },
+  // A town belongs to nobody, and planning for a team costs no model.
+  townPerVisitor: { kind: "fixed window", rate: 20, period: HOUR },
+  townPerAddress: forOne(FOR_ALL.town),
+  townPerDay: forAll(FOR_ALL.town),
+  teamPlanPerVisitor: { kind: "fixed window", rate: 40, period: HOUR },
+  teamPlanPerAddress: forOne(FOR_ALL.teamPlan),
+  teamPlanPerDay: forAll(FOR_ALL.teamPlan),
+  changePerTown: { kind: "token bucket", rate: 60, period: MINUTE, capacity: 30 },
+  teamPerAccount: { kind: "fixed window", rate: 10, period: DAY },
   shopSpend: forAll(SHOP_SPEND_PER_DAY, 4),
   modelSpend: forAll(SPEND_PER_DAY, 4),
   // A run there costs a third of a cent.

@@ -148,17 +148,40 @@ export function Plans({ ways, people, open, pick, others, choose }: Props) {
   );
 }
 
-/** While they think: eight copies, and which of them are done. */
+const changesOf = (n: number) => `${n} ${n === 1 ? "change" : "changes"}`;
+const isReady = ({ state }: Plan) => state !== "working";
+/** The running count: every change in one of the copies, as it is made. */
+export function soFar(plans: Plan[]): string {
+  const tried = plans.reduce((sum, { outcome }) => sum + (outcome?.changes.length ?? 0), 0);
+  return tried
+    ? `${changesOf(tried)} tried so far, ${plans.filter(isReady).length} of ${plans.length} plans ready.`
+    : `${inWords(plans.length)} planners look at the day.`;
+}
+
+/** While they think: what is in each of the eight copies by now, and which of them are done. */
 export function Thinking({ plans }: { plans: Plan[] }) {
   return (
-    <ul className="thinking" aria-label="Eight plans at work">
-      {plans.map(({ way, name, state }) => (
-        <li key={way} className={state}>
-          <Mugshot of={PLANNER[way]} />
-          {name}
-          <span className="unseen">{state === "working" ? "at work" : "ready"}</span>
-        </li>
-      ))}
-    </ul>
+    <>
+      <ul className="thinking" aria-label="Eight plans at work">
+        {plans.map((plan) => (
+          <li key={plan.way} className={plan.state}>
+            <Mugshot of={PLANNER[plan.way]} />
+            <span>
+              {plan.name}
+              <small>{stageOf(plan)}</small>
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="unseen" role="status">
+        {plans.filter(isReady).length} of {plans.length} plans ready
+      </p>
+    </>
   );
+}
+function stageOf({ state, outcome }: Plan): string {
+  if (state === "failed") return "Found no way";
+  const made = outcome?.changes.length ?? 0;
+  if (!made) return state === "done" ? "Ready" : "Thinking";
+  return state === "done" ? `Ready, ${changesOf(made)}` : changesOf(made);
 }

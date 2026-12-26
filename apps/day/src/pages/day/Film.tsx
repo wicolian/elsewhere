@@ -7,10 +7,10 @@ const TOYS: { key: Toy; name: string }[] = [
   { key: "blue", name: "The toy with the blue cap" },
   { key: "pink", name: "The toy in the pink shirt" },
 ];
-const faceOf = (toy: Toy) => `/talk/toy-${toy}.jpg`;
+export const faceOf = (toy: Toy) => `/talk/toy-${toy}.jpg`;
 
 /** A toy says the message. It never starts by itself: whoever opens a link may sit in a quiet room. */
-export function Film({ toy, url }: { toy: Toy; url: string }) {
+export function Film({ face, url }: { face: string; url: string }) {
   const film = useRef<HTMLVideoElement>(null);
   const [src, load] = useState<string>();
   const [isPlaying, play] = useState(false);
@@ -49,7 +49,7 @@ export function Film({ toy, url }: { toy: Toy; url: string }) {
       <video
         ref={film}
         src={src}
-        poster={faceOf(toy)}
+        poster={face}
         playsInline
         onLoadedMetadata={(event) => hold(event.currentTarget.videoWidth === 0)}
         onPlay={() => play(true)}
@@ -60,7 +60,7 @@ export function Film({ toy, url }: { toy: Toy; url: string }) {
         }}
         onError={() => src && lose(true)}
       />
-      {isStill && <img src={faceOf(toy)} alt="" className={isPlaying ? "speaks" : undefined} />}
+      {isStill && <img src={face} alt="" className={isPlaying ? "speaks" : undefined} />}
       {!isPlaying && (
         <button
           type="button"
@@ -77,11 +77,12 @@ export function Film({ toy, url }: { toy: Toy; url: string }) {
   );
 }
 
-type Props = { name: string; letter: Letter; make(toy: Toy): void };
+type Props = { name: string; letter: Letter; make(toy: Toy): Promise<boolean> };
 
 /** Let a toy ask for you. It is there when they open the link, and the message is fine without it. */
 export function AskByFilm({ name, letter: { film }, make }: Props) {
   const [isChoosing, choose] = useState(false);
+  const [isRefused, refuse] = useState(false);
   if (film?.state === "making")
     return (
       <span className="filming" role="status">
@@ -92,14 +93,16 @@ export function AskByFilm({ name, letter: { film }, make }: Props) {
   if (film?.state === "ready" && film.url)
     return (
       <span className="filmed">
-        <Film toy={film.toy} url={film.url} />
+        <Film face={faceOf(film.toy)} url={film.url} />
         <small>{inside(name)} sees this first when the link opens.</small>
       </span>
     );
+  if (isRefused) return <Example again={null} />;
+  if (film && !isChoosing) return <Example again={() => choose(true)} />;
   if (!isChoosing)
     return (
       <button type="button" className="quiet" onClick={() => choose(true)}>
-        {film ? "The video did not work. Try again" : "Let a toy ask by video"}
+        Let a toy ask by video
       </button>
     );
   return (
@@ -111,7 +114,7 @@ export function AskByFilm({ name, letter: { film }, make }: Props) {
           aria-label={name}
           onClick={() => {
             choose(false);
-            make(key);
+            void make(key).then((isMaking) => refuse(!isMaking));
           }}
         >
           <img src={faceOf(key)} alt="" />
@@ -121,3 +124,18 @@ export function AskByFilm({ name, letter: { film }, make }: Props) {
     </span>
   );
 }
+
+/** When there can be no film of this message, whatever the reason: one that is there already, so that they see what it is like. */
+const Example = ({ again }: { again: (() => void) | null }) => (
+  <span className="filmed">
+    <Film face="/talk/school.webp" url="/talk/school.mp4" />
+    <small>
+      Your toy can’t film right now. This one asked for Leo’s school. Your message works without a video.
+    </small>
+    {again && (
+      <button type="button" className="quiet" onClick={again}>
+        Try yours again
+      </button>
+    )}
+  </span>
+);

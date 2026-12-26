@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { applyShock, plan, problems, read, SAMPLES, TEMPERS } from "../src/index.ts";
+import { applyShock, clock, plan, problems, read, SAMPLES, TEMPERS } from "../src/index.ts";
 import { dice } from "./days.ts";
 import { dayOf, nowOf, SAID, score } from "./said/score.ts";
 
@@ -169,4 +169,25 @@ it("what moved twice already is not the first thing to put off", () => {
     { title: "Dentist", state: "on" },
     { title: "Haircut", state: "later" },
   ]);
+});
+
+it("something that moved is on the day at its new hour, also when that is the first we hear of it", () => {
+  const seen = (text: string) => {
+    const { day, shock } = read(text, { minute: 480 });
+    return [
+      (shock ? applyShock(day, shock) : day).things.map(({ title, start }) => `${title} ${clock(start)}`),
+      shock?.move.length ?? 0,
+    ];
+  };
+  expect(seen("dentist is moved to 1")).toEqual([["Dentist 1 pm"], 0]);
+  expect(seen("standup at 9. Dentist moved from 11 to 1")).toEqual([["Standup 9 am", "Dentist 1 pm"], 0]);
+  // They told us about it, so there is still only one of it.
+  expect(seen("11 dentist. Dentist is moved to 1")).toEqual([["Dentist 1 pm"], 1]);
+  // It could be the sync that moved, so nobody gets a second meeting.
+  expect(seen("sync at 9, meeting at 11. The meeting moved to 3")[0]).toHaveLength(2);
+  // On a day they are in the middle of, tomorrow is not today.
+  const { day } = read("lunch at 1", { minute: 480 });
+  expect(read("dentist moved to 3 tomorrow", { minute: 480, day }).day.things).toHaveLength(1);
+  // Lunch is not lost behind it. Without a comma nobody knows which hour is whose, so nothing is made up.
+  expect(seen("dentist is moved to 1 lunch with Sam at 1")).toEqual([[], 0]);
 });

@@ -14,6 +14,7 @@ import { Eight } from "./day/Eight";
 import { OnePlan } from "./day/OnePlan";
 import { Original } from "./day/Original";
 import { Owned } from "./day/Owned";
+import { TextThis } from "./day/TextIt";
 import { hasNews } from "./day/Calendar";
 import { EIGHT, useSee } from "./day/see";
 import { refusal } from "./day/words";
@@ -34,6 +35,8 @@ export function DayPage({ app, other, call }: Props) {
   const [listens, listen] = useState(false);
   /** And whoever has the best plan after a no may tell them too, unless they have pressed stop. */
   const hears = useRef(false);
+  /** The planner they agree with, until the next eight begin. */
+  const [sided, side] = useState<string>();
   const [spoken, speak] = useState<Spoken | null>(null);
   /** Who could not help, and that in a sentence, so that the next eight begin with that. */
   const [without, blame] = useState<{ who: string; says: string } | null>(null);
@@ -48,6 +51,7 @@ export function DayPage({ app, other, call }: Props) {
     if (plans) return look(EIGHT);
     if (!asking) {
       ask(true);
+      side(undefined);
       app.solve();
     }
   };
@@ -107,6 +111,7 @@ export function DayPage({ app, other, call }: Props) {
       speak(null);
       blame(null);
       keep(false);
+      side(undefined);
       previous.current = state?.id;
     }
     for (const l of state?.letters ?? []) if (l.state === "sent") history.current.add(l.id ?? l.to);
@@ -169,9 +174,13 @@ export function DayPage({ app, other, call }: Props) {
     ask(false);
     show(false);
     hear(null);
+    side(undefined);
     app.restart();
   };
   const local = { ...app, restart: reset };
+  // Not while they choose a plan: then that is the one thing to do.
+  const phone =
+    (view === "day" || view === "kept") && !state.reading && !asking ? (owning?.phone ?? null) : null;
   const select = (key: string, isSure = false) => {
     reached("opened a plan", { plan: key });
     go(isSure);
@@ -221,11 +230,14 @@ export function DayPage({ app, other, call }: Props) {
               hears.current &&= isWelcome;
               listen(false);
             }}
+            sided={sided}
+            side={side}
             open={select}
             back={() => look(null)}
             said={asked?.says}
             help={async (text) => {
               again.current = known(day);
+              side(undefined);
               hear(startingOver(eight, text));
               const isHeard = await app.tell(text);
               if (!isHeard) hear(null);
@@ -233,6 +245,7 @@ export function DayPage({ app, other, call }: Props) {
             }}
             takeBack={(wish) => {
               again.current = 0;
+              side(undefined);
               hear(startingOver(eight));
               app.takeBack(wish);
             }}
@@ -246,9 +259,11 @@ export function DayPage({ app, other, call }: Props) {
             wants={wants}
             solve={solve}
             asking={asking || (!!no && !!found.length)}
+            phone={phone}
           />
         )}
       </Stage>
+      {phone && view === "kept" && <TextThis phone={phone} />}
       {state.mine && (
         <div className="day-tools">
           {owning && (
@@ -266,7 +281,7 @@ export function DayPage({ app, other, call }: Props) {
               {state.sample ? "Start over" : "Another day"}
             </button>
           )}
-          {tools && owning && <Owned owning={owning} state={state} />}
+          {tools && owning && <Owned owning={owning} state={state} phone={phone ? null : owning.phone} />}
           {tools && state.sample && other && (
             <div className="more-days">
               {SAMPLES.filter((s) => s.key !== state.sample!.key).map((s) => (

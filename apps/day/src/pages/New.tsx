@@ -14,7 +14,8 @@ import { Header } from "../ui/Header";
 import { Microphone } from "../ui/Microphone";
 import { Notice } from "../ui/Notice";
 import { midnightOf } from "../ui/when";
-import { EXAMPLES, useTyping } from "./new/examples";
+import { dayFor, EXAMPLES, useTyping } from "./new/examples";
+import { More } from "./new/More";
 import { Words } from "./new/Words";
 import { without, withLength } from "./new/edits";
 import { Preview, Town } from "./new/Preview";
@@ -45,20 +46,33 @@ export function New() {
   const [problem, setProblem] = useState<string | null>(null);
   /** They pressed the button, and there was no day in the words yet. */
   const [early, setEarly] = useState(false);
+  /** The words that were not enough for a day when they pressed the button. */
+  const [asked, setAsked] = useState<string | null>(null);
   const box = useRef<HTMLTextAreaElement>(null);
 
   const later = useMemo(() => picked ?? dayIn(text) ?? guess(text), [picked, text]);
   const midnight = midnightOf(later);
-  const { day, marks, notes, open, troubles, lengths } = useMemo(
+  const { day, marks, notes, open, troubles, lengths, needsMore } = useMemo(
     () => understand(text, blank(midnight)),
     [text, midnight],
   );
   const calm = useCalm(
     useMemo(
-      () => ({ text, day, notes, open, troubles, lengths }),
-      [text, day, notes, open, troubles, lengths],
+      () => ({ text, day, notes, open, troubles, lengths, needsMore }),
+      [text, day, notes, open, troubles, lengths, needsMore],
     ),
     PART.test(text) ? 0 : PAUSE_MS,
+  );
+
+  const madeUp = useMemo(
+    () =>
+      // Half a day of their own and a made-up one would not go together.
+      calm.needsMore && !(calm.day.things.length && calm.troubles.length)
+        ? dayFor(calm.text.trim(), (said) =>
+            understand(said, blank(midnightOf(picked ?? dayIn(said) ?? guess(said)))),
+          )
+        : null,
+    [calm, picked],
   );
 
   const start = useMutation(api.days.start);
@@ -67,8 +81,16 @@ export function New() {
   const helped = useQuery(api.words.read.helped);
   const build = async () => {
     if (building || !text.trim()) return;
-    if (!day.things.length && helped === false) {
+    if (!day.things.length && helped === false && !needsMore) {
       setEarly(true);
+      return box.current?.focus();
+    }
+    // Only bad news: there is nothing to build yet. When they have said more since, and we still see no day in it, whoever
+    // reads more carefully may.
+    if (!day.things.length && needsMore && (asked === null || asked === text || helped === false)) {
+      const said = `${text.trim().replace(/[\s,.;!?]+$/, "")}. `;
+      write(said);
+      setAsked(said);
       return box.current?.focus();
     }
     stop();
@@ -141,11 +163,20 @@ export function New() {
         >
           <div className="compose-box">
             <Words {...{ text, marks, write, box }} disabled={building} done={() => void build()}>
-              <Prompt early={early && !day.things.length} notes={calm.notes} />
+              <Prompt
+                early={early && !day.things.length && !needsMore}
+                // How late the train is can wait until there is something to be late for.
+                notes={calm.needsMore && !calm.day.things.length ? [] : calm.notes}
+              />
             </Words>
             <Troubles
               text={calm.text}
-              troubles={calm.troubles}
+              // What hits nothing yet is what we ask about.
+              troubles={
+                calm.needsMore
+                  ? calm.troubles.filter(({ acts }) => acts && !!calm.day.things.length)
+                  : calm.troubles
+              }
               disabled={building}
               mend={({ from, to }) => {
                 if (calm.text !== text) return;
@@ -155,6 +186,14 @@ export function New() {
               }}
               remove={(one) => change(() => without(text, one))}
             />
+            {calm.needsMore && (
+              <More
+                key={asked}
+                isAsked={asked === text}
+                disabled={building}
+                {...(madeUp && { makeUp: () => calm.text === text && type(madeUp, ` ${text.trim()}`) })}
+              />
+            )}
             <div className="compose-actions">
               {voice && (
                 <button
@@ -190,25 +229,28 @@ export function New() {
             disabled={building}
             pick={(length, says) => change(() => withLength(text, length, says))}
           />
-          <div className="compose-examples">
-            <span>Try an example</span>
-            {EXAMPLES.map(({ name, says }) => (
-              <button
-                key={name}
-                type="button"
-                className="quiet"
-                disabled={building}
-                onClick={() => {
-                  before.current = null;
-                  if (speech.on) speech.stop();
-                  setEarly(false);
-                  type(says);
-                }}
-              >
-                {name}
-              </button>
-            ))}
-          </div>
+          {/* An example takes the place of their words, so with a trouble of their own they get a day to go with it. */}
+          {!(calm.needsMore && madeUp) && (
+            <div className="compose-examples">
+              <span>Try an example</span>
+              {EXAMPLES.map(({ name, day, broke }) => (
+                <button
+                  key={name}
+                  type="button"
+                  className="quiet"
+                  disabled={building}
+                  onClick={() => {
+                    before.current = null;
+                    if (speech.on) speech.stop();
+                    setEarly(false);
+                    type(`${day} ${broke}`);
+                  }}
+                >
+                  {name}
+                </button>
+              ))}
+            </div>
+          )}
         </form>
       </main>
       <Notice says={problem} close={() => setProblem(null)} />

@@ -135,13 +135,14 @@ function OnServer({ id, share, ...first }: Wanted & { id: string | undefined; sh
     brought: built?.brought ?? null,
   });
   // "Change what I said" opens the day with everything they said since, not only with how it began.
-  const tell: DayApp["tell"] = async (text, answers) => {
-    const isIn = await app.tell(text, answers);
+  const remember = async (text: string, isIn: boolean) => {
     if (!isIn || !built?.said) return isIn;
     const said = `${built.said.trim().replace(/[.!?]?$/, ".")} ${text.trim()}`;
     go(location.pathname + location.search, { replace: true, state: { ...built, said } });
     return isIn;
   };
+  const tell: DayApp["tell"] = async (text, answers) => remember(text, await app.tell(text, answers));
+  const add: DayApp["add"] = async (text) => remember(text, await app.add(text));
   const other = (key: string) => {
     setSample(SAMPLES.find((one) => one.key === key)!);
     setAlone(null);
@@ -153,7 +154,7 @@ function OnServer({ id, share, ...first }: Wanted & { id: string | undefined; sh
       {alone && call.at !== "talks" ? (
         <InBrowser {...alone} call={call} other={other} />
       ) : (
-        <DayPage app={{ ...app, tell }} other={other} call={call} />
+        <DayPage app={{ ...app, tell, add }} other={other} call={call} />
       )}
       {call.at === "over" && <Notice says={problem} close={() => setProblem(null)} />}
     </>

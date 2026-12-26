@@ -34,7 +34,7 @@ type OnFilmProps = {
   does: Does;
   ended?(): void;
   /** Whose words go with `talk` */
-  voice?: Voice;
+  voice?: Pick<Voice, "now" | "sound">;
   /** It was filmed saying these very words. */
   filmed?: string | null;
 };
@@ -67,7 +67,7 @@ export function OnFilm({ of, does, ended, voice, filmed }: OnFilmProps) {
     if (src === undefined) return;
     let later: ReturnType<typeof setTimeout> | undefined;
     const read = () => {
-      if (does === "creed") later = setTimeout(() => now.current.ended?.(), READ_MS);
+      if (does !== "talk") later = setTimeout(() => now.current.ended?.(), READ_MS);
     };
     let gone = false;
     let still: (() => void) | undefined;
@@ -116,15 +116,32 @@ type PitchProps = {
 };
 /** A line of the card. The labels are those of `reasons`. */
 export type Part = "creed" | "decision" | "Changes" | "Not today" | "Works if" | null;
-/** The plan in one breath, sentence by sentence, with the line of the card that says the same. */
-function partAt(words: string, share: number): Part {
+/** The plan in one breath, sentence by sentence. */
+function sentencesAt(words: string, share: number) {
   const all = words.split(/(?<=\.) /);
   let left = share * words.length;
   const at = all.findIndex((one) => (left -= one.length + 1) < 0);
-  const says = all[at] ?? all.at(-1)!;
+  return { at, says: all[at] ?? all.at(-1)! };
+}
+export const sentenceAt = (words: string, share: number) => sentencesAt(words, share).says;
+/** The line of the card that says the same. */
+export function partAt(words: string, share: number): Part {
+  const { at, says } = sentencesAt(words, share);
   if (says.startsWith("Not today")) return "Not today";
   if (says.startsWith("It works if")) return "Works if";
   return at === 0 ? null : at === 1 ? "decision" : "Changes";
+}
+/** How to get a planner to say its plan: from its film when it was filmed with these very words, or else made on the spot. */
+export function pitchOf(app: DayApp, planner: string, words: string): () => Promise<ArrayBuffer | Blob> {
+  const aloud = app.talk?.aloud;
+  const made = () => (aloud ? aloud(planner, "pitch") : Promise.reject(new Error("no voice")));
+  const filmed = filmOf(planner, words);
+  if (!filmed) return made;
+  return () =>
+    fetchFilm(filmed)
+      .then((film) => fetch(film))
+      .then((got) => got.blob())
+      .catch(made);
 }
 /**
  * Tap a planner, and it tells you what it believes in, and then its plan. `begins`: it tells you the plan in one breath
@@ -138,14 +155,7 @@ export function Pitch({ app, plan, words, begins, heard, tells }: PitchProps) {
   const next = useRef<Promise<ArrayBuffer | Blob>>(undefined);
   const filmed = words && filmOf(plan.key, words);
   const canSpeak = !!aloud || !!filmed;
-  const get = useCallback(async () => {
-    const made = () => (aloud ? aloud(plan.key, "pitch") : Promise.reject(new Error("no voice")));
-    if (!filmed) return made();
-    return fetchFilm(filmed)
-      .then((film) => fetch(film))
-      .then((got) => got.blob())
-      .catch(made);
-  }, [aloud, plan.key, filmed]);
+  const get = useCallback(() => pitchOf(app, plan.key, words ?? "")(), [app, plan.key, words]);
   useEffect(() => void (filmed && fetchFilm(filmed).catch(() => {})), [filmed]);
   const isOn = does === "creed" || voice.state !== null;
   const isSaying = voice.state === "saying";

@@ -1,16 +1,26 @@
 import { asksWhen, type Problem } from "day-rules";
 import { redIn, Strip } from "../../land";
 import { Link } from "wouter";
-import type { DayApp } from "../../live/types";
+import type { DayApp, OwnPhone } from "../../live/types";
+import { FEW } from "../../live/understand";
 import { count, notAgreed } from "./words";
 import { Choose, Questions, Steer } from "./Asked";
 import { ReadDay } from "./ReadDay";
-import { WhatHappened, Broken, Tell } from "./Dock";
+import { TextThis } from "./TextIt";
+import { WhatElse, WhatHappened, Broken, Tell } from "./Dock";
 import { AddToCalendar } from "./AddToCalendar";
 import { CameAlong, IntoCalendar } from "./Calendar";
 
-type Props = { app: DayApp; found: Problem[]; wants: boolean; solve(): void; asking: boolean };
-export function Original({ app, found, wants, solve, asking }: Props) {
+type Props = {
+  app: DayApp;
+  found: Problem[];
+  wants: boolean;
+  solve(): void;
+  asking: boolean;
+  /** null when it can't be texted, or not now */
+  phone: OwnPhone | null;
+};
+export function Original({ app, found, wants, solve, asking, phone }: Props) {
   const { day, sample, reading, unsure, questions, choice, mine } = app.state!;
   // While something is not clear, nobody may say that the day works.
   const isClear = !reading && !unsure.length && !questions.length;
@@ -21,10 +31,17 @@ export function Original({ app, found, wants, solve, asking }: Props) {
   const text = red === 1 ? "One thing" : count(red) + " things";
   const works = red === 1 ? "works" : "work";
   const broken = !!found.length;
+  const isSmall = !sample && day.things.length <= FEW;
   if (!day.things.length && !reading)
     return (
       <main className="empty-day">
-        <h1>{app.owning?.calendar?.brought ? "Your calendar is empty." : "No times found."}</h1>
+        <h1>
+          {app.owning?.calendar?.brought
+            ? "Your calendar is empty."
+            : day.troubles?.length
+              ? "What else is on that day?"
+              : "No times found."}
+        </h1>
         <Strip day={day} className="empty-strip" />
         <p>Try “Dentist at 10, lunch at 1”.</p>
         {unsure.map((one) => (
@@ -92,13 +109,17 @@ export function Original({ app, found, wants, solve, asking }: Props) {
       ) : choice ? (
         <Choose app={app} />
       ) : broken || wants ? (
-        <Broken app={app} solve={solve} />
+        <>
+          <Broken app={app} solve={solve} />
+          {phone && <TextThis phone={phone} />}
+        </>
       ) : (
         <>
-          {!when && <WhatHappened app={app} />}
+          {!when && (isSmall ? <WhatElse app={app} /> : <WhatHappened app={app} />)}
+          {phone && <TextThis phone={phone} />}
           {!sample && isClear && !app.owning?.calendar && (
             <div className="acts to-calendar">
-              <AddToCalendar state={app.state!} />
+              <AddToCalendar state={app.state!} look={isSmall ? "quiet" : "secondary"} />
             </div>
           )}
           {isClear && app.owning?.calendar && <IntoCalendar calendar={app.owning.calendar} />}

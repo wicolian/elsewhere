@@ -2,17 +2,21 @@ import { useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useAccount } from "../../live/account";
 import type { DayState, Owning } from "../../live/types";
-import { TextIt } from "./TextIt";
+import { appsOf, TextIt } from "./TextIt";
 
-type Props = { owning: Owning; state: DayState };
+type Props = {
+  owning: Owning;
+  state: DayState;
+  /** null where the page has a button of its own for it */
+  phone: Owning["phone"];
+};
 
 /** The small print under a day of your own: change it, keep it, show it, delete it. */
-export function Owned({ owning, state }: Props) {
+export function Owned({ owning, state, phone }: Props) {
   const account = useAccount();
   const [here] = useLocation();
   const [sure, setSure] = useState(false);
   const [texting, setTexting] = useState(false);
-  const { phone } = owning;
   if (sure)
     return (
       <p className="owned">
@@ -31,7 +35,7 @@ export function Owned({ owning, state }: Props) {
     <p className="owned">
       {phone && (
         <button type="button" className="quiet" onClick={() => setTexting(true)}>
-          {phone.link ? "Linked to your phone" : "Text it from your phone"}
+          {phone.link ? "Linked to your phone" : `Text it from ${appsOf(phone)}`}
         </button>
       )}
       {owning.rephrase && !state.letters.length && (

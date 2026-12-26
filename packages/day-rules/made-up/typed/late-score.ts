@@ -1,4 +1,4 @@
-import { applyShock, nameOf, plan, problems, read, TEMPERS } from "../../src/index.ts";
+import { applyShock, nameOf, plan, problems, read, TEMPERS, whatFor } from "../../src/index.ts";
 import type { Day, Thing } from "../../src/index.ts";
 import type { LateDay } from "./late.ts";
 
@@ -27,7 +27,13 @@ export function scoreLate({
     reading = read(text, { minute });
   const day = reading.shock ? applyShock(reading.day, reading.shock) : reading.day,
     found = problems(day),
-    isAsked = reading.unsure.some(({ kind }) => kind === "left out") || ("asks" in reading && !!reading.asks);
+    blank = {
+      ...reading.day,
+      things: [],
+      blocks: [],
+      people: reading.day.people.filter(({ role }) => role === "you"),
+    },
+    isAsked = reading.unsure.some(({ kind }) => kind === "left out") || whatFor(blank, text) !== null;
   const misses: string[] = [];
   const named = (thing: Thing) =>
     [thing.title, thing.where, ...thing.with.map((key) => nameOf(day, key))].join(" ").toLowerCase();

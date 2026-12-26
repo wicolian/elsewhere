@@ -45,6 +45,14 @@ export function Privacy() {
             </p>
           </details>
           <details>
+            <summary>Talking to Dad</summary>
+            <p>
+              Dad is made up. An AI model gets what you say to him and his side of the weekend, and ElevenLabs
+              gets his answer to say it out loud. We keep the last eight lines with the weekend. Both are gone
+              two days after you last played.
+            </p>
+          </details>
+          <details>
             <summary>A toy that asks for you</summary>
             <p>
               Only when you press the button. Hedra then gets the words of that one message, reads them out

@@ -1,9 +1,11 @@
 // What you give up with one plan, and what you get for it, next to the one we would keep. Eight whole days look alike.
 // The one or two things in which they differ are the choice.
 import {
+  agree,
   changes,
   clock,
   doesThing,
+  doThing,
   inside,
   list,
   nameOf,
@@ -151,29 +153,34 @@ function price(was: Thing, now: Thing): number {
 /** "The big pitch goes online." */
 function loss(day: Day, was: Thing, now: Thing): string {
   const it = upper(nameThing(now));
-  if (now.state === "off") return `${it} is off`;
-  if (now.state !== "on") return `${it} waits for another day`;
+  if (now.state === "off") return `${it} ${agree(now, "is")} off`;
+  if (now.state !== "on") return `${it} ${agree(now, "waits")} for another day`;
   if (now.doer !== was.doer) return upper(doesThing(day, now));
   const at = now.start !== was.start ? ` at ${clock(now.start)}` : "";
-  if (now.place !== was.place && now.place === "online") return `${it} goes online${at && `,${at}`}`;
-  if (at) return `${it} moves to ${clock(now.start)}`;
+  if (now.place !== was.place && now.place === "online")
+    return `${it} ${agree(now, "goes")} online${at && `,${at}`}`;
+  if (at) return `${it} ${agree(now, "moves")} to ${clock(now.start)}`;
   if (now.where !== was.where)
-    return now.place === "home" ? `${it} happens at home` : `${it} is at ${now.where}`;
-  return `${it} ends at ${clock(now.end)}`;
+    return now.place === "home"
+      ? `${it} ${agree(now, "happens")} at home`
+      : `${it} ${agree(now, "is")} at ${now.where}`;
+  return `${it} ${agree(now, "ends")} at ${clock(now.end)}`;
 }
 
 /** Said of what the other plan would cost you: "The dentist still happens, at 2:30 pm." */
 function gain(was: Thing, now: Thing, there: Thing): string {
   const it = upper(nameThing(now));
   // Another day is better than never, and it is still not today.
-  if (now.state !== "on") return `${it} waits, and is not off`;
-  if (there.state !== "on") return `${it} still happens, at ${clock(now.start)}`;
-  if (there.doer !== was.doer) return `You do ${nameThing(now)} yourself`;
-  if (there.place === "online" && now.place !== "online") return `${it} is not online`;
+  if (now.state !== "on") return `${it} ${agree(now, "waits")}, and ${agree(now, "is")} not off`;
+  if (there.state !== "on") return `${it} still ${agree(now, "happens")}, at ${clock(now.start)}`;
+  if (there.doer !== was.doer) return `You ${doThing(now) ?? `do ${nameThing(now)}`} yourself`;
+  if (there.place === "online" && now.place !== "online") return `${it} ${agree(now, "is")} not online`;
   // It was at one all along. That it still is, is what you get.
   if (there.start !== was.start)
-    return now.start === was.start ? itStays(now) : `${it} is at ${clock(now.start)}`;
-  return there.where !== was.where ? `${title(now)} stays where it was` : `${it} is not cut short`;
+    return now.start === was.start ? itStays(now) : `${it} ${agree(now, "is")} at ${clock(now.start)}`;
+  return there.where !== was.where
+    ? `${title(now)} ${agree(now, "stays")} put`
+    : `${it} ${agree(now, "is")} not cut short`;
 }
 
 type Visit = { minutes: number; until: number; says: string; longer: string };

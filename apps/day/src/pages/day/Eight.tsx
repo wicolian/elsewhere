@@ -1,4 +1,4 @@
-import { answersFirst, inside, type Day } from "day-rules";
+import { answersFirst, inside, type Day, doThis } from "day-rules";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { once } from "../../../convex/same";
 import { arrange, bounds, type Span } from "../../land";
@@ -375,6 +375,8 @@ function Best(props: BestProps) {
   const model = useMemo(() => arrange(land, day, { real: then, span }), [day, then, span, w]);
   const ref = useTrack({ model, id: plan.key, view: "row" });
   const missed = plan.unkept.find(canBeKept);
+  /** All eight came to it, so it is no longer one of eight ideas. It is what you do. */
+  const isOnlyWay = same.length + 1 === props.all;
   const swap = without && !pending ? insteadOf(then, day, without.who) : null;
   /** On a sample day the best part comes after the button: they may say no. */
   const next = app.state!.sample && answersFirst(day, plan.letters)?.to;
@@ -408,7 +410,9 @@ function Best(props: BestProps) {
           <b>{plan.name}</b> {!argued && <q data-says={part === "creed"}>{creedOf(plan.key)}</q>}
         </small>
         <h2 data-says={part === "decision"}>
-          {pending ? "Finding a new way" : (isHere && decision(then, day)) || plan.name}
+          {pending
+            ? "Finding a new way"
+            : (isHere && ((isOnlyWay && doThis(then, day)) || decision(then, day))) || plan.name}
         </h2>
         {pending ? (
           <p role="status">{fresh.doing}</p>

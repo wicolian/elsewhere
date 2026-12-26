@@ -21,49 +21,52 @@ export function Town({ spots, mates, bad, minute, picked, pick, onPoint, childre
     onPoint?.({ x: (event.clientX - box.left) / box.width, y: (event.clientY - box.top) / box.height });
   };
   return (
-    <div className="one-town" onPointerMove={onPoint && point} onPointerDown={onPoint && point}>
-      <Ground />
-      {SCENERY.map(([toy, x, y, size], i) => (
-        <Toy key={i} toy={toy} x={x} y={y} size={size} />
-      ))}
-      <Toy toy={GREEN.toy} x={41} y={46.5} size={0.75} />
-      <span className="place" style={{ left: "67%", top: "57%" }}>
-        {GREEN.name}
-      </span>
-      {spots.map(({ key, name, toy, x, y }) => (
-        <div key={key}>
-          <Toy toy={toy} x={x} y={y - 7} frame={bad?.has(key) ? 2 : 0} />
-          <span className={"place" + (bad?.has(key) ? " bad" : "")} style={{ left: `${x}%`, top: `${y}%` }}>
-            {name}
-          </span>
-        </div>
-      ))}
-      {placed(spots, mates).map(({ mate, isCrowd, x, y }) => (
-        <button
-          type="button"
-          key={mate.key}
-          className={
-            `mate is-${mate.is}` +
-            (mate.bad ? " bad" : "") +
-            (picked === mate.key ? " picked" : "") +
-            (isCrowd ? " crowd" : "")
-          }
-          style={{ left: `${x}%`, top: `${y}%`, zIndex: 20 + Math.round(y) }}
-          disabled={!pick}
-          aria-pressed={pick && picked === mate.key}
-          aria-label={`${mate.name}. ${mate.says}`}
-          onClick={() => pick?.(mate.key)}
-        >
-          <Sprite toy={"person" + (mate.ink % 7)} frame={mate.bad ? 2 : mate.is === "out" ? 1 : 0} />
-          <b>{mate.name}</b>
-        </button>
-      ))}
+    <>
+      <div className="one-town" onPointerMove={onPoint && point} onPointerDown={onPoint && point}>
+        <Ground />
+        {SCENERY.map(([toy, x, y, size], i) => (
+          <Toy key={i} toy={toy} x={x} y={y} size={size} />
+        ))}
+        <Toy toy={GREEN.toy} x={41} y={46.5} size={0.75} />
+        <span className="place" style={{ left: "67%", top: "57%" }}>
+          {GREEN.name}
+        </span>
+        {spots.map(({ key, name, toy, x, y }) => (
+          <div key={key}>
+            <Toy toy={toy} x={x} y={y - 7} frame={bad?.has(key) ? 2 : 0} />
+            <span className={"place" + (bad?.has(key) ? " bad" : "")} style={{ left: `${x}%`, top: `${y}%` }}>
+              {name}
+            </span>
+          </div>
+        ))}
+        {placed(spots, mates).map(({ mate, isCrowd, x, y }) => (
+          <button
+            type="button"
+            key={mate.key}
+            className={
+              `mate is-${mate.is}` +
+              (mate.bad ? " bad" : "") +
+              (picked === mate.key ? " picked" : "") +
+              (isCrowd ? " crowd" : "")
+            }
+            style={{ left: `${x}%`, top: `${y}%`, zIndex: 20 + Math.round(y) }}
+            disabled={!pick}
+            aria-pressed={pick && picked === mate.key}
+            aria-label={`${mate.name}. ${mate.says}`}
+            onClick={() => pick?.(mate.key)}
+          >
+            <Sprite toy={"person" + (mate.ink % 7)} frame={mate.bad ? 2 : mate.is === "out" ? 1 : 0} />
+            <b>{mate.name}</b>
+          </button>
+        ))}
+        <div className="dusk" style={{ opacity: dusk(minute) }} />
+        {children}
+      </div>
+      {/* On a phone the hours are far below, so the time stands under the town. */}
       <time className="town-clock" aria-hidden="true">
         {clock(minute)}
       </time>
-      <div className="dusk" style={{ opacity: dusk(minute) }} />
-      {children}
-    </div>
+    </>
   );
 }
 

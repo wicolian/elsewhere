@@ -1,11 +1,11 @@
 {
   "title": "1,000 made-up days that fell apart",
   "says": [
-    "A script made up 1,000 days with 5 to 14 things in them, and something went wrong in every one. 81 of them can't be saved by anybody, and there is a proof for each. Of the other 919, all eight plans work on 919.",
+    "A script made up 1,000 days with 5 to 14 things in them, and something went wrong in every one. 65 of them can't be saved by anybody, and there is a proof for each. Of the other 935, all eight plans work on 935.",
     "A plan works when nobody is in two places at once, everybody has time for the trip, nothing that has to happen today is left out, no shop is closed, and nobody does what only you can do. A second checker decides that. It shares no code with the planner, and it knows opening hours and other things the planner is never told.",
-    "All eight plans together take 86 milliseconds on a normal day and 324 on a hard one (1 in 20 takes longer), on a busy shared server.",
+    "All eight plans together take 140 milliseconds on a normal day and 760 on a hard one (1 in 20 takes longer), on a busy shared server.",
     "We made up the days and wrote the second checker too, so this shows that the plans hold together. It does not show that you will like them.",
-    "No rule was changed after looking at these days. This is the fourth time we measure, and each time the 1,000 days were new. All eight plans worked on 921 of the 925 days that could be saved the first time, on 922 of 924 the second and on 927 of 928 the third. After each we changed rules, so we moved on to days nobody had seen."
+    "No rule was changed after looking at these days. This is the sixth time we measure, and each time the 1,000 days were new. All eight plans worked on 921 of the 925 days that could be saved the first time, on 922 of 924 the second, on 927 of 928 the third, on all 919 the fourth and on 920 of 922 the fifth. After each we changed rules, so we moved on to days nobody had seen."
   ],
   "columns": [
     "Plan",
@@ -19,75 +19,75 @@
   "rows": [
     [
       "Ask for help",
-      "919 of 919",
-      "7.8",
+      "935 of 935",
+      "7.9",
       "0.4",
-      "2.1",
-      "0.9",
+      "2.0",
+      "0.8",
       "1.9"
     ],
     [
       "Keep every promise",
-      "919 of 919",
+      "935 of 935",
       "8.0",
       "0.7",
-      "0.9",
+      "0.8",
       "0.7",
-      "1.4"
-    ],
-    [
-      "Protect the big one",
-      "919 of 919",
-      "7.0",
-      "0.3",
-      "0.6",
-      "1.7",
       "1.2"
     ],
     [
+      "Protect the big one",
+      "935 of 935",
+      "7.3",
+      "0.3",
+      "0.6",
+      "1.5",
+      "1.1"
+    ],
+    [
       "Tell the fewest people",
-      "919 of 919",
-      "7.2",
+      "935 of 935",
+      "7.5",
       "0.4",
-      "0.5",
-      "1.6",
+      "0.6",
+      "1.3",
       "0.9"
     ],
     [
       "Do it from home",
-      "919 of 919",
-      "6.1",
-      "0.2",
+      "935 of 935",
+      "7.1",
+      "0.3",
+      "1.7",
       "1.6",
-      "2.6",
-      "2.2"
+      "2.1"
     ],
     [
       "Leave room to breathe",
-      "919 of 919",
-      "5.4",
-      "0.1",
-      "1.1",
-      "3.3",
-      "1.7"
+      "935 of 935",
+      "6.7",
+      "0.3",
+      "1.0",
+      "2.1",
+      "1.5"
     ],
     [
       "Free evening",
-      "919 of 919",
-      "6.4",
-      "0.3",
+      "935 of 935",
+      "6.6",
+      "0.4",
       "0.9",
-      "2.4",
-      "1.7"
+      "2.1",
+      "1.5"
     ],
     [
       "People first",
-      "919 of 919",
-      "7.7",
+      "935 of 935",
+      "7.8",
       "0.6",
-      "1.2",
       "1.0",
-      "1.5"
+      "0.9",
+      "1.4"
     ]
   ],
   "command": "pnpm --filter day-rules numbers"

@@ -149,8 +149,9 @@
   font-size: 24px;
   flex: 1;
 }
-.day .close {
-  width: 44px;
+.day .done {
+  font-weight: 620;
+  color: var(--ink);
 }
 .day .change fieldset,
 .day .rest,

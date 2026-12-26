@@ -1,5 +1,6 @@
 import { clock, list, nameOf, type Day, type Problem } from "day-rules";
 import { useState } from "react";
+import { outside } from "../../ui/outside";
 import { Landscape, locationLabel } from "./Landscape";
 
 type Props = { day: Day; found?: Problem[]; visitor?: number; view: "day" | "phone" | "kept" };
@@ -24,6 +25,7 @@ export function ReadDay({ day, found = [], visitor, view }: Props) {
             if (node && !node.open) node.showModal();
           }}
           onCancel={() => inspect("")}
+          onClick={outside(() => inspect(""))}
         >
           <h2 id="event-title">{picked.title}</h2>
           <p>

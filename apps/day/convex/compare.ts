@@ -1,7 +1,17 @@
 // When all eight are done: whoever made the same day as somebody else gets another go, and then the best comes first.
 // The rules look at thousands of days for this. A mutation is stopped after a second, so it is an action.
 import { v } from "convex/values";
-import { further, isAlike, promise, quieter, TEMPERS, trueWay } from "day-rules";
+import {
+  canBeOutdone,
+  further,
+  isAlike,
+  isOutdone,
+  outdoing,
+  promise,
+  promiseBeside,
+  TEMPERS,
+  trueWay,
+} from "day-rules";
 import type { Day, TemperKey } from "day-rules";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
@@ -45,29 +55,57 @@ export const plans = internalAction({
         })),
       );
       const ways = seen ? waysOn(seen.real, made, seen.first) : [];
-      const settled = made.filter(
-        ({ agent, key }) => key !== "quiet" && !ways.some((way) => way.agent === agent),
-      );
-      await ctx.runMutation(internal.crew.compared, {
+      const news = {
         ask,
         marks: made.map(({ mark }) => mark),
         ways,
-        best: seen ? lookAt(seen.real, ways.length ? settled : made) : [],
-      });
+        best: seen ? (ways.length ? early(seen.real, made, ways) : lookAt(seen.real, made)) : [],
+      };
+      await patiently(() => ctx.runMutation(internal.crew.compared, news));
     }),
 });
+
+/** So long to wait before each new try. */
+const PAUSES_MS = [150, 400, 900, 2_000];
+/**
+ * All eight give back what they did not spend at the very moment they are compared, and whoever goes again takes from the same
+ * purse. Convex refuses a mutation that others keep getting in the way of, and without another try nobody would be compared
+ * until the clock runs out.
+ */
+async function patiently<Result>(act: () => Promise<Result>): Promise<Result> {
+  for (const pause of PAUSES_MS)
+    try {
+      return await act();
+    } catch {
+      await new Promise((soon) => setTimeout(soon, pause * (1 + Math.random())));
+    }
+  return await act();
+}
 
 const temperOf = (key: TemperKey) => TEMPERS.find((one) => one.key === key)!;
 
 /** Who goes again, and how. Whoever tells the fewest people is looked at last, when the others are what they will be. */
 function waysOn(real: Day, made: Made[], first: Id<"agents"> | null): Again[] {
   const ways = waysBack(real, made, first);
-  return ways.length ? ways : fewerMessages(real, made);
+  return ways.length ? ways : trades(real, made, first);
+}
+
+/**
+ * Who may be our pick while others still make theirs different. It stays our pick, so its name has to hold whatever they
+ * come back with: whoever nobody can outdo comes first. How few people it takes shows only when all are done.
+ */
+function early(real: Day, made: Made[], ways: Again[]): Looked[] {
+  const settled = made.filter(
+    (one) =>
+      one.key !== "quiet" && !ways.some(({ agent }) => agent === one.agent) && !isOutdone(real, one, made),
+  );
+  const isOpen = new Set(settled.filter((one) => canBeOutdone(real, one)).map(({ agent }) => agent));
+  return lookAt(real, settled).sort((a, b) => +isOpen.has(a.agent) - +isOpen.has(b.agent));
 }
 
 /** The best first, with who came to the same day as somebody before them, and why the name of a plan is not true when no plan can make it so. */
 function lookAt(real: Day, made: Made[]): Looked[] {
-  const all = made.map((one) => ({ ...one, untrue: promise(one.key, real, one.day) }));
+  const all = made.map((one) => ({ ...one, untrue: promiseBeside(real, one, made) }));
   const best = bestFirst(all, ({ untrue }) => !untrue).map((id) => all.find(({ agent }) => agent === id)!);
   const likes = shapesOf(
     real,
@@ -76,17 +114,29 @@ function lookAt(real: Day, made: Made[]): Looked[] {
   return best.map(({ agent, day, untrue }, i) => ({ agent, shape: shapeOf(day), like: likes[i]!, untrue }));
 }
 
-/** So often at most, and then the plan says itself that another one needs fewer messages. */
+/** So often at most, and then a plan says itself that it is not all its name says. */
 const OFTEN = 3;
-function fewerMessages(real: Day, made: Made[]): Again[] {
-  const mine = made.find(({ key }) => key === "quiet");
-  if (!mine || mine.again >= OFTEN) return [];
-  const others = made.filter((one) => one !== mine).map(({ day }) => day);
-  const way =
-    quieter(real, mine.day, others) ??
-    (promise("quiet", real, mine.day) && trueWay(real, temperOf("quiet"), others));
-  const doing = "Another plan needs fewer messages, so trying again";
-  return way ? [{ agent: mine.agent, pulls: way.pulls as Pull[], doing, byRules: true }] : [];
+/**
+ * Now that they are what they will be: nobody "keeps every promise" next to a plan that cancels less. Whoever is outdone at
+ * what their name says trades their plan for one that is not, by the rules, so that it is there at once.
+ */
+function trades(real: Day, all: Made[], first: Id<"agents"> | null): Again[] {
+  const made = all.map(({ agent, key, again, day }) => ({ agent, key, again, day }));
+  const ways: Again[] = [];
+  for (const one of made) {
+    if (one.again >= OFTEN || one.agent === first) continue;
+    const way = outdoing(real, one, made);
+    if (!way) continue;
+    one.day = way.day;
+    const doing = one.key === "quiet" ? "Another plan asks fewer people" : "Another plan does more of this";
+    ways.push({
+      agent: one.agent,
+      pulls: way.pulls as Pull[],
+      doing: `${doing}, so trying again`,
+      byRules: true,
+    });
+  }
+  return ways;
 }
 
 /**
@@ -106,9 +156,13 @@ function waysBack(real: Day, all: Made[], first: Id<"agents"> | null): Again[] {
     if (one.again > 1 || one.agent === first) continue;
     const temper = temperOf(one.key),
       others = made.filter((other) => other !== one).map(({ day }) => day);
-    const apart = others.some((day) => isAlike(real, day, one.day))
+    const other = others.some((day) => isAlike(real, day, one.day))
       ? further(real, temper, [...others, one.day])
       : null;
+    // Being different is no reason to do less of what the name says.
+    const isLess =
+      other && !isOutdone(real, one, made) && isOutdone(real, { key: one.key, day: other.day }, made);
+    const apart = isLess ? null : other;
     // Whoever tells the fewest people is only right next to the others, so that one comes last.
     const isUntrue = one.key !== "quiet" && !one.problems && promise(one.key, real, one.day) !== null;
     const way = apart ?? (isUntrue ? trueWay(real, temper, others) : null);

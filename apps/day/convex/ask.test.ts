@@ -416,6 +416,20 @@ describe("letters and answers", () => {
     expect(await wrongAfterNo("care")).toMatch(/^Dad can't look after Leo from .+ to 6 pm\.$/);
     expect(await wrongAfterNo("pickup")).toBe("Dad can't pick up Leo.");
   });
+
+  test("whoever says no is told that their own thing waits, and not asked whether it may", async () => {
+    const day = await a.brokenDay(),
+      mine = { day, visitor: ME };
+    await a.t.mutation(api.levers.hand, { ...mine, thing: "care", to: "dad" });
+    await a.pass(500);
+    const { token } = (await lettersOf(day)).find(({ to }) => to === "dad")!;
+    await a.t.mutation(api.replies.answer, { token: token!, answer: "no" });
+    await a.t.mutation(api.levers.later, { ...mine, thing: "lunch" });
+    await a.pass(500);
+    const last = (await lettersOf(day)).findLast(({ to }) => to === "dad")!;
+    expect(last).toMatchObject({ asks: false, about: ["lunch"] });
+    expect(last.text).toContain("lunch another day");
+  });
 });
 
 test("what you ask of all eight is kept by all eight, is nobody else's to read or undo, and one tap takes it back", async () => {

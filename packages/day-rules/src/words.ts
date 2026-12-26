@@ -88,6 +88,8 @@ export const asVerb = (title: string) =>
 /** "Pick up Leo" is something you do. "Call with Mum" and "Dentist" are things you are at. */
 export const isAction = byTitle((given) => {
   const title = asVerb(given);
+  // He repairs it, and nobody repairs him.
+  if (/^(?:repair|delivery|clean|fix) ?(?:man|guy|men|people|person|woman|lady)\b/i.test(title)) return false;
   const [first = "", second] = title.toLowerCase().split(/\s+/);
   if (NOT_DOING.test(title)) return false;
   if (/^hand in \S/i.test(title)) return true;

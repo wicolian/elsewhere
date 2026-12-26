@@ -81,7 +81,9 @@ function hoursNow(day: Day, was: Thing, to: { start: number; end: number }): Pic
     due = was.due && to.end !== was.end && to.start !== was.start ? { due: { ...was.due, by } } : {};
   return isDoneBy(was)
     ? { firm: was.firm, ...due }
-    : { firm: [...new Set([...was.firm, ...firmOnce(day, was, to)])], ...due };
+    : isInExam(day, was, to)
+      ? { firm: was.firm.filter((what) => what !== "time"), ...due }
+      : { firm: [...new Set([...was.firm, ...firmOnce(day, was, to)])], ...due };
 }
 
 /**
@@ -94,6 +96,20 @@ function firmOnce(day: Day, was: Thing, to: { end: number }): Firm[] {
     : isJob(was) && was.start < nowIn(day) && to.end > was.end;
   return was.doer === "you" && isKept ? ["time", "today"] : ["time"];
 }
+
+/** They call you in at two, and you are in your exam until three. No boss gets you out of there, so you come when it is over. */
+const isInExam = (day: Day, was: Thing, to: { start: number; end: number }) =>
+  isJob(was) &&
+  day.things.some(
+    (one) =>
+      one !== was &&
+      one.state === "on" &&
+      one.doer === was.doer &&
+      one.weight === 3 &&
+      (["time", "who", "today"] as const).every((what) => one.firm.includes(what)) &&
+      one.start < to.end &&
+      one.end > to.start,
+  );
 
 /** Work had a hole in it for the school run, and now they need you all day: the second half is in there already. */
 function isSwallowed(

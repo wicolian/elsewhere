@@ -116,6 +116,9 @@ const OTHER_HOURS = /\bcut (?:my|the|our) (?:shift|hours)\b|\bswapped (?:shifts?
 /** "The keys won't be ready until 3", "it won't be done til tomorrow". */
 export const NOT_READY =
   /\b(?:won't|can't|don't|doesn't) (?:have|get|finish|let me have) (?:the |my |our |your |it |them )?(?:\p{L}+ )?(?:ready |done )?(?:before|until|till)\b|\b(?:won't|not|isn't|can't) (?:be )?(?:ready|available|done|finished|fixed|open|here|back|arriv\w*|deliver\w*)\b|\p{L} (?:is |are |only )?not (?:before|until|till)\b/u;
+/** "I don't get the keys until 11", "we only get the keys at noon", "can't get into the flat till 10" */
+export const NO_KEYS =
+  /\b(?:(?:don't|won't|can't|not|only|now) (?:\w+ )?(?:get|getting|have|pick up|collect|given) (?:the |my |our )?(?:new )?keys|keys (?:only|aren't|won't|are not|not|now)|(?:can't|won't|only|not) (?:be able to )?(?:get|move|let) (?:us |me )?in(?:to (?:the |my |our )?(?:new )?(?:flat|house|place|home|apartment|studio|office))?)\b.*\d/;
 /** What people have made, mended or put aside for them, and then have to go and get. */
 export const FETCHABLE =
   "car|van|bike|motorbike|scooter|truck|prescriptions?|medicines?|medication|meds|tablets|cakes?|flowers|bouquets?|suits?|dress|shoes|glasses|keys?|parcels?|packages?|laptop|phone|tablet|watch|ring|photos|prints|passports?|dry cleaning|laundry|tyres|tires|costumes?|curtains|order";
@@ -237,7 +240,7 @@ export const NOT_OUT_BEFORE = new RegExp(
 );
 /** "No school today", "the teachers are on strike" */
 export const NO_SCHOOL =
-  /\bno (?:school|nursery|daycare|kindergarten|preschool)(?: today| now| this)?\b|\bteachers?(?:'s|'| are| is|'re)? (?:all )?(?:on )?(?:strike|striking)\b/;
+  /\b(?:school|nursery|daycare|kindergarten|preschool|childminder) (?:won't|can't|will not|cannot|refuses? to) (?:take|have|let) (?:her|him|them|\p{L}+)(?: in| back)?(?! (?:until|till|before|at|after)\b)|\bno (?:school|nursery|daycare|kindergarten|preschool)(?: today| now| this)?\b|\bteachers?(?:'s|'| are| is|'re)? (?:all )?(?:on )?(?:strike|striking)\b/u;
 /** "The vet can see us at 11:30" */
 export const SEES_US = new RegExp(
   `(?<who>vet|doctor|dentist|gp|physio|optician|hospital|clinic|nurse|specialist)(?:'s| has| is)? (?:can|could|will|'ll) (?:only |now )?(?:see|fit|squeeze|take|do) (?:us|me|him|her|them|it)(?: in)?(?: at| from| around)? ${AN_HOUR}`,
@@ -351,6 +354,7 @@ export const soundsWrong = (said: string): boolean =>
   ].some((sound) => sound.test(said)) ||
   (RIDE.test(said) && NO_RIDE.test(said)) ||
   (WANTED_NOW.test(said) && !BY_AN_HOUR.test(said)) ||
+  NO_KEYS.test(said) ||
   isStranded(said) ||
   NO_SERVICE.test(said) ||
   (LATE.test(said) && /\b(?:running|i'm|is|are|be|was|been|by)\b/.test(said)) ||

@@ -37,6 +37,7 @@ import {
   OFF_SCHOOL,
   ONLY_LEFT,
   ONLY_WHEN,
+  NO_KEYS,
   ON_THE_ROAD,
   ON_THE_WAY,
   OVER,
@@ -60,7 +61,7 @@ import {
   WANTS_ME,
   WEATHER,
 } from "./sounds.ts";
-import { arrivesAfter, awayIn, isArrival, notThere } from "./wrong-places.ts";
+import { arrivesAfter, awayIn, isArrival, notThere, shutAsAlways } from "./wrong-places.ts";
 import {
   away,
   fetch,
@@ -91,6 +92,7 @@ import {
   neverCame,
   newTime,
   noService,
+  notInYet,
   notReady,
   notStarted,
   nowhereUntil,
@@ -106,7 +108,7 @@ import {
   waitsFor,
   wantsMe,
 } from "./wrong-things.ts";
-import { isWhyNoDriving, once } from "./same-news.ts";
+import { isMoreOnTheCar, isWhyNoDriving, once } from "./same-news.ts";
 
 export type Trouble = {
   shock: Shock;
@@ -137,7 +139,13 @@ export function wrongWith(day: Day, clauses: readonly News[], people: People): T
       news.said,
       clauses.map(({ said }) => said),
     );
-    let isHeard = isOnlyWhy || isUnderstood(clause);
+    let isHeard =
+      isOnlyWhy ||
+      isUnderstood(clause) ||
+      isMoreOnTheCar(
+        news.said,
+        clauses.map(({ said }) => said),
+      );
     const strangers = shock.blocks.slice(had).filter((b) => !day.people.some((p) => p.key === b.who));
     // Nobody in this day needs Marco, so when he can't come only they know what that changes.
     if (isHeard && strangers.length && othersIn(shock) === others) {
@@ -200,7 +208,7 @@ const HAS_LENGTH = /\b(?:hours?|hrs?|minutes?|mins?|h|m)\b/;
  */
 const CHECKS: readonly Check[] = [
   // Above every other hour: "I can't get to the office before 12" is about where they are, and moves nothing by itself.
-  { when: (c) => c.hasTime && awayIn(c.low), does: notThere, orGoOn },
+  { when: (c) => c.hasTime && (awayIn(c.low) || shutAsAlways(c)), does: notThere, orGoOn },
   {
     when: (c) =>
       c.hasTime && !c.about && isArrival(c.low) && (c.sounds(/\binstead\b/) || arrivesAfter(c.low)),
@@ -253,6 +261,8 @@ const CHECKS: readonly Check[] = [
   { when: (c) => c.sounds(FETCH_NOW) && !c.hasTime, does: (c) => fetch(c, c.child()) },
   { when: (c) => c.sounds(FETCH_NOW), does: hasNewPickup, orGoOn },
   // Above HELD, NOT_FREE and CANT: "the plumber got held up and won't be here till 2" says when he comes.
+  // Above NOT_READY: nobody gets into the new flat without its keys, and the movers are at the door.
+  { when: (c) => c.hasTime && c.sounds(NO_KEYS), does: notInYet, orGoOn },
   { when: (c) => c.sounds(NOT_READY), does: notReady, orGoOn },
   { when: (c) => !c.about && c.hasTime && c.sounds(READY_AT), does: readyAt, orGoOn },
   { when: (c) => c.hasTime && c.sounds(READY_THEN), does: readyThen, orGoOn },

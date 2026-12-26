@@ -32,6 +32,9 @@ const whose = (said: string) =>
 const isAboutYou = (who: string) =>
   /^(?:i|you|your|my|feel\w*|throwing|vomiting|been|woke|have|had|got)$/.test(who);
 
+/** Until when it is gone is no second trouble. */
+const AT_THE_GARAGE =
+  /\b(?:garage|mechanic|it|car|van|bike|they)\b.*\b(?:won't|wont|not|can't|only|until|till|til)\b.*\b(?:ready|fixed|back|done|mended)\b|\b(?:ready|fixed|back|done|mended) (?:until|till|til|at|by)\b/;
 const isIll = (said: string) => ILL.test(flat(said)) || HURT.test(flat(said));
 
 /** So many words more, and it is the same news with a bit of colour. */
@@ -39,6 +42,11 @@ const MORE = 2;
 /** They can't drive, and that is all their bad back does to the day. */
 export const isWhyNoDriving = (said: string, others: readonly string[]) =>
   isIll(said) && isAboutYou(whose(said)) && others.some((one) => one !== said && NO_DRIVING.test(flat(one)));
+/** "The garage says it won't be ready till 5", after the car broke down. */
+export const isMoreOnTheCar = (said: string, others: readonly string[]) =>
+  AT_THE_GARAGE.test(flat(said)) &&
+  !hasNoWheels(flat(said)) &&
+  others.some((one) => one !== said && hasNoWheels(flat(one)));
 
 /** Two sentences about one trouble. The hours in them count: "the bus is at 5" and "the bus is at 6" are two. */
 export function isSameNews(one: string, two: string): boolean {
@@ -48,6 +56,7 @@ export function isSameNews(one: string, two: string): boolean {
   const more = [...many].filter((word) => !few.has(word));
   if ([...few].every((word) => many.has(word)))
     return !more.length || (few.size > 1 && more.length <= MORE && !/\d/.test(more.join("")));
+  if (hasNoWheels(flat(one)) && AT_THE_GARAGE.test(flat(two))) return true;
   if (/\d/.test(one + two)) return false;
   // "The car broke down" and "you have no car"
   const [low, lower] = [flat(one), flat(two)];

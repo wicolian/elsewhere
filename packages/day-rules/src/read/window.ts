@@ -66,14 +66,20 @@ const say = (...parts: string[]) => new RegExp(START + parts.join(""), "iu");
 const NOT_BEFORE = String.raw`(?:before|until|till?) (?:${CLOCK})`;
 type Way = {
   is: RegExp;
+  /** Without this in the text there is nothing to look for, and that is found out much sooner. */
+  onlyIf: RegExp;
   goThere?: true;
   needs?: "stay";
   /** The hours stand before who comes, or the words have to be turned round for another reason. */
   turned?: (who: string, hours: string) => string;
 };
+const A_TRADE = new RegExp(TRADE, "iu"),
+  STAYS = /\b(?:be|stay|wait|let|open|sign|meet|show)\b/i,
+  HAS_HOURS = /\d|noon|midday/i;
 const WAYS: readonly Way[] = [
   // "I need to be home between 12 and 2 for the boiler man"
   {
+    onlyIf: A_TRADE,
     is: say(
       `(?<stay>${STAY})`,
       GAP,
@@ -86,6 +92,7 @@ const WAYS: readonly Way[] = [
   },
   // "They're delivering my sofa between 10 and 2"
   {
+    onlyIf: /\b(?:deliver|bring|drop)/i,
     is: say(
       String.raw`(?:they|he|she|\p{L}+)(?:['’]?re|['’]?s| are| is| will be| will|['’]ll be)? (?:deliver(?:ing)?|bring(?:ing)?|drop(?:ping)? off) (?:my|our|the|a) (?:new |big )?`,
       `(?<who>${WORD}(?: ${WORD})?)`,
@@ -97,6 +104,7 @@ const WAYS: readonly Way[] = [
   },
   // "The engineer won't come before 2"
   {
+    onlyIf: A_TRADE,
     is: say(
       WHO,
       String.raw`(?<filled>(?: says?| said| reckons?| texted| rang|,)*(?: (?:he|she|they|it))? (?:won['’]?t|can['’]?t|cannot|can not|will not|isn['’]?t)(?: (?:be|able|to|come|coming|get|make|it|do|arrive|here|there|round|over|free))*)`,
@@ -105,9 +113,10 @@ const WAYS: readonly Way[] = [
       `(?<stay>${JOIN}${STAY})?`,
     ),
   },
-  { is: say(WHO, FILLED, GAP, WINDOW, `(?<stay>${JOIN}${STAY})?`) },
-  { is: say(WHO, FILLED, `(?<stay>${JOIN}${STAY})`, GAP, WINDOW) },
+  { onlyIf: A_TRADE, is: say(WHO, FILLED, GAP, WINDOW, `(?<stay>${JOIN}${STAY})?`) },
+  { onlyIf: A_TRADE, is: say(WHO, FILLED, `(?<stay>${JOIN}${STAY})`, GAP, WINDOW) },
   {
+    onlyIf: A_TRADE,
     is: say(
       `(?<stay>${WAITING})`,
       WHO,
@@ -117,6 +126,7 @@ const WAYS: readonly Way[] = [
     ),
   },
   {
+    onlyIf: /\b(?:see|fit|squeeze|take|do|look at|have)\b/i,
     is: say(
       A_PLACE,
       String.raw`(?<filled> (?:can|could|will|['’]ll)(?: only| now| just)* (?:see|fit|squeeze|take|do|look at|have)(?: (?:me|us|it|that|him|her|them|in|a look))*(?: any ?time| some ?time)?)`,
@@ -126,7 +136,7 @@ const WAYS: readonly Way[] = [
     ),
     goThere: true,
   },
-  { is: say(ANYBODY, FILLED, GAP, WINDOW, `(?<stay>${JOIN}${STAY})`), needs: "stay" },
+  { onlyIf: STAYS, is: say(ANYBODY, FILLED, GAP, WINDOW, `(?<stay>${JOIN}${STAY})`), needs: "stay" },
 ];
 const ON_ITS_OWN = /^(?:(?:the|my|our|a|an) )/i,
   /** "The man", after "the dishwasher is leaking". A guy in "lunch with a guy" is somebody else. */
@@ -156,7 +166,8 @@ export function visitsIn(
 ): { text: string; visits: Visit[] } {
   let now = text;
   const visits: Visit[] = [];
-  for (const { is, goThere, needs, turned } of WAYS)
+  if (!HAS_HOURS.test(text)) return { text, visits };
+  for (const { is, goThere, needs, turned } of WAYS.filter(({ onlyIf }) => onlyIf.test(text)))
     for (let from = 0, found; (found = is.exec(now.slice(from)));) {
       const at = from + found.index,
         to = at + found[0].length,

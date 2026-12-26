@@ -24,9 +24,13 @@ const TALK: readonly RegExp[] = [
   `(?:${HOW} )*${MOOD} (?:one|day|morning|week)(?: today| ahead| tomorrow)?`,
   `(?:here's|here is|this is|so|ok) (?:my|the) (?:day|plan|schedule|list|today)(?: for today| for tomorrow| today| tomorrow)?|(?:my|the|${DAY}) (?:day|plan|schedule|list|to do list|to-do list|diary)(?: for)?(?: today| tomorrow)?|(?:today|tomorrow) i(?:'ve got| have|'ve)?|(?:i've got|i have|got) (?:a lot|loads|so much|lots)(?: on| to do)?(?: today)?|todo|to do|day off|(?:it's )?my day off`,
   // Why it is a special one. Dinner at 8 is the plan, "Sam's birthday" the reason for it.
-  "(?:it's |it is |today is |because it's )?(?:(?:my|our|the|his|her|[\\p{L}]+(?:'s|s)?) )?(?:\\p{L}+(?:'s) )?(?:\\d+(?:st|nd|rd|th) )?(?:birthday|b-day|anniversary|wedding|wedding day|big day|moving day|graduation day|name day|first day(?: back)?(?: at \\p{L}+)?|last day(?: at \\p{L}+)?)(?: today| tomorrow)?",
+  "(?:it's |it is |today is |because it's )?(?:(?:my|our|the|his|her) )?(?:(?:my|our|the|his|her|[\\p{L}]+(?:'s|s)?) )?(?:\\p{L}+(?:'s) )?(?:\\d+(?:st|nd|rd|th) )?(?:birthday|b-day|anniversary|wedding|wedding day|big day|moving day|graduation day|name day|first day(?: back)?(?: at \\p{L}+)?|last day(?: at \\p{L}+)?)(?: today| tomorrow)?",
   "(?:it's |it is |today is )?(?:a |the |my |our )?(?:baker[ys]?|baking|market|delivery|launch|deadline|exam|double shift|shop|cafe|office|work|school|show|race|travel) day(?: today| tomorrow)?",
   "(?:i'm |we're |i am |we are )?(?:moving house|moving|moving flat|getting married)(?: today| tomorrow)?|(?:it's )?(?:christmas|xmas|new year's eve|easter|eid|diwali|halloween|valentine's day)(?: day| eve)?(?: today)?",
+  // Who they are. The day comes after it: "I run a bakery. Dough at 5, open at 8."
+  "(?:(?:so|well|hi|hello|ok) )?(?:i|we)(?: want to| also| just)? (?:run|own|have|manage|keep|work (?:in|at|for))(?: and (?:run|own))? (?:a|an|my own|our own|this|the)(?: \\p{L}+){0,2} (?:baker[ys]|cafe|café|shop|store|salon|restaurant|bar|pub|studio|kitchen|business|company|farm|nursery|hotel|b&b|clinic|practice|garage|florist|deli|food truck|market stall|stall|gym|school|agency)(?: in \\p{L}+)?",
+  "(?:(?:so|well|hi|hello|ok) )?(?:i'm|i am|we're|we are) (?:a|an|the) (?!bit\\b|little\\b|lot\\b|few\\b)(?:\\p{L}+ ){0,2}(?:\\p{L}{2,}(?:er|or|ist|ian)|nurse|midwife|chef|cook|student|mum|mom|dad|parent|boss|vet|gp|temp|pa|freelance)s?(?: (?:with|at|in|for|of) .{0,30})?",
+  "(?:i've got|i have|we have|we've got|got) (?:a|an|one|two|three|four|five|\\d) (?:small |little |young )?(?:kids?|children|boys?|girls?|sons?|daughters?|toddlers?|teenagers?|dogs?|cats?)",
 ].map((said) => new RegExp(`^(?:${said})?$`, "u"));
 
 /** Words that need no answer and no question. */

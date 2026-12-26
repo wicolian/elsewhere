@@ -10,6 +10,7 @@ export const LIST = {
   "For your app": [
     ["/docs/engine", "Your first world", "engine/first-world"],
     ["/docs/engine/agents", "A world for an agent", "engine/agents"],
+    ["/docs/engine/mcp", "Let any agent practise", "engine/mcp"],
     ["/docs/engine/react", "Worlds on the screen", "engine/react"],
     ["/docs/engine/api", "Every function", "engine/api"],
     ["/docs/engine/how-it-works", "How it works", "engine/how-it-works"],

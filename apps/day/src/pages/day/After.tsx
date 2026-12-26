@@ -5,6 +5,7 @@ import type { DayApp, Letter } from "../../live/types";
 import { Answers } from "./Dock";
 import { Face } from "./Care";
 import { ReadDay } from "./ReadDay";
+import { Share } from "./Share";
 import { title } from "./captions";
 import { partsOf, saySome } from "./parts";
 import { helps, Phone, replyOf } from "./Phone";
@@ -108,6 +109,7 @@ export function After({ app, spoken, speak }: Props) {
               <Link className="go" href="/new">
                 Fix your own day
               </Link>
+              <Share />
               <button className="quiet" onClick={app.restart}>
                 Break this one again
               </button>

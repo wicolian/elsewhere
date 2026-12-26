@@ -17,6 +17,9 @@ export const CREED: Record<TemperKey, string> = {
 };
 export const creedOf = (key: string): string | undefined => CREED[key as TemperKey];
 
+/** Time to read a creed when nobody says it. */
+const READ_MS = 3400;
+
 /** The face of a planner, small, next to its name. */
 export const Mugshot = ({ of }: { of: string }) => (
   <img className="mugshot" src={`/crew/${of}-s.webp`} alt="" width="128" height="128" />
@@ -27,7 +30,8 @@ export type Does = "nod" | "creed" | "talk" | null;
 type OnFilmProps = { of: string; does: Does; ended?(): void };
 export function OnFilm({ of, does, ended }: OnFilmProps) {
   const film = useRef<HTMLVideoElement>(null);
-  const [src, load] = useState<string>();
+  /** null: the film did not come. */
+  const [src, load] = useState<string | null>();
   const end = useRef(ended);
   useEffect(() => void (end.current = ended));
   useEffect(() => {
@@ -35,7 +39,7 @@ export function OnFilm({ of, does, ended }: OnFilmProps) {
     // Without the film there is still the picture, and every word is on the page.
     fetchFilm(`/crew/${of}.mp4`).then(
       (got) => gone || load(got),
-      () => {},
+      () => gone || load(null),
     );
     return () => void (gone = true);
   }, [of]);
@@ -46,16 +50,34 @@ export function OnFilm({ of, does, ended }: OnFilmProps) {
       if (node.currentTime) node.currentTime = 0;
       return;
     }
-    if (!src) return does === "creed" ? end.current?.() : undefined;
-    node.muted = does !== "creed";
-    node.loop = does === "talk";
-    node.currentTime = 0;
-    node.play().catch(() => end.current?.());
+    // On its way. Whoever tapped sees the words meanwhile.
+    if (src === undefined) return;
+    let later: ReturnType<typeof setTimeout> | undefined;
+    const read = () => {
+      if (does === "creed") later = setTimeout(() => end.current?.(), READ_MS);
+    };
+    let gone = false;
+    if (src === null) read();
+    else {
+      node.muted = does !== "creed";
+      node.loop = does === "talk";
+      node.currentTime = 0;
+      node.play().catch(() => {
+        if (gone) return;
+        // A phone that allows no sound this late still shows it speaking, with the words.
+        node.muted = true;
+        node.play().catch(() => gone || read());
+      });
+    }
+    return () => {
+      gone = true;
+      clearTimeout(later);
+    };
   }, [does, src]);
   return (
     <video
       ref={film}
-      src={src}
+      src={src ?? undefined}
       poster={`/crew/${of}.webp`}
       playsInline
       preload="auto"

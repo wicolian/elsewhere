@@ -28,6 +28,9 @@ export function Server({ children }: { children: ReactNode }) {
   return (
     <AuthKitProvider
       clientId={VITE_WORKOS_CLIENT_ID}
+      // WorkOS keeps its cookie on api.workos.com, which browsers drop as third-party: every reload would sign you out.
+      // Until it answers on a domain of ours, the refresh token lives in this site's own storage.
+      devMode
       redirectUri={`${location.origin}/callback`}
       onRedirectCallback={({ state }) => navigate(within(state?.returnTo), { replace: true })}
     >

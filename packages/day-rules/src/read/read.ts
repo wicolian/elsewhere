@@ -16,6 +16,8 @@ import {
   CALLED_IN,
   IN_REPAIR,
   IS_OVER,
+  isMishap,
+  isNewMishap,
   LATE,
   NOT_READY,
   NOT_STARTED,
@@ -32,6 +34,8 @@ import { tidy } from "./tidy.ts";
 import { timesIn } from "./times.ts";
 import { titleOf } from "./title.ts";
 import type { Named } from "./title.ts";
+import { hurtBy } from "./hurt.ts";
+import type { Hurt } from "./hurt.ts";
 import { whenOf } from "./when.ts";
 import type { Draft } from "./when.ts";
 import { wrongWith } from "./wrong.ts";
@@ -44,6 +48,8 @@ export type Reading = {
   pieces: (Span & { thing: string | null; guessed: Guessed[] })[];
   /** What it left out, and what it took one way when another was as good. In the order of the text. */
   unsure: (Span & { kind: "left out" | "guessed"; says: string })[];
+  /** Everything they say went wrong, one by one, in the order of the text. Also what no plan can do anything about. */
+  troubles: (Span & Hurt)[];
 };
 /** half: morning or evening. start: right after the thing before. end: how long such a thing takes. */
 export type Guessed = "half" | "start" | "end";
@@ -64,7 +70,8 @@ export function read(text: string, { minute, day: about }: { minute: Minute; day
   const people = new People(about, source);
   const before: Day = about ?? { minute, travel: TRAVEL, wrong: null, people: [], things: [], blocks: [] };
   const unsure: Reading["unsure"] = [],
-    pieces: Reading["pieces"] = [];
+    pieces: Reading["pieces"] = [],
+    troubles: Reading["troubles"] = [];
   const ask = (span: Span, kind: "left out" | "guessed", says: string) => {
     if (quoted(span)) unsure.push({ ...typed(span), kind, says });
   };
@@ -88,7 +95,9 @@ export function read(text: string, { minute, day: about }: { minute: Minute; day
   const saidIn = (c: Span) => (added.includes(c) ? asItsOwn(inside(whole, c)) : inside(source, c));
   const isWrong = (c: Span) => added.includes(c) || soundsWrong(inside(low, c));
   const drafts: Draft[] = [],
-    news = new Map<Span, Draft | Thing>();
+    news = new Map<Span, Draft | Thing>(),
+    /** What happened, and nobody knows what it does to the day. */
+    mishaps: Span[] = [];
   const take = (piece: Piece) => {
     // "My shift starts at 11 now" gives the shift from before a new time.
     const again = toldAgain(low, piece, [
@@ -110,8 +119,10 @@ export function read(text: string, { minute, day: about }: { minute: Minute; day
         : null;
     if (draft) drafts.push(draft);
     else if (meant) news.set({ from: piece.from, to: piece.to }, meant);
-    else if (!isTalk(inside(low, piece)) && !isTalk(piece.words) && !IS_OVER.test(inside(low, piece)))
+    else if (!isTalk(inside(low, piece)) && !isTalk(piece.words) && !IS_OVER.test(inside(low, piece))) {
+      if (!piece.time) mishaps.push(...mishapsIn(low, piece));
       ask(piece, "left out", `What should I do with "${quoted(piece)}"? I left it out.`);
+    }
   };
   for (const piece of piecesIn(
     source,
@@ -194,6 +205,7 @@ export function read(text: string, { minute, day: about }: { minute: Minute; day
       name = nameThing(thing),
       what = doThing(thing);
     if (!when) {
+      if (!piece.time) mishaps.push(...mishapsIn(low, piece));
       ask(
         piece,
         "left out",
@@ -246,6 +258,7 @@ export function read(text: string, { minute, day: about }: { minute: Minute; day
   const aboutWhat = (of: Draft | Thing | undefined) =>
     of && "piece" in of ? (rows.find((r) => r.draft === of)?.thing.key ?? null) : (of?.key ?? null);
   let shock: Shock | null = null;
+  for (const one of mishaps) troubles.push({ ...typed(one), ...hurtBy(day, null) });
   if (wrong.length) {
     const trouble = wrongWith(
       { ...day, people: people.all.filter((p) => helpers.has(p.key) || isIn(p.key, before, day, null)) },
@@ -255,6 +268,8 @@ export function read(text: string, { minute, day: about }: { minute: Minute; day
     for (const [i, c] of wrong.entries()) {
       if (trouble.missed.includes(i)) ask(c, "left out", `What does "${quoted(c)}" change in your day?`);
       else pieces.push({ ...typed(c), thing: null, guessed: [] });
+      const { from, to } = typed(c);
+      if (from < to) troubles.push({ from, to, ...hurtBy(day, trouble.each[i]!) });
     }
     for (const g of trouble.guessed) ask(wrong[g.clause]!, "guessed", g.says);
     if (trouble.missed.length < wrong.length) shock = trouble.shock;
@@ -274,6 +289,7 @@ export function read(text: string, { minute, day: about }: { minute: Minute; day
     shock,
     pieces: pieces.filter((p) => p.from < p.to).sort(inOrder),
     unsure: unsure.sort(inOrder),
+    troubles: troubles.sort(inOrder),
   };
 }
 
@@ -342,10 +358,26 @@ function splitWrong(low: string, span: Span): Span[] {
       continue;
     // Not in the middle of "Kim and Theo bailed".
     if (!/ /.test(inside(low, left).trim()) && !soundsWrong(inside(low, left))) continue;
-    if (soundsWrong(inside(low, right))) return [...splitWrong(low, left), right];
+    if (
+      soundsWrong(inside(low, right)) ||
+      (soundsWrong(inside(low, left)) && isNewMishap(inside(low, right)))
+    )
+      return [...splitWrong(low, left), right];
   }
   return [span];
 }
+
+/** "Nobody turned up and the tent ripped" are two. */
+function mishapsIn(low: string, span: Span): Span[] {
+  for (const m of inside(low, span).matchAll(/\s(?:and|but|so)\s/g)) {
+    const left = { from: span.from, to: span.from + m.index },
+      right = { from: left.to + m[0].length, to: span.to };
+    if (isMishap(inside(low, left)) && isNewMishapOrMine(inside(low, right)))
+      return [left, ...mishapsIn(low, right)];
+  }
+  return isMishap(inside(low, span)) ? [span] : [];
+}
+const isNewMishapOrMine = (said: string) => isNewMishap(said) || (/^(?:i|we) /.test(said) && isMishap(said));
 
 /** "The vet has an emergency and can't see us until 6": it is the vet who can't. */
 const SOMEBODY_HAS = /^(?:the |my |our )?[\p{L}-]+(?:'s| is| has|'s got| got)\b\D*$/u;

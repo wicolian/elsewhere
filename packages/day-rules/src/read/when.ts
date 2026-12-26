@@ -51,6 +51,7 @@ const MEALS: Record<string, readonly [before: Minute, after: Minute]> = {
 
 /** Over as soon as it begins. */
 const A_MOMENT = /^(?:arriving home|leaving)$/i;
+const A_BREAK = /^(?:(?:my|a|the|short|quick) )*break$/i;
 /** How long it takes: what they said, or else what such a thing usually takes. */
 const usual = ({ piece, thing, kind, child }: Draft): Minute =>
   piece.minutes ??
@@ -58,7 +59,9 @@ const usual = ({ piece, thing, kind, child }: Draft): Minute =>
     ? 15
     : A_MOMENT.test(thing.title)
       ? 10
-      : (kind?.minutes ?? 60));
+      : A_BREAK.test(thing.title)
+        ? 30
+        : (kind?.minutes ?? 60));
 const hasTime = ({ piece }: Draft) => piece.time !== null;
 
 /** A time for every draft. Null for what has none, not even a hint. */

@@ -142,6 +142,8 @@ export class Clause {
 
   child(): Person | null {
     const children = this.people.all.filter((p) => p.role === "child");
+    // "The kids are off school", and nobody spoke of kids before.
+    if (!children.length && /\b(?:the|my|our) kids\b/.test(this.low)) return this.people.find("the kids");
     return children.find((p) => this.says(p)) ?? children[0] ?? null;
   }
 

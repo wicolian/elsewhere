@@ -1,3 +1,4 @@
+import { isCrowd } from "./crowd.ts";
 import { isThere } from "./journey.ts";
 import { isDeskWork, kindOf } from "./kinds.ts";
 import { literal } from "./literal.ts";
@@ -84,7 +85,7 @@ export function isNamedIn({ title }: Thing, { name }: Person): boolean {
 /** Can this person do it instead of whoever does it now? Priya can't do your call with Priya, and Sam can't pick up Sam. */
 export function canTake(day: Day, thing: Thing, who: string): boolean {
   const person = personOf(day, who);
-  if (person?.role !== "adult" && person?.role !== "you") return false;
+  if ((person?.role !== "adult" && person?.role !== "you") || isCrowd(person)) return false;
   return (
     !isFixed(day, thing, "who") &&
     (person.role === "you" ||

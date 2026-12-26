@@ -33,7 +33,7 @@ const SOMEBODY_ASKED = "(?:asked|asks|asking|wants?|needs?|told|tells|says?|said
 /** "My boss wants me in at 12", "they've asked me to come in", "I got called in". */
 export const CALLED_IN = any(
   `${SOMEBODY_ASKED} (?:me|us) (?:to )?(?:come |be |go |get |start )*(?:in(?!terview)|into work|at work|early|earlier)`,
-  "(?:called|asked|told|summoned) (?:to come )?(?:in|into work)",
+  "(?:called|asked|told|summoned) (?:to come )?(?:in(?! sick)|into work)",
   `${SOMEBODY_ASKED} (?:if|whether) (?:i|we) (?:can|could|would) (?:start|come in|be in|get in|work)`,
   // "My boss says I start at 7pm"
   `${SOMEBODY_ASKED} (?:that )?(?:i|i'm|me)(?: to| have to| need to| should| must| can|'ve got to| now)* (?:start(?:ing)?|begin|be (?:on|in|there)|(?:now )?on)(?: work| my shift| the shift)?(?= (?:at |from |by )?(?:\\d|noon|midday|half|quarter))`,
@@ -162,6 +162,35 @@ const NEW_HOURS =
   /\b(?:hours?|minutes?|mins?) (?:earlier|early|later|late|sooner)\b|\bdelayed (?:by )?\d|(?:\bis|'s) now (?:at )?\d/;
 const HAS_TIME = /\d|\b(?:noon|midday|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b/;
 
+/** Also bad news. Most of it no plan can mend, and still nobody wants to say it and hear nothing back. */
+const MISHAP = any(
+  "(?:can't|couldn't|cannot) find (?:my|the|our)|(?:lost|forgot|forgotten|misplaced) (?:my|our)|left (?:my|our) [\\p{L} ]+ (?:at|in|on)",
+  "(?:is|are|'s|'re|has|have) (?:gone|dead|smashed|cracked|frozen|missing|jammed|ruined|stuck)|(?:not|isn't|aren't|doesn't|don't|won't|stopped) (?:turn(?:ing)? on|charg(?:e|ing)|load(?:ing)?|print(?:ing)?|work(?:ing)?(?= *$| any ?more| again))",
+  "spill?ed|spilt|crashed|got hacked|had a fall|fell(?= *$| over| down| off| ill)|swallowed|ate (?:the |my |some |a )?(?:chocolate|sock|homework)",
+  "(?:power|electricity|internet|wifi|wi-fi|heating|water|gas|signal)(?:'s| is| has been)? (?:out|off|gone|cut)|got a (?:parking |speeding )?(?:ticket|fine)",
+  "up all night|slept (?:so |really |very )?(?:badly|terribly|awfully)|(?:barely|hardly|didn't) (?:slept|sleep)|ran out of|(?:wifi|wi-fi|internet|network|server|website|site|system)(?:'s| is)? down",
+);
+/** "The demo laptop is at the office", and they are not. */
+const LEFT_BEHIND =
+  /^(?:and |but |so )?(?:(?:my|the|our) )(?:[\p{L}-]+ )?(?:laptop|phone|charger|keys?|wallet|purse|passport|glasses|suit|dress|ticket|tickets|badge|bag|notes|slides|camera|kit|tools|prototype|samples?)(?:'s| is| are|'re) (?:still )?(?:at|in|on|with) \S/u;
+/** "My boss wants the report by noon" */
+const WANTED_NOW =
+  /\b(?:boss|manager|client|customer|landlord|professor|prof) (?:now |just |suddenly )*(?:wants|needs|asked for) (?:the|a|an|my) .*\b(?:by|before|today|now|asap)\b/;
+
+const SOMEBODY =
+  "(?:i|we|he|she|it|they|nobody|no one|somebody|someone|everybody|everyone|(?:(?:my|the|our|your|his|her|one|two|three|both|all) )?[\\p{L}'-]+(?: [\\p{L}'-]+)?)";
+const HAPPENS =
+  "(?:won't|can't|cannot|couldn't|isn't|aren't|doesn't|don't|didn't|hasn't|haven't|wasn't|never|keeps?|got|went|left|lost|broke|fell|ran|threw|tore|bit|hit|stole|froze|blew|burst|smells?|hurts?|aches?|leaks?|feels?|forgot|(?:'s|is|are|was|were|has|have) (?:\\w+ )?(?:down|out|gone|late|ill|sick|sad|angry|upset|wet|empty|full|wrong|\\w{3,}(?:ed|en|ing))|[a-z]{2,}ed|(?:has|have|got) (?:no|a (?:\\w+ )?(?:\\w*ache|rash|cough|cold|infection|nosebleed)))";
+const STATEMENT = new RegExp(`^(?:(?:and|but|so) )?(?:${SOMEBODY} )??${HAPPENS}(?![\\p{L}'])`, "u"),
+  /** Said of a plan, or of a day on which all is well. */
+  NO_TROUBLE =
+    /\b(?:need|needs|want|have to|has to|got to|going to|can't (?:move|be moved|miss|wait)|don't (?:move|ask|want|forget|need)|booked|planned|invited|promised|excited|fine|good|great)\b/;
+/** "Nobody turned up", "my code won't run": it happened. No list knows every trouble, and nobody plans one. */
+export const isMishap = (said: string): boolean => STATEMENT.test(said) && !NO_TROUBLE.test(said);
+const WITH_SUBJECT = new RegExp(`^(?!(?:he|she|it|they|i|we)\\b)${SOMEBODY} ${HAPPENS}(?![\\p{L}'])`, "u");
+/** The same, about somebody or something new. */
+export const isNewMishap = (said: string): boolean => isMishap(said) && WITH_SUBJECT.test(said);
+
 /** Does this sound like something went wrong, and not like one more thing to do? */
 export const soundsWrong = (said: string): boolean =>
   [
@@ -192,11 +221,14 @@ export const soundsWrong = (said: string): boolean =>
     OTHER_HOURS,
     NEW_HOUR,
     BROKE,
+    MISHAP,
+    LEFT_BEHIND,
+    WANTED_NOW,
   ].some((sound) => sound.test(said)) ||
   (RIDE.test(said) && NO_RIDE.test(said)) ||
   isStranded(said) ||
   NO_SERVICE.test(said) ||
-  (LATE.test(said) && /\b(?:running|i'm|is|be|was|been|by)\b/.test(said)) ||
+  (LATE.test(said) && /\b(?:running|i'm|is|are|be|was|been|by)\b/.test(said)) ||
   /\b(?:moved|pushed|pulled|brought forward|bumped|rescheduled|postponed)\b/.test(said) ||
   (/\b(?:instead|changed|switched|shifted)\b/.test(said) && HAS_TIME.test(said)) ||
   (SCHOOL.test(said) && /\b(?:finish\w*|clos\w*|lets out|ends) (?:early )?(?:at )?\b/.test(said));

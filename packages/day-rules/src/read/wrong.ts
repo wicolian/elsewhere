@@ -75,6 +75,7 @@ import {
 
 export type Trouble = {
   shock: Shock;
+  /** What each of the clauses does by itself. Null for what nobody understood. */ each: (Shock | null)[];
   /** Said, and not understood. */ missed: number[];
   /** Said, understood, and still a bit of a guess. */ guessed: { clause: number; says: string }[];
 };
@@ -88,10 +89,12 @@ export function wrongWith(day: Day, clauses: readonly News[], people: People): T
   const shock: Shock = { says: "", blocks: [], add: [], move: [], stuck: [], travel: null };
   const missed: number[] = [],
     guessed: Trouble["guessed"] = [],
-    heard: string[] = [];
+    heard: string[] = [],
+    each: Trouble["each"] = [];
   for (const [i, news] of clauses.entries()) {
     const clause = new Clause(day, shock, people, news, (says) => guessed.push({ clause: i, says }));
-    const had = shock.blocks.length,
+    const was = { ...shock, add: [...shock.add], move: [...shock.move], stuck: [...shock.stuck] },
+      had = shock.blocks.length,
       others = othersIn(shock);
     let isHeard = isUnderstood(clause);
     const strangers = shock.blocks.slice(had).filter((b) => !day.people.some((p) => p.key === b.who));
@@ -102,10 +105,21 @@ export function wrongWith(day: Day, clauses: readonly News[], people: People): T
     }
     if (isHeard) heard.push(clause.why);
     else missed.push(i);
+    each.push(isHeard ? since(was, had, shock, clause.why) : null);
   }
   shock.says = [...new Set(heard)].join(" ");
-  return { shock, missed, guessed };
+  return { shock, each, missed, guessed };
 }
+
+/** What has come on top. */
+const since = (was: Shock, had: number, now: Shock, says: string): Shock => ({
+  says,
+  blocks: now.blocks.slice(had),
+  add: now.add.slice(was.add.length),
+  move: now.move.slice(was.move.length),
+  stuck: now.stuck.slice(was.stuck.length),
+  travel: now.travel === was.travel ? null : now.travel,
+});
 
 type Check = {
   when(c: Clause): unknown;

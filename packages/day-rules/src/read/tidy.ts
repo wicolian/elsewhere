@@ -100,14 +100,14 @@ const SHORT_FOR: Record<string, string> = {
 
 /** The words a day is made of, worth a second look when one letter is off. */
 const WORTH_FIXING = (
-  "pick afternoon airport appointment birthday breakfast brunch church coffee collect concert delivery dentist dinner doctor evening flight football grandma groceries " +
+  "fever migraine cancelled canceled ankle pick afternoon airport appointment birthday breakfast brunch church coffee collect concert delivery dentist dinner doctor evening flight football grandma groceries " +
   "haircut homework hospital interview lecture library lunch meeting morning nursery optician pharmacy physio plumber practice prescription presentation rehearsal restaurant school seminar " +
   "shopping standup station supermarket swimming theatre therapy tomorrow tonight training tutorial until wedding workshop"
 ).split(" ");
 /** One letter off as well, and still what they meant to write. */
 const REAL_WORDS = new Set(
   (
-    "branch bunch launch lurch fight concept concern convert melting mourning practise trailing weeding welding stopping shipping deliver delivers footfall skimming stating " +
+    "never sever lever cancel ankles angle uncle branch bunch launch lurch fight concept concern convert melting mourning practise trailing weeding welding stopping shipping deliver delivers footfall skimming stating " +
     "theater grandpa coffees pack peck pink puck lick kick sick tick lunchtime"
   ).split(" "),
 );

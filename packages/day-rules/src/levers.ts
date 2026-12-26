@@ -1,6 +1,7 @@
 // The small zod: this file is in every backend function, and the whole of zod is six times as big as the rest of it.
 import * as z from "zod/mini";
 import { changes } from "./changes.ts";
+import { isCrowd } from "./crowd.ts";
 import { handed } from "./favours.ts";
 import { aboutChild, canTake, goesOnWithoutYou, isFixed, isOnTheirSide } from "./fixed.ts";
 import { isRide, isThere } from "./journey.ts";
@@ -61,7 +62,7 @@ export const theirOwnWay = (thing: Thing): Thing =>
   thing.ride === undefined ? thing : { ...thing, ride: "lost", stuck: hasNoRide(thing) ? null : thing.stuck };
 /** Somebody you know could drive you, unless they are the one who can't get there. */
 export const canDrive = (thing: Thing, person: Person) =>
-  person.role === "adult" && person.side === "home" && person.key !== thing.doer;
+  person.role === "adult" && person.side === "home" && person.key !== thing.doer && !isCrowd(person);
 
 /** Closed today is closed all day. But a restaurant that said no to 7 may say yes to 8, and there are more flights. */
 export const isOffToday = (thing: Thing) =>
@@ -195,6 +196,8 @@ function grownUp(day: Day, thing: Thing, to: string): Person {
 /** Somebody who can do it instead of whoever has it now. */
 function helper(day: Day, thing: Thing, to: string): string {
   const person = grownUp(day, thing, to);
+  if (isCrowd(person))
+    refuse(`${inside(person.name)} can't take over ${nameThing(thing)}. Ask one person you know.`);
   if (isFixed(day, thing, "who"))
     refuse(
       `Nobody can ${doThing(thing) ?? `be ${atThing(day, thing, thing.doer ?? "you")}`} for ${whoIn(day, thing.doer)}. Move it, or leave it for another day.`,

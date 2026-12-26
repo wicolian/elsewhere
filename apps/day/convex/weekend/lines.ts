@@ -21,8 +21,8 @@ export type Line = keyof typeof LINES;
  * Until then his voice is made when somebody wants to hear it, and his mouth moves in the clip of "hello".
  */
 export const MORE = {
-  phone: { says: "Hold on, that’s my phone. It’s Leo’s school!", from: 300, until: 3600 },
-  fever: { says: "Leo has a fever! I can help. Can you show me what you need?", from: 300, until: 4600 },
-  toy: { says: "Toy outside, AI inside. Still your dad on Sundays.", from: 300, until: 4200 },
+  phone: { says: "Hold on, that’s my phone. It’s Leo’s school!", from: 100, until: 3800 },
+  fever: { says: "Leo has a fever! I can help. Can you show me what you need?", from: 100, until: 4400 },
+  toy: { says: "Toy outside, AI inside. Still your dad on Sundays.", from: 100, until: 5650 },
 } as const;
 export type More = keyof typeof MORE;

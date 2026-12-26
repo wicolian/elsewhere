@@ -176,7 +176,11 @@ export function Made({ town }: { town: string }) {
               <h1>{round.says}</h1>
               <p className="lead">
                 {count(real.problems.length, "thing falls", "things fall")} through.{" "}
-                {ways.length ? "This would fix all of it." : "Eight plans, each in a live copy of the day."}
+                {ways.length
+                  ? "This would fix all of it."
+                  : round.state === "working"
+                    ? `${round.plans.filter(({ state }) => state !== "working").length} of ${round.plans.length} plans ready, each in a live copy of the day.`
+                    : "Eight plans, each in a live copy of the day."}
               </p>
               {round.state === "working" ? (
                 <Thinking plans={round.plans} />

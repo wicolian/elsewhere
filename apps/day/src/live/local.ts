@@ -1,6 +1,7 @@
 import {
   SAMPLES,
   TEMPERS,
+  answersFirst,
   applyShock,
   changes,
   choiceIn,
@@ -137,9 +138,7 @@ export function useLocalDay({ sample = SAMPLES[0]!, broke = null, solved = false
       if (!copy) return false;
       const held = lettersOf(room.real, copy);
       // One of them waits for you to answer in their place, as on the server. The others answer by themselves.
-      const yours = held.find(
-        ({ to, asks }) => asks && copy.day.people.some(({ key, role }) => key === to && role === "adult"),
-      );
+      const yours = answersFirst(copy.day, held);
       setRoom({
         real: copy.day,
         copies: null,

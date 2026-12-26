@@ -113,6 +113,8 @@ it.each([
   ["Maya is ill. The pitch can wait", ["The big pitch can wait"], "Maya is ill."],
   ["keep the dentist and leave Jo alone", ["The dentist still happens", "Not Jo"], ""],
   ["I want to keep swim with Leo", ["Swimming with Leo still happens"], ""],
+  ["Maya is ill and I can't miss the dentist appointment", ["The dentist still happens"], "Maya is ill"],
+  ["the dentist can't be moved", ["The dentist stays"], ""],
   ["not Maya and move the dentist to 4", ["Not Maya"], "move the dentist to 4"],
   // News, or nobody can know what it is about.
   ["Dad can't", [], "Dad can't"],

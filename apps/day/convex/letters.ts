@@ -104,10 +104,10 @@ export const send = internalMutation({
 });
 
 /** "Vik will be home for you" is only true once Vik has said yes. */
-async function isEarly(ctx: Ctx, day: Doc<"days">, { to, about }: Doc<"letters">): Promise<boolean> {
+async function isEarly(ctx: Ctx, day: Doc<"days">, { to, about, asks }: Doc<"letters">): Promise<boolean> {
   const [now, letters] = await Promise.all([load(ctx, day), rowsOf(ctx, "letters", day._id)]);
   const open = letters.filter(({ state }) => ["held", "sending", "sent"].includes(state));
-  return waitsFor(now, open, { to, about }).length > 0;
+  return waitsFor(now, open, { to, about, asks }).length > 0;
 }
 /** Somebody said yes. What waited for that can leave now. */
 export async function letGo(ctx: Ctx, id: Doc<"days">["_id"]) {

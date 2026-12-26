@@ -20,7 +20,7 @@ const names = (day: Day, who: string[]) => list(who.map((one) => inside(nameOf(d
 export function once(
   day: Day,
   letters: readonly Letter[],
-  one: { to: string | null; about: readonly string[] },
+  one: { to: string | null; about: readonly string[]; asks?: boolean },
 ): string | null {
   const who = waitsFor(day, letters, one);
   return who.length ? `Once ${names(day, who)} ${who.length > 1 ? "say" : "says"} yes` : null;

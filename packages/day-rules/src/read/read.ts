@@ -12,7 +12,9 @@ import { isInTrouble, whoIsOnlyMet } from "./only-met.ts";
 import { People } from "./people.ts";
 import { SOMEBODY_NEW, clauses, cuts, piecesIn } from "./pieces.ts";
 import type { Piece } from "./pieces.ts";
+import { meantBy } from "./not-to-miss.ts";
 import { remarked, remarksIn, withoutRemarks } from "./remarks.ts";
+import type { Remark } from "./remarks.ts";
 import {
   CALLED_IN,
   IN_REPAIR,
@@ -230,11 +232,12 @@ export function read(text: string, { minute, day: about }: { minute: Minute; day
     });
   drafts.sort((a, b) => a.piece.from - b.piece.from);
 
-  const matters: Draft[] = [];
+  const matters: Draft[] = [],
+    open: Remark[] = [];
   for (const one of remarks) {
     const last = all.findLast((c) => c.from < one.from),
       draft = last && drafts.findLast(({ piece }) => piece.from < last.to && piece.to > last.from);
-    if (!draft) ask(one, "left out", `What does "${bare(quoted(one))}" change in your day?`);
+    if (!draft) open.push(one);
     else if (one.means === "matters") matters.push(draft);
     else draft.thing = remarked(draft.thing, one.means);
   }
@@ -325,6 +328,10 @@ export function read(text: string, { minute, day: about }: { minute: Minute; day
     for (const g of trouble.guessed) ask(wrong[g.clause]!, "guessed", g.says);
     if (trouble.missed.length < wrong.length) shock = trouble.shock;
   }
+  // Whoever takes the news in gives the thing what they said about it.
+  for (const one of open)
+    if (one.means === "matters" || !meantBy(day, shock, tidied, one))
+      ask(one, "left out", `What does "${bare(quoted(one))}" change in your day?`);
   day = { ...day, people: people.all.filter((p) => helpers.has(p.key) || isIn(p.key, before, day, shock)) };
   const helps = day.blocks.filter((one) => !before.blocks.includes(one)).map(({ who }) => who);
   day = { ...day, people: whoIsOnlyMet(before, day, text, helps) };

@@ -1,6 +1,7 @@
 // @vitest-environment node
 // Every word somebody types is read by a model, and code holds what it wrote against the words. Mastra and the app are the
 // real ones. Only the model at the other end of the line is not.
+import { plan, TEMPERS } from "day-rules";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { api } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
@@ -118,6 +119,29 @@ test("a hopeless day says so and gets no plans until you choose, and only you ch
   const after = await a.view(day);
   expect(after.choice).toBeNull();
   expect(after.day.things.find(({ key }) => key === miss.thing)?.state).toBe("off");
+});
+
+test("what they can't miss in the news is there in all eight plans, whoever read it", async () => {
+  const text = "My dentist moved my appointment to 1 pm and I cannot miss it",
+    said = "My dentist moved my appointment to 1 pm";
+  const news = { what: "newTime", said, why: said, things: ["dentist"], from: "13:00" };
+  for (const read of [{ news: [news] }, null]) {
+    const day = await blank();
+    const plain = (title: string, start: string) => ({
+      ...{ key: title.toLowerCase(), said: `${title.toLowerCase()} at ${+start.slice(0, 2) % 12}` },
+      ...{ title, place: title === "Dentist" ? "clinic" : "food", start },
+    });
+    await tell(day, "day", "dentist at 11, lunch at 1, gym at 4", {
+      things: [plain("Dentist", "11:00"), plain("Lunch", "13:00"), plain("Gym", "16:00")],
+    });
+    const seen = await tell(day, "trouble", text, read);
+    expect(startOf(seen, "Dentist")).toBe(13 * 60);
+    expect(seen.unsure.join()).not.toMatch(/miss it/);
+    for (const { key } of TEMPERS)
+      expect(plan(seen.day, key).day.things.find(({ title }) => title === "Dentist")).toMatchObject({
+        ...{ state: "on", start: 13 * 60, doer: "you" },
+      });
+  }
 });
 
 test("a question stays until it is answered, and what the answer does needs no model", async () => {
@@ -241,6 +265,18 @@ test("the hour somebody has is not lost when the model only writes down the car"
     { says: "The car broke down", acts: true },
     { says: "Ana can only make it at 8", acts: true },
   ]);
+});
+
+test("what has to stay is kept when the model only writes down what went wrong, and that is said once", async () => {
+  const day = await blank();
+  await tell(day, "day", COURT, COURT_READ);
+  const said = "Ana can only do 8 pm",
+    late = { what: "cannot", said, why: `${said}.`, who: "Ana", until: "20:00" };
+  const read = { news: [late] };
+  const seen = await tell(day, "trouble", `${said}. I can't miss the statistics exam`, read, read);
+  expect(startOf(seen, "Dinner with Ana")).toBe(20 * 60);
+  expect(seen.day.wrong).toBe(`${said}.`);
+  expect(seen.day.wishes).toMatchObject([{ kind: "keep", thing: "statistics-exam" }]);
 });
 
 test.each([

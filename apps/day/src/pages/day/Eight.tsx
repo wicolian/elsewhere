@@ -1,4 +1,4 @@
-import { inside, type Day } from "day-rules";
+import { answersFirst, inside, type Day } from "day-rules";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { once } from "../../../convex/same";
 import { arrange, bounds, type Span } from "../../land";
@@ -69,6 +69,9 @@ export function Eight(props: Props) {
     (key: string, day: Day) => learn((all) => (all[key] === day ? all : { ...all, [key]: day })),
     [],
   );
+  // Whoever goes back to work comes out with another day. A row that was folded into another one would never tell us.
+  const atWork = plans.filter(({ key, doing }) => doing !== null && days[key]).map(({ key }) => key);
+  if (atWork.length) learn(Object.fromEntries(Object.entries(days).filter(([key]) => !atWork.includes(key))));
   const top = first && first.doing === null ? days[first.key] : undefined;
   // While they look again you keep seeing the day you had.
   const had = useRef<Had>(undefined);
@@ -264,12 +267,8 @@ function Best(props: OneProps & { why: string | null; had: Had | undefined }) {
   const missed = plan.unkept.find(canBeKept);
   const swap = without && !pending ? insteadOf(then, day, without.who) : null;
   /** On a sample day the best part comes after the button: they may say no. */
-  const asks =
-    app.state!.sample &&
-    plan.letters
-      .filter((letter) => letter.asks)
-      .map(({ to }) => day.people.find(({ key }) => key === to))
-      .find((person) => person?.role === "adult");
+  const next = app.state!.sample && answersFirst(day, plan.letters)?.to;
+  const asks = day.people.find(({ key }) => key === next);
   /** What its planner is telling you right now */
   const [part, point] = useState<Part>(null);
   const [isLong, unfold] = useState(false);

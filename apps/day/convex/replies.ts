@@ -1,5 +1,6 @@
 // What a person gets from a letter: a page about their part of the day, and a way to say yes or no. The link is all they
 // need, and all it opens.
+import { answersFirst } from "day-rules";
 import { v } from "convex/values";
 import { onlyForReal, refuse } from "./access";
 import { internal } from "./_generated/api";
@@ -190,14 +191,11 @@ export const play = internalMutation({
       rowsOf(ctx, "people", letter.day),
     ]);
     const waiting = all.filter((one) => one.asks && one.state === "sent");
-    // Whoever has to do something comes before whoever only has to agree. Their no is the one that breaks the day.
     const things = await rowsOf(ctx, "things", letter.day);
-    const helps = ({ to, about }: Doc<"letters">) =>
-      things.some(({ key, doer, state }) => state === "on" && doer === to && about.includes(key));
-    const open = all
-      .filter(({ asks, state, waits }) => asks && !waits && UNDERWAY.has(state))
-      .filter(({ to }) => people.some(({ key, role }) => key === to && role === "adult"));
-    const first = open.find(helps) ?? open[0];
+    const first = answersFirst(
+      { people, things },
+      all.filter(({ state, waits }) => !waits && UNDERWAY.has(state)),
+    );
     if (first?._id === letter._id && !waiting.some(({ waits }) => waits))
       return void (await waitFor(ctx, letter, all.some(({ state }) => state === "no") ? AGAIN : FIRST));
     await ctx.scheduler.runAfter(1_500 + 1_200 * waiting.length, internal.replies.playAnswer, args);

@@ -9,6 +9,7 @@ import {
   problems,
   pull,
   read,
+  SAMPLES,
   TEMPERS,
   unsolved,
   waitsFor,
@@ -195,6 +196,21 @@ it("the plumber hears that Vik is home only once Vik has said so", () => {
   ).toEqual([]);
   const agreed = all.map((one) => (one.to === vik ? { ...one, state: "yes" } : one));
   expect(waitsFor(after, agreed, toPlumber)).toEqual([]);
+});
+
+it("nobody gives the table back before Jo has said yes to dinner at home, and Jo's yes is the only one it needs", () => {
+  const { day, shocks } = SAMPLES.find(({ key }) => key === "parent")!,
+    broken = applyShock(
+      day,
+      shocks.find(({ key }) => key === "fever")!,
+    );
+  const after = plan(broken, "keep").day,
+    all = letters(broken, after);
+  const table = all.find(({ to }) => to === "restaurant")!;
+  expect(all.filter(({ asks }) => asks).length).toBeGreaterThan(1);
+  expect(waitsFor(after, all, table)).toEqual(["jo"]);
+  const agreed = all.map((one) => (one.to === "jo" ? { ...one, state: "yes" } : one));
+  expect(waitsFor(after, agreed, table)).toEqual([]);
 });
 
 it("the hours they have to be somewhere are kept whole, at home or at work, and another town is neither", () => {

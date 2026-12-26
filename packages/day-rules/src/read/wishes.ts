@@ -9,6 +9,7 @@ import { timesIn } from "./times.ts";
 const NOON = 12 * 60,
   EVENING = 18 * 60;
 const NOT = "(?:don'?t|do not|never|not)";
+const CANT = "(?:can'?t|cannot|can not|mustn'?t|must not)";
 const RATHER_NOT = `(?:${NOT}|i (?:don'?t|do not) want to|i(?:'d| would) rather not)`;
 const [WHO, WHAT, WHEN] = ["(?<who>[\\p{L}'-]+(?: [\\p{L}'-]+)?)", "(?<what>.+?)", "(?<when>.+)"];
 const says = (...all: string[]) => new RegExp(`^(?:${all.join("|")})$`, "u");
@@ -29,10 +30,13 @@ const SPARE = [
   KEEP = [
     says(`${WHAT} (?:has to stay|must stay|stays|is sacred|stays (?:as|where) it is)`),
     says(`${NOT} (?:move|touch|change) ${WHAT}`),
+    says(`${WHAT} ${CANT} (?:move|be moved|change|be changed)`),
   ],
   HAPPEN = [
     says(`${WHAT} (?:has to|must) happen`),
-    says(`${NOT} (?:cancel|drop|skip) ${WHAT}`),
+    says(`${NOT} (?:cancel|drop|skip|miss) ${WHAT}`),
+    says(`(?:i )?(?:really |absolutely )?${CANT} (?:miss|skip|cancel|drop) ${WHAT}`),
+    says(`${WHAT} ${CANT} be missed`),
     // Not "keep it as it is": whoever wants to keep the dentist is glad about one at five.
     says(`(?:i (?:want|need|have) to |i'?d (?:like|love) to |let me )?(?:still )?keep ${WHAT}`),
   ],
@@ -108,7 +112,10 @@ function personIn(day: Day, said: string | undefined): string | null {
 
 /** Only when it is plain which one, and every word of theirs is about it. */
 function thingIn(day: Day, said: string | undefined): string | null {
-  const words = said?.replace(/^(?:the|my|our) /, "").match(/[\p{L}\d'-]+/gu);
+  const words = said
+    ?.replace(/^(?:the|my|our) /, "")
+    .replace(/ appointment$/, "")
+    .match(/[\p{L}\d'-]+/gu);
   if (!words) return null;
   // "Swim" is what we call swimming ourselves.
   const has = ({ title }: Thing) =>

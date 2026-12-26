@@ -5,6 +5,7 @@
 import {
   applyShock,
   hasActed,
+  heeded,
   isInNews,
   isOnlyThen,
   isToldAgain,
@@ -149,15 +150,27 @@ export function takeIn(before: Day, found: Found, text = ""): Read {
   };
   const hours = busy.flatMap(({ blocks }) => blocks);
   day.blocks = [...day.blocks, ...blocksIn(day, hours, who)];
+  // While they tell their day, whoever read it has heard which thing they can't miss.
+  const isNews = shock !== null || before.things.length > 0;
   const trouble =
     shock && whatIsLeft(day, { ...shock, add: accept(shock.add) }, who, (key) => names.get(key) ?? null);
-  const after = trouble ? applyShock(day, trouble) : day,
+  const shocked = trouble ? applyShock(day, trouble) : day,
+    after = heeded(shocked, trouble, isNews ? text : ""),
+    // "It moved to 1 pm and I can't miss it" holds the thing itself, so a wish for the same would only repeat it.
+    isHeld = (one: Wanted) => {
+      if (one.kind !== "keep") return false;
+      const firmIn = ({ things }: Day) => things.find(({ key }) => key === one.thing)?.firm ?? [];
+      return (
+        firmIn(after).length > firmIn(shocked).length &&
+        one.what.every((what) => firmIn(after).includes(what))
+      );
+    },
     helps = hours.flatMap((one) => who(one.who) ?? []),
     now = { ...after, people: whoIsOnlyMet(before, after, text, helps) },
     told = withTroubles(before, now, trouble, text),
     asked = withWishes(
       told,
-      wishesOf(found, who, (key) => names.get(key) ?? null),
+      wishesOf(found, who, (key) => names.get(key) ?? null).filter((one) => !isHeld(one)),
     );
   if (asked.wishes && asked.wishes.length > WISHES) {
     left.push(`That is more than I can keep in mind. A day holds ${WISHES} wishes at most.`);
@@ -222,6 +235,18 @@ export function mergeReadings({ found: sure, guessed }: ReturnType<typeof byRule
     ...(sure.wishes ? { wishes: sure.wishes } : {}),
     unsure: more.unsure,
   };
+}
+
+/** "I have a fever and I can't miss the meeting": a model writes down the fever. What has to stay is never lost on the way. */
+export function stillKept(before: Day, read: Found, text: string): Found {
+  if (read.questions?.length) return read;
+  const { wishes = [], shock } = read,
+    said = new Set(wishes.map((one) => ("thing" in one ? one.thing : null))),
+    gone = new Set(shock?.gone);
+  const more = hear(before, text).wishes.filter(
+    (one) => one.kind === "keep" && !said.has(one.thing) && !gone.has(one.thing),
+  );
+  return more.length ? { ...read, wishes: [...wishes, ...more] } : read;
 }
 
 /**
@@ -312,7 +337,8 @@ function together(one: Shock, two: Shock): Shock {
   const hit = new Set([...two.stuck, ...two.move].map(({ thing }) => thing)),
     isLeft = ({ thing }: { thing: string }) => !hit.has(thing);
   return {
-    says: `${one.says} ${two.says}`,
+    // Both readers can bring the same sentence.
+    says: one.says.includes(two.says) ? one.says : `${one.says} ${two.says}`,
     blocks: [...one.blocks, ...two.blocks],
     add: [...one.add, ...two.add],
     move: [...one.move.filter(isLeft), ...two.move],

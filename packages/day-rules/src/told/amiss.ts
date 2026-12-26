@@ -311,7 +311,7 @@ export function amiss(day: Day, text: string, told: Told, isTrouble: boolean): A
   const isAbout = (part: { from: number; to: number }, needsHours: boolean) =>
     help.some((one) => one.from < part.to && one.to > part.from && (one.hours || !needsHours));
   // "Can't miss it" is about the thing before it, and the rules have heard that.
-  const unremarked = withoutRemarks(text, told.things.length ? remarksIn(text) : []);
+  const unremarked = withoutRemarks(text, told.things.length || told.news.length ? remarksIn(text) : []);
   const isRemark = ({ from, to }: { from: number; to: number }) => !unremarked.slice(from, to).trim();
   const left = new Map<string, string>();
   for (const span of [...words.numbers(), ...namesIn(text, told)])

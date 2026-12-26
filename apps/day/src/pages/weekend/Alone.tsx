@@ -1,12 +1,16 @@
 // The game with Dad. You drag, he looks at it with his own weekend, and says what he thinks. On a wide screen his weekend stands
 // next to yours. On a phone there is one board, and for as long as he explains himself you see it with his eyes.
+import { useQuery } from "convex/react";
 import { useEffect, useState } from "react";
 import { Link } from "wouter";
+import { api } from "../../../convex/_generated/api";
 import { DAY } from "../../../convex/weekend/fit";
 import type { Tell } from "../../live/problem";
+import { useVoice } from "../../live/speech/useVoice";
 import { NEXT } from "../home/pitch";
 import { Board, type Toy } from "./Board";
 import { Dad, DADS_FACE } from "./Dad";
+import { goTalk, Say } from "./Say";
 import { overThere, sceneOf, useDad, useNews, useSource, useTrying, type Scene } from "./look";
 import { upon } from "./places";
 import { usePress, type Side, type Thing, type ThingId } from "./side";
@@ -22,15 +26,18 @@ export function Alone({ mia, dad, isReady, isSmall, tell }: Props) {
   const { isBusy, press } = usePress(tell);
   const mine = sceneOf(seen, idea, trying, news?.id ?? null);
   const theirs = sceneOf(his, hisIdea, isSmall ? trying : overThere(dad.hand), news?.id ?? null);
-  const { line, n: turn, next } = useDad(his, hisIdea, trying, isHeld);
+  const { line, n: turn, words, next } = useDad(his, hisIdea, trying, isHeld);
   const source = useSource(mine);
 
   // While he says that he can't, you see why.
   const [isHis, look] = useState(false);
-  useEffect(() => look(line === "choir" || line === "again"), [line, turn]);
-  const isWithHisEyes = isSmall && isHis && mine.isIf;
+  const isAboutChoir = words === null ? line === "choir" || line === "again" : /choir/i.test(words);
+  useEffect(() => look(isAboutChoir), [isAboutChoir, turn]);
+  // The same when he gives up something of his own for this.
+  const hasGiven = theirs.toys.some((one) => one.isPrivate && one.off);
+  const isWithHisEyes = isSmall && (isHis || hasGiven) && mine.isIf;
   // Next to yours stands his weekend, without what he has not told you.
-  const hasTold = his.refused > 0 || line === "choir" || line === "again";
+  const hasTold = his.refused > 0 || hasGiven || isAboutChoir;
   const cake = useMeanwhile(news, mine.isIf);
 
   const own = mine.inWay.find((one) => one.isPrivate) ?? null;
@@ -57,7 +64,26 @@ export function Alone({ mia, dad, isReady, isSmall, tell }: Props) {
     holding: isReady ? holding : null,
     wag: isUntouched ? dinner.id : null,
   };
-  const film = <Dad line={line} n={turn} next={next} lean={trying ? atOfDay(trying.at) : 0} />;
+  const voice = useVoice(),
+    canTalk = useQuery(api.weekend.chat.on);
+  const [isAsked, ask] = useState(false);
+  const film = (
+    <Dad
+      {...{ line, next, words, voice, isAsked }}
+      n={turn}
+      lean={trying ? atOfDay(trying.at) : 0}
+      aloud={(n) => dad.act.aloud(n)}
+      talk={canTalk ? goTalk : undefined}
+    />
+  );
+  const say = canTalk && (
+    <Say
+      {...{ voice, ask, isReady }}
+      hasChoir={hasTold && !hasGiven}
+      isOver={isReal}
+      send={(text) => mia.act.tell(text)}
+    />
+  );
   return (
     <div className="weekend-pair">
       <section className="weekend-phone" aria-label="Your weekend">
@@ -133,6 +159,7 @@ export function Alone({ mia, dad, isReady, isSmall, tell }: Props) {
             <p>{mine.isIf ? "Let go, and Dad sees it." : "A made-up weekend. Nothing is sent."}</p>
           )}
         </div>
+        {isSmall && say}
       </section>
       {!isSmall && (
         <section className="weekend-phone dads" aria-label="Dad’s weekend">
@@ -146,6 +173,7 @@ export function Alone({ mia, dad, isReady, isSmall, tell }: Props) {
             hand={dad.hand}
             wag={null}
           />
+          {say}
           <div className="weekend-does">
             <p>
               {hasTold

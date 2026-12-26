@@ -89,7 +89,7 @@ export function sceneOf(seen: Seen, idea: Idea | null, trying: Trying | null, fr
  * for an answer from far away looks like it has not listened.
  */
 export function useDad(his: Seen, idea: Idea | null, trying: Trying | null, isHeld: boolean) {
-  const said = his.said ?? { line: "hello" as Line, n: 0 };
+  const said: { line: Line; n: number; words?: string } = his.said ?? { line: "hello", n: 0 };
   const [ahead, guess] = useState<{ line: Line; n: number } | null>(null);
   const under =
     trying && his.now.find(({ id }) => id === trying.thing)?.at !== trying.at
@@ -104,8 +104,8 @@ export function useDad(his: Seen, idea: Idea | null, trying: Trying | null, isHe
     if (wasHeld.current && !isHeld && under) guess({ line: under, n: said.n + 1 });
     wasHeld.current = isHeld;
   }, [isHeld, under, said.n]);
-  const { line, n } = ahead && ahead.n > said.n ? ahead : said;
-  return { line, n, next: isHeld ? under : null };
+  const { line, n, words = null } = ahead && ahead.n > said.n ? { ...ahead, words: null } : said;
+  return { line, n, words, next: isHeld ? under : null };
 }
 
 /** What somebody has just added for real. It keeps its colour for a moment, also in a what if. */

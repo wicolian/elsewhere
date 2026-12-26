@@ -1,0 +1,200 @@
+// What you say to our Dad in your own words, and what he does about it. A model speaks for him. What it wants to do goes through
+// here, and here are the rules: he moves only what he shares with you, only in the copy, and never into something of his own
+// unless he gives that up for you. He knows what Dad knows: nothing in here ever tells him what Mia has alone.
+import { v } from "convex/values";
+import { internal } from "../_generated/api";
+import type { Doc } from "../_generated/dataModel";
+import type { MutationCtx } from "../_generated/server";
+import { env, internalMutation, query } from "../_generated/server";
+import { refuse } from "../access";
+import { atMostForAll, DAD_HEARS, limiter, SPEND_PER_TALK } from "../limits";
+import { enter, find, isPrivate, movedIn, pictureOf, seat, thingsIn } from "./door";
+import type { Thing } from "./door";
+import { at, dayOf, hourOf, isHour, meet } from "./fit";
+import { begin, ownIf } from "./ifs";
+import { judge } from "./judge";
+import type { Line } from "./lines";
+
+const DRAG = "Drag it to where you want it.";
+/** How much of the talk he remembers. */
+const REMEMBERS = 8;
+
+/** Whether he can listen at all. */
+export const on = query({ args: {}, returns: v.boolean(), handler: async () => !!env.AGENT_MODEL });
+
+const isHis = ({ who }: Pick<Thing, "who">) => who.includes("dad");
+const day = v.union(v.literal("saturday"), v.literal("sunday"));
+
+/** You have said something to him. He gets his own weekend to look at, as it is and as your what if would have it. */
+// elsewhere-ignore: what people say is never part of a what if
+export const listen = internalMutation({
+  args: { ...seat, text: v.string() },
+  handler: async (ctx, { seat, text: given }) => {
+    const { weekend, me } = await enter(ctx, seat);
+    if (me !== "mia" || weekend.dad !== "played") refuse("Somebody holds Dad’s phone. Talk to them.");
+    const text = given.trim();
+    if (!text) refuse("Say something first.");
+    if (text.length > DAD_HEARS) refuse("That was long. Say it to him in one sentence.");
+    await atMostForAll(ctx, "talk", weekend._id, {
+      visitor: "That is a lot of talking for one hour.",
+      all: "Dad has talked enough for today.",
+      instead: DRAG,
+    });
+    const { ok } = await limiter.limit(ctx, "modelSpend", { count: SPEND_PER_TALK });
+    if (!ok) refuse(`Dad has talked enough for today. ${DRAG}`);
+    const before = weekend.chat ?? [];
+    await ctx.db.patch("weekends", weekend._id, { chat: heard(before, "mia", text) });
+    const one = await ownIf(ctx, { weekend, me });
+    const told = (things: Thing[]) =>
+      things.filter(isHis).map((thing) => ({
+        ...{ name: thing.name, day: dayOf(thing.at) ? "Sunday" : "Saturday", hour: hourOf(thing.at) },
+        ...{ hours: thing.minutes / 60, isAlone: isPrivate(thing), off: thing.off },
+      }));
+    return {
+      ...{ weekend: weekend._id, text, before },
+      now: told(await thingsIn(ctx, weekend._id)),
+      idea: one ? told(await thingsIn(ctx, weekend._id, one.world)) : null,
+    };
+  },
+});
+
+const heard = (before: NonNullable<Doc<"weekends">["chat"]>, by: "mia" | "dad", says: string) =>
+  [...before, { by, says }].slice(-REMEMBERS);
+
+const why: Partial<Record<Line, string>> = {
+  choir:
+    "your choir is then. Offer another hour, or give up choir for once if they gave you a really good reason",
+  again:
+    "your choir is then. Offer another hour, or give up choir for once if they gave you a really good reason",
+  football: "you play football then",
+  swim: "you are in the pool then",
+  early: "nobody has dinner before noon",
+  late: "that late you are asleep",
+  clash: "you have something else then",
+};
+
+/** He answers, and does what he says, both in one step. When he can't do it he hears why, and nothing was said. */
+// elsewhere-ignore: the thing itself is moved by `things.put`
+export const answer = internalMutation({
+  args: {
+    weekend: v.id("weekends"),
+    says: v.string(),
+    puts: v.array(v.object({ name: v.string(), day, hour: v.number(), skipChoirFor: v.string() })),
+    /** He was sent back once already. */
+    isAgain: v.boolean(),
+  },
+  returns: v.union(v.null(), v.string()),
+  handler: async (ctx, { weekend: id, says, puts, isAgain }) => {
+    const weekend = await ctx.db.get("weekends", id);
+    if (weekend?.dad !== "played") return null;
+    const lie = isAgain ? null : untrue(says, puts, weekend.chat?.at(-1)?.says ?? "");
+    if (lie) return lie;
+    const reason = puts.find(({ skipChoirFor }) => skipChoirFor.trim())?.skipChoirFor;
+    if (reason && !isFromMia(reason, weekend.chat ?? []))
+      return "Mia gave you no reason to miss choir. Say that it is your choir then, and offer another hour.";
+    const problem = puts.length ? await move(ctx, weekend, puts) : null;
+    if (problem) return problem;
+    await ctx.db.patch("weekends", id, {
+      chat: heard(weekend.chat ?? [], "dad", says),
+      // Now it is out.
+      refused: Math.max(weekend.refused, /\bchoir\b/i.test(says) ? 1 : 0),
+      said: { line: puts.length ? "works" : "hello", n: (weekend.said?.n ?? 0) + 1, words: says },
+    });
+    return null;
+  },
+});
+
+type Put = { name: string; day: "saturday" | "sunday"; hour: number; skipChoirFor: string };
+/** Words that ask without giving a reason. */
+const ASKING = new Set(
+  (
+    "a an and are at be can could dad dinner do eat eight evening five for go have how i if in is it just let make " +
+    "me maybe miss move my nine no of ok okay on once one only our pm please seven shall six skip so sunday that the " +
+    "then there this time to tonight us want we what why will with would yes you your choir about give up instead " +
+    "saturday but really not don’t can’t s t m re ve ll d"
+  ).split(" "),
+);
+/** He gives up choir only for something Mia said, and not for the asking alone. The rest is up to his heart. */
+function isFromMia(reason: string, chat: NonNullable<Doc<"weekends">["chat"]>): boolean {
+  const words = (text: string) => text.toLowerCase().match(/[\p{L}’]+|\d+/gu) ?? [];
+  const hers = new Set(chat.flatMap(({ by, says }) => (by === "mia" ? words(says) : [])));
+  return words(reason).some((word) => !ASKING.has(word) && !/^\d+$/.test(word) && hers.has(word));
+}
+const HOURS = "twelve one two three four five six seven eight nine ten eleven".split(" ");
+/** He says what he does and does what he says. Not for the last word on it, only so that he looks twice. */
+function untrue(says: string, puts: Put[], asked: string): string | null {
+  const has = (text: string, word: string) => new RegExp(`\\b${word}\\b`, "i").test(text);
+  if (!puts.length)
+    return /\b(I(’ve| have) (moved|shifted|put)|I’ll (move|shift|put))\b/i.test(says)
+      ? "You say that you move something, and moves is empty. Do it, or say something else."
+      : null;
+  for (const { name, hour } of puts)
+    if (
+      ![HOURS[hour % 12]!, `${hour % 12 || 12}`, ...(hour === 12 ? ["noon"] : [])].some((one) =>
+        has(says, one),
+      )
+    )
+      return `You moved ${name} to ${HOURS[hour % 12]} and did not say so. Say the hour you move it to.`;
+  const left = ["Football", "Dinner", "Swim"].find(
+    (name) =>
+      has(says, name) &&
+      has(asked, name) &&
+      !puts.some((put) => put.name.toLowerCase() === name.toLowerCase()),
+  );
+  return left ? `You speak of ${left.toLowerCase()} and it is not in moves. If it moves too, do both.` : null;
+}
+
+/** All of it or nothing. Gives back why not. */
+async function move(ctx: MutationCtx, weekend: Doc<"weekends">, puts: Put[]): Promise<string | null> {
+  const mia = { weekend, me: "mia" as const };
+  const real = await thingsIn(ctx, weekend._id),
+    open = await ownIf(ctx, mia);
+  let things = open ? await thingsIn(ctx, weekend._id, open.world) : real;
+  const moving: Thing[] = [];
+  for (const { name, day, hour } of puts) {
+    const thing = things.find((one) => isHis(one) && one.name.toLowerCase() === name.toLowerCase());
+    if (!thing) return `There is no ${name} in your weekend.`;
+    if (isPrivate(thing)) return `${thing.name} is yours alone and has a fixed hour. You can only skip it.`;
+    const to = at(day === "sunday" ? 1 : 0, hour);
+    if (!isHour(to)) return "Only whole hours from 9 to 21.";
+    things = things.map((one) => (one._id === thing._id ? { ...one, at: to } : one));
+    moving.push({ ...thing, at: to });
+  }
+  const his = things.filter(isHis).map((one) => ({ ...one, id: one._id, isPrivate: isPrivate(one) }));
+  // What he gives up for you does not stand in the way any more.
+  const mayGive = puts.some(({ skipChoirFor }) => skipChoirFor.trim());
+  const given = his.filter((one) => mayGive && one.isPrivate && moving.some((other) => meet(one, other)));
+  for (const { _id, name } of moving) {
+    const left = his.filter((one) => !given.includes(one)),
+      line = judge(left, _id, 0);
+    if (line !== "works") return `${name} does not work then: ${why[line] ?? "it does not fit"}.`;
+  }
+  if (!movedIn(real, things).length) return "It is there already. Say so, and move nothing.";
+  const one = open ?? (await begin(ctx, mia, moving[0]!._id));
+  for (const { _id: thing, at } of moving)
+    await ctx.runMutation(internal.weekend.things.put, { thing, at, world: one.world });
+  const picture = pictureOf(movedIn(real, await thingsIn(ctx, weekend._id, one.world)));
+  await ctx.db.patch("weekendIfs", one._id, {
+    ...{ last: moving.at(-1)!._id, state: "shown", opened: true },
+    yes: [...one.yes.filter(({ who }) => who !== "dad"), { who: "dad", picture, skip: given.length > 0 }],
+  });
+  return null;
+}
+
+/** The words he said last, for his voice. Nobody can make him say anything else out loud. */
+// elsewhere-ignore: a voice changes nothing
+export const words = internalMutation({
+  args: { ...seat, n: v.number() },
+  returns: v.string(),
+  handler: async (ctx, { seat, n }) => {
+    const { weekend, me } = (await find(ctx, seat)) ?? refuse("This weekend is over.");
+    const says = me === "dad" && weekend.said?.n === n ? weekend.said.words : undefined;
+    if (!says) refuse("He has said something else since.");
+    await atMostForAll(ctx, "speak", weekend._id, {
+      visitor: "That is a lot of listening for one hour.",
+      all: "Dad has lost his voice for today.",
+      instead: "The words are on the screen.",
+    });
+    return says;
+  },
+});

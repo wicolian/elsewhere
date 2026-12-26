@@ -264,6 +264,7 @@ const MISHAP = any(
   "(?:is|are|'s|'re|has|have) (?:gone|dead|smashed|cracked|frozen|missing|jammed|ruined|stuck)|(?:not|isn't|aren't|doesn't|don't|won't|stopped) (?:turn(?:ing)? on|charg(?:e|ing)|load(?:ing)?|print(?:ing)?|work(?:ing)?(?= *$| any ?more| again))",
   "spill?ed|spilt|crashed|got hacked|had a fall|fell(?= *$| over| down| off| ill)|swallowed|ate (?:the |my |some |a )?(?:chocolate|sock|homework)",
   "(?:power|electricity|internet|wifi|wi-fi|heating|water|gas|signal)(?:'s| is| has been)? (?:out|off|gone|cut)|got a (?:parking |speeding )?(?:ticket|fine)",
+  "(?<!lunch |lunches |bags? )packed in(?= *$| and| again| overnight)|conked out|packed up(?= *$)|on the blink|given up the ghost|locked (?:myself|ourselves|himself|herself) out|(?:gas|water|oil) leak|leak (?:under|in|from|behind|through)|(?:dripping|pouring|coming) through the (?:ceiling|roof|floor|wall)|(?:sink|toilet|loo|drain|pipe)(?:'s| is| are) (?:blocked|clogged|overflowing)|blocked (?:sink|toilet|loo|drain)|no (?:hot water|heating|gas)",
   "up all night|slept (?:so |really |very )?(?:badly|terribly|awfully)|(?:barely|hardly|didn't) (?:slept|sleep)|ran out of|(?:wifi|wi-fi|internet|network|server|website|site|system)(?:'s| is)? down",
 );
 /** "The demo laptop is at the office", and they are not. */

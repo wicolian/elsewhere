@@ -9,7 +9,12 @@ import { isAction } from "../words.ts";
 // pitches for ten minutes: then the day shows the clash.
 
 /** A thing on its way into the day, and which of its times nobody said. */
-export type Row = { thing: Thing; guessed: { start: boolean; end: boolean } };
+export type Row = {
+  thing: Thing;
+  guessed: { start: boolean; end: boolean };
+  /** It has only just come up, so nothing they had planned has made room for it. */
+  isNew?: boolean;
+};
 
 const SHORTEST = 5,
   WORTH_IT = 30,
@@ -43,12 +48,14 @@ export function fitted(
   { isTrouble = false } = {},
 ): { things: Thing[]; travel: Minute } {
   const others = (row: Row) =>
-    [...day.things, ...all.map((r) => r.thing)].filter((t) => t !== row.thing && t.state === "on");
+    [...day.things, ...all.filter((r) => !r.isNew || row.isNew).map((r) => r.thing)].filter(
+      (t) => t !== row.thing && t.state === "on",
+    );
   let all = rows.map((row) => ({ ...row }));
   for (const row of all) if (row.guessed.start) row.thing = beginsLater(row.thing, others(row), day.travel);
   // The shorter things first: a meeting ends in time for the next one, and only then work goes around it.
   for (const row of [...all].sort((a, b) => length(a.thing) - length(b.thing)))
-    if (row.guessed.end) row.thing = endsInTime(row, others(row), day.travel);
+    if (row.guessed.end && !row.isNew) row.thing = endsInTime(row, others(row), day.travel);
   if (!isTrouble)
     all = all.flatMap((row) =>
       goesAround(
@@ -67,7 +74,11 @@ export function fitted(
         : thing,
     );
   }
-  return { things, travel: travelFor({ ...day, things: [...day.things, ...things] }) };
+  const isNew = (thing: Thing) => all.some((r) => r.isNew && r.thing === thing);
+  return {
+    things,
+    travel: travelFor({ ...day, things: [...day.things, ...things.filter((thing) => !isNew(thing))] }),
+  };
 }
 
 const length = (thing: Thing) => thing.end - thing.start;

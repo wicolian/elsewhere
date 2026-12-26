@@ -9,6 +9,7 @@ import { isRide, isThere } from "./journey.ts";
 import { isDeskWork, kindOf } from "./kinds.ts";
 import { earliestIn, latestIn } from "./now.ts";
 import { newPartKey, originOf } from "./parts.ts";
+import { runsIt } from "./read/window.ts";
 import { canRebook, isNoneToday, nextOne } from "./rebook.ts";
 import { forChild } from "./school-run.ts";
 import { fitsBlock, inThing, isAhead } from "./problems.ts";
@@ -79,6 +80,7 @@ export const canGoOnline = (day: Day, thing: Thing) =>
   !thing.light &&
   !isErrand(thing.title) &&
   !isDeskWork(thing.title) &&
+  !runsIt(thing) &&
   CAN_GO_ONLINE.has(thing.place) &&
   CAN_GO_ONLINE.has(kindOf(thing.title)?.place ?? thing.place);
 /** Nobody has the whole team over for lunch because the plumber is late. */

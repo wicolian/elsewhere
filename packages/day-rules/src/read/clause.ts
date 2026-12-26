@@ -299,7 +299,8 @@ const LEFT_OUT: readonly (readonly [RegExp, string])[] = [
   [/^(?=(?:flu|covid|food poisoning)$)/i, "you have "],
 ];
 
-function sentenceOf(said: string): string {
+/** Their words as a sentence to them. */
+export function sentenceOf(said: string): string {
   let rest = toYou(
     said.replace(
       /^\s*(?:(?:and|but|so|now|then|because|sorry|unfortunately|also|plus|actually|oh|ah|well)\s+)+/i,

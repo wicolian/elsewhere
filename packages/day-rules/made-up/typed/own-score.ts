@@ -44,7 +44,12 @@ export function scoreOwn(own: OwnDay): OwnScore {
   for (const one of left) misread.push(`made up ${clock(one.start)} ${one.title}`);
 
   const asked = [
-    ...reading.unsure.flatMap(({ kind, says }) => (kind === "left out" ? [says] : [])),
+    // As the page does: what somebody comes to mend is no question.
+    ...reading.unsure.flatMap(({ kind, says, from, to }) =>
+      kind === "left out" && !reading.troubles.some((one) => one.comes && one.from < to && one.to > from)
+        ? [says]
+        : [],
+    ),
     ...[whatFor(blank, text)?.says ?? []].flat(),
   ];
   if (!asks) misread.push(...asked.map((says) => `asks: ${says}`));
@@ -123,7 +128,9 @@ function whole(things: readonly Thing[]): Thing[] {
   const all: Thing[] = [];
   for (const thing of things.toSorted((a, b) => a.start - b.start)) {
     const i = all.findIndex(
-      ({ title, end }) => title === thing.title && (end === thing.start || things.some((one) => one.start >= end && one.end <= thing.start)),
+      ({ title, end }) =>
+        title === thing.title &&
+        (end === thing.start || things.some((one) => one.start >= end && one.end <= thing.start)),
     );
     if (i >= 0) all[i] = { ...all[i]!, end: thing.end };
     else all.push(thing);

@@ -48,7 +48,14 @@ export function hear(before: Day, text: string): Reading & { wishes: Wanted[] } 
   const minute = before.minute < 0 ? MORNING : before.minute;
   // While somebody types a new day there is nothing yet that could stay or wait.
   const { wishes, rest } = before.things.length ? wishesIn(before, text) : { wishes: [], rest: text };
-  const heard = read(rest, { minute, day: { ...before, minute } }),
+  const said = read(rest, { minute, day: { ...before, minute } }),
+    // "The boiler broke, and the man comes from 1 to 3": they said what it changes.
+    heard = {
+      ...said,
+      unsure: said.unsure.filter(
+        (one) => !said.troubles.some((why) => why.comes && why.from < one.to && why.to > one.from),
+      ),
+    },
     day = { ...heard.day, minute: before.minute };
   if (before.things.length || !day.things.length) return { ...heard, wishes, day };
   // Now there is a day. "I can't miss the pitch" was in no thing of it, and it is about one.
@@ -435,7 +442,11 @@ function whatIsLeft(day: Day, shock: Shock, who: Find, what: Find): Shock | null
   const travel = wayOf(shock.travel);
   const rides = (shock.rides ?? []).flatMap((one) => what(one) ?? []);
   const gone = (shock.gone ?? []).flatMap((one) => what(one) ?? []);
-  if (!gone.length && !blocks.length && !move.length && !stuck.length && !shock.add.length && travel === null)
+  // What broke and brings somebody to the door changes nothing else: that visit is a stop of the day already.
+  const isOnlyTold =
+    ![shock.blocks, shock.move, shock.stuck, shock.gone ?? []].some((all) => all.length) &&
+    shock.travel === null;
+  if (!isOnlyTold && ![gone, blocks, move, stuck, shock.add].some((all) => all.length) && travel === null)
     return null;
   return {
     says: line(shock.says, WHY_CHARS) || "My day just changed.",

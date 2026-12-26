@@ -1,9 +1,9 @@
 import { kindOf } from "../kinds.ts";
-import type { Day, Firm, Minute, Shock, Thing } from "../types.ts";
-import { agree, doThing, isLift, nameThing, upper } from "../words.ts";
+import type { Block, Day, Firm, Minute, Shock, Thing } from "../types.ts";
+import { agree, clock, doThing, isLift, nameThing, upper } from "../words.ts";
 import { withoutBrackets } from "./brackets.ts";
 import { byItsHour, isNewsByHour } from "./by-its-hour.ts";
-import { isJob } from "./clause.ts";
+import { isJob, sentenceOf } from "./clause.ts";
 import { deadlineIn, waitsFor } from "./deadline.ts";
 import { fitted, fromHome } from "./fit.ts";
 import { Helpers } from "./helpers.ts";
@@ -43,11 +43,14 @@ import type { Span } from "./text.ts";
 import { deskOf, firmOf, kindSaid, placeOf } from "./things.ts";
 import { tidy } from "./tidy.ts";
 import { timesIn } from "./times.ts";
+import type { Time } from "./times.ts";
 import { titleOf } from "./title.ts";
 import type { Named } from "./title.ts";
-import { hurtBy } from "./hurt.ts";
+import { hurtBy, hurtByVisit } from "./hurt.ts";
 import type { Hurt } from "./hurt.ts";
 import { asOneVisit } from "./visit.ts";
+import { asVisit, atTheShop, isAtWork, isForToday, isTheirsToBring, runsIt, visitsIn } from "./window.ts";
+import type { Visit } from "./window.ts";
 import { isBy, whenOf } from "./when.ts";
 import type { Draft } from "./when.ts";
 import { isAsking } from "./wishes.ts";
@@ -87,7 +90,8 @@ function readWith(
   { minute, day: about }: About,
   known: readonly number[],
 ): Reading & { firsts: number[] } {
-  const { text: tidied, typed } = tidy(asOneVisit(text.slice(0, MOST)), !about?.things.length),
+  const { text: heard, visits } = visitsIn(text.slice(0, MOST), about?.things ?? []);
+  const { text: tidied, typed } = tidy(asOneVisit(heard), !about?.things.length),
     remarks = remarksIn(tidied),
     whole = withoutRemarks(tidied, remarks),
     { text: source, asides } = withoutBrackets(whole),
@@ -106,7 +110,11 @@ function readWith(
 
   const helpers = new Helpers(people, before.minute, isInTrouble(before)),
     gone: Gone[] = [];
-  const told = clauses(low).flatMap((c) => withoutHelp(source, c, helpers, gone));
+  const visitIn = (c: Span) => {
+    const { from, to } = typed(c);
+    return visits.find((one) => one.from < to && one.to > from);
+  };
+  const told = clauses(low).flatMap((c) => (visitIn(c) ? [c] : withoutHelp(source, c, helpers, gone)));
   // An aside is about help, or bad news, or for nobody but themselves.
   const added = asides
     .flatMap((aside) =>
@@ -167,6 +175,8 @@ function readWith(
           ),
         ])
       : null;
+  /** "Cake delivery 12:30, must be there by 1" */
+  const thereBy = new Map<Draft, Time>();
   const take = (given: Piece) => {
     const soon = given.time ? null : soonIn(inside(source, given), before.minute);
     const piece: Piece = soon
@@ -202,7 +212,10 @@ function readWith(
             before.things.map((t) => ({ title: t.title, of: t as Draft | Thing })),
           )
         : null;
+    const last = drafts.at(-1);
     if (draft) drafts.push(draft);
+    else if (last?.piece.time && piece.time && THERE_BY.test(inside(low, piece)))
+      thereBy.set(last, piece.time);
     else if (meant) news.set({ from: piece.from, to: piece.to }, meant);
     else if (!isTalk(inside(low, piece)) && !isTalk(piece.words) && !IS_OVER.test(inside(low, piece))) {
       if (!piece.time) mishaps.push(...mishapsIn(low, piece));
@@ -293,6 +306,42 @@ function readWith(
     }
   }
 
+  const isNews = (visit: Visit | undefined) =>
+    !!visit &&
+    (visit.isNew ||
+      clauses(flat(text.slice(0, visit.from)))
+        .slice(-1)
+        .some((c) => isBroken(inside(flat(text), c))));
+  const comes = new Map<Draft, Visit>();
+  for (const draft of drafts) {
+    const visit = draft.piece.time && visitIn(draft.piece);
+    if (visit && ![...comes.values()].includes(visit)) comes.set(draft, visit);
+  }
+  const runs = drafts.filter((d) => !comes.has(d) && runsIt(d.thing));
+  if (runs.length)
+    for (const d of drafts.filter(({ thing }) => isTheirsToBring(thing))) {
+      d.thing = {
+        ...d.thing,
+        ...{ place: "other", where: d.thing.title, light: false, weight: 2, firm: ["today"] },
+      };
+      d.piece = { ...d.piece, minutes: d.piece.minutes ?? HANDING_OVER };
+    }
+  const isAtShop = (visit: Visit) =>
+      runs.length > 0 && isAtWork(visit, text.slice(Math.max(0, visit.from - WHAT_BROKE), visit.to)),
+    work = [...comes.values()].some(isAtShop) ? { place: "work" as const, where: "Work" } : null;
+  if (runs.length) for (const d of drafts) if (!comes.has(d)) d.thing = atTheShop(d.thing, work);
+  for (const [draft, visit] of comes) {
+    const desk = visit.who && people.desk(visit.who, "home").key,
+      shop = isAtShop(visit) ? work : null;
+    draft.thing = asVisit(draft.thing, visit, desk, shop);
+    if (!visit.goThere) draft.kind ??= kindOf("plumber");
+  }
+
+  const titles = [...before.things, ...drafts.map((d) => d.thing)];
+  for (const d of drafts)
+    if (isForToday(d.thing, titles))
+      d.thing = { ...d.thing, firm: [...new Set<Firm>([...d.thing.firm, "today"])] };
+
   const matters: Draft[] = [],
     open: Remark[] = [];
   for (const one of remarks) {
@@ -349,6 +398,10 @@ function readWith(
         ...(piece.time?.end && isShared(thing) ? { whole: true as const } : {}),
       },
     });
+    const by = thereBy.get(draft)?.start.minute;
+    if (by === undefined) continue;
+    const row = rows.at(-1)!;
+    row.thing.due = { by: by < start ? by + 12 * 60 : by, to: null, begins: true };
   }
   for (const { draft, thing, guessed } of rows)
     pieces.push({ ...typed(draft.piece), thing: thing.key, guessed });
@@ -359,6 +412,7 @@ function readWith(
     rows.map((r, i) => ({
       thing: placed[i]!,
       guessed: { start: r.guessed.includes("start"), end: r.guessed.includes("end") },
+      isNew: isNews(comes.get(r.draft)),
     })),
     { ...before, people: people.all },
     keyOf,
@@ -414,6 +468,41 @@ function readWith(
     for (const g of trouble.guessed) ask(wrong[g.clause]!, "guessed", g.says);
     if (trouble.missed.length < wrong.length) shock = trouble.shock;
   }
+  // What broke, and who comes for it and when, is one trouble: "the fridge died, and the repairman can only come from 12 to 2".
+  for (const [draft, visit] of comes) {
+    const key = rows.find((r) => r.draft === draft)?.thing.key,
+      thing = day.things.find((t) => t.key === key);
+    if (!thing) continue;
+    const [desk] = thing.with,
+      from = thing.start;
+    const blocks: Block[] =
+      visit.isOpen && desk && !thing.firm.includes("time") && from > day.minute
+        ? [
+            {
+              ...{ key: `${desk}-not-yet`, who: desk, from: day.minute, until: from, where: null },
+              why: `${visit.who} can't come before ${clock(from)}.`,
+            },
+          ]
+        : [];
+    day = { ...day, blocks: [...day.blocks, ...blocks] };
+    // "Sleep in between, and the boiler man is coming": only what sounds broken is what he comes for.
+    const broke = [
+      ...troubles.filter((one) => !one.acts),
+      ...unsure.filter((one) => one.kind === "left out" && isBroken(flat(text.slice(one.from, one.to)))),
+    ].filter((one) => isNextTo(text, one, visit));
+    if (!broke.length && !troubles.some((one) => isNextTo(text, one, visit))) continue;
+    const told = {
+      from: Math.min(visit.from, ...broke.map((one) => one.from)),
+      to: Math.max(visit.to, ...broke.map((one) => one.to)),
+    };
+    for (const one of troubles.filter((one) => one.from >= told.from && one.to <= told.to))
+      troubles.splice(troubles.indexOf(one), 1);
+    troubles.push({ ...told, ...hurtByVisit(day, thing) });
+    const says = sentenceOf(text.slice(told.from, told.to).replace(/\s+/g, " "));
+    shock = shock
+      ? { ...shock, says: `${shock.says} ${says}` }
+      : { says, blocks: [], add: [], move: [], stuck: [], travel: null };
+  }
   // Whoever takes the news in gives the thing what they said about it.
   for (const one of open)
     if (one.means === "matters" || !meantBy(day, shock, tidied, one))
@@ -437,6 +526,21 @@ function readWith(
     troubles: troubles.sort(inOrder),
   };
 }
+
+/** How far before the visit somebody says what broke. */
+const WHAT_BROKE = 80,
+  /** Out of the van, sign here, and gone. */
+  HANDING_OVER = 30;
+const isBroken = (said: string) => soundsWrong(said) || isMishap(said);
+/** Nothing but a full stop or an "and" between them. */
+const isNextTo = (text: string, one: Span, visit: Span) =>
+  /^[\s,.;:!-]*(?:(?:and|but|so|because|cos|now|the)\b[\s,.]*)*$/i.test(
+    one.to <= visit.from ? text.slice(one.to, visit.from) : text.slice(visit.to, one.from),
+  ) &&
+  (one.to <= visit.from || one.from >= visit.to);
+
+const THERE_BY =
+  /^\W*(?:(?:and|but|it|i|we|they) )*(?:must|has to|have to|needs? to|got to|gotta|should) (?:be|get|arrive) (?:there|here|delivered|set up)(?: at the latest)? by\b/;
 
 const DROPPING = 15,
   BRINGS_THEM = /^(?:take|bring|drop|drive|walk)\b/i,

@@ -70,6 +70,8 @@ export const KINDS: readonly Kind[] = [
     22,
     { weight: 2, firm: CARE },
   ),
+  // The first thing a baker does, long before anybody is up.
+  kind("dough", "work", 60, 3, 9, { firm: ["place", "today"] }),
   kind("flight, plane, fly", "airport", 180, 5, 22, { weight: 3, ...TICKET }),
   kind("train, coach to, ferry", "station", 120, 5, 22, { weight: 2, ...TICKET }),
   kind("exam, finals, driving test", "school", 120, 8, 17, { weight: 3, ...TICKET }),

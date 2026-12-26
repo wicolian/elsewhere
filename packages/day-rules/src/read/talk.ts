@@ -25,6 +25,7 @@ const TALK: readonly RegExp[] = [
   `(?:here's|here is|this is|so|ok) (?:my|the) (?:day|plan|schedule|list|today)(?: for today| for tomorrow| today| tomorrow)?|(?:my|the|${DAY}) (?:day|plan|schedule|list|to do list|to-do list|diary)(?: for)?(?: today| tomorrow)?|(?:today|tomorrow) i(?:'ve got| have|'ve)?|(?:i've got|i have|got) (?:a lot|loads|so much|lots)(?: on| to do)?(?: today)?|todo|to do|day off|(?:it's )?my day off`,
   // Why it is a special one. Dinner at 8 is the plan, "Sam's birthday" the reason for it.
   "(?:it's |it is |today is |because it's )?(?:(?:my|our|the|his|her|[\\p{L}]+(?:'s|s)?) )?(?:\\p{L}+(?:'s) )?(?:\\d+(?:st|nd|rd|th) )?(?:birthday|b-day|anniversary|wedding|wedding day|big day|moving day|graduation day|name day|first day(?: back)?(?: at \\p{L}+)?|last day(?: at \\p{L}+)?)(?: today| tomorrow)?",
+  "(?:it's |it is |today is )?(?:a |the |my |our )?(?:baker[ys]?|baking|market|delivery|launch|deadline|exam|double shift|shop|cafe|office|work|school|show|race|travel) day(?: today| tomorrow)?",
   "(?:i'm |we're |i am |we are )?(?:moving house|moving|moving flat|getting married)(?: today| tomorrow)?|(?:it's )?(?:christmas|xmas|new year's eve|easter|eid|diwali|halloween|valentine's day)(?: day| eve)?(?: today)?",
 ].map((said) => new RegExp(`^(?:${said})?$`, "u"));
 

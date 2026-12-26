@@ -28,6 +28,7 @@ import {
   wayBetween,
   wayTo,
 } from "../problems.ts";
+import { isTheirsToBring } from "../read/window.ts";
 import { HOME } from "../types.ts";
 import type { Day, Minute, Person, Thing } from "../types.ts";
 
@@ -86,10 +87,15 @@ function changes(day: Day, thing: Thing, was: Thing): Outcome[] {
   if (inPlace && thing.where !== HOME && canBeAtHome(day, thing)) places.push(broughtHome(day, thing));
   for (const at of places) {
     if (at !== thing) found.push([at]);
-    if (at === thing || !freeFor(day, at)) for (const moved of otherTimes(day, at)) found.push([moved]);
+    if (at === thing || !freeFor(day, at))
+      for (const moved of otherTimes(day, at)) if (isStillInTime(moved, was)) found.push([moved]);
   }
   return found;
 }
+
+/** They wait for the cake at the other end, so it comes a little sooner or later and not at any hour. */
+const isStillInTime = (moved: Thing, was: Thing) =>
+  !isTheirsToBring(was) || was.where === HOME || Math.abs(moved.start - was.start) <= 2 * HOUR;
 
 /** A taxi always comes. Somebody you know only drives when nothing is in their way. */
 export const rides = (day: Day, thing: Thing): Outcome[] =>

@@ -31,6 +31,8 @@ export type { Temper, TemperKey } from "./tempers.ts";
 export { promise } from "./promise.ts";
 export { isAlike } from "./plan/apart.ts";
 export { further } from "./plan/further.ts";
+export { afresh, nearby } from "./plan/nearby.ts";
+export type { Sought } from "./plan/nearby.ts";
 export { canBeOutdone, isOutdone, outdoing, promiseBeside } from "./plan/outdone.ts";
 export type { Named } from "./plan/outdone.ts";
 export { plan } from "./plan/plan.ts";

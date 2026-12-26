@@ -108,7 +108,12 @@ export function offersFor(days: Days, wish: Wish, may: May): Offer[] {
   const found: Offer[] = [];
   const add = (...more: (Offer | null)[]) => {
     for (const one of more)
-      if (one && found.length < ENOUGH && !found.some(({ pulls }) => same(pulls, one.pulls))) found.push(one);
+      if (
+        one &&
+        found.length < ENOUGH &&
+        !found.some(({ pulls, says }) => says === one.says || same(pulls, one.pulls))
+      )
+        found.push(one);
     return found.length < ENOUGH;
   };
   const hourly = (from: ReturnType<typeof nearest>, how = "") =>
@@ -159,6 +164,7 @@ function mended(days: Days, wish: Wish, { temper, can }: May): Offer[] {
 /** "The dentist at 3 pm, and Jo looks after Leo from 3 pm to 6 pm" */
 function both(before: Day, day: Day, first: string, key: string, { thing, kind, says }: Change): string {
   const short = says.replace(INSTEAD, "").replace(/\.$/, "");
+  if (thing === key && kind === "moved") return nameAt(day.things.find((one) => one.key === key)!);
   if (thing === key && kind !== "home" && kind !== "online")
     return `${short} at ${clock(day.things.find((one) => one.key === key)!.start)}`;
   if (thing === key) return `${first}, ${kind === "home" ? "at home" : kind}`;

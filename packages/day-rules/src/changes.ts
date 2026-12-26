@@ -45,6 +45,8 @@ export function changes(before: Day, after: Day): Change[] {
   return things.flatMap((now) => {
     const was = old.get(now.key);
     if (was === now) return [];
+    // Thought of and called off again: it was never in their day.
+    if (!was && now.state !== "on") return [];
     if (!was) return [fresh(after, now, cameFrom(before, now) !== undefined)];
     return differences({ ...after, things }, was, now, cut.has(now.key));
   });

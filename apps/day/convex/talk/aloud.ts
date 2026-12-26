@@ -2,7 +2,7 @@
 import type { Change } from "day-rules";
 import { ALOUD_CHARS } from "../sizes";
 
-type Said = Pick<Change, "says">;
+type Said = Pick<Change, "says"> & { kind?: string };
 
 /** As many whole sentences as fit, and how many more there are. */
 function few(sentences: string[], room: number): string {
@@ -26,11 +26,17 @@ export const planAloud = (name: string, changes: Said[]) =>
 export const doneAloud = (changes: Said[]) => `Done. ${briefly(changes)}`;
 /** Something works, at another hour than they said. */
 export const nearlyAloud = (changes: Said[]) => `That is as close as I can get. ${briefly(changes)}`;
-const briefly = (changes: Said[]) =>
-  few(
-    changes.map(({ says }) => says),
-    ALOUD_CHARS / 2,
-  );
+/** Nobody but they can tell whether that is what they wanted, so it does not say so. */
+export const changedAloud = (changes: Said[]) => `This is what I changed. ${briefly(changes)}`;
+/** Where not all of it fits, what they lose comes first: nobody finds out later that dinner is off. */
+function briefly(changes: Said[]): string {
+  const says = (all: Said[]) => all.map(({ says }) => says);
+  const isLost = ({ kind }: Said) => kind === "dropped" || kind === "later";
+  const room = ALOUD_CHARS / 2;
+  return says(changes).join(" ").length <= room
+    ? few(says(changes), room)
+    : few(says([...changes.filter(isLost), ...changes.filter((one) => !isLost(one))]), room);
+}
 
 /** It tried, and this is what would go wrong. */
 export const cantAloud = (problem: string | undefined) =>

@@ -1,4 +1,4 @@
-import { kindOf } from "../kinds.ts";
+import { errandIn, kindOf } from "../kinds.ts";
 import { HOME } from "../types.ts";
 import { firmly, nobodyMoves } from "../told/nobody-moves.ts";
 import type { Firm, Person, PlaceKind, Thing } from "../types.ts";
@@ -6,6 +6,7 @@ import { isErrand, isLift, upper } from "../words.ts";
 
 /** A deadline for the wedding album is no wedding. But meeting Sarah for coffee is coffee. */
 export const kindSaid = (title: string) =>
+  errandIn(title) ??
   (/^(?:meet|visit|catch)/i.test(title) ? null : kindOf(title.replace(/ (?:for|about) .*$/i, ""))) ??
   kindOf(title);
 

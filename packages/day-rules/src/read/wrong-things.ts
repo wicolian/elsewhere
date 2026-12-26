@@ -6,7 +6,7 @@ import { agree, clock, nameThing, upper } from "../words.ts";
 import { fetchedAt, fetching, isLeft } from "./collect.ts";
 import { BRINGS, MIDNIGHT, NOON, RIDE_MINUTES } from "./clause.ts";
 import type { Clause } from "./clause.ts";
-import { ANOTHER_DAY, IN_REPAIR, MISSED, SCHOOL, SOONER_LATER } from "./sounds.ts";
+import { ANOTHER_DAY, IN_REPAIR, MISSED, SCHOOL, SOONER_LATER, STOPPED } from "./sounds.ts";
 import type { Clock } from "./times.ts";
 import { whichRides } from "./which-ride.ts";
 import { careFor, late } from "./wrong-people.ts";
@@ -52,8 +52,18 @@ export function hasNewTime(c: Clause, thing: Thing): boolean {
   return true;
 }
 
+/** "My 3 o'clock is at 5 now", "the 9:30 call won't finish until 11". Whatever hour they name besides its own is a new one. */
+export function atAnotherHour(c: Clause): boolean {
+  if (ENDS_THEN.test(c.low)) return runsOver(c);
+  return (!c.sounds(STOPPED) || NEXT.test(c.low)) && newTime(c);
+}
+const ENDS_THEN = /\b(?:finish\w*|ends?|over|overr[ua]n\w*|lasts?|longer|done|goes on|going on)\b/,
+  NEXT = /\b(?:next|instead|now|another|later|earlier|taking|getting|catching)\b/,
+  /** "At 4 instead of 11:15": the last hour is the old one. */
+  INSTEAD_OF = /\b(?:instead of|rather than)(?: at)? *$/;
+
 export function newTime(c: Clause): boolean {
-  const to = c.times.at(-1)!;
+  const to = c.times.findLast(({ from }) => !INSTEAD_OF.test(c.low.slice(0, from))) ?? c.times.at(-1)!;
   const isSchool = SCHOOL.test(c.low) && /\b(?:finish|clos|let|end)/.test(c.low);
   const thing =
     c.about ??

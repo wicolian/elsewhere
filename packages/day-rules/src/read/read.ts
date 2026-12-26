@@ -2,6 +2,7 @@ import { kindOf } from "../kinds.ts";
 import type { Day, Minute, Shock, Thing } from "../types.ts";
 import { agree, doThing, isLift, nameThing, upper } from "../words.ts";
 import { withoutBrackets } from "./brackets.ts";
+import { byItsHour, isNewsByHour } from "./by-its-hour.ts";
 import { isJob } from "./clause.ts";
 import { fitted, fromHome } from "./fit.ts";
 import { Helpers } from "./helpers.ts";
@@ -93,7 +94,15 @@ export function read(text: string, { minute, day: about }: { minute: Minute; day
     ...added,
   ].sort(inOrder);
   const saidIn = (c: Span) => (added.includes(c) ? asItsOwn(inside(whole, c)) : inside(source, c));
-  const isWrong = (c: Span) => added.includes(c) || soundsWrong(inside(low, c));
+  // "Train at 5:40, dinner at 8. No 5:40 train today": what they told us a moment ago has an hour as well.
+  const timed = piecesIn(
+    source,
+    all.filter((c) => !added.includes(c) && !soundsWrong(inside(low, c))),
+  ).flatMap(({ from, words, time }) => (time ? [{ from, title: words, start: time.start.minute }] : []));
+  const isWrong = (c: Span) =>
+    added.includes(c) ||
+    soundsWrong(inside(low, c)) ||
+    isNewsByHour(inside(low, c), [...before.things, ...timed.filter(({ from }) => from < c.from)]);
   const drafts: Draft[] = [],
     news = new Map<Span, Draft | Thing>(),
     /** What happened, and nobody knows what it does to the day. */
@@ -109,6 +118,9 @@ export function read(text: string, { minute, day: about }: { minute: Minute; day
     if (again && !isSameTime(piece.time!, again.minute))
       news.set({ from: piece.from, to: piece.to }, again.of);
     if (again) return;
+    // "The 5:40 is fine": that is on the day, and no second thing at that hour.
+    if (/^\W*(?:the|my|our) /.test(inside(low, piece)) && byItsHour(inside(low, piece), before.things)?.leads)
+      return ask(piece, "left out", `What should I do with "${quoted(piece)}"? I left it out.`);
     const draft = draftOf(piece, people, drafts.at(-1));
     const meant =
       !draft && piece.time
@@ -258,7 +270,13 @@ export function read(text: string, { minute, day: about }: { minute: Minute; day
   const aboutWhat = (of: Draft | Thing | undefined) =>
     of && "piece" in of ? (rows.find((r) => r.draft === of)?.thing.key ?? null) : (of?.key ?? null);
   let shock: Shock | null = null;
-  for (const one of mishaps) troubles.push({ ...typed(one), ...hurtBy(day, null) });
+  // Each stands by itself now, so none of them starts with the "and" that joined it to the one before.
+  const alone = (span: Span) => {
+    const { from, to } = typed(span),
+      start = from + JOINS.exec(text.slice(from, to))![0].length;
+    return { from: start < to ? start : from, to };
+  };
+  for (const one of mishaps) troubles.push({ ...alone(one), ...hurtBy(day, null) });
   if (wrong.length) {
     const trouble = wrongWith(
       { ...day, people: people.all.filter((p) => helpers.has(p.key) || isIn(p.key, before, day, null)) },
@@ -268,7 +286,7 @@ export function read(text: string, { minute, day: about }: { minute: Minute; day
     for (const [i, c] of wrong.entries()) {
       if (trouble.missed.includes(i)) ask(c, "left out", `What does "${quoted(c)}" change in your day?`);
       else pieces.push({ ...typed(c), thing: null, guessed: [] });
-      const { from, to } = typed(c);
+      const { from, to } = alone(c);
       if (from < to) troubles.push({ from, to, ...hurtBy(day, trouble.each[i]!) });
     }
     for (const g of trouble.guessed) ask(wrong[g.clause]!, "guessed", g.says);
@@ -293,6 +311,7 @@ export function read(text: string, { minute, day: about }: { minute: Minute; day
   };
 }
 
+const JOINS = /^\s*(?:(?:and|but|so|also|plus|then|oh|because)\b[\s,]*)*/i;
 const inOrder = (a: Span, b: Span) => a.from - b.from;
 
 /** "Dentist at 3 is running an hour late", when nobody spoke of a dentist before: that is where it was, and then the news about it. */
@@ -404,6 +423,9 @@ const HAS_A_SLOT =
 /** "Omar can't do 1, can we do 2?" */
 const HOW_ABOUT =
   /^(?:(?:and|so|but) )?(?:(?:can|could|shall) we (?:do|make it|say|try)|(?:how|what) about)\b.*\d/;
+/** "The 5:40 train is cancelled, so I'm taking the 6:40" */
+const THE_NEXT =
+  /^(?:(?:and|so|but) )?(?:i'm|i am|i'll|i will|we're|we'll|i can|i have to) (?:be |now )?(?:take|taking|get|getting|catch|catching|on) the (?:next one at |one at )?\d/;
 const NEXT_ONE = /^(?:(?:and|so|but) )?(?:the )?next (?:one|train|bus|flight|slot)\b.*\d/;
 
 /** "The plumber is late, he comes at 2" and "overslept, woke up at 10.40" are one trouble in two breaths. */
@@ -419,6 +441,7 @@ function goesOn(low: string, all: Span[]): Span[] {
       (soundsWrong(said) && AND_SO.test(said)) ||
       HE_COMES.test(said) ||
       NEXT_ONE.test(said) ||
+      THE_NEXT.test(said) ||
       HOW_ABOUT.test(said) ||
       (STAY_ON.test(saidLast) && WORKING_TILL.test(said)) ||
       (HE_IS_OFF.test(said) && OFF_SCHOOL.test(said)) ||

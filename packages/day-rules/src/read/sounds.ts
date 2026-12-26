@@ -47,7 +47,7 @@ export const STAY_ON = any(
 );
 
 export const MOVED = any(
-  "cut|now (?:coming|arriving|starting)|moved|pushed|pulled|brought|bumped|shifted|changed|switched|rescheduled|postponed|(?:it's|is) now|now at|starts?|instead|want|wants|finish\\w*|ends?|lets? out|clos(?:es|ing)|next one|rebooked|(?:can|could|shall) we (?:do|make it|say|try)|how about|what about",
+  "cut|now (?:coming|arriving|starting)|moved|pushed|pulled|brought|bumped|shifted|changed|switched|rescheduled|postponed|(?:it's|is) now|now at|starts?|instead|want|wants|finish\\w*|ends?|lets? out|clos(?:es|ing)|next one|rebooked|(?:take|taking|get|getting|catch|catching) the (?=\\d)|(?:can|could|shall) we (?:do|make it|say|try)|how about|what about",
 );
 export const SOONER_LATER = /\b(?<way>earlier|early|sooner|forward|later|back|late|delayed|behind)\b/;
 export const OVER =

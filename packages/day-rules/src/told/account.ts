@@ -18,7 +18,7 @@ import { applyShock } from "../shock.ts";
 import { FIRM, HOME } from "../types.ts";
 import type { Block, Day, Firm, Minute, Person, Shock, Thing, Wanted } from "../types.ts";
 import { MIDNIGHT } from "../wishes/join.ts";
-import { agree, clock, inside, list, nameThing, upper } from "../words.ts";
+import { agree, clock, inside, list, nameThing, upper, isLift } from "../words.ts";
 import { firmly, nobodyMoves } from "./nobody-moves.ts";
 import { NOT_OVER } from "./amiss.ts";
 import { ANSWERS, minuteIn, QUESTIONS, written } from "./told.ts";
@@ -68,9 +68,41 @@ const BE_THERE = /\b(?:has|have|needs?|must|got)(?: to)? be (?:at|in|on|there)\b
 const FOR_WORK = /\b(?:van|truck|lorry|trailer)\b/i;
 const STILL_ENDS = /\b(?:still (?:end|finish|over|done|until|till)|same end|longer|extra)/i;
 /** They have told us that it can't, in so many words. */
+const MISSED_IT =
+  /\b(?:bus|tram|train|metro|tube|subway)\b.*\b(?:drove (?:past|off|away)|just left|left without)\b|\bmiss(?:ed)? (?:my|the|our) (?:bus|tram|train|metro|tube|subway)\b/i;
+const DARK = /\b(?:power|electricity|internet|wi-?fi|broadband)\b/i;
+const ONLY_A_DAY =
+  /^(?:today|tonight|tomorrow|(?:this |tomorrow )?(?:morning|afternoon|evening|night)|(?:mon|tues|wednes|thurs|fri|satur|sun)day)$/i;
 const CANT_MOVE =
   /\b(?:can(?:no|['’])?t|cannot|not|neither|nor) (?:be )?(?:mov|miss|chang|reschedul)|\bneither\b/i;
 const isTheJob = ({ name }: Person) => /^(?:the |your )?(?:work|job|office|boss|manager)$/i.test(name);
+const NO_MONEY =
+  /\b(?:no (?:money|cash|budget)|can['’]?t afford|too (?:expensive|dear))\b.*\b(?:taxis?|cabs?|ubers?)\b/i;
+const NIGHTS = /\b(?:over)?night(?:s|shift)?\b/i;
+/** "Lunch 12–4" is "lunch 12 to 4". */
+const plainly = (says: string) => says.replace(/(?<=\d) ?[–—-] ?(?=\d)/g, " to ").replace(/ ?[–—] ?/g, ", ");
+/** "In bed 20:30" and "be in bed by 10" are the same thing. */
+const titleOf = (given: string) => {
+  const title = upper(given.trim().replace(/^be at (?=\S)/i, ""));
+  return /^(?:(?:be |get )?in(?:to)? bed|bed ?time|bed)$/i.test(title) ? "Go to bed" : title;
+};
+/** "It is a 25 min drive" is how far it always is. */
+const HOW_FAR =
+    /\b\d+ ?(?:min(?:ute)?s?|hours?|hrs?)(?:['’]s?)? (?:drive|walk|ride|away|by (?:car|bus|train|bike))\b/i,
+  LONGER = /\b(?:now|today|longer|instead|traffic|jam|snow|ice|strike|closed|slow\w*)\b/i;
+/** The car can't. You can, on foot. */
+const CAR_IS_AWAY =
+  /\b(?:my|the|our) (?:car|van|truck)(?:['’]s| is| will be)? (?:still )?(?:at|in|with) the (?:shop|garage|mechanic\w*|dealer\w*)\b/i;
+/** "At the garage till noon" */
+function tillIn(said: string): Minute | null {
+  const [, hour, minute, half] =
+    /\b(?:un)?till? (noon|midday|\d{1,2})(?:[:.](\d\d))? ?(am|pm)?\b/i.exec(said) ?? [];
+  if (!hour) return null;
+  const at = /^\d/.test(hour) ? Number(hour) : 12;
+  return (
+    (at < 12 && (half?.toLowerCase() === "pm" || (!half && at < 7)) ? at + 12 : at) * 60 + Number(minute ?? 0)
+  );
+}
 const IS_NO_NAME =
   /^(?:(?:the )?(?:he|him|his|she|her|hers|they|them|their|it|us|we)|somebody|someone|anyone|anybody|everyone|everybody)$/i;
 const DAY = 24 * 60,
@@ -87,6 +119,8 @@ const DAY = 24 * 60,
   FAR = 24 * HOUR,
   /** The evening before, the day begins at six. */
   MORNING = 6 * HOUR,
+  /** Nobody begins before it without saying so. */
+  DAWN = 7 * HOUR,
   SCHOOL_BEGINS = 8.5 * HOUR;
 
 /** Makes a day of what a reader wrote down. Whatever everybody knows about a thing comes from the rules, as for any typed day. */
@@ -140,12 +174,21 @@ class Accountant {
       const answers = one.answers.slice(0, ANSWERS).map(({ says, news, wishes: asks }) => {
         const wishes = (asks ?? []).flatMap((wish) => this.#wish(wish));
         const shock = news?.length ? this.#shock(news, day) : null;
-        return { says, does: { shock, loosen: null, ...(wishes.length ? { wishes } : {}) } };
+        return { says: plainly(says), does: { shock, loosen: null, ...(wishes.length ? { wishes } : {}) } };
       });
       // With answers that all do nothing, somebody taps one and waits for something to happen.
       return answers.length < 2 || !answers.some(({ does }) => does.shock ?? does.wishes)
         ? []
-        : [{ key: `unclear-${i}`, kind: "unclear", about: one.about, thing: null, says: one.asks, answers }];
+        : [
+            {
+              key: `unclear-${i}`,
+              kind: "unclear",
+              about: one.about,
+              thing: null,
+              says: plainly(one.asks),
+              answers,
+            },
+          ];
     });
     const wishes = (told.wishes ?? []).flatMap((one) => this.#wish(one));
     const now = { ...day, people: this.#people.all };
@@ -226,7 +269,15 @@ class Accountant {
     this.#known.set(low, person);
     return person;
   }
-  #meet = (one: ToldPerson) => void this.#who(one.name, one);
+  #meet(one: ToldPerson) {
+    const person = this.#who(one.name, one);
+    if (one.helps !== false || !person || person.role !== "adult" || this.#before.people.includes(person))
+      return;
+    const all = this.#people.all,
+      still: Person = { ...person, helps: false };
+    all[all.indexOf(person)] = still;
+    for (const [name, known] of this.#known) if (known === person) this.#known.set(name, still);
+  }
   #everybody = (names: readonly string[] | null | undefined) =>
     (names ?? []).flatMap((name) => this.#who(name) ?? []);
 
@@ -255,7 +306,9 @@ class Accountant {
   }
 
   #row(told: ToldThing, others: readonly Thing[]): Row | null {
-    const title = upper(told.title.trim()),
+    // "Right so tmrw" is the day, and nothing to do in it.
+    if (ONLY_A_DAY.test(told.title.trim())) return null;
+    const title = titleOf(told.title),
       kind = kindSaid(title);
     const said = this.#who(told.who ?? "you");
     // Neither a child nor a plumber is in charge of your day: you are there with them.
@@ -268,7 +321,9 @@ class Accountant {
     const others_ = [...new Set(guests)],
       child = others_.find(({ role }) => role === "child");
     const { place, where } = this.#place(told, title, child);
-    const isFirm = told.fixed === true || nobodyMoves(title);
+    // Whoever comes to your door "between 1 and 5" can be asked for another hour, unless they said that it can't be.
+    const comes = desk !== null && told.place === "home" && !CANT_MOVE.test(told.said),
+      isFirm = (told.fixed === true && !comes) || nobodyMoves(title);
     const usual = firmOf(title, place, others_),
       firm = isFirm ? firmly(usual, others_) : usual;
     const minutes = kind?.minutes ?? SOME_TIME;
@@ -326,7 +381,10 @@ class Accountant {
       };
     }
     if (by !== null) {
-      const at = { start: Math.max(by - minutes, 0), end: by };
+      // "On shift til 12.30": nobody said that it began in the middle of the night.
+      const begins =
+          by - minutes < DAWN && by - HOUR > DAWN && !NIGHTS.test(this.#text) ? DAWN : by - minutes,
+        at = { start: Math.max(begins, 0), end: by };
       return {
         thing:
           minuteIn(told.by) === null
@@ -419,8 +477,19 @@ class Accountant {
   }
   /** The thing at every half hour at which it breaks nothing. */
   #free(day: Day, thing: Thing, minutes: Minute, taken: readonly Thing[]): Thing[] {
-    const [from, to] = kindOf(thing.title)?.hours ?? [9 * HOUR, 19 * HOUR],
-      others = [...day.things, ...taken],
+    const hours = kindOf(thing.title)?.hours;
+    const usual = this.#freeIn(day, thing, minutes, taken, hours ?? [9 * HOUR, 19 * HOUR]);
+    // A full day still has its edges.
+    return usual.length || hours ? usual : this.#freeIn(day, thing, minutes, taken, [7 * HOUR, 22 * HOUR]);
+  }
+  #freeIn(
+    day: Day,
+    thing: Thing,
+    minutes: Minute,
+    taken: readonly Thing[],
+    [from, to]: readonly [Minute, Minute],
+  ): Thing[] {
+    const others = [...day.things, ...taken],
       before = new Set(saysOf({ ...day, things: others }));
     const free: Thing[] = [];
     for (let at = Math.max(from, Math.ceil(this.#now / HOUR) * HOUR); at <= to; at += 30) {
@@ -488,7 +557,7 @@ class Accountant {
     return isEmpty ? null : shock;
   }
 
-  #hear(news: ToldNews, day: Day, shock: Shock, all: readonly ToldNews[]) {
+  #hear(news: ToldNews, day: Day, shock: Shock, all: readonly ToldNews[]): void {
     const why = sentence(news.why),
       from = minuteIn(news.from),
       until = minuteIn(news.until);
@@ -499,6 +568,9 @@ class Accountant {
       case "cannot": {
         const who = this.#who(news.who ?? "you");
         if (!who || who.role === "desk") return;
+        if (who.role === "you" && CAR_IS_AWAY.test(news.said) && !all.some(({ what }) => what === "noRide"))
+          return this.#hear({ ...news, what: "noRide" }, day, shock, all);
+        if (who.role === "you" && CAR_IS_AWAY.test(news.said)) return;
         // A sitter who is off sick is not on your day. Whoever has to be looked after now is, and that is news of its own.
         const isIn =
           who.role === "you" || day.things.some((t) => t.doer === who.key || t.with.includes(who.key));
@@ -506,6 +578,18 @@ class Accountant {
           if (!this.#before.people.includes(who)) this.#gone.add(who.key);
           return;
         }
+        // "Mom is still at the depot at 3:15": that is where you pick her up, and she has no way to go to it.
+        const isFetchedThere = day.things.some(
+          (t) =>
+            who.role !== "you" &&
+            t.doer !== who.key &&
+            t.with.includes(who.key) &&
+            FETCH.test(t.title) &&
+            t.place !== "home" &&
+            t.start >= (from ?? 0) &&
+            (until === null || until <= t.end),
+        );
+        if (isFetchedThere && (news.where || news.place)) return;
         // "I overslept till half past eight", and it is half past eight. That is over, and does not go on until the evening.
         const isOver = from === null && until !== null && until <= this.#now && WAS.test(news.said),
           first = Math.min(until ?? 0, ...day.things.filter((t) => t.doer === who.key).map((t) => t.start));
@@ -519,11 +603,15 @@ class Accountant {
           shock.move.push({ thing: longer.key, start: longer.start, end: ends(longer.start, until) });
           return;
         }
+        const lasts = ends(begins, until);
+        // "Woke up late, and I had a nine o'clock" is one thing that went wrong, told twice.
+        if (shock.blocks.some((one) => one.who === who.key && one.from === begins && one.until === lasts))
+          return;
         shock.blocks.push({
           key: `cannot-${shock.blocks.length + 1}`,
           who: who.key,
           from: begins,
-          until: ends(begins, until),
+          until: lasts,
           where: news.place === "home" ? HOME : (news.where ?? null),
           why,
         });
@@ -582,7 +670,14 @@ class Accountant {
           then = shuts === null ? {} : { what: "needed" as const, from: written(shuts), until: null };
         if (child && this.#noSchool({ ...news, ...then, place: "school" }, child, day, shock)) return;
         // The power is back at four, and the dentist is at half past.
-        const hit = things.filter((t) => t.start < (until ?? FAR) && t.end > (from ?? 0));
+        const isDark = DARK.test(news.said);
+        const hit = things.filter(
+          (t) =>
+            t.start < (until ?? FAR) &&
+            t.end > (from ?? 0) &&
+            // You leave the house in the dark as well.
+            !(isDark && (isLift(t.title) || /^go(?:ing)? to\b/i.test(t.title))),
+        );
         shock.stuck.push(...hit.map(({ key }) => ({ thing: key, why })));
         // The car stays at the garage, and later you were going to drive it to your mum's.
         if (!hit.some(({ title }) => FETCH.test(title) && CAR.test(title))) return;
@@ -595,6 +690,8 @@ class Accountant {
       }
       case "noRide": {
         if (CAN_DRIVE.test(news.said) && !NOT.test(news.said)) return;
+        // Whoever has no money for a taxi takes the bus, as every day.
+        if (NO_MONEY.test(news.said)) return;
         // They bring it there themselves today, so the rest of the day was planned without it.
         if (
           this.#getsItBack(
@@ -612,6 +709,7 @@ class Accountant {
         return;
       }
       case "slower":
+        if (HOW_FAR.test(news.said) && !LONGER.test(news.said)) return;
         if (news.minutes) shock.travel = Math.min(news.minutes, FAR);
     }
   }
@@ -848,18 +946,29 @@ class Accountant {
   /** Without a car you get to nothing that is away from home, whatever the reader wrote down. Only when they name a thing it is about that one. */
   #wayLost(news: ToldNews, things: readonly Thing[], day: Day): Thing[] {
     const who = this.#who(news.who ?? "you")?.key,
-      until = minuteIn(news.until) ?? FAR;
+      until = minuteIn(news.until) ?? tillIn(news.said) ?? FAR;
     const named = things.filter(({ title }) => title.split(/\s+/).some((word) => isIn(news.said, word)));
     // The baker's van is for the cake. The rest of the day may well be on foot.
+    // "Teo has to be at school but my car is at the shop": they name one, and the reader knows of all of them.
+    const isWhole = things.length > named.length && named.every((one) => things.includes(one));
     const all = named.length
-      ? named
+      ? isWhole && !FOR_WORK.test(news.said) && CAR.test(news.said)
+        ? things
+        : named
       : things.length && FOR_WORK.test(news.said)
         ? things
         : day.things.filter((one) => one.doer === who && one.start < until && !isRide(one));
-    return all.filter(
-      ({ place, where, end, state }) =>
-        state === "on" && place !== "online" && where !== HOME && end > this.#now,
+    const left = all.filter(
+      ({ title, place, where, start, end, state }) =>
+        state === "on" &&
+        place !== "online" &&
+        where !== HOME &&
+        end > this.#now &&
+        start < until &&
+        !(FETCH.test(title) && CAR.test(title)),
     );
+    // The bus that just drove past was the one to the lecture. There is another one long before the evening.
+    return MISSED_IT.test(news.said) ? left.sort((a, b) => a.start - b.start).slice(0, 1) : left;
   }
 
   /** From when, as far as they said. */

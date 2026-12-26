@@ -19,7 +19,10 @@ export type Row = {
 const SHORTEST = 5,
   WORTH_IT = 30,
   HALF_A_DAY = 4 * 60,
-  TWO_HOURS = 2 * 60;
+  TWO_HOURS = 2 * 60,
+  MORNING = 8 * 60,
+  STEP = 15,
+  EVENING = 17 * 60;
 const ALL_DAY =
   /\b(?:work|office|shift|school|uni|college|conference|offsite|studio|study|revision|training day)\b/i;
 
@@ -52,7 +55,15 @@ export function fitted(
       (t) => t !== row.thing && t.state === "on",
     );
   let all = rows.map((row) => ({ ...row }));
-  for (const row of all) if (row.guessed.start) row.thing = beginsLater(row.thing, others(row), day.travel);
+  for (const row of all) {
+    if (!row.guessed.start) continue;
+    const later = beginsLater(row.thing, others(row), day.travel),
+      isSqueezed = length(later) < Math.min(STEP, length(row.thing));
+    row.thing =
+      (isSqueezed && !isTrouble && !row.isNew && row.thing.due
+        ? inAGap(row.thing, others(row), day.travel)
+        : null) ?? later;
+  }
   // The shorter things first: a meeting ends in time for the next one, and only then work goes around it.
   for (const row of [...all].sort((a, b) => length(a.thing) - length(b.thing)))
     if (row.guessed.end && !row.isNew) row.thing = endsInTime(row, others(row), day.travel);
@@ -82,6 +93,23 @@ export function fitted(
 }
 
 const length = (thing: Thing) => thing.end - thing.start;
+
+/** "Phone the repair man before 5" with the bank at half past four: they do it before, where there is room for all of it. */
+function inAGap(thing: Thing, others: readonly Thing[], travel: Minute): Thing | null {
+  const earliest = kindOf(thing.title)?.hours[0] ?? MORNING,
+    minutes = length(thing);
+  const hers = others.filter((t) => t.doer === thing.doer && !t.light);
+  for (let end = thing.end; end - minutes >= earliest; end -= STEP) {
+    const at = { ...thing, start: end - minutes, end };
+    const isTaken = hers.some(
+      (t) =>
+        t.start < end + travelBetween({ travel }, at, t) &&
+        t.end + travelBetween({ travel }, t, at) > at.start,
+    );
+    if (!isTaken) return at;
+  }
+  return null;
+}
 
 /** "Return the books before 2" can begin when the thing before it is over. */
 function beginsLater(thing: Thing, others: readonly Thing[], travel: Minute): Thing {
@@ -128,6 +156,9 @@ function endsInTime(row: Row, others: readonly Thing[], travel: Minute): Thing {
   return { ...thing, end: Math.min(thing.end, Math.max(inTime, least)) };
 }
 
+const isOutOfWork = (one: Thing) =>
+  one.start >= EVENING && ["food", "party", "stage"].includes(one.place) && length(one) >= WORTH_IT * 2;
+
 /** A stand-up fits into a day at the office. For the dentist you leave, and come back. */
 function goesAround(row: Row, inside: readonly Thing[], travel: Minute): Row[] {
   const { thing } = row;
@@ -135,6 +166,14 @@ function goesAround(row: Row, inside: readonly Thing[], travel: Minute): Row[] {
   const away = inside
     .filter((t) => !fitTogether({ ...thing, light: true }, t))
     .sort((a, b) => a.start - b.start);
+  // Nobody leaves the restaurant for a birthday dinner in the middle of the evening shift. That is what they have to sort out.
+  if (
+    /\b(?:shift|restaurant|bar|pub|caf[eé]|hotel|hospital|clinic|ward|shop|store|warehouse)\b/i.test(
+      thing.title,
+    ) &&
+    away.some(isOutOfWork)
+  )
+    return [row];
   // They said when it begins, and something else begins just then. That is a clash, and not for us to hide.
   if (!row.guessed.start && row.guessed.end && away[0] && away[0].start <= thing.start) return [row];
   const parts: { start: Minute; end: Minute }[] = [];

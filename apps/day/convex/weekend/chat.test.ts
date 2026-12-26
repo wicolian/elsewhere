@@ -56,6 +56,14 @@ test("he moves only what they share, only in the copy, and misses choir only for
   expect(hers.now.find(({ name }) => name === "Dinner")!.at).toBe(at(0, 19));
 });
 
+test("his yes was for the hour they talked about, and is gone when she names another one", async () => {
+  expect(await dad("Sunday at five?", "Five it is.", { hour: 17 })).toBe(null);
+  expect(await dad("Lovely, one more thing: bring the bread", "With butter.")).toBe(null);
+  expect((await see(MIA)).ifs[0]!.yes.other).toBe(true);
+  expect(await dad("ok sat at 10 in the morning then", "That is our football, love.")).toBe(null);
+  expect((await see(MIA)).ifs[0]!.yes.other).toBe(false);
+});
+
 test("the model hears nothing of what Mia has alone, and a person on his phone is not spoken for", async () => {
   expect(JSON.stringify(await say("What suits you?"))).not.toContain("Haircut");
   const { weekend } = await say("And now?");

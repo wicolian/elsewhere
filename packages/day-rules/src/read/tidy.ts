@@ -151,6 +151,11 @@ type Fix = readonly [pattern: RegExp, put: (m: RegExpExecArray) => string];
 const HOUR = "one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve";
 
 const CLOCK_TIME = `(?:half |quarter (?:past|to) )?(?:\\d{1,2}(?:[:.]\\d\\d)?(?: ?[ap]\\.?m)?|noon|midday|${HOUR})`;
+/** "Bank 4 sharp" stays at 4. `remarksIn` reads what this leaves. In "9 sharp stand-up" it would be about the thing before. */
+const stays = ({ input, index, 0: said }: RegExpExecArray | RegExpMatchArray) =>
+  /^\s*(?:$|[,.;:!?\n]|(?:and|then|but|so)\b)/i.test(input!.slice(index! + said.length))
+    ? " (set in stone)"
+    : "";
 
 /** Said while thinking about the next word. */
 const FILLERS =
@@ -180,7 +185,24 @@ const FIXES: readonly Fix[] = [
   // "3ish", "one ish", "half 4 ish", "3 or so"
   [new RegExp(`\\b(${CLOCK_TIME})(?:[ -]?ish\\b| or so\\b)`, "gi"), (m) => `around ${m[1]}`],
   [/\b(?:around|about) around\b/gi, () => "around"],
-  // "3 sharp", "3 on the dot" and "at 3 prompt" are three o'clock, and nothing else
+  // "3 home visits 9:30, 11 and 1": the 3 says how many, and is no hour
+  [
+    new RegExp(
+      `(?<=^|[,.;:!?\\n]\\s*)(?:[2-5]|two|three|four|five) (?=(?:\\p{L}+ )?\\p{L}{3,}s:? (?:at )?${CLOCK_TIME}(?:, ?| ?(?:and|&) ?)(?:at )?${CLOCK_TIME})`,
+      "giu",
+    ),
+    () => "",
+  ],
+  // How often it is says nothing about today: "injection at 6 every evening", "normally lunch at 1"
+  [
+    new RegExp(
+      `(?<=${CLOCK_TIME}(?:,? (?:sharp|on the dot))?) (?:every|each) (?:single )?(?:day|morning|afternoon|evening|night|week|weekday)\\b`,
+      "gi",
+    ),
+    () => "",
+  ],
+  [/(?<=(?:^|[,.;:\n])\s*(?:and |then |but )?)(?:normally|usually|typically) (?=\p{L}|\d)/giu, () => ""],
+  // "3 sharp", "3 on the dot" and "at 3 prompt" are three o'clock, and nobody moves it
   [
     new RegExp(
       `\\b(${CLOCK_TIME})(?:,? (?:sharp|promptly|prompt|precisely|exactly|on the (?:dot|button|nose))\\b)(?! \\p{L}+s\\b)`,
@@ -190,8 +212,8 @@ const FIXES: readonly Fix[] = [
       /(?:\b(?:at|by|from|to|until|for|before|after|around|and|or)|[-–:@/]) ?$/i.test(
         m.input.slice(0, m.index),
       )
-        ? m[1]!
-        : `at ${m[1]}`,
+        ? `${m[1]}${stays(m)}`
+        : `at ${m[1]}${stays(m)}`,
   ],
   [new RegExp(`\\b(?:on the (?:dot|stroke) of|bang on|dead on) (?=${CLOCK_TIME})`, "gi"), () => "at "],
   [/\bat at\b/gi, () => "at"],

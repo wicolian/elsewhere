@@ -116,6 +116,7 @@ export const answer = internalMutation({
       return "Mia gave you no reason to miss choir. Say that it is your choir then, and offer another hour.";
     const problem = puts.length ? await move(ctx, weekend, puts) : null;
     if (problem) return problem;
+    if (!puts.length) await takeBack(ctx, weekend, asked);
     await ctx.db.patch("weekends", id, {
       chat: heard(weekend.chat ?? [], "dad", says),
       // Now it is out.
@@ -165,6 +166,26 @@ function untrue(says: string, puts: Put[], asked: string): string | null {
   );
   return left ? `You speak of ${left.toLowerCase()} and it is not in moves. If it moves too, do both.` : null;
 }
+
+/** She names another hour, and he moves nothing there. What he said yes to before is not what they talk about any more. */
+async function takeBack(ctx: MutationCtx, weekend: Doc<"weekends">, asked: string) {
+  const one = await ownIf(ctx, { weekend, me: "mia" });
+  const hours = hoursIn(asked);
+  if (!one || !hours.length) return;
+  const moved = movedIn(await thingsIn(ctx, weekend._id), await thingsIn(ctx, weekend._id, one.world));
+  if (moved.some(({ now }) => hours.includes(hourOf(now) % 12))) return;
+  await ctx.db.patch("weekendIfs", one._id, { yes: one.yes.filter(({ who }) => who !== "dad") });
+}
+/** The hours in what she said, on a round clock: "sat at 10", "make it five", "8pm". "One more" and "2 cakes" are none. */
+const AN_HOUR = new RegExp(
+  `\\b(?:(?:at|to|for|by|around|about|say|it|sat|saturday|sun|sunday) (\\d{1,2}|${HOURS.join("|")})(?! (?:more|of|cake|minute))|(\\d{1,2}|${HOURS.join("|")})(?::\\d\\d)? ?(?:am|pm|o['’]?clock|in the))\\b`,
+  "gi",
+);
+const hoursIn = (text: string) =>
+  [...text.matchAll(AN_HOUR)].map(([, one, two]) => {
+    const said = (one ?? two!).toLowerCase();
+    return (/^\d/.test(said) ? Number(said) : HOURS.indexOf(said)) % 12;
+  });
 
 /** All of it or nothing. Gives back why not. */
 async function move(ctx: MutationCtx, weekend: Doc<"weekends">, puts: Put[]): Promise<string | null> {

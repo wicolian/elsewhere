@@ -141,7 +141,7 @@ export const KINDS: readonly Kind[] = [
   ),
   kind("rehearsal, band practice, choir", "stage", 90, 10, 21, { firm: ["who", "place"] }),
   kind(
-    "football, soccer, tennis, cricket, basketball, climbing, ballet, dance, karate, judo, gymnastics, padel, badminton",
+    "football, soccer, tennis, cricket, basketball, handball, volleyball, netball, hockey, rugby, baseball, softball, squash, fencing, athletics, climbing, ballet, dance, karate, judo, gymnastics, padel, badminton",
     "gym",
     60,
     7,
@@ -164,6 +164,7 @@ export const KINDS: readonly Kind[] = [
   kind("revision, revise, revising", "home", 90, 8, 20.5, YOURS),
   kind("study, studying, study group, essay", "school", 90, 8, 20.5, YOURS),
   kind("coffee, tea, cafe", "cafe", 45, 8, 18, YOURS),
+  kind("bbq, barbecue, cookout", "party", 120, 12, 20, { weight: 2, firm: ["who"] }),
   kind("drinks, pub, bar, beers", "party", 120, 16, 22, { firm: ["who"] }),
   kind("call the bank, call the doctor, call the insurance, call the landlord", "online", 15, 9, 16.5, YOURS),
   kind(
@@ -173,6 +174,13 @@ export const KINDS: readonly Kind[] = [
     8,
     18,
     { job: true },
+  ),
+  kind(
+    "pay rent, pay the rent, pay my rent, pay bills, pay the bills, pay the bill, pay the invoice",
+    "online",
+    15,
+    7,
+    22,
   ),
   kind("call, zoom, phone, facetime, webinar, video call, ring", "online", 30, 8, 21),
   kind(
@@ -189,6 +197,11 @@ export const KINDS: readonly Kind[] = [
     8,
     19.5,
   ),
+  // Nobody has it an hour later because the train is late. Whoever knows how can give it.
+  kind("injection, injections, insulin, eye drops", "other", 15, 6, 23, {
+    weight: 3,
+    firm: ["time", "today"],
+  }),
   kind("run, jog, bike ride, picnic", "park", 60, 6, 20, { firm: ["who"], routine: true }),
   kind("playground, park, playdate, walk", "park", 60, 6, 20, { routine: true }),
   kind("hotel, check in, check-in", "hotel", 20, 11, 23, { firm: ["place"] }),
@@ -201,6 +214,7 @@ export const KINDS: readonly Kind[] = [
     8,
     18,
   ),
+  kind("go to bed", "home", 30, 19, 26, { firm: ["who", "place", "today"] }),
   kind("wake up, get up, get ready, shower", "home", 20, 5, 11, { firm: ["who"], routine: true }),
   kind("bus", "station", 30, 5, 23, { firm: ["who", "place"] }),
   kind("emails, email, admin, paperwork, invoices, inbox, accounts, bookkeeping", "work", 30, 7, 21, {

@@ -7,6 +7,7 @@ import {
   besideRules,
   choiceIn,
   hasActed,
+  hasDied,
   headline,
   heeded,
   isInNews,
@@ -124,7 +125,9 @@ export function byRules(
 
 /** `text` is what they said. Who is family, and who is only there for lunch, stands nowhere else. */
 export function takeIn(before: Day, found: Found, text = ""): Read {
-  const { people, things, busy, travel, shock, unsure } = found;
+  const { things, busy, travel, shock, unsure } = found;
+  // Whose grave it is stands in the title, and that is all of it. Without a key nobody can be put next to them.
+  const people = text ? found.people.filter(({ name }) => !hasDied(text, name)) : found.people;
   const left: string[] = [];
   // Somebody the day knows already is that person, whatever the reader calls them.
   const known = new Map(before.people.map(({ key }) => [key, key]));
@@ -136,7 +139,7 @@ export function takeIn(before: Day, found: Found, text = ""): Read {
       met && !canHelp(name) ? [name.toLowerCase()] : [],
     ),
   );
-  for (const { key, name: given, role, side: said } of people) {
+  for (const { key, name: given, role, side: said, helps } of people) {
     const name = line(given, NAME_CHARS),
       side = met.has(name.toLowerCase()) ? "home" : said;
     const same = all.find((one) => one.name.toLowerCase() === name.toLowerCase());
@@ -148,7 +151,10 @@ export function takeIn(before: Day, found: Found, text = ""): Read {
     }
     const own = free(key || name, all);
     known.set(key, own);
-    all.push({ key: own, name, role, side, ink: ((all.length - 1) % INKS) + 1 });
+    all.push({
+      ...{ key: own, name, role, side, ink: ((all.length - 1) % INKS) + 1 },
+      ...(helps === false && role === "adult" ? { helps } : {}),
+    });
   }
   const who = (key: string | null) => (key === null ? null : (known.get(key) ?? null));
 
@@ -337,9 +343,21 @@ export function asShown(before: Day, text: string, told: Told, wrong: readonly A
   const whole = settle(before, text, told, wrong);
   // Two things that the rules took for one are wrong however little they ask.
   if (areTwo(rules, whole)) return whole;
+  // And what they left out was often the word that says what the rest of it means: "normally", "instead", "3 home visits".
+  if (heard.unsure.some(({ kind }) => kind === "left out") && !isShort(text, whole, heard)) return whole;
   const best = heard.unsure.length && asks(whole) < asks(both) ? whole : both;
   return [best, both, rules].find((one) => !isHopeless(before, one, text)) ?? best;
 }
+/** Something that the rules put on the day is among what the model made nothing of. */
+const isShort = (text: string, { unsure }: Found, { pieces }: Reading) =>
+  unsure.some((says) => {
+    const missed = missedIn(says),
+      from = missed ? text.indexOf(missed) : -1;
+    return (
+      from >= 0 &&
+      pieces.some((one) => one.thing !== null && one.from < from + missed!.length && one.to > from)
+    );
+  });
 const asks = ({ unsure, questions }: Found) => unsure.length + (questions?.length ?? 0);
 /** "Standup 10 design crit" can be two things: the 10 is an hour then. "Post 12 orders" is one. */
 const hoursInside = ({ things }: Found) =>

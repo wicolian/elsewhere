@@ -1,8 +1,9 @@
 import type { Day } from "../types.ts";
+import { kindOf } from "../kinds.ts";
 import { inside, nameThing, upper } from "../words.ts";
 import { account, isTheWay, whenIs } from "./account.ts";
 import type { Account } from "./account.ts";
-import { bareName } from "./amiss.ts";
+import { bareName, sharesAWord } from "./amiss.ts";
 import type { Amiss } from "./amiss.ts";
 import { minuteIn, QUESTIONS, written } from "./told.ts";
 import type { Told, ToldNews, ToldThing, ToldWish } from "./told.ts";
@@ -11,6 +12,8 @@ import { Words } from "./words.ts";
 /** A day read as well as it can be, and in `unsure` everything that was not, in sentences for whoever typed it. */
 export type Settled = Account & { unsure: string[] };
 
+const CHANGES =
+  /\b(?:now|instead|cancell?ed|off|late|later|delayed|running|sick|ill|closed|shut|broken?|(?:moved|pushed|changed) (?:to|it))\b/i;
 const HALF_DAY = 12 * 60,
   ABOUT_ME = /\b(?:i|i'm|i'd|i'll|me|we|us)\b/i;
 const isNamedIn = (said: string, name: string) =>
@@ -32,7 +35,23 @@ export function settle(
 ): Settled {
   const words = new Words(text),
     unsure = new Set<string>();
-  const lost = (said: string) => void unsure.add(notUnderstood(said));
+  // They tell their day, and add something about a thing that is on it: where Mum lives, that it was at 10 before. Whoever is
+  // told that nobody understood it looks for a mistake that is not there.
+  const isOnDay = (said: string) => !isTrouble && told.things.some(({ title }) => sharesAWord(title, said));
+  const isMore = (said: string) =>
+    !CHANGES.test(said) &&
+    (isOnDay(said) ||
+      (!isTrouble && told.people.some(({ name, helps }) => helps === false && isNamedIn(said, name))));
+  // The question about it says it better: "Do you take the swap with Dev?"
+  const isAsked = (said: string) =>
+    told.questions.some(
+      ({ about }) => said.includes(about) || about.includes(said) || (!isTrouble && sharesAWord(about, said)),
+    );
+  /** "It is all a bit much": no hour, nothing that anybody does, and nothing that changed. */
+  const isTalk = (said: string) =>
+    !isTrouble && told.things.length > 1 && !/\d/.test(said) && !CHANGES.test(said) && !kindOf(said);
+  const lost = (said: string) =>
+    void (isMore(said) || isAsked(said) || isTalk(said) || unsure.add(notUnderstood(said)));
   const of = (about: Amiss["about"]) =>
     new Set(wrong.filter((one) => one.about === about).map((w) => w.wrong));
 
@@ -51,6 +70,14 @@ export function settle(
   const keys = new Set([...day.things, ...things].map(({ key }) => key));
   const news = told.news.flatMap((one): ToldNews[] => {
     const is = of(one);
+    // "The oven broke, so I must phone the repair man" is why there is a call to make, and not what stops it.
+    if (
+      !isTrouble &&
+      one.what === "off" &&
+      one.things?.length &&
+      one.things.every((key) => things.some((t) => t.key === key && t.said.trim() === one.said.trim()))
+    )
+      return [];
     if (is.has("who") && (!one.who || one.who === "you")) {
       const someone = told.people.find(({ name }) => one.said.toLowerCase().includes(name.toLowerCase()));
       if (someone) return [{ ...one, who: someone.name }];
@@ -129,17 +156,26 @@ export function settle(
     if (is.has("key") || is.has("half") || is.has("time")) return (lost(wish.said), []);
     return [is.has("night") ? { ...wish, from: later(wish.from), until: afterThat(wish) } : wish];
   });
-  const people = told.people.filter(({ name }) => !strangers.has(bareName(name)));
+  // "Pooja here." Whoever tells their day is nobody else on it.
+  const self = SELF.exec(text)?.groups?.name?.toLowerCase();
+  const people = told.people.filter(
+    ({ name }) => !strangers.has(bareName(name)) && (isTrouble || bareName(name).toLowerCase() !== self),
+  );
   const all = account(day, text, { ...told, people, things, news, wishes }, isTrouble);
   // Whatever went wrong and changes nothing is said all the same. Otherwise it looks as if nobody had heard it.
-  const heard = news.find(({ what }) => what !== "nothing");
-  if (heard && !all.shock && !all.questions.length)
+  const heard = news.find(({ what }) => what !== "nothing" && (isTrouble || what !== "slower"));
+  if (heard && !all.shock && !all.questions.length && !isOnDay(heard.said))
     unsure.add(
       `I read "${heard.said.replace(/[.!?]+$/, "")}", but it changes nothing from now on. Check that the day is right.`,
     );
   // Nobody can ask it in a way that an answer would help.
   for (const { about } of told.questions)
-    if (all.questions.length < QUESTIONS && !all.questions.some((one) => one.about === about)) lost(about);
+    if (
+      all.questions.length < QUESTIONS &&
+      !all.questions.some((one) => one.about === about) &&
+      !isMore(about)
+    )
+      unsure.add(notUnderstood(about));
   // A thing without a time, and no hour left to offer for it.
   for (const { title, start, by, end } of things) {
     if (minuteIn(start) ?? minuteIn(by) ?? minuteIn(end) ?? null) continue;
@@ -149,9 +185,22 @@ export function settle(
     )
       unsure.add(whenIs({ title }));
   }
-  return { ...all, unsure: [...unsure] };
+  // What the plans know of already is no riddle, also when more words stood around it.
+  const isHeard = (says: string) => {
+    const said = missedIn(says)?.toLowerCase();
+    return (
+      !!said &&
+      !!all.shock &&
+      news.some((one) => {
+        const own = one.said.toLowerCase().replace(/[.!?]+$/, "");
+        return one.what !== "nothing" && own.length > 9 && (said.includes(own) || own.includes(said));
+      })
+    );
+  };
+  return { ...all, unsure: [...unsure].filter((says) => !isHeard(says)) };
 }
 
+const SELF = /^\s*(?:hi|hey|hello)?[,!. ]*(?<name>\p{L}{2,}) here\s*[.,!:;-]/iu;
 export const notUnderstood = (said: string) =>
   `I did not understand "${said.replace(/^["“”]+|[.!?"“”]+$/g, "")}".`;
 /** The words that a sentence like that is about. */

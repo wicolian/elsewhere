@@ -55,6 +55,13 @@ function keepsWord(key: TemperKey, real: Day, m: Measure, { untrue }: Pick<Made,
 export const stands = (key: string, real: Day, day: Day, made: Pick<Made, "untrue">): boolean =>
   keepsWord(key as TemperKey, real, measure(real, day), made);
 
+const SAD =
+  /\b(?:funerals?|graves?|graveside|cemetery|crematorium|cremation|burial|memorial|the wake|died|passed away|death|hospice|undertaker)\b/i;
+/** Nobody jokes, and no two planners quarrel, on the day somebody goes to a grave. */
+export const isSad = ({ things, blocks }: Day): boolean =>
+  things.some(({ title, stuck }) => SAD.test(title) || SAD.test(stuck ?? "")) ||
+  blocks.some(({ why }) => SAD.test(why));
+
 const NUMBERS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"];
 const count = (n: number) => NUMBERS[n] ?? String(n);
 /** Longer than this and nobody listens to the end. */
@@ -72,6 +79,14 @@ function factsOf(key: TemperKey, real: Day, day: Day, made: Made) {
       return now ? [{ was, now }] : [];
     });
   const lost = pairs.filter(({ now }) => now.state !== "on" && touched.has(originOf(now.key)));
+  /** Small things count as well, before anybody says that not one is cancelled. */
+  const isAnyLost =
+    lost.length > 0 ||
+    real.things.some(
+      (was) =>
+        (was.state !== "on" && was.start >= real.minute) ||
+        day.things.find((one) => one.key === was.key)?.state !== "on",
+    );
   const isDear = (who: string | null) =>
     day.people.some((p) => p.key === who && p.side === "home" && (p.role === "adult" || p.role === "child"));
   const dear = ({ doer, with: others }: Thing) => [doer, ...others].some(isDear);
@@ -87,6 +102,7 @@ function factsOf(key: TemperKey, real: Day, day: Day, made: Made) {
     helps: [...new Map(helps.map((t) => [t.doer, upper(doesThing(day, t))])).values()],
     helpers: [...new Set(helps.map(({ doer }) => nameOf(day, doer)))],
     lost: lost.map(({ now }) => now),
+    isAnyLost,
     lostPeople: lost.map(({ now }) => now).filter(dear),
     names,
     lostTonight: lost.map(({ now }) => now).filter(({ start }) => start >= TONIGHT),
@@ -142,7 +158,12 @@ const SAYS: Record<TemperKey, Says> = {
   keep: {
     first: "All aboard!",
     after: (who) => `${who} can’t, and the day still runs!`,
-    did: (f) => (f.lost.length ? `Only ${f.names(f.lost)} won’t run today.` : "Not one thing is cancelled."),
+    did: (f) =>
+      f.lost.length
+        ? `Only ${f.names(f.lost)} won’t run today.`
+        : f.isAnyLost
+          ? "Nothing big is cancelled."
+          : "Not one thing is cancelled.",
     couldnt: (f) =>
       f.lost.length
         ? `I couldn’t keep them all. ${upper(f.names(f.lost))} won’t run today.`
@@ -215,6 +236,10 @@ export function pitch(key: string, real: Day, day: Day, made: Made): string {
   const temper = key as TemperKey,
     says = SAYS[temper],
     facts = factsOf(temper, real, day, made);
+  if (isSad(real))
+    return [`${inShort(key, real, day, made)}.`, facts.decision && `${facts.decision}.`]
+      .filter((one, i, all) => one && all.indexOf(one) === i)
+      .join(" ");
   // What today is about is never given up without a word.
   const isNamed = facts.lost.some(({ weight }) => weight === 3) && temper === "keep";
   const big =
@@ -247,7 +272,9 @@ export function inShort(key: string, real: Day, day: Day, made: Made): string {
           : (f.helps[0] ?? "You carry less");
     case "keep":
       return !f.lost.length
-        ? "Nothing is cancelled"
+        ? f.isAnyLost
+          ? "Nothing big is cancelled"
+          : "Nothing is cancelled"
         : isKept
           ? f.lost.length > 2
             ? `Only ${f.lost.length} things are cancelled`

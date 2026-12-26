@@ -4,7 +4,7 @@ import { changes } from "./changes.ts";
 import { isCrowd } from "./crowd.ts";
 import { holds, isPromised, latestStart } from "./due.ts";
 import { handed } from "./favours.ts";
-import { aboutChild, canTake, goesOnWithoutYou, isFixed, isOnTheirSide } from "./fixed.ts";
+import { aboutChild, canTake, goesOnWithoutYou, isFixed, isOnTheirSide, isByHand } from "./fixed.ts";
 import { isRide, isThere } from "./journey.ts";
 import { isDeskWork, kindOf } from "./kinds.ts";
 import { earliestIn, latestIn } from "./now.ts";
@@ -22,6 +22,7 @@ import {
   clock,
   doThing,
   inside,
+  isAction,
   isErrand,
   list,
   nameThing,
@@ -69,7 +70,11 @@ export const theirOwnWay = (thing: Thing): Thing =>
     : { ...thing, ride: "lost", stuck: hasNoRide(thing) ? null : thing.stuck };
 /** Somebody you know could drive you, unless they are the one who can't get there. */
 export const canDrive = (thing: Thing, person: Person) =>
-  person.role === "adult" && person.side === "home" && person.key !== thing.doer && !isCrowd(person);
+  person.role === "adult" &&
+  person.side === "home" &&
+  person.key !== thing.doer &&
+  !isCrowd(person) &&
+  person.helps !== false;
 
 /** Closed today is closed all day. But a restaurant that said no to 7 may say yes to 8, and there are more flights. */
 export const isOffToday = (thing: Thing) =>
@@ -79,12 +84,25 @@ export const isOffToday = (thing: Thing) =>
     /\b(?:cancell?ed|called off|closed|shut|flooded|burn(?:ed|t) down|sold out|out of order)\b(?!.*\buntil\b)/i.test(
       thing.stuck,
     ));
+/** You ship, restock and write on your own, and nobody is there to talk to online. */
+const isAlone = ({ title }: Thing) =>
+  /^(?:restock|stocktake|deploy|errands|laundry|packing)\b/i.test(title) ||
+  (isAction(title) &&
+    !/^(?:meet|see|teach|talk|speak|present|interview|coach|watch|visit|call|phone|ring|pay|book|go)\b/i.test(
+      title,
+    ));
+/** What went wrong took the screen with it. */
+const NO_SCREEN =
+  /\b(?:laptop|computer|internet|wi-?fi|broadband|router|no power|power(?:['’]s| is| has)? (?:gone|out|cut)|power cut|blackout|docker|database|db|servers?)\b/i;
 /** The place and the name both count: a "dentist" at a place we know nothing about still needs your teeth there. */
 export const canGoOnline = (day: Day, thing: Thing) =>
   !isFixed(day, thing, "place") &&
   !thing.light &&
   !isErrand(thing.title) &&
   !isDeskWork(thing.title) &&
+  !isByHand(thing) &&
+  !isAlone(thing) &&
+  !NO_SCREEN.test(thing.stuck ?? "") &&
   !runsIt(thing) &&
   CAN_GO_ONLINE.has(thing.place) &&
   CAN_GO_ONLINE.has(kindOf(thing.title)?.place ?? thing.place);
@@ -94,6 +112,7 @@ const WITH_A_CROWD =
 export const canBeAtHome = (day: Day, thing: Thing) =>
   !isFixed(day, thing, "place") &&
   !awayAt(day, thing) &&
+  !isByHand(thing) &&
   (isDeskWork(thing.title) ||
     ((CAN_BE_AT_HOME.has(thing.place) || (kindOf(thing.title)?.place === "food" && !thing.with.length)) &&
       !WITH_A_CROWD.test(thing.title) &&
@@ -217,6 +236,8 @@ function helper(day: Day, thing: Thing, to: string): string {
   const person = grownUp(day, thing, to);
   if (isCrowd(person))
     refuse(`${inside(person.name)} can't take over ${nameThing(thing)}. Ask one person you know.`);
+  if (person.helps === false)
+    refuse(`${inside(person.name)} can't be asked for that today. Ask somebody else, or move it.`);
   if (isFixed(day, thing, "who"))
     refuse(
       `Nobody can ${doThing(thing) ?? `be ${atThing(day, thing, thing.doer ?? "you")}`} for ${whoIn(day, thing.doer)}. Move it, or leave it for another day.`,

@@ -414,7 +414,7 @@ const isAway = (one: Thing | ToldThing) =>
   !("state" in one && one.state !== "on");
 const startOf = (one: Thing | ToldThing) =>
   "doer" in one ? one.start : (minuteIn(one.start) ?? minuteIn(one.by));
-const sharesAWord = (title: string, said: string) =>
+export const sharesAWord = (title: string, said: string) =>
   (title.toLowerCase().match(/[\p{L}]{4,}/gu) ?? []).some((word) => said.toLowerCase().includes(word));
 /** Whether they name it, or where it is, or who is there. */
 const isSpokenOf = ({ title, where, with: others }: Thing | ToldThing, said: string) =>

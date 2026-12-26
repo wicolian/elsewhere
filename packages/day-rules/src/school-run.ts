@@ -6,7 +6,7 @@ const CARE =
   "(?:school|pre-?school|nursery|kindergarten|kita|day ?care|cr[eè]che|child ?minder|playgroup|after.?school club|breakfast club|holiday club|camp)\\b(?! (?:play|concert|evening|meeting|trip|fair|fete|sports|party|open|assembly|visit|tour))";
 const KIDS = "kids?|child(?:ren)?|baby|toddlers?|twins|little ones?|son|daughter|boys?|girls?";
 const CLUB =
-  "(?:swimming|football|soccer|ballet|dance|karate|judo|gymnastics|tennis|rugby|cricket|hockey|choir|drama|training|practice|class|lessons?|club|match)\\b";
+  "(?:swimming|football|handball|basketball|volleyball|netball|baseball|softball|athletics|fencing|piano|violin|guitar|scouts|soccer|ballet|dance|karate|judo|gymnastics|tennis|rugby|cricket|hockey|choir|drama|training|practice|class|lessons?|club|match)\\b";
 
 /**
  * What a thing is to a child.

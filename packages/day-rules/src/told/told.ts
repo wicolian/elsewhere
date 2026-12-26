@@ -45,6 +45,8 @@ export type ToldPerson = {
   /** Can help between these. */
   from?: string | null;
   until?: string | null;
+  /** Nobody can ask them to do a thing today. */
+  helps?: boolean | null;
 };
 /** What they ask of every plan, whatever happened. */
 export const WISHES = ["spare", "keep", "wait", "home", "free", "noDriving"] as const;

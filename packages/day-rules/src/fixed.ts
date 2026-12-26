@@ -24,7 +24,7 @@ export function isFixed(day: Day, thing: Thing, what: Firm): boolean {
   // Trains, exams, the dentist and whoever plans the shifts all have a clock and a door of their own.
   if (kindOf(thing.title)?.firm.includes(what)) return true;
   if (what === "time" && TIMETABLE.test(thing.title)) return true;
-  if ((what === "time" || what === "place") && goesOnWithoutYou(thing)) return true;
+  if ((what === "time" || what === "place") && (goesOnWithoutYou(thing) || isByHand(thing))) return true;
   // And so has the school. A child is waiting there.
   const child = forChild(day, thing);
   return what === "time"
@@ -32,6 +32,12 @@ export function isFixed(day: Day, thing: Thing, what: Firm): boolean {
     : child === "run" || (what === "today" && child === "minding");
 }
 
+/** Nobody bakes, nurses or waits at tables from their kitchen. The team meeting there is another matter. */
+export const isByHand = ({ title, where }: Thing) =>
+  /^(?:work|working|shift|\S+ shift|work shift)\b/i.test(title) &&
+  /\b(?:shift|bak\w+|caf[eé]|shop|store|market|restaurant|kitchen|bar|pub|warehouse|factory|hospital|clinic|surgery|ward|farm|site|garage|salon|hotel|kennels?|nursery|school|depot|studio|stall|lab)\b/i.test(
+    `${title} ${where}`,
+  );
 /** A yoga class starts when it starts, and the others are there. Yoga alone can wait. */
 const TIMETABLE = /\b(?:class(?:es)?|lessons?|course|tournament|game)\b/i;
 
@@ -59,6 +65,15 @@ export const isWork = (day: Day, thing: Thing) =>
   day.people.some(
     (p) => p.side === "work" && p.role !== "you" && (thing.doer === p.key || thing.with.includes(p.key)),
   );
+
+/** The nurse's insulin for Mr Okafor. Her mum does not give it to him. */
+const isForWork = (day: Day, thing: Thing) =>
+  thing.doer === "you" &&
+  thing.with.length > 0 &&
+  thing.with.every((key) => {
+    const one = personOf(day, key);
+    return one?.side === "work" && one.role !== "child";
+  });
 
 const BRINGS = /^(?:take|bring|drive|get) .+ to /i;
 /** When your brother drives Dad to his dialysis, you can do that for him. Whoever drives sits outside. Lunch with Dad is another matter. */
@@ -93,10 +108,19 @@ export function isNamedIn({ title }: Thing, { name }: Person): boolean {
   return answer;
 }
 
+const CARE =
+  /^(?:give|visit|check on|look after|wash|bathe|dress|feed|treat|examine)\b|\b(?:insulin|injection|medicine|medication|meds|jab)\b/i;
+/** The nurse gives Mr Okafor his insulin. He does none of her visits. */
+const isCaredFor = (day: Day, person: Person) =>
+  person.role === "adult" &&
+  person.side === "work" &&
+  day.things.some((one) => one.with.includes(person.key) && CARE.test(one.title) && isNamedIn(one, person));
+
 /** Can this person do it instead of whoever does it now? Priya can't do your call with Priya, and Sam can't pick up Sam. */
 export function canTake(day: Day, thing: Thing, who: string): boolean {
   const person = personOf(day, who);
   if ((person?.role !== "adult" && person?.role !== "you") || isCrowd(person)) return false;
+  if (person.helps === false || isCaredFor(day, person)) return false;
   return (
     !isFixed(day, thing, "who") &&
     (person.role === "you" ||
@@ -112,7 +136,7 @@ export const aboutChild = (day: Day, thing: Thing) =>
 
 /** Nobody sends a colleague to fetch their child or to wait for the plumber, or their dad to the stand-up. */
 export const isOnTheirSide = (day: Day, thing: Thing, { side }: Person): boolean => {
-  if (side === "home") return !isJob(thing);
+  if (side === "home") return !isJob(thing) && !isForWork(day, thing);
   if (thing.where === HOME && !isDeskWork(thing.title)) return false;
   return (
     thing.place === "work" || isJob(thing) || !(thing.light || isErrand(thing.title) || childIn(day, thing))

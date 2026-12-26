@@ -40,6 +40,8 @@ export type Person = {
   unasked?: true;
   /** Only somebody they meet today, as far as anybody knows. Nobody hands their child to such a person. */
   met?: boolean;
+  /** Ill, frail, the boss, or not on speaking terms: they are part of the day, and nobody asks them to do anything in it. */
+  helps?: false;
 };
 
 /**

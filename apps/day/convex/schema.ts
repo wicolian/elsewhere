@@ -97,6 +97,7 @@ const person = v.object({
   side: words("home", "work"),
   ink: v.number(),
   met: v.optional(v.boolean()),
+  helps: v.optional(v.literal(false)),
 });
 const block = v.object({
   key: v.string(),

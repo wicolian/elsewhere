@@ -13,10 +13,12 @@ const THEN = "(?=\\s*(?:$|[,.;:!?()\\[\\]\\n]|-\\s|(?:and|then|but|so|or|because
   IT = "(?:\\s+(?:it|this|that|this one|that one))",
   EVER = "(?:\\s+(?:again|at all|for anything|for the world|no matter what|whatever happens))?",
   TIMES = "(?:once|twice|(?:two|three|four|five|six|\\d+|a few|several|many|so many) times)";
+const HOUR = "(?:\\d|\\d ?[ap]\\.?m\\.?|noon|midday|o['’]?clock)";
 const REMARK = new RegExp(
   [
     `\\b(?<lead>${I})${CANT} (?:(?<miss>miss|skip)|move|change|reschedule|postpone|shift|be (?:moved|changed|rescheduled|late))(?<it>${IT})?${EVER}${THEN}`,
-    `\\b(?<sure>(?:not to be missed|unmissable)|(?:it['’]?s )?(?:set in stone|non[- ]negotiable|immovable))${THEN}`,
+    `\\b(?<sure>(?:not to be missed|unmissable)|(?:it['’]?s )?(?:set in stone|non[- ]negotiable|immovable)|(?:it['’]?s |that['’]?s )?(?:the |her |his |their )?only (?:time|slot|chance|day)(?: (?:this|all) (?:week|month|year))?|(?:(?:and|which|but|so) )*i(?:['’]?ve)? promised(?: (?:her|him|them))?|(?:and )*i (?:really )?(?:want|have) to be there)${THEN}`,
+    `(?<=${HOUR}[\\s,]*)\\b(?<sharp>sharp|on the dot|prompt)${THEN}`,
     `\\b(?<moved>(?:(?:which|that|and|but|i|i['’]?ve|we|we['’]?ve|it['’]?s|it|they|they['’]?ve|have|has|had|been|was|got|already)\\s+)*(?:moved|pushed|postponed|rescheduled|cancell?ed|put off|bumped|changed|delayed)(?:\\s+(?:it|this|that|back|off|already))*\\s+${TIMES}(?:\\s+(?:already|now|before|so far))*)${THEN}`,
     `\\b(?<waited>(?:(?:which|that|and|i|i['’]?ve|we|we['’]?ve|have|been)\\s+)*wait(?:ed|ing) (?:for )?(?:(?:two|three|four|five|six|\\d+|a few|several) )?(?:weeks|months|years|ages|forever)(?: for${IT})?)${THEN}`,
   ].join("|"),
@@ -32,9 +34,14 @@ export function remarksIn(text: string): Remark[] {
   for (const m of findAll(low, REMARK)) {
     const g = m.groups!,
       before = low.slice(0, m.from);
-    if (!g.moved && !g.waited && !g.sure && !isAboutAThing(before, g)) continue;
+    if (!g.moved && !g.waited && !g.sure && !g.sharp && !isAboutAThing(before, g)) continue;
     const isInBrackets = /\(\s*$/.test(before) && /^\s*[!.]*\s*\)/.test(low.slice(m.to));
-    const means = g.moved || g.waited ? "matters" : g.miss || /miss/.test(g.sure ?? "") ? "miss" : "move";
+    const means =
+      g.moved || g.waited
+        ? "matters"
+        : g.miss || /miss|promised|be there/.test(g.sure ?? "")
+          ? "miss"
+          : "move";
     found.push(
       isInBrackets
         ? { from: before.lastIndexOf("("), to: low.indexOf(")", m.to) + 1, means }

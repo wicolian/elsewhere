@@ -45,6 +45,7 @@ export { plan } from "./plan/plan.ts";
 export type { Plan, Pull } from "./plan/pulls.ts";
 export { trueWay } from "./plan/true-way.ts";
 export { truer, untrue } from "./plan/truer.ts";
+export { hasDied } from "./gone.ts";
 export { tidied, ways } from "./plan/ways.ts";
 export type { Way, Ways } from "./plan/ways.ts";
 export { whoIsOnlyMet } from "./read/only-met.ts";

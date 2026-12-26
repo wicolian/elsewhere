@@ -1,7 +1,7 @@
 import { answersFirst, inside, type Day, doThis, openingOf, problems } from "day-rules";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { once } from "../../../convex/same";
-import { inShort, pitch, stands } from "../../../convex/talk/pitch";
+import { inShort, isSad, pitch, stands } from "../../../convex/talk/pitch";
 import { arrange, bounds, type Span } from "../../land";
 import { useTrack } from "../../land/Stage";
 import { InCopy } from "../../live/day";
@@ -179,7 +179,12 @@ export function Eight(props: Props) {
   const never = new Set(
     plans.flatMap(({ unkept }) => unkept.filter((one) => !canBeKept(one)).map(({ wish }) => wish)),
   );
-  const lost = (real.wishes ?? []).filter(({ key }) => never.has(key));
+  // A plan that does it stands right below. Then nobody says that no plan can.
+  const lost = (real.wishes ?? []).filter(
+    ({ key }) => never.has(key) && (!first || first.unkept.some(({ wish }) => wish === key)),
+  );
+  /** Whether a plan is true to its name shows in its day. Nobody counts before the last one is there. */
+  const isCounted = shown.every(({ plan }) => !isGood(plan) || days[plan.key]);
   const mine = app.state!.mine;
   const isAgain = !!first && first.doing !== null;
   const actions = (
@@ -223,7 +228,7 @@ export function Eight(props: Props) {
               ? others(plans.length - ready)
               : opening
                 ? `Eight AI planners looked for a way around ${opening.things.length > 1 ? "them" : "it"}`
-                : done && works > 1
+                : done && works > 1 && isCounted
                   ? `${whoPlanned(plans).replace(/,$/, "")}, ${count(works).toLowerCase()} ways out${broke ? `. ${count(broke)} could not keep ${broke > 1 ? "their" : "its"} word` : ""}`
                   : done
                     ? whoPlanned(plans).replace(/,$/, "")
@@ -260,7 +265,7 @@ export function Eight(props: Props) {
         !first &&
         mine && <Tell app={app} tell={help} act="Try again" label="Who could help?" hint="Who could help?" />
       )}
-      {ours && other && (
+      {ours && other && !isSad(real) && (
         <Versus
           key={ours.key + other.key}
           app={app}
@@ -282,7 +287,7 @@ export function Eight(props: Props) {
             same={alike}
             all={plans.length}
             had={had.current}
-            argued={!!other}
+            argued={!!other && !isSad(real)}
             told={told}
           />
         </InCopy>

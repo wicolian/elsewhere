@@ -167,5 +167,9 @@ const DESKS: readonly [RegExp, string][] = [
   [/\bgarage|mechanic\b/i, "The garage"],
   [/\bplumber\b/i, "The plumber"],
   [/\belectrician\b/i, "The electrician"],
+  [
+    /\b(?:oven|boiler|gas|heating|fridge|repairs?|cable|internet|broadband|alarm)[ -]?(?:man|guy|engineer|technician|person)\b/i,
+    "The engineer",
+  ],
 ];
 export const deskOf = (title: string) => DESKS.find(([word]) => word.test(title))?.[1] ?? null;

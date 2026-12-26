@@ -389,6 +389,92 @@
   margin-top: 24px;
   font-size: 14px;
 }
+/* somebody who has an AI already */
+.dry .ask .bring {
+  margin-top: 28px;
+  font-size: 15px;
+}
+.dry .bring button {
+  min-height: 32px;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.dry .own .ready {
+  margin-top: 32px;
+}
+.dry .own .ready button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--paper);
+}
+.dry .copyable {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px 8px;
+  align-items: center;
+  margin-top: 16px;
+  padding: 14px 8px 14px 20px;
+  border-radius: 22px;
+  background: var(--paper-lit);
+  box-shadow: var(--float);
+}
+.dry .ask .copyable label {
+  margin: 0;
+  font-size: 14px;
+}
+.dry .copyable input {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  box-shadow: none;
+  font-size: 17px;
+  font-weight: 450;
+  text-overflow: ellipsis;
+  color: var(--ink-3);
+}
+.dry .copyable:focus-within {
+  box-shadow:
+    var(--float),
+    0 0 0 2px var(--ink);
+}
+.dry .copyable button {
+  min-width: 104px;
+  justify-content: center;
+}
+.dry .copyable small {
+  grid-column: 1 / -1;
+  padding-right: 12px;
+  font-size: 14px;
+}
+.dry .again {
+  margin: 32px 0 8px;
+}
+.dry .again :global(.go) {
+  margin-top: 16px;
+}
+.dry .own .tick {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 24px 0;
+  font-size: 15px;
+}
+.dry .own .tick span {
+  white-space: normal;
+}
+.dry .own .tick i {
+  animation: dry-tick 1600ms var(--ease) infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .dry .own .tick i {
+    animation: none;
+  }
+}
+
 /* three blank sheets that wait for something to do */
 .dry .blanks {
   display: grid;

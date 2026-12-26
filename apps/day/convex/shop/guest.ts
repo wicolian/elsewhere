@@ -114,17 +114,21 @@ export const invite = mutation({
   },
 });
 
-/** What the agent is doing. Null when nobody was let in, or when it has been decided. */
+/** What the agent is doing. Null when nobody was let in, or when what it did is real by now. */
 export const now = query({
   args: visitor,
   handler: async (ctx, { visitor }) => {
     const shop = await shopOf(ctx, visitor);
     const row = shop && (await guestOf(ctx, shop._id)),
       guest = row && (await door.look(ctx, row.guest));
-    if (!guest || (guest.world && guest.world.state !== "open")) return null;
+    if (!guest || guest.world?.state === "merged") return null;
     const { client, expiresAt, world, asked, moves, calls } = guest;
+    const isOpen = world?.state === "open";
     return {
-      ...{ guest: row.guest, client, expiresAt, world: world?.id ?? null, asked, moves },
+      ...{ guest: row.guest, client, expiresAt, asked, moves },
+      world: isOpen ? world.id : null,
+      /** It had a copy, and it can start over in a new one. */
+      wasThrown: world !== null && !isOpen,
       calls: calls.map(({ tool, says, ok, at }) => ({ tool, says, ok, at })),
     };
   },

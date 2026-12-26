@@ -17,6 +17,7 @@ import { dayOf, owes } from "./deeds";
 import { Inside, type Kept } from "./Inside";
 import { KeptNote } from "./KeptNote";
 import { Blank, List } from "./List";
+import { Own, OwnInside } from "./Own";
 import { sorry } from "./sorry";
 import { Under } from "./Under";
 
@@ -75,17 +76,23 @@ function Door() {
 function Floor({ isOpen }: { isOpen: boolean }) {
   const me = { visitor: visitor() };
   const listed = useQuery(api.shop.counter.view, isOpen ? me : "skip"),
-    run = useQuery(api.shop.runs.now, isOpen ? me : "skip");
-  const isReady = listed !== undefined && run !== undefined;
+    run = useQuery(api.shop.runs.now, isOpen ? me : "skip"),
+    own = useQuery(api.shop.guest.now, isOpen ? me : "skip");
+  const isReady = listed !== undefined && run !== undefined && own !== undefined;
   const rows = isReady ? listed : [];
   const throwAway = useMutation(api.shop.runs.throwAway),
+    keep = useMutation(api.shop.runs.keep),
     anew = useMutation(api.shop.visits.open);
   const [open, setOpen] = useState<number | null>(null);
   const [inside, setInside] = useState<string | null>(null);
   const [kept, setKept] = useState<Kept | null>(null);
   const now = useClock();
+  // What became real is told once, and not again after the next agent has been here.
+  useEffect(() => {
+    if (own) setKept(null);
+  }, [own]);
   // Each step begins at the top of the list, where its first words are.
-  const step = run ? (inside ?? "copies") : kept ? "kept" : "ask";
+  const step = run ? (inside ?? "copies") : own ? (own.world ?? "invited") : kept ? "kept" : "ask";
   const was = useRef<string | null>(null);
   useEffect(() => {
     if (!isReady) return;
@@ -104,6 +111,10 @@ function Floor({ isOpen }: { isOpen: boolean }) {
     setInside(null);
     setOpen(null);
   };
+  const onKept = (kept: Kept) => {
+    setKept(kept);
+    leave();
+  };
   const last = rows
     .flatMap((one) => one.orders.map((order) => ({ ...order, name: one.name })))
     .toSorted((a, b) => b.no - a.no)[0];
@@ -112,7 +123,10 @@ function Floor({ isOpen }: { isOpen: boolean }) {
     monthly = customers.reduce((all, one) => all + (one.subscription?.monthly ?? 0), 0);
 
   return (
-    <div className={at(`floor ${run ? (agent ? "within" : "running") : "idle"}`)} aria-busy={!isReady}>
+    <div
+      className={at(`floor ${agent || own?.world ? "within" : run ? "running" : "idle"}`)}
+      aria-busy={!isReady}
+    >
       <section className={at("shop")} aria-label="The shop">
         <header className={at("band")}>
           <h2>The Third Drawer</h2>
@@ -128,7 +142,10 @@ function Floor({ isOpen }: { isOpen: boolean }) {
           </p>
         </header>
         {isReady ? (
-          <List {...{ order: nos, now, open, onOpen: setOpen }} {...(kept && !run && { came: kept.came })} />
+          <List
+            {...{ order: nos, now, open, onOpen: setOpen }}
+            {...(kept && !run && !own && { came: kept.came })}
+          />
         ) : (
           <Blank rows={CUSTOMERS} />
         )}
@@ -174,17 +191,21 @@ function Floor({ isOpen }: { isOpen: boolean }) {
           {agent ? (
             <World id={agent.world}>
               <Inside
-                {...{ agent, order: nos, now, open, onOpen: setOpen, onBack: leave }}
-                onKept={(kept) => {
-                  setKept(kept);
-                  leave();
-                }}
+                {...{ agent, order: nos, now, open, onOpen: setOpen, onKept }}
+                keep={(settle) => keep({ ...me, world: agent.world, ...(settle && { settle }) })}
+                other={{ says: "Back to all three", go: leave }}
               />
             </World>
           ) : (
             <Copies agents={run.agents} order={nos} open={open} onOpen={setOpen} onEnter={setInside} />
           )}
         </div>
+      ) : own?.world ? (
+        <World id={own.world}>
+          <OwnInside {...{ own, order: nos, now, open, onOpen: setOpen, onKept }} />
+        </World>
+      ) : own ? (
+        <Own own={own} now={now} />
       ) : kept ? (
         <KeptNote kept={kept} rows={rows} onNext={() => setKept(null)} />
       ) : (

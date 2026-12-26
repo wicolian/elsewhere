@@ -5,14 +5,23 @@ import type { Letter, Plan } from "../../live/types";
 
 export { count };
 
-/** "Asks Dad and Jo. You tell the client.", or who only gets told when nobody has to say yes. */
+/**
+ * "Asks Dad and Jo. You tell the client.", or who only gets told when nobody has to say yes. Whoever you want left alone is
+ * given nothing to do. They still have to agree when lunch with them moves.
+ */
 export function people(day: Day, { letters }: Plan, yours: ToTell[]): string {
-  const names = (asks: boolean) =>
-    list(letters.filter((letter) => letter.asks === asks).map((letter) => inside(nameOf(day, letter.to))));
-  const [asks, tells] = [names(true), names(false)];
+  const isSpared = (who: string) => !!day.wishes?.some((wish) => wish.kind === "spare" && wish.who === who);
+  const namesOf = (all: Letter[]) => list(all.map(({ to }) => inside(nameOf(day, to))));
+  const spared = letters.filter(({ to, asks }) => asks && isSpared(to)),
+    others = letters.filter((letter) => !spared.includes(letter));
+  const asks = namesOf(others.filter((letter) => letter.asks)),
+    tells = namesOf(others.filter((letter) => !letter.asks));
+  const hear = spared.length
+    ? ` ${list(spared.map(({ to }, i) => (i ? inside(nameOf(day, to)) : nameOf(day, to))))} ${spared.length > 1 ? "have" : "has"} nothing to do, only a change to agree to.`
+    : "";
   const you = yours.length ? ` You tell ${list([...new Set(yours.map(({ who }) => who))])}.` : "";
-  if (!asks && !tells && !you) return "Nobody has to know.";
-  return `${asks ? `Asks ${asks}.` : `Asks nobody.${tells && ` Tells ${tells}.`}`}${you}`;
+  if (!asks && !tells && !you && !hear) return "Nobody has to know.";
+  return `${asks ? `Asks ${asks}.` : `Asks nobody.${tells && ` Tells ${tells}.`}`}${hear}${you}`;
 }
 
 /** Our mail could not bring it, or we can't tell. So it comes back to you. */

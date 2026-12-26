@@ -196,3 +196,18 @@ it("the plumber hears that Vik is home only once Vik has said so", () => {
   const agreed = all.map((one) => (one.to === vik ? { ...one, state: "yes" } : one));
   expect(waitsFor(after, agreed, toPlumber)).toEqual([]);
 });
+
+it("the hours they have to be somewhere are kept whole, at home or at work, and another town is neither", () => {
+  const { day } = read("standup at 9:30, pick up Leo from school at 3:30, dinner at 7", { minute: 480 });
+  const hours = (text: string) =>
+    read(text, { minute: 480, day })
+      .shock?.blocks.filter(({ who }) => who === "you")
+      .map(({ from, until }) => [from, until]) ?? [];
+  for (const text of [
+    "I'm stuck at work from 3 to 6",
+    "I have to be at the office from 3 to 6",
+    "I have to be at home from 3 to 6",
+  ])
+    expect(hours(text), text).toEqual([[900, 1080]]);
+  expect(hours("I have to be in Leeds from 3 to 6")).toEqual([]);
+});

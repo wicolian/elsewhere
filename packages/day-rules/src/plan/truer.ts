@@ -3,8 +3,10 @@ import { troubles } from "../problems.ts";
 import { promise } from "../promise.ts";
 import type { Temper } from "../tempers.ts";
 import type { Day } from "../types.ts";
+import { isAsAsked } from "../wishes/as-asked.ts";
+import { granted } from "../wishes/possible.ts";
 import { plan } from "./plan.ts";
-import { replay } from "./pulls.ts";
+import { follow, replay } from "./pulls.ts";
 import type { Pull } from "./pulls.ts";
 import { idOf, variants } from "./search.ts";
 
@@ -28,7 +30,14 @@ export function untrue(before: Day, day: Day, temper: Temper): string | null {
  * What to change about a plan that works, so that it does what its name says and still works: levers that go on from where
  * it is, for up to three things. Null when that is not enough.
  */
-export function truer(before: Day, day: Day, temper: Temper): Pull[] | null {
+export function truer(real: Day, works: Day, temper: Temper): Pull[] | null {
+  const [before, day] = granted(real, works) as [Day, Day];
+  const pulls = makeTrue(before, day, temper);
+  const made = pulls && before !== real ? follow(works, pulls) : null;
+  return pulls && (before === real || (made && isAsAsked(real, made.day))) ? pulls : null;
+}
+
+function makeTrue(before: Day, day: Day, temper: Temper): Pull[] | null {
   const isGood = (one: Day) => !troubles(one, before).length && !promise(temper.key, before, one);
   const seen = new Set([idOf(day)]);
   let level = [day];

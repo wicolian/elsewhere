@@ -1,0 +1,153 @@
+// What people ask of all eight plans: "not Dad", "home by five", "lunch stays". A plan keeps it, or says that it can't.
+import { expect, it } from "vitest";
+import {
+  applyShock,
+  further,
+  plan,
+  problems,
+  pull,
+  SAMPLES,
+  TEMPERS,
+  truer,
+  unkept,
+  ways,
+  wishesIn,
+  withoutWish,
+  withWishes,
+} from "../src/index.ts";
+import type { Day, Wanted } from "../src/index.ts";
+
+const broken = (sample: string, shock: string): Day => {
+  const { day, shocks } = SAMPLES.find(({ key }) => key === sample)!;
+  return applyShock(
+    day,
+    shocks.find(({ key }) => key === shock)!,
+  );
+};
+const asking = (day: Day, ...all: Wanted[]): Day => ({
+  ...day,
+  wishes: all.map((one, i) => ({ key: `wish-${i}`, says: "", ...one })),
+});
+const eight = (day: Day) => TEMPERS.map(({ key }) => plan(day, key));
+const ALL = ["time", "who", "place", "today"] as const;
+
+const CAN_BE: [string, string, Wanted][] = [
+  ["parent", "car", { kind: "spare", who: "dad" }],
+  ["parent", "car", { kind: "home", from: 17 * 60 }],
+  ["parent", "pitch", { kind: "free", from: 18 * 60, until: 24 * 60 }],
+  ["parent", "car", { kind: "keep", thing: "lunch", what: [...ALL] }],
+  ["photographer", "flight", { kind: "drive" }],
+  ["photographer", "flight", { kind: "spare", who: "noor" }],
+  ["student", "exam", { kind: "keep", thing: "flat", what: [...ALL] }],
+];
+it.each(CAN_BE)("%s, %s: all eight do what they were asked, %o", (sample, shock, wish) => {
+  const day = broken(sample, shock),
+    asked = asking(day, wish);
+  // Without a word about it, some plan does otherwise.
+  expect(eight(day).some((one) => unkept(asked, one.day).length > 0)).toBe(true);
+  for (const one of eight(asked)) {
+    expect(unkept(asked, one.day)).toEqual([]);
+    expect(problems(one.day, asked)).toEqual([]);
+  }
+});
+
+it("a wish that no plan can keep costs the day nothing, and every plan says which one it is", () => {
+  const day = broken("parent", "fever"),
+    asked = asking(day, { kind: "keep", thing: "swim", what: ["today"] }, { kind: "spare", who: "dad" });
+  for (const { day: after } of eight(asked)) {
+    expect(problems(after, asked)).toEqual([]);
+    expect(unkept(asked, after)).toEqual([
+      { wish: "wish-0", says: "Swimming with Leo does not happen. No plan can change that.", never: true },
+    ]);
+  }
+});
+
+it("two wishes that shut each other out: one is kept, and nobody hears that the other never could be", () => {
+  const dinner: Wanted = { kind: "keep", thing: "dinner", what: [...ALL] },
+    day = broken("parent", "car");
+  for (const { day: after } of eight(asking(day, dinner)))
+    expect(unkept(asking(day, dinner), after)).toEqual([]);
+  const asked = asking(day, { kind: "home", from: 17 * 60 }, dinner);
+  for (const { day: after } of eight(asked))
+    expect(unkept(asked, after)).toEqual([
+      {
+        wish: "wish-1",
+        says: "The birthday dinner for Jo is at home now. Not all of your wishes go together.",
+        never: true,
+      },
+    ]);
+});
+
+it("with nothing broken, a wish is something to plan for", () => {
+  const day = SAMPLES.find(({ key }) => key === "parent")!.day,
+    asked = asking(day, { kind: "free", from: 18 * 60, until: 24 * 60 });
+  expect(unkept(asked, asked)).toHaveLength(1);
+  expect(unkept(asked, plan(asked, "keep").day)).toEqual([]);
+});
+
+it("nothing on the list for a model asks somebody they want to leave alone", () => {
+  const day = asking(broken("parent", "car"), { kind: "spare", who: "dad" });
+  const all = TEMPERS.flatMap((temper) => ways(day, day, temper).flatMap((one) => one.ways));
+  expect(all.length).toBeGreaterThan(0);
+  for (const { pulls } of all) {
+    const after = pulls.reduce((now, { name, args }) => pull(now, name, args).day, day);
+    expect(unkept(day, after)).toEqual([]);
+  }
+});
+
+it("taken back, a wish leaves nothing behind", () => {
+  const day = broken("parent", "car");
+  for (const { key } of TEMPERS)
+    expect(plan({ ...asking(day, CAN_BE[0]![2]), wishes: [] }, key).pulls).toEqual(plan(day, key).pulls);
+});
+
+it.each([
+  ["Don't ask Dad.", ["Not Dad"], ""],
+  ["please don't move the dentist", ["The dentist stays"], ""],
+  ["not Maya again and I'd rather not drive", ["Not Maya", "No driving"], ""],
+  ["home by 5, whatever happens", ["Home by 5 pm"], ""],
+  ["nothing after 6", ["Free from 6 pm"], ""],
+  ["Maya is ill. The pitch can wait", ["The big pitch can wait"], "Maya is ill."],
+  // News, or nobody can know what it is about.
+  ["Dad can't", [], "Dad can't"],
+  ["not today", [], "not today"],
+  ["the meeting can wait", [], "the meeting can wait"],
+  ["home at 5 with Leo", [], "home at 5 with Leo"],
+])("the rules hear %s", (text, says, left) => {
+  const day = broken("parent", "car"),
+    { wishes, rest } = wishesIn(day, text);
+  expect((withWishes(day, wishes).wishes ?? []).map((one) => one.says)).toEqual(says);
+  expect(rest.trim()).toBe(left);
+});
+
+it("the last thing said about something counts", () => {
+  const day = broken("parent", "car");
+  const say = (now: Day, text: string) => withWishes(now, wishesIn(now, text).wishes);
+  const after = say(say(day, "lunch stays, home by 5"), "lunch can wait, home by 6");
+  expect(after.wishes?.map(({ says }) => says)).toEqual(["Lunch with Dad can wait", "Home by 6 pm"]);
+  expect(after.wishes!.reduce((now, { key }) => withoutWish(now, key), after)).toEqual(day);
+});
+
+it("a plan that has to be different, or truer to its name, still does what they asked", () => {
+  let ways = 0;
+  for (const [sample, shock, wish] of CAN_BE) {
+    const asked = asking(broken(sample, shock), wish);
+    for (const temper of TEMPERS) {
+      const works = eight(asked).map(({ day }) => day);
+      const other = further(asked, temper, works);
+      const hint = truer(asked, plan(asked, temper.key).day, temper);
+      const made = [
+        ...(other ? [other.day] : []),
+        ...(hint
+          ? [hint.reduce((day, { name, args }) => pull(day, name, args).day, plan(asked, temper.key).day)]
+          : []),
+      ];
+      ways += made.length;
+      for (const day of made) {
+        expect(unkept(asked, day)).toEqual([]);
+        expect(problems(day, asked)).toEqual([]);
+      }
+    }
+  }
+  expect(ways).toBeGreaterThan(0);
+});

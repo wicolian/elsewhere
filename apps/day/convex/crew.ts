@@ -1,7 +1,7 @@
 // The eight at work. Each has a copy of the day and a lease on its job. This file is about the job. What a lever does to
 // the copy is in `levers.ts`, and `ask.ts` is what a person sees of it all.
 // elsewhere-ignore-file: this is about plans, so none of it is ever inside one
-import { plan, problems } from "day-rules";
+import { needsPlan, plan } from "day-rules";
 import type { Day } from "day-rules";
 import { v } from "convex/values";
 import type { Infer } from "convex/values";
@@ -82,18 +82,21 @@ export const step = internalMutation({
     const agent = await atWork(ctx, args);
     if (!agent) return;
     let { todo, plans } = agent;
+    // From a copy in which Dad has been asked already, there is no way to a day in which nobody asks Dad.
+    const isAfresh = !todo && missesAWish(agent);
     if (!todo) {
-      const day: Day = await ctx.runQuery(internal.crew.dayIn, { world: agent.world, day: agent.day });
-      todo = problems(day).length
-        ? (plan(await toPlan(ctx, (await ctx.db.get("days", agent.day))!, day), temperOf(agent).key)
-            .pulls as Pull[])
-        : [];
+      const row = (await ctx.db.get("days", agent.day))!;
+      const day: Day = isAfresh
+        ? await load(ctx, row)
+        : await ctx.runQuery(internal.crew.dayIn, { world: agent.world, day: agent.day });
+      todo = needsPlan(day) ? (plan(await toPlan(ctx, row, day), temperOf(agent).key).pulls as Pull[]) : [];
       plans++;
     }
     // Nothing they know helps here. What is still broken is worth telling all the same.
     if (!todo.length) return void (await finishAgent(ctx, { ...agent, ...(await pullFor(ctx, agent, [])) }));
     const { told, outcome, doing } = await pullFor(ctx, agent, todo.slice(0, LEVERS_PER_STEP), {
       strict: true,
+      isAfresh,
     });
     const refused = told.some(({ done }) => !done);
     const rest = todo.slice(LEVERS_PER_STEP);
@@ -101,9 +104,10 @@ export const step = internalMutation({
     // What a model did before may not fit any more. Then the rules go on from here, as they do for a live one.
     if (agent.mode === "replay" && (refused || (!rest.length && outcome?.problems.length)))
       return void (await handToRules(ctx, now));
-    if (refused ? plans >= PLANS : !rest.length) return void (await finishAgent(ctx, now));
+    const again = refused || (!rest.length && missesAWish(now));
+    if (again ? plans >= PLANS : !rest.length) return void (await finishAgent(ctx, now));
     // After a refusal the day has moved on under the plan. Look again and make a new one from here.
-    await ctx.db.patch("agents", agent._id, { outcome, doing, plans, todo: refused ? null : rest });
+    await ctx.db.patch("agents", agent._id, { outcome, doing, plans, todo: again ? null : rest });
     await ctx.scheduler.runAfter(STEP_MS, internal.crew.step, args);
   },
 });
@@ -172,10 +176,15 @@ export const thought = internalMutation({
     await ctx.scheduler.runAfter(0, internal.crew.giveBack, { unused: SPEND_PER_RUN - spent });
     const agent = await atWork(ctx, given);
     if (!agent) return;
-    if (agent.outcome && !agent.outcome.problems.length) await finishAgent(ctx, agent);
+    if (agent.outcome && !agent.outcome.problems.length && !missesAWish(agent)) await finishAgent(ctx, agent);
     else await handToRules(ctx, agent);
   },
 });
+
+/** Something they asked of every plan that this one could do, and does not. */
+const missesAWish = ({ outcome }: Pick<Doc<"agents">, "outcome">) =>
+  outcome?.unkept?.some(({ never }) => !never) ?? false;
+
 /** What an agent did not spend goes back into the day's budget. */
 export const giveBack = internalMutation({
   args: { unused: v.number() },
@@ -297,6 +306,7 @@ const toRank = (agent: Done): Marked => ({
   key: temperOf(agent).key,
   again: agent.again,
   problems: agent.outcome.problems.length,
+  unkept: agent.outcome.unkept?.length ?? 0,
   measure: agent.outcome.measure,
 });
 

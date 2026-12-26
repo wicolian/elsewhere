@@ -44,6 +44,7 @@ export function Change({ day, thing: key, wrong, pull, close }: Props) {
         "Make it shorter",
         { minutes: Math.max(15, Math.round((thing.end - thing.start) / 30) * 15) },
       ],
+      ["ride", "Take a taxi", { to: "taxi" }],
       ["later", "Another day", {}],
       ["drop", "Drop it", {}],
       ["restore", "Put it back", {}],

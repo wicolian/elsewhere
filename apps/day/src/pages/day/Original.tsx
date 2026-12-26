@@ -3,13 +3,16 @@ import { Strip } from "../../land";
 import { Link } from "wouter";
 import type { DayApp } from "../../live/types";
 import { count } from "./words";
+import { Choose, Questions, Steer } from "./Asked";
 import { ReadDay } from "./ReadDay";
 import { WhatHappened, Broken } from "./Dock";
 import { CameAlong } from "./Calendar";
 
-type Props = { app: DayApp; found: Problem[]; solve(): void; asking: boolean };
-export function Original({ app, found, solve, asking }: Props) {
-  const { day, sample, reading, unsure, mine } = app.state!;
+type Props = { app: DayApp; found: Problem[]; wants: boolean; solve(): void; asking: boolean };
+export function Original({ app, found, wants, solve, asking }: Props) {
+  const { day, sample, reading, unsure, questions, choice, mine } = app.state!;
+  // While something is not clear, nobody may say that the day works.
+  const isClear = !reading && !unsure.length && !questions.length;
   const trouble = new Set(found.flatMap((p) => p.things));
   const text = trouble.size === 1 ? "One thing" : count(trouble.size) + " things";
   const works = trouble.size === 1 ? "works" : "work";
@@ -36,9 +39,17 @@ export function Original({ app, found, solve, asking }: Props) {
         <h1>
           {broken
             ? (day.wrong ?? "Some plans overlap.")
-            : day.wrong
-              ? "Your day works all the same"
-              : (sample?.name ?? "Your day")}
+            : !isClear && !reading
+              ? questions.length
+                ? "Quick question"
+                : "This is what I have so far."
+              : day.wrong
+                ? isClear
+                  ? wants
+                    ? "Your day still works, but not as you asked."
+                    : "Your day works all the same"
+                  : day.wrong
+                : (sample?.name ?? "Your day")}
         </h1>
         {broken && (
           <p>
@@ -55,12 +66,14 @@ export function Original({ app, found, solve, asking }: Props) {
                 "."}
           </p>
         )}
-        {!broken && sample && <p>{sample.says}</p>}
+        {!broken && isClear && sample && <p>{sample.says}</p>}
       </div>
       <ReadDay day={day} view="day" found={found} />
       {unsure.map((one) => (
         <p key={one}>{one}</p>
       ))}
+      <Questions app={app} />
+      <Steer app={app} />
       {app.owning?.calendar?.brought && <CameAlong brought={app.owning.calendar.brought} />}
       {reading || asking ? (
         <p role="status">{reading ? "Reading your day" : "Opening eight copies"}</p>
@@ -68,7 +81,9 @@ export function Original({ app, found, solve, asking }: Props) {
         <p>
           You can follow this day. <Link href="/new">Try your own</Link>
         </p>
-      ) : broken ? (
+      ) : choice ? (
+        <Choose app={app} />
+      ) : broken || wants ? (
         <Broken app={app} solve={solve} />
       ) : (
         <WhatHappened app={app} />

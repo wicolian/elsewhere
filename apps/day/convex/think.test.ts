@@ -200,3 +200,23 @@ test("an agent of the shop reaches its model from inside its copy, and what it d
   const real = await a.t.query(api.shop.counter.view, { visitor: ME });
   expect(real.filter(({ removed }) => removed)).toEqual([]);
 }, 30_000);
+
+test("a model that does what they asked every plan not to do hears it, and else the rules make that plan", async () => {
+  const day = await a.brokenDay();
+  await a.t.mutation(api.shocks.tell, { day, visitor: ME, text: "not Maya" });
+  await vi.waitFor(async () => expect((await a.view(day)).day.wishes).toHaveLength(1));
+  heard = [];
+  // It works, and it is Maya who does the pitch, whatever anybody says.
+  model = () =>
+    pulls(
+      ["later", { thing: "dentist" }],
+      ["drop", { thing: "swim" }],
+      ["later", { thing: "lunch" }],
+      ["hand", { thing: "pitch", to: "maya" }],
+      ["later", { thing: "dinner" }],
+    );
+  const { agents } = await done(await ask(day));
+  expect(agents.map(({ problems, unkept }) => [problems, unkept])).toEqual(Array(8).fill([[], []]));
+  expect(JSON.stringify(agents.map(({ changes }) => changes))).not.toContain("Maya");
+  expect(JSON.stringify(heard)).toContain("asked something of every plan");
+}, 30_000);

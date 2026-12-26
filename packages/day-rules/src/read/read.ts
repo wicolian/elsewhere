@@ -522,7 +522,7 @@ function again(said: string, piece: Piece, last: Draft | undefined, people: Peop
 }
 
 /** What today is about: when nothing stands out by itself, the longest of what matters. */
-function standsOut(before: readonly Thing[], added: readonly Thing[]): Thing[] {
+export function standsOut(before: readonly Thing[], added: readonly Thing[]): Thing[] {
   const all = [...before, ...added];
   if (all.some((t) => t.weight === 3)) return all;
   const [big] = added
@@ -538,7 +538,7 @@ const isIn = (who: string, before: Day, day: Day, shock: Shock | null) =>
   [...day.things, ...(shock?.add ?? [])].some((t) => t.doer === who || t.with.includes(who)) ||
   !!shock?.blocks.some((b) => b.who === who);
 
-function keyOf(title: string, taken: readonly Thing[]): string {
+export function keyOf(title: string, taken: readonly Thing[]): string {
   const base =
     title
       .toLowerCase()

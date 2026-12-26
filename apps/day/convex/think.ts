@@ -7,12 +7,12 @@ import { createTool } from "@mastra/core/tools";
 import { getServiceToken } from "convex/server";
 import type { FunctionReturnType } from "convex/server";
 import { v } from "convex/values";
-import { LEVERS, TEMPERS, tidied, truer, untrue, ways } from "day-rules";
+import { LEVERS, TEMPERS, tidied, truer, unkept, untrue, ways } from "day-rules";
 import type { Day, Temper } from "day-rules";
 import { internal } from "./_generated/api";
 import { internalAction } from "./_generated/server";
 import type { ActionCtx } from "./_generated/server";
-import { instructions, tellDay, tellMissed, tellWays } from "./brief";
+import { instructions, tellDay, tellMissed, tellUnkept, tellWays } from "./brief";
 import type { Pull } from "./crew";
 import { GATEWAY } from "./gateway";
 import { DOLLAR, PRICE_PER_TOKEN, ROUNDS, SPEND_PER_RUN, THINK_MS, TOKENS_PER_REPLY } from "./limits";
@@ -39,9 +39,9 @@ export const warmUp = internalAction({ args: {}, handler: async () => {} });
 
 type Model = { providerId: string; modelId: string; url: string; apiKey: string };
 /** The model that is set up here, or null when it cannot be reached. */
-export async function theModel(): Promise<Model | null> {
+export async function theModel(modelId = process.env.AGENT_MODEL): Promise<Model | null> {
   // Every call of a Node action has an environment of its own. `env` from `_generated/server` is the one the file was loaded in.
-  const { AGENT_MODEL: modelId, AGENT_BASE_URL: url, AGENT_API_KEY: apiKey = "none" } = process.env;
+  const { AGENT_BASE_URL: url, AGENT_API_KEY: apiKey = "none" } = process.env;
   process.env.MASTRA_TELEMETRY_DISABLED = "1";
   if (!modelId) return null;
   if (url) return { providerId: "own", modelId, url, apiKey };
@@ -120,14 +120,11 @@ async function plan(
     }
     at.now = day;
     // Once is enough. Whoever is here a second time was sent back already, to be different.
-    const missed = works && !at.works && !others && at.turns < ROUNDS ? untrue(before, day, temper) : null;
+    const missed = works && !at.works && !others && at.turns < ROUNDS ? missing(temper, before, day) : null;
     if (works) at.works = day;
     at.isDone = works && !missed;
     if (at.isDone) return says;
-    const more = [
-      ...(missed ? [tellMissed(temper, missed, truer(before, day, temper))] : []),
-      tellWays(ways(before, day, temper)),
-    ];
+    const more = [...(missed ? [missed] : []), tellWays(ways(before, day, temper))];
     return says.map((one, i) => (i === says.length - 1 ? [one, ...more].join("\n") : one));
   });
   const mind = new Agent({
@@ -167,6 +164,14 @@ const tools = (pull: (one: Pull) => Promise<string>) =>
       }),
     ]),
   );
+
+/** What they asked for, or what the name of a plan says, and the plan does not do, unless nobody could. */
+function missing(temper: Temper, before: Day, day: Day): string | null {
+  const wishes = unkept(before, day).filter(({ never }) => !never);
+  if (wishes.length) return tellUnkept(wishes.map(({ says }) => says));
+  const missed = untrue(before, day, temper);
+  return missed && tellMissed(temper, missed, truer(before, day, temper));
+}
 
 /** Calls of one turn arrive one by one, a moment apart. */
 const SAME_TURN_MS = 5;

@@ -35,6 +35,7 @@ export async function load(ctx: Reader, row: Doc<"days">): Promise<Day> {
     people: people.map(bare),
     things: things.map(bare),
     blocks: blocks.map(bare),
+    ...(row.wishes?.length ? { wishes: row.wishes } : {}),
   };
 }
 
@@ -44,6 +45,7 @@ export async function save(ctx: Pick<MutationCtx, "db">, row: Doc<"days">, befor
   // Only `replies.ts` knows of a letter behind it. Whatever else went wrong is nobody's answer.
   if (before.wrong !== after.wrong)
     await ctx.db.patch("days", row._id, { wrong: after.wrong, wrongBy: undefined });
+  if (before.wishes !== after.wishes) await ctx.db.patch("days", row._id, { wishes: after.wishes });
   const fresh = changedRows(before, after);
   for (const part of PARTS) {
     const changed = fresh[part];

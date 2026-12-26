@@ -1,0 +1,861 @@
+import { isFixed } from "../fixed.ts";
+import { isRide } from "../journey.ts";
+import { kindOf } from "../kinds.ts";
+import { literal } from "../literal.ts";
+import { problems } from "../problems.ts";
+import { fitted, fromHome } from "../read/fit.ts";
+import type { Row } from "../read/fit.ts";
+import { People } from "../read/people.ts";
+import { keyOf, standsOut } from "../read/read.ts";
+import { deskOf, firmOf, kindSaid, placeOf, WHERE } from "../read/things.ts";
+import { FIRM, HOME } from "../types.ts";
+import type { Block, Day, Firm, Minute, Person, Shock, Thing, Wanted } from "../types.ts";
+import { MIDNIGHT } from "../wishes/join.ts";
+import { clock, inside, list, nameThing, upper } from "../words.ts";
+import { firmly, nobodyMoves } from "./nobody-moves.ts";
+import { NOT_OVER } from "./amiss.ts";
+import { ANSWERS, minuteIn, QUESTIONS, written } from "./told.ts";
+import type { Question, Told, ToldNews, ToldPerson, ToldThing, ToldWish } from "./told.ts";
+
+/** What an answer comes to, in the shape in which everything joins a day. */
+export type Account = {
+  people: Person[];
+  things: Thing[];
+  busy: { who: string; blocks: Block[] }[];
+  travel: Minute | null;
+  shock: Shock | null;
+  /** What they ask of every plan. Not there when they ask for nothing. */
+  wishes?: Wanted[];
+  questions: Question[];
+};
+
+/** What must not happen to a thing that stays. Something that is off has not stayed at one either. */
+const HELD: Record<NonNullable<ToldWish["hold"]>, readonly Firm[]> = {
+  all: FIRM,
+  today: ["today"],
+  time: ["time", "today"],
+  who: ["who", "today"],
+  place: ["place", "today"],
+};
+const NOT_BEFORE =
+  /(?:\bnot|n['’]?t)\b[^.,]*\bbefore\b|(?:\bnot|n['’]?t)\b[^.,]*\b(?:here|there|arriv\w+|come|open|start)\b[^.,]*\b(?:till|until)\b/i;
+const CLOSES_AT = /\b(?:clos\w+|shut\w*|finish\w*|end\w*)\b[^.,]*\b(?:at|from)\b/i;
+const WAS = /\b(?:over)?slept\b|\b(?:was|were|had|woke|got up)\b/i;
+const DEADLINE = /\b(?:deadline|due|hand(?:ed)? in|submit\w*)\b/i;
+const BRING = /\b(?:to (?:the )?(?:school|nursery|daycare|kindergarten)|drop|take|school run)\b/i;
+const FETCH = /\b(?:pick.?up|pick|collect|fetch|get|bring)\b/i;
+const SCHOOL = /\b(?:school|nursery|kindergarten|daycare|day care|creche|preschool|childminder)\b/i;
+const COMES = /\b(?:com(?:e|es|ing)|arriv(?:e|es|ing)|let (?:him|her|them|\w+ \w+) in)\b/i;
+const DRIVE = /\b(?:drive|take|bring|drop|give (?:him|her|them|\w+) a (?:lift|ride))\b/i;
+/** "I'm the only one who can drive her" is no lost car. It says that nobody can do it for you. */
+const CAN_DRIVE = /\bcan (?:drive|take|bring|give)\b/i,
+  NOT = /\b(?:not|no(?![ -]one)|never|without)\b|n['’]?t\b/i,
+  ONLY_ME =
+    /\b(?:only (?:one|person) (?:who|that)|(?:nobody|no one|no-one) else|has to be me|only (?:i|me)\b)/i;
+const CAR = /\b(?:car|van|bike|motorbike)\b/i;
+const SITTER = /^(?:the |our |my )?(?:baby.?sitter|sitter|nanny|au pair|child.?minder|carer)$/i;
+const BE_THERE = /\b(?:has|have|needs?|must|got)(?: to)? be (?:at|in|on|there)\b/i;
+const FOR_WORK = /\b(?:van|truck|lorry|trailer)\b/i;
+/** They have told us that it can't, in so many words. */
+const CANT_MOVE =
+  /\b(?:can(?:no|['’])?t|cannot|not|neither|nor) (?:be )?(?:mov|miss|chang|reschedul)|\bneither\b/i;
+const isTheJob = ({ name }: Person) => /^(?:the |your )?(?:work|job|office|boss|manager)$/i.test(name);
+const IS_NO_NAME =
+  /^(?:(?:the )?(?:he|him|his|she|her|hers|they|them|their|it|us|we)|somebody|someone|anyone|anybody|everyone|everybody)$/i;
+const DAY = 24 * 60,
+  HALF_DAY = 12 * 60,
+  HOUR = 60,
+  QUARTER = 15,
+  /** Somebody needs you, and nobody can say how long. */
+  A_WHILE = 2 * HOUR,
+  SOME_TIME = 45,
+  EVENING = 16 * HOUR,
+  A_SHIFT = 4 * HOUR,
+  /** How long before a flight you are at the airport, at the very least. */
+  BOARDING = HOUR,
+  FAR = 24 * HOUR,
+  /** The evening before, the day begins at six. */
+  MORNING = 6 * HOUR;
+
+/** Makes a day of what a reader wrote down. Whatever everybody knows about a thing comes from the rules, as for any typed day. */
+export function account(before: Day, text: string, told: Told, isTrouble = false): Account {
+  return new Accountant(before, text, isTrouble).all(told);
+}
+
+class Accountant {
+  readonly #before: Day;
+  readonly #text: string;
+  readonly #isTrouble: boolean;
+  readonly #now: Minute;
+  readonly #people: People;
+  /** Who is who, by the name the reader used. */
+  readonly #known = new Map<string, Person>();
+  readonly #questions: Question[] = [];
+  /** The key a thing has on the day, by the key the reader gave it. */
+  readonly #keys = new Map<string, string>();
+  /** Let you down, and was never more than a name. Nobody asks them for help now. */
+  readonly #gone = new Set<string>();
+
+  constructor(before: Day, text: string, isTrouble: boolean) {
+    this.#text = text;
+    this.#isTrouble = isTrouble;
+    this.#before = before;
+    this.#now = before.minute < 0 ? MORNING : before.minute;
+    this.#people = new People(before, text);
+    for (const { key } of before.things) this.#keys.set(key, key);
+  }
+
+  all(told: Told): Account {
+    const before = this.#before,
+      // "Her" is somebody, and nobody can be put on the day as that.
+      people = told.people.filter(({ name }) => !IS_NO_NAME.test(name.trim()));
+    for (const one of people) this.#meet(one);
+    const { things, travel } = this.#things(told.things);
+    const day = {
+      ...before,
+      travel,
+      people: this.#people.all,
+      things: standsOut(before.things, things),
+    };
+    const busy = this.#busy(people, day);
+    const shock = this.#shock(told.news, day);
+    const asked = told.questions.flatMap((one, i): Question[] => {
+      const answers = one.answers.slice(0, ANSWERS).map(({ says, news, wishes: asks }) => {
+        const wishes = (asks ?? []).flatMap((wish) => this.#wish(wish));
+        const shock = news?.length ? this.#shock(news, day) : null;
+        return { says, does: { shock, loosen: null, ...(wishes.length ? { wishes } : {}) } };
+      });
+      // With answers that all do nothing, somebody taps one and waits for something to happen.
+      return answers.length < 2 || !answers.some(({ does }) => does.shock ?? does.wishes)
+        ? []
+        : [{ key: `unclear-${i}`, kind: "unclear", about: one.about, thing: null, says: one.asks, answers }];
+    });
+    const wishes = (told.wishes ?? []).flatMap((one) => this.#wish(one));
+    const isNew = ({ key }: { key: string }) => !before.things.some((one) => one.key === key);
+    return {
+      people: this.#people.all.filter((one) => !before.people.includes(one) && !this.#gone.has(one.key)),
+      things: day.things.filter(isNew),
+      busy,
+      travel: travel === before.travel ? null : travel,
+      shock,
+      ...(wishes.length ? { wishes } : {}),
+      questions: [...asked, ...this.#questions].slice(0, QUESTIONS),
+    };
+  }
+
+  #wish({ what, who, thing: given, hold, from: since, until }: ToldWish): Wanted[] {
+    const thing = this.#keys.get(given ?? ""),
+      from = minuteIn(since);
+    switch (what) {
+      case "spare": {
+        const one = this.#met(who);
+        return one && one !== this.#people.you ? [{ kind: "spare", who: one.key }] : [];
+      }
+      case "keep":
+        return thing ? [{ kind: "keep", thing, what: [...HELD[hold ?? "all"]] }] : [];
+      case "wait":
+        return thing ? [{ kind: "wait", thing }] : [];
+      case "home":
+        return from === null ? [] : [{ kind: "home", from }];
+      case "free":
+        return from === null ? [] : [{ kind: "free", from, until: minuteIn(until) ?? MIDNIGHT }];
+      case "noDriving":
+        return [{ kind: "drive" }];
+    }
+  }
+
+  /** Somebody who is on the day already, or was named as somebody to be on it. */
+  #met(name: string | null | undefined): Person | undefined {
+    const low = (name ?? "").trim().toLowerCase();
+    return this.#known.get(low) ?? this.#people.all.find((one) => one.key === low || isCalled(one, low));
+  }
+
+  /** Whoever goes by this name. "you" is you. Null for nobody at all. */
+  #who(name: string | null | undefined, given: Partial<ToldPerson> = {}): Person | null {
+    const said = (name ?? "").trim().replace(/['’]s$/, ""),
+      low = said.toLowerCase();
+    if (!low || /^(?:nobody|no one|none|null)$/.test(low)) return null;
+    if (/^(?:you|me|i|myself|yourself)$/.test(low)) return this.#people.you;
+    const known = this.#met(said);
+    if (known) return known;
+    const { role = "adult", side = "home" } = given;
+    const bare = low.replace(/^(?:my|your|our|the|a|an) /, ""),
+      isLower = !/\p{Lu}/u.test(said.replace(/^(?:My|Your|Our|The) /, ""));
+    const trade = isLower ? deskOf(bare) : null;
+    let person =
+      (trade ? this.#people.desk(trade, side) : null) ??
+      (isLower ? this.#people.find(`my ${bare}`) : null) ??
+      (role === "desk"
+        ? this.#people.desk(isLower ? `The ${bare}` : said, side)
+        : this.#people.find(upper(bare === low ? said : said.slice(said.length - bare.length)), {
+            side,
+            child: role === "child",
+          })) ??
+      this.#people.desk(isLower ? `The ${bare}` : said, side);
+    // The rules guess from the name alone who somebody is. The reader has read the rest.
+    if (
+      given.role &&
+      !trade &&
+      person.role !== "you" &&
+      !this.#before.people.includes(person) &&
+      person.role !== role
+    ) {
+      const better = { ...person, role, side };
+      this.#people.all[this.#people.all.indexOf(person)] = better;
+      person = better;
+    }
+    this.#known.set(low, person);
+    return person;
+  }
+  #meet = (one: ToldPerson) => void this.#who(one.name, one);
+  #everybody = (names: readonly string[] | null | undefined) =>
+    (names ?? []).flatMap((name) => this.#who(name) ?? []);
+
+  #things(all: readonly ToldThing[]): { things: Thing[]; travel: Minute } {
+    const before = this.#before,
+      rows: Row[] = [];
+    for (const told of all) {
+      const row = this.#row(told, [...before.things, ...rows.map(({ thing }) => thing)]);
+      if (row) rows.push(row);
+    }
+    const planned = [...before.things, ...rows.map(({ thing }) => thing)];
+    const { things, travel } = fitted(
+      rows.map((row) => ({ ...row, thing: fromHome(row.thing, planned) })),
+      { ...before, people: this.#people.all },
+      keyOf,
+      { isTrouble: this.#isTrouble },
+    );
+    // A planned day of work has other things in it. A shift that somebody just gave you has not.
+    const heavy = new Set(rows.filter(({ thing }) => !thing.light).map(({ thing }) => thing.key));
+    return {
+      travel,
+      things: this.#isTrouble
+        ? things.map((one) => (heavy.has(one.key) && one.light ? { ...one, light: false } : one))
+        : things,
+    };
+  }
+
+  #row(told: ToldThing, others: readonly Thing[]): Row | null {
+    const title = upper(told.title.trim()),
+      kind = kindSaid(title);
+    const said = this.#who(told.who ?? "you");
+    // Neither a child nor a plumber is in charge of your day: you are there with them.
+    const doer = said?.role === "child" || said?.role === "desk" ? this.#people.you : said;
+    const guests = this.#everybody(told.with).filter((one) => one !== doer && one.role !== "you");
+    if (said && said !== doer) guests.push(said);
+    const desk = deskOf(title);
+    if (desk && doer?.role === "you" && !guests.some(({ role }) => role === "desk"))
+      guests.push(this.#people.desk(desk, "home"));
+    const others_ = [...new Set(guests)],
+      child = others_.find(({ role }) => role === "child");
+    const { place, where } = this.#place(told, title, child);
+    const isFirm = told.fixed === true || nobodyMoves(title);
+    const usual = firmOf(title, place, others_),
+      firm = isFirm ? firmly(usual, others_) : usual;
+    const minutes = kind?.minutes ?? SOME_TIME;
+    const key = keyOf(title, others);
+    this.#keys.set(told.key, key);
+    const thing: Thing = {
+      key,
+      title,
+      place,
+      where,
+      start: 0,
+      end: 0,
+      doer: doer?.key ?? null,
+      with: others_.map((one) => one.key),
+      weight: isFirm ? 3 : (kind?.weight ?? (child ? 2 : 1)),
+      firm: [...new Set([...firm, ...(this.#isTrouble && others_.length ? this.#onlyMe() : [])])],
+      light: kind?.light ?? false,
+      state: "on",
+      stuck: null,
+      ...(place === "airport" && kind?.place === "airport" ? { early: BOARDING } : {}),
+      ...(isFirm && CANT_MOVE.test(this.#text) ? { sure: true } : {}),
+    };
+    // "Mum has to be at the airport at ten" is when you arrive, and not when you leave.
+    const isArrival = !told.end && others_.length > 0 && DRIVE.test(title) && BE_THERE.test(told.said),
+      start = isArrival ? null : minuteIn(told.start),
+      by = minuteIn(told.by) ?? (start === null ? minuteIn(isArrival ? told.start : told.end) : null);
+    if (start !== null) {
+      const end = minuteIn(told.end);
+      return {
+        thing: {
+          ...thing,
+          start,
+          end: end === null ? start + minutes : end > start ? end : end + nextTurn(start, end),
+        },
+        // Nobody shortens a wedding so that there is time for a funeral.
+        guessed: { start: false, end: end === null && !isFirm },
+      };
+    }
+    if (by !== null)
+      return {
+        thing: { ...thing, start: Math.max(by - minutes, 0), end: by },
+        guessed: { start: true, end: false },
+      };
+    if (!isTheWay(title)) this.#askWhen(thing, minutes, others);
+    return null;
+  }
+
+  #place(told: Pick<ToldThing, "place" | "where">, title: string, child: Person | undefined) {
+    const { place } = told,
+      known = placeOf(title, child, undefined);
+    if (place === "home") return { place, where: HOME };
+    if (place === "online") return { place, where: "Online" };
+    // Nobody takes the children to a restaurant at seven in the morning, unless they say so.
+    if (place === "food" && child && !told.where && /\bbreakfast\b/i.test(title))
+      return { place: "home" as const, where: HOME };
+    const said = told.where?.trim();
+    const where =
+      said && said.toLowerCase() !== place ? upper(said) : known.place === place ? known.where : WHERE[place];
+    return { place, where };
+  }
+
+  /** Nobody said when. Three times at which people do such a thing and nothing else is on. */
+  #askWhen(thing: Thing, minutes: number, others: readonly Thing[]) {
+    const [from, to] = kindOf(thing.title)?.hours ?? [9 * HOUR, 19 * HOUR];
+    const free: Minute[] = [];
+    for (let at = Math.max(from, Math.ceil(this.#now / HOUR) * HOUR); at <= to; at += 30)
+      if (others.every((one) => one.end <= at || one.start >= at + minutes)) free.push(at);
+    const times = [free[0], free[Math.floor(free.length / 2)], free.at(-1)].filter(
+      (at, i, all): at is Minute => at !== undefined && all.indexOf(at) === i,
+    );
+    if (times.length < 2) return;
+    this.#questions.push({
+      key: `when-${thing.key}`,
+      kind: "when",
+      about: thing.title,
+      thing: null,
+      says: `When is ${nameThing(thing)}?`,
+      answers: times.map((at) => ({
+        says: clock(at),
+        does: {
+          shock: { ...nothing(""), add: [{ ...thing, start: at, end: at + minutes }] },
+          loosen: null,
+        },
+      })),
+    });
+  }
+
+  /** When those who can help are not free. */
+  #busy(people: readonly ToldPerson[], day: Day): Account["busy"] {
+    return people.flatMap((one) => {
+      const who = this.#who(one.name),
+        from = minuteIn(one.from),
+        until = minuteIn(one.until);
+      if (!who || (from === null && until === null)) return [];
+      const why =
+        from !== null && until !== null
+          ? `${who.name} is only free between ${clock(from)} and ${clock(until)}.`
+          : from !== null
+            ? `${who.name} is not free before ${clock(from)}.`
+            : `${who.name} is only free until ${clock(until!)}.`;
+      const gone = [
+        { from: this.#now, until: from ?? 0 },
+        { from: until ?? DAY, until: DAY },
+      ].filter(
+        (span) =>
+          span.until > span.from &&
+          // What they are in already, they have time for.
+          !day.things.some(
+            (t) =>
+              (t.doer === who.key || t.with.includes(who.key)) && t.start < span.until && t.end > span.from,
+          ),
+      );
+      return [
+        {
+          who: who.key,
+          blocks: gone.map((span, i) => ({
+            ...span,
+            key: `${who.key}-busy${i ? `-${i + 1}` : ""}`,
+            who: who.key,
+            where: null,
+            why,
+          })),
+        },
+      ];
+    });
+  }
+
+  /** Everything that happened, as one shock. Null when it comes to nothing. */
+  #shock(news: readonly ToldNews[], day: Day): Shock | null {
+    const shock = nothing(sentence(news.find(({ what }) => what !== "nothing")?.why ?? ""));
+    for (const one of news) this.#hear(one, day, shock, news);
+    const isEmpty =
+      !shock.blocks.length &&
+      !shock.add.length &&
+      !shock.move.length &&
+      !shock.stuck.length &&
+      !shock.gone?.length &&
+      shock.travel === null;
+    return isEmpty ? null : shock;
+  }
+
+  #hear(news: ToldNews, day: Day, shock: Shock, all: readonly ToldNews[]) {
+    const why = sentence(news.why),
+      from = minuteIn(news.from),
+      until = minuteIn(news.until);
+    const things = (news.things ?? []).flatMap((key) =>
+      day.things.filter((one) => one.key === this.#keys.get(key)),
+    );
+    switch (news.what) {
+      case "cannot": {
+        const who = this.#who(news.who ?? "you");
+        if (!who || who.role === "desk") return;
+        // A sitter who is off sick is not on your day. Whoever has to be looked after now is, and that is news of its own.
+        const isIn =
+          who.role === "you" || day.things.some((t) => t.doer === who.key || t.with.includes(who.key));
+        if (!isIn && all.some(({ what }) => what === "minding")) {
+          if (!this.#before.people.includes(who)) this.#gone.add(who.key);
+          return;
+        }
+        // "I overslept till half past eight", and it is half past eight. That is over, and does not go on until the evening.
+        const isOver = from === null && until !== null && until <= this.#now && WAS.test(news.said),
+          first = Math.min(until ?? 0, ...day.things.filter((t) => t.doer === who.key).map((t) => t.start));
+        if (isOver && first === until) return;
+        const begins = isOver ? first : (from ?? this.#now);
+        const longer =
+          who.role === "you" && until !== null && news.place === "work"
+            ? day.things.find((t) => t.doer === "you" && t.place === "work" && t.end === begins)
+            : undefined;
+        if (longer) {
+          shock.move.push({ thing: longer.key, start: longer.start, end: ends(longer.start, until) });
+          return;
+        }
+        shock.blocks.push({
+          key: `cannot-${shock.blocks.length + 1}`,
+          who: who.key,
+          from: begins,
+          until: ends(begins, until),
+          where: news.place === "home" ? HOME : (news.where ?? null),
+          why,
+        });
+        return;
+      }
+      case "needed":
+      case "minding":
+        return this.#beThere(news, day, shock);
+      case "newTime":
+        if (this.#schoolEndsEarly(news, things, day, shock)) return;
+        if (from !== null && this.#comesOver(news, things, from, day, shock)) return;
+        for (const { key, start, end } of things) {
+          // "I won't be out before three" is when it ends.
+          const over = NOT_OVER.test(news.said) ? (until ?? from) : null;
+          if (over !== null && over !== start) {
+            shock.move.push({ thing: key, start, end: ends(start, over) });
+            continue;
+          }
+          // "She won't be here before two" is from two.
+          const isNotBefore = from === null && NOT_BEFORE.test(news.said),
+            begins = from ?? (isNotBefore ? until! : start);
+          if (isNotBefore) {
+            shock.move.push({ thing: key, start: begins, end: begins + end - start });
+            continue;
+          }
+          // A deadline that moves is when it has to be done, and not when you start.
+          if (from !== null && until === null && DEADLINE.test(news.said)) {
+            shock.move.push({ thing: key, start: Math.max(begins - (end - start), 0), end: begins });
+            continue;
+          }
+          // A meeting that moves takes as long as before. A shift that starts at another time still ends when it ends.
+          const same = end - start >= A_SHIFT && end > begins ? end : begins + end - start;
+          shock.move.push({ thing: key, start: begins, end: until === null ? same : ends(begins, until) });
+        }
+        return;
+      case "off": {
+        // A nursery that is shut is a child at home, and not only a way you don't have to go.
+        const child = this.#people.all.find(
+          ({ key, role }) =>
+            role === "child" && things.some((t) => t.place === "school" && t.with.includes(key)),
+        );
+        // "Closing at one" is when somebody has to be there, and not how long it is shut.
+        const shuts = CLOSES_AT.test(news.said) ? minuteIn(news.from ?? news.until) : null,
+          then = shuts === null ? {} : { what: "needed" as const, from: written(shuts), until: null };
+        if (child && this.#noSchool({ ...news, ...then, place: "school" }, child, day, shock)) return;
+        // The power is back at four, and the dentist is at half past.
+        const hit = things.filter((t) => t.start < (until ?? FAR) && t.end > (from ?? 0));
+        shock.stuck.push(...hit.map(({ key }) => ({ thing: key, why })));
+        // The car stays at the garage, and later you were going to drive it to your mum's.
+        if (!hit.some(({ title }) => FETCH.test(title) && CAR.test(title))) return;
+        const drives = day.things.filter(
+          (t) => t.state === "on" && t.doer === "you" && /^drive\b/i.test(t.title) && !hit.includes(t),
+        );
+        shock.stuck.push(...drives.map(({ key }) => ({ thing: key, why })));
+        shock.rides = [...(shock.rides ?? []), ...drives.map(({ key }) => key)];
+        return;
+      }
+      case "noRide": {
+        if (CAN_DRIVE.test(news.said) && !NOT.test(news.said)) return;
+        // Whoever comes to you, and whatever is on a screen, needs no car.
+        const away = this.#wayLost(news, things, day);
+        shock.stuck.push(...away.map(({ key }) => ({ thing: key, why })));
+        shock.rides = [...(shock.rides ?? []), ...away.map(({ key }) => key)];
+        return;
+      }
+      case "slower":
+        if (news.minutes) shock.travel = Math.min(news.minutes, FAR);
+    }
+  }
+
+  /** Somebody needs you, or somebody has to be with the children. Either way it is on your day now, and somebody has to do it. */
+  #beThere(news: ToldNews, day: Day, shock: Shock) {
+    const from = this.#from(news);
+    // They wrote it down as a thing already.
+    const written = day.things.filter(
+      ({ key, doer, start }) =>
+        doer === "you" && start >= from && (news.things ?? []).some((one) => this.#keys.get(one) === key),
+    );
+    const isNew = (one: Thing) => !this.#before.things.includes(one);
+    if (news.what === "needed" && written.some(isNew)) return;
+    const given = this.#who(news.who ?? "you") ?? this.#people.you,
+      listed = this.#everybody(news.with);
+    // "Mum has to be at the airport at ten" is about Mum. She is who needs somebody, and not who does it.
+    const isAboutThem = news.what === "needed" && !listed.length && given.role !== "you";
+    const [said, needy] = isAboutThem ? [this.#people.you, [given]] : [given, listed];
+    const who = said.role === "child" || needy.includes(said) ? this.#people.you : said,
+      // The one who needs somebody, and not whoever let you down.
+      others = needy.filter((one) => one !== who);
+    // You are with your mum already while you drive her to the airport.
+    const isWithThem = (one: Thing) =>
+      one.doer === "you" && others.length > 0 && others.every(({ key }) => one.with.includes(key));
+    if (news.what === "needed" && day.things.some((one) => isNew(one) && isWithThem(one))) return;
+    // From when somebody would have been there.
+    const missed = news.what === "minding" ? this.#comesNoMore(news, day, shock) : 0;
+    const child = others.find(({ role }) => role === "child");
+    if (child && this.#noSchool(news, child, day, shock)) return;
+    const isMinding = news.what === "minding",
+      isWork = !isMinding && (news.place === "work" || said.key === "work" || others.some(isTheJob));
+    const names = list(others.map(({ name }) => inside(name))) || "them";
+    // Until somebody fetches them they are at school, or with whoever has them.
+    const fetched = day.things.find(
+      (one) =>
+        one.where !== HOME &&
+        one.with.includes(child?.key ?? "") &&
+        FETCH.test(one.title) &&
+        !BRING.test(one.title),
+    );
+    const missing = isMinding ? whileYouAreOut(day, Math.max(from, missed, fetched?.end ?? 0)) : null;
+    const start = news.from ? from : (missing?.start ?? from),
+      until = minuteIn(news.until);
+    const end = until === null ? (missing?.end ?? start + A_WHILE) : ends(start, until);
+    if (others.length && others.every(({ role }) => role === "desk") && !isWork) {
+      const isExpected = day.things.some(
+        (t) => others.some(({ key }) => t.with.includes(key)) && t.end > start,
+      );
+      if (!isExpected) shock.add.push(this.#letIn(others, start, until, day));
+      return;
+    }
+    // Somebody else was going to, and has let you down. It is on the day already.
+    const theirs = day.things.find(
+      (one) =>
+        one.doer !== null &&
+        one.doer !== "you" &&
+        one.with.some((key) => others.some((other) => other.key === key)) &&
+        one.start <= start + SOME_TIME &&
+        one.end >= Math.min(end, one.end) - SOME_TIME &&
+        one.end > start,
+    );
+    if (isMinding && theirs) {
+      const { doer } = theirs;
+      shock.blocks.push({
+        ...{ key: `${doer}-cannot`, who: doer!, from: this.#now, until: DAY, where: null },
+        why: sentence(news.why),
+      });
+      return;
+    }
+    if (news.what === "needed" && others.length && news.where && news.from && DRIVE.test(news.said)) {
+      shock.add.push(this.#takeThem(others, news, from, day));
+      return;
+    }
+    const title = isMinding
+      ? `Look after ${names}`
+      : isWork
+        ? "Work"
+        : others.length
+          ? `Be with ${names}`
+          : upper(news.where ?? "Be there");
+    const { place, where } = isMinding
+      ? { place: "home" as const, where: HOME }
+      : this.#place(
+          isWork
+            ? { place: "work", where: null }
+            : {
+                place: news.place ?? "other",
+                where: news.where ?? (others.length ? `${upper(names)}'s` : "Somewhere else"),
+              },
+          title,
+          undefined,
+        );
+    const thing: Thing = {
+      key: keyOf(title, [...day.things, ...shock.add]),
+      title,
+      place,
+      where,
+      start,
+      end,
+      doer: who.role === "adult" || who.role === "you" ? who.key : "you",
+      with: isWork ? [] : others.map(({ key }) => key),
+      weight: 3,
+      firm: this.#firm(),
+      light: isMinding,
+      state: "on",
+      stuck: null,
+    };
+    const isThere = [...day.things, ...shock.add].some(
+      (one) => one.title === title && one.start <= end && one.end >= start,
+    );
+    if (isThere) return;
+    shock.add.push(thing);
+    if (until === null && !this.#questions.some(({ kind }) => kind === "howLong"))
+      this.#askHowLong(thing, day);
+  }
+
+  /** Whoever needs you needs you then and there. */
+  #firm = (): Firm[] => ["time", "place", "today", ...this.#onlyMe()];
+  /** "It has to be me" is about who. */
+  #onlyMe = (): Firm[] => (ONLY_ME.test(this.#text) ? ["who"] : []);
+
+  /**
+   * "The babysitter comes at 7" is not on the day any more when the babysitter has cancelled, and nobody asks them to help.
+   * Says from when they would have been there.
+   */
+  #comesNoMore(news: ToldNews, day: Day, shock: Shock): Minute {
+    const missing = this.#people.all.filter(
+      ({ name, role }) =>
+        role !== "you" && role !== "child" && isIn(news.said, name.replace(/^(?:the|your|my) /i, "")),
+    );
+    const gone = day.things.filter(
+      ({ title, doer, with: others }) =>
+        missing.some(
+          (one) =>
+            (doer === one.key || others.includes(one.key)) &&
+            (COMES.test(title) || isCalled(one, title.toLowerCase())),
+        ) ||
+        // "Babysitter at 6", and nobody wrote down that this is somebody.
+        (SITTER.test(title) && isIn(news.said, title)),
+    );
+    if (!gone.length) return 0;
+    shock.gone = [...(shock.gone ?? []), ...gone.map(({ key }) => key)];
+    for (const { key } of missing)
+      shock.blocks.push({
+        ...{ key: `${key}-cannot`, who: key, from: this.#now, until: DAY, where: null },
+        why: sentence(news.why),
+      });
+    return Math.min(...gone.map(({ start }) => start));
+  }
+
+  /**
+   * School is shut, or it calls because a child is ill. The child is at home until school would have been over, and somebody
+   * is with them. Whoever would have brought or fetched them does not have to, unless they are there already.
+   */
+  #noSchool(news: ToldNews, child: Person, day: Day, shock: Shock): boolean {
+    if (news.place !== "school" && !SCHOOL.test(news.said)) return false;
+    const trips = day.things.filter(
+      (one) => one.state === "on" && one.place === "school" && one.with.includes(child.key),
+    );
+    const from = this.#from(news),
+      fetch = trips.findLast(({ title, end }) => FETCH.test(title) && end > from),
+      isThere = news.what === "needed" && news.place === "school";
+    if (!isThere && !trips.length) return false;
+    let home = trips[0] && !isThere ? Math.max(Math.min(from, trips[0].start), this.#now) : from;
+    if (isThere) {
+      const minutes = fetch ? fetch.end - fetch.start : 15;
+      if (fetch) shock.move.push({ thing: fetch.key, start: from, end: from + minutes });
+      else shock.add.push(this.#fetch(child, from, minutes, day));
+      home = from + minutes + day.travel;
+    }
+    const until = minuteIn(news.until) ?? Math.max(fetch?.end ?? trips.at(-1)?.end ?? 0, home + A_WHILE);
+    const title = `Look after ${inside(child.name)}`;
+    shock.blocks.push({
+      key: `${child.key}-home`,
+      who: child.key,
+      from: home,
+      until: Math.max(until, DAY),
+      where: HOME,
+      why: sentence(news.why),
+    });
+    shock.add.push({
+      ...this.#fetch(child, home, until - home, day),
+      ...{ key: keyOf(title, day.things), title, place: "home", where: HOME, light: true },
+    });
+    return true;
+  }
+  /** "School closes at noon" is not a new time for bringing them there. It is one for fetching them. */
+  #schoolEndsEarly(news: ToldNews, things: readonly Thing[], day: Day, shock: Shock): boolean {
+    const [brought] = things,
+      at = minuteIn(news.from) ?? minuteIn(news.until);
+    if (!brought || at === null || !SCHOOL.test(news.said) || !BRING.test(brought.title)) return false;
+    const child = this.#people.all.find(({ key, role }) => role === "child" && brought.with.includes(key));
+    if (!child || at <= brought.end) return false;
+    const fetch = day.things.find(
+      (one) =>
+        one.start > brought.end &&
+        FETCH.test(one.title) &&
+        (!one.with.length || one.with.includes(child.key)),
+    );
+    if (fetch) shock.move.push({ thing: fetch.key, start: at, end: at + fetch.end - fetch.start });
+    else shock.add.push(this.#fetch(child, at, QUARTER, day));
+    return true;
+  }
+  /** The plumber can only come at two. You had a call with them, and that is not what is at two now: somebody has to let them in. */
+  #comesOver(news: ToldNews, things: readonly Thing[], at: Minute, day: Day, shock: Shock): boolean {
+    const [call] = things;
+    if (call?.place !== "online" || !COMES.test(news.said)) return false;
+    const others = this.#people.all.filter(({ key, role }) => role === "desk" && call.with.includes(key));
+    if (!others.length) return false;
+    shock.add.push(this.#letIn(others, at, minuteIn(news.until), day));
+    return true;
+  }
+  /** Without a car you get to nothing that is away from home, whatever the reader wrote down. Only when they name a thing it is about that one. */
+  #wayLost(news: ToldNews, things: readonly Thing[], day: Day): Thing[] {
+    const who = this.#who(news.who ?? "you")?.key,
+      until = minuteIn(news.until) ?? FAR;
+    const named = things.filter(({ title }) => title.split(/\s+/).some((word) => isIn(news.said, word)));
+    // The baker's van is for the cake. The rest of the day may well be on foot.
+    const all = named.length
+      ? named
+      : things.length && FOR_WORK.test(news.said)
+        ? things
+        : day.things.filter((one) => one.doer === who && one.start < until && !isRide(one));
+    return all.filter(
+      ({ place, where, end, state }) =>
+        state === "on" && place !== "online" && where !== HOME && end > this.#now,
+    );
+  }
+
+  /** From when, as far as they said. */
+  #from = (news: ToldNews): Minute =>
+    minuteIn(news.from) ??
+    (/\b(?:tonight|evening)\b/i.test(news.said) ? Math.max(this.#now, EVENING) : this.#now);
+  /** They have to be there at ten, and it is you who takes them. */
+  #takeThem(others: readonly Person[], news: ToldNews, at: Minute, day: Day): Thing {
+    const goal = news.where!.trim().replace(/^(?:the|a|an) /i, ""),
+      isName = /^\p{Lu}/u.test(goal) && this.#text.includes(goal);
+    const title = `Take ${list(others.map(({ name }) => inside(name)))} to ${isName ? "" : "the "}${isName ? goal : goal.toLowerCase()}`;
+    return {
+      ...{ key: keyOf(title, day.things), title, place: news.place ?? "other", where: upper(goal) },
+      ...{ start: Math.max(at - SOME_TIME, 0), end: at, doer: "you", with: others.map(({ key }) => key) },
+      ...{ firm: this.#firm(), weight: 3, light: false, state: "on", stuck: null },
+    };
+  }
+  /** "Between two and four" is all of that time. Otherwise it takes about an hour. */
+  #letIn(others: readonly Person[], start: Minute, until: Minute | null, day: Day): Thing {
+    const end = until === null ? start + HOUR : ends(start, until);
+    const title = `Let ${list(others.map(({ name }) => inside(name)))} in`;
+    return {
+      ...{ key: keyOf(title, day.things), title, place: "home", where: HOME, start, end },
+      ...{
+        doer: "you",
+        with: others.map(({ key }) => key),
+        weight: 2,
+        light: true,
+        state: "on",
+        stuck: null,
+      },
+      firm: ["time", "place"],
+    };
+  }
+  #fetch(child: Person, start: Minute, minutes: Minute, day: Day): Thing {
+    const title = `Pick up ${inside(child.name)}`;
+    return {
+      ...{ key: keyOf(title, day.things), title, place: "school", where: `${upper(child.name)}'s school` },
+      ...{ start, end: start + minutes, doer: "you", with: [child.key], weight: 3, light: false },
+      ...{ firm: ["time", "place", "today"], state: "on", stuck: null },
+    };
+  }
+
+  /** How long somebody needs you is what the rest of the day hangs on. */
+  #askHowLong(thing: Thing, day: Day) {
+    const last = Math.max(thing.end + HOUR, ...day.things.map(({ end }) => end));
+    const until = [thing.start + HOUR, thing.start + 3 * HOUR, last]
+      .map((at) => Math.min(Math.ceil(at / QUARTER) * QUARTER, DAY))
+      .filter((at, i, all) => at > thing.start && all.indexOf(at) === i && at <= Math.max(last, all[0]!));
+    if (until.length < 2) return;
+    this.#questions.push({
+      key: `how-long-${thing.key}`,
+      kind: "howLong",
+      about: thing.title,
+      thing: thing.key,
+      says: `Until when do you have to ${thing.title.charAt(0).toLowerCase()}${thing.title.slice(1)}?`,
+      answers: until.map((end) => ({
+        says: end === last ? "The rest of the day" : `Until ${clock(end)}`,
+        does: {
+          shock: { ...nothing(""), move: [{ thing: thing.key, start: thing.start, end }] },
+          loosen: null,
+        },
+      })),
+    });
+  }
+}
+
+/** Something nobody moves is in the way, and they did not say themselves that it can't move. That is worth asking once. */
+export function canItMove(day: Day, said: string): Question | null {
+  if (CANT_MOVE.test(said)) return null;
+  const inTheWay = new Set(problems(day).flatMap(({ things }) => things));
+  const thing = day.things.find(
+    (one) =>
+      inTheWay.has(one.key) && !one.sure && nobodyMoves(one.title) && !isFixed(day, loose(one), "time"),
+  );
+  return thing
+    ? {
+        key: `can-move-${thing.key}`,
+        kind: "canItMove",
+        about: thing.title,
+        thing: thing.key,
+        says: `Can ${nameThing(thing)} move?`,
+        answers: [
+          { says: "No", does: { shock: null, loosen: null } },
+          { says: "Yes", does: { shock: null, loosen: thing.key } },
+        ],
+      }
+    : null;
+}
+/** The thing when it can move after all. */
+export const loose = (thing: Thing): Thing => ({
+  ...thing,
+  firm: thing.firm.filter((what) => what !== "time" && what !== "today"),
+});
+
+/** The bus to work is the way to something that is on the day, unless it has a time of its own. */
+export const isTheWay = (title: string) =>
+  /^(?:bus|walk|drive|cycle|train|tube|taxi|cab|lift|tram) (?:to|home|back)\b/i.test(title);
+
+export const nothing = (says: string): Shock => ({
+  says,
+  blocks: [],
+  add: [],
+  move: [],
+  stuck: [],
+  travel: null,
+});
+/** Whether a word of a title is in what they said. Short words say nothing. */
+const isIn = (said: string, word: string) =>
+  word.length > 3 && new RegExp(`(?<![\\p{L}\\p{N}])${literal(word)}(?![\\p{L}\\p{N}])`, "iu").test(said);
+const sentence = (said: string) => {
+  const text = upper(
+    said
+      .trim()
+      .replace(/\s*[—–]\s*/g, ", ")
+      // The reader writes 14:00, and nobody here says that.
+      .replace(/\b(?:1[3-9]|2[0-3]):[0-5]\d\b/g, (time) => clock(minuteIn(time)!)),
+  );
+  return !text || /[.!?]$/.test(text) ? text : `${text}.`;
+};
+const isCalled = ({ name }: Person, low: string) => {
+  const bare = (one: string) => one.toLowerCase().replace(/^(?:my|your|our|the) /, "");
+  return bare(name) === bare(low);
+};
+/** "7 to 7" ends the next morning, and "10 to 2" ends at two in the afternoon. */
+const nextTurn = (start: Minute, end: Minute) =>
+  start < HALF_DAY && end + HALF_DAY > start && end < HALF_DAY ? HALF_DAY : DAY;
+const ends = (start: Minute, until: Minute | null) =>
+  until === null ? Math.max(DAY, start + HOUR) : until > start ? until : until + nextTurn(start, until);
+/** From when you leave to when you are back, for whoever stays at home. */
+function whileYouAreOut(day: Day, from: Minute) {
+  const out = day.things.filter(
+    (t) => t.doer === "you" && t.state === "on" && t.where !== HOME && t.end > from,
+  );
+  return out.length
+    ? { start: Math.max(from, Math.min(...out.map((t) => t.start))), end: Math.max(...out.map((t) => t.end)) }
+    : null;
+}

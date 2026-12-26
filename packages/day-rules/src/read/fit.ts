@@ -38,6 +38,8 @@ export function fitted(
   rows: readonly Row[],
   day: Day,
   keyFor: (title: string, taken: readonly Thing[]) => string,
+  /** What comes up on a day that is planned already does not politely go around the rest. That is the trouble with it. */
+  { isTrouble = false } = {},
 ): { things: Thing[]; travel: Minute } {
   const others = (row: Row) =>
     [...day.things, ...all.map((r) => r.thing)].filter((t) => t !== row.thing && t.state === "on");
@@ -46,13 +48,14 @@ export function fitted(
   // The shorter things first: a meeting ends in time for the next one, and only then work goes around it.
   for (const row of [...all].sort((a, b) => length(a.thing) - length(b.thing)))
     if (row.guessed.end) row.thing = endsInTime(row, others(row), day.travel);
-  all = all.flatMap((row) =>
-    goesAround(
-      row,
-      others(row).filter((t) => isAround(row, t)),
-      day.travel,
-    ),
-  );
+  if (!isTrouble)
+    all = all.flatMap((row) =>
+      goesAround(
+        row,
+        others(row).filter((t) => isAround(row, t)),
+        day.travel,
+      ),
+    );
 
   const things: Thing[] = [];
   for (const { thing } of all) {

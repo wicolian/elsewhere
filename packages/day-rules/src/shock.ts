@@ -24,7 +24,9 @@ export function applyShock(day: Day, shock: Shock): Day {
       : t;
 
   const moves = new Map(shock.move.map((m) => [m.thing, goesOn(m) ? m : shift(m)]));
-  const stuck = new Map(shock.stuck.map((s) => [s.thing, s.why]));
+  const stuck = new Map(shock.stuck.map((s) => [s.thing, s.why])),
+    rides = new Set(shock.rides),
+    gone = new Set(shock.gone);
   const after: Day = {
     ...day,
     travel: shock.travel ?? day.travel,
@@ -40,11 +42,13 @@ export function applyShock(day: Day, shock: Shock): Day {
       ...day.things.map((t) => {
         const to = moves.get(t.key),
           why = stuck.get(t.key);
+        if (gone.has(t.key)) return { ...t, state: "off" as const, firm: [] };
         if (!to && why === undefined) return t;
         return {
           ...t,
           ...(to ? { start: to.start, end: to.end, firm: [...new Set([...t.firm, "time" as const])] } : {}),
           ...(why === undefined ? {} : { stuck: why }),
+          ...(rides.has(t.key) ? { ride: "lost" } : {}),
         };
       }),
       ...shock.add.map(shift),

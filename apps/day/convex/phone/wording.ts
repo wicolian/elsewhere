@@ -10,7 +10,7 @@ const NUMBERS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "E
 /** A number at the start of a sentence. */
 export const count = (n: number) => NUMBERS[n] ?? String(n);
 
-const LOUD: Change["kind"][] = ["handed", "split", "online", "home", "moved", "later", "dropped"];
+const LOUD: Change["kind"][] = ["handed", "split", "ride", "online", "home", "moved", "later", "dropped"];
 type Told = { kind: string; thing: string; says: string };
 
 /** What a plan changes, beginning with what sets it apart from the others. */
@@ -25,6 +25,8 @@ export function apart<One extends Told>(changes: One[], plans: Told[][]): One[] 
 /** "Seven things no longer work." */
 export function broken(day: Day): string {
   const n = new Set(problems(day).flatMap(({ things }) => things)).size;
+  // They asked for something, and there may be a day in which that comes true.
+  if (!n) return "Your day works, but it is not what you asked for.";
   return `${count(n)} ${n === 1 ? "thing no longer works" : "things no longer work"}.`;
 }
 
@@ -91,15 +93,16 @@ export function keptText({ mail, pass, yours }: { mail: string[]; pass: string[]
   ].join(" ");
 }
 
-/** What is still to come today, a line each. */
-export function dayLines(day: Day, link: string): string {
+/** What is still to come today, a line each. `isClear` is false while we have not understood everything they said about it. */
+export function dayLines(day: Day, link: string, isClear = true): string {
   const ahead = day.things
     .filter(({ state, end }) => state === "on" && end > day.minute)
     .sort((a, b) => a.start - b.start);
   const who = (doer: string | null) => (nameOf(day, doer) === "you" ? "" : `, ${nameOf(day, doer)}`);
   const rows = ahead.slice(0, LINES).map(({ start, title, doer }) => `${clock(start)} ${title}${who(doer)}`);
   const rest = ahead.length - rows.length;
-  const head = problems(day).length ? broken(day) : ahead.length ? "Your day works." : "Nothing more today.";
+  const works = isClear ? "Your day works." : "This is your day as far as I understood it.";
+  const head = problems(day).length ? broken(day) : ahead.length ? works : "Nothing more today.";
   return [head, ...rows, ...(rest > 0 ? [`And ${rest} more.`] : []), link].join("\n");
 }
 const LINES = 8;

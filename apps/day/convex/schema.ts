@@ -43,6 +43,8 @@ export const outcome = v.object({
   }),
   /** Two plans with the same shape are the same day. */
   shape: v.string(),
+  /** What they asked of every plan and this one does not do, in a sentence. `never`: no plan can. Not there when it does it all. */
+  unkept: v.optional(v.array(v.object({ wish: v.string(), says: v.string(), never: v.boolean() }))),
 });
 const thing = v.object({
   key: v.string(),
@@ -58,6 +60,9 @@ const thing = v.object({
   light: v.boolean(),
   state: words("on", "off", "later"),
   stuck: maybe,
+  ride: v.optional(v.string()),
+  early: v.optional(v.number()),
+  sure: v.optional(v.literal(true)),
 });
 const person = v.object({
   key: v.string(),
@@ -74,6 +79,51 @@ const block = v.object({
   where: maybe,
   why: v.string(),
 });
+const shock = v.object({
+  says: v.string(),
+  add: v.array(thing),
+  blocks: v.array(block),
+  move: v.array(v.object({ thing: v.string(), start: v.number(), end: v.number() })),
+  stuck: v.array(v.object({ thing: v.string(), why: v.string() })),
+  travel: v.union(v.number(), v.null()),
+  rides: v.optional(v.array(v.string())),
+  gone: v.optional(v.array(v.string())),
+});
+/** What somebody asks of every plan: "not Dad", "home by 5". */
+const asks = {
+  spare: { kind: v.literal("spare"), who: v.string() },
+  keep: { kind: v.literal("keep"), thing: v.string(), what: v.array(words(...FIRM)) },
+  wait: { kind: v.literal("wait"), thing: v.string() },
+  home: { kind: v.literal("home"), from: v.number() },
+  free: { kind: v.literal("free"), from: v.number(), until: v.number() },
+  drive: { kind: v.literal("drive") },
+};
+const wishes = <const Own extends Record<string, ReturnType<typeof v.string>>>(own: Own) =>
+  v.union(
+    v.object({ ...own, ...asks.spare }),
+    v.object({ ...own, ...asks.keep }),
+    v.object({ ...own, ...asks.wait }),
+    v.object({ ...own, ...asks.home }),
+    v.object({ ...own, ...asks.free }),
+    v.object({ ...own, ...asks.drive }),
+  );
+const wanted = wishes({}),
+  wish = wishes({ key: v.string(), says: v.string() });
+/** One short question about something the reader could not know, with its answers ready to tap. No answer needs a model. */
+export const question = v.object({
+  key: v.string(),
+  kind: words("unclear", "when", "howLong", "canItMove"),
+  /** Their own words that it is about, or the name of the thing. */
+  about: v.string(),
+  thing: maybe,
+  says: v.string(),
+  answers: v.array(
+    v.object({
+      says: v.string(),
+      does: v.object({ shock: v.union(v.null(), shock), loosen: maybe, wishes: v.optional(v.array(wanted)) }),
+    }),
+  ),
+});
 /** What a reader makes of somebody's words, a model or the rules. Nothing in it is believed before `words/check.ts` has looked. */
 export const found = v.object({
   people: v.array(person),
@@ -82,18 +132,10 @@ export const found = v.object({
   busy: v.array(v.object({ who: v.string(), blocks: v.array(block) })),
   /** Shorter ways, when the hours they gave leave less time between two things than we allowed for. */
   travel: v.union(v.number(), v.null()),
-  shock: v.union(
-    v.null(),
-    v.object({
-      says: v.string(),
-      add: v.array(thing),
-      blocks: v.array(block),
-      move: v.array(v.object({ thing: v.string(), start: v.number(), end: v.number() })),
-      stuck: v.array(v.object({ thing: v.string(), why: v.string() })),
-      travel: v.union(v.number(), v.null()),
-    }),
-  ),
+  shock: v.union(v.null(), shock),
+  wishes: v.optional(v.array(wanted)),
   unsure: v.array(v.string()),
+  questions: v.optional(v.array(question)),
 });
 /** What a calendar says about an event, as far as we care. Google's own words for the times, so they can go back unchanged. */
 const when = v.object({ dateTime: v.string(), timeZone: maybe });
@@ -124,6 +166,8 @@ export default defineSchema({
     /** The letter somebody said no to, while that is the last thing that went wrong. */
     wrongBy: v.optional(v.id("letters")),
     shocks: v.array(v.string()),
+    /** What they ask of every plan. Each can be taken back by its key. */
+    wishes: v.optional(v.array(wish)),
     /** Whether the letters of a kept plan leave by themselves, through the owner's own mail. */
     byMail: v.optional(v.boolean()),
     /** The name its owner signs the messages with. */
@@ -238,6 +282,7 @@ export default defineSchema({
     text: maybe,
     /** What could not be made out, in sentences for the person who wrote it. */
     unsure: v.array(v.string()),
+    questions: v.optional(v.array(question)),
   }).index("by_day", ["day"]),
   /** A phone that texts for one day. The number is in this row and nowhere else, and goes the moment the link ends. */
   phones: defineTable({

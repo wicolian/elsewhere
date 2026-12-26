@@ -20,6 +20,8 @@ export const stateFrom = (id: string, seen: Seen, minute: number | null): DaySta
   letters: seen.letters.flatMap(letterFrom),
   reading: seen.reading,
   unsure: seen.unsure,
+  questions: seen.questions,
+  choice: seen.choice,
   shared: seen.shared,
   from: seen.from,
   yours: seen.yours,
@@ -51,5 +53,6 @@ const planFrom = ({
   shape: state === "done" ? result.shape : null,
   failed: state === "failed",
   by: mode === "rules" ? "rules" : fixedByRules ? "helped" : "ai",
+  unkept: result.unkept,
   letters: result.letters.map((letter) => ({ ...HELD, ...letter })),
 });

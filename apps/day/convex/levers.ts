@@ -1,6 +1,6 @@
 // The levers of a day. These are the app's own functions: you pull them on the real day or in a plan, and an agent pulls
 // the very same ones in its copy. The rules and the sentences live in `day-rules`, next to what they do.
-import { changes, LeverError, measure, problems, pull } from "day-rules";
+import { changes, LeverError, measure, problems, pull, unkept } from "day-rules";
 import type { Day, Measure } from "day-rules";
 import { v } from "convex/values";
 import type { Infer, PropertyValidators } from "convex/values";
@@ -33,12 +33,16 @@ async function apply(ctx: Ctx, row: Doc<"days">, before: Day, after: Day): Promi
   return { ...sumUp(first, after), letters: await retell(ctx, row, first, after) };
 }
 
-const sumUp = (before: Day, after: Day): Omit<Outcome, "letters"> => ({
-  problems: problems(after, before).map(({ says }) => says),
-  changes: changes(before, after).map(({ says, thing, kind }) => ({ says, thing, kind })),
-  measure: inShort(measure(before, after)),
-  shape: shapeOf(after),
-});
+function sumUp(before: Day, after: Day): Omit<Outcome, "letters"> {
+  const missed = unkept(before, after);
+  return {
+    problems: problems(after, before).map(({ says }) => says),
+    changes: changes(before, after).map(({ says, thing, kind }) => ({ says, thing, kind })),
+    measure: inShort(measure(before, after)),
+    shape: shapeOf(after),
+    ...(missed.length ? { unkept: missed } : {}),
+  };
+}
 
 /** The numbers a screen shows. The rules weigh a few more. */
 const inShort = (all: Measure) =>
@@ -128,6 +132,7 @@ export const drop = lever("drop", { thing });
 export const later = lever("later", { thing });
 export const goOnline = lever("goOnline", { thing });
 export const atHome = lever("atHome", { thing });
+export const ride = lever("ride", { thing, to: v.string() });
 export const add = lever("add", {
   title: v.string(),
   place,

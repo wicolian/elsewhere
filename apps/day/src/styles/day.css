@@ -276,3 +276,117 @@
 .day .empty-day {
   min-height: 78svh;
 }
+.day .question {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  max-width: 560px;
+  margin: 12px auto 0;
+}
+.day .question legend {
+  padding: 0 0 10px;
+  margin: 0 auto;
+  font-weight: 560;
+  text-align: center;
+}
+.day .question button {
+  min-height: 48px;
+  padding: 8px 16px;
+  border-radius: 14px;
+  background: var(--paper-lit);
+  box-shadow: var(--lift);
+}
+.day .question button:hover {
+  box-shadow: var(--float);
+}
+.day .steer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.day .original .steer {
+  margin-top: 12px;
+}
+.day .steer .tag {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 32px;
+  padding: 0 11px;
+  border-radius: 10px;
+  background: #e6e7e1;
+  font-size: 14px;
+  white-space: nowrap;
+  position: relative;
+}
+/* A finger needs more than the tag shows. */
+.day .steer .tag::after {
+  content: "";
+  position: absolute;
+  inset: -6px -3px;
+}
+.day .steer .tag:hover {
+  background: #d9dad3;
+}
+.day .steer .tag span {
+  color: var(--ink-3);
+  font-size: 17px;
+  line-height: 1;
+}
+.day .steer.field {
+  flex: 1;
+  max-width: 520px;
+  justify-content: flex-start;
+  margin: 0 28px;
+  padding: 5px;
+  border-radius: 16px;
+  background: var(--paper-lit);
+  box-shadow: var(--lift);
+}
+.day .steer.field:focus-within {
+  box-shadow:
+    0 0 0 2px var(--focus),
+    var(--lift);
+}
+.day .steer input {
+  flex: 1 1 130px;
+  min-width: 0;
+  min-height: 38px;
+  padding: 0 9px;
+  border: 0;
+  outline: 0;
+  box-shadow: none;
+  background: none;
+  font-size: 16px;
+}
+.day .steer .send {
+  min-height: 38px;
+  padding: 0 14px;
+  border-radius: 11px;
+  font-size: 14px;
+  background: var(--ink);
+  color: var(--paper-lit);
+}
+.day .steer .send:disabled {
+  background: #e6e7e1;
+  color: var(--ink-3);
+  opacity: 1;
+}
+@media (max-width: 759px) {
+  .day .compare-head {
+    flex-wrap: wrap;
+  }
+  .day .comparison .steer {
+    order: 3;
+    flex: 1 0 100%;
+    max-width: none;
+    margin: 6px 0 4px;
+    justify-content: flex-start;
+  }
+  .day .steer .send {
+    min-height: 44px;
+  }
+}

@@ -32,6 +32,16 @@ export function replay(before: Day, after: Day): Plan | null {
   return plan;
 }
 
+/** The day after these levers. Null when one of them does not work on it. */
+export function follow(day: Day, pulls: Pull[]): Plan | null {
+  try {
+    return { pulls, day: pulls.reduce((now, { name, args }) => pull(now, name, args).day, day) };
+  } catch (e) {
+    if (e instanceof LeverError) return null;
+    throw e;
+  }
+}
+
 /** Everything that happens to one thing. */
 function change(plan: Plan, before: Day, after: Day, was: Thing): Plan {
   const pulls = [...plan.pulls];
@@ -47,6 +57,8 @@ function change(plan: Plan, before: Day, after: Day, was: Thing): Plan {
     if (now.state !== "on") return { pulls, day };
   }
   if (now.place !== was.place) run(now.where === HOME ? "atHome" : "goOnline", { thing: was.key });
+  if (now.ride !== undefined && now.ride !== was.ride && now.ride !== "lost")
+    run("ride", { thing: was.key, to: now.ride });
   if (now.start !== was.start) run("move", { thing: was.key, start: now.start });
 
   const [first, ...rest] = joined(before, after, was, now);

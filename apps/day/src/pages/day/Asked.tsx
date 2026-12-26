@@ -1,0 +1,94 @@
+import { clock, nameOf, nameThing } from "day-rules";
+import { useState } from "react";
+import type { DayApp } from "../../live/types";
+
+/** What we have to know before the day can be right. One tap answers it. */
+export const Questions = ({ app }: { app: DayApp }) =>
+  app.state!.questions.map(({ key, says, answers }) => (
+    <fieldset key={key} className="question" disabled={!app.state!.mine}>
+      <legend>{says}</legend>
+      {answers.map((answer, i) => (
+        <button key={answer} type="button" onClick={() => app.answer(key, i)}>
+          {answer}
+        </button>
+      ))}
+    </fieldset>
+  ));
+
+type SteerProps = { app: DayApp; takeBack?(wish: string): void; tell?(text: string): void };
+/** One field for all eight. What you asked for so far stands in it, and one tap takes it back. */
+export function Steer({ app, takeBack = app.takeBack, tell }: SteerProps) {
+  const [text, write] = useState("");
+  const { day, mine } = app.state!;
+  const { wishes = [] } = day;
+  if (!mine || (!wishes.length && !tell)) return null;
+  const tags = wishes.map(({ key, says }) => (
+    <button
+      key={key}
+      type="button"
+      className="tag"
+      aria-label={`Take back: ${says}`}
+      onClick={() => takeBack(key)}
+    >
+      {says}
+      <span aria-hidden="true">×</span>
+    </button>
+  ));
+  if (!tell)
+    return (
+      <div className="steer" role="group" aria-label="What you asked of every plan">
+        {tags}
+      </div>
+    );
+  return (
+    <form
+      className="steer field"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (text.trim()) tell(text.trim());
+      }}
+    >
+      {tags}
+      <input
+        value={text}
+        onChange={(event) => write(event.target.value)}
+        aria-label="Tell all eight planners"
+        placeholder={wishes.length ? "Anything else?" : hintFor(app)}
+        maxLength={280}
+        enterKeyHint="send"
+      />
+      <button type="submit" className="send" disabled={!text.trim()}>
+        Tell all eight
+      </button>
+    </form>
+  );
+}
+
+/** With a name and an hour of this very day, so that what we suggest is worth saying. */
+function hintFor(app: DayApp): string {
+  const { day } = app.state!;
+  const plans = JSON.stringify((app.plans ?? []).map(({ letters }) => letters.map(({ to }) => to)));
+  const helper = day.people.find(({ key, role }) => role === "adult" && plans.includes(`"${key}"`));
+  return helper
+    ? `Not ${nameOf(day, helper.key)}. Home by ${clock(17 * 60).split(" ")[0]}.`
+    : "Home by 5. No driving.";
+}
+
+/** Two things that nobody can move, and only one of you. No plan solves that, so we don't look for one. */
+export function Choose({ app }: { app: DayApp }) {
+  const { day, choice } = app.state!;
+  return (
+    <section className="dock" aria-label="What you can choose between">
+      <p>{choice!.says}</p>
+      <div className="acts">
+        {day.things
+          .filter(({ key }) => choice!.things.includes(key))
+          .map((thing) => (
+            <button key={thing.key} type="button" className="secondary" onClick={() => app.giveUp(thing.key)}>
+              Miss {nameThing(thing)}
+            </button>
+          ))}
+      </div>
+    </section>
+  );
+}

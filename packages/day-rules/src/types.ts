@@ -67,6 +67,15 @@ export type Thing = {
   state: "on" | "off" | "later";
   /** Why it cannot happen as it stands ("The flight is cancelled"). A problem until its time or place changes. */
   stuck: string | null;
+  /**
+   * How they get there, once their own way is gone: "lost", "taxi", or the key of whoever drives them. It stays "lost" when
+   * the thing needs no way there any more, because somebody else does it or it is online. Only a thing that is stuck waits for one.
+   */
+  ride?: string;
+  /** Minutes before the start at which you have to be there: nobody walks onto a plane. */
+  early?: number;
+  /** They said themselves that it can't change, so nobody asks again. */
+  sure?: true;
 };
 
 /** where null: can do nothing. where set: has to be at that place, and can still do things there or online. */
@@ -79,6 +88,21 @@ export type Block = {
   why: string;
 };
 
+/**
+ * What they ask of every plan. The day itself stays as it is, so a wish that is taken back leaves no trace.
+ * spare: nothing more for this person to do. keep: what `what` says about a thing stays as it is. wait: a thing may give way.
+ * home: home from then on. free: nothing in that time. drive: no driving, so every way they go needs a lift or a taxi.
+ */
+export type Wanted =
+  | { kind: "spare"; who: string }
+  | { kind: "keep"; thing: string; what: Firm[] }
+  | { kind: "wait"; thing: string }
+  | { kind: "home"; from: Minute }
+  | { kind: "free"; from: Minute; until: Minute }
+  | { kind: "drive" };
+/** `says` is what the screen shows: "Not Dad", "Home by 5 pm". */
+export type Wish = { key: string; says: string } & Wanted;
+
 export type Day = {
   minute: Minute;
   /** Minutes between two places. */
@@ -88,6 +112,8 @@ export type Day = {
   people: Person[];
   things: Thing[];
   blocks: Block[];
+  /** Left out when there is none. */
+  wishes?: Wish[];
 };
 
 export type Shock = {
@@ -98,6 +124,10 @@ export type Shock = {
   move: { thing: string; start: Minute; end: Minute }[];
   stuck: { thing: string; why: string }[];
   travel: number | null;
+  /** The stuck things that are only stuck because you can't get there. */
+  rides?: string[];
+  /** Things that just don't happen now, and nobody misses them: the sitter who cancelled does not come at seven. */
+  gone?: string[];
 };
 
 export type Problem = {

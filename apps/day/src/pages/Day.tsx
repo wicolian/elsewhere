@@ -1,4 +1,4 @@
-import { problems, SAMPLES } from "day-rules";
+import { needsPlan, problems, SAMPLES, type Day } from "day-rules";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { InCopy } from "../live/day";
 import type { DayApp } from "../live/types";
@@ -23,6 +23,8 @@ export function DayPage({ app, other, opening }: Props) {
   const [kept, keep] = useState(false);
   const day = state?.day;
   const found = useMemo(() => (day ? problems(day) : []), [day]);
+  // Something is broken, or the day is not yet what you asked for.
+  const wants = useMemo(() => !!day && needsPlan(day), [day]);
   const again = useRef<number>(undefined);
   const history = useRef(new Set<string>());
   const previous = useRef<string>(undefined);
@@ -45,9 +47,9 @@ export function DayPage({ app, other, opening }: Props) {
   }, [asking, plans, look]);
   useEffect(() => {
     if (!state || state.reading || plans || again.current === undefined) return;
-    const heard = !state.unsure.length || state.day.people.length + state.day.blocks.length > again.current;
+    const heard = !state.unsure.length || known(state.day) > again.current;
     again.current = undefined;
-    if (heard && found.length) solve();
+    if (heard && wants && !state.questions.length) solve();
   });
   // A refusal is new information. Never launch another round on refresh,
   // in a guest tab, or just because a previous refusal is still displayed.
@@ -73,6 +75,7 @@ export function DayPage({ app, other, opening }: Props) {
   const after =
     state &&
     !found.length &&
+    !state.questions.length &&
     (kept ||
       state.letters.length ||
       state.yours.length ||
@@ -147,14 +150,18 @@ export function DayPage({ app, other, opening }: Props) {
             open={select}
             back={() => look(null)}
             help={(text) => {
-              again.current = day.people.length + day.blocks.length;
+              again.current = known(day);
               app.tell(text);
+            }}
+            takeBack={(wish) => {
+              again.current = 0;
+              app.takeBack(wish);
             }}
           />
         ) : after ? (
           <After app={local} />
         ) : (
-          <Original app={local} found={found} solve={solve} asking={asking} />
+          <Original app={local} found={found} wants={wants} solve={solve} asking={asking} />
         )}
       </Stage>
       {state.mine && (
@@ -196,3 +203,6 @@ export function DayPage({ app, other, opening }: Props) {
     </div>
   );
 }
+
+/** Goes up when somebody comes in, or says when they are busy, or you ask for something. */
+const known = ({ people, blocks, wishes = [] }: Day) => people.length + blocks.length + wishes.length;

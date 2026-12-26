@@ -16,6 +16,8 @@ export type Marked = {
   key: TemperKey;
   again: number;
   problems: number;
+  /** What they asked of every plan and this one does not do. */
+  unkept: number;
   measure: Outcome["measure"];
 };
 /** `mark` changes when the plan does. */
@@ -65,13 +67,14 @@ function waysApart(real: Day, all: Made[]): { agent: Id<"agents">; pulls: Pull[]
   return ways;
 }
 
-/** A day that works comes before one that does not, then what keeps the big thing, then what is true to its name. */
+/** A day that works comes before one that does not, then what does as they asked, then what keeps the big thing, then what is true to its name. */
 export function bestFirst<One extends Marked>(made: One[], isTrue: (one: One) => boolean): Id<"agents">[] {
   return made
     .map((one, index) => ({ one, isTrue: isTrue(one), worth: worth(one.measure), index }))
     .sort(
       (a, b) =>
         a.one.problems - b.one.problems ||
+        a.one.unkept - b.one.unkept ||
         +b.one.measure.keptBig - +a.one.measure.keptBig ||
         +b.isTrue - +a.isTrue ||
         b.worth - a.worth ||

@@ -5,18 +5,21 @@ import { plan } from "./plan/plan.ts";
 import { bigOnes, everything, keeping, withYourPeople } from "./plan/keeping.ts";
 import { NOTHING } from "./plan/lost.ts";
 import { FEW_STEPS, rescue } from "./plan/rescue.ts";
-import { fitTogether, inThing, isAhead, room, travelBetween, troubles } from "./problems.ts";
+import { fitTogether, inThing, isAhead, room, troubles, wayBetween } from "./problems.ts";
 import { EVENING_STARTS, ROOM, TEMPERS } from "./tempers.ts";
 import type { TemperKey } from "./tempers.ts";
 import { HOME } from "./types.ts";
 import type { Day, Firm, Thing } from "./types.ts";
+import { granted } from "./wishes/possible.ts";
 import { agree, clock, list, nameThing, upper, whoIn } from "./words.ts";
 
 /**
  * A plan has the name of its temper on it. This is what stands between the two, in one sentence, or null when the plan does what its name says.
- * `before` has to be the same object every time you ask about one day: the planner makes its eight plans once for it.
+ * `real` has to be the same object every time you ask about one day: the planner makes its eight plans once for it.
  */
-export function promise(temper: TemperKey, before: Day, after: Day): string | null {
+export function promise(temper: TemperKey, real: Day, made: Day): string | null {
+  // What they asked for themselves is no broken promise: a plan that keeps to it may do less of what its name says.
+  const [before, after] = granted(real, made) as [Day, Day];
   const m = measure(before, after);
   if (!m.changed) return null;
   if (temper === "quiet") return tellsMore(before, after);
@@ -116,7 +119,7 @@ function tightest(after: Day): string | null {
   const all = yours(after);
   for (const [i, a] of all.entries())
     for (const b of all.slice(i + 1)) {
-      const spare = room(a, b) - travelBetween(after, a, b);
+      const spare = room(a, b) - wayBetween(after, a, b);
       if (b.start < a.end || spare >= ROOM || fitTogether(a, b)) continue;
       return upper(
         spare

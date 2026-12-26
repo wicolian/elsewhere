@@ -1,6 +1,6 @@
 import { goesOnWithoutYou } from "./fixed.ts";
 import { cameFrom, originOf } from "./parts.ts";
-import { inThing } from "./problems.ts";
+import { driverOf, inThing } from "./problems.ts";
 import { isLaterOne, laterOne } from "./rebook.ts";
 import { HOME } from "./types.ts";
 import type { Block, Day, Person, Thing } from "./types.ts";
@@ -18,6 +18,7 @@ export type Change = {
     | "later"
     | "online"
     | "home"
+    | "ride"
     | "added"
     | "back"
     | "changed";
@@ -142,6 +143,19 @@ function differences(day: Day, was: Thing, now: Thing, isPart: boolean): Change[
   if (now.place === "online" && was.place !== "online") found.push(one("online", `${does("goes")} online.`));
   else if (now.where === HOME && was.where !== HOME) found.push(one("home", `${does("happens")} at home.`));
   else if (now.where !== was.where) found.push(one("changed", `${does("is")} at ${now.where} now.`));
+  if (now.ride !== undefined && now.ride !== was.ride && now.ride !== "lost") {
+    const who = whoIn(day, now.doer),
+      goal = doThing(now) ?? name,
+      driver = driverOf(day, now);
+    found.push(
+      one(
+        "ride",
+        driver
+          ? `${whoIn(day, driver.key)} drives ${who} to ${goal}.`
+          : `${who} ${now.doer === "you" ? "take" : "takes"} a taxi to ${goal}.`,
+      ),
+    );
+  }
   if (!isPart && !endsAsBefore && now.end - now.start !== was.end - was.start)
     found.push(
       one(

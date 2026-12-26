@@ -1,5 +1,6 @@
 import { kindOf } from "../kinds.ts";
 import { HOME } from "../types.ts";
+import { firmly, nobodyMoves } from "../told/nobody-moves.ts";
 import type { Firm, Person, PlaceKind, Thing } from "../types.ts";
 import { isErrand, isLift, upper } from "../words.ts";
 
@@ -34,7 +35,7 @@ const PLACE_WORDS: readonly [RegExp, PlaceKind][] = [
   [/\b(?:office|work|working|focus|studio|warehouse|site)\b/, "work"],
 ];
 const wordPlace = (said: string) => PLACE_WORDS.find(([word]) => word.test(said))?.[1] ?? null;
-const WHERE: Record<PlaceKind, string> = {
+export const WHERE: Record<PlaceKind, string> = {
   home: HOME,
   online: "Online",
   work: "Office",
@@ -117,8 +118,17 @@ const kindWord = (title: string) =>
     .sort((a, b) => b.length - a.length)[0];
 
 const CARE: Firm[] = ["time", "place", "today"];
-/** What can't change. Only you can do it, unless it is something anybody could do: an errand, a lift, a child to take along, a meeting for the team. */
-export function firmOf(title: string, place: PlaceKind, others: readonly Person[]): Firm[] {
+/**
+ * What can't change. Nobody moves a surgery or a court hearing for you, so unless you say so all of it stays. Nobody moves
+ * a flight either, and its own kind says so. But you do miss one when you wake up sick.
+ */
+export const firmOf = (title: string, place: PlaceKind, others: readonly Person[]): Firm[] =>
+  nobodyMoves(title) && !/\b(?:flight|fly|flying)\b/i.test(title)
+    ? firmly(usualFirm(title, place, others), others)
+    : usualFirm(title, place, others);
+
+/** Only you can do it, unless it is something anybody could do: an errand, a lift, a child to take along, a meeting for the team. */
+function usualFirm(title: string, place: PlaceKind, others: readonly Person[]): Firm[] {
   const has = (role: Person["role"]) => others.some((p) => p.role === role);
   if (has("child") && FETCHING.test(title)) return CARE;
   if (has("adult") && isLift(title) && (place === "station" || place === "airport")) return CARE;

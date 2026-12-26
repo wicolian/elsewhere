@@ -23,6 +23,7 @@ export function difference(day: Day, t: Thing, was?: Thing) {
 export function cost(day: Day, plan: Plan, plans: Plan[]) {
   if (plan.failed) return plan.problems[0] ?? "No repair found";
   if (plan.problems.length) return plan.problems[0];
+  if (plan.unkept.length) return plan.unkept[0]!.says;
   const deltas = apart(
     plan.changes,
     plans.map((p) => p.changes),

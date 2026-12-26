@@ -1,7 +1,7 @@
 // What comes in from a phone. Photon may bring a text twice, late, or in the wrong order, so each one is written down
 // first, once, with the time it was sent. A turn then reads whatever has not been read yet, and gives one answer.
 // elsewhere-ignore-file: a text is no part of a day, so no plan has to remember it
-import { problems } from "day-rules";
+import { needsPlan } from "day-rules";
 import { v } from "convex/values";
 import { asPhone, refuse } from "../access";
 import { components, internal } from "../_generated/api";
@@ -131,7 +131,11 @@ export const act = internalMutation({
       case "more":
         return await more(ctx, phone);
       case "day":
-        return dayLines(await load(ctx, (await ctx.db.get("days", phone.day))!), lookAt(phone));
+        return dayLines(
+          await load(ctx, (await ctx.db.get("days", phone.day))!),
+          lookAt(phone),
+          await isUnderstood(ctx, phone.day),
+        );
       case "undo":
         return "A day that is kept stays kept, because people have their messages. Text me what is wrong with it instead.";
       case "hello":
@@ -187,9 +191,11 @@ const MAKING = "I am still making them. They come in a moment.";
 /** The trouble may have been told on the page. Then this is how they ask for the days here. */
 async function nothingYet(ctx: MutationCtx, phone: Doc<"phones">): Promise<string | null> {
   const day = await load(ctx, (await ctx.db.get("days", phone.day))!);
-  return problems(day).length
+  return needsPlan(day)
     ? await promise(ctx, phone, null)
-    : "Your day works, so there is nothing to choose. Text me what goes wrong.";
+    : (await isUnderstood(ctx, phone.day))
+      ? "Your day works, so there is nothing to choose. Text me what goes wrong."
+      : "I did not understand all of what went wrong, so I have no days to choose from yet. Say it in other words.";
 }
 
 async function more(ctx: MutationCtx, phone: Doc<"phones">): Promise<string | null> {
@@ -199,6 +205,13 @@ async function more(ctx: MutationCtx, phone: Doc<"phones">): Promise<string | nu
   const plans = await plansOf(ctx, phone.offer.ask);
   return others(worlds.flatMap((world) => plans.filter((plan) => plan.world === world)).map(toOffer));
 }
+
+/** Whether nothing of their last words is still open. */
+const isUnderstood = async (ctx: MutationCtx, day: Doc<"phones">["day"]) =>
+  (await ctx.db
+    .query("readings")
+    .withIndex("by_day", (q) => q.eq("day", day))
+    .first()) === null;
 
 async function choose(
   ctx: MutationCtx,

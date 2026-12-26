@@ -68,6 +68,7 @@ import type * as sizes from "../sizes.js";
 import type * as sweep from "../sweep.js";
 import type * as think from "../think.js";
 import type * as voice from "../voice.js";
+import type * as words_careful from "../words/careful.js";
 import type * as words_check from "../words/check.js";
 import type * as words_model from "../words/model.js";
 import type * as words_read from "../words/read.js";
@@ -139,6 +140,7 @@ declare const fullApi: ApiFromModules<{
   sweep: typeof sweep;
   think: typeof think;
   voice: typeof voice;
+  "words/careful": typeof words_careful;
   "words/check": typeof words_check;
   "words/model": typeof words_model;
   "words/read": typeof words_read;

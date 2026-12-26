@@ -1,9 +1,9 @@
-import { LeverError, pull } from "../levers.ts";
 import { measure } from "../measure.ts";
 import type { Measure } from "../measure.ts";
 import { troubles } from "../problems.ts";
 import type { Temper } from "../tempers.ts";
 import type { Day } from "../types.ts";
+import { follow } from "./pulls.ts";
 import type { Plan, Pull } from "./pulls.ts";
 
 /** Fewer minutes than this and nobody notices that the plan does more of what its name says. */
@@ -49,15 +49,10 @@ const hasReason = (now: Measure, less: Measure, temper: Temper) =>
   temper.does(now) - temper.does(less) >= CLEARLY || less.heaviest > now.heaviest;
 
 function make(before: Day, pulls: Pull[]): Tried {
-  let day = before;
-  try {
-    for (const { name, args } of pulls) day = pull(day, name, args).day;
-  } catch (e) {
-    if (e instanceof LeverError) return null;
-    throw e;
-  }
-  const found = troubles(day, before);
-  return { plan: { pulls, day }, problems: found.length, measure: measure(before, day, found) };
+  const plan = follow(before, pulls);
+  if (!plan) return null;
+  const found = troubles(plan.day, before);
+  return { plan, problems: found.length, measure: measure(before, plan.day, found) };
 }
 
 /** What may be too much: one lever, everything that happens to one thing, or to two things that only make room for each other. */

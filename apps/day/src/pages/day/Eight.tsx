@@ -4,6 +4,7 @@ import { arrange, bounds, type Span } from "../../land";
 import { useTrack } from "../../land/Stage";
 import { InCopy } from "../../live/day";
 import type { DayApp, Plan } from "../../live/types";
+import { Steer } from "./Asked";
 import { Care } from "./Care";
 import { Tell } from "./Dock";
 import { Ruler } from "./Ruler";
@@ -17,10 +18,11 @@ type Props = {
   plans: Plan[];
   open(key: string): void;
   back(): void;
-  help(who: string): void;
+  help(says: string): void;
+  takeBack(wish: string): void;
 };
 export function Eight(props: Props) {
-  const { plans, app, real, back, help } = props;
+  const { plans, app, real, back, help, takeBack } = props;
   const ready = plans.filter((p) => p.doing === null).length;
   const done = ready === plans.length;
   const rows = useMemo(() => daysOf(plans), [plans]);
@@ -54,6 +56,7 @@ export function Eight(props: Props) {
           </h1>
           <p>{summary}. Colour shows changes.</p>
         </div>
+        <Steer app={app} takeBack={takeBack} tell={done && successes.length ? help : undefined} />
         <div className="another">
           {app.state!.sample && app.state!.mine && (
             <button className="quiet" onClick={app.restart}>
@@ -108,7 +111,9 @@ function Row({ app, real, plan, same, box, span, order, plans, open }: RowProps)
       <button disabled={pending || plan.failed} onClick={() => open(plan.key)} title={madeBy(plan)}>
         <span className="row-name" style={{ width: mobile ? "100%" : names }}>
           <strong>{plan.name}</strong>
-          <span className={!pending && plan.problems.length ? "warning" : ""}>{says}</span>
+          <span className={!pending && (plan.problems.length || plan.unkept.length) ? "warning" : ""}>
+            {says}
+          </span>
           {same > 0 && <small>{same === 1 ? "One more agrees" : same + " more agree"}</small>}
           <span className="unseen">
             {madeBy(plan)} {plan.changes.map((c) => c.says).join(" ")}

@@ -2,6 +2,8 @@
 /** Planning 24 things takes the rules about 0.4 s, and 40 take 2 s. Convex stops a function after one. */
 export const THINGS = 24,
   PEOPLE = 24;
+/** Things people ask of every plan. More than this is a plan of their own. */
+export const WISHES = 12;
 /** People an account keeps between days. */
 export const PEOPLE_KEPT = 100;
 export const NAME_CHARS = 40,

@@ -5,6 +5,8 @@ import { promise } from "../promise.ts";
 import type { Temper } from "../tempers.ts";
 import { considerate } from "../their-day.ts";
 import type { Day, Thing } from "../types.ts";
+import { asAsked } from "../wishes/as-asked.ts";
+import { granted } from "../wishes/possible.ts";
 import { isAlike } from "./apart.ts";
 import { withYourPeople } from "./keeping.ts";
 import { trimmer } from "./needed.ts";
@@ -18,9 +20,14 @@ const CLEARLY = 15;
 /**
  * When little is broken there is one short way to repair it, and everybody finds it. Then a planner goes further with what
  * its name says: Jo takes the afternoon as well, or the dinner that was put off is back on. Null when it can't, and then
- * two planners agree. No plan is made that is only different. `others` is what the others made of this day.
+ * two planners agree. No plan is made that is only different. `all` is what the others made of this day.
  */
-export function further(before: Day, temper: Temper, others: readonly Day[]): Plan | null {
+export function further(real: Day, temper: Temper, all: readonly Day[]): Plan | null {
+  const [before, ...others] = granted(real, ...all) as [Day, ...Day[]];
+  return asAsked(real, before, goFurther(before, temper, others));
+}
+
+function goFurther(before: Day, temper: Temper, others: readonly Day[]): Plan | null {
   const isNew = (day: Day) => !others.some((other) => isAlike(before, day, other));
   const own = plan(before, temper.key);
   if (!own.pulls.length || troubles(own.day, before).length) return null;

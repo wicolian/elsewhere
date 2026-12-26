@@ -1,6 +1,6 @@
 // "Give me eight days that still work." An ask opens a copy of the day for each agent and merges the one you keep.
 // elsewhere-ignore-file: this is about plans, so none of it is ever inside one
-import { applyShock, plan, problems, SAMPLES, TEMPERS, toTell } from "day-rules";
+import { applyShock, choiceIn, needsPlan, plan, problems, SAMPLES, TEMPERS, toTell } from "day-rules";
 import type { Day } from "day-rules";
 import { v } from "convex/values";
 import { enter, key, newToken, refuse } from "./access";
@@ -33,7 +33,10 @@ export async function startAsk(ctx: MutationCtx, id: Id<"days">, who: Who): Prom
   if ((await readingOf(ctx, day._id))?.text != null)
     refuse("Your words are still being read. Ask again in a moment.");
   const now = await load(ctx, day);
-  if (!problems(now).length) refuse("Nothing is wrong with this day. Say what happened first.");
+  if (!needsPlan(now)) refuse("Nothing is wrong with this day. Say what happened first.");
+  // Nobody can plan you into two places at once. First you choose, and then the rest can be planned.
+  const choice = choiceIn(now);
+  if (choice && choice.things.length > 1) refuse(choice.says);
   await atMostForAll(ctx, "ask", day.account ?? day.visitor ?? day._id, {
     visitor: "That is all the plans for this hour.",
     all: "That is all the plans we can make today.",
@@ -98,7 +101,8 @@ function recordingOf(row: Doc<"days">, now: Day) {
   const [shock, ...more] = row.shocks;
   const sample = SAMPLES.find(({ key }) => key === row.sample),
     trouble = sample?.shocks.find(({ key }) => key === shock);
-  if (!sample || !trouble || more.length) return undefined;
+  // A run from before they asked for anything knows nothing of it.
+  if (!sample || !trouble || more.length || now.wishes) return undefined;
   const fresh = applyShock(sample.day, trouble);
   const isFresh =
     shapeOf(now) === shapeOf(fresh) &&
@@ -117,11 +121,12 @@ export const current = query({
     (await openAsk(ctx, (await enter(ctx, id, who, "see")).day._id))?._id ?? null,
 });
 
+const NOTHING_YET = { shape: null, problems: [], changes: [], letters: [], measure: null, unkept: [] };
 export const view = query({
   args: { ask: v.id("asks"), ...key },
   handler: async (ctx, { ask: id, ...who }) => {
     const ask = (await ctx.db.get("asks", id)) ?? refuse(OVER);
-    const { day } = await enter(ctx, ask.day, who, "see");
+    const { day, owner } = await enter(ctx, ask.day, who, "see");
     const agents = isOpen(ask) || ask.kept ? await agentsOf(ctx, ask._id) : [];
     const isPlayed = agents.some(({ mode }) => mode === "replay");
     const { model, on } = (isPlayed && recordedFor(day)) || { model: null, on: null };
@@ -135,8 +140,12 @@ export const view = query({
       readyAt: ask.readyAt,
       agents: agents.map(({ index, world, state, mode, fixedByRules, doing, outcome, rank }) => {
         const { key, name, says } = TEMPERS[index]!;
-        const result = outcome ?? { shape: null, problems: [], changes: [], letters: [], measure: null };
-        return { key, name, says, world, state, mode, fixedByRules, doing, rank, ...result };
+        const { unkept = [], ...result } = outcome ?? { ...NOTHING_YET };
+        return {
+          ...{ key, name, says, world, state, mode, fixedByRules, doing, rank, ...result },
+          /** What they asked of every plan and this one does not do. Not for guests: it may be about them. */
+          unkept: owner ? unkept : [],
+        };
       }),
     };
   },
@@ -145,22 +154,23 @@ export const view = query({
 /** The plan, its ask and its day, for somebody who may see it. Every plan of an ask that is over is gone. */
 async function planOf(ctx: QueryCtx, world: string, who: Who, to: "see" | "change") {
   const agent = (await agentIn(ctx, world)) ?? refuse(OVER);
-  const { day } = await enter(ctx, agent.day, who, to);
+  const { day, owner } = await enter(ctx, agent.day, who, to);
   const ask = await ctx.db.get("asks", agent.ask);
   if (!ask || !isOpen(ask)) refuse(OVER);
-  return { agent, ask, day };
+  return { agent, ask, day, owner };
 }
 
 /** What keeping this plan would do, and what stands in the way right now. */
 export const review = query({
   args: { world: v.string(), ...key },
   handler: async (ctx, { world, ...who }) => {
-    const { agent, day } = await planOf(ctx, world, who, "see");
+    const { agent, day, owner } = await planOf(ctx, world, who, "see");
     const people = new Map((await load(ctx, day)).people.map((person) => [person.key, person.name]));
     return {
       name: temperOf(agent).name,
       changes: agent.outcome?.changes ?? [],
       problems: agent.outcome?.problems ?? [],
+      unkept: owner ? (agent.outcome?.unkept ?? []) : [],
       letters: (agent.outcome?.letters ?? []).map((letter) => ({
         ...letter,
         name: people.get(letter.to) ?? letter.to,

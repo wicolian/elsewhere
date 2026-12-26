@@ -2,7 +2,7 @@
 // and the messages to pass on. All of it follows from what happens to the day, wherever it happens. Somebody can text the
 // trouble, keep a plan on the page, and still hear in the chat that Jo said yes.
 // elsewhere-ignore-file: a phone is no part of a day, so no plan has to remember it
-import { inside, problems } from "day-rules";
+import { inside, needsPlan, problems } from "day-rules";
 import { ConvexError, v } from "convex/values";
 import { asPhone } from "../access";
 import { internal } from "../_generated/api";
@@ -65,9 +65,14 @@ export const read = internalMutation({
     if (!row || phone.waits !== "reading") return null;
     const reading = await readingOf(ctx, row._id);
     if (reading?.text) return null; // There is more to read already, and news of that will come.
-    const note = reading?.unsure.join(" ") ?? "";
+    const asked = (reading?.questions ?? []).map(({ says }) => says);
+    const note = [
+      ...(reading?.unsure ?? []),
+      ...asked,
+      ...(asked.length ? [`Tap the answer: ${lookAt(phone)}`] : []),
+    ].join(" ");
     const day = await load(ctx, row);
-    if (!problems(day).length) {
+    if (!needsPlan(day)) {
       await ctx.db.patch("phones", id, { waits: null });
       await say(ctx, phone.space, note || "Noted. Your day still works.");
       return null;

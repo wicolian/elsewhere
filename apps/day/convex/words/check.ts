@@ -2,10 +2,10 @@
 // same for both, because neither is to be trusted: one makes things up, and the other misunderstands.
 // The browser shows what the rules make of it while somebody types, and that is the very day they get: whatever the rules
 // found goes through here unchanged, down to its keys and colours.
-import { applyShock, HOME, nameOf, read } from "day-rules";
-import type { Block, Day, Person, Reading, Shock, Thing } from "day-rules";
+import { applyShock, HOME, nameOf, read, wishesIn, withWishes } from "day-rules";
+import type { Block, Day, Person, Reading, Shock, Thing, Wanted } from "day-rules";
 import type { Infer } from "convex/values";
-import { PEOPLE, THINGS, TITLE_CHARS } from "../sizes";
+import { PEOPLE, THINGS, TITLE_CHARS, WISHES } from "../sizes";
 import type { found } from "../schema";
 
 export type Found = Infer<typeof found>;
@@ -18,22 +18,25 @@ const NAME_CHARS = 40,
   LATEST = 36 * 60,
   MORNING = 6 * 60,
   NOT_SURE = 5,
-  FARTHEST = 240;
+  FARTHEST = 240,
+  MOST_EARLY = 180;
 const line = (text: string, most: number) => text.replace(/\s+/g, " ").trim().slice(0, most);
 const isMinute = (at: number) => Number.isInteger(at) && at >= 0 && at <= LATEST;
 const isSpan = (from: number, until: number) => isMinute(from) && isMinute(until) && from < until;
 
 /** What the rules make of somebody's words. A day that is still to come begins at 6, not in the evening they talk about it. */
-export function hear(before: Day, text: string): Reading {
+export function hear(before: Day, text: string): Reading & { wishes: Wanted[] } {
   const minute = before.minute < 0 ? MORNING : before.minute;
-  const heard = read(text, { minute, day: { ...before, minute } });
-  return { ...heard, day: { ...heard.day, minute: before.minute } };
+  // While somebody types a new day there is nothing yet that could stay or wait.
+  const { wishes, rest } = before.things.length ? wishesIn(before, text) : { wishes: [], rest: text };
+  const heard = read(rest, { minute, day: { ...before, minute } });
+  return { ...heard, wishes, day: { ...heard.day, minute: before.minute } };
 }
 
 /** What the rules read in it, and the keys of the things whose time was a guess that could as well have been another. */
 export function byRules(
   before: Day,
-  { day, shock, pieces, unsure }: Reading,
+  { day, shock, pieces, unsure, wishes }: ReturnType<typeof hear>,
 ): { found: Found; guessed: string[] } {
   const isNew =
     (all: { key: string }[]) =>
@@ -50,13 +53,15 @@ export function byRules(
         .filter(({ who, blocks }) => JSON.stringify(blocks) !== JSON.stringify(blocksOf(before, who))),
       travel: day.travel === before.travel ? null : day.travel,
       shock,
+      ...(wishes.length ? { wishes } : {}),
       unsure: unsure.map(({ says }) => says),
     },
     guessed: pieces.flatMap(({ from, thing }) => (thing !== null && asked.has(from) ? [thing] : [])),
   };
 }
 
-export function takeIn(before: Day, { people, things, busy, travel, shock, unsure }: Found): Read {
+export function takeIn(before: Day, found: Found): Read {
+  const { people, things, busy, travel, shock, unsure } = found;
   const left: string[] = [];
   // Somebody the day knows already is that person, whatever the reader calls them.
   const known = new Map(before.people.map(({ key }) => [key, key]));
@@ -100,6 +105,8 @@ export function takeIn(before: Day, { people, things, busy, travel, shock, unsur
         firm: [...new Set(thing.firm)],
         state: "on",
         stuck: null,
+        ...(thing.early ? { early: Math.min(thing.early, MOST_EARLY) } : {}),
+        ...(thing.sure ? { sure: true } : {}),
         where:
           place === "home" ? HOME : place === "online" ? "Online" : line(thing.where, TITLE_CHARS) || title,
         with: [...new Set(thing.with.map(who))].filter((one): one is string => one !== null && one !== doer),
@@ -119,14 +126,24 @@ export function takeIn(before: Day, { people, things, busy, travel, shock, unsur
   day.blocks = [...day.blocks, ...blocksIn(day, hours, who)];
   const trouble =
     shock && whatIsLeft(day, { ...shock, add: accept(shock.add) }, who, (key) => names.get(key) ?? null);
+  const now = trouble ? applyShock(day, trouble) : day,
+    asked = withWishes(
+      now,
+      wishesOf(found, who, (key) => names.get(key) ?? null),
+    );
+  if (asked.wishes && asked.wishes.length > WISHES) {
+    left.push(`That is more than I can keep in mind. A day holds ${WISHES} wishes at most.`);
+    asked.wishes = asked.wishes.slice(0, WISHES);
+  }
   return {
-    day: trouble ? applyShock(day, trouble) : day,
+    day: asked,
     unsure: [...left, ...unsure.map((one) => line(one, WHY_CHARS))].slice(0, NOT_SURE),
     changed:
       day.things.length > before.things.length ||
       all.length > before.people.length ||
       busy.length > 0 ||
-      trouble !== null,
+      trouble !== null ||
+      asked !== now,
   };
 }
 
@@ -150,6 +167,7 @@ export function mergeReadings({ found: sure, guessed }: ReturnType<typeof byRule
       ...more.things.filter((one) => !isKnown(one)),
     ],
     ...{ busy: sure.busy, travel: sure.travel, shock: sure.shock ?? more.shock },
+    ...(sure.wishes ? { wishes: sure.wishes } : {}),
     unsure: more.unsure,
   };
 }
@@ -157,6 +175,16 @@ export function mergeReadings({ found: sure, guessed }: ReturnType<typeof byRule
 type Find = (key: string) => string | null;
 const wayOf = (minutes: number | null) =>
   minutes !== null && minutes >= 0 && minutes <= FARTHEST ? Math.round(minutes) : null;
+
+/** What they ask for about people and things there are, and hours there are. */
+const wishesOf = ({ wishes = [] }: Found, who: Find, what: Find): Wanted[] =>
+  wishes.flatMap((one): Wanted[] => {
+    if (one.kind === "spare") return who(one.who) ? [{ ...one, who: who(one.who)! }] : [];
+    if (one.kind === "keep" || one.kind === "wait")
+      return what(one.thing) ? [{ ...one, thing: what(one.thing)! }] : [];
+    if (one.kind === "free") return isSpan(one.from, one.until) ? [one] : [];
+    return one.kind === "home" && !isMinute(one.from) ? [] : [one];
+  });
 
 /** The hours that people of this day can't, under keys that nobody has yet. */
 function blocksIn(day: Day, blocks: Block[], who: Find): Block[] {
@@ -188,7 +216,10 @@ function whatIsLeft(day: Day, shock: Shock, who: Find, what: Find): Shock | null
     why: line(why, WHY_CHARS) || "It can't happen.",
   }));
   const travel = wayOf(shock.travel);
-  if (!blocks.length && !move.length && !stuck.length && !shock.add.length && travel === null) return null;
+  const rides = (shock.rides ?? []).flatMap((one) => what(one) ?? []);
+  const gone = (shock.gone ?? []).flatMap((one) => what(one) ?? []);
+  if (!gone.length && !blocks.length && !move.length && !stuck.length && !shock.add.length && travel === null)
+    return null;
   return {
     says: line(shock.says, WHY_CHARS) || "My day just changed.",
     blocks,
@@ -196,6 +227,8 @@ function whatIsLeft(day: Day, shock: Shock, who: Find, what: Find): Shock | null
     move,
     stuck,
     travel,
+    ...(rides.length ? { rides } : {}),
+    ...(gone.length ? { gone } : {}),
   };
 }
 

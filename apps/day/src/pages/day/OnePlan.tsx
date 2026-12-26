@@ -70,6 +70,7 @@ export function OnePlan({ app, real, plan, back }: Props) {
           {why}
         </p>
       )}
+      {!why && plan.unkept.map(({ wish, says }) => <p key={wish}>{says}</p>)}
       <div className="keep">
         {undo && mine && (
           <button className="quiet" onClick={() => void move(undo, true)}>

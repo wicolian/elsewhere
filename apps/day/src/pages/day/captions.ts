@@ -12,7 +12,7 @@ import {
   type Unkept,
 } from "day-rules";
 import type { Plan } from "../../live/types";
-import { shifts } from "./trade";
+import { decision, shifts } from "./trade";
 import { clamp, type Model, place } from "../../land/layout";
 
 export function title(t: Thing) {
@@ -39,7 +39,7 @@ export function difference(day: Day, t: Thing, was?: Thing) {
 export const canBeKept = ({ never }: Unkept) => !never;
 
 /** Your own people first, and then the dentist. */
-const named = (day: Day, letters: Plan["letters"]) =>
+const named = (day: Day, letters: { to: string }[]) =>
   letters
     .map(({ to }) => day.people.find(({ key }) => key === to))
     .filter((person) => person !== undefined)
@@ -120,6 +120,36 @@ const inLine = (says: string[]) => says.map((one, i) => (i ? one.replace(/^You\b
 const some = (words: string[], most: number) =>
   words.length > most ? [...words.slice(0, most), `${words.length - most} more`] : words;
 
+/** Who looks after whom because of this plan. */
+const helpIn = (day: Day, touched: Set<string>) =>
+  shifts(day)
+    .filter(({ doer, thing }) => doer !== "you" && touched.has(thing))
+    .map(
+      ({ doer, what, from, until }) => `${nameOf(day, doer)} ${what} from ${clock(from)} to ${clock(until)}`,
+    );
+
+type Told = { changes: { thing: string }[]; letters: { to: string; asks: boolean }[] };
+/** The same as on its card, short enough to say out loud. The server says it too, so nobody can make a planner say anything else. */
+export function inOneBreath(real: Day, day: Day, { changes, letters }: Told): string {
+  const touched = new Set(changes.map(({ thing }) => originOf(thing)));
+  const lost = day.things.filter((t) => t.state !== "on" && !t.light && touched.has(originOf(t.key)));
+  const asks = named(
+    day,
+    letters.filter((l) => l.asks),
+  );
+  return [
+    "I have a plan",
+    decision(real, day),
+    // The hours are on the card. Nobody remembers two of them.
+    helpIn(day, touched)[0]?.replace(/ from .*/, ""),
+    lost.length && `Not today: ${list(some(lost.map(title), 2))}`,
+    asks.length && `It works if ${list(asks)} ${asks.length > 1 ? "say" : "says"} yes`,
+  ]
+    .filter(Boolean)
+    .map((one) => `${one}.`)
+    .join(" ");
+}
+
 /** Why this plan, in the same few lines for every plan: what stays, what it costs, and who has to agree. */
 export function reasons(real: Day, day: Day, plan: Plan): { label: string; says: string }[] {
   const touched = new Set(plan.changes.map(({ thing }) => originOf(thing)));
@@ -128,11 +158,7 @@ export function reasons(real: Day, day: Day, plan: Plan): { label: string; says:
     .filter((t) => t.state === "on" && !t.light && t.weight < 3 && !touched.has(originOf(t.key)))
     .sort((a, b) => b.weight - a.weight || a.start - b.start)
     .map(title);
-  const care = shifts(day)
-    .filter(({ doer, thing }) => doer !== "you" && touched.has(thing))
-    .map(
-      ({ doer, what, from, until }) => `${nameOf(day, doer)} ${what} from ${clock(from)} to ${clock(until)}`,
-    );
+  const care = helpIn(day, touched);
   // What does not happen is the dearest part of a plan. It is never hidden in "2 more".
   const lost = day.things.filter((t) => t.state !== "on" && !t.light && touched.has(originOf(t.key)));
   const isLost = new Set(lost.map(({ key }) => key));

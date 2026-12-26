@@ -2,7 +2,7 @@
 // says what came of it. All at once or not at all, so a plan never breaks because somebody talked to it.
 // elsewhere-ignore-file: this is about plans, so none of it is ever inside one
 import { changes } from "day-rules";
-import type { Day } from "day-rules";
+import type { Day, TemperKey } from "day-rules";
 import { v } from "convex/values";
 import { enter, key, refuse } from "../access";
 import { internal } from "../_generated/api";
@@ -17,7 +17,8 @@ import { atMost, atMostForAll, limiter, SPEND_PER_TALK } from "../limits";
 import { load } from "../rows";
 import { pulled } from "../schema";
 import { TALK_CHARS } from "../sizes";
-import { doneAloud, pitchAloud, planAloud } from "./aloud";
+import { doneAloud, planAloud } from "./aloud";
+import { inOneBreath } from "../../src/pages/day/captions";
 import { after, followsFrom, missing } from "./rules";
 
 const OVER = "This plan is no longer open.";
@@ -151,14 +152,21 @@ export const what = v.union(v.literal("plan"), v.literal("pitch"), v.literal("an
 /** The words to say out loud, and who says them. */
 export const lines = internalMutation({
   args: { ...mine, what },
-  handler: async (ctx, { world, what, ...who }) => {
+  handler: async (ctx, { world, what, ...who }): Promise<{ text: string; temper: TemperKey }> => {
     const { agent, day, outcome } = await plan(ctx, world, who, "see");
-    const text = {
-      answer: agent.said,
-      pitch: pitchAloud(outcome.changes),
-      plan: planAloud(temperOf(agent).name, outcome.changes),
-    }[what];
-    if (!text) refuse("There is nothing to say yet.");
+    const pitch = async (): Promise<string> =>
+      inOneBreath(
+        await load(ctx, day),
+        await ctx.runQuery(internal.crew.dayIn, { world, day: day._id }),
+        outcome,
+      );
+    const text =
+      what === "answer"
+        ? agent.said
+        : what === "pitch"
+          ? await pitch()
+          : planAloud(temperOf(agent).name, outcome.changes);
+    if (!text) return refuse("There is nothing to say yet.");
     await atMostForAll(ctx, "speak", who.visitor ?? day._id, {
       visitor: "That is a lot of listening for one hour.",
       all: "The planners have lost their voice for today.",

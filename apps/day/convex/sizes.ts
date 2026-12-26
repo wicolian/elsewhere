@@ -16,6 +16,4 @@ export const NAME_CHARS = 40,
   /** One thing said to a planner. */
   TALK_CHARS = 300,
   /** What a planner says back out loud, about twenty seconds. */
-  ALOUD_CHARS = 300,
-  /** ... and when nobody asked it to: about eight seconds. */
-  PITCH_CHARS = 90;
+  ALOUD_CHARS = 300;

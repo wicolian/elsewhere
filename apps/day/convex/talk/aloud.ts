@@ -1,6 +1,6 @@
 // What a planner says out loud. What it did comes from the rules, word for word, so it never claims what it did not do.
 import type { Change } from "day-rules";
-import { ALOUD_CHARS, PITCH_CHARS } from "../sizes";
+import { ALOUD_CHARS } from "../sizes";
 
 type Said = Pick<Change, "says">;
 
@@ -21,13 +21,6 @@ export const planAloud = (name: string, changes: Said[]) =>
     changes.map(({ says }) => says),
     ALOUD_CHARS,
   )}`;
-
-/** The same in one breath, for whoever has just answered the phone and sees the plan for the first time. */
-export const pitchAloud = (changes: Said[]) =>
-  `I have a plan. ${few(
-    changes.map(({ says }) => says),
-    PITCH_CHARS,
-  )} Shall we?`;
 
 /** What it has just done because somebody asked. */
 export const doneAloud = (changes: Said[]) => `Done. ${briefly(changes)}`;

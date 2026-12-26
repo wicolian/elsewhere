@@ -318,10 +318,8 @@ function Row(props: RowProps) {
     >
       <button disabled={pending || plan.failed} onClick={() => open(plan.key)} title={madeBy(plan)}>
         <span className="row-name" style={{ width: mobile ? "100%" : names }}>
-          <small className="who">
-            <Mugshot of={plan.key} />
-            {plan.name}
-          </small>
+          <Mugshot of={plan.key} />
+          <small>{plan.name}</small>
           {pending ? (
             <span>{plan.doing}</span>
           ) : (

@@ -437,16 +437,45 @@ html:has(.comparison) {
 }
 
 /* The planners are somebody: each has a face, a voice and something it believes in. */
-.day .who {
-  display: flex;
+.day .row-name {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 8px;
   align-items: center;
-  gap: 8px;
+}
+.day .row-name > :not(.mugshot, .mugshot + small) {
+  grid-column: 1 / -1;
+}
+/* While they think there is nothing else to look at, so you see who is at it. */
+.day .plan-row.working .row-name {
+  column-gap: 14px;
+  align-content: center;
+  height: 100%;
+}
+.day .plan-row.working .mugshot {
+  grid-row: 1 / span 2;
+  width: 72px;
+  height: 72px;
+}
+.day .plan-row.working .mugshot ~ * {
+  grid-column: 2;
+}
+.day .plan-row.working small {
+  align-self: end;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 620;
+}
+.day .plan-row.working small + span {
+  align-self: start;
 }
 .mugshot {
   width: 30px;
   height: 30px;
   border-radius: 50%;
-  flex: none;
+  transition:
+    width 0.3s var(--ease),
+    height 0.3s var(--ease);
 }
 .day .working .mugshot {
   animation: ponder 1.1s ease-in-out infinite alternate;
@@ -495,6 +524,9 @@ html:has(.comparison) {
 .day .best {
   grid-template-columns: auto 1fr auto;
 }
+.day .best .why h2 {
+  margin-top: 5px;
+}
 .day .best .why b {
   color: var(--ink);
   font-weight: 620;
@@ -512,10 +544,21 @@ html:has(.comparison) {
     grid-template-columns: auto 1fr;
     column-gap: 10px;
   }
-  .day .best .take {
+  .day .best .why {
+    display: contents;
+  }
+  .day .best :is(.take, .why > :not(small:first-child, h2)) {
     grid-column: 1 / -1;
   }
+  .day .best .why > small:first-child {
+    align-self: end;
+  }
+  .day .best .why h2 {
+    margin: 0;
+    align-self: start;
+  }
   .day .best .pitch {
+    grid-row: 1 / span 2;
     width: 92px;
     height: 92px;
     border-radius: 18px;
@@ -523,5 +566,12 @@ html:has(.comparison) {
   .mugshot {
     width: 24px;
     height: 24px;
+  }
+  .day .plan-row.working .row-name {
+    height: auto;
+  }
+  .day .plan-row.working .mugshot {
+    width: 60px;
+    height: 60px;
   }
 }

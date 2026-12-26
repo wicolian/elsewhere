@@ -5,10 +5,7 @@ import { useVoice } from "../../live/speech/useVoice";
 import { sentence } from "../../live/problem";
 import type { Answer, DayApp, Plan } from "../../live/types";
 import { Mic } from "../../ui/Mic";
-import { Face } from "./Care";
-
-/** Two toys that are never somebody in a day, and look like the voices these planners have. */
-const REDHEADS = new Set(["ask", "home", "evening", "people"]);
+import { OnFilm } from "./Crew";
 
 type Props = { app: DayApp; plan: Plan; real: Day; day: Day; tell(problem: string): void };
 /** Whoever made this plan. Say what should be different, and it changes its plan and answers. */
@@ -17,6 +14,7 @@ export function Planner({ app, plan, real, day, tell }: Props) {
   const [text, write] = useState("");
   const [isThinking, think] = useState(false);
   const [answer, setAnswer] = useState<Answer & { isMute?: true }>();
+  const [isMoving, move] = useState(true);
   const voice = useVoice();
   const hint = useMemo(() => worthSaying(real, day), [real, day]);
   if (!talk) return null;
@@ -30,6 +28,7 @@ export function Planner({ app, plan, real, day, tell }: Props) {
     think(true);
     try {
       setAnswer(await answer());
+      move(true);
       write("");
       return true;
     } catch (error) {
@@ -76,7 +75,11 @@ export function Planner({ app, plan, real, day, tell }: Props) {
       aria-label="Talk to this planner"
     >
       <div className={`speech ${voice.state === "saying" ? "saying" : ""}`}>
-        <Face toy={REDHEADS.has(plan.key) ? 6 : 5} />
+        <OnFilm
+          of={plan.key}
+          does={voice.state === "saying" ? "talk" : isMoving ? "nod" : null}
+          ended={() => move(false)}
+        />
         <div className="says" role="status">
           {isThinking ? (
             <span className="thinking" aria-label="Thinking">

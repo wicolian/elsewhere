@@ -473,12 +473,11 @@
   padding: 10px 18px 4px 14px;
   text-align: left;
 }
-.day .speech .face {
-  width: 46px;
-  height: 52px;
-}
-.day .speech.saying .face {
-  animation: nod 0.62s ease-in-out infinite alternate;
+.day .speech video {
+  width: 76px;
+  height: 76px;
+  border-radius: 18px;
+  object-fit: cover;
 }
 .day .speech .says {
   flex: 1;
@@ -503,7 +502,7 @@
   justify-content: flex-start;
   gap: 4px 16px;
   margin: 0;
-  padding-left: 58px;
+  padding-left: 88px;
 }
 .day .speech .acts:empty {
   display: none;
@@ -529,15 +528,7 @@
 .day .planner .offers {
   display: grid;
   gap: 8px;
-  padding: 6px 14px 8px 72px;
-}
-@keyframes nod {
-  from {
-    transform: translateY(1px) rotate(-3deg);
-  }
-  to {
-    transform: translateY(-2px) rotate(3deg);
-  }
+  padding: 6px 14px 8px 102px;
 }
 .day .thinking {
   display: inline-flex;
@@ -643,9 +634,10 @@
     padding: 0;
     gap: 2px 8px;
   }
-  .day .speech .face {
-    width: 38px;
-    height: 44px;
+  .day .speech video {
+    width: 58px;
+    height: 58px;
+    border-radius: 15px;
   }
   /* Before anybody has said anything, the thing to tap says it all. */
   .day .planner:not(.answered):has(.chip) .says {
@@ -660,10 +652,10 @@
     padding-top: 4px;
   }
   .day .planner.answered .speech .acts {
-    padding-left: 46px;
+    padding-left: 66px;
   }
   .day .planner .offers {
-    padding: 2px 0 4px 46px;
+    padding: 2px 0 4px 66px;
   }
   .day .planner .line {
     order: 2;
@@ -698,7 +690,6 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .mic svg,
-  .day .speech .face,
   .day .thinking i {
     animation: none !important;
   }

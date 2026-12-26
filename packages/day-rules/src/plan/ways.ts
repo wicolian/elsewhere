@@ -4,11 +4,12 @@ import { cameFrom } from "../parts.ts";
 import { isAhead, troubles } from "../problems.ts";
 import { BROKEN } from "../tempers.ts";
 import type { Temper } from "../tempers.ts";
-import type { Day } from "../types.ts";
+import type { Day, Thing } from "../types.ts";
 import { granted } from "../wishes/possible.ts";
 import { isAlike } from "./apart.ts";
 import { trimmer } from "./needed.ts";
-import { options, put } from "./options.ts";
+import { options, put, takenOver } from "./options.ts";
+import type { Outcome } from "./options.ts";
 import { follow, replay, withReturns } from "./pulls.ts";
 import type { Pull } from "./pulls.ts";
 
@@ -46,22 +47,47 @@ export function ways(real: Day, now: Day, temper: Temper): Ways[] {
 /** `real` is the day the levers are for, and `day` the same one with their wishes in it. */
 function tryAll(before: Day, day: Day, real: Day) {
   const now = troubles(day, before).length;
-  return day.things
-    .filter((thing) => thing.state === "on" && isAhead(day, thing))
-    .map((thing) => {
-      const found = new Map<string, Tried>();
-      for (const rows of options(day, thing, cameFrom(before, thing) ?? thing)) {
-        const plan = replay(day, put(day, thing, rows)),
-          pulls = plan && withReturns(real, day, plan.pulls, [thing]);
-        if (!plan || !pulls?.length || (real !== day && !follow(real, pulls))) continue;
-        const left = troubles(plan.day, before);
-        const way = { pulls, fixes: now - left.length, measure: measure(before, plan.day, left) };
-        found.set(JSON.stringify(pulls), way);
+  const ahead = (one: Day) => one.things.filter((thing) => thing.state === "on" && isAhead(one, thing));
+  const origin = (thing: Thing) => cameFrom(before, thing) ?? thing;
+  type Step = Tried & { after: Day };
+  /** One thing done in some way, on a day where `first` was done already. */
+  const step = (from: Day, thing: Thing, rows: Outcome, first: Pull[] = []): Step | null => {
+    const plan = replay(from, put(from, thing, rows)),
+      more = plan && withReturns(real, from, plan.pulls, [thing]);
+    if (!plan || !more?.length) return null;
+    const pulls = [...first, ...more];
+    if ((real !== day || first.length) && !follow(real, pulls)) return null;
+    const left = troubles(plan.day, before);
+    return { pulls, fixes: now - left.length, measure: measure(before, plan.day, left), after: plan.day };
+  };
+  const stepsFor = (from: Day, thing: Thing, how: Outcome[], first?: Pull[]) => {
+    const found = new Map<string, Step>();
+    for (const rows of how) {
+      const one = step(from, thing, rows, first);
+      if (one) found.set(JSON.stringify(one.pulls), one);
+    }
+    return [...found.values()];
+  };
+  const all = ahead(day).map((thing) => ({
+    thing: thing.key,
+    ways: stepsFor(day, thing, options(day, thing, origin(thing))),
+  }));
+  if (now && !all.some(({ ways }) => ways.some(({ fixes }) => fixes > 0)))
+    // Nothing helps by itself: whoever could step in is needed somewhere else. So see what frees them, and tell both as one way.
+    for (const [i, thing] of ahead(day).entries())
+      for (const { pulls, after } of isInTrouble(day, before, thing)
+        ? stepsFor(day, thing, takenOver(day, thing, origin(thing)))
+        : []) {
+        const both = ahead(after)
+          .filter(({ key }) => key !== thing.key)
+          .flatMap((other) => stepsFor(after, other, options(after, other, origin(other)), pulls));
+        all[i]!.ways.push(...both.filter(({ fixes }) => fixes > 0));
       }
-      return { thing: thing.key, ways: [...found.values()] };
-    })
-    .filter(({ ways }) => ways.length > 0);
+  return all.filter(({ ways }) => ways.length > 0);
 }
+
+const isInTrouble = (day: Day, before: Day, thing: Thing) =>
+  troubles(day, before).some(({ things }) => things.some(({ key }) => key === thing.key));
 
 /**
  * A finished day without what it turned out not to need, as levers. A model solves one problem after the other, and what

@@ -126,6 +126,12 @@ function hands(day: Day, thing: Thing, was: Thing): Outcome[] {
   return found;
 }
 
+/** The same for everybody who may take it, also when something of theirs is in the way that would have to go first. */
+export const takenOver = (day: Day, thing: Thing, was: Thing): Outcome[] =>
+  helpers(day, thing, was)
+    .filter((who) => !hasSaidNo(day, thing, who))
+    .map((who) => [giveTo(thing, who)]);
+
 /** Can do nothing at all just then. That is also how a no is written down. */
 const hasSaidNo = (day: Day, thing: Thing, who: string) =>
   day.blocks.some((b) => b.who === who && b.where === null && b.from < thing.end && b.until > thing.start);

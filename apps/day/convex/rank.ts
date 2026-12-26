@@ -45,6 +45,7 @@ async function startOver(
     again: agent.again + 1,
     outcome: null,
     by: undefined,
+    begun: undefined,
     fixedByRules: agent.fixedByRules || (agent.mode !== "rules" && how.mode === "rules"),
   });
   return lease;

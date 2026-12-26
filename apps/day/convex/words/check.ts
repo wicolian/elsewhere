@@ -2,7 +2,17 @@
 // same for both, because neither is to be trusted: one makes things up, and the other misunderstands.
 // The browser shows what the rules make of it while somebody types, and that is the very day they get: whatever the rules
 // found goes through here unchanged, down to its keys and colours.
-import { applyShock, HOME, nameOf, read, whoIsOnlyMet, wishesIn, withWishes } from "day-rules";
+import {
+  applyShock,
+  HOME,
+  idleIn,
+  missedIn,
+  nameOf,
+  read,
+  whoIsOnlyMet,
+  wishesIn,
+  withWishes,
+} from "day-rules";
 import type { Block, Day, Person, Reading, Shock, Thing, Wanted } from "day-rules";
 import type { Infer } from "convex/values";
 import { PEOPLE, THINGS, TITLE_CHARS, WISHES } from "../sizes";
@@ -173,6 +183,37 @@ export function mergeReadings({ found: sure, guessed }: ReturnType<typeof byRule
     ...(sure.wishes ? { wishes: sure.wishes } : {}),
     unsure: more.unsure,
   };
+}
+
+/**
+ * What the careful reader left out and the rules read without any doubt is part of the day as well. The person sees it there,
+ * and that beats being told that nobody understood it.
+ */
+export function fillIn(before: Day, read: Found, text: string): Found {
+  return read.unsure.reduce((all: Found, says): Found => {
+    const missed = missedIn(says),
+      idle = idleIn(says)?.toLowerCase();
+    if (!missed && !idle) return all;
+    const { people, things, busy, travel, shock, unsure } = byRules(
+      before,
+      hear(before, missed ?? text),
+    ).found;
+    if (unsure.length || busy.length || travel !== null || shock) return all;
+    const who = people.find(({ name }) => name.toLowerCase() === idle)?.key;
+    const more = idle ? things.filter(({ doer }) => doer !== null && doer === who) : things;
+    // Half a sentence that was used already is not a second thing.
+    const does = (thing: Thing, all: { key: string; name: string }[]) =>
+      `${thing.start} ${all.find(({ key }) => key === thing.doer)?.name ?? thing.doer}`.toLowerCase();
+    const taken = new Set(all.things.map((one) => does(one, [...before.people, ...all.people])));
+    const isThere = more.some((one) => taken.has(does(one, [...before.people, ...people])));
+    if (!more.length || isThere) return all;
+    return {
+      ...all,
+      people: [...all.people, ...people],
+      things: [...all.things, ...more],
+      unsure: all.unsure.filter((one) => one !== says),
+    };
+  }, read);
 }
 
 type Find = (key: string) => string | null;

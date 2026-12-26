@@ -49,6 +49,7 @@ const planFrom = ({
   doing,
   rank,
   isFirst,
+  begun,
   ...result
 }: Agent): Omit<Plan, "earlier"> => ({
   ...{
@@ -64,7 +65,7 @@ const planFrom = ({
   doing: state === "working" ? doing : null,
   shape: state === "done" ? result.shape : null,
   failed: state === "failed",
-  by: mode === "rules" ? "rules" : fixedByRules ? "helped" : "ai",
+  by: mode === "rules" ? (begun ? "helped" : "rules") : mode === "replay" && fixedByRules ? "helped" : "ai",
   mind,
   unkept: result.unkept,
   untrue: state === "done" ? result.untrue : null,

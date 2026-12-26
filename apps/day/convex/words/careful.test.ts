@@ -175,3 +175,46 @@ test("a wish that could be about anybody is asked about, and the answer is a wis
   expect(after.day.wrong).toBeNull();
   expect(after.questions).toEqual([]);
 });
+
+test("a sentence the model left out is on the day when the rules understand it, and is told when they do not", async () => {
+  const text = "Statistics exam at 2. Grandma looks after Tim from 9 to 5. Blorp the zindle twice.";
+  const read = { things: [COURT_READ.things[1]!].map((one) => ({ ...one, said: "Statistics exam at 2" })) };
+  const { day, unsure } = await tell(await blank(), "day", text, read, read);
+  const look = day.things.find(({ start }) => start === 9 * 60)!;
+  const names = (keys: (string | null)[]) => keys.map((key) => day.people.find((p) => p.key === key)?.name);
+  expect(names([look.doer, ...look.with])).toEqual(["Grandma", "Tim"]);
+  expect(day.things.filter(({ title }) => title === "Statistics exam")).toHaveLength(1);
+  expect(unsure.join()).not.toMatch(/Grandma/);
+  expect(unsure.join()).toMatch(/zindle/);
+});
+
+test("somebody the model wrote down without a thing to do gets the thing that the rules read", async () => {
+  const text = "Work in the office 9 to 5. Grandma looks after Tim from 9 to 5.";
+  const read = {
+    people: ["Grandma", "Tim"].map((name) => ({
+      name,
+      role: name === "Tim" ? "child" : "adult",
+      side: "home",
+    })),
+    things: [
+      {
+        key: "work",
+        said: "Work in the office 9 to 5",
+        title: "Work",
+        place: "work",
+        start: "09:00",
+        end: "17:00",
+      },
+    ],
+    news: [
+      { what: "cannot", said: "Grandma looks after Tim from 9 to 5", why: "", who: "Grandma", from: "17:00" },
+    ],
+  };
+  const { day, unsure } = await tell(await blank(), "day", text, read, read);
+  expect(day.things.map(({ start, doer }) => [start, doer])).toEqual([
+    [9 * 60, "you"],
+    [9 * 60, "grandma"],
+  ]);
+  expect(day.people.map(({ name }) => name).sort()).toEqual(["Grandma", "Tim", "You"]);
+  expect(unsure).toEqual([]);
+});

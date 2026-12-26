@@ -15,7 +15,7 @@ import { openAsk } from "../desk";
 import { stopAsk } from "../agents/copies";
 import { atMostForAll, limiter, READ_MS, SPEND_PER_READING } from "../limits";
 import { tellPhone } from "../phone/phones";
-import { byRules, hear, takeIn, mergeReadings } from "./check";
+import { byRules, fillIn, hear, takeIn, mergeReadings } from "./check";
 import type { Found, Read } from "./check";
 import { load, save } from "../rows";
 import { found } from "../schema";
@@ -120,9 +120,10 @@ export const carefully = internalMutation({
     const { reading, row } = await stillOpen(ctx, id);
     if (!reading) return;
     const before = await load(ctx, row);
-    if (read)
-      await close(ctx, reading, row, before, takeIn(before, read, reading.text), read.questions ?? []);
-    else {
+    if (read) {
+      const all = reading.what === "day" ? fillIn(before, read, reading.text) : read;
+      await close(ctx, reading, row, before, takeIn(before, all, reading.text), read.questions ?? []);
+    } else {
       const taken = takeIn(before, byRulesOf(before, reading.text).found, reading.text);
       taken.unsure.push("I could not read this as carefully as I wanted to. Check that the day is right.");
       await close(ctx, reading, row, before, taken, []);

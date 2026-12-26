@@ -54,6 +54,6 @@ export type { Choice } from "./told/choice.ts";
 export { nobodyMoves } from "./told/nobody-moves.ts";
 export { HOLDS, NEWS, QUESTIONS, WISHES, written } from "./told/told.ts";
 export type { Does, Question, Told, ToldNews, ToldThing, ToldWish } from "./told/told.ts";
-export { settle } from "./told/settle.ts";
+export { idleIn, missedIn, settle } from "./told/settle.ts";
 export type { Settled } from "./told/settle.ts";
 export * from "./team/index.ts";

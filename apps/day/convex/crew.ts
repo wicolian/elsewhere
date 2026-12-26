@@ -270,6 +270,7 @@ export async function handToRules(ctx: MutationCtx, agent: Doc<"agents">) {
     lease: taken.lease,
     mode: "rules",
     fixedByRules: agent.fixedByRules || agent.mode !== "rules",
+    begun: agent.begun || (agent.mode !== "rules" && !!agent.outcome?.changes.length),
     state: "working",
     todo: null,
   });

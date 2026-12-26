@@ -285,6 +285,8 @@ export default defineSchema({
     mode: words("ai", "rules", "replay"),
     state: words("working", "done", "failed"),
     fixedByRules: v.boolean(),
+    /** The rules went on from what a model had done in this copy. */
+    begun: v.optional(v.boolean()),
     /** The model that thought for it, when that was not the one that thinks for all. */
     by: v.optional(v.string()),
     doing: v.string(),

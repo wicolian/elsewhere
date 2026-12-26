@@ -121,9 +121,7 @@ const others = (busy: number) =>
 function whoPlanned(plans: Plan[]): string {
   if (plans.some((p) => p.earlier)) return "Includes recorded AI runs";
   if (plans.every((p) => p.by === "rules")) return "Planned by rules";
-  const ai = plans.filter((p) => p.by === "ai").length;
-  if (ai === plans.length) return "Eight AI planners";
-  return ai ? `${ai} by AI, ${plans.length - ai} by rules` : "Eight AI planners, finished by rules";
+  return plans.every((p) => p.by === "ai") ? "Eight AI planners" : "Eight AI planners, helped by rules";
 }
 
 const agree = (same: number) =>

@@ -166,14 +166,13 @@ function helpers(day: Day, thing: Thing, was: Thing): string[] {
 export function busy(day: Day, who: string, thing: Thing): Span[] {
   const spans: Span[] = [{ from: -Infinity, to: soonest(day, thing, who) }];
   for (const other of day.things) {
-    if (
-      other.key === thing.key ||
-      other.state !== "on" ||
-      !isAhead(day, other) ||
-      !inThing(other, who) ||
-      fitTogether(thing, other)
-    )
-      continue;
+    if (other.key === thing.key || other.state !== "on" || !isAhead(day, other)) continue;
+    if (other.ride === who) {
+      // Dad drives you to the pitch, so he is not at home with Leo then.
+      const { start, end } = wayTo(day, other);
+      spans.push({ from: start, to: end });
+    }
+    if (!inThing(other, who) || fitTogether(thing, other)) continue;
     spans.push({
       from: other.start - wayBetween(day, thing, other),
       to: other.end + wayBetween(day, other, thing),

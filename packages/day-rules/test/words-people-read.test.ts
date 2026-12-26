@@ -113,3 +113,18 @@ it("to the boss, breakfast with the boss is just breakfast", () => {
   );
   expect(letter?.text).toBe("Hi. Trains are on strike. Can we do breakfast another day? Let me know.");
 });
+
+it("two parts of one thing that follow each other with the same person read as one", () => {
+  const { day, shocks } = SAMPLES.find((s) => s.key === "parent")!;
+  const broken = applyShock(
+    day,
+    shocks.find((s) => s.key === "fever")!,
+  );
+  const before = pull(broken, "hand", { thing: "care", to: "dad" }).day;
+  const cut = pull(before, "split", { thing: "care", at: 12 * 60 + 30, to: "jo" }).day;
+  const said = (now: Day) => changes(before, now).map((c) => c.says);
+  expect(said(cut)).toHaveLength(2);
+  const parts = cut.things.filter((t) => t.light).map((t) => t.key);
+  const yours = parts.reduce((now, thing) => pull(now, "hand", { thing, to: "you" }).day, cut);
+  expect(said(yours)).toEqual(["You look after Leo instead of Dad."]);
+});

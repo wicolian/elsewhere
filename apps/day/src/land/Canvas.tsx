@@ -59,10 +59,13 @@ export function Canvas({ paint, className = "", style, label }: Props) {
       previous = performance.now();
       request();
     };
-    const inView = new IntersectionObserver(([entry]) => {
-      visible = !!entry?.isIntersecting;
-      resume();
-    });
+    const inView = new IntersectionObserver(
+      ([entry]) => {
+        visible = !!entry?.isIntersecting;
+        resume();
+      },
+      { rootMargin: "240px" },
+    );
     const resize = new ResizeObserver(request);
     inView.observe(canvas);
     resize.observe(canvas);

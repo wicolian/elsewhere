@@ -44,7 +44,7 @@ async function startOver(ctx: MutationCtx, agent: Agent, how: Pick<Agent, "mode"
     again: agent.again + 1,
     outcome: null,
     fixedByRules: agent.fixedByRules || (agent.mode !== "rules" && how.mode === "rules"),
-    doing: "Another plan is the same, so making a different one",
+    doing: "Same as another plan, so trying again",
   });
   return lease;
 }

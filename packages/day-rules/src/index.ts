@@ -8,6 +8,7 @@ export { LEVERS, LeverError, pull } from "./levers.ts";
 export type { Lever, LeverName } from "./levers.ts";
 export { changedRows, changes } from "./changes.ts";
 export type { Change } from "./changes.ts";
+export { originOf } from "./parts.ts";
 export { letters } from "./letters.ts";
 export type { Letter, Said } from "./letters.ts";
 export { toTell } from "./to-tell.ts";

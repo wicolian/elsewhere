@@ -1,4 +1,4 @@
-import { clock, nameOf, type Thing } from "day-rules";
+import { clock, nameOf, originOf, type Thing } from "day-rules";
 import { hourPos, type Model } from "../../land";
 
 export function Face({ ink }: { ink: number }) {
@@ -45,7 +45,7 @@ export function Care({ model, row = false }: { model: Model; row?: boolean }) {
         (t) =>
           who(t) &&
           model.real?.things.find((b) => b.key === t.key)?.doer !== t.doer &&
-          (t.doer !== "you" || model.real?.things.some((b) => b.key === t.key)),
+          (t.doer !== "you" || model.real?.things.some((b) => originOf(b.key) === originOf(t.key))),
       ),
     );
     const top = land.y + land.u * 0.988;

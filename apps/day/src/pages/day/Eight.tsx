@@ -37,7 +37,9 @@ export function Eight(props: Props) {
     : !byModel
       ? "Planned by rules"
       : finished
-        ? `Eight AI planners, ${finished} finished by rules`
+        ? ai
+          ? `${ai} by AI, ${finished} by rules`
+          : "Eight AI planners, finished by rules"
         : "Eight AI planners";
   return (
     <main className="comparison">

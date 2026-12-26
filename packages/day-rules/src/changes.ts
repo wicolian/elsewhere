@@ -39,15 +39,34 @@ export function changedRows(before: Day, after: Day): { people: Person[]; things
 /** What is different, one sentence a change, in the order of the day. */
 export function changes(before: Day, after: Day): Change[] {
   const old = new Map(before.things.map((t) => [t.key, t]));
-  const cut = new Set(after.things.filter((t) => !old.has(t.key)).map((t) => cameFrom(before, t)?.key));
-  return [...after.things]
-    .sort((a, b) => a.start - b.start)
-    .flatMap((now) => {
-      const was = old.get(now.key);
-      if (was === now) return [];
-      if (!was) return [fresh(after, now, cameFrom(before, now) !== undefined)];
-      return differences(after, was, now, cut.has(now.key));
-    });
+  const things = asOne(old, after.things);
+  const cut = new Set(things.filter((t) => !old.has(t.key)).map((t) => cameFrom(before, t)?.key));
+  return things.flatMap((now) => {
+    const was = old.get(now.key);
+    if (was === now) return [];
+    if (!was) return [fresh(after, now, cameFrom(before, now) !== undefined)];
+    return differences({ ...after, things }, was, now, cut.has(now.key));
+  });
+}
+
+/** In the order of the day. Two new parts that follow each other, with the same person at the same place, are one thing to whoever reads it. */
+function asOne(old: ReadonlyMap<string, Thing>, things: readonly Thing[]): Thing[] {
+  const joined: Thing[] = [];
+  for (const thing of [...things].sort((a, b) => a.start - b.start)) {
+    const at = joined.findIndex(
+      (t) =>
+        !old.has(thing.key) &&
+        originOf(t.key) === originOf(thing.key) &&
+        t.state === "on" &&
+        thing.state === "on" &&
+        t.end === thing.start &&
+        t.doer === thing.doer &&
+        t.where === thing.where,
+    );
+    if (at < 0) joined.push(thing);
+    else joined[at] = { ...joined[at]!, end: thing.end };
+  }
+  return joined;
 }
 
 const from = (thing: Thing) => `from ${clock(thing.start)} to ${clock(thing.end)}`;

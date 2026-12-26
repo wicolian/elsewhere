@@ -36,7 +36,7 @@ export function noWay(made: MadeUp): Thing[] | null {
   const ways = (span: Span, start: number, end = start + STEP): Thing[] => {
     const { was } = span,
       at = { start, end };
-    const doers = day.people.filter((p) => p.role !== "child" && !whyNotBy(made, was, p));
+    const doers = day.people.filter((p) => p.role !== "child" && !whyNotBy(made, was, p, start));
     const places = [
       { place: was.place, where: was.where, stuck: isLater(was, span.start, span.end) ? null : was.stuck },
       ...otherPlaces(made, was).map((p) => ({ ...p, stuck: null })),

@@ -1,11 +1,11 @@
 {
   "title": "1,000 made-up days that fell apart",
   "says": [
-    "A script made up 1,000 days with 5 to 14 things in them, and something went wrong in every one. 65 of them can't be saved by anybody, and there is a proof for each. Of the other 935, all eight plans work on 935.",
+    "A script made up 1,000 days with 5 to 14 things in them, and something went wrong in every one. 83 of them can't be saved by anybody, and there is a proof for each. Of the other 917, all eight plans work on 917.",
     "A plan works when nobody is in two places at once, everybody has time for the trip, nothing that has to happen today is left out, no shop is closed, and nobody does what only you can do. A second checker decides that. It shares no code with the planner, and it knows opening hours and other things the planner is never told.",
-    "All eight plans together take 114 milliseconds on a normal day and 665 on a hard one (1 in 20 takes longer), on a busy shared server.",
+    "All eight plans together take 112 milliseconds on a normal day and 549 on a hard one (1 in 20 takes longer), on a busy shared server.",
     "We made up the days and wrote the second checker too, so this shows that the plans hold together. It does not show that you will like them.",
-    "No rule was changed after looking at these days. This is the sixth time we measure, and each time the 1,000 days were new. All eight plans worked on 921 of the 925 days that could be saved the first time, on 922 of 924 the second, on 927 of 928 the third, on all 919 the fourth and on 920 of 922 the fifth. After each we changed rules, so we moved on to days nobody had seen."
+    "No rule was changed after looking at these days. This is the seventh time we measure, and each time the 1,000 days were new. All eight plans worked on 921 of the 925 days that could be saved the first time, on 922 of 924 the second, on 927 of 928 the third, on all 919 the fourth, on 920 of 922 the fifth and on all 935 the sixth. After each we changed rules, so we moved on to days nobody had seen."
   ],
   "columns": [
     "Plan",
@@ -19,74 +19,74 @@
   "rows": [
     [
       "Ask for help",
-      "935 of 935",
-      "7.9",
+      "917 of 917",
+      "7.8",
       "0.4",
-      "2.0",
-      "0.8",
+      "1.9",
+      "0.9",
       "1.9"
     ],
     [
       "Keep every promise",
-      "935 of 935",
-      "8.0",
+      "917 of 917",
+      "7.9",
       "0.7",
       "0.8",
-      "0.7",
-      "1.2"
+      "0.8",
+      "1.3"
     ],
     [
       "Protect the big one",
-      "935 of 935",
-      "7.3",
+      "917 of 917",
+      "7.2",
       "0.3",
       "0.6",
       "1.5",
-      "1.1"
+      "1.2"
     ],
     [
       "Tell the fewest people",
-      "935 of 935",
-      "7.5",
+      "917 of 917",
+      "7.3",
       "0.4",
-      "0.6",
-      "1.3",
+      "0.5",
+      "1.4",
       "0.9"
     ],
     [
       "Do it from home",
-      "935 of 935",
-      "7.1",
-      "0.3",
+      "917 of 917",
+      "7.0",
+      "0.2",
+      "1.5",
       "1.7",
-      "1.6",
-      "2.1"
+      "2.0"
     ],
     [
       "Leave room to breathe",
-      "935 of 935",
-      "6.7",
+      "917 of 917",
+      "6.6",
       "0.3",
-      "1.0",
+      "0.9",
       "2.1",
       "1.5"
     ],
     [
       "Free evening",
-      "935 of 935",
-      "6.6",
+      "917 of 917",
+      "6.4",
       "0.4",
-      "0.9",
-      "2.1",
-      "1.5"
+      "0.8",
+      "2.2",
+      "1.6"
     ],
     [
       "People first",
-      "935 of 935",
-      "7.8",
+      "917 of 917",
+      "7.7",
       "0.6",
       "1.0",
-      "0.9",
+      "1.0",
       "1.4"
     ]
   ],

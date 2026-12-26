@@ -64,7 +64,7 @@ const isArrival = (thing: Thing) =>
 const MEETS = /^(?:pick up|fetch|collect|meet|get) (?:my |your )?/i;
 /** Whoever is picked up at the airport at ten is on a plane until then, and picks up nobody else. */
 const isOnTheirWay = (day: Day, thing: Thing, who: string) => {
-  const name = personOf(day, who)?.name.toLowerCase() ?? "";
+  const name = (personOf(day, who)?.name ?? "").toLowerCase().replace(/^(?:my|your) /, "");
   // "Pick up Sam with Dad": Dad comes along, and Sam is on the train.
   const isMet = ({ title }: Thing) =>
     MEETS.test(title) && title.replace(MEETS, "").toLowerCase().startsWith(name);

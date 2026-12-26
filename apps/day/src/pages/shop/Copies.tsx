@@ -137,10 +137,16 @@ export function Found({
     return <p className={at("does")}>Changed nothing. {agent.said && quoted(agent.said)}</p>;
   // What nobody asked for takes the room of one of them.
   const most = extra?.extras.length ? MOST - 1 : MOST;
+  const isBad = finds.some(({ bad }) => bad);
   if (!onPoint)
     return (
       <>
-        {extra && <p className={at(extra.extras.length ? "extra" : "extra none-extra")}>{extra.says}</p>}
+        {extra && (
+          <p className={at(extra.extras.length || isBad ? "extra" : "extra none-extra")}>
+            {/* "Did only what you asked" is praise, and it did it wrong. */}
+            {!extra.extras.length && isBad ? "Nothing extra, but look at this:" : extra.says}
+          </p>
+        )}
         <ul className={at("finds")}>
           {finds.slice(0, most).map(({ says, bad }) => (
             <li key={says} className={at(bad ? "bad" : "")}>

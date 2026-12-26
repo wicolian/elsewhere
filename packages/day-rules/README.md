@@ -33,5 +33,5 @@ An AI planner gets the same eleven levers and the same checker as the rules. It 
 `pnpm numbers` makes up 1,000 days, breaks every one, and writes [`results`](results). A second checker, which shares no
 code with the first ([`made-up/referee.ts`](made-up/referee.ts)), looks at every plan too, and a day only counts as
 impossible when there is a proof ([`made-up/no-way.ts`](made-up/no-way.ts)). The last run: all eight plans work on all
-935 days that can be saved, and the other 65 can't be saved by anybody. The
+917 days that can be saved, and the other 83 can't be saved by anybody. The
 [numbers page](https://elsewhere.kelashik.in/docs/numbers) has the tables, the runs before that one, and what they leave out.

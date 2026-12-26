@@ -68,7 +68,7 @@ export function referee(made: MadeUp, after: Day): string[] {
         say(`is closed from ${clock(part.start)} to ${clock(part.end)}`);
       if (notThereYet(made, part)) say(`you can't be at ${part.where} by ${clock(part.start)}`);
       const doer = day.people.find((p) => p.key === part.doer),
-        who = doer && whyNotBy(made, was, doer);
+        who = doer && whyNotBy(made, was, doer, part.start);
       if (who) say(who);
       const left = needed(made, was).find((key) => key !== part.doer && !part.with.includes(key));
       if (left) say(`goes on without ${day.people.find((p) => p.key === left)?.name}`);
@@ -128,7 +128,7 @@ export const truthOf = ({ truth }: MadeUp, was: Thing): Truth =>
   };
 
 /** Why somebody can't do a thing for whoever does it now. You can take anything back, and it is no news that the doer does it. */
-export function whyNotBy(made: MadeUp, was: Thing, person: Person): string | null {
+export function whyNotBy(made: MadeUp, was: Thing, person: Person, start: number): string | null {
   const real = truthOf(made, was),
     { name, role, side } = person;
   if (person.key === was.doer || role === "you") return null;
@@ -139,6 +139,12 @@ export function whyNotBy(made: MadeUp, was: Thing, person: Person): string | nul
     return real.by === "work"
       ? `is a job, and ${name} is not a colleague`
       : `is not what ${name} from work does for you`;
+  // Whoever comes in at the station at nine sits on a train at three.
+  const comesIn = made.day.things.find(
+    (t) => t.state === "on" && t.title.startsWith(`Pick up ${name} from the `),
+  );
+  if (comesIn && ["station", "airport"].includes(comesIn.place) && start < comesIn.end)
+    return `needs ${name}, who only comes in at ${clock(comesIn.start)}`;
   // "Pick up Sam" is about Sam. "Meet Ann with Sam" is something Sam could also do alone.
   return isNamed(was.title.replace(/ with .*/, ""), name) ? `is about ${name}` : null;
 }

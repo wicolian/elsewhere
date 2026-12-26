@@ -45,13 +45,18 @@ export function head(): Plugin {
         const card = [meta("og:image", `${SITE}/card.jpg`), meta("og:url", SITE)];
         return {
           html: html.replace("<!-- first words -->", FIRST_WORDS),
-          tags: [...early, link({ rel: "preload", as: "image", href: "/talk/show-hello.webp" }), ...card],
+          tags: [...early, ...firstPictures(), ...card],
         };
       },
     },
   };
 }
 
+/** Dad, and what stands on the first board. */
+const firstPictures = () =>
+  ["/talk/show-hello.webp", ...["food", "park", "salon", "pool"].map((toy) => `/toys/first/${toy}.webp`)].map(
+    (href) => link({ rel: "preload", as: "image", href, fetchpriority: "high" }),
+  );
 const link = (attrs: HtmlTagDescriptor["attrs"]): HtmlTagDescriptor => ({
   tag: "link",
   attrs,

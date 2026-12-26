@@ -646,6 +646,9 @@
   .dad-says {
     font-size: 20px;
   }
+  .dad-sound {
+    margin-top: 0;
+  }
   .weekend-says {
     display: block;
     height: 56px;

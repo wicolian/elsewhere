@@ -55,6 +55,13 @@ export function Own({ shut, onReady }: { shut?: ReactNode; onReady?(): void }) {
   useEffect(() => {
     if (isReady || problem) onReady?.();
   }, [isReady, problem]);
+  // Whoever lent a side is down at the code. The moment it is taken, the weekend is what matters.
+  const phones = isReady ? dad.seen!.phones : 0;
+  const before = useRef(0);
+  useEffect(() => {
+    if (before.current === 1 && phones > 1) toTop();
+    before.current = phones;
+  }, [phones]);
   if (problem)
     return (
       shut ?? (
@@ -66,7 +73,7 @@ export function Own({ shut, onReady }: { shut?: ReactNode; onReady?(): void }) {
       )
     );
   const isPlayed = !isReady || (mia.seen!.dad === "played" && dad.seen!.dad === "played");
-  const isLent = isReady && dad.seen!.phones > 1;
+  const isLent = phones > 1;
   const beDad = () =>
     orTell(tell, async () => {
       // You begin on his phone, and the weekend begins again: a finished one has nothing left to answer.
@@ -140,7 +147,7 @@ export const CutOff = ({ is }: { is: boolean }) =>
 
 const CHOIR = DAY + 19 * 60;
 /** Long enough to see where you are, and to show her something first. */
-const MIA_THINKS_MS = 5500;
+const MIA_THINKS_MS = 5000;
 /** Whoever is Dad now needs somebody who asks him. So Mia has the same idea that everybody has first, when he has none. */
 function useMiaShowsDad({ seen, act }: Side, dad: Side) {
   const [step, go] = useState<"no" | "thinks" | "moves" | "shows">("no");

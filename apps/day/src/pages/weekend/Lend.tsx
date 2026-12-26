@@ -30,11 +30,7 @@ export function Lend({ dad, isPlayed, tell }: { dad: Side; isPlayed: boolean; te
   if (!link)
     return (
       <div className="weekend-lend">
-        <p>
-          {isLent
-            ? "Dad’s side is on another phone. Drag something, then show Dad."
-            : "Is somebody next to you?"}
-        </p>
+        <p>{isLent ? "Somebody else next to you?" : "Is somebody next to you?"}</p>
         <button type="button" className="secondary" onClick={() => void make()}>
           {isLent ? "One more phone" : "Let them be Dad"}
         </button>

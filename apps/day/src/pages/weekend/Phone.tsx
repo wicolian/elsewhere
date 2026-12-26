@@ -184,7 +184,8 @@ type About = {
 function ofIdea(about: About): Words {
   const { idea, seen } = about;
   // Whoever has not answered yet hears first of all that somebody else has moved it, and not the page.
-  const isFromThem = idea.by !== seen.me && !idea.yes.me && !idea.inWay.length;
+  // Once it has been moved here, it is not what they showed any more.
+  const isFromThem = idea.by !== seen.me && idea.yes.other && !idea.yes.me && !idea.inWay.length;
   return { ...whatItSays(about), isFromThem };
 }
 function whatItSays({ idea, scene, seen, them, isTheirsHeld, isTrying }: About): Words {
@@ -195,8 +196,8 @@ function whatItSays({ idea, scene, seen, them, isTheirsHeld, isTrying }: About):
   const now = stuck && seen.now.find(({ id }) => id === stuck);
   if (now)
     return {
-      title: "This one is out of date.",
-      under: `${upper(inside(now.name))} is ${onAt(now.at)} by now.`,
+      title: `This what if is old: ${inside(now.name)} is now ${onAt(now.at)}.`,
+      under: null,
     };
   if (clash)
     return {
@@ -220,7 +221,8 @@ function whatItSays({ idea, scene, seen, them, isTheirsHeld, isTrying }: About):
       title: isMine ? (idea.opened ? `${them} is looking.` : `Waiting for ${them}.`) : "You said yes.",
       under: isMine ? "If something moves there, it moves here." : `It is real when ${them} says yes, too.`,
     };
-  return { title, under: "It fits your weekend." };
+  // Whoever moves their own idea is for it. So somebody else has moved this one.
+  return { title, under: `${isMine ? `${them} has moved it. ` : ""}It fits your weekend.` };
 }
 const yesTo = ({ moved }: Scene) =>
   moved.length === 1 ? `to ${hour(moved[0]!.at)} ${upon(moved[0]!.at)}` : "to all of it";

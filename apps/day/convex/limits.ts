@@ -56,9 +56,10 @@ export const DAD_ROUNDS = 4,
   DAD_MS = 9_000,
   DAD_HEARS = 200,
   DAD_SAYS = 170;
-export const HEDRA_RUNS_PER_DAY = 200;
+/** Ten sample days a day. What is left at Hedra is for films, and after these the gateway thinks for all eight. */
+export const HEDRA_RUNS_PER_DAY = 20;
 /** A film costs about 15 cents, so there is an end to them. */
-const FILMS_IN_ALL = 40,
+const FILMS_IN_ALL = 30,
   FROM_CHRISTMAS = Date.UTC(2026, 11, 26);
 
 /** The shop of a visitor (`shop/`) closes this long after they were last there. Its agents have a purse of their own. */
@@ -169,7 +170,7 @@ const LIMITS = {
   shopSpend: aPurse(SHOP_SPEND_PER_DAY, SHOP_REFILL_PER_DAY, 2),
   modelSpend: aPurse(SPEND_PER_DAY, REFILL_PER_DAY, 4),
   // A run there costs a third of a cent.
-  hedraPerDay: forAll(HEDRA_RUNS_PER_DAY, 4),
+  hedraPerDay: forAll(HEDRA_RUNS_PER_DAY, 1),
   filmPerVisitor: { kind: "fixed window", rate: 2, period: DAY },
   // Three people at one address have two each, and there is still something left for everybody else that day.
   filmPerAddress: { kind: "fixed window", rate: 6, period: DAY },

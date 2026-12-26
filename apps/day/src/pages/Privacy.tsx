@@ -39,7 +39,7 @@ export function Privacy() {
               phone number, an email address, or anything from another day.
             </p>
             <p>
-              On a sample day, two of the eight planners think with a model at Hedra, a company that makes
+              On a sample day, two of the eight planners may think with a model at Hedra, a company that makes
               talking video. They see that made-up day and what you type into it. They never get a day of your
               own.
             </p>

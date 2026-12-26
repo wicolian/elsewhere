@@ -240,7 +240,7 @@ export function Eight(props: Props) {
             argued={!!other}
             told={told}
             why={
-              theirs && ours && top && days[ours.key]
+              theirs && ours && theirs !== ours && top && days[ours.key]
                 ? inWords(trade(real, days[ours.key]!, top, new Set()))
                 : done && top
                   ? whyThis(top, first, othersOf(rows, days))

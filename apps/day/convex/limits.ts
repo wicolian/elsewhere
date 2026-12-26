@@ -69,6 +69,9 @@ export const SPEND_PER_JOB = 0.01 * DOLLAR,
 export const GUEST_LIFE_MS = 30 * MINUTE,
   GUEST_CHARS = 8_000;
 
+/** A what if that nobody settles runs out after this. */
+export const IF_LIFE_MS = DAY;
+
 /** How often we look into calendars that are followed, all of them together. Composio's free plan has about three times that. */
 const SYNCS_PER_DAY = 1_000;
 
@@ -90,6 +93,7 @@ const FOR_ALL = {
   film: 10,
   talk: 1_000,
   speak: 1_500,
+  weekend: 1_500,
 };
 /** Counted in a few places at once. In one place, visitors who arrive in the same second would stand in each other's way. */
 const forAll = (rate: number, shards = 20) => ({ kind: "fixed window" as const, rate, period: DAY, shards });
@@ -145,6 +149,11 @@ const LIMITS = {
   teamPlanPerAddress: forOne(FOR_ALL.teamPlan),
   teamPlanPerDay: forAll(FOR_ALL.teamPlan),
   changePerTown: { kind: "token bucket", rate: 60, period: MINUTE, capacity: 30 },
+  // A weekend that a few people share costs no model either.
+  weekendPerVisitor: { kind: "fixed window", rate: 20, period: HOUR },
+  weekendPerAddress: forOne(FOR_ALL.weekend),
+  weekendPerDay: forAll(FOR_ALL.weekend),
+  changePerWeekend: { kind: "token bucket", rate: 120, period: MINUTE, capacity: 60 },
   teamPerAccount: { kind: "fixed window", rate: 10, period: DAY },
   guestPerVisitor: { kind: "fixed window", rate: 10, period: HOUR },
   guestPerAddress: forOne(FOR_ALL.guest),

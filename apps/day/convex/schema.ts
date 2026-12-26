@@ -5,6 +5,7 @@ import { v } from "convex/values";
 import { FIRM, PLACE_KINDS } from "day-rules";
 import { shopTables } from "./shop/tables";
 import { teamTables } from "./team/tables";
+import { weekendTables } from "./weekend/tables";
 
 const words = <const Word extends string | number>(...all: Word[]) =>
   v.union(...all.map((one) => v.literal(one)));
@@ -395,6 +396,7 @@ export default defineSchema({
     .index("by_letter", ["letter"]),
   ...shopTables,
   ...teamTables,
+  ...weekendTables,
   /** A calendar that is followed (`google/sync.ts`): when we looked, and when we look again. One for each account. */
   syncs: defineTable({
     account: v.string(),

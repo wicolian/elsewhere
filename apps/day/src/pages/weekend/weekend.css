@@ -1,0 +1,634 @@
+.weekend-page {
+  --plaster: #ecece8;
+  --plaster-road: #dcdcd7;
+  --plaster-edge: #d2d2cc;
+  --earth: #e9e2d2;
+  --earth-edge: #d9d2c0;
+  --street: #9da5aa;
+  --grass: #b9d58c;
+  --paint: 900ms;
+}
+.weekend-page main {
+  padding: 4px 0 64px;
+}
+.weekend-page h1 {
+  padding-inline: var(--edge);
+  text-align: center;
+  font-size: clamp(33px, 4.4vw, 62px);
+}
+.weekend-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 430px));
+  justify-content: center;
+  align-items: stretch;
+  gap: 28px;
+  padding: 28px var(--edge) 0;
+}
+.weekend-phone {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 24px 20px 20px;
+  border-radius: 32px;
+  background: var(--paper-lit);
+  box-shadow: var(--float);
+}
+.weekend-says {
+  display: grid;
+  align-content: center;
+  height: 196px;
+  margin-bottom: 20px;
+}
+.weekend-says h2 {
+  font-size: 34px;
+}
+.weekend-says p {
+  margin-top: 6px;
+  font-size: 16px;
+  color: var(--ink-3);
+}
+.weekend-says .bad {
+  color: var(--danger);
+}
+.weekend-says .news {
+  color: var(--ink);
+  animation: rise 0.32s var(--ease);
+}
+.weekend-does {
+  display: flex;
+  align-items: center;
+  gap: 4px 12px;
+  min-height: 64px;
+  margin-top: auto;
+  padding-top: 8px;
+}
+.weekend-does > .go,
+.weekend-does > .wide {
+  flex: 1;
+  min-height: 56px;
+}
+.weekend-does > .go {
+  animation: rise 0.32s var(--ease);
+}
+.weekend-does .quiet {
+  min-height: 56px;
+  padding-inline: 12px;
+}
+/* Three answers fit side by side on the smallest phone. */
+.weekend-does button {
+  white-space: nowrap;
+}
+@media (max-width: 400px) {
+  .weekend-does {
+    column-gap: 4px;
+  }
+  .weekend-does > .go {
+    padding-inline: 14px;
+  }
+  .weekend-does .quiet {
+    padding-inline: 9px;
+  }
+}
+.weekend-does p {
+  flex: 1;
+  text-align: center;
+  font-size: 15px;
+  color: var(--ink-3);
+}
+
+/* Dad */
+.dad {
+  display: grid;
+  grid-template-columns: 196px minmax(0, 1fr);
+  align-items: center;
+  gap: 20px;
+  margin-bottom: 20px;
+}
+.dad-face {
+  position: relative;
+  aspect-ratio: 1;
+  border-radius: 28px;
+  overflow: hidden;
+  background: #eeeeea;
+  isolation: isolate;
+}
+.dad-face :is(img, video) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: rotate(calc(var(--lean) * 2.5deg)) scale(1.06);
+  transform-origin: 50% 90%;
+  transition: transform 0.4s var(--ease);
+}
+.dad-face video {
+  opacity: 0;
+}
+.dad-face video.on {
+  opacity: 1;
+}
+.dad-sound {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  margin-top: 2px;
+  font-size: 15px;
+  font-weight: 540;
+  color: var(--ink-2);
+}
+.dad-sound:hover {
+  color: var(--ink);
+}
+.dad-says {
+  font-size: 24px;
+  font-weight: 535;
+  line-height: 1.2;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+.dad-says > span:not(.unseen) {
+  animation: spoken 0.24s both;
+}
+@keyframes spoken {
+  from {
+    opacity: 0.22;
+  }
+}
+
+/* The two days */
+.weekend-board {
+  position: relative;
+  margin-inline: -8px;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.weekend-board[data-fresh] * {
+  transition: none !important;
+}
+.weekend-board h3 {
+  position: absolute;
+  left: 8px;
+  z-index: 1;
+  font-size: 14px;
+  font-weight: 570;
+  letter-spacing: -0.02em;
+  color: var(--ink-2);
+}
+.weekend-board .ground {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.weekend-board .ground.paint {
+  clip-path: circle(150% at var(--px) var(--py));
+  transition: clip-path var(--paint) var(--ease);
+}
+.weekend-board.is-if .ground.paint {
+  clip-path: circle(0% at var(--px) var(--py));
+}
+.weekend-board .plank {
+  position: absolute;
+  inset-inline: 0;
+  height: 54px;
+  border-radius: 9px;
+  background: var(--plaster);
+  box-shadow:
+    0 5px 0 var(--plaster-edge),
+    0 12px 14px -6px #0002;
+}
+.weekend-board .plank::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  bottom: 7px;
+  height: 18px;
+  background:
+    repeating-linear-gradient(90deg, #fff 0 9px, #fff0 9px 22px) 0 50% / auto 2px repeat-x,
+    var(--plaster-road);
+}
+.weekend-board .paint .plank {
+  background: linear-gradient(var(--earth) 0 86%, var(--grass) 86%);
+  box-shadow:
+    0 5px 0 var(--earth-edge),
+    0 12px 14px -6px #0003;
+}
+.weekend-board .paint .plank::before {
+  background:
+    repeating-linear-gradient(90deg, #fff 0 9px, #fff0 9px 22px) 0 50% / auto 2px repeat-x,
+    var(--street);
+}
+.weekend-board .plank i {
+  position: absolute;
+  top: -34px;
+  width: 66px;
+  height: 66px;
+  margin-left: -33px;
+  background-size: 100% 400%;
+}
+.weekend-board .ghost {
+  position: absolute;
+  width: 60px;
+  height: 13px;
+  margin: -8px 0 0 -30px;
+  border: 2px dashed #8d908a;
+  border-radius: 50%;
+  animation: arrive 0.24s;
+}
+.weekend-toy {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  transition:
+    transform 0.42s var(--ease),
+    opacity 0.32s;
+}
+/* The finger gets more room than the toy takes. */
+.weekend-toy::before {
+  content: "";
+  position: absolute;
+  left: -34px;
+  top: -62px;
+  width: 68px;
+  height: 90px;
+}
+.weekend-toy.moves {
+  cursor: grab;
+  touch-action: none;
+}
+.weekend-toy.hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+.weekend-toy:focus-visible {
+  outline: none;
+}
+.weekend-toy:focus-visible::before {
+  outline: 3px solid var(--focus);
+  border-radius: 14px;
+}
+.weekend-toy .art {
+  position: absolute;
+  left: -59px;
+  top: -79px;
+  width: 118px;
+  height: 118px;
+  pointer-events: none;
+  transform-origin: 50% 66%;
+  transition: transform 0.2s var(--ease);
+}
+.weekend-toy .art i {
+  position: absolute;
+  inset: 0;
+  background-size: 100% 400%;
+  opacity: 0;
+  transition: opacity 0.42s;
+}
+.weekend-toy .art :is(.paint, .plaster) {
+  transition-delay: var(--wait, 0ms);
+}
+.weekend-toy[data-look="paint"] .paint,
+.weekend-toy[data-look="plaster"] .plaster,
+.weekend-toy[data-look="broken"] .broken {
+  opacity: 1;
+}
+.weekend-toy[data-look="broken"] .art i {
+  transition-delay: 0ms;
+}
+.weekend-toy .tag {
+  position: absolute;
+  top: calc(20px + var(--tag-row, 0) * 31px);
+  left: var(--tag-x, 0);
+  translate: -50% 0;
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  color: var(--ink);
+  pointer-events: none;
+  transition:
+    top 0.3s var(--ease),
+    left 0.3s var(--ease),
+    opacity 0.12s;
+}
+.weekend-toy .tag b {
+  display: block;
+  font-weight: 600;
+}
+.weekend-toy .tag time {
+  color: var(--ink-3);
+}
+.weekend-toy[data-look="plaster"] .tag {
+  color: var(--ink-3);
+}
+.weekend-toy[data-look="broken"] .tag,
+.weekend-toy[data-look="broken"] .tag time {
+  color: var(--danger);
+}
+.weekend-toy.off .tag b {
+  text-decoration: line-through;
+}
+.weekend-toy .bubble {
+  position: absolute;
+  top: -106px;
+  left: var(--bubble-x, 0);
+  translate: -50% 0;
+  padding: 5px 11px;
+  border-radius: 11px;
+  background: var(--ink);
+  color: var(--paper-lit);
+  font-size: 14px;
+  font-weight: 540;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+}
+.weekend-toy.held {
+  z-index: 9 !important;
+  cursor: grabbing;
+  transition: none;
+}
+.weekend-toy.held .art,
+.weekend-toy[data-carried] .art {
+  transform: translateY(-10px) scale(1.12);
+}
+.weekend-toy.held .bubble {
+  opacity: 1;
+}
+.weekend-toy.held .tag {
+  opacity: 0;
+}
+.weekend-toy[data-carried] {
+  z-index: 8 !important;
+  transition: transform 0.86s cubic-bezier(0.45, 0, 0.15, 1);
+}
+.weekend-toy .carrier {
+  position: absolute;
+  top: -92px;
+  left: 14px;
+  width: 36px;
+  height: 36px;
+  border: 3px solid var(--paper-lit);
+  border-radius: 50%;
+  box-shadow: var(--lift);
+  opacity: 0;
+  scale: 0.6;
+  transition:
+    opacity 0.16s,
+    scale 0.2s var(--ease);
+  pointer-events: none;
+}
+.weekend-toy[data-carried] .carrier {
+  opacity: 1;
+  scale: 1;
+}
+.weekend-toy.wag .art {
+  animation: wag 2.8s 1.2s var(--ease) infinite;
+}
+@keyframes wag {
+  0%,
+  60%,
+  100% {
+    transform: none;
+  }
+  68% {
+    transform: translateY(-9px) rotate(-4deg);
+  }
+  76% {
+    transform: translateY(-9px) rotate(4deg);
+  }
+  86% {
+    transform: none;
+  }
+}
+
+/* Two phones in hand */
+.weekend-who {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 50px;
+}
+.weekend-who b {
+  font-size: 16px;
+  font-weight: 570;
+}
+.weekend-face {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.weekend-face.mia {
+  background: #f1dccb url("/toys/person2.webp") -45px -35px / 124px auto no-repeat;
+}
+.weekend-views,
+.weekend-turn {
+  display: flex;
+  padding: 3px;
+  border-radius: 14px;
+  background: #ebebe6;
+}
+.weekend-views {
+  margin-left: auto;
+  animation: arrive 0.24s;
+}
+:is(.weekend-views, .weekend-turn) button {
+  min-height: 44px;
+  padding-inline: 13px;
+  border-radius: 11px;
+  font-size: 14px;
+  font-weight: 560;
+  color: var(--ink-3);
+  transition: background 0.16s;
+}
+:is(.weekend-views button[aria-pressed="true"], .weekend-turn button[aria-selected="true"]) {
+  background: var(--paper-lit);
+  color: var(--ink);
+  box-shadow: var(--lift);
+}
+.weekend-who + .weekend-says {
+  height: 116px;
+  margin-bottom: 8px;
+}
+.weekend-who + .weekend-says h2 {
+  font-size: 28px;
+}
+.weekend-turn {
+  margin: 14px 8px 0;
+}
+.weekend-turn button {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 15px;
+}
+.weekend-turn .weekend-face {
+  width: 26px;
+  height: 26px;
+}
+.weekend-turn .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #e4512b;
+}
+.weekend-pair.one {
+  grid-template-columns: minmax(0, 430px);
+}
+.weekend-lead {
+  margin-top: 8px;
+  padding-inline: var(--edge);
+  text-align: center;
+  font-size: 17px;
+  color: var(--ink-3);
+}
+.weekend-next {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 32px var(--edge) 0;
+  text-align: center;
+}
+.weekend-next > p {
+  max-width: 44ch;
+  font-size: 14px;
+  color: var(--ink-3);
+}
+.weekend-lend {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+}
+.weekend-lend.open {
+  gap: 20px;
+  text-align: left;
+  animation: rise 0.32s var(--ease);
+}
+.weekend-lend.open > div {
+  display: grid;
+  justify-items: start;
+  gap: 14px;
+  max-width: 260px;
+}
+.weekend-lend .code-square {
+  width: 168px;
+  border-radius: 20px;
+  background: var(--paper-lit);
+  box-shadow: var(--float);
+}
+.weekend-small {
+  display: flex;
+  gap: 4px 24px;
+}
+
+.weekend-calm h1 {
+  max-width: 14em;
+}
+.weekend-calm > p {
+  max-width: 34ch;
+  font-size: 18px;
+  color: var(--ink-2);
+}
+.weekend-calm {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 16px;
+  min-height: 420px;
+  padding-inline: var(--edge);
+  text-align: center;
+}
+.weekend-cut {
+  position: fixed;
+  left: 50%;
+  top: 12px;
+  z-index: 20;
+  translate: -50% 0;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  padding: 9px 16px;
+  border-radius: 14px;
+  background: var(--ink);
+  color: var(--paper-lit);
+  font-size: 15px;
+  box-shadow: var(--float);
+  animation: rise 0.24s var(--ease);
+}
+
+@media (max-width: 859px) {
+  .weekend-page h1 {
+    font-size: 31px;
+  }
+  .weekend-pair {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 12px 8px 0;
+  }
+  .weekend-phone {
+    padding: 12px 14px 14px;
+    border-radius: 28px;
+  }
+  .dad {
+    grid-template-columns: 132px minmax(0, 1fr);
+    gap: 14px;
+    margin-bottom: 0;
+  }
+  .dad-face {
+    border-radius: 24px;
+  }
+  .dad-says {
+    font-size: 20px;
+  }
+  .weekend-says {
+    display: block;
+    height: 62px;
+    margin: 12px 0 0;
+  }
+  .weekend-says h2 {
+    font-size: 21px;
+  }
+  .weekend-says p {
+    margin-top: 3px;
+    font-size: 15px;
+  }
+  .weekend-board {
+    margin-inline: -6px;
+  }
+  .weekend-who + .weekend-says {
+    height: 84px;
+    margin: 4px 0;
+  }
+  .weekend-who + .weekend-says h2 {
+    font-size: 22px;
+  }
+  .weekend-turn + .weekend-pair > .weekend-phone {
+    animation: turn 0.34s var(--ease);
+  }
+  .weekend-turn + [data-front="mia"] {
+    --from: -26px;
+  }
+  @keyframes turn {
+    from {
+      opacity: 0;
+      transform: translateX(var(--from, 26px));
+    }
+  }
+  .weekend-lend.open {
+    flex-direction: column;
+    text-align: center;
+  }
+  .weekend-lend.open > div {
+    justify-items: center;
+  }
+}

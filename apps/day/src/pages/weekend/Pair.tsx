@@ -1,0 +1,80 @@
+// Both phones on one screen, for whoever wants to be Dad, too. On a phone you turn from one to the other, and the back button
+// turns back.
+import { useEffect, useRef, useState } from "react";
+import type { Tell } from "../../live/problem";
+import { Face, Phone } from "./Phone";
+import type { Side } from "./side";
+
+type Who = "mia" | "dad";
+/** Long enough to see that it was sent. */
+const TURN_MS = 650;
+
+export function Pair({ mia, dad, isSmall, tell }: { mia: Side; dad: Side; isSmall: boolean; tell: Tell }) {
+  const { front, turn } = useTurn();
+  const next = whoIsNext(mia, dad);
+  const last = useRef(next.key);
+  const isElsewhere = dad.seen!.phones > 1;
+  useEffect(() => {
+    if (last.current === next.key) return;
+    last.current = next.key;
+    // With Dad's side on a real phone, nobody has to play him here.
+    if (!next.who || !isSmall || (next.who === "dad" && isElsewhere)) return;
+    const { who } = next,
+      timer = setTimeout(() => turn(who), TURN_MS);
+    return () => clearTimeout(timer);
+  }, [next.key]);
+  return (
+    <>
+      {isSmall && (
+        <div className="weekend-turn" role="tablist" aria-label="Whose phone">
+          {(["mia", "dad"] as const).map((who) => (
+            <button
+              key={who}
+              type="button"
+              role="tab"
+              aria-selected={front === who}
+              onClick={() => turn(who)}
+            >
+              <Face who={who} />
+              {who === "mia" ? "Mia’s phone" : "Dad’s phone"}
+              {next.who === who && front !== who && <i className="dot" aria-label="Something new" />}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="weekend-pair" data-front={front}>
+        {(!isSmall || front === "mia") && <Phone side={mia} isFront tell={tell} />}
+        {(!isSmall || front === "dad") && <Phone side={dad} isFront tell={tell} />}
+      </div>
+    </>
+  );
+}
+
+/** Whose turn it is to look, and a key that changes with every turn. */
+function whoIsNext(mia: Side, dad: Side): { key: string; who: Who | null } {
+  const waits = (side: Side) =>
+    side.seen!.ifs.find(({ state, yes }) => state === "shown" && yes.other && !yes.me);
+  const [hers, his] = [waits(mia), waits(dad)];
+  const idea = his ?? hers;
+  return {
+    key: idea ? `${his ? "dad" : "mia"} ${idea.picture}` : "",
+    who: his ? "dad" : hers ? "mia" : null,
+  };
+}
+
+const sideIn = (state: unknown): Who => ((state as { side?: Who } | null)?.side === "dad" ? "dad" : "mia");
+function useTurn() {
+  const [front, set] = useState<Who>(() => sideIn(history.state));
+  useEffect(() => {
+    const back = () => set(sideIn(history.state));
+    addEventListener("popstate", back);
+    return () => removeEventListener("popstate", back);
+  }, []);
+  const turn = (who: Who) => {
+    if (who === sideIn(history.state)) return set(who);
+    if (who === "dad") history.pushState({ side: "dad" }, "");
+    else history.back();
+    set(who);
+  };
+  return { front, turn };
+}

@@ -156,6 +156,15 @@ describe("who has to hear it, also when there is nobody to write to", () => {
     ).toEqual(["Tell whoever you work with that you leave work at 11:30 am."]);
   });
   it("says nothing twice: your boss gets a letter", () => expect(told("later", /boss/, {})).toEqual([]));
+  it("says nothing twice: the client in the call with Bruno is Bruno", () => {
+    const work = broken(
+      "10 client call with Bruno, 2 pitch to the client with Maya, 5 dentist. I have a migraine.",
+    );
+    const says = (title: RegExp) =>
+      toTell(work, pull(work, "later", { thing: find(work, title).key }).day).map((t) => t.who);
+    expect(says(/Bruno/)).toEqual([]);
+    expect(says(/Maya/)).toEqual(["the client"]);
+  });
   it("knows that a report waits for nobody", () => expect(told("later", /report/, {})).toEqual([]));
 });
 

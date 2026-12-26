@@ -121,7 +121,11 @@ export const carefully = internalMutation({
     if (!reading) return;
     const before = await load(ctx, row);
     if (read) {
-      const all = hearMissed(before, reading.what === "day" ? fillIn(before, read, reading.text) : read);
+      const all = hearMissed(
+        before,
+        reading.what === "day" ? fillIn(before, read, reading.text) : read,
+        reading.text,
+      );
       await close(ctx, reading, row, before, takeIn(before, all, reading.text), read.questions ?? []);
     } else {
       const taken = takeIn(before, byRulesOf(before, reading.text).found, reading.text);

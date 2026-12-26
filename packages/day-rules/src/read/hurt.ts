@@ -7,6 +7,8 @@ import { list, nameThing } from "../words.ts";
 export type Hurt = {
   /** False: they said it, and no plan can do anything about it. */
   acts: boolean;
+  /** The keys of the things and the people it says something about. */
+  hits: string[];
   /** The things that can't stay as they are, by name. */
   breaks: string[];
   /** What has to be done now and was not on the day. */
@@ -16,7 +18,7 @@ export type Hurt = {
 };
 
 export function hurtBy(day: Day, shock: Shock | null): Hurt {
-  if (!shock) return { acts: false, breaks: [], adds: [], way: null };
+  if (!shock) return { acts: false, hits: [], breaks: [], adds: [], way: null };
   const had = new Set(problems(day).map(({ says }) => says)),
     after = applyShock(day, shock);
   const hit = new Set([
@@ -28,11 +30,25 @@ export function hurtBy(day: Day, shock: Shock | null): Hurt {
   ]);
   return {
     acts: true,
+    hits: [...keysIn(shock)],
     breaks: [...new Set(day.things.filter(({ key }) => hit.has(key)).map(nameThing))],
     adds: shock.add.map(({ title }) => title),
     way: shock.travel,
   };
 }
+
+const keysIn = ({ stuck, move, blocks }: Shock) =>
+  new Set([...[...stuck, ...move].map(({ thing }) => thing), ...blocks.map(({ who }) => who)]);
+
+/**
+ * Whether a trouble is in what the day makes of the news. Whoever read that has words of their own for it, so it counts when
+ * the same thing, the same person or every way is different now.
+ */
+export const isInNews = ({ acts, hits, way }: Hurt, shock: Shock | null): boolean =>
+  acts &&
+  shock !== null &&
+  (hits.some((key) => keysIn(shock).has(key)) ||
+    (way !== null && (shock.travel !== null || !!shock.rides?.length)));
 
 /** The same in one short line. */
 export function sayHurt({ acts, breaks, adds, way }: Hurt): string {

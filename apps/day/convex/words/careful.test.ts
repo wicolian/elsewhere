@@ -219,6 +219,29 @@ test("somebody the model wrote down without a thing to do gets the thing that th
   expect(unsure).toEqual([]);
 });
 
+test("the hour somebody has is not lost when the model only writes down the car", async () => {
+  const day = await blank();
+  await tell(day, "day", COURT, COURT_READ);
+  const noRide = {
+    what: "noRide",
+    said: "The car broke down",
+    why: "Your car broke down.",
+    things: ["dinner"],
+  };
+  const seen = await tell(
+    day,
+    "trouble",
+    "The car broke down and Ana can only make it at 8",
+    { news: [noRide] },
+    { news: [noRide] },
+  );
+  expect(startOf(seen, "Dinner with Ana")).toBe(20 * 60);
+  expect(seen.day.troubles).toEqual([
+    { says: "The car broke down", acts: true },
+    { says: "Ana can only make it at 8", acts: true },
+  ]);
+});
+
 test("a date stays a date when the model takes them for a colleague, and what nobody can solve stays unsolved", async () => {
   const day = await blank();
   const text = "client call 11 to 12, pitch at 2:30, date with Ravi at 7:30";

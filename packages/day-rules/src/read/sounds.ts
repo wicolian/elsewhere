@@ -1,4 +1,5 @@
 // How trouble sounds. Every list is one way a day goes wrong; wrong.ts says which is looked for first.
+import { flat } from "./text.ts";
 
 const any = (...lists: string[]) => new RegExp(`\\b(?:${lists.join("|")})\\b`);
 
@@ -75,6 +76,28 @@ export const LASTS =
   /\b(?:going to (?:be|take|last)|gonna (?:be|take|last)|will (?:be|take|last)|'ll (?:be|take|last)|now takes|is now)(?: about| at least| more like)? (?:\d+(?:\.\d)?|an?|half an|one|two|three|four|five)(?: and a half)?[ -]?(?:hours?|hrs?|minutes?|mins?)\b(?! (?:late|later|early|earlier|behind|delay|away|before|after))/;
 /** "They can only do 4.30 now" */
 export const ONLY_THEN = /^(?:.*, )?(?:he|she|they) can (?:now )?only .*\d/;
+const AN_HOUR =
+    "(?:\\d|noon\\b|midday\\b|half\\b|quarter\\b|(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\\b)",
+  BY_THEN = `(?:(?:from|after|until|till|til|before|by|at|around|about) )*${AN_HOUR}`,
+  /** What people do together. "Jo can only pick up Leo after 4" is help, and about no agreement. */
+  MEETS =
+    "(?:talk|speak|chat|call|meet|do|make|come|join|start|be|see|squeeze|fit|take)(?: (?:it|this|that|me|us|you|him|her|them|in|to|there|here|on the phone|a call|the call|(?:lunch|dinner|breakfast|coffee|drinks)|with (?:me|us|you|him|her|them)))*";
+/**
+ * "Bruno can only talk at 5", "the client is only free after 4", "Bruno can't talk before 2": the hours somebody has for what
+ * you do together.
+ */
+export const ONLY_WHEN = new RegExp(
+  [
+    `\\b(?:can|could)(?: now)? only(?: now)? (?:${MEETS} )?${BY_THEN}`,
+    `\\b(?:can|could)(?: now)? ${MEETS} only ${BY_THEN}`,
+    `(?:'s|\\bis|\\bare)(?: now)? only(?: now)? (?:free|available|there|around|in) ${BY_THEN}`,
+    `(?:'s|\\bis|\\bare)(?: now)? (?:free|available) (?:only ${BY_THEN}|${BY_THEN}(?::\\d\\d)? only\\b)`,
+    `\\bonly (?:has|have) (?:time|a slot|a gap) ${BY_THEN}`,
+    `\\b(?:can't|cannot|can not|won't|couldn't) ${MEETS} before ${AN_HOUR}`,
+    `\\b(?:can't|cannot|can not) (?:${MEETS} )?(?:at )?${AN_HOUR}\\S*,? (?:but )?only ${BY_THEN}`,
+  ].join("|"),
+);
+export const isOnlyThen = (said: string): boolean => ONLY_WHEN.test(flat(said));
 /** "The bus never showed up" */
 export const NEVER_CAME =
   /\b(?:bus|train|tram|taxi|cab|uber|lift|ferry)(?: has| just)? (?:never|didn't|hasn't|did not|has not|not) (?:show|turn|c[ao]me|arriv)\w*/;

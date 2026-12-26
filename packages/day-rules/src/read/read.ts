@@ -23,6 +23,7 @@ import {
   NOT_READY,
   NOT_STARTED,
   OFF_SCHOOL,
+  ONLY_WHEN,
   OVERSLEPT,
   soundsWrong,
   STAY_ON,
@@ -86,10 +87,27 @@ export function read(text: string, { minute, day: about }: { minute: Minute; day
       clauses(flat(inside(whole, aside))).map((c) => ({ from: aside.from + c.from, to: aside.from + c.to })),
     )
     .filter((c) => !helpers.hears(inside(whole, c)) && soundsWrong(asItsOwn(inside(whole, c))));
+  // "Bruno can only talk at 5" is news about the call with Bruno. When there is none, it is a new thing, or help.
+  const agreed = [
+    ...before.things.flatMap(({ title, with: others, state }) =>
+      state === "on"
+        ? [
+            title,
+            ...before.people.filter((p) => p.role !== "you" && others.includes(p.key)).map((p) => p.name),
+          ]
+        : [],
+    ),
+    ...piecesIn(
+      source,
+      told.filter((c) => !soundsWrong(inside(low, c)) && !ONLY_WHEN.test(inside(low, c))),
+    ).flatMap(({ words, time }) => (time ? [words] : [])),
+  ].map((title) => ({ title, of: title }));
+  const isBad = (said: string) =>
+    soundsWrong(said) || (ONLY_WHEN.test(said) && namedIn(said, agreed) !== null);
   const all = [
     ...goesOn(
       low,
-      told.flatMap((c) => splitWrong(low, c)),
+      told.flatMap((c) => splitWrong(low, c, isBad)),
     ),
     ...added,
   ].sort(inOrder);
@@ -101,7 +119,7 @@ export function read(text: string, { minute, day: about }: { minute: Minute; day
   ).flatMap(({ from, words, time }) => (time ? [{ from, title: words, start: time.start.minute }] : []));
   const isWrong = (c: Span) =>
     added.includes(c) ||
-    soundsWrong(inside(low, c)) ||
+    isBad(inside(low, c)) ||
     isNewsByHour(inside(low, c), [...before.things, ...timed.filter(({ from }) => from < c.from)]);
   const drafts: Draft[] = [],
     news = new Map<Span, Draft | Thing>(),
@@ -153,8 +171,13 @@ export function read(text: string, { minute, day: about }: { minute: Minute; day
   // "Jo is away" is bad news for lunch with Jo. For anybody else it only says who not to ask.
   const isNeeded = (who: string) =>
     [...before.things, ...drafts.map((d) => d.thing)].some((t) => t.doer === who || t.with.includes(who));
+  const isClose = (who: string) => before.people.some((p) => p.key === who && !p.met);
   for (const c of gone)
-    if (c.who.some((who) => isNeeded(who) || (before.people.some((p) => p.key === who) && isWrong(c)))) {
+    // After "the car broke down", "Dad can only come after 4" is an answer. Somebody they only meet offers nothing.
+    if (
+      !(ONLY_WHEN.test(inside(low, c)) && isInTrouble(before) && c.who.every(isClose)) &&
+      c.who.some((who) => isNeeded(who) || (before.people.some((p) => p.key === who) && isWrong(c)))
+    ) {
       helpers.forget(c.who);
       all.push(c);
     }
@@ -327,7 +350,9 @@ const SAYS_ENOUGH = /(?:\w's|\b(?:is|are|can|can't|could|will|might|has|works?|i
 function withoutHelp(source: string, span: Span, helpers: Helpers, gone: Gone[]): Span[] {
   const isHelp = (part: Span) => {
     const heard = helpers.hears(inside(source, part));
-    if (heard === "gone") gone.push({ ...part, who: helpers.last });
+    // "Bruno is only free after 4" may be an offer to help. With a call at 11 in the day it is news about that.
+    if (heard === "gone" || (heard && ONLY_WHEN.test(flat(inside(source, part)))))
+      gone.push({ ...part, who: helpers.last });
     return heard !== null;
   };
   for (const m of inside(source, span).matchAll(AND_SOMEBODY)) {
@@ -356,32 +381,29 @@ const asItsOwn = (said: string) => (IT.test(`it ${said}`) ? `it ${said}` : said)
 const STILL_THEM =
   /^\s*(?:(?:he|she|they)(?:'\w+)?|will|won't|is|isn't|are|aren't|has|hasn't|have|can|can't|cannot|be|not|might|may|probably|only|now|running|going to|gonna|says?|said)\b/;
 /** "Dinner at 7 and my car won't start" is a thing and a trouble. "Leo has a fever and school wants him" is two troubles. */
-function splitWrong(low: string, span: Span): Span[] {
-  if (!soundsWrong(inside(low, span))) return [span];
+function splitWrong(low: string, span: Span, isBad: (said: string) => boolean): Span[] {
+  if (!isBad(inside(low, span))) return [span];
   // "Work 9-5 dentist 12.30 pick up Emma 5.30 Emma needs collecting at 4": only the last bit of the list is news.
   const listed = cuts(low, span, timesIn(low, span)),
-    isNews = listed.map((c) => soundsWrong(inside(low, c)));
+    isNews = listed.map((c) => isBad(inside(low, c)));
   if (
     isNews.indexOf(true) === listed.length - 1 &&
     (listed.length > 2 || (listed.length > 1 && SOMEBODY_NEW.test(inside(low, listed.at(-1)!))))
   )
     return listed;
-  for (const m of inside(low, span).matchAll(/\s(?:and|so)\s/g)) {
+  for (const m of inside(low, span).matchAll(/\s(?:and also|and|so|plus|also|&|while)\s/g)) {
     const here = span.from + m.index;
     const left = { from: span.from, to: here },
       right = { from: here + m[0].length, to: span.to };
     if (
-      (soundsWrong(inside(low, left)) || SOMEBODY_HAS.test(inside(low, left))) &&
+      (isBad(inside(low, left)) || SOMEBODY_HAS.test(inside(low, left))) &&
       STILL_THEM.test(inside(low, right))
     )
       continue;
     // Not in the middle of "Kim and Theo bailed".
-    if (!/ /.test(inside(low, left).trim()) && !soundsWrong(inside(low, left))) continue;
-    if (
-      soundsWrong(inside(low, right)) ||
-      (soundsWrong(inside(low, left)) && isNewMishap(inside(low, right)))
-    )
-      return [...splitWrong(low, left), right];
+    if (!/ /.test(inside(low, left).trim()) && !isBad(inside(low, left))) continue;
+    if (isBad(inside(low, right)) || (isBad(inside(low, left)) && isNewMishap(inside(low, right))))
+      return [...splitWrong(low, left, isBad), ...splitWrong(low, right, isBad)];
   }
   return [span];
 }

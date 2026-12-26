@@ -19,6 +19,48 @@ it("gives back every trouble in their words, also what no plan can mend", () => 
   expect(heard("9 standup, 11 dentist, lunch with Sam at 1, kids are with my mum")).toEqual([]);
 });
 
+const PLANNED =
+  "call with Bruno at 11, pitch to the client at 2, pick up Pip at 3:30, coffee with Tilda at 5, dinner with Ana at 7";
+it.each([
+  ["The car broke down and Bruno can only talk at 5", ["The car broke down", "Bruno can only talk at 5"]],
+  ["bruno can only do 5, the car won't start", ["bruno can only do 5", "the car won't start"]],
+  [
+    "Pip has a fever and the client can only do 4 and the bus is on strike",
+    ["Pip has a fever", "the client can only do 4", "the bus is on strike"],
+  ],
+  ["I have a migraine. Bruno is only free after 4", ["I have a migraine", "Bruno is only free after 4"]],
+  [
+    "Tilda can only make it at 6 plus my train is cancelled",
+    ["Tilda can only make it at 6", "my train is cancelled"],
+  ],
+])("hears each trouble by itself, and does something about it: %s", (text, each) => {
+  const { day } = read(PLANNED, { minute: 480 });
+  const { troubles } = read(text, { minute: 480, day });
+  expect(troubles.map(({ from, to, acts }) => [text.slice(from, to), acts])).toEqual(
+    each.map((one) => [one, true]),
+  );
+});
+
+const [BRUNO, CLIENT] = ["call-with-bruno", "pitch-to-the-client"];
+it.each([
+  ["Bruno can only talk at 5", BRUNO, 17 * 60, 17 * 60],
+  ["The car broke down and Bruno can only talk at 5", BRUNO, 17 * 60, 17 * 60],
+  ["Bruno only has time after 4", BRUNO, 16 * 60, 22 * 60],
+  ["Bruno can't do it before 2", BRUNO, 14 * 60, 22 * 60],
+  ["Bruno can only do it until 10:30", BRUNO, 480, 10 * 60],
+  ["the client can't do 2, only 4", CLIENT, 16 * 60, 16 * 60],
+])("a plan that keeps its promises keeps the hour somebody has: %s", (text, key, from, to) => {
+  const { day } = read(PLANNED, { minute: 480 });
+  const { day: heard, shock } = read(text, { minute: 480, day });
+  const broken = applyShock(heard, shock!),
+    saved = plan(broken, "keep").day,
+    thing = saved.things.find((one) => one.key === key)!;
+  expect(problems(saved, broken)).toEqual([]);
+  expect(thing.state).toBe("on");
+  expect(thing.start).toBeGreaterThanOrEqual(from);
+  expect(thing.start).toBeLessThanOrEqual(to);
+});
+
 it.each([
   ["pitch at 2:30, pick up Pip from school at 3", 60],
   ["interview at 10, dentist at 10:30", 60],

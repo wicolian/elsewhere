@@ -6,6 +6,7 @@ import type { News } from "./news.ts";
 import { originOf } from "./parts.ts";
 import { inThing } from "./problems.ts";
 import { isLaterOne, laterOne } from "./rebook.ts";
+import { isOnlyThen } from "./read/sounds.ts";
 import { reason } from "./reason.ts";
 import { HOME } from "./types.ts";
 import type { Day, Person, Thing } from "./types.ts";
@@ -77,13 +78,15 @@ function write(day: Day, to: Person, items: News[], saidNo: boolean, causes: str
       (n) => n.kind !== "take" && kindOf(n.now.title) !== null && kindOf(n.now.title) === kindOf(wrong),
     );
   const whyOf = (wrong: string) =>
-    isTheirs(wrong)
-      ? CHANGED
-      : !wrong.includes(to.name)
-        ? reason(day, to, wrong)
-        : CANT.test(wrong)
-          ? THANKS
-          : CHANGED;
+    wrong.includes(to.name) && isOnlyThen(wrong)
+      ? THANKS
+      : isTheirs(wrong)
+        ? CHANGED
+        : !wrong.includes(to.name)
+          ? reason(day, to, wrong)
+          : CANT.test(wrong)
+            ? THANKS
+            : CHANGED;
   const why = !causes ? FELL_APART : [...new Set(causes.map(whyOf))].join(" ") || CHANGED;
   const bye = items.some((n) => n.kind === "take" || n.kind === "drive")
     ? "It would save my day."

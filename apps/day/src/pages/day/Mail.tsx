@@ -7,9 +7,8 @@ export function WhoSends({ mail }: { mail: OwnMail }) {
   const [here] = useLocation();
   if (!mail.connected)
     return (
-      <p className="sends">
-        You pass these on yourself. Or{" "}
-        <Link href={connecting("mail", here)}>let your own Gmail send them</Link>.
+      <p className="yours">
+        You send these yourself, or <Link href={connecting("mail", here)}>let your own Gmail do it</Link>.
       </p>
     );
   return (

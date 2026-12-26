@@ -1,4 +1,4 @@
-import { clock, pull as tryLever, type Day } from "day-rules";
+import { clock, needsTrust, pull as tryLever, type Day } from "day-rules";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { outside } from "../../ui/outside";
 
@@ -61,6 +61,8 @@ export function Change({ day: saved, thing: key, wrong, pull, close }: Props) {
     setNo(reason);
   };
   const adults = day.people.filter((person) => person.role === "you" || person.role === "adult");
+  /** You only meet them today, and this is about a child. They can, once you say so. */
+  const waits = (who: string) => thing.state === "on" && needsTrust(day, key, who);
   const rest = (
     [
       ["goOnline", "Do it online", {}],
@@ -110,7 +112,10 @@ export function Change({ day: saved, thing: key, wrong, pull, close }: Props) {
         </div>
       )}
       {thing.state === "on" &&
-        adults.some((person) => person.key !== thing.doer && can("hand", { thing: key, to: person.key })) && (
+        adults.some(
+          (person) =>
+            person.key !== thing.doer && (can("hand", { thing: key, to: person.key }) || waits(person.key)),
+        ) && (
           <fieldset>
             <legend>Who does it</legend>
             {adults.map((person) => (
@@ -118,10 +123,16 @@ export function Change({ day: saved, thing: key, wrong, pull, close }: Props) {
                 key={person.key}
                 type="button"
                 aria-pressed={person.key === thing.doer}
-                disabled={person.key !== thing.doer && !can("hand", { thing: key, to: person.key })}
-                onClick={() => person.key !== thing.doer && act("hand", { to: person.key })}
+                disabled={
+                  person.key !== thing.doer &&
+                  !can("hand", { thing: key, to: person.key }) &&
+                  !waits(person.key)
+                }
+                onClick={() =>
+                  person.key !== thing.doer && act(waits(person.key) ? "trust" : "hand", { to: person.key })
+                }
               >
-                {person.name}
+                {waits(person.key) ? `${person.name} can do it` : person.name}
               </button>
             ))}
           </fieldset>

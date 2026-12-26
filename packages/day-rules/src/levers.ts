@@ -519,6 +519,32 @@ export const ACTS = { move, shorten, hand, split, drop, later, goOnline, atHome,
 export type LeverName = keyof typeof ACTS;
 export const LEVERS = Object.values(ACTS) as unknown as readonly Lever[];
 
+/** "Tilda can do it", about a child, and Tilda is only met today. Whose child it is says so, so this is on no list a model reads. */
+const trust = lever({
+  name: "trust",
+  title: "They can do it",
+  says: "Somebody you only meet today is a helper today, and does this.",
+  args: hand.args,
+  act: (day, { thing, to }) =>
+    hand.act(
+      { ...day, people: day.people.map((one) => (one.key === to && one.met ? { ...one, met: false } : one)) },
+      { thing, to },
+    ),
+});
+/** Only a word from you is missing for this person to do this thing. */
+export function needsTrust(day: Day, thing: string, to: string): boolean {
+  if (!personOf(day, to)?.met) return false;
+  const can = ({ act }: typeof hand) => {
+    try {
+      return !!act(day, { thing, to });
+    } catch (error) {
+      if (error instanceof LeverError) return false;
+      throw error;
+    }
+  };
+  return !can(hand) && can(trust);
+}
+
 /** What a model reads when it got the arguments wrong. */
 function fixFor({ name, args }: Lever, issue: z.core.$ZodIssue): string {
   if (issue.code === "unrecognized_keys")
@@ -539,7 +565,7 @@ function fixFor({ name, args }: Lever, issue: z.core.$ZodIssue): string {
 /** Change the day in one way. Says what changed, or throws a LeverError that says why not and what to try. */
 export function pull(day: Day, name: string, args: unknown): { day: Day; says: string } {
   const found =
-    LEVERS.find((l) => l.name === name) ??
+    [...LEVERS, trust as unknown as Lever].find((l) => l.name === name) ??
     refuse(`There is no lever called "${name}". Use one of these: ${LEVERS.map((l) => l.name).join(", ")}.`);
   const given = found.args.safeParse(args);
   if (!given.success) return refuse(given.error.issues.map((issue) => fixFor(found, issue)).join(" "));

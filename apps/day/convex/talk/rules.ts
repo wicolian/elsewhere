@@ -9,6 +9,7 @@ import {
   list,
   nameOf,
   nameThing,
+  needsTrust,
   problems,
   pull,
   unkept,
@@ -21,7 +22,9 @@ import type { Wish } from "./plain";
 
 /** `real`: before any plan. `asked`: the same with what they have just asked of it. `now`: in this plan. */
 export type Days = { real: Day; asked: Day; now: Day };
-export type Offer = { says: string; pulls: Pull[] };
+/** `trust` is only ever offered. No plan does it by itself. */
+type Step = Pull | { name: "trust"; args: Pull["args"] };
+export type Offer = { says: string; pulls: Step[] };
 type Wrong = Pick<Problem, "says"> & Partial<Problem>;
 
 /** What does not work after this and did before, or what they asked for and is not done. */
@@ -43,7 +46,7 @@ export function after(day: Day, pulls: { name: string; args: unknown }[]): Day |
     throw error;
   }
 }
-const works = (days: Days, pulls: Pull[]): Day | null => {
+const works = (days: Days, pulls: Step[]): Day | null => {
   const day = after(days.now, pulls);
   return typeof day === "string" || missing(days, day).length || !changes(days.now, day).length ? null : day;
 };
@@ -101,7 +104,7 @@ export function pullsOf(days: Days, wish: Wish): Pull[] | null {
 /** What the rules may offer: whom nobody should ask again is not in it. */
 type May = { temper: Temper; can: (pull: Pull) => boolean };
 const ENOUGH = 2;
-const same = (a: Pull[], b: Pull[]) => JSON.stringify(a) === JSON.stringify(b);
+const same = (a: Step[], b: Step[]) => JSON.stringify(a) === JSON.stringify(b);
 /** Two ways that do work, all of them tried: the nearest hour, and the hour they asked for with one thing more. */
 export function offersFor(days: Days, wish: Wish, may: May): Offer[] {
   const { thing, at = wish.thing.start } = wish;
@@ -192,6 +195,17 @@ export function offersAbout(days: Days, about: string[], { temper, can }: May): 
       if (found.length === ENOUGH) return found;
     }
   return found;
+}
+
+/** "Can Tilda pick up Leo?", and Tilda is only met today. The care stays, and one tap says yes. null: something else is in the way. */
+export function asksTrust(days: Days, thing: string, who: string): { says: string; offers: Offer[] } | null {
+  const pulls: Step[] = [{ name: "trust", args: { thing, to: who } }];
+  if (!needsTrust(days.now, thing, who) || !works(days, pulls)) return null;
+  const name = inside(nameOf(days.now, who));
+  return {
+    says: `You only meet ${name} today. Do you trust them with a child?`,
+    offers: [{ says: `${upper(name)} can do it`, pulls }],
+  };
 }
 
 /** One thing to say about this plan that is sure to work, for whoever doesn't know what to say. */

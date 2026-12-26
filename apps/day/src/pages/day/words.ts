@@ -20,7 +20,15 @@ export const messages = (n: number, sends: boolean, yours: number) =>
     ? yours
       ? "No message goes out."
       : "Nobody has to be told."
-    : `${sends ? "Sends" : "Gets you"} ${n} ${n === 1 ? "message" : "messages"}${sends ? "" : " ready to send"}.`;
+    : `${sends ? "Sends " : ""}${n} ${n === 1 ? "message" : "messages"}${sends ? "" : " for you to send"}.`;
+
+/** Above the plan we would keep. Nothing is "fixed" while something is open, and what is open stands under it. */
+export const headline = ({ unsolved, unkept }: Pick<Plan, "unsolved" | "unkept">) => {
+  const open = unsolved.length + unkept.filter(({ never }) => !never).length;
+  return open
+    ? `${count(open)} ${open === 1 ? "thing is" : "things are"} still open.`
+    : "Here is your day, fixed.";
+};
 
 /** All eight have finished and have been compared. Before that nobody can say which one is best. */
 export const isCompared = (plans: Plan[]) =>
@@ -36,10 +44,11 @@ export function bestOf(plans: Plan[]): Plan | undefined {
 
 /** Who made a plan. A run that was recorded is never passed off as one that happened just now. */
 export function madeBy({ by, earlier, mind }: Pick<Plan, "by" | "earlier" | "mind">): string {
-  if (by === "rules") return "Planned by rules.";
-  const who = earlier ? earlier.model : (mind ?? "An AI"),
-    when = earlier ? ` on ${dateOf(earlier.on)}, and you see that run again` : "";
-  return by === "ai" ? `${who} made this one${when}.` : `${who} started this one${when}. Rules finished it.`;
+  if (by === "rules") return "Fixed rules made this plan, no AI.";
+  const who = earlier?.model ?? mind,
+    when = earlier ? ` on ${dateOf(earlier.on)}, and you see that run again` : "",
+    did = `An AI ${by === "ai" ? "made" : "began"} this plan${who ? ` (${who})` : ""}${when}.`;
+  return by === "ai" ? did : `${did} Fixed rules finished it.`;
 }
 /** "2026-12-26" as "26 December". */
 const dateOf = (on: string) =>

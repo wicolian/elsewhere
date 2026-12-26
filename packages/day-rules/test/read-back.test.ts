@@ -1,6 +1,16 @@
 // What somebody typed comes back to them: every trouble by itself, and no length that hides a clash.
 import { expect, it } from "vitest";
-import { applyShock, plan, problems, pull, read, TEMPERS, unsolved } from "../src/index.ts";
+import {
+  applyShock,
+  LEVERS,
+  needsTrust,
+  plan,
+  problems,
+  pull,
+  read,
+  TEMPERS,
+  unsolved,
+} from "../src/index.ts";
 import type { Day, Person } from "../src/index.ts";
 
 const heard = (text: string) =>
@@ -105,4 +115,31 @@ it("says which troubles a plan leaves as they are", () => {
   const saved = plan(broken, "keep").day;
   expect(problems(saved, broken)).toEqual([]);
   expect(unsolved(saved, broken)).toEqual(["the demo laptop is at the office"]);
+});
+
+it("somebody you only meet today fetches a child once you say so, and a dentist never does", () => {
+  const { day } = read("coffee with Tilda at 11, dentist at 1, pick up Mia from school at 3", {
+    minute: 480,
+  });
+  const school = day.things.find(({ title }) => /mia/i.test(title))!.key;
+  const keyOf = (name: RegExp) => day.people.find((one) => name.test(one.name))!.key;
+  const tilda = keyOf(/Tilda/),
+    dentist = keyOf(/dentist/i);
+  expect(() => pull(day, "hand", { thing: school, to: tilda })).toThrow(/only somebody you meet/);
+  expect([tilda, dentist].map((who) => needsTrust(day, school, who))).toEqual([true, false]);
+  const { day: after } = pull(day, "trust", { thing: school, to: tilda });
+  expect(after.things.find(({ key }) => key === school)!.doer).toBe(tilda);
+  expect(problems(after, day)).toEqual([]);
+  expect(() => pull(day, "trust", { thing: school, to: dentist })).toThrow(/is a business/);
+  // No plan and no model says it for you.
+  expect(LEVERS.map(({ name }) => name)).not.toContain("trust");
+});
+
+it("a call that was missed goes to the one hour they have, and not the pitch that is still to come", () => {
+  const { day: typed } = read(PLANNED, { minute: 480 });
+  const day: Day = { ...typed, minute: 13 * 60 };
+  const { shock } = read("Bruno can only talk at 5", { minute: day.minute, day });
+  const after = applyShock(day, shock!);
+  const at = (title: RegExp) => after.things.find((one) => title.test(one.title))!.start;
+  expect([at(/Bruno/), at(/pitch/i)]).toEqual([17 * 60, 14 * 60]);
 });

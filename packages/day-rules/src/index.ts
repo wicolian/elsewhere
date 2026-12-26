@@ -16,7 +16,7 @@ export {
   upper,
   without,
 } from "./words.ts";
-export { LEVERS, LeverError, pull } from "./levers.ts";
+export { LEVERS, LeverError, needsTrust, pull } from "./levers.ts";
 export type { Lever, LeverName } from "./levers.ts";
 export { changedRows, changes } from "./changes.ts";
 export type { Change } from "./changes.ts";

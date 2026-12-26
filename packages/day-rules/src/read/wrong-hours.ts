@@ -19,7 +19,9 @@ export function onlyThen(c: Clause): boolean {
   const open = opens(c, time),
     at = c.nearest(time, thing),
     long = thing.end - thing.start;
-  if (open === null) return c.reschedule(thing, at, at + long);
+  // The call was at 11 and it is 2 now: whoever says this did not have it yet.
+  const isOver = !isAhead(c.day, thing);
+  if (open === null || (isOver && open === "from" && at > c.now)) return c.reschedule(thing, at, at + long);
   if (who && who.role !== "you" && inThing(thing, who.key)) {
     if (open === "until") return c.block(who, at, MIDNIGHT, null);
     return at <= c.now || c.block(who, c.now, at, null);
@@ -43,7 +45,9 @@ function opens(c: Clause, time: Time): "from" | "until" | null {
 function about(c: Clause, who: Person | null): Thing | null {
   const named = c.about ?? c.thing(null, { onlyByName: true });
   if (!who || who.role === "you") return named;
-  const theirs = c.day.things.filter((t) => t.state === "on" && isAhead(c.day, t) && inThing(t, who.key));
+  const all = c.day.things.filter((t) => t.state === "on" && inThing(t, who.key)),
+    ahead = all.filter((t) => isAhead(c.day, t)),
+    theirs = ahead.length ? ahead : all;
   if (named && (theirs.includes(named) || !theirs.length)) return named;
   return (TALKS.test(c.low) ? theirs.find((t) => IS_TALK.test(t.title)) : undefined) ?? theirs[0] ?? null;
 }

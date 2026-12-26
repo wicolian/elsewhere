@@ -36,7 +36,7 @@ import { answer } from "./desk";
 import { mayIn, nothing, saidNo, SO } from "./job";
 import type { Did, Job } from "./job";
 import { hourIn, plainly, split, thingsIn, whoHas } from "./plain";
-import { missing, offersAbout, offersFor, whyNot, worst } from "./rules";
+import { asksTrust, missing, offersAbout, offersFor, whyNot, worst } from "./rules";
 import type { Offer } from "./rules";
 import { doerIn, handIn, isNeverSo, notDone, thingsNotPeople, whoAgrees, whoIsAsked, whomIn } from "./whom";
 
@@ -149,6 +149,9 @@ async function byThinking(job: Job, mind: ReturnType<typeof talkTo>): Promise<Di
   if (words) return { ...nothing(job), says: words };
   const no = tried.no || other || (wrong ? whyNot(day, wrong) : "");
   if (!no) return { ...nothing(job), says: LOST };
+  const who = doerIn(now, text),
+    trust = who && thing && !another && asksTrust(job, thing.key, who);
+  if (trust) return { ...nothing(job), ...trust };
   const offers =
     thing && !another
       ? offersFor(job, at ? { thing, how: "at", at } : { thing, how: "later" }, mayIn(job))

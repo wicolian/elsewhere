@@ -1,4 +1,15 @@
-import { clock, inside, list, nameOf, originOf, type Day, type Thing, type Unkept } from "day-rules";
+import {
+  clock,
+  doesThing,
+  inside,
+  list,
+  nameOf,
+  originOf,
+  upper,
+  type Day,
+  type Thing,
+  type Unkept,
+} from "day-rules";
 import { apart } from "../../../convex/phone/wording";
 import type { Plan } from "../../live/types";
 import { clamp, type Model, place } from "../../land/layout";
@@ -90,7 +101,7 @@ function brief(day: Day, kind: Plan["changes"][number]["kind"], t: Thing): strin
     case "split":
       return t.doer === "you"
         ? null
-        : `${nameOf(day, t.doer)} covers ${label}${kind === "split" ? " from " + clock(t.start) : ""}`;
+        : upper(doesThing(day, t)) + (kind === "split" ? " from " + clock(t.start) : "");
     case "shortened":
       return label + " ends at " + clock(t.end);
     default:

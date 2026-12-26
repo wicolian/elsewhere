@@ -199,7 +199,7 @@ export const keep = mutation({
     const { day: after } = await dayOf(ctx, town.day);
     if (problems(after, before).length) refuse("The day has changed since. Plan again.");
     await closeRound(ctx, round, plan);
-    await tell(ctx, town._id, guest.cap, `kept "${teamTemper(way).name}".`);
+    await tell(ctx, town._id, guest.cap, `kept "${plan.outcome.cost?.name ?? teamTemper(way).name}".`);
     await sendAsks(ctx, town, plan.outcome, before, after);
     return null;
   },
@@ -229,7 +229,7 @@ export const desk = query({
         ...{ id: round._id, says: round.says, state: round.state, kept: round.kept },
         plans: plans.map(({ way, world, state, doing, outcome }) => {
           const { name, says } = teamTemper(way);
-          return { way, name, says, world, state, doing, outcome };
+          return { way, name: outcome?.cost?.name ?? name, says, world, state, doing, outcome };
         }),
       },
       asks: asks

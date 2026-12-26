@@ -109,10 +109,19 @@ type PitchProps = {
   /** The words it is at, for the card next to it */
   tells(now: Saying): void;
 };
-/** How to get a planner to say its plan: from its film when it was filmed with these very words, or else made on the spot. */
-export function pitchOf(app: DayApp, planner: string, words: string): () => Promise<ArrayBuffer | Blob> {
+/**
+ * How to get a planner to say its plan, or its line to another one: from its film when it was filmed with these very words, or
+ * else made on the spot.
+ */
+export function pitchOf(
+  app: DayApp,
+  planner: string,
+  words: string,
+  to?: string,
+): () => Promise<ArrayBuffer | Blob> {
   const aloud = app.talk?.aloud;
-  const made = () => (aloud ? aloud(planner, "pitch") : Promise.reject(new Error("no voice")));
+  const made = () =>
+    aloud ? aloud(planner, to ? "to" : "pitch", to) : Promise.reject(new Error("no voice"));
   const filmed = filmOf(planner, words);
   if (!filmed) return made;
   return () =>

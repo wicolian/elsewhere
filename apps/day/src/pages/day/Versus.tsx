@@ -52,6 +52,8 @@ export function Versus({ app, pair, sided, side, begins, heard, tells }: Props) 
   const [lasts, time] = useState<number | null>(null);
   const [silent, hold] = useState<ReturnType<typeof inSilence>>();
   const words = pair.find(({ plan }) => plan.key === turn?.key)?.words ?? null;
+  const facing = (key: string) => (key === ours ? theirs : ours);
+  const line = turn && lineTo(turn.key, facing(turn.key));
   const isPlan = turn?.says === "plan";
   /** Whoever is still at work has nothing to say yet. The other one does not wait for that. */
   const isOn = !!turn && words !== null;
@@ -73,18 +75,15 @@ export function Versus({ app, pair, sided, side, begins, heard, tells }: Props) 
     }
     let gone = false;
     const { app, voice } = now.current;
+    const other = turn.key === ours ? theirs : ours;
     const get =
-      turn.says === "plan"
-        ? pitchOf(app, turn.key, words)
-        : () =>
-            app.talk?.aloud?.(turn.key, "to", turn.key === ours ? theirs : ours) ??
-            Promise.reject(new Error("no voice"));
+      turn.says === "plan" ? pitchOf(app, turn.key, words) : pitchOf(app, turn.key, line ?? "", other);
     voice.say(get).then(
       (isHeard) => gone || isHeard || allow(false),
       () => gone || allow(false),
     );
     return () => void (gone = true);
-  }, [turn, words, isLoud, ours, theirs]);
+  }, [turn, words, line, isLoud, ours, theirs]);
 
   const spoke = useRef(false);
   useEffect(() => {
@@ -97,7 +96,6 @@ export function Versus({ app, pair, sided, side, begins, heard, tells }: Props) 
 
   // The line to the other one comes up under its face, and what it says for its plan on the card.
   const isSaying = voice.state === "saying";
-  const line = turn && lineTo(turn.key, turn.key === ours ? theirs : ours);
   useEffect(() => {
     if (!isOn || (isLoud && !isSaying)) return;
     const { voice } = now.current;
@@ -114,7 +112,11 @@ export function Versus({ app, pair, sided, side, begins, heard, tells }: Props) 
   }, [isOn, isPlan, isLoud, isSaying, words, line, tells]);
 
   // On its way before anybody taps, so that it answers at once.
-  const films = pair.map(({ plan, words }) => words && filmOf(plan.key, words)).join();
+  const films = pair
+    .flatMap(({ plan: { key }, words }) =>
+      [lineTo(key, facing(key)), words].map((say) => say && filmOf(key, say)),
+    )
+    .join();
   useEffect(() => {
     for (const film of films.split(",")) if (film) fetchFilm(film).catch(() => {});
   }, [films]);
@@ -171,7 +173,7 @@ export function Versus({ app, pair, sided, side, begins, heard, tells }: Props) 
         const self = selfOf(plan.key)!;
         const says =
           (sided && (plan.key === sided ? self.picked : self.passed)) ||
-          lineTo(plan.key, plan.key === ours ? theirs : ours) ||
+          lineTo(plan.key, facing(plan.key)) ||
           self.creed;
         return (
           <button
@@ -192,7 +194,7 @@ export function Versus({ app, pair, sided, side, begins, heard, tells }: Props) 
               does={does(plan.key)}
               {...(isNod ? { ended: next } : {})}
               voice={isLoud || !silent ? voice : silent}
-              filmed={isMine && isPlan ? words && filmOf(plan.key, words) : null}
+              filmed={isMine ? filmOf(plan.key, (isPlan ? words : line) ?? "") : null}
             />
             <span className="claim" aria-hidden="true">
               <b>{plan.name}</b>

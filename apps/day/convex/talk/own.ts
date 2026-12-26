@@ -84,12 +84,17 @@ type About = { temper: TemperKey; text: string; real: Day; now: Day };
 export type Own = {
   /** Its own line */
   own: string;
-  /** What is true, without the "Done" that the line has said already. Empty after small talk. */
+  /** What is true, without what the line has said already. Empty after small talk. */
   facts: string;
   /** The words it says out loud. After a change that is its own line: the hours are on the screen. */
   aloud: string;
 };
 
+/** A list that breaks off answers nothing: the whole of it stands next to the planner. */
+const BREAKS_OFF = / And \d+ more\.$/;
+const firstOf = (says: string) => /^.+?[.?!](?= |$)/.exec(says)?.[0] ?? says;
+const WHY =
+  /^\W*(?:(?:but|and|so) )?(?:why|how come)(?: (?:this|that|so|not|this plan|this way|like this|did you do (?:this|that|it)))?\W*$/;
 const LEAD = /^(?:Done\.|I can’t make that work\.) (?=\S)/;
 export const chatted = (temper: TemperKey, chat: Chat): Own => ({
   own: CAST[temper][chat],
@@ -98,10 +103,11 @@ export const chatted = (temper: TemperKey, chat: Chat): Own => ({
 });
 export function inOwnWords(about: About, did: Pick<Did, "says" | "changed" | "day" | "no" | "offers">): Own {
   const own = lineFor(about, did),
-    facts = upper(did.says.replace(LEAD, ""));
+    all = upper(did.says.replace(LEAD, "")),
+    facts = did.says === SO ? "" : BREAKS_OFF.test(all) ? firstOf(all) : all;
   const isEnough = did.changed && did.no === undefined && did.says.startsWith("Done.");
-  const all = `${own} ${facts}`;
-  return { own, facts, aloud: isEnough || all.length > ALOUD_CHARS ? own : all };
+  const aloud = `${own} ${facts}`.trim();
+  return { own, facts, aloud: isEnough || aloud.length > ALOUD_CHARS ? own : aloud };
 }
 
 function lineFor(
@@ -122,6 +128,7 @@ function lineFor(
   if (no !== undefined) return pick(self.cant, text);
   if (says === SO) return self.so;
   if (/\bsure\b/.test(said)) return self.sure;
-  if (/^\W*(?:why|how come|but why|and why)\b/.test(said)) return self.why;
+  // Its belief is the reason for the whole plan. For one thing in it the facts have the reason.
+  if (WHY.test(said)) return self.why;
   return says.endsWith("?") ? self.back : pick(self.answer, text);
 }

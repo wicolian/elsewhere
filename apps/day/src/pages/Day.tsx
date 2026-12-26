@@ -1,7 +1,7 @@
 import { needsPlan, problems, SAMPLES, type Day } from "day-rules";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { InCopy } from "../live/day";
-import type { DayApp } from "../live/types";
+import type { DayApp, Plan } from "../live/types";
 import { Stage } from "../land/Stage";
 import { Strip } from "../land";
 import { nameOf } from "day-rules";
@@ -16,6 +16,7 @@ import { Original } from "./day/Original";
 import { Owned } from "./day/Owned";
 import { hasNews } from "./day/Calendar";
 import { EIGHT, useSee } from "./day/see";
+import { refusal } from "./day/words";
 
 /** `call`: the sample still has to begin, with the phone. Ends the call for good. */
 type Props = { app: DayApp; other?(sample: string): void; call?: (() => void) | undefined };
@@ -28,7 +29,7 @@ export function DayPage({ app, other, call }: Props) {
   const [straight, go] = useState(false);
   const [kept, keep] = useState(false);
   const [spoken, speak] = useState<Spoken | null>(null);
-  /** Who could not help, so that the next eight begin with that. */
+  /** Who could not help, in a sentence, so that the next eight begin with that. */
   const [without, blame] = useState<string | null>(null);
   const day = state?.day;
   const found = useMemo(() => (day ? problems(day) : []), [day]);
@@ -70,7 +71,7 @@ export function DayPage({ app, other, call }: Props) {
     const id = setTimeout(
       () => {
         history.current.delete(no.id ?? no.to);
-        blame(nameOf(state.day, no.to));
+        blame(refusal(nameOf(state.day, no.to), no.partly));
         solve();
       },
       spoken ? 500 : 1900,
@@ -86,7 +87,10 @@ export function DayPage({ app, other, call }: Props) {
     told.current.add(id);
     speak(
       (now) =>
-        now ?? { letter: no, yes: false, note: no.note ?? "Sorry, I can’t.", helps: helps(state.day, no.to) },
+        now ?? {
+          ...{ letter: no, yes: false, isPart: no.partly },
+          ...{ note: no.note ?? "Sorry, I can’t.", helps: helps(state.day, no.to) },
+        },
     );
   }, [no, state?.sample, state?.mine]);
   useEffect(() => {
@@ -101,7 +105,13 @@ export function DayPage({ app, other, call }: Props) {
     for (const l of state?.letters ?? []) if (l.state === "sent") history.current.add(l.id ?? l.to);
   }, [state]);
   const at = see ?? (state?.mine ? null : EIGHT);
-  const chosen = plans?.find((p) => p.key === at && !p.failed && p.doing === null);
+  // A planner may start again on a plan that you have open. You stay where you are, and see what it does.
+  const [inside, enter] = useState<string>();
+  const chosen = plans?.find((p) => p.key === at && !p.failed && (p.doing === null || p.key === inside));
+  if (chosen?.key !== inside) enter(chosen?.key);
+  // Between what you ask and the next eight there are none for a moment. The ones you spoke to stay until then.
+  const [asked, hear] = useState<Plan[] | null>(null);
+  const eight = plans ?? (see === EIGHT ? asked : null);
   const after =
     state &&
     (spoken || (!found.length && !state.questions.length)) &&
@@ -110,7 +120,7 @@ export function DayPage({ app, other, call }: Props) {
       state.letters.length ||
       state.yours.length ||
       (owning?.calendar && hasNews(owning.calendar.due)));
-  const view = chosen ? "plan" : plans && at ? "eight" : after ? "kept" : "day";
+  const view = chosen ? "plan" : eight && at ? "eight" : after ? "kept" : "day";
   useEffect(() => {
     window.scrollTo(0, 0);
     const title = document.querySelector<HTMLElement>(".day main h1");
@@ -143,12 +153,14 @@ export function DayPage({ app, other, call }: Props) {
     blame(null);
     ask(false);
     show(false);
+    hear(null);
     app.restart();
   };
   const local = { ...app, restart: reset };
   const select = (key: string, isSure = false) => {
     reached("opened a plan", { plan: key });
     go(isSure);
+    hear(null);
     look(key);
   };
   return (
@@ -182,20 +194,22 @@ export function DayPage({ app, other, call }: Props) {
               back={() => look(EIGHT)}
             />
           </InCopy>
-        ) : plans && at ? (
+        ) : eight && at ? (
           <Eight
             app={local}
             real={day}
-            plans={plans}
+            plans={eight}
             without={without}
             open={select}
             back={() => look(null)}
             help={(text) => {
               again.current = known(day);
+              hear(startingOver(eight));
               app.tell(text);
             }}
             takeBack={(wish) => {
               again.current = 0;
+              hear(startingOver(eight));
               app.takeBack(wish);
             }}
           />
@@ -253,3 +267,6 @@ export function DayPage({ app, other, call }: Props) {
 
 /** Goes up when somebody comes in, or says when they are busy, or you ask for something. */
 const known = ({ people, blocks, wishes = [] }: Day) => people.length + blocks.length + wishes.length;
+
+const startingOver = (plans: Plan[]): Plan[] =>
+  plans.map((plan) => ({ ...plan, doing: "Reading your day", rank: null }));

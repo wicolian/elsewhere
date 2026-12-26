@@ -28,7 +28,7 @@ export const stateFrom = (id: string, seen: Seen, minute: number | null): DaySta
   yours: seen.yours,
 });
 
-function letterFrom({ token, state, about, at, ...letter }: Seen["letters"][number]): Letter[] {
+function letterFrom({ token, state, at, ...letter }: Seen["letters"][number]): Letter[] {
   if (state === "replaced" || state === "unneeded") return [];
   const link = token && `${location.origin}/r/${token}`;
   return [{ ...letter, link, state: state === "sending" ? "sent" : state }];

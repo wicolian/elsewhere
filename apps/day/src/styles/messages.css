@@ -144,4 +144,10 @@
   .day .send {
     padding-top: 0;
   }
+  /* The button is in reach, however many messages there are. */
+  .day .review .send {
+    position: sticky;
+    z-index: 2;
+    padding-top: 12px;
+  }
 }

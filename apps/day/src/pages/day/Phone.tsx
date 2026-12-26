@@ -1,22 +1,28 @@
-import { nameOf, type Day } from "day-rules";
-import { useEffect, useState } from "react";
+import { clock, nameOf, type Day, type Thing } from "day-rules";
+import { useEffect, useRef, useState } from "react";
 import type { DayApp, Letter } from "../../live/types";
 import { Code } from "../../ui/Code";
 import type { Spoken } from "./After";
 import { Face } from "./Care";
+import { locationLabel } from "./Landscape";
+import { partsOf, titleFor } from "./parts";
 import { fetchLine, lineOf, Talk, wordsOf } from "./Talk";
 
 type Props = {
   app: DayApp;
   letter: Letter;
   spoken: Spoken | null;
-  answer(yes: boolean): void;
+  /** `cant`: what the no is about, when the rest is a yes */
+  answer(yes: boolean, cant?: string[]): void;
   heard(): void;
   close(): void;
 };
 export function Phone({ app, letter, spoken, answer, heard, close }: Props) {
   const { day, letters, sample } = app.state!;
   const person = day.people.find((p) => p.key === letter.to)!;
+  const parts = partsOf(day, letter);
+  /** What they can't do, while you go through it thing by thing. */
+  const [cant, pick] = useState<string[] | null>(null);
   const others = letters.filter((l) => l.to !== letter.to && l.asks && l.state === "sent");
   const [yes, no] = [true, false].map((way) =>
     lineOf(sample?.key, letter.to, way, spoken?.helps ?? helps(day, letter.to)),
@@ -25,7 +31,8 @@ export function Phone({ app, letter, spoken, answer, heard, close }: Props) {
     for (const line of [yes, no]) if (line) fetchLine(line).catch(() => {});
   }, [yes, no]);
   const left = useCountdown(spoken ? null : letter.waits);
-  const line = spoken && (spoken.yes ? yes : no);
+  // Every no in the recordings is a no to the whole day, so a no to one thing is only written.
+  const line = spoken && !spoken.isPart && (spoken.yes ? yes : no);
   const isFirst = !letters.some((l) => l.state === "no");
   return (
     <section className="phones" aria-label="Sample reply">
@@ -58,20 +65,37 @@ export function Phone({ app, letter, spoken, answer, heard, close }: Props) {
                 <Face ink={person.ink} />
                 <h2>Reply as {person.name}</h2>
               </div>
-              <p className="bubble">{letter.text}</p>
-              <div className="decide">
-                <button className="go" onClick={() => answer(true)}>
-                  Yes, of course
-                </button>
-                <button className="secondary" onClick={() => answer(false)}>
-                  Sorry, I can’t
-                </button>
-                {left !== null && (
-                  <small aria-hidden="true">
-                    {`Or wait: ${person.name} says ${isFirst ? "no" : "yes"} in ${left} seconds`}
-                  </small>
-                )}
-              </div>
+              {cant ? (
+                <EachPart day={day} to={letter.to} parts={parts} cant={cant} pick={pick} answer={answer} />
+              ) : (
+                <>
+                  <p className="bubble">{letter.text}</p>
+                  <div className="decide">
+                    <button className="go" onClick={() => answer(true)}>
+                      {parts.length > 1 ? "Yes to all" : "Yes, of course"}
+                    </button>
+                    <button className="secondary" onClick={() => answer(false)}>
+                      Sorry, I can’t
+                    </button>
+                    {parts.length > 1 && (
+                      <button
+                        className="quiet"
+                        onClick={() => {
+                          app.holdOn(letter);
+                          pick([]);
+                        }}
+                      >
+                        Only some of it
+                      </button>
+                    )}
+                    {left !== null && (
+                      <small aria-hidden="true">
+                        {`Or wait: ${person.name} says ${isFirst ? "no" : "yes"} in ${left} seconds`}
+                      </small>
+                    )}
+                  </div>
+                </>
+              )}
             </>
           )}
           <i className="handle" />
@@ -92,15 +116,70 @@ export function Phone({ app, letter, spoken, answer, heard, close }: Props) {
   );
 }
 
+type EachProps = {
+  day: Day;
+  to: string;
+  parts: Thing[];
+  cant: string[];
+  pick(cant: string[] | null): void;
+  answer: Props["answer"];
+};
+/** A yes or a no for each thing. All begin as a yes, so you only tap what does not work. */
+function EachPart({ day, to, parts, cant, pick, answer }: EachProps) {
+  const no = parts.filter(({ key }) => cant.includes(key)).map(({ key }) => key);
+  return (
+    <>
+      <ul className="each">
+        {parts.map((thing) => {
+          const isNo = no.includes(thing.key);
+          const title = titleFor(day, to, thing);
+          return (
+            <li key={thing.key} role="group" aria-label={title}>
+              <span>
+                <b>{title}</b>
+                <small>
+                  {clock(thing.start)} to {clock(thing.end)}
+                  {thing.where !== thing.title && ` ${locationLabel(thing.where)}`}
+                </small>
+              </span>
+              <button aria-pressed={!isNo} onClick={() => pick(no.filter((key) => key !== thing.key))}>
+                Yes
+              </button>
+              <button aria-pressed={isNo} onClick={() => pick([...new Set([...no, thing.key])])}>
+                No
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      <div className="decide">
+        <button
+          className="go"
+          onClick={() =>
+            no.length && no.length < parts.length ? answer(false, no) : answer(no.length === 0)
+          }
+        >
+          Send
+        </button>
+        <button className="quiet" onClick={() => pick(null)}>
+          Go back
+        </button>
+      </div>
+    </>
+  );
+}
+
 /** They have something to do in this day, and not only to agree. */
 export const helps = (day: Day, who: string) => day.things.some((t) => t.state === "on" && t.doer === who);
 
 /** What somebody without a film writes back. */
 function Said({ ink, words, done }: { ink: number; words: string; done(): void }) {
+  const end = useRef(done);
+  useEffect(() => void (end.current = done));
   useEffect(() => {
-    const wait = setTimeout(done, 2600);
+    const wait = setTimeout(() => end.current(), Math.max(2600, words.length * 65));
     return () => clearTimeout(wait);
-  });
+  }, [words]);
   return (
     <figure className="talk still">
       <div>

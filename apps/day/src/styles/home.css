@@ -82,6 +82,20 @@
   margin: 20px 0 0;
   font-size: 15px;
 }
+.entry .also {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--ink-3);
+  font-size: 15px;
+  text-decoration: underline;
+  text-decoration-color: var(--rule);
+  text-underline-offset: 4px;
+}
+.entry .also:hover {
+  color: var(--ink);
+  text-decoration-color: currentColor;
+}
 .compose {
   display: flex;
   gap: 8px;
@@ -224,6 +238,9 @@
   }
   .compose textarea {
     min-height: 70px;
+  }
+  .entry .also {
+    font-size: 14px;
   }
   .entry p {
     font-size: 14px;

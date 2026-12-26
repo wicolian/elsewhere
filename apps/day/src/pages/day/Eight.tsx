@@ -10,13 +10,14 @@ import { Tell } from "./Dock";
 import { Ruler } from "./Ruler";
 import { askedIn, canBeKept, cost, reasons } from "./captions";
 import { rowBox, topBox, useSize } from "./measure";
-import { bestOf, count, daysOf, isCompared, madeBy } from "./words";
+import { useStill } from "./still";
+import { bestOf, count, isCompared, madeBy, sameAs } from "./words";
 
 type Props = {
   app: DayApp;
   real: Day;
   plans: Plan[];
-  /** who just said that they can't */
+  /** who just said that they can't, in a sentence */
   without: string | null;
   /** `isSure`: on to the messages */
   open(key: string, isSure?: boolean): void;
@@ -36,9 +37,10 @@ export function Eight(props: Props) {
   const [wasFull, fill] = useState(false);
   const isFull = !done && (wasFull || ready === plans.length);
   if (isFull !== wasFull) fill(isFull);
-  const { first, others } = useMemo(() => daysOf(plans, now), [plans, now]);
+  const first = plans.find(({ key }) => key === now);
   const { width, height } = useSize();
-  const box = rowBox(width, height, others.length);
+  const box = rowBox(width, height, plans.length);
+  const { list, isAway, up } = useStill(!!first);
   const span = useMemo(() => bounds([real]), [real]);
   const never = new Set(
     plans.flatMap(({ unkept }) => unkept.filter((one) => !canBeKept(one)).map(({ wish }) => wish)),
@@ -50,7 +52,7 @@ export function Eight(props: Props) {
       <div className="compare-head">
         <div aria-live="polite">
           <h1>
-            {without && `${without} can’t. `}
+            {without && <span>{without} </span>}
             {!done
               ? isFull
                 ? "Making all eight different"
@@ -79,28 +81,29 @@ export function Eight(props: Props) {
         <Tell tell={help} act="Try again" label="Who could help?" hint="Who could help?" />
       )}
       {first && (
-        <InCopy plan={first.plan}>
-          <Best {...props} plan={first.plan} same={first.same.length} span={span} />
+        <InCopy plan={first} key={first.key}>
+          <Best {...props} plan={first} span={span} />
         </InCopy>
       )}
       <Steer app={app} takeBack={takeBack} tell={done && first ? help : undefined} />
-      <section aria-label="Plans" className="rows">
-        {first && !!others.length && (
-          <h2>
-            {others.length === 1 ? "Or this one" : `Or one of these ${count(others.length).toLowerCase()}`}
-          </h2>
-        )}
+      <section aria-label="Plans" className="rows" {...list}>
+        {first && <h2>All {count(plans.length).toLowerCase()} plans</h2>}
         {!box.mobile && (
           <div className="times" style={{ marginLeft: box.names }}>
             <Ruler span={span} land={box.land} table />
           </div>
         )}
-        {others.map(({ plan, same }, i) => (
+        {plans.map((plan, i) => (
           <InCopy plan={plan} key={plan.key}>
-            <Row {...props} plan={plan} same={same.length} box={box} span={span} order={i} />
+            <Row {...props} plan={plan} isPick={plan === first} box={box} span={span} order={i} />
           </InCopy>
         ))}
       </section>
+      {isAway && (
+        <button type="button" className="go up" onClick={up}>
+          See our pick
+        </button>
+      )}
     </main>
   );
 }
@@ -116,10 +119,10 @@ function whoPlanned(plans: Plan[]): string {
 const agree = (same: number) =>
   same === 1 ? "One more planner agrees" : `${count(same)} more planners agree`;
 
-type OneProps = Props & { plan: Plan; same: number; span: Span };
+type OneProps = Props & { plan: Plan; span: Span };
 
 /** The one we would keep, with the reasons next to it. One tap from here to the messages. */
-function Best({ app, real, plan, same, span, open }: OneProps) {
+function Best({ app, real, plan, plans, span, open }: OneProps) {
   const day = app.usePlanDay(plan.key) ?? real;
   const { width } = useSize();
   const box = topBox(width);
@@ -128,6 +131,7 @@ function Best({ app, real, plan, same, span, open }: OneProps) {
   const ref = useTrack({ model, id: plan.key, view: "row" });
   const pending = plan.doing !== null;
   const missed = plan.unkept.find(canBeKept);
+  const same = sameAs(plan, plans);
   return (
     <article className={"best" + (pending ? " working" : "")} data-plan={plan.key}>
       <div className="why">
@@ -168,15 +172,21 @@ function Best({ app, real, plan, same, span, open }: OneProps) {
   );
 }
 
-type RowProps = OneProps & { box: ReturnType<typeof rowBox>; order: number };
-function Row({ app, real, plan, same, box, span, order, plans, open }: RowProps) {
+type RowProps = OneProps & { isPick: boolean; box: ReturnType<typeof rowBox>; order: number };
+/** Every plan keeps its row. The one we would keep is up there as well, and says so here. */
+function Row({ app, real, plan, isPick, box, span, order, plans, open }: RowProps) {
   const day = app.usePlanDay(plan.key) ?? real;
   const { land, line, names, w, mobile } = box;
   const model = useMemo(() => arrange(land, day, { real, span }), [day, real, span, w, line]);
-  const ref = useTrack({ model, id: plan.key, view: "row", order });
+  // The street on top is the one that was here. What stays in the row is a second one, that begins in the same place.
+  const ref = useTrack({
+    ...{ model, view: "row", order, from: plan.key },
+    id: isPick ? plan.key + " in its row" : plan.key,
+  });
   const pending = plan.doing !== null;
   const says = plan.doing ?? cost(day, plan, plans);
   const works = !pending && !plan.failed && !plan.problems.length;
+  const same = sameAs(plan, plans);
   return (
     <article
       data-planner={plan.earlier ? "recorded" : plan.by}
@@ -192,7 +202,7 @@ function Row({ app, real, plan, same, box, span, order, plans, open }: RowProps)
           >
             {says}
           </span>
-          {works && <small>{same > 0 ? agree(same) : askedIn(day, plan)}</small>}
+          {works && <small>{isPick ? <b>Our pick</b> : same > 0 ? agree(same) : askedIn(day, plan)}</small>}
           <span className="unseen">
             {madeBy(plan)} {plan.changes.map((c) => c.says).join(" ")}
           </span>

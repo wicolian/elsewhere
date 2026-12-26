@@ -9,6 +9,8 @@ export type Entry = Pick<Drawing, "drag" | "model"> & {
   minute?: number;
   visitor?: number;
   order?: number;
+  /** the street it is a copy of, and where it begins */
+  from?: string;
 };
 type Motion = {
   target: Entry;
@@ -36,7 +38,7 @@ export class Scene {
   private admit(slot: Entry, time: number) {
     const saved = this.motion.get(slot.id);
     if (saved?.target === slot && !saved.exit) return saved;
-    const old = saved ?? this.last;
+    const old = saved ?? (slot.from ? this.motion.get(slot.from) : undefined) ?? this.last;
     const changed = old?.target.view !== slot.view;
     const before = old?.target;
     const visit = slot.visitor !== undefined && before?.visitor !== slot.visitor;

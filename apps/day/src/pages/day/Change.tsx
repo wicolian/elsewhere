@@ -1,5 +1,6 @@
 import { clock, pull as tryLever, type Day } from "day-rules";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { outside } from "../../ui/outside";
 
 type Props = {
   day: Day;
@@ -11,9 +12,14 @@ type Props = {
 };
 
 /** Change one thing by hand. Only what can really be done is offered: every button is tried on the day first. */
-export function Change({ day, thing: key, wrong, pull, close }: Props) {
-  const thing = day.things.find((one) => one.key === key);
+export function Change({ day: saved, thing: key, wrong, pull, close }: Props) {
   const [no, setNo] = useState<string | null>(null);
+  /** The start you are nudging it to. It stands here at once, and the day follows. */
+  const [start, setStart] = useState<number | null>(null);
+  const day = useMemo(() => (start === null ? saved : moved(saved, key, start)), [saved, key, start]);
+  const thing = day.things.find((one) => one.key === key);
+  const next = useRef<number | null>(null);
+  const isMoving = useRef(false);
   const card = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     card.current?.showModal();
@@ -34,6 +40,26 @@ export function Change({ day, thing: key, wrong, pull, close }: Props) {
     else close();
   };
   const by = (minutes: number) => ({ start: thing.start + minutes });
+  // Taps come faster than answers. One move is on its way at a time, and after it only the last one you tapped.
+  const nudge = async (minutes: number) => {
+    next.current = thing.start + minutes;
+    setStart(next.current);
+    setNo(null);
+    if (isMoving.current) return;
+    isMoving.current = true;
+    let reason: string | null = null;
+    for (let at = saved.things.find((one) => one.key === key)!.start; next.current !== null && !reason;) {
+      const to: number = next.current;
+      next.current = null;
+      if (to === at) continue;
+      reason = await pull("move", { thing: key, start: to });
+      at = to;
+    }
+    next.current = null;
+    isMoving.current = false;
+    setStart(null);
+    setNo(reason);
+  };
   const adults = day.people.filter((person) => person.role === "you" || person.role === "adult");
   const rest = (
     [
@@ -55,35 +81,30 @@ export function Change({ day, thing: key, wrong, pull, close }: Props) {
     <dialog
       className="change sheet"
       onCancel={close}
+      onClick={outside(close)}
       aria-label={`Change ${thing.title}`}
       tabIndex={-1}
       ref={card}
     >
       <header>
         <h2>{thing.title}</h2>
-        <button type="button" className="close quiet" onClick={close} aria-label="Close">
-          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-            <path d="M3 3l10 10M13 3L3 13" stroke="currentColor" strokeWidth="2.4" />
-          </svg>
+        <button type="button" className="done quiet" onClick={close}>
+          Done
         </button>
       </header>
       {thing.state === "on" && (
         <div className="when">
           <button
             type="button"
-            onClick={() => act("move", by(-15))}
+            onClick={() => nudge(-15)}
             disabled={!can("move", { thing: key, ...by(-15) })}
           >
             15 min earlier
           </button>
-          <b>
+          <b aria-live="polite">
             {clock(thing.start)} to {clock(thing.end)}
           </b>
-          <button
-            type="button"
-            onClick={() => act("move", by(15))}
-            disabled={!can("move", { thing: key, ...by(15) })}
-          >
+          <button type="button" onClick={() => nudge(15)} disabled={!can("move", { thing: key, ...by(15) })}>
             15 min later
           </button>
         </div>
@@ -116,3 +137,11 @@ export function Change({ day, thing: key, wrong, pull, close }: Props) {
     </dialog>
   );
 }
+
+const moved = (day: Day, thing: string, start: number): Day => {
+  try {
+    return tryLever(day, "move", { thing, start }).day;
+  } catch {
+    return day;
+  }
+};

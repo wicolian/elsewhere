@@ -6,11 +6,21 @@ import { Answers } from "./Dock";
 import { AddToCalendar } from "./AddToCalendar";
 import { Face } from "./Care";
 import { ReadDay } from "./ReadDay";
+import { Share } from "./Share";
 import { title } from "./captions";
+import { partsOf, saySome } from "./parts";
 import { helps, Phone, replyOf } from "./Phone";
+import { refusal } from "./words";
 
 /** Somebody has answered on a sample day, and is still saying so. */
-export type Spoken = { letter: Letter; yes: boolean; note: string; helps: boolean };
+export type Spoken = {
+  letter: Letter;
+  yes: boolean;
+  /** a no to one thing, and a yes to the rest */
+  isPart: boolean;
+  note: string;
+  helps: boolean;
+};
 type Props = { app: DayApp; spoken: Spoken | null; speak(what: Spoken | null): void };
 
 export function After({ app, spoken, speak }: Props) {
@@ -41,13 +51,15 @@ export function After({ app, spoken, speak }: Props) {
     !!letters.length &&
     !spoken &&
     !letters.some((l) => l.asks && (l.state === "sent" || l.state === "held"));
-  const answer = (yes: boolean) => {
+  const answer = (yes: boolean, cant?: string[]) => {
     const isHelp = helps(day, waiting!.to);
-    const note = replyOf(sample?.key, waiting!.to, yes, isHelp);
-    speak({ letter: waiting!, yes, note, helps: isHelp });
-    void app.answerFor(waiting!, yes ? "yes" : "no", note);
+    const note = cant
+      ? saySome(day, waiting!.to, partsOf(day, waiting!), cant)
+      : replyOf(sample?.key, waiting!.to, yes, isHelp);
+    speak({ letter: waiting!, yes, isPart: !!cant, note, helps: isHelp });
+    void app.answerFor(waiting!, yes ? "yes" : "no", note, cant);
   };
-  const says = spoken && !spoken.yes ? `${nameOf(day, spoken.letter.to)} can’t.` : null;
+  const says = spoken && !spoken.yes ? refusal(nameOf(day, spoken.letter.to), spoken.isPart) : null;
   const isBroken = problems(day).length > 0;
   return (
     <main
@@ -77,6 +89,7 @@ export function After({ app, spoken, speak }: Props) {
       <ReadDay day={day} view={phone ? "phone" : "kept"} visitor={isOver ? undefined : person?.ink} />
       {phone ? (
         <Phone
+          key={wait.to}
           app={app}
           letter={wait}
           spoken={spoken}
@@ -97,6 +110,7 @@ export function After({ app, spoken, speak }: Props) {
               <Link className="go" href="/new">
                 Fix your own day
               </Link>
+              <Share />
               <button className="quiet" onClick={app.restart}>
                 Break this one again
               </button>

@@ -152,8 +152,9 @@
   font-size: 24px;
   flex: 1;
 }
-.day .close {
-  width: 44px;
+.day .done {
+  font-weight: 620;
+  color: var(--ink);
 }
 .day .change fieldset,
 .day .rest,
@@ -303,12 +304,17 @@
 .day .question button:hover {
   box-shadow: var(--float);
 }
-.day .steer {
+.day .steer,
+.day .steer .wishes {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
   gap: 6px;
+}
+/* As far apart as the part of each that a finger can hit. */
+.day .steer .wishes {
+  gap: 12px 8px;
 }
 .day .original .steer {
   margin-top: 12px;
@@ -317,12 +323,14 @@
   display: flex;
   align-items: center;
   gap: 7px;
+  max-width: 100%;
   min-height: 32px;
-  padding: 0 11px;
+  padding: 5px 11px;
   border-radius: 10px;
   background: #e6e7e1;
   font-size: 14px;
-  white-space: nowrap;
+  line-height: 1.3;
+  text-align: left;
   position: relative;
 }
 /* A finger needs more than the tag shows. */
@@ -348,6 +356,12 @@
   border-radius: 15px;
   background: var(--paper-lit);
   box-shadow: var(--lift);
+}
+/* What you asked stands above the line you write on, so that the line and its button keep their size. */
+.day .steer.asking .wishes {
+  flex: 1 0 100%;
+  justify-content: flex-start;
+  padding: 6px 6px 4px;
 }
 .day .steer.asking:focus-within {
   box-shadow:
@@ -379,8 +393,9 @@
   opacity: 1;
 }
 @media (max-width: 759px) {
-  .day .compare-head {
-    flex-wrap: wrap;
+  /* Nothing stands under a short heading, and the first name on the street begins above the street. */
+  .day .day-heading:not(:has(p)) {
+    padding-bottom: 28px;
   }
   .day .comparison .steer {
     order: 3;

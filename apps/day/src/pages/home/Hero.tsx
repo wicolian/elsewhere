@@ -1,13 +1,13 @@
 import { useQuery } from "convex/react";
 import type { Day } from "day-rules";
 import { useMemo, useState } from "react";
-import { useLocation } from "wouter";
+import { Link, useLocation } from "wouter";
 import { api } from "../../../convex/_generated/api";
 import { Canvas } from "../../land";
 import { server } from "../../live/account";
 import type { Given } from "../New";
 import { projection } from "./film";
-import { HEADLINE, PITCH, START } from "./pitch";
+import { ALSO, HEADLINE, PITCH, START } from "./pitch";
 
 function Planners() {
   const status = useQuery(api.ask.planners);
@@ -84,6 +84,11 @@ export function Hero({ days }: { days: Day[] }) {
           {!server && <button className="go">{START.says}</button>}
         </form>
         <p>{server ? <Planners /> : "Eight planners work in your browser."}</p>
+        {server && (
+          <Link className="also" href={ALSO.href}>
+            {ALSO.says}
+          </Link>
+        )}
       </div>
     </section>
   );

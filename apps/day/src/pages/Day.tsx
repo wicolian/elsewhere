@@ -30,6 +30,8 @@ export function DayPage({ app, other, call }: Props) {
   /** Straight to the messages, without a walk through the plan first. */
   const [straight, go] = useState(false);
   const [kept, keep] = useState(false);
+  /** They took the call with the sound on, so whoever has the best plan may tell them, once. */
+  const [listens, listen] = useState(false);
   const [spoken, speak] = useState<Spoken | null>(null);
   /** Who could not help, and that in a sentence, so that the next eight begin with that. */
   const [without, blame] = useState<{ who: string; says: string } | null>(null);
@@ -134,7 +136,13 @@ export function DayPage({ app, other, call }: Props) {
       <div className="day kept">
         <Header />
         <Stage>
-          <Call ready={!!plans && plans.length > 0} done={call} />
+          <Call
+            ready={!!plans && plans.length > 0}
+            done={(isHeard) => {
+              listen(isHeard);
+              call();
+            }}
+          />
         </Stage>
       </div>
     );
@@ -200,6 +208,8 @@ export function DayPage({ app, other, call }: Props) {
             real={day}
             plans={eight}
             without={without}
+            listens={listens}
+            heard={() => listen(false)}
             open={select}
             back={() => look(null)}
             help={(text) => {

@@ -2,6 +2,7 @@ import { applyShock, SAMPLES } from "day-rules";
 import { useEffect, useMemo, useState } from "react";
 import { redIn } from "../../land";
 import { ReadDay } from "./ReadDay";
+import { begin } from "../../live/speech/useVoice";
 import { fetchLine, Talk, wordsOf } from "./Talk";
 import { count } from "./words";
 
@@ -13,7 +14,7 @@ const LOOK_MS = 6500,
  * How the sample begins: the day is fine, the phone rings, and then it is not. The phone rings until somebody answers or
  * skips it. The eight are at work behind it all this time, so nobody waits for them twice.
  */
-export function Call({ ready, done }: { ready: boolean; done(): void }) {
+export function Call({ ready, done }: { ready: boolean; done(isHeard: boolean): void }) {
   const [at, go] = useState<"rings" | "talks" | "breaks">("rings");
   const [isHeard, hear] = useState(false);
   const [looked, look] = useState(false);
@@ -29,7 +30,7 @@ export function Call({ ready, done }: { ready: boolean; done(): void }) {
     return () => clearTimeout(wait);
   }, [at, isHeard]);
   useEffect(() => {
-    if (looked && ready) done();
+    if (looked && ready) done(true);
   }, [looked, ready, done]);
   const broken = at === "breaks";
   return (
@@ -46,7 +47,7 @@ export function Call({ ready, done }: { ready: boolean; done(): void }) {
       <ReadDay day={day} view={broken ? "kept" : "phone"} />
       {broken ? (
         <div className="ways-out">
-          <button className="go" onClick={done} disabled={!ready}>
+          <button className="go" onClick={() => done(isHeard)} disabled={!ready}>
             {ready ? "See eight ways out" : "Eight planners are on it"}
           </button>
         </div>
@@ -63,7 +64,13 @@ export function Call({ ready, done }: { ready: boolean; done(): void }) {
                     <p>is calling</p>
                   </div>
                   <div className="decide">
-                    <button className="go" onClick={() => go("talks")}>
+                    <button
+                      className="go"
+                      onClick={() => {
+                        begin();
+                        go("talks");
+                      }}
+                    >
                       Answer
                     </button>
                     <button className="quiet" onClick={() => go("breaks")}>

@@ -25,6 +25,9 @@ type Props = {
   /** `isSure`: on to the messages */
   open(key: string, isSure?: boolean): void;
   back(): void;
+  /** Our pick may tell its plan without being asked. `heard`: it has, or they did not want it. */
+  listens: boolean;
+  heard(): void;
   help(says: string): void;
   takeBack(wish: string): void;
 };
@@ -259,7 +262,7 @@ function Best(props: OneProps & { why: string | null; had: Had | undefined }) {
   const swap = without && !pending ? insteadOf(then, day, without.who) : null;
   return (
     <article className={"best" + (pending ? " working" : "")} data-plan={plan.key}>
-      <Pitch app={app} plan={plan} />
+      <Pitch key={plan.key} app={app} plan={plan} begins={props.listens && !pending} heard={props.heard} />
       <div className="why">
         <small>
           <b>{plan.name}</b> <q>{creedOf(plan.key)}</q>

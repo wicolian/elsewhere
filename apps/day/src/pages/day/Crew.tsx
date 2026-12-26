@@ -65,15 +65,32 @@ export function OnFilm({ of, does, ended }: OnFilmProps) {
   );
 }
 
-/** Tap a planner, and it tells you what it believes in, and then its plan. */
-export function Pitch({ app, plan }: { app: DayApp; plan: Plan }) {
+type PitchProps = { app: DayApp; plan: Plan; begins: boolean; heard(): void };
+/**
+ * Tap a planner, and it tells you what it believes in, and then its plan. `begins`: it tells you the plan in one breath
+ * without a tap, because you have just been on the phone.
+ */
+export function Pitch({ app, plan, begins, heard }: PitchProps) {
   const [does, act] = useState<Does>("nod");
   const voice = useVoice();
   const aloud = app.talk?.aloud;
   /** The plan is on its way while the planner still says the first thing, so there is no gap between the two. */
   const next = useRef<Promise<ArrayBuffer>>(undefined);
   const isOn = does === "creed" || voice.state !== null;
+  const isMine = useRef(false);
+  useEffect(() => {
+    if (!begins || !aloud || isMine.current) return;
+    isMine.current = true;
+    voice.say(() => aloud(plan.key, "pitch")).catch(() => {});
+  }, [begins, aloud, plan.key, voice]);
+  // Once is enough. A planner that takes this one's place before it is over begins again.
+  const said = useRef(false);
+  useEffect(() => {
+    if (voice.state === "saying") said.current = isMine.current;
+    else if (said.current && voice.state === null) heard();
+  }, [voice.state, heard]);
   const stop = () => {
+    heard();
     voice.hush();
     next.current = undefined;
     act(null);

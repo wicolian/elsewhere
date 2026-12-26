@@ -17,7 +17,7 @@ import { atMost, atMostForAll, limiter, SPEND_PER_TALK } from "../limits";
 import { load } from "../rows";
 import { pulled } from "../schema";
 import { TALK_CHARS } from "../sizes";
-import { doneAloud, planAloud } from "./aloud";
+import { doneAloud, pitchAloud, planAloud } from "./aloud";
 import { after, followsFrom, missing } from "./rules";
 
 const OVER = "This plan is no longer open.";
@@ -147,13 +147,17 @@ export const undo = mutation({
   },
 });
 
-export const what = v.union(v.literal("plan"), v.literal("answer"));
+export const what = v.union(v.literal("plan"), v.literal("pitch"), v.literal("answer"));
 /** The words to say out loud, and who says them. */
 export const lines = internalMutation({
   args: { ...mine, what },
   handler: async (ctx, { world, what, ...who }) => {
     const { agent, day, outcome } = await plan(ctx, world, who, "see");
-    const text = what === "answer" ? agent.said : planAloud(temperOf(agent).name, outcome.changes);
+    const text = {
+      answer: agent.said,
+      pitch: pitchAloud(outcome.changes),
+      plan: planAloud(temperOf(agent).name, outcome.changes),
+    }[what];
     if (!text) refuse("There is nothing to say yet.");
     await atMostForAll(ctx, "speak", who.visitor ?? day._id, {
       visitor: "That is a lot of listening for one hour.",

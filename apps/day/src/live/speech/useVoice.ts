@@ -3,6 +3,14 @@ import { useEffect, useRef, useState } from "react";
 /** A moment of nothing. A browser only plays what a tap began, and the real sound is not there yet when they tap. */
 const NOTHING = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
 
+/** A sound that a tap has already begun, for a voice that starts by itself later on. Safari asks for the very same one. */
+let begun: HTMLAudioElement | null = null;
+/** Call it in a tap, when somebody is going to say something later that nobody taps for. */
+export function begin() {
+  begun = new Audio(NOTHING);
+  begun.play().catch(() => {});
+}
+
 export type Voice = {
   /** `getting` it, or saying it out loud. null: quiet */
   state: "getting" | "saying" | null;
@@ -19,7 +27,13 @@ export function useVoice(): Voice {
   const sound = useRef<HTMLAudioElement | null>(null);
   /** Counts what it was asked to say, so that a slow answer never talks over a later one. */
   const turn = useRef(0);
-  const here = () => (sound.current ??= new Audio());
+  const here = () => {
+    if (!sound.current) {
+      sound.current = begun ?? new Audio();
+      begun = null;
+    }
+    return sound.current;
+  };
   const hush = () => {
     turn.current += 1;
     if (sound.current) {

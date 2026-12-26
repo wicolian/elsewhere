@@ -211,6 +211,6 @@ export type Talk = {
   take(plan: string, offer: Answer["offers"][number]): Promise<Answer>;
   /** Says why not, when it is too late for that. */
   undo(plan: string): Promise<string | null>;
-  /** the plan out loud, or its last answer. null when nobody here has a voice */
-  aloud: ((plan: string, what: "plan" | "answer") => Promise<ArrayBuffer>) | null;
+  /** the plan out loud, the same in one breath, or its last answer. null when nobody here has a voice */
+  aloud: ((plan: string, what: "plan" | "pitch" | "answer") => Promise<ArrayBuffer>) | null;
 };

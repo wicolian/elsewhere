@@ -5,7 +5,7 @@ import { isLaterOne, laterOne, whoRunsIt } from "./rebook.ts";
 import { forChild } from "./school-run.ts";
 import { HOME } from "./types.ts";
 import type { Day, Thing } from "./types.ts";
-import { agree, clock, doesThing, isAction, nameOf, nameThing, personOf, whoIn } from "./words.ts";
+import { agree, clock, doesThing, doThing, isAction, nameOf, nameThing, personOf, whoIn } from "./words.ts";
 
 /** Somebody who is not in the day, so there is no letter for them. You tell them yourself, or ask them: the airline has your next flight. */
 export type ToTell = { who: string; thing: string; says: string };
@@ -160,7 +160,7 @@ function tell(before: Day, after: Day, { who, was, news }: Unheard): string {
       case "gone":
         return now.state === "later"
           ? `${does("has")} to wait for another day`
-          : `you can't make ${it} today`;
+          : `you can't ${!i && name && doThing(was) ? doThing(was)!.replace(/^teach the /, "teach your ") : `make ${it}`} today`;
       case "time":
         return `${does("moves")} from ${clock(was.start)} to ${clock(now.start)}`;
       case "place":

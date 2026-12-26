@@ -1,5 +1,5 @@
 import { literal } from "./literal.ts";
-import { KIND_WORDS } from "./kinds.ts";
+import { KIND_WORDS, SMALL_THINGS } from "./kinds.ts";
 import { HOME } from "./types.ts";
 import type { Day, Minute, Person, Thing } from "./types.ts";
 
@@ -74,11 +74,14 @@ const BASE: Record<string, string> = {
   minding: "mind",
   driving: "drive",
   walking: "walk",
+  teaching: "teach",
+  visiting: "visit",
+  returning: "return",
 };
 /** "Taking baby to nursery" is the same as "take baby to nursery". But a driving lesson drives nobody. */
 export const asVerb = (title: string) =>
   title.replace(
-    /^(?:(taking|bringing|dropping|picking|collecting|fetching|getting|looking(?= after)|babysitting|minding)|(driving|walking)(?= .*\b(?:to|from|home)\b))(?= )/i,
+    /^(?:(taking|bringing|dropping|picking|collecting|fetching|getting|looking(?= after)|babysitting|minding|teaching(?! (?:assistant|practice|union|hospital|staff|job|interview|course|meeting|award|prep)\b)|visiting(?! (?:hours?|nurse|time)\b)|returning)|(driving|walking)(?= .*\b(?:to|from|home)\b))(?= )/i,
     (verb) => BASE[verb.toLowerCase()]!,
   );
 
@@ -176,28 +179,47 @@ const gerund = (verb: string) =>
     : /^(?:[^aeiou]*[aeiou][bdgmnprt]|babysit)$/.test(verb)
       ? `${verb}${verb.slice(-1)}ing`
       : `${verb}ing`;
-/** People write "drop car at garage" and "take dog to vet", and say it with every "the". */
-const OWNED =
-    "(?:car|van|bike|dog|cat|puppy|baby|twins|kids?|children|boys|girls|suits?|dress|cake|keys|parcels?|packages?|laundry|dry cleaning|prescription|bins?|plants|buggy)",
-  VISITED =
-    "(?:garage|mechanic|vets?|dentist|doctor|hospital|clinic|airport|station|(?:dry )?cleaners?|tailor|bakery|florist|pharmacy|chemist|post office|bank|library|shops?|gym|pool|park|office|party|kennels?)";
-const NO_ARTICLE = new RegExp(
-    `^((?:pick|collect|fetch|drop|take|bring|return|walk|feed|wash|water)(?: (?:up|off|out|back|in|round))?) (?=${OWNED}(?: |$))`,
+/** People write "drop car at garage" and "pick up birthday cake", and say it with every "the". */
+const OWNED = new RegExp(
+    `^(?:${SMALL_THINGS}|car|van|bike|motorbike|dogs?|cats?|puppy|baby|twins|kids?|children|boys|girls|bins?|plants|buggy|kitchen|bathroom|bedroom|house|flat|garden|lawn|oven|fridge|boiler|sink|windows?|dishes|class|lesson|seminar|workshop|lecture|exam|test|school run|shopping|speech|landlord|landlady|bank|doctor|dentist|gp|vet|plumber|electrician|garage|client|accountant|lawyer|solicitor|agent|insurance|council|school|nursery|hairdresser|builder|caterer|florist|photographer|bride|venue|airline)$`,
     "i",
   ),
+  VISITED =
+    "(?:garage|mechanic|vets?|dentist|doctor|hospital|clinic|airport|station|(?:dry )?cleaners?|tailor|bakery|baker|butcher|barber|hairdresser|optician|jeweller|florist|pharmacy|chemist|post office|bank|library|shops?|supermarket|gym|pool|park|office|party|hotel|restaurant|salon|venue|kennels?)";
+const DOES_TO =
+    /^((?:pick|collect|fetch|drop|take|get|bring|return|walk|feed|wash|water|clean|tidy|fix|repair|mow|deliver|post|wrap|watch|mind|teach|give|do|run|call|ring|visit|meet|look after)(?: (?:up|off|out|back|in|round))?) (.+)$/i,
+  UNTIL_WHERE =
+    / (?:up|off|over|round|back|home|at|from|to|for|with|in|into|on|by|of|about|before|after|and)\b/i,
+  HAS_ONE =
+    /^(?:the|a|an|my|our|your|his|her|their|this|that|some|any|all|both|two|three|four|five|next)$|\d|['’]s?$/i,
   NO_ARTICLE_THERE = new RegExp(
     `(?<= (?:at|to|from|in|into)) (?=${VISITED}(?:$| (?:at|for|with|before|after)\\b))`,
     "g",
   );
-const said = (title: string) => title.replace(NO_ARTICLE, "$1 the ").replace(NO_ARTICLE_THERE, " the ");
+/** What they do it to gets its "the" when it is one thing everybody can point at. Leo, milk and yoga get none. */
+function withTheirThe(title: string): string {
+  const [, does, rest] = DOES_TO.exec(title) ?? [];
+  if (!does || !rest) return title;
+  const words = rest.split(UNTIL_WHERE)[0]!.split(/\s+/),
+    isWhole = (from: number) => OWNED.test(words.slice(from).join(" "));
+  const isIt = isWhole(words.length - 1) || isWhole(words.length - 2);
+  // "Ada" in "pick up Ada birthday cake" says whose it is.
+  const isNamed = words.slice(0, -1).some((word) => /^\p{Lu}/u.test(word) && !isCommon(word.toLowerCase()));
+  return isIt && !HAS_ONE.test(words[0]!) && !isNamed ? `${does} the ${soften(rest)}` : title;
+}
+const said = (title: string) => withTheirThe(title).replace(NO_ARTICLE_THERE, " the ");
 const onVerb = (title: string, change: (verb: string) => string) => {
   const [first = "", ...rest] = said(asVerb(title)).split(/\s+/);
   return [change(first.toLowerCase()), ...rest].join(" ");
 };
 
-/** The thing as a noun: "the dentist", "lunch with Dad", "picking up Leo". */
-export const nameThing = (thing: Pick<Thing, "title">) =>
-  isAction(thing.title) ? onVerb(thing.title, gerund) : withArticle(thing.title);
+/** The thing as a noun: "the dentist", "lunch with Dad", "picking up Leo". The class you teach is a class. */
+export function nameThing(thing: Pick<Thing, "title">): string {
+  const title = thing.title.replace(NAMED_TWICE, "$<place>");
+  return isAction(title) ? onVerb(title, gerund).replace(/^teaching (?=the )/, "") : withArticle(title);
+}
+/** Dinner at Jo's school is with Jo. */
+const NAMED_TWICE = /(?<place>\b(?:at|to) (?<who>\p{L}+)['’]s\b.*) with \k<who>$/iu;
 
 const SINGULAR = /(ss|us|is|ics|pilates|bowls|tennis|maths|swimming lessons)$/;
 const MANY: Record<string, string> = { is: "are", goes: "go", does: "do", has: "have" };
@@ -212,8 +234,25 @@ export function agree(thing: Pick<Thing, "title">, verb: string): string {
 export const doThing = (thing: Pick<Thing, "title">) =>
   isAction(thing.title) ? onVerb(thing.title, (verb) => verb) : null;
 
+/** Said to Jo, or of Jo: "dinner at Jo's school" is dinner at your school, and at Jo's is at your place. */
+export const ofTheirs = (text: string, name: string, own: "your" | "their") =>
+  text.replace(
+    new RegExp(
+      `(?<![\\p{L}\\p{N}])${literal(name)}['’]s(?![\\p{L}\\p{N}])(?<what> (?!${AFTER_A_PLACE})\\p{L})?`,
+      "giu",
+    ),
+    (_, what: string | undefined) => (what ? own + what : `${own} place`),
+  );
+const AFTER_A_PLACE =
+  "(?:at|from|to|on|in|with|for|by|and|or|instead|another|today|tonight|any|now|is|are|has|have|will|can|can't|before|after|until|when|so|moves?|waits?|goes|happens)\\b";
+
 /** "Dad picks up Leo", "Maya does the big pitch", "Jo takes Leo to swimming". */
 export function doesThing(day: Day, thing: Thing): string {
+  const who = whoIn(day, thing.doer),
+    says = howTheyDoIt(day, thing);
+  return who === "you" ? says : who + ofTheirs(says.slice(who.length), who, "their");
+}
+function howTheyDoIt(day: Day, thing: Thing): string {
   const who = whoIn(day, thing.doer),
     you = who === "you";
   // Your sister came along to pick up Leo. When she does it, she does not come along with herself.
@@ -260,7 +299,7 @@ export function atThing(day: Day, thing: Thing, who: string): string {
   if (thing.doer !== who && isAction(thing.title)) return spotFor(thing.where, person);
   const name =
     person && person.role !== "you"
-      ? nameThing({ title: without(thing.title, person.name) })
+      ? ofTheirs(nameThing({ title: without(thing.title, person.name) }), person.name, "their")
       : nameThing(thing);
   if (isAction(thing.title)) return name;
   const travels = thing.place === "airport" || thing.place === "station";

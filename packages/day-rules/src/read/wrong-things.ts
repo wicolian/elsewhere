@@ -7,10 +7,19 @@ import { agree, clock, nameThing, upper } from "../words.ts";
 import { fetchedAt, fetching, isLeft } from "./collect.ts";
 import { BRINGS, MIDNIGHT, NOON, RIDE_MINUTES } from "./clause.ts";
 import type { Clause } from "./clause.ts";
-import { ANOTHER_DAY, IN_REPAIR, MISSED, SCHOOL, SOONER_LATER, STOPPED } from "./sounds.ts";
+import {
+  ANOTHER_DAY,
+  IN_REPAIR,
+  MISSED,
+  NEEDS_A_LIFT,
+  SCHOOL,
+  SOONER_LATER,
+  STOPPED,
+  WANTS_ME,
+} from "./sounds.ts";
 import type { Clock } from "./times.ts";
 import { whichRides } from "./which-ride.ts";
-import { careFor, late } from "./wrong-people.ts";
+import { careFor, late, newThing } from "./wrong-people.ts";
 
 /** What goes for everybody, or for nobody. */
 const SERVICES: readonly { said: RegExp; title: RegExp; place: Thing["place"] | null }[] = [
@@ -215,6 +224,56 @@ export function waitsFor(c: Clause): boolean {
   );
 }
 
+/** A call at a quarter past three that nobody had planned. */
+export function wantsMe(c: Clause): boolean {
+  const { what } = WANTS_ME.exec(c.low)!.groups!,
+    who = c.named(),
+    time = c.times.at(-1);
+  if (!time) return false;
+  const start = c.settled(time, c.now),
+    isCall = what!.includes("call"),
+    withThem = who && who.role !== "you" ? who : null;
+  const title = `${upper(what!)}${withThem ? ` with ${c.nameIn(withThem).replace(/^Your /, "your ")}` : ""}`;
+  c.shock.add.push(
+    newThing({
+      key: keyFor(c, `wanted-${what!.replace(/\W+/g, "-")}`),
+      title,
+      place: isCall ? "online" : "work",
+      where: isCall ? "Online" : (c.day.things.find((t) => t.place === "work")?.where ?? "Office"),
+      start,
+      end: time.end ? firstAfter(start, time.end) : start + (isCall ? 30 : 60),
+      with: withThem ? [withThem.key] : [],
+      weight: 2,
+      firm: ["time", "who"],
+    }),
+  );
+  return true;
+}
+
+/** Dad has to be at the hospital at two, and somebody goes with him. */
+export function needsALift(c: Clause): boolean {
+  const { who: said, where } = NEEDS_A_LIFT.exec(c.low)!.groups!,
+    who = c.people.all.find((p) => p.role !== "you" && c.says(p)) ?? c.people.find(said!),
+    [time] = c.times;
+  if (!who || who.role === "you" || who.role === "desk" || !time) return false;
+  const start = c.settled(time, c.now),
+    at = where!.replace(/'?s$/, "");
+  c.shock.add.push(
+    newThing({
+      key: keyFor(c, `take-${who.key}`),
+      title: `Take ${c.nameIn(who).replace(/^Your /, "your ")} to the ${at}`,
+      place: at === "airport" ? "airport" : at === "station" ? "station" : "clinic",
+      where: upper(at),
+      start,
+      end: start + 60,
+      with: [who.key],
+      weight: 3,
+      firm: ["time", "place", "today"],
+    }),
+  );
+  return true;
+}
+
 const WAKING = 7 * 60,
   AT_WORK = /\b(?:at|in) (?:work|the office)\b/;
 /** At home or at work for these hours, whatever for. What works there still works. */
@@ -265,9 +324,17 @@ export function calledIn(c: Clause): boolean {
   return c.reschedule(job, start, job.end > start ? job.end : start + job.end - job.start);
 }
 
+/** "Close up at 6", and they have to stay until 8: no word for work in it, and it is the last thing they do out there. */
+const lastOut = (c: Clause): Thing | undefined => {
+  const last = c.day.things
+    .filter((t) => t.state === "on" && t.doer === "you" && isAhead(c.day, t) && t.place !== "online")
+    .toSorted((a, b) => b.end - a.end)[0];
+  return last && !last.with.length && last.where !== HOME ? last : undefined;
+};
+
 export function stayOn(c: Clause): boolean {
   const jobs = c.jobs(),
-    first = c.thing(null) ?? jobs[0];
+    first = c.thing(null) ?? jobs[0] ?? lastOut(c);
   // A working day with lunch in it is in two parts, and it is the last one that gets longer.
   const job = first && (jobs.filter((t) => t.title === first.title).at(-1) ?? first),
     until = c.times.at(-1),

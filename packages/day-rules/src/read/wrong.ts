@@ -7,6 +7,7 @@ import type { News } from "./clause.ts";
 import type { People } from "./people.ts";
 import {
   CALLED_IN,
+  CAN_THEN,
   CANT,
   FETCH_NOW,
   HELD,
@@ -21,6 +22,7 @@ import {
   MOVED,
   NEVER_CAME,
   NO_SERVICE,
+  NEEDS_A_LIFT,
   NOT_FREE,
   NOT_READY,
   NOT_STARTED,
@@ -43,7 +45,9 @@ import {
   STOPPED,
   THEIR_RIDE,
   THERE_AT,
+  THEN_NOW,
   WAITING_FOR,
+  WANTS_ME,
   WEATHER,
 } from "./sounds.ts";
 import {
@@ -68,6 +72,7 @@ import {
   isOff,
   lasts,
   missed,
+  needsALift,
   neverCame,
   newTime,
   noService,
@@ -82,6 +87,7 @@ import {
   stayIn,
   stayOn,
   waitsFor,
+  wantsMe,
 } from "./wrong-things.ts";
 
 export type Trouble = {
@@ -165,6 +171,7 @@ const HAS_LENGTH = /\b(?:hours?|hrs?|minutes?|mins?|h|m)\b/;
 const CHECKS: readonly Check[] = [
   // Above every other hour: in "the client can't do 2, only 4" the last one counts, and "after 4" is no hour yet.
   { when: (c) => c.hasTime && c.sounds(ONLY_WHEN), does: onlyThen, orGoOn },
+  { when: (c) => c.times.length > 1 && c.sounds(CAN_THEN), does: newTime, orGoOn },
   { when: (c) => c.times[0]?.end && c.sounds(STAY_IN), does: stayIn },
   // Above everything: "the 5:40 train is cancelled" is about that train, and not about how long every way takes. One that is
   // called off has no new hour, unless they name the next one.
@@ -180,6 +187,8 @@ const CHECKS: readonly Check[] = [
   // Above MOVED: after "my boss says I start at 7pm" a shift until 2 still ends at 2.
   { when: (c) => (c.sounds(CALLED_IN) || c.sounds(START_NOW)) && c.hasTime, does: calledIn, orGoOn },
   { when: (c) => c.sounds(STAY_ON), does: stayOn, orGoOn },
+  { when: (c) => c.sounds(WANTS_ME) && !c.thing(null, { onlyByName: true }), does: wantsMe, orGoOn },
+  { when: (c) => c.sounds(NEEDS_A_LIFT), does: needsALift, orGoOn },
   { when: (c) => c.sounds(SENT_HOME) && c.jobs().length, does: (c) => c.stuck(c.jobs().at(-1)!) },
   { when: (c) => c.sounds(LASTS), does: lasts, orGoOn },
   { when: (c) => c.sounds(NEVER_CAME), does: neverCame },
@@ -216,6 +225,7 @@ const CHECKS: readonly Check[] = [
     does: newTime,
     orGoOn,
   },
+  { when: (c) => c.hasTime && c.sounds(THEN_NOW), does: newTime, orGoOn },
   { when: (c) => c.sounds(MISSED), does: missed },
   { when: (c) => c.sounds(IN_REPAIR), does: notReady },
   // Above the rides: "no trains back after 4" does not make the trips before 4 slow. Above STOPPED: "the airport is

@@ -142,15 +142,19 @@ export function away(c: Clause): boolean {
   if (!who || who.role === "desk") return thing !== null && c.stuck(thing);
   if (who.role === "you") return thing ? c.stuck(thing) : false;
   if (thing) return c.block(who, thing.start, thing.end, null);
-  const all = everybodyNamed(c, who),
-    said = c.why;
+  return eachOf(c, everybodyNamed(c, who));
+}
+
+/** None of them is there for the rest of the day. */
+function eachOf(c: Clause, all: Person[]): true {
+  const said = c.why;
   for (const one of all) {
     // Each of them hears it about themselves: "Kim bailed".
     if (all.length > 1)
       c.why = said
         .replace(new RegExp(`^${all.map((p) => literal(p.name)).join("(?:,| and) ")}`, "i"), one.name)
-        .replace(/ are\b/, " is")
-        .replace(/ have\b/, " has");
+        .replace(/ are\b(?: both)?/, " is")
+        .replace(/ have\b(?: both)?/, " has");
     c.block(one, c.now, MIDNIGHT, null);
   }
   c.why = said;
@@ -175,7 +179,8 @@ export function ill(c: Clause): boolean {
   if (!c.named() && !isYours(c)) return false;
   const who = patient(c);
   // You can still take a call from your bed. Nobody asks that of somebody else who is ill.
-  if (who.role !== "child") return c.block(who, c.now, MIDNIGHT, who.role === "you" ? HOME : null);
+  if (who.role === "you") return c.block(who, c.now, MIDNIGHT, HOME);
+  if (who.role !== "child") return eachOf(c, everybodyNamed(c, who));
   const pickup = c.pickup(who),
     name = c.nameIn(who);
   const isTold =
@@ -330,6 +335,6 @@ const lookAfter = (c: Clause, child: Person, start: Minute, end: Minute): Thing 
     firm: ["time", "place", "today"],
     light: true,
   });
-const newThing = (
+export const newThing = (
   given: Pick<Thing, "key" | "title" | "place" | "where" | "start" | "end" | "with"> & Partial<Thing>,
 ): Thing => ({ doer: "you", weight: 1, firm: [], light: false, state: "on", stuck: null, ...given });

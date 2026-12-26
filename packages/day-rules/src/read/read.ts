@@ -515,6 +515,7 @@ function splitWrong(low: string, span: Span, isBad: (said: string) => boolean): 
     const here = span.from + m.index;
     const left = { from: span.from, to: here },
       right = { from: here + m[0].length, to: span.to };
+    if (SAME_ONE.test(inside(low, right)) && isBadOrFell(inside(low, left))) continue;
     if (
       (isBad(inside(low, left)) || SOMEBODY_HAS.test(inside(low, left))) &&
       STILL_THEM.test(inside(low, right))
@@ -532,6 +533,8 @@ function splitWrong(low: string, span: Span, isBad: (said: string) => boolean): 
   }
   return [span];
 }
+
+const isBadOrFell = (said: string) => soundsWrong(said) || /\b(?:slipped|fell|tripped|crashed)\b/.test(said);
 
 /** "Tess cancelled and the demo is at 2 now" */
 const HAS_A_NEW_HOUR =
@@ -578,6 +581,13 @@ const THE_NEXT =
   /^(?:(?:and|so|but) )?(?:i'm|i am|i'll|i will|we're|we'll|i can|i have to) (?:be |now )?(?:take|taking|get|getting|catch|catching|on) the (?:next one at |one at )?\d/;
 const NEXT_ONE = /^(?:(?:and|so|but) )?(?:the )?next (?:one|train|bus|flight|slot)\b.*\d/;
 
+/** "Hurt her wrist", "stays in bed": there is nobody in it, so it is about whoever came before. */
+const SAME_ONE =
+  /^(?:(?:and|so|but) )?(?:(?:hurt|broke|broken|sprained|twisted|cut|burnt|burned|fractured|pulled|hit) (?:his|her|their)|(?:he|she|they) (?:can|could) (?:only |now )?(?:do|make|come|be|meet)|(?:stays?|staying|is|has to stay) in bed)\b/;
+/** "Mum slipped", "Anton took an earlier train", "Nadia can't make 8". */
+const THEY_DID =
+  /^(?!(?:i|we|it)\b)(?:(?:and|so|but) )?(?:the |my |our )?[\p{L}-]+(?: (?:and [\p{L}-]+ )?)?.*\p{L}/u;
+
 /** "The plumber is late, he comes at 2" and "overslept, woke up at 10.40" are one trouble in two breaths. */
 function goesOn(low: string, all: Span[]): Span[] {
   const found: Span[] = [];
@@ -599,7 +609,10 @@ function goesOn(low: string, all: Span[]): Span[] {
       (IN_REPAIR.test(saidLast) && NOT_READY.test(said)) ||
       (LATE.test(saidLast) && NOT_STARTED.test(said));
     const isMore =
-      isTold || (HAS_A_SLOT.test(saidLast) && CAN_I.test(said)) || (soundsWrong(saidLast) && isSame);
+      isTold ||
+      (last !== undefined && SAME_ONE.test(said) && THEY_DID.test(saidLast) && isBadOrFell(saidLast)) ||
+      (HAS_A_SLOT.test(saidLast) && CAN_I.test(said)) ||
+      (soundsWrong(saidLast) && isSame);
     if (last && isMore) found[found.length - 1] = { from: last.from, to: c.to };
     else found.push(c);
   }

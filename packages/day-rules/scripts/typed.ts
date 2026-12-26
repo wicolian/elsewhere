@@ -11,6 +11,8 @@ const days = which === "fresh" ? FRESH : PHONE;
 const time = (m: number) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`;
 
 const count = { right: 0, asked: 0, wrong: 0, saved: 0, explained: 0, stuck: 0 };
+const stops = { all: 0, missed: 0, asked: 0, made: 0 },
+  news = { all: 0, missed: 0, made: 0 };
 const planner = new Map<string, number>();
 for (const typed of days) {
   const { verdict, misses, reading } = score(typed),
@@ -22,6 +24,15 @@ for (const typed of days) {
   );
   const end = why ? "explained" : open.length === TEMPERS.length ? "stuck" : "saved";
   count[verdict]++;
+  const say = (what: RegExp) => misses.filter((miss) => what.test(miss)).length,
+    isAskedFor = (miss: string) => /^no /.test(miss) && verdict !== "wrong";
+  stops.all += typed.stops.filter((stop) => !stop.startsWith("?")).length;
+  stops.missed += say(/^no |: is at |^says nothing about /);
+  stops.asked += misses.filter(isAskedFor).length;
+  stops.made += say(/^made up \d/);
+  news.all += typed.wrong?.filter((one) => !one.startsWith("?")).length ?? 0;
+  news.missed += say(/^does not see: /);
+  news.made += say(/^made up trouble: /);
   count[end]++;
   for (const key of open) planner.set(key, (planner.get(key) ?? 0) + 1);
   if (!bad || (verdict === "right" && end === "saved" && !open.length)) continue;
@@ -39,5 +50,9 @@ for (const typed of days) {
 console.log(
   `\n${days.length} days: ${count.right} right, ${count.asked} asked about, ${count.wrong} wrong. ` +
     `${count.saved} can be saved, ${count.explained} can't and say why, ${count.stuck} can't and say nothing.`,
+);
+console.log(
+  `Stops with the right hour, place and people: ${stops.all - stops.missed} of ${stops.all}, and ${stops.made} that nobody typed. ` +
+    `What went wrong: ${news.all - news.missed} of ${news.all} seen, and ${news.made} made up.`,
 );
 if (planner.size) console.log("Days a planner found no way for:", Object.fromEntries(planner));

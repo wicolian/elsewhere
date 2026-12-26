@@ -155,7 +155,13 @@ export const KINDS: readonly Kind[] = [
     { job: true },
   ),
   kind("call, zoom, phone, facetime, webinar, video call, ring", "online", 30, 8, 21),
-  kind("post office, bank, parcel, package, town hall", "shop", 30, 9, 17),
+  kind(
+    "post office, passport office, visa office, tax office, registry office, council office, box office, bank, parcel, package, town hall",
+    "shop",
+    30,
+    9,
+    17,
+  ),
   kind(
     "groceries, grocery, shopping, supermarket, shop, pharmacy, chemist, medicine, errands, prescription, buy, dry cleaning",
     "shop",

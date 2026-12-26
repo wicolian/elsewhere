@@ -41,6 +41,8 @@ const BEGINS_BY =
   /\b(?:(?<!\bpost )office|work|school|nursery|church|airport|station|hotel|check-?(?:in|out)|gate|site|court|leaving|arriving|bedtime|breakfast|lunch|dinner)\b/i;
 const AT_A_PLACE =
   /^\W*(?:(?:i|i've|need|have|got|to|be|get|me|and|then|must|should)\W+)*(?:at|in|there|back|home)\b/i;
+/** "Get to Lily's recital by 4", and not "get to work on the slides by 4" */
+const GETS_THERE = /\b(?:get|getting|be|arrive|make it) (?:to|at|in) (?!work on|bed\b|grips)/i;
 const CHECK_IN = /\bcheck.?in\b/i;
 /** "Essay due at 5" */
 const HANDED_IN = /\b(?:deadline|due|hand in|submit)\b/i;
@@ -344,7 +346,8 @@ export const isBy = ({ time, words }: Piece): boolean =>
   time !== null && time.end === null && (time.role === "by" || HANDED_IN.test(words));
 const isDoneBy = ({ piece, thing }: Draft): boolean =>
   (piece.time!.role === "by" &&
-    (doThing(thing) !== null || !(BEGINS_BY.test(thing.title) || AT_A_PLACE.test(piece.words)))) ||
+    (doThing(thing) !== null ||
+      !(BEGINS_BY.test(thing.title) || AT_A_PLACE.test(piece.words) || GETS_THERE.test(piece.words)))) ||
   (piece.time!.end === null && HANDED_IN.test(piece.words));
 
 function earlier(when: When, others: readonly Thing[], way: (t: Thing) => Minute, now: Minute): When {

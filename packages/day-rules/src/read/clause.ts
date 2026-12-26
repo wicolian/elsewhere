@@ -43,7 +43,8 @@ const DOES_IT =
 export const BRINGS = /\b(?:drop|take|bring)\b/i;
 /** Work that somebody can call you in for, or keep you at. */
 export const isJob = (t: Pick<Thing, "title" | "place" | "start" | "end">) =>
-  /\b(?:work|shift|office)\b/i.test(t.title) || (t.place === "work" && t.end - t.start >= 4 * 60);
+  /\b(?:work|shift|(?<!\b(?:post|passport|visa|tax|registry|council|box|ticket) )office)\b/i.test(t.title) ||
+  (t.place === "work" && t.end - t.start >= 4 * 60);
 const FILLING = new Set(
   "the and with got has was for just now today been cancelled canceled moved can't from make this that until till not won't ready have they their your said says".split(
     " ",

@@ -1,4 +1,4 @@
-import { sayHurt, type Day } from "day-rules";
+import { sayHurt, upper, type Day } from "day-rules";
 import { minuteOf } from "../../convex/minute";
 import { byRules, hear, takeIn } from "../../convex/words/check";
 import type { Found } from "../../convex/words/check";
@@ -87,7 +87,7 @@ export function understand(text: string, before: Day, isReadAgain = false): Unde
     ],
     troubles: reading.troubles.map(({ from, to, ...hurt }) => ({
       ...{ from, to, acts: hurt.acts },
-      does: isReadAgain && !hurt.acts ? `This is ${LATER}` : sayHurt(hurt),
+      does: isReadAgain && !hurt.acts ? upper(LATER) : sayHurt(hurt),
     })),
     lengths: Object.fromEntries(
       reading.pieces.flatMap(({ from, to, thing, guessed }) => {

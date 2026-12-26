@@ -21,7 +21,7 @@ test("what is still on after a trouble is on the day, and its hour is not how lo
   }
   // Nobody knows yet what this does, so it is not told that it does nothing.
   const unsure = at8("dentist at 3, dinner at 7. the boiler exploded and I have to stay until 7");
-  expect(said(unsure)).toMatch(/read properly when you build your day/);
+  expect(said(unsure)).toMatch(/read properly when you build your day/i);
   expect(said(unsure)).not.toMatch(/moves nothing/);
 });
 

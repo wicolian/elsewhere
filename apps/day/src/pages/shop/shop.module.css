@@ -1,4 +1,4 @@
-/* White plaster is a copy. Colour is what somebody changed. */
+/* White plaster is a copy. Grey is a change that was asked for, orange is one to look at, and green waits to go out. */
 .dry {
   --row: 48px;
   --strip: 60px;
@@ -8,6 +8,8 @@
   --fired: #ff4b1f;
   --fired-pale: #ffe3d9;
   --glaze: #cfe8e4;
+  /* different now, and that is all right */
+  --changed: #e6e7e1;
   font-size: 15px;
   font-variant-numeric: tabular-nums;
 }
@@ -199,7 +201,7 @@
   font-style: normal;
   font-size: 12.5px;
   font-weight: 540;
-  background: var(--fired-pale);
+  background: var(--changed);
 }
 .dry .name em.gone {
   background: var(--fired);
@@ -385,6 +387,13 @@
 .dry .ready button:active {
   transform: scale(0.97);
 }
+.dry .ask .or {
+  margin-top: 24px;
+  font-size: 15px;
+}
+.dry .or + .ready {
+  margin-top: 10px;
+}
 .dry .ask .note {
   margin-top: 24px;
   font-size: 14px;
@@ -550,6 +559,9 @@
   box-shadow: var(--float);
   animation: dry-arrive 520ms var(--ease) backwards;
 }
+.dry .done .plaster {
+  animation: none;
+}
 .dry .plaster:nth-child(2) {
   animation-delay: 70ms;
 }
@@ -579,6 +591,41 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 7;
   font-size: 14px;
+}
+/* what it did that nobody asked for */
+.dry .band .extra {
+  color: var(--danger);
+  font-size: 18px;
+  font-weight: 560;
+  line-height: 1.22;
+  letter-spacing: -0.02em;
+}
+.dry .band .extra.none-extra {
+  color: var(--ink);
+}
+.dry .extras {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 20px;
+}
+.dry .extras legend {
+  padding-bottom: 4px;
+  color: var(--danger);
+  font-weight: 560;
+}
+.dry .extras label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 32px;
+  cursor: pointer;
+}
+.dry .extras input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--ink);
 }
 .dry .finds {
   overflow: hidden;
@@ -610,7 +657,7 @@
   height: calc(var(--row) - 9px);
   padding: 0 12px;
   border-radius: 9px;
-  background: var(--fired-pale);
+  background: var(--changed);
   font-size: 14px;
   line-height: 1.2;
   animation: dry-cell 340ms var(--ease);
@@ -868,6 +915,15 @@
   .dry .inside .finds {
     grid-template-columns: minmax(0, 1fr);
     gap: 8px;
+  }
+  .dry .extras {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dry .extras label {
+    min-height: 44px;
+  }
+  .dry .extra {
+    font-size: 20px;
   }
   .dry .words {
     -webkit-line-clamp: 6;

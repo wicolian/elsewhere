@@ -100,9 +100,13 @@ function spotOf(event: Event, title: string, child: Person | undefined): Pick<Th
           : (known?.place ?? "other");
     return { place: own === "home" || own === "online" ? "other" : own, where: said };
   }
-  // Google puts a link into nearly everything with a guest, so it says little about a dentist.
+  // Google puts a link into nearly everything with a guest, so it says little about a dentist. Nobody drives to "Flight school
+  // demo" with a link in it.
   const isLinked = !!said || !!event.hangoutLink;
-  return !known || (isLinked && GENERAL.includes(known.place)) ? { place: "online", where: "Online" } : known;
+  const isCall = isLinked && [...GENERAL, "school"].includes(known?.place ?? "other");
+  return !known || (isCall && !child) || (isLinked && GENERAL.includes(known.place))
+    ? { place: "online", where: "Online" }
+    : known;
 }
 
 /** Where an event is for somebody who has it as this thing. */

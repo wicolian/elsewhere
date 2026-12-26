@@ -4,10 +4,11 @@ import { redIn } from "../../land";
 import { ReadDay } from "./ReadDay";
 import { begin } from "../../live/speech/useVoice";
 import { fetchLine, Talk, wordsOf } from "./Talk";
+import { useSlowly } from "./slowly";
 import { count } from "./words";
 
-/** Time to see what broke, for whoever has heard why. Everybody else goes on when they want to. */
-const LOOK_MS = 6500,
+/** Whoever has heard why sees the button count down. Any touch stops it. Everybody else goes on when they want to. */
+const LOOK_S = 14,
   LINGERS_MS = 1500;
 
 /** Where the call is. The page keeps it, so that it goes on when the browser takes over from a server that has no day. */
@@ -24,21 +25,13 @@ export type Calling = ReturnType<typeof useCall>;
  */
 export function Call({ call, ready, done }: { call: Calling; ready: boolean; done(): void }) {
   const { at, go, isHeard, hear } = call;
-  const [looked, look] = useState(false);
   const parent = SAMPLES[0]!;
   const day = useMemo(
     () => (at === "breaks" ? applyShock(parent.day, parent.shocks[0]!) : parent.day),
     [at, parent],
   );
   useEffect(() => void fetchLine("school").catch(() => {}), []);
-  useEffect(() => {
-    if (at !== "breaks" || !isHeard) return;
-    const wait = setTimeout(() => look(true), LOOK_MS);
-    return () => clearTimeout(wait);
-  }, [at, isHeard]);
-  useEffect(() => {
-    if (looked && ready) done();
-  }, [looked, ready, done]);
+  const left = useSlowly(at === "breaks" && isHeard && ready ? LOOK_S : null, done);
   const broken = at === "breaks";
   return (
     <main className={"after call " + (broken ? "answered broken" : "replying")}>
@@ -56,6 +49,7 @@ export function Call({ call, ready, done }: { call: Calling; ready: boolean; don
         <div className="ways-out">
           <button className="go" onClick={done} disabled={!ready}>
             {ready ? "See eight ways out" : "Eight planners are on it"}
+            {ready && left !== null && <span className="left">in {left}</span>}
           </button>
         </div>
       ) : (

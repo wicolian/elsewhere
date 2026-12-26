@@ -14,6 +14,7 @@ export const LIST = {
     ["/docs/engine/api", "Every function", "engine/api"],
     ["/docs/engine/how-it-works", "How it works", "engine/how-it-works"],
     ["/docs/engine/limits", "Limits", "engine/limits"],
+    ["/docs/engine/three-apps", "Three apps that took it in", "engine/three-apps"],
   ],
   "About Elsewhere": [
     ["/docs/numbers", "What we measured", "numbers"],

@@ -24,7 +24,7 @@ await worlds.merge(ctx, world); // keep it, in one transaction
 - Screens show a world live, like anything else on Convex.
 - Texts, mails and scheduled jobs wait inside it until you merge.
 
-[Put it into your own app](https://elsewhere.kelashik.in/docs/engine) with one install line. [`examples/convex-tour-chat`](examples/convex-tour-chat) is Convex's own demo app with that import changed.
+[Put it into your own app](https://elsewhere.kelashik.in/docs/engine) with one install line. [`examples/convex-tour-chat`](examples/convex-tour-chat) is Convex's own demo app with that import changed. [Three bigger apps](https://elsewhere.kelashik.in/docs/engine/three-apps) that other people wrote run on it too: a team chat, a task board and a small town.
 
 ## Try it in two minutes
 

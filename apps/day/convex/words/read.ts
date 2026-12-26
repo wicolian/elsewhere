@@ -27,7 +27,7 @@ import { openAsk } from "../desk";
 import { stopAsk } from "../agents/copies";
 import { atMostForAll, limiter, READ_MS, SPEND_PER_READING } from "../limits";
 import { tellPhone } from "../phone/phones";
-import { byRules, hear, hearMissed, mergeReadings, mildest, stillKept, takeIn } from "./check";
+import { byRules, hear, hearMissed, mergeReadings, mildest, stillKept, takeIn, understood } from "./check";
 import type { Found, Read } from "./check";
 import { load, save } from "../rows";
 import { found } from "../schema";
@@ -75,7 +75,7 @@ export async function listen(
   const reading = await ctx.db.insert("readings", { day: day._id, what, text, unsure: [] });
   const now = await load(ctx, day);
   // "Not Dad. Home by 5." is nothing to think about, and somebody waits for it.
-  if (env.READER_MODEL && !(what === "trouble" && isOnlyWishes(now, text)))
+  if (env.READER_MODEL && !(what === "trouble" ? isOnlyWishes(now, text) : isNoRiddle(now, text)))
     return await askTheReader(ctx, reading);
   const {
     found: { unsure },
@@ -159,6 +159,12 @@ async function askTheReader(ctx: MutationCtx, reading: Id<"readings">): Promise<
   return null;
 }
 
+/** A day and what went wrong with it, and the rules know what every word of it does. A model would only make them wait. */
+function isNoRiddle(day: Day, text: string): boolean {
+  const heard = hear(day, text);
+  return heard.troubles.length > 0 && understood(heard) === "all";
+}
+
 /** They ask something of every plan, and the rules know every word of it. */
 function isOnlyWishes(day: Day, text: string): boolean {
   const { wishes, rest } = day.things.length ? wishesIn(day, text) : { wishes: [], rest: text };
@@ -195,7 +201,7 @@ export const done = internalMutation({
   handler: (ctx, { reading, more }) => finishReading(ctx, reading, more),
 });
 
-/** The careful reader is done. Without an answer the rules read it, and that is said: they misread more than they notice. */
+/** The careful reader is done. Without an answer the rules read it, and what they left out nobody has read: that is said. */
 export const carefully = internalMutation({
   args: { reading: v.id("readings"), read: v.union(found, v.null()) },
   handler: async (ctx, { reading: id, read }) => {
@@ -212,7 +218,10 @@ export const carefully = internalMutation({
       await close(ctx, reading, row, before, takeIn(before, all, reading.text), read.questions ?? []);
     } else {
       const taken = takeIn(before, byRulesOf(before, reading.text).found, reading.text);
-      taken.unsure.push("I could not read this as carefully as I wanted to. Check that the day is right.");
+      // Nobody has to check what the rules were sure of. A day in which nothing went wrong they can't tell from half a day.
+      const heard = hear(before, reading.text);
+      if (understood(heard) === "left out" || (reading.what === "day" && !heard.troubles.length))
+        taken.unsure.push("I could not read this as carefully as I wanted to. Check that the day is right.");
       await close(ctx, reading, row, before, taken, []);
     }
   },

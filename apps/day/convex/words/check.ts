@@ -81,6 +81,19 @@ export function hear(before: Day, text: string): Reading & { wishes: Wanted[] } 
   };
 }
 
+/**
+ * How far the rules got by themselves. "all": the day, and everything that went wrong with it, down to the hours. "guessed": all
+ * of it, with an hour that could be another one. "left out": something nobody has made sense of yet.
+ */
+export function understood({ unsure, troubles, pieces }: Reading): "all" | "guessed" | "left out" {
+  if (unsure.some(({ kind }) => kind === "left out") || troubles.some(({ acts }) => !acts)) return "left out";
+  // How long the bus takes nobody can tell them, and a model can't either.
+  const isGuessed =
+    troubles.some((one) => one.isWayGuessed && !one.isByBus) ||
+    pieces.some(({ guessed }) => guessed.some((what) => what !== "end"));
+  return isGuessed ? "guessed" : "all";
+}
+
 /** What the rules read in it, and the keys of the things whose time was a guess that could as well have been another. */
 export function byRules(
   before: Day,

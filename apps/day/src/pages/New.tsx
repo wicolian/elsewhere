@@ -143,7 +143,7 @@ export function New() {
       <Header />
       <main>
         <div className="compose-when">
-          <h1>What's on {later ? "tomorrow" : "today"}?</h1>
+          <h1>What’s on {later ? "tomorrow" : "today"}?</h1>
           <button
             type="button"
             className="quiet"

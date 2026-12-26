@@ -2,7 +2,7 @@ import { list, nameOf, problems, type Thing } from "day-rules";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "wouter";
 import { titlesOf } from "../../../convex/same";
-import type { DayApp, Letter } from "../../live/types";
+import type { DayApp, DayState, Letter } from "../../live/types";
 import { Answers } from "./Dock";
 import { AddToCalendar } from "./AddToCalendar";
 import { Face } from "./Care";
@@ -93,6 +93,7 @@ export function After({ app, spoken, speak }: Props) {
         visitor={isOver ? undefined : person?.ink}
         open={notAgreed(app.state!)}
       />
+      {!phone && !isOver && <NotToday state={app.state!} />}
       {phone ? (
         <Phone
           key={wait.to}
@@ -152,6 +153,23 @@ export function After({ app, spoken, speak }: Props) {
 }
 
 /** How the sample day ended: what still happens, what waits, and who agreed. */
+/** What left the street has not left the plan: when it moved to another day, and who still has to agree to that. */
+function NotToday({ state }: { state: DayState }) {
+  const open = notAgreed(state);
+  const gone = state.day.things.filter((t) => t.state !== "on" && !t.light).sort((a, b) => a.start - b.start);
+  if (!gone.length) return null;
+  return (
+    <ul className="not-today">
+      {gone.map((t) => (
+        <li key={t.key}>
+          <b>{title(t)}</b>{" "}
+          {[t.state === "off" ? "not today" : "another day", open.get(t.key)].filter(Boolean).join(", ")}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function tally(app: DayApp): string {
   const { day, letters } = app.state!;
   const those = (state: Thing["state"]) =>

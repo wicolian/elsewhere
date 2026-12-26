@@ -274,7 +274,8 @@ const others = (busy: number) =>
 
 function whoPlanned(plans: Plan[]): string {
   if (plans.some((p) => p.earlier)) return "Eight planners, some of them recorded AI runs,";
-  return plans.every((p) => p.by === "rules") ? "Eight planners" : "Eight AI planners";
+  // One of them by rules, and "eight AI planners" would not be true.
+  return plans.some((p) => p.by === "rules") ? "Eight planners" : "Eight AI planners";
 }
 
 const agree = (same: Plan[]) => (same.length ? `${count(same.length + 1)} planners chose this` : null);

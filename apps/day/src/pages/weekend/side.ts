@@ -1,7 +1,7 @@
 // One side of the weekend: a connection of its own, and the secret that says whose side it is. Mia's and Dad's on one screen are
 // two of these, so neither gets an answer that was meant for the other.
 import { ConvexReactClient } from "convex/react";
-import type { FunctionReturnType } from "convex/server";
+import { getFunctionName, type FunctionReturnType } from "convex/server";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
@@ -138,7 +138,14 @@ export function useLinkedSide(link: string) {
     if (!isIn) return;
     const { here, leave } = api.weekend.open;
     const say = () => document.hidden || void server!.mutation(here, { seat: secret }).catch(() => {});
-    const go = () => void server!.mutation(leave, { seat: secret }).catch(() => {});
+    // A page that is being closed takes its live connection with it, so this goes out by itself. If it is lost, silence says the same.
+    const go = () =>
+      void fetch(`${server!.url}/api/mutation`, {
+        method: "POST",
+        keepalive: true,
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ path: getFunctionName(leave), args: { seat: secret }, format: "json" }),
+      }).catch(() => {});
     const again = setInterval(say, HERE_MS);
     document.addEventListener("visibilitychange", say);
     addEventListener("pageshow", say);

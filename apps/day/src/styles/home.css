@@ -85,6 +85,7 @@
 .entry p {
   color: var(--ink-3);
   font-size: 15px;
+  text-wrap: balance;
 }
 /* For whoever would rather begin with their own. It stands back behind the call. */
 .entry form {
@@ -181,6 +182,12 @@
 .dad-calls .dad {
   margin: 0;
 }
+@media (min-width: 860px) {
+  .dad-calls .dad {
+    grid-template-columns: 196px 270px;
+    justify-content: center;
+  }
+}
 
 /* Where else this goes */
 .doors {
@@ -209,6 +216,7 @@
   width: 100%;
   height: 100%;
   object-fit: contain;
+  mix-blend-mode: multiply;
 }
 .doors a > span:last-child {
   padding-inline: 8px;
@@ -262,6 +270,7 @@
     width: 795px;
   }
   .doors {
+    grid-template-columns: minmax(0, 1fr);
     grid-auto-flow: row;
     gap: 12px;
   }

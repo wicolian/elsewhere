@@ -4,6 +4,7 @@ import { agree, doThing, isLift, nameThing, upper } from "../words.ts";
 import { withoutBrackets } from "./brackets.ts";
 import { byItsHour, isNewsByHour } from "./by-its-hour.ts";
 import { isJob } from "./clause.ts";
+import { deadlineIn, waitsFor } from "./deadline.ts";
 import { fitted, fromHome } from "./fit.ts";
 import { Helpers } from "./helpers.ts";
 import { nearIn } from "./near.ts";
@@ -42,7 +43,7 @@ import type { Named } from "./title.ts";
 import { hurtBy } from "./hurt.ts";
 import type { Hurt } from "./hurt.ts";
 import { asOneVisit } from "./visit.ts";
-import { whenOf } from "./when.ts";
+import { isBy, whenOf } from "./when.ts";
 import type { Draft } from "./when.ts";
 import { wrongWith } from "./wrong.ts";
 
@@ -144,14 +145,28 @@ function readWith(
     news = new Map<Span, Draft | Thing>(),
     /** What happened, and nobody knows what it does to the day. */
     mishaps: Span[] = [];
+  /** "Vilma wants the report by 2 now": the one from before, by another hour. */
+  const deadlineAgain = (piece: Piece) =>
+    isBy(piece)
+      ? toldAgain(low, { ...piece, words: `${deadlineIn(piece.words, people).words.trim()} now` }, [
+          ...before.things.flatMap((t) =>
+            t.due ? [{ title: t.title, minute: t.due.by, of: t as Draft | Thing }] : [],
+          ),
+          ...drafts.flatMap((d) =>
+            isBy(d.piece) ? [{ title: d.thing.title, minute: d.piece.time!.start.minute, of: d }] : [],
+          ),
+        ])
+      : null;
   const take = (piece: Piece) => {
     // "My shift starts at 11 now" gives the shift from before a new time.
-    const again = toldAgain(low, piece, [
-      ...before.things.map((t) => ({ title: t.title, minute: t.start, of: t as Draft | Thing })),
-      ...drafts.flatMap((d) =>
-        d.piece.time ? [{ title: d.thing.title, minute: d.piece.time.start.minute, of: d }] : [],
-      ),
-    ]);
+    const again =
+      deadlineAgain(piece) ??
+      toldAgain(low, piece, [
+        ...before.things.map((t) => ({ title: t.title, minute: t.start, of: t as Draft | Thing })),
+        ...drafts.flatMap((d) =>
+          d.piece.time ? [{ title: d.thing.title, minute: d.piece.time.start.minute, of: d }] : [],
+        ),
+      ]);
     if (again && !isSameTime(piece.time!, again.minute))
       news.set({ from: piece.from, to: piece.to }, again.of);
     if (again) return;
@@ -284,6 +299,21 @@ function readWith(
         key: keyOf(thing.title, [...before.things, ...rows.map((r) => r.thing)]),
         start,
         end,
+        // They can't miss it, and can still do it sooner.
+        ...(when.due && !when.due.begins && thing.sure
+          ? { firm: thing.firm.filter((what) => what !== "time") }
+          : {}),
+        ...(when.due
+          ? {
+              due: {
+                by: Math.round(when.due.by),
+                to: when.due.begins ? null : draft.waits,
+                ...(when.due.begins ? { begins: true as const } : {}),
+              },
+            }
+          : when.guessed.includes("start")
+            ? { ours: true as const }
+            : {}),
         ...(piece.time?.end && isShared(thing) ? { whole: true as const } : {}),
       },
     });
@@ -563,16 +593,21 @@ const WITH_YOUR_CHILD = new RegExp(
   "iu",
 );
 
-function draftOf(piece: Piece, people: People, last: Draft | undefined): Draft | null {
+function draftOf(given: Piece, people: People, last: Draft | undefined): Draft | null {
+  const wanted = isBy(given) ? deadlineIn(given.words, people) : null,
+    piece = wanted ? { ...given, words: wanted.words } : given;
   const near = nearIn(piece.words),
     hasMore = near !== null && /\p{L}{2}/u.test(near.rest),
     said = hasMore ? near.rest : piece.words;
   const side = kindOf(said)?.job ? "work" : "home";
+  // Before anybody takes them for family: they wait for it, and that is all.
+  const asked = wanted && (wanted.to ?? waitsFor(said.trim(), people));
   const met = people.in(said, side);
   const named = again(said, piece, last, people) ?? titleOf(said, people);
   if (!named) return null;
-  const others = [...new Set([...met, ...people.in(named.title, side)])];
   let { title } = named;
+  const waits = wanted && (asked ?? waitsFor(title, people));
+  const others = [...new Set([...met, ...people.in(named.title, side), ...(waits ? [waits] : [])])];
 
   const kind = kindSaid(title);
   const isTrip = isLift(title) || /^walk\b/i.test(title);
@@ -652,7 +687,16 @@ function draftOf(piece: Piece, people: People, last: Draft | undefined): Draft |
     weight: kind === null && (child || isLift(title)) && guests.length ? 2 : (kind?.weight ?? 1),
     firm: firmOf(title, place, all),
   };
-  return { piece, thing, kind, child, near: near && (hasMore || !piece.time) ? near.near : null };
+  // Nobody waits for the child who is to be brought somewhere.
+  const waiting = waits && !child && thing.with.includes(waits.key) ? waits.key : null;
+  return {
+    piece,
+    thing,
+    kind,
+    child,
+    waits: waiting,
+    near: near && (hasMore || !piece.time) ? near.near : null,
+  };
 }
 
 /** "Afternoon: it's going to be hot" */

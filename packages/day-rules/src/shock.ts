@@ -1,3 +1,4 @@
+import { isDoneBy } from "./due.ts";
 import { isJob, isNamedIn } from "./fixed.ts";
 import { whereYouAre } from "./here.ts";
 import { isRide } from "./journey.ts";
@@ -48,9 +49,7 @@ export function applyShock(day: Day, shock: Shock): Day {
         if (!to && why === undefined) return t;
         return {
           ...t,
-          ...(to
-            ? { start: to.start, end: to.end, firm: [...new Set([...t.firm, ...firmOnce(day, t, to)])] }
-            : {}),
+          ...(to ? { start: to.start, end: to.end, ...hoursNow(day, t, to) } : {}),
           ...(why === undefined ? {} : { stuck: why }),
           ...(rides.has(t.key) ? { ride: "lost" } : {}),
         };
@@ -67,6 +66,16 @@ export function applyShock(day: Day, shock: Shock): Day {
     blocks: here ? [...after.blocks, here] : after.blocks,
     things: after.things.map((t) => tooLate(after, moves, t)),
   };
+}
+
+/** What somebody else moved is then and at no other time. Only a deadline is still a deadline. */
+function hoursNow(day: Day, was: Thing, to: { start: number; end: number }): Pick<Thing, "firm" | "due"> {
+  const by = was.due?.begins ? to.start : to.end,
+    // When it only takes longer, nobody waits any longer for it.
+    due = was.due && to.end !== was.end && to.start !== was.start ? { due: { ...was.due, by } } : {};
+  return isDoneBy(was)
+    ? { firm: was.firm, ...due }
+    : { firm: [...new Set([...was.firm, ...firmOnce(day, was, to)])], ...due };
 }
 
 /**

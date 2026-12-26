@@ -1,4 +1,5 @@
 import { causeOf, FELL_APART } from "./cause.ts";
+import { expectedBy, isStartAgreed, isWaitingFor, readyAt } from "./due.ts";
 import { kindOf } from "./kinds.ts";
 import { literal } from "./literal.ts";
 import { needsAnswer, news } from "./news.ts";
@@ -145,7 +146,14 @@ const when = (thing: Thing) =>
 function take(day: Day, to: Person, parts: Thing[]): string {
   const thing = parts[0]!;
   const times = list(
-    parts.map((p) => (parts.length > 1 || p.light ? `from ${clock(p.start)} to ${clock(p.end)}` : when(p))),
+    parts.map((p) =>
+      // By when is all that anybody set. The hour we put it at is up to whoever does it.
+      parts.length === 1 && p.due && !p.due.begins
+        ? `by ${clock(expectedBy(p))}`
+        : parts.length > 1 || p.light
+          ? `from ${clock(p.start)} to ${clock(p.end)}`
+          : when(p),
+    ),
   );
   const child = takenAlong(day, thing);
   const place = thing.where === HOME ? " at home" : "";
@@ -214,14 +222,32 @@ function theirs(to: Person, thing: Thing): string {
   return nameThing(thing).replace(`${to.name}'s`, "your");
 }
 
+/** What Vilma hears about the report she wants by four: four, and by when she gets it instead. */
+function aboutDue(day: Day, to: Person, kind: "move" | "later" | "off", was: Thing, now: Thing): string {
+  const who = now.doer === "you" ? "I" : whoIn(day, now.doer),
+    does = doThing(now)
+      ? toThem(to, { ...now, title: without(now.title, to.name) })
+      : `finish ${theirs(to, now)}`,
+    by = `by ${clock(expectedBy(was))}`;
+  if (kind === "off") return `${upper(who)} can't ${does} ${by} today.`;
+  if (kind === "later") return `Can ${who} ${does} another day instead of ${by} today?`;
+  return `Can ${who} ${does} by ${clock(readyAt(now))} instead of ${by}?`;
+}
+
 function sentence(day: Day, to: Person, { kind, was, now }: News): string {
+  if (was?.due && isWaitingFor(was, to.key) && (kind === "move" || kind === "later" || kind === "off"))
+    return aboutDue(day, to, kind, was, now);
   const it = theirs(to, now),
+    desk = to.role === "desk",
+    // An hour that only we thought of is news to them, so nobody is told that it changes.
+    isAgreed = isStartAgreed(was ?? now),
     then = clock((was ?? now).start),
-    desk = to.role === "desk";
+    atThen = isAgreed ? ` at ${then}` : "",
+    insteadOfThen = isAgreed ? ` instead of ${then}` : "";
   if (isVisit(to, was ?? now))
     switch (kind) {
       case "later":
-        return `I can't be home at ${then} today. What other day can you come?`;
+        return `I can't be home${atThen} today. What other day can you come?`;
       case "handed":
         return `${upper(whoIn(day, now.doer))} will be home for you instead of ${was!.doer === "you" ? "me" : whoIn(day, was!.doer)}.`.replace(
           /^You will/,
@@ -230,8 +256,7 @@ function sentence(day: Day, to: Person, { kind, was, now }: News): string {
       case "short":
         return `I can only be home until ${clock(now.end)}.`;
       case "move":
-        if (now.where === was!.where)
-          return `Could you come at ${clock(now.start)} instead of ${then} today?`;
+        if (now.where === was!.where) return `Could you come at ${clock(now.start)}${insteadOfThen} today?`;
     }
   const can = !desk && doThing(now) ? canWe(day, to, now) : null;
   switch (kind) {
@@ -239,15 +264,15 @@ function sentence(day: Day, to: Person, { kind, was, now }: News): string {
       if (!desk && to.saidNo) return `Let's do ${doThing(now) ? nameThing(now) : it} another day.`;
       if (can) return `${can} another day?`;
       if (desk && (was ?? now).place === "food")
-        return `We can't come at ${then} today. Could we have a table another day?`;
+        return `We can't come${atThen} today. Could we have a table another day?`;
       return desk
-        ? `I can't ${doThing(now) ? "come" : `make ${it}`} at ${then} today. What other day do you have?`
+        ? `I can't ${doThing(now) ? "come" : `make ${it}`}${atThen} today. What other day do you have?`
         : `Can we do ${it} another day?`;
     case "back":
       return `${it.charAt(0).toUpperCase()}${it.slice(1)} is back on, at ${clock(now.start)}. Can you still make it?`;
     case "off":
       if (!desk) return doThing(now) ? `I can't ${toThem(to, now)} today.` : `I can't make ${it} today.`;
-      return `${(was ?? now).place === "food" ? `We can't come at ${then} today, please cancel our table.` : `I have to cancel ${doThing(now) && !isVisit(to, now) ? "our appointment" : it} at ${then} today.`} Sorry for the short notice.`;
+      return `${(was ?? now).place === "food" ? `We can't come${atThen} today, please cancel our table.` : `I have to cancel ${doThing(now) && !isVisit(to, now) ? "our appointment" : it}${atThen} today.`} Sorry for the short notice.`;
     case "handed": {
       const who = whoIn(day, now.doer);
       return `${who === "you" ? "I" : upper(who)} will ${doThing(now) ? toThem(to, now) : `do ${it}`} instead of ${was!.doer === "you" ? "me" : whoIn(day, was!.doer)}.`;
@@ -270,15 +295,15 @@ function sentence(day: Day, to: Person, { kind, was, now }: News): string {
           : `Can we take ${laterOne(now)}, at about ${clock(now.start)}?`;
       if (now.where !== was!.where) {
         const place = now.where === HOME ? "at home" : now.place === "online" ? "online" : `at ${now.where}`;
-        return `${can ?? `Can we ${now.where === HOME ? "have" : "do"} ${it}`} ${place} instead${newTime ? `, at ${clock(now.start)} and not at ${then}` : ""}?`;
+        return `${can ?? `Can we ${now.where === HOME ? "have" : "do"} ${it}`} ${place} instead${newTime ? `, at ${clock(now.start)}${isAgreed ? ` and not at ${then}` : ""}` : ""}?`;
       }
       if (desk && now.doer !== was!.doer)
-        return `Could ${now.doer === "you" ? "I" : whoIn(day, now.doer)} come at ${clock(now.start)} instead of ${was!.doer === "you" ? "me" : whoIn(day, was!.doer)} at ${then} today?`;
+        return `Could ${now.doer === "you" ? "I" : whoIn(day, now.doer)} come at ${clock(now.start)} instead of ${was!.doer === "you" ? "me" : whoIn(day, was!.doer)}${atThen} today?`;
       return desk
-        ? `Could I come at ${clock(now.start)} instead of ${then} today?`
+        ? `Could I come at ${clock(now.start)}${insteadOfThen} today?`
         : can
-          ? `${can} at ${clock(now.start)} instead of ${then}?`
-          : `Can we move ${it} from ${then} to ${clock(now.start)}?`;
+          ? `${can} at ${clock(now.start)}${insteadOfThen}?`
+          : `Can we move ${it} ${isAgreed ? `from ${then} ` : ""}to ${clock(now.start)}?`;
     }
   }
 }

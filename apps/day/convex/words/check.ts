@@ -133,6 +133,8 @@ export function takeIn(before: Day, found: Found, text = ""): Read {
         ...(thing.early ? { early: Math.min(thing.early, MOST_EARLY) } : {}),
         ...(thing.sure ? { sure: true } : {}),
         ...(thing.whole ? { whole: true } : {}),
+        ...(thing.due && isMinute(thing.due.by) ? { due: { ...thing.due, to: who(thing.due.to) } } : {}),
+        ...(thing.ours ? { ours: true } : {}),
         where:
           place === "home" ? HOME : place === "online" ? "Online" : line(thing.where, TITLE_CHARS) || title,
         with: [...new Set(thing.with.map(who))].filter((one): one is string => one !== null && one !== doer),

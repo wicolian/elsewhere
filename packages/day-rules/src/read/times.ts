@@ -75,7 +75,7 @@ const CLOCK = new RegExp(
 );
 
 const LEAD =
-  /(?:^|[\s(])(?<word>from|between|at|by|until|till|til|to|before|after|around|about|for|@|~|starting|starts|from about|from around|at about|at around|by about|by around)\s*$/;
+  /(?:^|[\s(])(?<word>(?:by )?no later than|not later than|not after|(?:(?:at )?the )?latest(?: by| at)?|from|between|at|by|until|till|til|to|before|after|around|about|for|@|~|starting|starts|from about|from around|at about|at around|by about|by around)\s*$/;
 /** "3 hours", "3 people", "3 of us": counted, and not on a clock. */
 const NOT_A_TIME = new RegExp(
   `^(?:\\s?(?:${[
@@ -92,7 +92,7 @@ const COUNTS =
   /\b(?:buy|get|order|bake|make|book|send|pack|bring|sell|write|read|mark|run|print|sign|for|with|the|my|a|of|about|around|room|number) $/;
 /** What a time is said before: "at the clinic at 3 with Leo". */
 const CLOSES =
-  /^\s*(?:$|[,;.!?()\n/]|(?:and|then|but|so|with|w\/|in|at|on|near|before|after|over|until|till|today|tonight|tomorrow|this|because|which|that|instead|now|works|suits|(?:is|would be|might be) (?:better|easier|fine|ok|okay|good)|for (?:about |around )?(?:\d+(?:\.\d)?|an?|half an|one|two|three|four|five)(?: and a half)?[ -]?(?:hours?|hrs?|minutes?|mins?))\b)/;
+  /^\s*(?:$|[,;.!?()\n/]|(?:(?:at )?(?:the )?(?:very )?latest|and|then|but|so|with|w\/|in|at|on|near|before|after|over|until|till|today|tonight|tomorrow|this|because|which|that|instead|now|works|suits|(?:is|would be|might be) (?:better|easier|fine|ok|okay|good)|for (?:about |around )?(?:\d+(?:\.\d)?|an?|half an|one|two|three|four|five)(?: and a half)?[ -]?(?:hours?|hrs?|minutes?|mins?))\b)/;
 const JOINED = /^\s*(?:-|to|until|till|til|through)\s*$/;
 const THEN_A_TIME = new RegExp(
   `^\\s*(?:-|to|until|till|til|through)\\s*(?:\\d|(?:${HOUR_WORD}|noon|midnight)\\b)`,
@@ -120,7 +120,7 @@ export function timesIn(text: string, span: Span = { from: 0, to: text.length })
     if (names.some((n) => m.from < n.to && m.to > n.from)) continue;
     const time = toClock(m);
     if (!time) continue;
-    const before = text.slice(Math.max(span.from, m.from - 16), m.from),
+    const before = text.slice(Math.max(span.from, m.from - 20), m.from),
       after = text.slice(m.to, Math.min(span.to, m.to + 24));
     const lead = LEAD.exec(before);
     const g = m.groups!;
@@ -175,8 +175,16 @@ export function timesIn(text: string, span: Span = { from: 0, to: text.length })
   return join(text, found);
 }
 
-/** "From 2 to 4" is one time with an end, and so is "9:00 - 9:30". */
+/** "Until 4 at the latest" is by four, however it began. */
+const AT_LATEST = /^,?\s*(?:at )?(?:the )?(?:very )?latest\b(?!\s+\p{L}+ (?:is|at)\b)/u;
 function join(text: string, found: Found[]): Time[] {
+  return inRow(text, found).map((time) => {
+    const more = AT_LATEST.exec(text.slice(time.to, time.to + 24));
+    return more && !time.end ? { ...time, to: time.to + more[0].length, role: "by" } : time;
+  });
+}
+/** "From 2 to 4" is one time with an end, and so is "9:00 - 9:30". */
+function inRow(text: string, found: Found[]): Time[] {
   const times: Time[] = [];
   for (let i = 0; i < found.length; i++) {
     const one = found[i]!,
@@ -201,7 +209,7 @@ function join(text: string, found: Found[]): Time[] {
 
 function roleOf(lead: string | null): Time["role"] {
   if (lead === "until" || lead === "till" || lead === "til" || lead === "to") return "until";
-  if (lead === "before" || /^by\b/.test(lead ?? "")) return "by";
+  if (lead === "before" || /^by\b|latest|later than|not after/.test(lead ?? "")) return "by";
   if (lead === "after") return "after";
   return lead !== null && /about|around|~/.test(lead) ? "around" : "at";
 }

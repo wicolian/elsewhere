@@ -1,4 +1,5 @@
 import { isCrowd } from "./crowd.ts";
+import { holds } from "./due.ts";
 import { isThere } from "./journey.ts";
 import { isDeskWork, kindOf } from "./kinds.ts";
 import { literal } from "./literal.ts";
@@ -16,6 +17,7 @@ export function isFixed(day: Day, thing: Thing, what: Firm): boolean {
   // They said themselves that it can wait, and they know best.
   if (what === "today" && mayWait(day, thing)) return false;
   if (thing.firm.includes(what)) return true;
+  if (what === "today" && holds(day, thing)) return true;
   if (what === "who") return isYours(day, thing);
   // Nobody is left to bring or fetch. That is no plan of yours, that is what happened.
   if (what === "today" && thing.state === "off" && thing.stuck !== null) return false;

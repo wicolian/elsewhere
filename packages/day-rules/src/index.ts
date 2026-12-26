@@ -2,6 +2,7 @@ export * from "./types.ts";
 export { SAMPLES } from "./samples/index.ts";
 export { applyShock } from "./shock.ts";
 export { nowIn } from "./now.ts";
+export { expectedBy, isWaitingFor, needsMoreTime } from "./due.ts";
 export { problems } from "./problems.ts";
 export {
   agree,

@@ -1,3 +1,4 @@
+import { isWaitingFor, needsMoreTime } from "./due.ts";
 import { cameFrom } from "./parts.ts";
 import { inThing } from "./problems.ts";
 import type { Day, Thing } from "./types.ts";
@@ -55,6 +56,12 @@ export function news(before: Day, after: Day): News[] {
     if (newDoer) tell(now.doer, "take");
     if (newDoer && !inThing(now, was.doer ?? "")) tell(was.doer, "released");
     for (const who of [...(newDoer ? [] : [now.doer]), ...now.with]) {
+      // As long as Vilma has the report by four, it is all the same to her when you write it.
+      if (isWaitingFor(now, who)) {
+        if (needsMoreTime(was, now)) tell(who, "move");
+        else if (newDoer) tell(who, "handed");
+        continue;
+      }
       if (elsewhere) tell(who, "move");
       if (newDoer) tell(who, "handed");
       if (elsewhere || newDoer) continue;

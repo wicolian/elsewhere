@@ -79,6 +79,8 @@ const thing = v.object({
   early: v.optional(v.number()),
   sure: v.optional(v.literal(true)),
   whole: v.optional(v.literal(true)),
+  due: v.optional(v.object({ by: v.number(), to: maybe, begins: v.optional(v.literal(true)) })),
+  ours: v.optional(v.literal(true)),
 });
 const person = v.object({
   key: v.string(),

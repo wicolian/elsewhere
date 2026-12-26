@@ -1,4 +1,5 @@
 import { canTake, isFixed } from "../fixed.ts";
+import { isPromised, latestStart } from "../due.ts";
 import { soonest } from "../here.ts";
 import {
   canBeAtHome,
@@ -49,7 +50,7 @@ export function rescue(before: Day, lost: Lost = NOTHING, most = MOST_STEPS): Da
     things: before.things.map((t) =>
       !isAhead(before, t) || t.state !== "on" || must(t) || lost.has(t.key)
         ? t
-        : { ...t, state: "off" as const },
+        : { ...t, state: isPromised(before, t) ? ("later" as const) : ("off" as const) },
     ),
   };
   // What can only happen one way goes first. Whatever can be split among people goes last, around the rest.
@@ -210,6 +211,7 @@ function starts(day: Day, thing: Thing, whole: Whole): Minute[] {
       (m) =>
         m >= earliest &&
         m <= latestIn(day) &&
+        m <= latestStart(day, thing) &&
         (thing.stuck === null || (canRebook(thing) ? m >= nextOne(thing).least : m !== thing.start)) &&
         !otherSide(day, thing, m) &&
         !comesFirst(day, thing, m),
@@ -263,7 +265,7 @@ function putBack(before: Day, saved: Day, lost: Lost): Day {
   let day = saved;
   for (const was of [...before.things].sort((a, b) => b.weight - a.weight)) {
     const now = day.things.find((t) => t.key === was.key)!;
-    if (now.state !== "off" || was.state !== "on") continue;
+    if (now.state === "on" || was.state !== "on") continue;
     const base = { ...day, things: day.things.map((t) => (t === now ? was : t)) };
     for (const rows of [[was], ...options(base, was)]) {
       const tried = put(base, was, rows);

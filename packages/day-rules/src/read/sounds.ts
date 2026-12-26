@@ -199,7 +199,9 @@ const MISHAP = any(
 /** "The demo laptop is at the office", and they are not. */
 const LEFT_BEHIND =
   /^(?:and |but |so )?(?:(?:my|the|our) )(?:[\p{L}-]+ )?(?:laptop|phone|charger|keys?|wallet|purse|passport|glasses|suit|dress|ticket|tickets|badge|bag|notes|slides|camera|kit|tools|prototype|samples?)(?:'s| is| are|'re) (?:still )?(?:at|in|on|with) \S/u;
-/** "My boss wants the report by noon" */
+/** "My boss wants the report today". With an hour it is a thing to do, and by when. */
+const BY_AN_HOUR =
+  /\b(?:by|before|than) (?:\d|noon|midday|half|quarter|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)/;
 const WANTED_NOW =
   /\b(?:boss|manager|client|customer|landlord|professor|prof) (?:now |just |suddenly )*(?:wants|needs|asked for) (?:the|a|an|my) .*\b(?:by|before|today|now|asap)\b/;
 
@@ -249,9 +251,9 @@ export const soundsWrong = (said: string): boolean =>
     BROKE,
     MISHAP,
     LEFT_BEHIND,
-    WANTED_NOW,
   ].some((sound) => sound.test(said)) ||
   (RIDE.test(said) && NO_RIDE.test(said)) ||
+  (WANTED_NOW.test(said) && !BY_AN_HOUR.test(said)) ||
   isStranded(said) ||
   NO_SERVICE.test(said) ||
   (LATE.test(said) && /\b(?:running|i'm|is|are|be|was|been|by)\b/.test(said)) ||

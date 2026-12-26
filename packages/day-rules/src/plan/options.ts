@@ -1,6 +1,7 @@
 import { isHere, soonest } from "../here.ts";
 import { earliestIn, latestIn } from "../now.ts";
 import { newPartKey } from "../parts.ts";
+import { isPromised, isWaitingFor, latestStart } from "../due.ts";
 import { canTake, goesOnWithoutYou, isFixed, isWork } from "../fixed.ts";
 import { kindOf } from "../kinds.ts";
 import {
@@ -19,8 +20,8 @@ import { canRebook, nextOne } from "../rebook.ts";
 import {
   fitsBlock,
   fitTogether,
-  inThing,
   isAhead,
+  isAtIt,
   isBusiness,
   saidNoTo,
   wayBetween,
@@ -60,7 +61,7 @@ export function options(day: Day, thing: Thing, was: Thing = thing): Outcome[] {
 function changes(day: Day, thing: Thing, was: Thing): Outcome[] {
   const found: Outcome[] = [];
   // Another day is a question to everybody in it, and so is having it after all.
-  const isAsking = day.people.some((p) => p.unasked && inThing(thing, p.key));
+  const isAsking = day.people.some((p) => p.unasked && isAtIt(thing, p.key));
   if (thing.state !== "on")
     return thing.start >= day.minute && !isAsking ? [[{ ...thing, state: "on" }]] : [];
   if (!isFixed(day, thing, "today")) {
@@ -70,7 +71,7 @@ function changes(day: Day, thing: Thing, was: Thing): Outcome[] {
     const missed = pointless || isFixed(day, thing, "time");
     const canWait = isFixed(day, thing, "who") || (thing.light && has(day, thing, "desk"));
     if (!isAsking && (!missed || (!pointless && canWait))) found.push([{ ...thing, state: "later" }]);
-    if (missed || isAsking) found.push([{ ...thing, state: "off" }]);
+    if ((missed || isAsking) && !isPromised(day, thing)) found.push([{ ...thing, state: "off" }]);
   }
 
   if (hasNoRide(thing)) found.push(...rides(day, thing));
@@ -180,7 +181,7 @@ export function busy(day: Day, who: string, thing: Thing): Span[] {
       const { start, end } = wayTo(day, other);
       spans.push({ from: start, to: end });
     }
-    if (!inThing(other, who) || fitTogether(thing, other)) continue;
+    if (!isAtIt(other, who) || fitTogether(thing, other)) continue;
     spans.push({
       from: other.start - wayBetween(day, thing, other),
       to: other.end + wayBetween(day, other, thing),
@@ -200,7 +201,8 @@ export const free = (spans: Span[], thing: { start: Minute; end: Minute }) =>
 
 const everybody = (day: Day, thing: Thing) =>
   [thing.doer, ...thing.with].filter(
-    (key): key is string => key !== null && day.people.some((p) => p.key === key && !isBusiness(p)),
+    (key): key is string =>
+      key !== null && !isWaitingFor(thing, key) && day.people.some((p) => p.key === key && !isBusiness(p)),
   );
 const allBusy = (day: Day, thing: Thing) => everybody(day, thing).flatMap((who) => busy(day, who, thing));
 const freeFor = (day: Day, thing: Thing) => thing.stuck === null && free(allBusy(day, thing), thing);
@@ -254,6 +256,7 @@ function otherTimes(day: Day, thing: Thing): Thing[] {
       Math.max(window.from, Math.min(OPEN.from, thing.start)),
       Math.min(window.to, Math.max(OPEN.to, thing.end)),
     ];
+  window.to = Math.min(window.to, latestStart(day, thing) + length(thing));
   if (has(day, thing, "child")) window.to = Math.min(window.to, Math.max(BEDTIME, thing.end));
 
   const starts = new Set<Minute>();

@@ -1,3 +1,4 @@
+import { isLate, isWaitingFor } from "./due.ts";
 import { canTake, isFixed } from "./fixed.ts";
 import { isHere, soonest, whereYouAre } from "./here.ts";
 import { strays } from "./journey.ts";
@@ -41,11 +42,13 @@ export const wayBetween = (day: Pick<Day, "travel">, first: Thing, next: Thing) 
 export const fitsBlock = (thing: Thing, block: Block) =>
   block.where !== null && (online(thing) || same(thing.where, block.where));
 export const inThing = (thing: Thing, who: string) => thing.doer === who || thing.with.includes(who);
-/** They said no to this very thing. Another hour is the same question again. */
+/** In it, and there while it lasts. Vilma waits for the report, and is free to do something else until then. */
+export const isAtIt = (thing: Thing, who: string) => inThing(thing, who) && !isWaitingFor(thing, who);
+/** They said no to this very thing. Another hour is the same question again, unless it is in time for them after all. */
 export const saidNoTo = ({ about, who }: Block, thing: Thing) =>
   about !== undefined &&
   originOf(about) === originOf(thing.key) &&
-  (inThing(thing, who) || thing.ride === who);
+  (isWaitingFor(thing, who) ? isLate(thing) : inThing(thing, who) || thing.ride === who);
 /** Still to come, or happening now. */
 export const isAhead = (day: Day, thing: Thing) => thing.end > day.minute;
 
@@ -101,7 +104,7 @@ export function troubles(day: Day, before?: Day): Trouble[] {
   for (const block of day.blocks) {
     if ((block.until <= day.minute && !isHere(day, block)) || !people.has(block.who)) continue;
     for (const thing of ahead) {
-      if (!inThing(thing, block.who) || fitsBlock(thing, block)) continue;
+      if (!(isAtIt(thing, block.who) || saidNoTo(block, thing)) || fitsBlock(thing, block)) continue;
       const time = { start: block.from, end: block.until };
       if (overlap(thing, time) && !found.some((one) => one.block === block && one.things[0] === thing))
         add("blocked", [thing], block.who, Math.max(thing.start, block.from), { block });
@@ -164,7 +167,7 @@ export const isBusiness = ({ role, name }: Person) =>
 function inBoth(a: Thing, b: Thing, people: Map<string, Person>): string | null {
   let first: string | null = null;
   for (const who of [a.doer, ...a.with]) {
-    if (who === null || !inThing(b, who)) continue;
+    if (who === null || !isAtIt(a, who) || !isAtIt(b, who)) continue;
     const person = people.get(who);
     if (person?.role === "you") return who;
     if (person && !isBusiness(person)) first ??= who;

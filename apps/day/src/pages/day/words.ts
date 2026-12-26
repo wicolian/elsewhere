@@ -6,7 +6,7 @@ export { count };
 
 /** Who can't, in the words that stand above the next eight. */
 export const refusal = (name: string, refused: string[]) =>
-  refused.length ? `${name} says no to ${list(refused)}.` : `${name} can’t.`;
+  refused.length ? `${name} can’t do this: ${list(refused)}.` : `${name} can’t.`;
 
 /** Our mail could not bring it, or we can't tell. So it comes back to you. */
 export const isStuck = (mail: Letter["mail"]) => mail === "unsure" || mail === "failed";

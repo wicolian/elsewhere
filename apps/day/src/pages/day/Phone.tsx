@@ -53,7 +53,7 @@ export function Phone({ app, letter, spoken, answer, heard, close }: Props) {
                   <path d={spoken.yes ? "M4 10.5 8.2 15 16 5.5" : "M5 5l10 10M15 5 5 15"} />
                 </svg>
                 {person.name} says{" "}
-                {spoken.yes ? "yes" : spoken.refused.length ? `no to ${list(spoken.refused)}` : "no"}
+                {spoken.yes ? "yes" : spoken.refused.length ? `no to this: ${list(spoken.refused)}` : "no"}
               </h2>
               {line ? (
                 <Talk line={line} done={heard} lingers={LINGERS_MS} />

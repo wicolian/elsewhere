@@ -103,7 +103,7 @@ function Receipt({ letter, children }: { letter: Letter; children: React.ReactNo
   const answered = state === "yes" || state === "no";
   const who = sample ? to : "You";
   const title = partly
-    ? `${who} said no to ${list(refused)}.`
+    ? `${who} said no to this: ${list(refused)}.`
     : answered
       ? `${who} said ${state}.`
       : SETTLED[state];

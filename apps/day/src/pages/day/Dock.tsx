@@ -101,7 +101,7 @@ function stands(letter: Letter, sample: boolean): string {
   if (state === "held") return "Preparing";
   if (state === "sent" && mail === "sending") return "Sending";
   if (!sample && isYours(letter)) return asks ? "Yours to send" : "Yours to tell";
-  if (refused.length) return `No to ${list(refused)}`;
+  if (refused.length) return `No: ${list(refused)}`;
   return asks ? STANDS[state] : "Told";
 }
 

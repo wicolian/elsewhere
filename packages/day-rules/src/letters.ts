@@ -89,7 +89,9 @@ function write(day: Day, to: Person, items: News[], saidNo: boolean, causes: str
             ? THANKS
             : CHANGED;
   const why = !causes ? FELL_APART : [...new Set(causes.map(whyOf))].join(" ") || CHANGED;
-  const bye = items.some((n) => n.kind === "take" || n.kind === "drive")
+  // It is the favour that would save the day, and not that somebody can't make lunch.
+  const isLastAsked = said.at(-1)?.endsWith("?");
+  const bye = items.some((n) => isLastAsked && (n.kind === "take" || n.kind === "drive"))
     ? "It would save my day."
     : items.some((n) => needsYes(n, to))
       ? "Let me know."
@@ -143,8 +145,20 @@ const when = (thing: Thing) =>
     ? `from ${clock(thing.start)} to ${clock(thing.end)}`
     : `at ${clock(thing.start)}`;
 
-function take(day: Day, to: Person, parts: Thing[]): string {
-  const thing = parts[0]!;
+/** From 3:30 to 5:30 and from 5:30 to 6 is from 3:30 to 6. */
+const joined = (parts: Thing[]): Thing[] =>
+  parts
+    .toSorted((a, b) => a.start - b.start)
+    .reduce<Thing[]>((all, part) => {
+      const last = all.at(-1);
+      return last && last.end >= part.start && last.where === part.where
+        ? [...all.slice(0, -1), { ...last, end: Math.max(last.end, part.end) }]
+        : [...all, part];
+    }, []);
+
+function take(day: Day, to: Person, all: Thing[]): string {
+  const parts = joined(all),
+    thing = parts[0]!;
   const times = list(
     parts.map((p) =>
       // By when is all that anybody set. The hour we put it at is up to whoever does it.

@@ -19,6 +19,8 @@ export {
 } from "./words.ts";
 export { LEVERS, LeverError, needsTrust, pull, trusting } from "./levers.ts";
 export type { Lever, LeverName } from "./levers.ts";
+export { news } from "./news.ts";
+export type { News } from "./news.ts";
 export { changedRows, changes } from "./changes.ts";
 export type { Change } from "./changes.ts";
 export { originOf } from "./parts.ts";

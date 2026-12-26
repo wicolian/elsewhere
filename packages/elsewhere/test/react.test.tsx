@@ -4,7 +4,7 @@ import { act, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { beforeEach, expect, test } from "vitest";
 import { api } from "../example/convex/_generated/api.js";
-import { usePaginatedQuery, useQuery, World } from "../src/react/index.js";
+import { useConvex, usePaginatedQuery, useQuery, World, type Client } from "../src/react/index.js";
 import { liveClient } from "./live-client.js";
 import { start } from "./setup.js";
 
@@ -117,4 +117,27 @@ test("a list that grows above the pages already on the screen loses no row", asy
   await hire("Dee");
   await update();
   expect(page.textContent).toBe("Dee,Cem,Ben,Ana");
+});
+
+test("a call by hand on the screen of a world stays in that world", async () => {
+  const t = start();
+  const world = await t.mutation(api.worlds.open, { name: "plan" });
+  const hired = async () => (await here.query(api.shop.zone, { zone: 1 })).map(({ name }) => name);
+  let here!: Client;
+  const ByHand = () => ((here = useConvex()), null);
+  await show(
+    t,
+    <World id={world}>
+      <ByHand />
+    </World>,
+  );
+
+  await here.mutation(api.shop.hire, { name: "Ana", zone: 1, dish: "Tea" });
+  expect(await hired()).toEqual(["Ana"]);
+  expect(await t.query(api.shop.zone, { zone: 1 })).toEqual([]);
+
+  await t.mutation(api.worlds.discard, { id: world });
+  const late = here.mutation(api.shop.hire, { name: "Ben", zone: 1, dish: "Tea" });
+  await expect(late).rejects.toMatchObject({ data: { code: "WORLD_CLOSED" } });
+  expect(await t.query(api.shop.zone, { zone: 1 })).toEqual([]);
 });

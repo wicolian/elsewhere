@@ -1,5 +1,6 @@
 import {
   useAction as useConvexAction,
+  useConvex as useConvexClient,
   useMutation as useConvexMutation,
   usePaginatedQuery as useConvexPaginatedQuery,
   useQuery as useConvexQuery,
@@ -13,9 +14,10 @@ import {
 import type { FunctionReference, FunctionReturnType } from "convex/server";
 import { useMemo } from "react";
 import { isClosed } from "../closed.js";
-import { actIn, askIn, mutationIn, type Args } from "./arguments.js";
+import { actIn, askIn, clientIn, mutationIn, type Args, type Client } from "./arguments.js";
 import { useAnswer, useWorld } from "./world.js";
 
+export type { Client } from "./arguments.js";
 export { useWorld, World } from "./world.js";
 
 // Convex's own hooks, for the nearest <World>. Outside of one they are exactly Convex's.
@@ -61,4 +63,11 @@ export function useAction<Action extends FunctionReference<"action">>(action: Ac
     () => (world === null ? run : (args?: Args) => run(actIn(world, args))),
     [world, run],
   ) as ReactAction<Action>;
+}
+
+/** For a call that is no hook, like `convex.query(...)` in a click. In a world it has only what can be asked there. */
+export function useConvex(): Client {
+  const world = useWorld();
+  const client = useConvexClient();
+  return useMemo(() => (world === null ? client : clientIn(world, client)), [world, client]);
 }

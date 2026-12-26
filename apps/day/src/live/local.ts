@@ -75,6 +75,7 @@ export function useLocalDay({ sample = SAMPLES[0]!, broke = null, solved = false
       questions: [],
       choice: choiceIn(room.real),
       shared: false,
+      midnight: null,
       from: null,
       yours: room.yours,
     },

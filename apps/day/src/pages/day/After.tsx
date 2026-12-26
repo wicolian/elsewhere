@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "wouter";
 import type { DayApp, Letter } from "../../live/types";
 import { Answers } from "./Dock";
+import { AddToCalendar } from "./AddToCalendar";
 import { Face } from "./Care";
 import { ReadDay } from "./ReadDay";
 import { title } from "./captions";
@@ -119,6 +120,11 @@ export function After({ app, spoken, speak }: Props) {
             </button>
           )}
           {inbox && <Answers app={app} />}
+          {!sample && mine && !app.owning?.calendar && (
+            <div className="acts to-calendar">
+              <AddToCalendar state={app.state!} />
+            </div>
+          )}
         </div>
       )}
     </main>

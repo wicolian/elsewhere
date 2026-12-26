@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
-/** The lines our toy people can say, word for word as in the recording. The parent's sample day only. */
+/** The lines our toy people can say, word for word as in the recording. The sample days only. */
 const LINES = {
   school: "Hello, it’s Leo’s school. I’m afraid Leo has a fever. Can you come and get him?",
   "dad-no": "Oh, I’m so sorry. I can’t. I’m stuck here until later.",
@@ -9,13 +9,23 @@ const LINES = {
   "jo-yes": "Yes, of course. Don’t worry about it.",
   "maya-no": "Ah, sorry! I can’t get away today.",
   "maya-yes": "Sure. I’ve got this. Go!",
+  "noor-no": "Ah, I really can’t today. I’m so sorry.",
+  "noor-yes": "Of course! Don’t worry about a thing.",
+  "sam-no": "Oh, sorry. I’m swamped today.",
+  "sam-yes": "Sure! The dog will love it.",
+  "omar-no": "Sorry, I can’t. Not today.",
+  "omar-yes": "Yeah, no problem. I’ve got you.",
+  "lena-no": "Oh, I’m sorry. I can’t cover today.",
+  "lena-yes": "Sure, I’ll cover for you. Don’t worry.",
+  "kit-no": "Argh, I can’t! Sorry, sorry.",
+  "kit-yes": "Yes! No problem at all.",
 } as const;
 export type Line = keyof typeof LINES;
 export const wordsOf = (line: Line) => LINES[line];
 /** Only for whoever is asked to help. A no to another day for the birthday is something else to say. */
 export function lineOf(sample: string | undefined, to: string, yes: boolean, helps: boolean): Line | null {
   const line = `${to}-${yes ? "yes" : "no"}`;
-  return sample === "parent" && (helps || yes) && line in LINES ? (line as Line) : null;
+  return sample && (helps || yes) && line in LINES ? (line as Line) : null;
 }
 
 // As a whole and not in pieces: Safari plays no film from a server that cannot send it in pieces.

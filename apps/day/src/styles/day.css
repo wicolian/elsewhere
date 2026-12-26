@@ -55,6 +55,9 @@
   justify-content: center;
   flex-wrap: wrap;
 }
+.day .to-calendar {
+  margin-top: 24px;
+}
 .day .day-tools {
   padding: 0 var(--side) 24px;
   color: var(--ink-3);

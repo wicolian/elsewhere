@@ -13,6 +13,7 @@ export type Step =
   | "asked for eight"
   | "saw eight"
   | "opened a plan"
+  | "added a day to a calendar"
   | "changed a plan"
   | "kept a plan"
   | "sent a message"

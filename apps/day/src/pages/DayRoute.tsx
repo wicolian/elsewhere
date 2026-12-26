@@ -113,7 +113,7 @@ function OnServer({ id, share, ...first }: Wanted & { id: string | undefined; sh
   const built = useHistoryState<Arrival | null>();
   const meanwhile = useMemo((): DayState | undefined => {
     const blank = {
-      ...{ id: "", mine: true, letters: [], unsure: [], questions: [], choice: null },
+      ...{ id: "", midnight: null, mine: true, letters: [], unsure: [], questions: [], choice: null },
       ...{ shared: false, from: null, yours: [] },
     };
     if (id) return built?.meanwhile && { ...blank, day: built.meanwhile, sample: null, reading: true };

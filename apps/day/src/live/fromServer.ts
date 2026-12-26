@@ -15,6 +15,7 @@ export const at = (minute: number | null, day: Day): Day =>
 export const stateFrom = (id: string, seen: Seen, minute: number | null): DayState => ({
   id,
   day: at(minute, seen.day),
+  midnight: seen.sample ? null : seen.midnight,
   mine: seen.owner,
   sample: seen.sample && { ...seen.sample, shocks: seen.troubles },
   letters: seen.letters.flatMap(letterFrom),

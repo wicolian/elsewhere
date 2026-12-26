@@ -6,6 +6,7 @@ import { count } from "./words";
 import { Choose, Questions, Steer } from "./Asked";
 import { ReadDay } from "./ReadDay";
 import { WhatHappened, Broken } from "./Dock";
+import { AddToCalendar } from "./AddToCalendar";
 import { CameAlong } from "./Calendar";
 
 type Props = { app: DayApp; found: Problem[]; wants: boolean; solve(): void; asking: boolean };
@@ -86,7 +87,14 @@ export function Original({ app, found, wants, solve, asking }: Props) {
       ) : broken || wants ? (
         <Broken app={app} solve={solve} />
       ) : (
-        <WhatHappened app={app} />
+        <>
+          <WhatHappened app={app} />
+          {!sample && isClear && !app.owning?.calendar && (
+            <div className="acts to-calendar">
+              <AddToCalendar state={app.state!} />
+            </div>
+          )}
+        </>
       )}
     </main>
   );

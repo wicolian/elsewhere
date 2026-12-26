@@ -37,6 +37,8 @@ export type Question = { key: string; says: string; thing: string | null; about:
 export type DayState = {
   id: string;
   day: Day;
+  /** the moment it began. null for a sample, which is on no date at all */
+  midnight: number | null;
   /** you may change it. A guest with a link can only look */
   mine: boolean;
   /** a sample day: its people are played by the app */

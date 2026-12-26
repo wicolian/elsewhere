@@ -29,6 +29,7 @@ export function most({ outcome }: Plan) {
 export type Way = { plan: Plan; outcome: Outcome; same: Plan[] };
 
 const priceOf = ({ cost, changes }: Outcome) => cost?.says ?? changes[0] ?? "Nothing changes";
+const daysOf = ({ changes }: Outcome) => changes.toSorted().join(" ");
 /** Things that don't happen weigh more than things that move, and those more than one more question. */
 const byPrice = (a: Outcome, b: Outcome) =>
   (a.cost?.gone ?? 0) - (b.cost?.gone ?? 0) ||
@@ -48,8 +49,11 @@ export function waysOut(plans: Plan[]): Way[] {
     (a, b) => Number(!!a.outcome.untrue) - Number(!!b.outcome.untrue) || byPrice(a.outcome, b.outcome),
   );
   for (const { plan, outcome } of done) {
+    // The very same day is one row, also when one of the two had set out to be something else.
     const like = ways.find(
-      (one) => priceOf(one.outcome) === priceOf(outcome) && !one.outcome.untrue === !outcome.untrue,
+      (one) =>
+        daysOf(one.outcome) === daysOf(outcome) ||
+        (priceOf(one.outcome) === priceOf(outcome) && !one.outcome.untrue === !outcome.untrue),
     );
     if (like) like.same.push(plan);
     else ways.push({ plan, outcome, same: [] });

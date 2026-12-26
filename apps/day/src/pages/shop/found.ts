@@ -22,7 +22,7 @@ export function useFound(job: string | null) {
       extra,
       // Said once is enough: what nobody asked for has a line of its own.
       finds: extra && rows ? finds(rows, extra.asked, now) : (look?.finds ?? []),
-      isSame: !look?.finds.length,
+      isSame: !!look && !look.finds.length,
       nameOf,
       marks: (one: Listed) => (look ? marksOf(one, look.deeds, nameOf, extra?.extras) : []),
     };

@@ -220,7 +220,7 @@ const otherWays = (n: number) =>
 
 const others = (busy: number) =>
   busy > 0
-    ? `${count(busy)} ${busy === 1 ? "planner still makes its plan" : "planners still make theirs"} different`
+    ? `${count(busy)} ${busy === 1 ? "planner is" : "planners are"} trying another way`
     : "Looking at all eight once more";
 
 function whoPlanned(plans: Plan[]): string {
@@ -233,21 +233,23 @@ const agree = (same: Plan[]) => (same.length ? `${count(same.length + 1)} planne
 type OneProps = Props & { plan: Plan; same: Plan[]; span: Span; seen(key: string, day: Day): void };
 
 /** Everybody needs to know what this day looks like, to say how the others differ. */
-function useSeen({ app, real, plan, seen }: OneProps): Day {
+function useSeen({ app, plan, seen }: OneProps): Day | undefined {
   const there = app.usePlanDay(plan.key);
   const isReady = plan.doing === null;
   useLayoutEffect(() => {
     if (there && isReady) seen(plan.key, there);
   }, [there, isReady, plan.key, seen]);
-  return there ?? real;
+  return there;
 }
 
 /** The one we would keep, with the reasons next to it. One tap from here to the messages. */
 function Best(props: OneProps & { why: string | null; had: Had | undefined }) {
   const { app, real, plan: fresh, span, open, same, why, without, had } = props;
   const live = useSeen(props);
-  const pending = fresh.doing !== null;
-  const { plan, day, real: then } = pending && had ? had : { plan: fresh, day: live, real };
+  // Its day comes a moment after its plan. Until then it says nothing about it, and nobody can keep it.
+  const pending = fresh.doing !== null || !live;
+  const { plan, day, real: then } = pending && had ? had : { plan: fresh, day: live ?? real, real };
+  const isHere = !!live || !!had;
   const { width } = useSize();
   const box = topBox(width);
   const { land, w, line } = box;
@@ -262,14 +264,14 @@ function Best(props: OneProps & { why: string | null; had: Had | undefined }) {
         <small>
           <b>{plan.name}</b> <q>{creedOf(plan.key)}</q>
         </small>
-        <h2>{decision(then, day) ?? plan.name}</h2>
+        <h2>{(isHere && decision(then, day)) || plan.name}</h2>
         {pending ? (
           <p role="status">{fresh.doing}</p>
         ) : (
           (swap ?? why) && <p className="because">{swap ?? why}.</p>
         )}
         <dl>
-          {reasons(then, day, plan).map(({ label, says }) => (
+          {(isHere ? reasons(then, day, plan) : []).map(({ label, says }) => (
             <div key={label}>
               <dt>{label}</dt>
               <dd>{says}</dd>
@@ -313,7 +315,7 @@ type RowProps = OneProps & {
 /** One way out that is not our pick: what it costs you, in one line, and what you get for it. */
 function Row(props: RowProps) {
   const { real, plan, same, box, span, order, open, top, trade } = props;
-  const day = useSeen(props);
+  const day = useSeen(props) ?? real;
   const { land, line, names, w, mobile } = box;
   const pending = plan.doing !== null;
   const model = useMemo(
@@ -345,7 +347,7 @@ function Row(props: RowProps) {
               ) : (
                 trade?.gets && <span>{trade.gets}</span>
               )}
-              {!wrong && <small>{agree(same) ?? askedIn(day, plan)}</small>}
+              {!wrong && <small>{agree(same) ?? askedIn(real, day, plan)}</small>}
             </>
           )}
           <span className="unseen">

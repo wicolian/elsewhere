@@ -1,4 +1,4 @@
-import { clock, type Thing } from "day-rules";
+import { clock, nameOf, type Thing } from "day-rules";
 import { useRef, type PointerEvent } from "react";
 import { clamp, type Model, place, hourPos } from "../../land/layout";
 import { captions, difference, title } from "./captions";
@@ -38,7 +38,8 @@ export function Signs({ model, drag, setDrag, pick, move }: Props) {
         const { t } = p;
         const active = drag?.key === t.key;
         const before = real?.things.find((a) => a.key === t.key);
-        const desc = real ? difference(day, t, before) : "";
+        // On the day itself nothing is new, but whoever does something for you still does.
+        const desc = real ? difference(day, t, before) : t.doer === "you" ? "" : nameOf(day, t.doer);
         const canMove = move && t.state === "on" && !t.firm.includes("time");
         const when = clock(active ? drag.minute : t.start);
         const moving = active ? place(land, hourPos(land, span, drag.minute)) : undefined;

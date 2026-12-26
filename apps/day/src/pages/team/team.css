@@ -8,6 +8,8 @@
   --ink5: #f07f2c;
   --ink6: #2b9db4;
   min-height: 100svh;
+  /* A toy at the edge of town may lean out of the page, and nothing moves sideways for it. */
+  overflow-x: clip;
 }
 .team {
   display: grid;
@@ -86,7 +88,7 @@
   border-radius: 8px;
   background: #fffc;
   color: var(--ink-2);
-  font-size: clamp(11px, 1.5cqw, 13px);
+  font-size: clamp(12px, 1.5cqw, 13px);
   font-weight: 540;
   line-height: 1.4;
   pointer-events: none;
@@ -125,7 +127,7 @@
   position: absolute;
   top: 4px;
   transform: translateX(-50%);
-  font-size: clamp(11px, 1.6cqw, 13px);
+  font-size: clamp(12px, 1.6cqw, 13px);
   white-space: nowrap;
   font-weight: 630;
   line-height: 1.2;

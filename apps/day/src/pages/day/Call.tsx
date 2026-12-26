@@ -6,7 +6,7 @@ import { fetchLine, Talk, wordsOf } from "./Talk";
 import { count } from "./words";
 
 /** Time to see what broke, for whoever has heard why. Everybody else goes on when they want to. */
-const LOOK_MS = 5000,
+const LOOK_MS = 6500,
   LINGERS_MS = 1500;
 
 /**

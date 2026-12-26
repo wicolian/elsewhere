@@ -1,4 +1,4 @@
-import { clock, list, nameOf, type Day, type Problem } from "day-rules";
+import { clock, list, nameOf, upper, type Day, type Problem } from "day-rules";
 import { useState } from "react";
 import { outside } from "../../ui/outside";
 import { Landscape, locationLabel } from "./Landscape";
@@ -10,8 +10,8 @@ export function ReadDay({ day, found = [], visitor, view }: Props) {
   const [key, inspect] = useState("");
   const picked = day.things.find((t) => t.key === key);
   const people = picked
-    ? [picked.doer, ...picked.with]
-        .filter((k) => k && day.people.find((p) => p.key === k)?.role !== "desk")
+    ? picked.with
+        .filter((k) => k && k !== picked.doer && day.people.find((p) => p.key === k)?.role !== "desk")
         .map((k) => nameOf(day, k))
     : [];
   return (
@@ -31,6 +31,7 @@ export function ReadDay({ day, found = [], visitor, view }: Props) {
           <p>
             {clock(picked.start)} to {clock(picked.end)} {locationLabel(picked.where)}
           </p>
+          {picked.doer !== "you" && <p>{upper(nameOf(day, picked.doer))} does this for you</p>}
           {!!people.length && <p>With {list(people)}</p>}
           {found
             .filter((p) => p.things.includes(key))

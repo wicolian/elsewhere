@@ -52,7 +52,7 @@ export function Town({ spots, mates, bad, minute, picked, pick, onPoint, childre
             style={{ left: `${x}%`, top: `${y}%`, zIndex: 20 + Math.round(y) }}
             disabled={!pick}
             aria-pressed={pick && picked === mate.key}
-            aria-label={`${mate.name}. ${mate.says}`}
+            aria-label={`${mate.name}: ${mate.says}`}
             onClick={() => pick?.(mate.key)}
           >
             <Sprite toy={"person" + (mate.ink % 7)} frame={mate.bad ? 2 : mate.is === "out" ? 1 : 0} />

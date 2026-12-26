@@ -98,7 +98,7 @@ export function Pitch({ app, plan }: { app: DayApp; plan: Plan }) {
       onClick={isOn ? stop : start}
     >
       <OnFilm of={plan.key} does={voice.state === "saying" ? "talk" : does} ended={go} />
-      <span aria-hidden="true">{isOn ? "Stop" : "Hear it"}</span>
+      <span aria-hidden="true">{isOn ? "Stop" : "Hear me out"}</span>
     </button>
   );
 }

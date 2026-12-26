@@ -34,7 +34,7 @@ type Props = {
 };
 
 export function Inside({ agent, job, keep, other, nothing, order, now, open, onOpen, onKept }: Props) {
-  const { extra, finds, isSame, marks } = useFound(job ?? null);
+  const { extra, finds, isKnown, isSame, marks } = useFound(job ?? null);
   const extras = extra?.extras ?? [];
   // Nothing that nobody asked for becomes real by itself.
   const [wanted, setWanted] = useState<string[]>([]);
@@ -137,7 +137,7 @@ export function Inside({ agent, job, keep, other, nothing, order, now, open, onO
         ) : isLikeTheShop ? (
           <p className={at("does")}>{nothing}</p>
         ) : extras.length > 0 && !finds.length ? null : (
-          <Found agent={agent} finds={finds} onPoint={point} />
+          <Found {...{ agent, isKnown, finds }} onPoint={point} />
         )}
       </header>
       <List {...{ order, now, open, onOpen, about }} marks={marks} />

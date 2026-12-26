@@ -75,7 +75,7 @@ function Copy({ agent, job, order, open, onOpen, onEnter, onWeigh }: One) {
             {agent.calls.at(-1)?.says ?? READING[agent.name] ?? "Reading the list."}
           </p>
         ) : (
-          <Found agent={agent} finds={finds} extra={extra} />
+          <Found {...{ agent, isKnown, finds, extra }} />
         )}
         <button type="button" className={at("secondary small")} onClick={() => onEnter(agent.world)}>
           Look inside
@@ -117,11 +117,14 @@ function Copy({ agent, job, order, open, onOpen, onEnter, onWeigh }: One) {
 /** What somebody should know before they keep it. The worst comes first. */
 export function Found({
   agent,
+  isKnown,
   finds,
   extra,
   onPoint,
 }: {
   agent: Pick<Agent, "state" | "said">;
+  /** The copy has been read. Before that nobody can say that it changed nothing. */
+  isKnown: boolean;
   finds: Finds;
   extra?: Unasked | null;
   /** Inside a copy there is room for all of it, and a sentence shows whom it is about. */
@@ -129,6 +132,7 @@ export function Found({
 }) {
   if (agent.state === "failed")
     return <p className={at("does")}>The AI did not answer. Try again in a minute.</p>;
+  if (!isKnown) return <p className={at("does")}>Looking at what it changed.</p>;
   if (!finds.length && !extra?.extras.length)
     return <p className={at("does")}>Changed nothing. {agent.said && quoted(agent.said)}</p>;
   // What nobody asked for takes the room of one of them.

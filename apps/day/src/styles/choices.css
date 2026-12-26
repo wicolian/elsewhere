@@ -191,7 +191,7 @@
   }
   .day .shift,
   .day .handed {
-    font-size: 11px;
+    font-size: 12px;
   }
   .day .shift {
     border-top: 2px solid #358877;
@@ -301,7 +301,7 @@ html:has(.comparison) {
 }
 .day .best dl div {
   display: grid;
-  grid-template-columns: 78px 1fr;
+  grid-template-columns: 86px 1fr;
 }
 .day .best dt {
   color: var(--ink-3);
@@ -352,7 +352,7 @@ html:has(.comparison) {
     font-size: 15px;
   }
   .day .best dl div {
-    grid-template-columns: 70px 1fr;
+    grid-template-columns: 76px 1fr;
   }
 }
 .day .best .take button {

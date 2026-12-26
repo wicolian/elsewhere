@@ -5,6 +5,7 @@ import {
   list,
   nameOf,
   originOf,
+  toTell,
   upper,
   type Day,
   type Thing,
@@ -46,12 +47,21 @@ const named = (day: Day, letters: Plan["letters"]) =>
     .map(({ name }) => inside(name));
 
 /** Who has to say yes, in a word or two. */
-export function askedIn(day: Day, { letters }: Plan): string {
+export function askedIn(real: Day, day: Day, { letters }: Plan): string {
   const names = named(
     day,
     letters.filter((l) => l.asks),
   );
-  return names.length ? "Asks " + list(names) : "Asks nobody";
+  if (names.length) return "Asks " + list(names);
+  const yours = tellsOf(real, day);
+  return yours ? upper(yours) : "Asks nobody";
+}
+/** Whom no message can reach, so that you tell them: "you tell the client". */
+function tellsOf(real: Day, day: Day): string | null {
+  const who = toTell(real, day)
+    .filter(({ says }) => says.startsWith("Tell "))
+    .map(({ who }) => who);
+  return who.length ? `you tell ${list(some([...new Set(who)], 2))}` : null;
 }
 
 /** Every thing that changes in a few words. What is too small to say is left out. */
@@ -139,14 +149,18 @@ export function reasons(real: Day, day: Day, plan: Plan): { label: string; says:
     day,
     plan.letters.filter((l) => l.asks),
   );
-  const tells = plan.letters.length - asks.length;
+  const tells = plan.letters.length - asks.length,
+    yours = tellsOf(real, day);
   return [
     { label: "Stays", says: stays.length ? list(some(stays, 3)) : "" },
     { label: "Changes", says: list(inLine(some([...care.slice(0, 1), ...gives, ...care.slice(1)], 3))) },
     { label: "Not today", says: list(lost.map(title)) },
     asks.length
       ? { label: "Works if", says: `${upper(list(asks))} ${asks.length > 1 ? "say" : "says"} yes` }
-      : { label: "Asks", says: tells ? `Nobody, and tells ${tells}` : "Nobody" },
+      : {
+          label: "Asks",
+          says: ["Nobody", ...(tells ? [`tells ${tells}`] : []), ...(yours ? [yours] : [])].join(", "),
+        },
   ].filter(({ says }) => says);
 }
 

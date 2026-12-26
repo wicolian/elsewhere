@@ -27,6 +27,7 @@ export function Landscape({ id, view, day, real, minute, walk, visitor, move, pi
     box.height,
     day.things.filter((t) => !t.light && (real || t.state === "on")).length,
     small,
+    view === "plan",
   );
   const model = useMemo(
     () => arrange(land, day, { real, span: bounds(real ? [real, day] : [day]) }),

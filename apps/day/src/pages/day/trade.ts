@@ -9,6 +9,7 @@ import {
   nameOf,
   nameThing,
   originOf,
+  problems,
   upper,
   type Day,
   type Thing,
@@ -98,7 +99,11 @@ export function decision(real: Day, day: Day): string | null {
       const now = day.things.find(({ key }) => key === was.key);
       return now ? [{ was, now, lost: price(was, now) }] : [];
     });
-  const big = pairs.find(({ was, lost }) => was.weight === 3 && !lost);
+  // A big thing that stays is news when it was in trouble, and else when nothing else has to give.
+  const wrong = new Set(problems(real).flatMap(({ things }) => things));
+  const big = pairs.find(
+    ({ was, lost }) => was.weight === 3 && !lost && (wrong.has(was.key) || !pairs.some(({ lost }) => lost)),
+  );
   if (big) return `${upper(nameThing(big.now))} stays at ${clock(big.now.start)}`;
   // What matters most is what they look for first.
   const [worst] = pairs

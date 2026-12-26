@@ -130,6 +130,8 @@ export function Choose({ app, onward }: { app: DayApp; onward(done: unknown): vo
       ? arriveLate(day, things[0]!.key)?.things.find(({ key }) => key === things[0]!.key)
       : null;
   const friend = useMemo(() => !!openingOf(day)?.friend, [day]);
+  // Not the only thing of a day, when somebody has to do it all the same: nothing would be left to plan.
+  const others = things.filter(({ key }) => leaveOut(day, [key]).things.length);
   return (
     <Asks>
       <p className="own">{ALONE}</p>
@@ -154,7 +156,7 @@ export function Choose({ app, onward }: { app: DayApp; onward(done: unknown): vo
             Go late, at {clock(late.start)}
           </button>
         )}
-        {things.map((thing) => (
+        {others.map((thing) => (
           <button
             key={thing.key}
             type="button"

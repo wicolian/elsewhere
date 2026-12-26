@@ -1,4 +1,4 @@
-import { needsTrust, type Day, type Opening } from "day-rules";
+import { leaveOut, needsTrust, type Day, type Opening } from "day-rules";
 import { useState, type ReactNode } from "react";
 import { ALONE, ASKS } from "../../../convex/talk/stuck";
 import { useVoice } from "../../live/speech/useVoice";
@@ -57,6 +57,8 @@ export function Stuck({ app, day, opening, help, without, letHelp, friendHelps }
   const { things, why, friend, asks, must } = opening;
   const aloud = app.talk?.aloud;
   const isMine = app.state!.mine;
+  // The only thing of the day, and somebody has to do it: without it there is nothing left to plan.
+  const isAll = !leaveOut(day, things).things.length;
   const met = day.people.find(({ key }) => things.length === 1 && needsTrust(day, things[0]!, key));
   return (
     <Asks hear={aloud ? () => aloud(ASKS, "stuck") : undefined}>
@@ -75,9 +77,11 @@ export function Stuck({ app, day, opening, help, without, letHelp, friendHelps }
               A friend can
             </button>
           )}
-          <button type="button" className={friend ? "secondary" : "go"} onClick={() => without(things)}>
-            {must ? "I’ll see to it myself" : `Plan without ${things.length > 1 ? "them" : "it"}`}
-          </button>
+          {!isAll && (
+            <button type="button" className={friend ? "secondary" : "go"} onClick={() => without(things)}>
+              {must ? "I’ll see to it myself" : `Plan without ${things.length > 1 ? "them" : "it"}`}
+            </button>
+          )}
         </div>
       )}
       {isMine && (

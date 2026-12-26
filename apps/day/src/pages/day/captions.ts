@@ -10,8 +10,8 @@ import {
   type Thing,
   type Unkept,
 } from "day-rules";
-import { apart } from "../../../convex/phone/wording";
 import type { Plan } from "../../live/types";
+import { shifts } from "./trade";
 import { clamp, type Model, place } from "../../land/layout";
 
 export function title(t: Thing) {
@@ -52,21 +52,6 @@ export function askedIn(day: Day, { letters }: Plan): string {
     letters.filter((l) => l.asks),
   );
   return names.length ? "Asks " + list(names) : "Asks nobody";
-}
-
-/** Start with what sets the plan apart, using the same ordering as the text message. */
-export function cost(day: Day, plan: Plan, plans: Plan[]) {
-  if (plan.failed) return plan.problems[0] ?? "No repair found";
-  if (plan.problems.length) return plan.problems[0];
-  const missed = plan.unkept.find(canBeKept);
-  if (missed) return missed.says;
-  const deltas = apart(
-    plan.changes,
-    plans.map((p) => p.changes),
-  );
-  // One line fits two of them, and two say more about a day than one.
-  const says = briefly(day, deltas).slice(0, 2);
-  return says.length ? inLine(says).join(", ") : (deltas[0]?.says ?? "No changes");
 }
 
 /** Every thing that changes in a few words. What is too small to say is left out. */
@@ -129,16 +114,15 @@ const some = (words: string[], most: number) =>
 export function reasons(real: Day, day: Day, plan: Plan): { label: string; says: string }[] {
   const touched = new Set(plan.changes.map(({ thing }) => originOf(thing)));
   const stays = real.things
-    .filter((t) => t.state === "on" && !t.light && !touched.has(originOf(t.key)))
+    // The big one stands above these lines already.
+    .filter((t) => t.state === "on" && !t.light && t.weight < 3 && !touched.has(originOf(t.key)))
     .sort((a, b) => b.weight - a.weight || a.start - b.start)
-    .map((t) => (t.weight === 3 ? `${title(t)} at ${clock(t.start)}` : title(t)));
-  const care = day.things
-    .filter((t) => t.light && t.state === "on" && t.doer && t.doer !== "you" && touched.has(originOf(t.key)))
-    .map((t) => {
-      const child = day.people.find((p) => p.role === "child" && t.with.includes(p.key));
-      const what = child ? `has ${child.name}` : `covers ${title(t)}`;
-      return `${nameOf(day, t.doer)} ${what} from ${clock(t.start)} to ${clock(t.end)}`;
-    });
+    .map(title);
+  const care = shifts(day)
+    .filter(({ doer, thing }) => doer !== "you" && touched.has(thing))
+    .map(
+      ({ doer, what, from, until }) => `${nameOf(day, doer)} ${what} from ${clock(from)} to ${clock(until)}`,
+    );
   const short = briefly(day, plan.changes);
   // Never a plan that is fixed without a word about how.
   const gives =
@@ -150,15 +134,10 @@ export function reasons(real: Day, day: Day, plan: Plan): { label: string; says:
   const tells = plan.letters.length - asks.length;
   return [
     { label: "Stays", says: stays.length ? list(some(stays, 3)) : "" },
-    { label: "Changes", says: list(inLine(some([...care.slice(0, 1), ...gives, ...care.slice(1)], 5))) },
-    {
-      label: "Asks",
-      says: asks.length
-        ? list(asks).replace(/^t/, "T") + (tells ? `, and tells ${tells} more` : "")
-        : tells
-          ? `Nobody, and tells ${tells}`
-          : "Nobody",
-    },
+    { label: "Changes", says: list(inLine(some([...care.slice(0, 1), ...gives, ...care.slice(1)], 3))) },
+    asks.length
+      ? { label: "Works if", says: `${upper(list(asks))} ${asks.length > 1 ? "say" : "says"} yes` }
+      : { label: "Asks", says: tells ? `Nobody, and tells ${tells}` : "Nobody" },
   ].filter(({ says }) => says);
 }
 

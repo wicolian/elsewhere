@@ -122,21 +122,23 @@ function waysBack(real: Day, all: Made[], first: Id<"agents"> | null): Again[] {
   return ways;
 }
 
-/** A day that works comes before one that does not, then what does as they asked, then what keeps the big thing, then what is true to its name. */
+/** A day that works comes before one that does not, then what does as they asked, then what keeps the big thing, then what is worth most. */
 export function bestFirst<One extends Marked>(made: One[], isTrue: (one: One) => boolean): Id<"agents">[] {
   return made
-    .map((one, index) => ({ one, isTrue: isTrue(one), worth: worth(one.measure), index }))
+    .map((one, index) => ({ one, worth: worth(one.measure) - (isTrue(one) ? 0 : NOT_AS_IT_SAYS), index }))
     .sort(
       (a, b) =>
         a.one.problems - b.one.problems ||
         a.one.unkept - b.one.unkept ||
         +b.one.measure.keptBig - +a.one.measure.keptBig ||
-        +b.isTrue - +a.isTrue ||
         b.worth - a.worth ||
         a.index - b.index,
     )
     .map(({ one }) => one.agent);
 }
+
+/** Nobody gives up a birthday only because the other plan has the wrong name. */
+const NOT_AS_IT_SAYS = 1;
 
 /** How good a day is to whoever lives it, whatever the temper of the agent that made it. */
 const worth = ({ kept, moved, dropped, later, asks, slack, lost }: Marked["measure"]) =>

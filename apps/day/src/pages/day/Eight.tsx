@@ -1,5 +1,6 @@
 import { type Day } from "day-rules";
-import { useMemo, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { once } from "../../../convex/same";
 import { arrange, bounds, type Span } from "../../land";
 import { useTrack } from "../../land/Stage";
 import { InCopy } from "../../live/day";
@@ -8,23 +9,27 @@ import { Steer } from "./Asked";
 import { Care } from "./Care";
 import { Tell } from "./Dock";
 import { Ruler } from "./Ruler";
-import { askedIn, canBeKept, cost, reasons } from "./captions";
+import { askedIn, canBeKept, reasons } from "./captions";
 import { rowBox, topBox, useSize } from "./measure";
 import { useStill } from "./still";
-import { bestOf, count, isCompared, madeBy, sameAs } from "./words";
+import { decision, differing, insteadOf, trade, whyThis, type Trade } from "./trade";
+import { bestOf, count, isCompared, madeBy } from "./words";
 
 type Props = {
   app: DayApp;
   real: Day;
   plans: Plan[];
-  /** who just said that they can't, in a sentence */
-  without: string | null;
+  /** who just said that they can't, in a sentence, and their key */
+  without: { who: string; says: string } | null;
   /** `isSure`: on to the messages */
   open(key: string, isSure?: boolean): void;
   back(): void;
   help(says: string): void;
   takeBack(wish: string): void;
 };
+type Days = Record<string, Day>;
+type Had = { plan: Plan; day: Day; real: Day };
+
 export function Eight(props: Props) {
   const { plans, app, real, without, back, help, takeBack } = props;
   const ready = plans.filter((p) => p.doing === null).length;
@@ -40,36 +45,79 @@ export function Eight(props: Props) {
   const isFull = !done && (wasFull || ready === plans.length);
   if (isFull !== wasFull) fill(isFull);
   const first = plans.find(({ key }) => key === now);
+  // Whoever came to the same day stands behind the one plan, so that every row is a choice of its own.
+  const ways = done
+    ? once(
+        plans.toSorted((a, b) => +(b === first) - +(a === first) || (a.rank ?? 99) - (b.rank ?? 99)),
+        ({ shape }) => shape,
+      )
+    : plans.map((plan) => ({ plan, same: [] as Plan[] }));
+  const rows = ways.filter(({ plan }) => plan !== first);
   const { width, height } = useSize();
-  const box = rowBox(width, height, plans.length);
+  const box = rowBox(width, height, rows.length);
   const { list, isAway, up } = useStill(!!first);
   const span = useMemo(() => bounds([real]), [real]);
+  // What the days have in common is no choice. So each row is held against our pick, and says and paints only the rest.
+  const [days, learn] = useState<Days>({});
+  const seen = useCallback(
+    (key: string, day: Day) => learn((all) => (all[key] === day ? all : { ...all, [key]: day })),
+    [],
+  );
+  const top = first && first.doing === null ? days[first.key] : undefined;
+  // While they look again you keep seeing the day you had.
+  const had = useRef<Had>(undefined);
+  if (first && top) had.current = { plan: first, day: top, real };
+  const used = new Set<string>();
+  const trades = new Map<string, Trade>();
+  for (const { plan } of rows) {
+    const day = days[plan.key];
+    if (first && top && day && isGood(plan)) trades.set(plan.key, trade(real, top, day, used));
+  }
+  // Nobody can choose between two rows that say the same.
+  const shown: typeof rows = [];
+  for (const way of rows) {
+    const mine = trades.get(way.plan.key);
+    const like = mine && shown.find(({ plan }) => isLike(mine, trades.get(plan.key)));
+    if (like) like.same = [...like.same, way.plan, ...way.same];
+    else shown.push({ ...way });
+  }
+  const works = (first ? 1 : 0) + shown.filter(({ plan }) => isGood(plan)).length;
   const never = new Set(
     plans.flatMap(({ unkept }) => unkept.filter((one) => !canBeKept(one)).map(({ wish }) => wish)),
   );
-  const lost = (real.wishes ?? []).filter(({ key }) => never.has(key)).map(({ says }) => says);
+  const lost = (real.wishes ?? []).filter(({ key }) => never.has(key));
   const mine = app.state!.mine;
+  const isAgain = !!first && first.doing !== null;
   return (
     <main className="comparison">
       <div className="compare-head">
         <div aria-live="polite">
           <h1>
-            {without && <span>{without} </span>}
+            {without && <span>{without.says} </span>}
             {!done && !early
               ? isFull
                 ? "Making all eight different"
-                : `${ready} of ${plans.length} ready`
+                : isAgain && !ready
+                  ? "All eight are looking again"
+                  : `${ready} of ${plans.length} ready`
               : first
-                ? without
-                  ? "Do this instead."
-                  : "Here is your day, fixed."
+                ? lost.length
+                  ? "This is as close as it gets."
+                  : without
+                    ? "Do this instead."
+                    : "Here is your day, fixed."
                 : "Still a conflict"}
           </h1>
           <p>
-            {early ? others(plans.length - ready) : whoPlanned(plans)}. Colour shows changes, red shows what
-            goes.
+            {early
+              ? others(plans.length - ready)
+              : done && works > 1
+                ? `${whoPlanned(plans)} found ${count(works).toLowerCase()} different days`
+                : done
+                  ? whoPlanned(plans)
+                  : "Each one in a copy of your day. Nothing changes yet"}
+            .
           </p>
-          {!!lost.length && <p className="warning">No plan can keep to this: {lost.join(", ")}</p>}
         </div>
         <div className="another">
           {app.state!.sample && mine && (
@@ -82,28 +130,62 @@ export function Eight(props: Props) {
           </button>
         </div>
       </div>
+      {!!lost.length && (
+        <div className="cannot" role="status">
+          {lost.map(({ key, says }) => (
+            <p key={key}>
+              <span>No plan can do this: {says}</span>
+              {mine && (
+                <button type="button" className="secondary" onClick={() => takeBack(key)}>
+                  Drop it
+                </button>
+              )}
+            </p>
+          ))}
+        </div>
+      )}
       {done && !first && mine && (
         <Tell app={app} tell={help} act="Try again" label="Who could help?" hint="Who could help?" />
       )}
       {first && (
         <InCopy plan={first} key={first.key}>
-          <Best {...props} plan={first} span={span} />
+          <Best
+            {...props}
+            plan={first}
+            span={span}
+            seen={seen}
+            same={ways.find(({ plan }) => plan === first)?.same ?? []}
+            had={had.current}
+            why={done && top ? whyThis(top, first, othersOf(rows, days)) : null}
+          />
         </InCopy>
       )}
       <Steer app={app} takeBack={takeBack} tell={done && first ? help : undefined} />
-      <section aria-label="Plans" className="rows" {...list}>
-        {first && <h2>All {count(plans.length).toLowerCase()} plans</h2>}
-        {!box.mobile && (
-          <div className="times" style={{ marginLeft: box.names }}>
-            <Ruler span={span} land={box.land} table />
-          </div>
-        )}
-        {plans.map((plan, i) => (
-          <InCopy plan={plan} key={plan.key}>
-            <Row {...props} plan={plan} isPick={plan === first} box={box} span={span} order={i} />
-          </InCopy>
-        ))}
-      </section>
+      {!!rows.length && (
+        <section aria-label="Plans" className={"rows" + (top ? " next" : "")} {...list}>
+          {top && (
+            <div className="rows-head">
+              <h2>{done ? otherWays(shown.length) : "The others"}</h2>
+              <p>Colour shows what is different from our pick.</p>
+            </div>
+          )}
+          {!box.mobile && (
+            <div className="times" style={{ marginLeft: box.names }}>
+              <Ruler span={span} land={box.land} table />
+            </div>
+          )}
+          {shown.map(({ plan, same }, i) => (
+            <InCopy plan={plan} key={plan.key}>
+              <Row
+                {...props}
+                {...{ plan, same, box, span, seen, top }}
+                trade={trades.get(plan.key)}
+                order={i}
+              />
+            </InCopy>
+          ))}
+        </section>
+      )}
       {isAway && (
         <button type="button" className="go up" onClick={up}>
           See our pick
@@ -113,51 +195,70 @@ export function Eight(props: Props) {
   );
 }
 
+const isLike = (a: Trade, b: Trade | undefined) => a.mark === b?.mark;
+const isGood = ({ doing, failed, problems }: Plan) => doing === null && !failed && !problems.length;
+const othersOf = (rows: { plan: Plan }[], days: Days) =>
+  rows.flatMap(({ plan }) => (days[plan.key] ? [{ plan, day: days[plan.key]! }] : []));
+const otherWays = (n: number) =>
+  n === 1 ? "Or this other way" : `Or one of these ${count(n).toLowerCase()}`;
+
 const others = (busy: number) =>
   busy > 0
     ? `${count(busy)} ${busy === 1 ? "planner still makes its plan" : "planners still make theirs"} different`
     : "Looking at all eight once more";
 
 function whoPlanned(plans: Plan[]): string {
-  if (plans.some((p) => p.earlier)) return "Includes recorded AI runs";
-  if (plans.every((p) => p.by === "rules")) return "Planned by rules";
-  return plans.every((p) => p.by === "ai") ? "Eight AI planners" : "Eight AI planners, helped by rules";
+  if (plans.some((p) => p.earlier)) return "Eight planners, some of them recorded AI runs,";
+  return plans.every((p) => p.by === "rules") ? "Eight planners" : "Eight AI planners";
 }
 
-const agree = (same: number) =>
-  same === 1 ? "One more planner agrees" : `${count(same)} more planners agree`;
+const agree = (same: Plan[]) => (same.length ? `${count(same.length + 1)} planners chose this` : null);
 
-type OneProps = Props & { plan: Plan; span: Span };
+type OneProps = Props & { plan: Plan; same: Plan[]; span: Span; seen(key: string, day: Day): void };
+
+/** Everybody needs to know what this day looks like, to say how the others differ. */
+function useSeen({ app, real, plan, seen }: OneProps): Day {
+  const there = app.usePlanDay(plan.key);
+  const isReady = plan.doing === null;
+  useLayoutEffect(() => {
+    if (there && isReady) seen(plan.key, there);
+  }, [there, isReady, plan.key, seen]);
+  return there ?? real;
+}
 
 /** The one we would keep, with the reasons next to it. One tap from here to the messages. */
-function Best({ app, real, plan, plans, span, open }: OneProps) {
-  const day = app.usePlanDay(plan.key) ?? real;
+function Best(props: OneProps & { why: string | null; had: Had | undefined }) {
+  const { app, real, plan: fresh, span, open, same, why, without, had } = props;
+  const live = useSeen(props);
+  const pending = fresh.doing !== null;
+  const { plan, day, real: then } = pending && had ? had : { plan: fresh, day: live, real };
   const { width } = useSize();
   const box = topBox(width);
   const { land, w, line } = box;
-  const model = useMemo(() => arrange(land, day, { real, span }), [day, real, span, w]);
+  const model = useMemo(() => arrange(land, day, { real: then, span }), [day, then, span, w]);
   const ref = useTrack({ model, id: plan.key, view: "row" });
-  const pending = plan.doing !== null;
   const missed = plan.unkept.find(canBeKept);
-  const same = sameAs(plan, plans);
+  const swap = without && !pending ? insteadOf(then, day, without.who) : null;
   return (
     <article className={"best" + (pending ? " working" : "")} data-plan={plan.key}>
       <div className="why">
-        <h2>{plan.name}</h2>
+        <small>{plan.name}</small>
+        <h2>{decision(then, day) ?? plan.name}</h2>
         {pending ? (
-          <p role="status">{plan.doing}</p>
+          <p role="status">{fresh.doing}</p>
         ) : (
-          <dl>
-            {reasons(real, day, plan).map(({ label, says }) => (
-              <div key={label}>
-                <dt>{label}</dt>
-                <dd>{says}</dd>
-              </div>
-            ))}
-          </dl>
+          (swap ?? why) && <p className="because">{swap ?? why}.</p>
         )}
+        <dl>
+          {reasons(then, day, plan).map(({ label, says }) => (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd>{says}</dd>
+            </div>
+          ))}
+        </dl>
         {missed && <p className="warning">{missed.says}</p>}
-        {same > 0 && <p>{agree(same)}</p>}
+        {same.length > 0 && <small>{agree(same)}</small>}
       </div>
       <div className="take">
         {app.state!.mine && (
@@ -180,21 +281,27 @@ function Best({ app, real, plan, plans, span, open }: OneProps) {
   );
 }
 
-type RowProps = OneProps & { isPick: boolean; box: ReturnType<typeof rowBox>; order: number };
-/** Every plan keeps its row. The one we would keep is up there as well, and says so here. */
-function Row({ app, real, plan, isPick, box, span, order, plans, open }: RowProps) {
-  const day = app.usePlanDay(plan.key) ?? real;
+type RowProps = OneProps & {
+  box: ReturnType<typeof rowBox>;
+  order: number;
+  /** the day of our pick, once there is one */
+  top: Day | undefined;
+  trade: Trade | undefined;
+};
+/** One way out that is not our pick: what it costs you, in one line, and what you get for it. */
+function Row(props: RowProps) {
+  const { real, plan, same, box, span, order, open, top, trade } = props;
+  const day = useSeen(props);
   const { land, line, names, w, mobile } = box;
-  const model = useMemo(() => arrange(land, day, { real, span }), [day, real, span, w, line]);
-  // The street on top is the one that was here. What stays in the row is a second one, that begins in the same place.
-  const ref = useTrack({
-    ...{ model, view: "row", order, from: plan.key },
-    id: isPick ? plan.key + " in its row" : plan.key,
-  });
   const pending = plan.doing !== null;
-  const says = plan.doing ?? cost(day, plan, plans);
-  const works = !pending && !plan.failed && !plan.problems.length;
-  const same = sameAs(plan, plans);
+  const model = useMemo(
+    () =>
+      arrange(land, day, { real, span, ...(top && !pending ? { changed: differing(real, top, day) } : {}) }),
+    [day, real, span, w, line, top, pending],
+  );
+  const ref = useTrack({ model, view: "row", order, id: plan.key });
+  const wrong = plan.failed || plan.problems.length ? (plan.problems[0] ?? "No repair found") : null;
+  const missed = plan.unkept.find(canBeKept)?.says;
   return (
     <article
       data-planner={plan.earlier ? "recorded" : plan.by}
@@ -204,20 +311,27 @@ function Row({ app, real, plan, isPick, box, span, order, plans, open }: RowProp
     >
       <button disabled={pending || plan.failed} onClick={() => open(plan.key)} title={madeBy(plan)}>
         <span className="row-name" style={{ width: mobile ? "100%" : names }}>
-          <strong>{plan.name}</strong>
-          <span
-            className={!pending && (plan.problems.length || plan.unkept.some(canBeKept)) ? "warning" : ""}
-          >
-            {says}
-          </span>
-          {works && <small>{isPick ? <b>Our pick</b> : same > 0 ? agree(same) : askedIn(day, plan)}</small>}
+          <small>{plan.name}</small>
+          {pending ? (
+            <span>{plan.doing}</span>
+          ) : (
+            <>
+              <strong className={wrong ? "warning" : ""}>{wrong ?? trade?.gives ?? plan.name}</strong>
+              {missed && !wrong ? (
+                <span className="warning">{missed}</span>
+              ) : (
+                trade?.gets && <span>{trade.gets}</span>
+              )}
+              {!wrong && <small>{agree(same) ?? askedIn(day, plan)}</small>}
+            </>
+          )}
           <span className="unseen">
             {madeBy(plan)} {plan.changes.map((c) => c.says).join(" ")}
           </span>
         </span>
       </button>
       <div className="mini" ref={ref} style={{ left: names, width: w }}>
-        <Care row model={model} />
+        <Care row model={model} than={pending ? undefined : top} />
       </div>
     </article>
   );

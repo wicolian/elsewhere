@@ -10,9 +10,9 @@ const depth = (see: string | null) => (see === null ? 0 : see === EIGHT ? 1 : 2)
 
 /**
  * What you are looking at is part of the address. So Back goes one step back and not out of the day, and a page that is
- * loaded again shows what it showed.
+ * loaded again shows what it showed. `isComing`: the next eight are on their way, so you stay where you are.
  */
-export function useSee(plans: Plan[] | null) {
+export function useSee(plans: Plan[] | null, isComing: boolean) {
   const [path, go] = useLocation();
   const search = useSearch();
   const see = new URLSearchParams(search).get("see");
@@ -37,11 +37,15 @@ export function useSee(plans: Plan[] | null) {
   useEffect(() => {
     if (plans) had.current = true;
     if (!isOver || see === null) return;
-    const wait = setTimeout(() => look(see === EIGHT ? null : EIGHT), see === EIGHT ? NEXT_ROUND_MS : 0);
+    const wait = setTimeout(
+      () => look(see === EIGHT ? null : EIGHT),
+      see === EIGHT ? (isComing ? COMING_MS : NEXT_ROUND_MS) : 0,
+    );
     return () => clearTimeout(wait);
   });
   return [see, look] as const;
 }
 
 /** This long the next eight may take to appear before we take you back to the day. */
-const NEXT_ROUND_MS = 600;
+const NEXT_ROUND_MS = 600,
+  COMING_MS = 25_000;

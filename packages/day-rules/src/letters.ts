@@ -33,11 +33,14 @@ export function letters(before: Day, after: Day, { why = after.wrong, noes = [] 
   for (const item of news(before, after)) byPerson.set(item.who, [...(byPerson.get(item.who) ?? []), item]);
   return [...byPerson].map(([to, items]) => ({
     to,
-    asks: items.some((n) => ASKS.has(n.kind)),
+    asks: items.some((n) => needsYes(n, personOf(after, to)!)),
     about: [...new Set(items.map((n) => n.now.key))],
     text: write({ ...after, wrong: why }, personOf(after, to)!, items, noes.includes(to)),
   }));
 }
+
+/** Whoever has just said that they can't is not asked whether you may leave something for another day. They only hear it. */
+const needsYes = ({ kind }: News, to: Person) => ASKS.has(kind) && !(kind === "later" && to.saidNo);
 
 /** You know it because they told you. */
 const CANT = /\bcan(?:['’]?t|not)\b|\bnot coming\b|\bcancel/i,
@@ -63,7 +66,7 @@ function write(day: Day, to: Person, items: News[], saidNo: boolean): string {
           : "My day just changed.";
   const bye = items.some((n) => n.kind === "take" || n.kind === "drive")
     ? "It would save my day."
-    : items.some((n) => ASKS.has(n.kind))
+    : items.some((n) => needsYes(n, to))
       ? "Let me know."
       : "Sorry for the short notice.";
   // Nobody writes "Hi Your boss".
@@ -189,6 +192,7 @@ function sentence(day: Day, to: Person, { kind, was, now }: News): string {
   const can = !desk && doThing(now) ? canWe(day, to, now) : null;
   switch (kind) {
     case "later":
+      if (!desk && to.saidNo) return `Let's do ${doThing(now) ? nameThing(now) : it} another day.`;
       if (can) return `${can} another day?`;
       if (desk && (was ?? now).place === "food")
         return `We can't come at ${then} today. Could we have a table another day?`;

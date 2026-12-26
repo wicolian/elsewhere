@@ -34,12 +34,6 @@ export function bestOf(plans: Plan[]): Plan | undefined {
   return works.find(({ unkept }) => unkept.every(({ never }) => never)) ?? works[0];
 }
 
-/** How many of the others came to the very same day. */
-export const sameAs = (plan: Plan, plans: Plan[]) =>
-  isCompared(plans) && plan.shape !== null
-    ? plans.filter(({ key, shape }) => key !== plan.key && shape === plan.shape).length
-    : 0;
-
 /** Who made a plan. A run that was recorded is never passed off as one that happened just now. */
 export function madeBy({ by, earlier, mind }: Pick<Plan, "by" | "earlier" | "mind">): string {
   if (by === "rules") return "Planned by rules.";

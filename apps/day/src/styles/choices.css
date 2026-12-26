@@ -59,9 +59,13 @@
   padding-right: 14px;
 }
 .day .row-name strong {
-  font-size: clamp(17px, 1.44vw, 22px);
+  font-size: clamp(19px, 1.6vw, 25px);
   line-height: 1.14;
   letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+.day .row-name strong.warning {
+  color: var(--danger);
 }
 .day .row-name > span:not(.unseen) {
   font-size: 15px;
@@ -181,9 +185,6 @@
     left: 0;
     gap: 2px;
   }
-  .day .row-name strong {
-    font-size: 18px;
-  }
   .day .row-name > span:not(.unseen) {
     font-size: 14px;
     -webkit-line-clamp: 1;
@@ -225,7 +226,7 @@
     translate: 23px -52px;
   }
   .day .row-name strong {
-    font-size: 17px;
+    font-size: 19px;
   }
   .day .row-name small {
     font-size: 12px;
@@ -321,11 +322,6 @@ html:has(.comparison) {
   grid-column: 1 / -1;
   margin: 8px 0 0;
 }
-.day .rows > h2 {
-  text-align: left;
-  font-size: 23px;
-  margin: 34px 0 26px;
-}
 .day .comparison > .steer {
   margin: 20px auto 0;
 }
@@ -358,10 +354,6 @@ html:has(.comparison) {
   .day .best dl div {
     grid-template-columns: 70px 1fr;
   }
-  .day .rows > h2 {
-    font-size: 21px;
-    margin: 26px 0 12px;
-  }
 }
 .day .best .take button {
   white-space: nowrap;
@@ -391,5 +383,55 @@ html:has(.comparison) {
   .day .compare-head + .rows,
   .day .compare-head + .steer + .rows {
     margin-top: 30px;
+  }
+}
+
+.day .rows-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 24px;
+  margin: 34px 0 26px;
+  text-align: left;
+}
+.day .rows-head h2 {
+  font-size: 23px;
+}
+.day .rows-head p {
+  margin: 0;
+  font-size: 14px;
+  color: var(--ink-3);
+}
+.day .best .why > small {
+  color: var(--ink-3);
+}
+.day .best .because {
+  margin: 6px 0 0;
+  color: var(--ink-3);
+}
+.day .best.working :is(dl, .mini, .times, h2) {
+  opacity: 0.45;
+}
+.day .cannot {
+  margin-top: 14px;
+  display: grid;
+  gap: 8px;
+}
+.day .cannot p {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 20px;
+  margin: 0;
+  padding: 8px 8px 8px 18px;
+  border-radius: 16px;
+  text-align: left;
+  font-weight: 540;
+  background: color-mix(in oklab, var(--danger) 9%, var(--paper));
+}
+@media (max-width: 759px) {
+  .day .rows-head {
+    flex-direction: column;
+    margin: 28px 0 14px;
   }
 }

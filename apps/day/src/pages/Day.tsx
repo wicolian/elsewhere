@@ -22,15 +22,17 @@ import { refusal } from "./day/words";
 type Props = { app: DayApp; other?(sample: string): void; call?: (() => void) | undefined };
 export function DayPage({ app, other, call }: Props) {
   const { state, plans, owning } = app;
-  const [see, look] = useSee(plans);
   const [asking, ask] = useState(false);
+  // Between what you ask and the next eight there are none for a moment. The ones you spoke to stay until then.
+  const [asked, hear] = useState<Plan[] | null>(null);
+  const [see, look] = useSee(plans, !!asked && (!!state?.reading || asking));
   const [tools, show] = useState(false);
   /** Straight to the messages, without a walk through the plan first. */
   const [straight, go] = useState(false);
   const [kept, keep] = useState(false);
   const [spoken, speak] = useState<Spoken | null>(null);
-  /** Who could not help, in a sentence, so that the next eight begin with that. */
-  const [without, blame] = useState<string | null>(null);
+  /** Who could not help, and that in a sentence, so that the next eight begin with that. */
+  const [without, blame] = useState<{ who: string; says: string } | null>(null);
   const day = state?.day;
   const found = useMemo(() => (day ? problems(day) : []), [day]);
   // Something is broken, or the day is not yet what you asked for.
@@ -71,7 +73,7 @@ export function DayPage({ app, other, call }: Props) {
     const id = setTimeout(
       () => {
         history.current.delete(no.id ?? no.to);
-        blame(refusal(nameOf(state.day, no.to), no.partly));
+        blame({ who: no.to, says: refusal(nameOf(state.day, no.to), no.partly) });
         solve();
       },
       spoken ? 500 : 1900,
@@ -109,8 +111,6 @@ export function DayPage({ app, other, call }: Props) {
   const [inside, enter] = useState<string>();
   const chosen = plans?.find((p) => p.key === at && !p.failed && (p.doing === null || p.key === inside));
   if (chosen?.key !== inside) enter(chosen?.key);
-  // Between what you ask and the next eight there are none for a moment. The ones you spoke to stay until then.
-  const [asked, hear] = useState<Plan[] | null>(null);
   const eight = plans ?? (see === EIGHT ? asked : null);
   const after =
     state &&
@@ -268,5 +268,6 @@ export function DayPage({ app, other, call }: Props) {
 /** Goes up when somebody comes in, or says when they are busy, or you ask for something. */
 const known = ({ people, blocks, wishes = [] }: Day) => people.length + blocks.length + wishes.length;
 
+/** Their copies are gone by the time the next eight begin. */
 const startingOver = (plans: Plan[]): Plan[] =>
-  plans.map((plan) => ({ ...plan, doing: "Reading your day", rank: null }));
+  plans.map((plan) => ({ ...plan, doing: "Reading what you said", rank: null, world: null }));

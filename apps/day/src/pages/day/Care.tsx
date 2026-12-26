@@ -1,5 +1,7 @@
-import { clock, nameOf, originOf, type Thing } from "day-rules";
+import { clock, nameOf, originOf, type Day, type Thing } from "day-rules";
 import { hourPos, type Model } from "../../land";
+
+const early = (a: Thing, b: Thing) => a.start - b.start;
 
 /** People of a day are the first five toys. */
 export function Face({ ink = 0, toy = ink % 5 }: { ink?: number; toy?: number }) {
@@ -8,7 +10,13 @@ export function Face({ ink = 0, toy = ink % 5 }: { ink?: number; toy?: number })
   );
 }
 
-export function Care({ model, row = false }: { model: Model; row?: boolean }) {
+type Props = {
+  model: Model;
+  row?: boolean;
+  /** Only what is different from this day. */
+  than?: Day | undefined;
+};
+export function Care({ model, row = false, than }: Props) {
   const { day, land, span, care, stops } = model;
   const who = (t: Thing) => day.people.find((p) => p.key === t.doer);
   const child = (t: Thing) => day.people.find((p) => p.role === "child" && t.with.includes(p.key));
@@ -45,27 +53,34 @@ export function Care({ model, row = false }: { model: Model; row?: boolean }) {
           (t.doer !== "you" || model.real?.things.some((b) => originOf(b.key) === originOf(t.key))),
       ),
     );
+    const there = than ? together(than.things.filter((t) => t.light && t.state === "on").sort(early)) : [];
+    const isThere = (t: Thing) =>
+      there.some(
+        (o) => o.doer === t.doer && Math.abs(o.start - t.start) < 30 && Math.abs(o.end - t.end) < 30,
+      );
     const top = land.y + land.u * 0.988;
     return (
       <>
-        {shifts.map((t) => {
-          const actor = who(t)!;
-          return (
-            <span
-              key={t.key}
-              className={"shift" + (t.doer === "you" ? " self" : "")}
-              style={{ top, left: x(t.start), width: x(t.end) - x(t.start) }}
-            >
-              <span>
-                <Face ink={actor.ink} />
-                {actor.name}
-                {child(t) && (shifts.length === 1 || x(t.end) - x(t.start) > 99)
-                  ? " with " + child(t)!.name
-                  : ""}
+        {shifts
+          .filter((t) => !isThere(t))
+          .map((t) => {
+            const actor = who(t)!;
+            return (
+              <span
+                key={t.key}
+                className={"shift" + (t.doer === "you" ? " self" : "")}
+                style={{ top, left: x(t.start), width: x(t.end) - x(t.start) }}
+              >
+                <span>
+                  <Face ink={actor.ink} />
+                  {actor.name}
+                  {child(t) && (shifts.length === 1 || x(t.end) - x(t.start) > 99)
+                    ? " with " + child(t)!.name
+                    : ""}
+                </span>
               </span>
-            </span>
-          );
-        })}
+            );
+          })}
         {stops
           .filter((p) => p.t.state !== "on" && p.paint)
           .map((p) => (

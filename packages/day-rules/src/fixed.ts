@@ -60,9 +60,18 @@ export const isWork = (day: Day, thing: Thing) =>
     (p) => p.side === "work" && p.role !== "you" && (thing.doer === p.key || thing.with.includes(p.key)),
   );
 
+const BRINGS = /^(?:take|bring|drive|get) .+ to /i;
+/** When your brother drives Dad to his dialysis, you can do that for him. Whoever drives sits outside. Lunch with Dad is another matter. */
+const isBrought = (day: Day, { title, place, doer, with: along }: Thing) =>
+  doer !== "you" &&
+  (place === "clinic" || place === "station" || place === "airport") &&
+  BRINGS.test(title) &&
+  day.people.some(({ key, role }) => role === "adult" && along.includes(key));
+
 /** Your haircut is yours alone, and so is a coffee with a friend. But any grown-up can take Leo to the dentist. */
 const isYours = (day: Day, thing: Thing) =>
   !childIn(day, thing) &&
+  !isBrought(day, thing) &&
   !forChild(day, thing) &&
   !isErrand(thing.title) &&
   ((kindOf(thing.title)?.firm.includes("who") ?? false) ||

@@ -7,7 +7,7 @@ import type { Minute, Person, Thing } from "../types.ts";
 import { clock, upper } from "../words.ts";
 import { MIDNIGHT, NOON, RIDE_MINUTES } from "./clause.ts";
 import type { Clause } from "./clause.ts";
-import { FETCH_NOW, HURT, ILL, OFF_SCHOOL, OVERSLEPT, RIDE, SCHOOL } from "./sounds.ts";
+import { FETCH_NOW, HURT, ILL, OFF_SCHOOL, OVERSLEPT, RIDE, SCHOOL, THEIR_RIDE } from "./sounds.ts";
 import type { Time } from "./times.ts";
 
 const EVENING = 18 * 60;
@@ -21,7 +21,10 @@ const LEFT_OUT_WORDS = new Set(
 /** "My fever is back" and "back has gone" are about you. Whoever else is ill is not. */
 const IS_YOURS =
   /^(?:fever|temperature|flu|cold|cough|covid|migraine|headache|head|back|knee|ankle|foot|leg|arm|wrist|hand|finger|toe|shoulder|hip|neck|ribs?|hamstring|throat|voice|stomach|tummy|belly|tooth|eye|ear|chest|body|it|this|that|today|everything|asthma|hangover|period|allergy|allergies)$/;
-export const SITTER = /\b(?:babysitter|sitter|nanny|childminder|au pair)\b/;
+export const SITTER =
+  /(?<!\b(?:cat|dog|pet|house|plant)[ -])\b(?:babysitter|sitter|nanny|childminder|au pair)\b/;
+/** Whoever minds a child while you work, and not only while you are out for the evening. */
+const BY_DAY = /\b(?:nanny|childminder|au pair)\b/;
 /** What is late, and you with it. */
 const BRINGS_YOU = /^(?:i|we|flight|plane|ferry|boat|taxi|cab|uber|lift|coach|alarm)$/;
 
@@ -83,6 +86,9 @@ export function lateGuest(c: Clause): boolean {
 export function held(c: Clause): boolean {
   const who = c.somebody(),
     until = c.times.at(-1);
+  // Somebody else in another town is not back in an hour.
+  if (!until && !c.length() && who.role !== "you" && /\b[Ss]tuck in (?:the )?\p{Lu}/u.test(c.said))
+    return c.block(who, c.now, MIDNIGHT, null);
   const end = until ? untilTheyCome(c, who, until) : c.now + (c.length() ?? 60);
   if (!until && !c.length()) c.guess("You did not say for how long. I took one hour.");
   const where = /\b(?:work|office)\b/.test(c.low)
@@ -136,15 +142,29 @@ export function away(c: Clause): boolean {
   if (!who || who.role === "desk") return thing !== null && c.stuck(thing);
   if (who.role === "you") return thing ? c.stuck(thing) : false;
   if (thing) return c.block(who, thing.start, thing.end, null);
-  const all = everybodyNamed(c, who),
-    said = c.why;
+  return eachOf(c, everybodyNamed(c, who));
+}
+
+/** None of them is there for the rest of the day. */
+function eachOf(c: Clause, all: Person[]): true {
+  const said = c.why;
+  // Lunch at Betty's is with Betty, also when nobody said so.
+  for (const one of all)
+    for (const t of c.day.things)
+      if (
+        t.state === "on" &&
+        isAhead(c.day, t) &&
+        t.where.toLowerCase() === `${one.name}'s`.toLowerCase() &&
+        !inThing(t, one.key)
+      )
+        c.stuck(t);
   for (const one of all) {
     // Each of them hears it about themselves: "Kim bailed".
     if (all.length > 1)
       c.why = said
         .replace(new RegExp(`^${all.map((p) => literal(p.name)).join("(?:,| and) ")}`, "i"), one.name)
-        .replace(/ are\b/, " is")
-        .replace(/ have\b/, " has");
+        .replace(/ are\b(?: both)?/, " is")
+        .replace(/ have\b(?: both)?/, " has");
     c.block(one, c.now, MIDNIGHT, null);
   }
   c.why = said;
@@ -169,7 +189,8 @@ export function ill(c: Clause): boolean {
   if (!c.named() && !isYours(c)) return false;
   const who = patient(c);
   // You can still take a call from your bed. Nobody asks that of somebody else who is ill.
-  if (who.role !== "child") return c.block(who, c.now, MIDNIGHT, who.role === "you" ? HOME : null);
+  if (who.role === "you") return c.block(who, c.now, MIDNIGHT, HOME);
+  if (who.role !== "child") return eachOf(c, everybodyNamed(c, who));
   const pickup = c.pickup(who),
     name = c.nameIn(who);
   const isTold =
@@ -258,25 +279,56 @@ export function careFor(c: Clause, child: Person, start: Minute, end = Math.max(
   return c.block(child, start, MIDNIGHT, HOME);
 }
 
-/** Without the babysitter somebody else has to be there while you are out tonight. */
+/**
+ * Without the sitter somebody else has to be there, from when somebody would have been. That is while you are out tonight, or in
+ * the hours the sitter had. By day a child at school is looked after until somebody fetches it, and a dog at the vet is with you.
+ */
 export function noSitter(c: Clause): true {
   const sitter = SITTER.exec(c.low)![0],
-    out = c.day.things
-      .filter(
-        (t) =>
-          t.state === "on" &&
-          t.doer === "you" &&
-          t.start >= 17 * 60 &&
-          t.where !== HOME &&
-          isAhead(c.day, t) &&
-          !/sitter|nanny/i.test(t.title),
-      )
-      .sort((a, b) => b.end - b.start - (a.end - a.start))[0];
-  c.block(c.people.find(`the ${sitter}`) ?? c.people.desk(`The ${sitter}`, "home"), c.now, MIDNIGHT, null);
-  if (!out) return true;
-  const child = c.child() ?? c.people.find("the kids")!;
-  c.shock.add.push(lookAfter(c, child, out.start, out.end));
+    who = c.people.find(`the ${sitter}`) ?? c.people.desk(`The ${sitter}`, "home"),
+    isTheirs = (t: Thing) => t.doer === who.key || /sitter|nanny/i.test(t.title);
+  const ahead = c.day.things.filter((t) => t.state === "on" && isAhead(c.day, t)),
+    out = ahead
+      .filter((t) => t.doer === "you" && t.where !== HOME && t.place !== "online" && !isTheirs(t))
+      .sort((a, b) => b.end - b.start - (a.end - a.start));
+  const tonight = out.find((t) => t.start >= 17 * 60),
+    theirs = ahead.find((t) => t.doer === who.key);
+  // Somebody is down for these hours, and now it is nobody. It is on the day already.
+  if (theirs) return c.block(who, c.now, MIDNIGHT, null);
+  c.block(who, c.now, MIDNIGHT, null);
+  const child = childOf(c),
+    fetched = child && c.pickup(child);
+  // From school on somebody would have been at home with them, each time you are out again without them.
+  const afternoons = fetched
+    ? out.filter((t) => t !== tonight && t.start >= fetched.end && !t.with.includes(child.key))
+    : [];
+  const [byDay] = BY_DAY.test(sitter) && !fetched && !tonight ? out : [];
+  const missing = [...new Set([tonight, byDay, ...afternoons].flatMap((t) => t ?? []))];
+  const of = child ?? c.people.find("the kids")!;
+  missing.forEach(({ start, end }, i) => {
+    const care = lookAfter(c, of, start, end);
+    c.shock.add.push(i ? { ...care, key: `${care.key}-${i + 1}` } : care);
+  });
   return true;
+}
+/** Who a sitter is for. A cat that goes to the vet is no child. */
+const childOf = (c: Clause): Person | null => {
+  const isPet = ({ key }: Person) =>
+    c.day.things.some((t) => t.with.includes(key) && /\b(?:vet|groomer|kennels?|cattery)\b/i.test(t.title));
+  const child = c.child();
+  return child && isPet(child) ? (c.people.all.find((p) => p.role === "child" && !isPet(p)) ?? null) : child;
+};
+
+/** "My brother's car broke down": what he was going to do needs somebody else, or he comes later. */
+export function theirRide(c: Clause): boolean {
+  const said = THEIR_RIDE.exec(c.low)!.groups!.who!,
+    who = c.people.all.find((p) => p.role !== "you" && c.says(p)) ?? c.people.find(said);
+  if (!who || who.role === "you") return false;
+  const theirs = c.day.things.filter((t) => t.state === "on" && isAhead(c.day, t) && t.where !== HOME);
+  const [drives] = theirs.filter((t) => t.doer === who.key);
+  return drives
+    ? c.block(who, c.now, Math.max(...theirs.filter((t) => t.doer === who.key).map((t) => t.end)), null)
+    : lateGuest(c);
 }
 
 /** Somebody has to be at home with this child. */
@@ -293,6 +345,6 @@ const lookAfter = (c: Clause, child: Person, start: Minute, end: Minute): Thing 
     firm: ["time", "place", "today"],
     light: true,
   });
-const newThing = (
+export const newThing = (
   given: Pick<Thing, "key" | "title" | "place" | "where" | "start" | "end" | "with"> & Partial<Thing>,
 ): Thing => ({ doer: "you", weight: 1, firm: [], light: false, state: "on", stuck: null, ...given });

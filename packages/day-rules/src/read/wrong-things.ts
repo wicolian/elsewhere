@@ -7,10 +7,20 @@ import { agree, clock, nameThing, upper } from "../words.ts";
 import { fetchedAt, fetching, isLeft } from "./collect.ts";
 import { BRINGS, MIDNIGHT, NOON, RIDE_MINUTES } from "./clause.ts";
 import type { Clause } from "./clause.ts";
-import { ANOTHER_DAY, IN_REPAIR, MISSED, SCHOOL, SOONER_LATER, STOPPED } from "./sounds.ts";
+import {
+  ANOTHER_DAY,
+  IN_REPAIR,
+  MISSED,
+  NEEDS_A_LIFT,
+  SCHOOL,
+  SEES_US,
+  SOONER_LATER,
+  STOPPED,
+  WANTS_ME,
+} from "./sounds.ts";
 import type { Clock } from "./times.ts";
 import { whichRides } from "./which-ride.ts";
-import { careFor, late } from "./wrong-people.ts";
+import { careFor, late, newThing } from "./wrong-people.ts";
 
 /** What goes for everybody, or for nobody. */
 const SERVICES: readonly { said: RegExp; title: RegExp; place: Thing["place"] | null }[] = [
@@ -63,8 +73,20 @@ const ENDS_THEN = /\b(?:finish\w*|ends?|over|overr[ua]n\w*|lasts?|longer|done|go
   /** "At 4 instead of 11:15": the last hour is the old one. */
   INSTEAD_OF = /\b(?:instead of|rather than)(?: at)? *$/;
 
+/** "The call moved from 9:30 to 11" */
+const FROM_THEN =
+  /\b(?:moved?|pushed?|shift(?:ed)?|chang(?:ed?|ing)|switch(?:ed)?|brought|bumped|put|postponed|rescheduled|delayed|goes|went|gone)\b[^\d]*\bfrom \d[\d:.]*(?: ?[ap]m)? (?:to|until|till)\b/;
+
+/** "The others want to start at 1": it is what they do together, when there is one such thing. */
+const EVERYBODY =
+    /^\s*(?:(?:and|but|so) )?(?:the others|the rest|they|everyone|everybody|the (?:group|team|class))\b/,
+  WITH_OTHERS = /\b(?:group|team|class|club|meeting|band|rehearsal|training|practice|game|match|workshop)\b/i;
+const onlyOne = (all: readonly Thing[]) => (all.length === 1 ? all[0] : undefined);
+
 export function newTime(c: Clause): boolean {
-  const to = c.times.findLast(({ from }) => !INSTEAD_OF.test(c.low.slice(0, from))) ?? c.times.at(-1)!;
+  const last = c.times.findLast(({ from }) => !INSTEAD_OF.test(c.low.slice(0, from))) ?? c.times.at(-1)!;
+  // "Moved from 9:30 to 11" is no call of an hour and a half.
+  const to = last.end && FROM_THEN.test(c.low) ? { ...last, start: last.end, end: null } : last;
   const isSchool = SCHOOL.test(c.low) && /\b(?:finish|clos|let|end)/.test(c.low);
   const thing =
     c.about ??
@@ -78,7 +100,12 @@ export function newTime(c: Clause): boolean {
       : c.thing(c.called ?? (c.times.length > 1 ? c.times[0]!.start.minute : null), {
           people: true,
         })) ??
-    (ON_DUTY.test(c.low) ? c.jobs()[0] : undefined);
+    (ON_DUTY.test(c.low) ? c.jobs()[0] : undefined) ??
+    (EVERYBODY.test(c.low)
+      ? onlyOne(
+          c.day.things.filter((t) => t.state === "on" && isAhead(c.day, t) && WITH_OTHERS.test(t.title)),
+        )
+      : undefined);
   if (!thing) return false;
   const start = c.nearest(to, thing);
   // "The report is due at 2 now" is by when, and not when you begin with it.
@@ -173,6 +200,24 @@ export function readyAt(c: Clause): boolean {
   return getsItBack(c, undefined, fetching(c.day, c.low));
 }
 
+/** "The groomer says he's ready at 11": whoever is there is fetched then. When it could be two, only they know. */
+export function readyThen(c: Clause): boolean {
+  const back = c.day.things.filter(
+      (t) => t.state === "on" && isAhead(c.day, t) && /^(?:pick up|collect|fetch|get)\b/i.test(t.title),
+    ),
+    said = new Set(c.low.match(/\p{L}{3,}/gu)),
+    named = back.filter((t) =>
+      `${t.title} ${t.where}`
+        .toLowerCase()
+        .match(/\p{L}{3,}/gu)!
+        .some((word) => word !== "pick" && said.has(word)),
+    );
+  const [thing, ...more] = named.length ? named : back;
+  if (!thing || more.length) return false;
+  const start = c.nearest(c.times.at(-1)!, thing);
+  return c.reschedule(thing, start, start + thing.end - thing.start);
+}
+
 /** Nobody leaves before the plumber has been, and he comes when he comes. */
 export function waitsFor(c: Clause): boolean {
   const thing = c.thing(null);
@@ -184,6 +229,131 @@ export function waitsFor(c: Clause): boolean {
     c.shock.move.find((m) => m.thing === thing.key)?.end ?? thing.end,
     HOME,
   );
+}
+
+/** A call at a quarter past three that nobody had planned. */
+export function wantsMe(c: Clause): boolean {
+  const { what } = WANTS_ME.exec(c.low)!.groups!,
+    who = c.named(),
+    time = c.times.at(-1);
+  if (!time) return false;
+  const start = c.settled(time, c.now),
+    isCall = what!.includes("call"),
+    withThem = who && who.role !== "you" ? who : null;
+  const title = `${upper(what!)}${withThem ? ` with ${c.nameIn(withThem).replace(/^Your /, "your ")}` : ""}`;
+  c.shock.add.push(
+    newThing({
+      key: keyFor(c, `wanted-${what!.replace(/\W+/g, "-")}`),
+      title,
+      place: isCall ? "online" : "work",
+      where: isCall ? "Online" : (c.day.things.find((t) => t.place === "work")?.where ?? "Office"),
+      start,
+      end: time.end ? firstAfter(start, time.end) : start + (isCall ? 30 : 60),
+      with: withThem ? [withThem.key] : [],
+      weight: 2,
+      firm: ["time", "who"],
+    }),
+  );
+  return true;
+}
+
+/** "The vet can see us at 11:30": the appointment they had, or a new one. */
+export function seesUs(c: Clause): boolean {
+  const who = SEES_US.exec(c.low)!.groups!.who!,
+    time = c.times.at(-1)!;
+  if (c.about ?? c.thing(null, { onlyByName: true })) return newTime(c);
+  const start = c.settled(time, c.now),
+    isTheirs = /\b(?:cat|dog|puppy|kitten|rabbit)\b/.test(c.low) || who === "vet";
+  const name = isTheirs ? "Vet" : upper(who),
+    child = c.people.all.find((p) => p.role === "child" && c.says(p));
+  c.shock.add.push(
+    newThing({
+      key: keyFor(c, who),
+      title: name,
+      place: "clinic",
+      where: name,
+      start,
+      end: start + 40,
+      with: [c.people.desk(`The ${who}`, "home").key, ...(child ? [child.key] : [])],
+      weight: 3,
+      firm: ["time", "place", "today"],
+    }),
+  );
+  return true;
+}
+
+/** "Mum fell and needs me at 4": you are with her then, for an hour as far as anybody knows. */
+export function needsMe(c: Clause): boolean {
+  const who = c.named(),
+    [time] = c.times;
+  if (!who || who.role !== "adult" || who.side === "work" || !time) return false;
+  const start = c.settled(time, c.now),
+    name = c.nameIn(who).replace(/^Your /, "your ");
+  if (c.day.things.some((t) => t.with.includes(who.key) && t.start === start)) return false;
+  c.guess(`You did not say for how long ${name} needs you. I took one hour.`);
+  c.shock.add.push(
+    newThing({
+      key: keyFor(c, `be-with-${who.key}`),
+      title: `Be with ${name}`,
+      ...(/\b(?:hospital|a&e|clinic)\b/.test(c.low)
+        ? { place: "clinic" as const, where: "Hospital" }
+        : { place: "other" as const, where: `${upper(name)}'s` }),
+      start,
+      end: start + 60,
+      with: [who.key],
+      weight: 3,
+      firm: ["time", "today"],
+    }),
+  );
+  return true;
+}
+
+/** "Fully booked, only a table at 9" is about dinner, whatever else there is at nine. */
+export function onlyLeft(c: Clause): boolean {
+  const to = c.times.at(-1)!,
+    isFood = /\b(?:table|restaurant|bistro)\b/.test(c.low);
+  const meals = isFood
+    ? c.day.things.filter((t) => t.state === "on" && isAhead(c.day, t) && t.place === "food")
+    : [];
+  const thing = c.about ?? c.thing(null, { people: true }) ?? meals.at(-1);
+  if (!thing) return false;
+  const start = c.nearest(to, thing);
+  return c.reschedule(thing, start, start + thing.end - thing.start);
+}
+
+/** Work that ends later than they thought, by the hour at which it does. */
+export function notOutBefore(c: Clause): boolean {
+  const named = c.thing(null, { onlyByName: true }),
+    thing = named ?? c.jobs().at(-1);
+  if (!thing || thing.doer !== "you") return false;
+  const until = c.times.at(-1)!,
+    said = c.settled(until, thing.end),
+    end = said <= thing.end && !until.start.sure && said + NOON <= MIDNIGHT ? said + NOON : said;
+  return end > thing.end && c.reschedule(thing, thing.start, end);
+}
+
+/** Dad has to be at the hospital at two, and somebody goes with him. */
+export function needsALift(c: Clause): boolean {
+  const { who: said, where } = NEEDS_A_LIFT.exec(c.low)!.groups!,
+    who = c.people.all.find((p) => p.role !== "you" && c.says(p)) ?? c.people.find(said!),
+    [time] = c.times;
+  if (!who || who.role === "you" || who.role === "desk" || !time) return false;
+  const start = c.settled(time, c.now),
+    at = where!.replace(/'?s$/, "");
+  c.shock.add.push(
+    newThing({
+      key: keyFor(c, `take-${who.key}`),
+      title: `Take ${c.nameIn(who).replace(/^Your /, "your ")} to the ${at}`,
+      place: at === "airport" ? "airport" : at === "station" ? "station" : "clinic",
+      where: upper(at),
+      start,
+      end: start + 60,
+      with: [who.key],
+      weight: 3,
+      firm: ["time", "place", "today"],
+    }),
+  );
+  return true;
 }
 
 const WAKING = 7 * 60,
@@ -236,15 +406,26 @@ export function calledIn(c: Clause): boolean {
   return c.reschedule(job, start, job.end > start ? job.end : start + job.end - job.start);
 }
 
+/** "Close up at 6", and they have to stay until 8: no word for work in it, and it is the last thing they do out there. */
+const lastOut = (c: Clause): Thing | undefined => {
+  const last = c.day.things
+    .filter((t) => t.state === "on" && t.doer === "you" && isAhead(c.day, t) && t.place !== "online")
+    .toSorted((a, b) => b.end - a.end)[0];
+  return last && !last.with.length && last.where !== HOME ? last : undefined;
+};
+
 export function stayOn(c: Clause): boolean {
   const jobs = c.jobs(),
-    first = c.thing(null) ?? jobs[0];
+    first = c.thing(null) ?? jobs[0] ?? lastOut(c);
   // A working day with lunch in it is in two parts, and it is the last one that gets longer.
   const job = first && (jobs.filter((t) => t.title === first.title).at(-1) ?? first),
     until = c.times.at(-1),
     more = c.length();
   if (!job || (!until && !more)) return false;
   const said = until ? c.settled(until, job.end) : job.end + more!;
+  // "Do the late instead, 2 to 10"
+  if (until?.end)
+    return c.reschedule(job, c.nearest(until, job), firstAfter(c.nearest(until, job), until.end));
   // "Working till 10", in a shift that ends at two, is ten in the evening.
   const end = said <= job.end && until && !until.start.sure && said + NOON <= MIDNIGHT ? said + NOON : said;
   if (end <= job.end) return false;

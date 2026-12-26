@@ -1,0 +1,400 @@
+import type { Typed } from "./days.ts";
+
+/**
+ * Sixty ordinary days with something wrong in them, the way people type them on a phone. The right reading of each was written
+ * down before the reader saw one of them. How to read them: days.ts.
+ */
+export const PHONE: readonly Typed[] = [
+  // Parents
+  {
+    who: "phone 01 sitter, vet, school",
+    text: "9 standup, 10:30 vet with the dog, lunch with Priya at 12:30, client demo at 2, pick up Nora from school at 3:30, dinner with Tom at 7. My sitter cancelled and the client moved the demo to 3.",
+    stops: ["9:00 standup", "10:30 vet", "12:30 lunch priya", "14:00 demo", "15:30 nora", "19:00 dinner tom"],
+    wrong: ["new look after nora 19:00-21:00", "?sitter", "demo to 15:00"],
+  },
+  {
+    who: "phone 02 sitter by day",
+    text: "work 9 to 1, sitter has Mila 9 to 1, dentist at 2, dinner at home 6. sitter just cancelled",
+    stops: ["9:00-13:00 work", "9:00-13:00 mila", "14:00 dentist", "18:00 dinner"],
+    wrong: ["sitter"],
+  },
+  {
+    who: "phone 03 school closes early",
+    text: "drop Ben at school 8:30, work 9-3, pick up Ben 3:15, swimming with Ben at 4. School closes at 12 today",
+    stops: ["8:30 ben school", "9:00-15:00 work", "15:15 pick up ben", "16:00 swimming"],
+    wrong: ["pick up ben to 12:00"],
+  },
+  {
+    who: "phone 04 fever",
+    text: "Mia to school 8.30, team meeting 10, lunch with Kate 12.30, get Mia at 3, pilates 6. Mia has a fever",
+    stops: ["8:30 mia", "10:00 team meeting", "12:30 lunch kate", "15:00 mia", "18:00 pilates"],
+    wrong: ["look after mia"],
+  },
+  {
+    who: "phone 05 car seat day",
+    text: "nursery run 8, standup 9.15, 11 health visitor, nap at 1, nursery pickup 5. car won't start",
+    now: "7:00",
+    stops: ["8:00 nursery run", "9:15 standup", "11:00 health visitor", "13:00 nap", "17:00 nursery"],
+    wrong: ["rides slower"],
+  },
+  {
+    who: "phone 06 grandma can't",
+    text: "yoga 9, call with Lena 11, Grandma picks up Finn at 3, haircut 3:30, parents evening 6. Grandma can't do the pickup",
+    stops: ["9:00 yoga", "11:00 call lena", "15:00 finn", "15:30 haircut", "18:00 parents evening"],
+    wrong: ["grandma"],
+  },
+  {
+    who: "phone 07 two kids",
+    text: "ballet for Ella at 4 and football for Max at 4:30, dinner 6, book club 8. football moved to 5",
+    stops: ["16:00 ballet", "16:30 football", "18:00 dinner", "20:00 book club"],
+    wrong: ["football to 17:00"],
+    clashes: true,
+  },
+  {
+    who: "phone 08 babysitter for a date",
+    text: "groceries 10, playground with Theo 11, lunch at home 12.30, date night at 8. the babysitter is ill",
+    stops: ["10:00 groceries", "11:00 playground", "12:30 lunch", "20:00 date"],
+    wrong: ["new look after theo 20:00-22:00", "?babysitter"],
+  },
+  {
+    who: "phone 09 teacher wants to talk",
+    text: "work from 9 till 4, pick up Sofia at 4:30, tennis at 6. School wants me in for a chat at 2",
+    stops: ["9:00-16:00 work", "16:30 sofia", "18:00 tennis"],
+    wrong: ["14:00"],
+  },
+  {
+    who: "phone 10 partner away",
+    text: "Dan takes the kids to school 8.15, presentation 9, lunch 12, Dan gets the kids at 3, drinks with Ola 6. Dan is stuck in Leeds",
+    stops: ["8:15 kids", "9:00 presentation", "12:00 lunch", "15:00 kids", "18:00 drinks ola"],
+    wrong: ["dan"],
+  },
+  // By, until, before
+  {
+    who: "phone 11 rehearsal dinner by 5",
+    text: "10 nails, 12 pick up dress, 1 lunch with mum, I need to get to my sister's rehearsal dinner by 5. My car broke down",
+    stops: ["10:00 nails", "12:00 dress", "13:00 lunch", "17:00 rehearsal dinner"],
+    wrong: ["rides slower"],
+  },
+  {
+    who: "phone 12 airport by",
+    text: "pack in the morning, call the bank at 10, be at the airport by 2, flight at 4. the flight is delayed until 6",
+    stops: ["~ pack", "10:00 call bank", "14:00 airport", "16:00 flight"],
+    wrong: ["flight to 18:00"],
+  },
+  {
+    who: "phone 13 parcel before",
+    text: "standup 9:30, parcel to the post office before 5, 1:1 with Marco at 2, gym 6. Marco can only do 4",
+    stops: ["9:30 standup", "<17:00 parcel", "14:00 marco", "18:00 gym"],
+    wrong: ["marco to 16:00"],
+  },
+  {
+    who: "phone 14 grant due",
+    text: "writing till 12, lunch with Ivo 12:30, the grant is due at 5pm, choir at 7. My laptop died",
+    stops: ["-12:00 writing", "12:30 lunch ivo", "-17:00 grant", "19:00 choir"],
+    asks: ["laptop"],
+  },
+  {
+    who: "phone 15 work until late",
+    text: "gym 7, work 9 to 5, dinner with Ravi at 7. I have to stay at work until 6:30",
+    now: "6:00",
+    stops: ["7:00 gym", "9:00-17:00 work", "19:00 dinner ravi"],
+    wrong: ["work to 9:00-18:30 | you until 18:30"],
+  },
+  {
+    who: "phone 16 home by",
+    text: "dentist 9, coffee with Jules 11, home by 1 for the kids, piano lesson at 4. Jules is running an hour late",
+    stops: ["9:00 dentist", "11:00 coffee jules", "?13:00 home", "16:00 piano"],
+    wrong: ["12:00"],
+  },
+  {
+    who: "phone 17 theatre by",
+    text: "Work 8 to 4, have to be at the theatre by 7, drinks after. trains are on strike",
+    now: "7:00",
+    stops: ["8:00-16:00 work", "19:00 theatre", "~ drinks"],
+    wrong: ["rides slower"],
+  },
+  {
+    who: "phone 18 slides by noon",
+    text: "slides to Petra by noon, lunch 12.30, interview at 3, pick up the car before 6. interview is now at 2",
+    stops: ["<12:00 slides", "12:30 lunch", "15:00 interview", "<18:00 car"],
+    wrong: ["interview to 14:00"],
+  },
+  {
+    who: "phone 19 checkout",
+    text: "check out of the hotel by 11, museum at 12, lunch 1:30, train home 5:15. the train is cancelled",
+    stops: ["11:00 check out", "12:00 museum", "13:30 lunch", "17:15 train"],
+    wrong: ["train home off"],
+  },
+  {
+    who: "phone 20 library until",
+    text: "library until 1, seminar 2, rowing 5. library is closed today",
+    stops: ["-13:00 library", "14:00 seminar", "17:00 rowing"],
+    wrong: ["library off"],
+  },
+  // Only between, only at
+  {
+    who: "phone 21 plumber only between",
+    text: "standup 9, lunch with Eva at 1, call with the bank at 4, dinner 7. The plumber can come ONLY between 11 and 2",
+    stops: ["9:00 standup", "13:00 lunch eva", "16:00 call bank", "19:00 dinner"],
+    wrong: ["new plumber 11:00-14:00"],
+  },
+  {
+    who: "phone 22 delivery window",
+    text: "physio 10, sofa delivery between 12 and 4, pick up Jonas at 3.15, dinner with Ida 6.30. physio had to move to 11.30",
+    stops: ["10:00 physio", "12:00-16:00 sofa", "15:15 jonas", "18:30 dinner ida"],
+    wrong: ["physio to 11:30"],
+    clashes: true,
+  },
+  {
+    who: "phone 23 electrician",
+    text: "deep work 9-11, electrician 11 to 1, vet with the cat 3, movie 8. Electrician can only come between 2 and 4 now",
+    stops: ["9:00-11:00 deep work", "11:00-13:00 electrician", "15:00 vet", "20:00 movie"],
+    wrong: ["electrician to 14:00-16:00"],
+  },
+  {
+    who: "phone 24 car and call",
+    text: "work 9 to 12, call with Bruno at 3, dinner with Ana 7. The car broke down and Bruno can only talk at 5",
+    stops: ["9:00-12:00 work", "15:00 call bruno", "19:00 dinner ana"],
+    wrong: ["rides slower", "call with bruno to 17:00"],
+  },
+  {
+    who: "phone 25 only free after",
+    text: "viewing 10, lunch with Noa 12.30, tennis with Kim 4, dinner 7.30. Kim is only free after 5",
+    stops: ["10:00 viewing", "12:30 lunch noa", "16:00 tennis kim", "19:30 dinner"],
+    wrong: ["kim until 17:00 | tennis to 17:00"],
+  },
+  // Nurses and shifts
+  {
+    who: "phone 26 early shift",
+    text: "early shift 7 to 3, physio 4, pick up Lily 5:30, call mum 8. ward asked me to stay until 5",
+    now: "6:00",
+    stops: ["7:00-15:00 early shift", "16:00 physio", "17:30 lily", "20:00 call mum"],
+    wrong: ["shift to 7:00-17:00 | you until 17:00"],
+  },
+  {
+    who: "phone 27 night shift",
+    text: "sleep until 1, dentist 2:30, dinner with the kids 5, night shift 7pm to 7am. dentist moved to 4",
+    stops: ["-13:00 sleep", "14:30 dentist", "17:00 dinner", "19:00-31:00 night shift"],
+    wrong: ["dentist to 16:00"],
+  },
+  {
+    who: "phone 28 late shift swap",
+    text: "gym at 9, lunch with Zoe 12, late shift 2-10. Pete asked me to swap so I start at 4 now",
+    stops: ["9:00 gym", "12:00 lunch zoe", "14:00-22:00 late shift"],
+    wrong: ["late shift to 16:00"],
+  },
+  {
+    who: "phone 29 cafe shift",
+    text: "shift 6-2, bank 3pm, band practice 6.30. alarm didn't go off woke up at 7",
+    now: "7:00",
+    stops: ["6:00-14:00 shift", "15:00 bank", "18:30 band practice"],
+    wrong: ["?you"],
+  },
+  {
+    who: "phone 30 back hurts",
+    text: "shift 8 to 4, groceries 4.30, quiz at 7. done my back in",
+    now: "7:00",
+    stops: ["8:00-16:00 shift", "16:30 groceries", "19:00 quiz"],
+    wrong: ["you home"],
+  },
+  // Students
+  {
+    who: "phone 31 essay",
+    text: "lecture 10-12, essay due 5pm, work at the bar 7-11. my laptop is broken",
+    stops: ["10:00-12:00 lecture", "-17:00 essay", "19:00-23:00 work"],
+    asks: ["laptop"],
+  },
+  {
+    who: "phone 32 exam moved",
+    text: "revise 9-11, maths exam 1, coffee w Amy 3.30, football 6. exam moved to 2",
+    stops: ["9:00-11:00 revise", "13:00 exam", "15:30 coffee amy", "18:00 football"],
+    wrong: ["exam to 14:00"],
+  },
+  {
+    who: "phone 33 tutor",
+    text: "tutorial at 11, meet Sam in the library 1, tutoring Leah 4 to 5, pub 8. tutor's off sick and Sam is 30 min late",
+    stops: ["11:00 tutorial", "13:00 sam", "16:00-17:00 leah", "20:00 pub"],
+    wrong: ["tutorial off", "13:30"],
+  },
+  {
+    who: "phone 34 bus",
+    text: "bus to uni 8.10, seminar 9 to 11, lunch w Jess 12, shift at the shop 2 till 8. missed the bus",
+    now: "8:00",
+    stops: ["8:10 bus", "9:00-11:00 seminar", "12:00 lunch jess", "14:00-20:00 shift"],
+    wrong: ["bus to uni off"],
+  },
+  {
+    who: "phone 35 group project",
+    text: "group project 2-4, gym 5, call dad 7, film night 8.30. The others want to start at 1 instead",
+    stops: ["14:00-16:00 group project", "17:00 gym", "19:00 call dad", "20:30 film"],
+    wrong: ["group project to 13:00"],
+  },
+  // Freelancers and offices
+  {
+    who: "phone 36 client pushes",
+    text: "9 emails, 10 call with Fern Studio, 1 lunch, 2 logo review, 5 invoice. Fern Studio wants to talk at 2 instead",
+    stops: ["9:00 emails", "10:00 call fern", "13:00 lunch", "14:00 logo review", "17:00 invoice"],
+    wrong: ["fern studio to 14:00"],
+  },
+  {
+    who: "phone 37 internet",
+    text: "standup 9:15, client call 11, coffee with Ben 1, workshop 3-5. internet is down at home",
+    stops: ["9:15 standup", "11:00 client call", "13:00 coffee ben", "15:00-17:00 workshop"],
+    asks: ["internet"],
+  },
+  {
+    who: "phone 38 photographer",
+    text: "photo shoot 10 to 12, lunch, edit photos 2-5, drinks with Mara 7. It's pouring and the shoot is outside",
+    stops: ["10:00-12:00 shoot", "~ lunch", "14:00-17:00 photos", "19:00 drinks mara"],
+    wrong: ["?shoot | ?rides slower"],
+  },
+  {
+    who: "phone 39 meeting on top",
+    text: "standup 9, 11 design review, 1 lunch w Olu, 3 dentist, 6 yoga. boss put a meeting at 3",
+    stops: [
+      "9:00 standup",
+      "11:00 design review",
+      "13:00 lunch olu",
+      "15:00 dentist",
+      "18:00 yoga",
+      "?15:00 meeting",
+    ],
+    wrong: ["?meeting"],
+    clashes: true,
+  },
+  {
+    who: "phone 40 board meeting runs over",
+    text: "board meeting 9 to 11, call Hugo 11.30, lunch with investors 1, school play 5. The board meeting will run until 12",
+    stops: ["9:00-11:00 board meeting", "11:30 call hugo", "13:00 lunch", "17:00 school play"],
+    wrong: ["board meeting to 9:00-12:00"],
+  },
+  {
+    who: "phone 41 train",
+    text: "train to York at 8.20, meeting with Alba 11, lunch 1, train back 4.40, dinner with Finn 7.30. the 4.40 is cancelled",
+    now: "7:00",
+    stops: ["8:20 train", "11:00 meeting alba", "13:00 lunch", "16:40 train", "19:30 dinner finn"],
+    wrong: ["train back off"],
+  },
+  {
+    who: "phone 42 interview",
+    text: "haircut 9.30, interview at 11, lunch with Rosa 1, collect suit 4. My train is 40 minutes late",
+    stops: ["9:30 haircut", "11:00 interview", "13:00 lunch rosa", "16:00 suit"],
+    wrong: ["you until"],
+  },
+  // Pet owners
+  {
+    who: "phone 43 dog ate something",
+    text: "walk the dog 7, work 9 to 5, vet with Biscuit 5.30, dinner 7. vet can only do 2",
+    now: "6:00",
+    stops: ["7:00 walk", "9:00-17:00 work", "17:30 vet", "19:00 dinner"],
+    wrong: ["vet to 14:00"],
+  },
+  {
+    who: "phone 44 dog walker",
+    text: "office 9 to 5, dog walker at 1, dinner with Nico at 7. The dog walker cancelled",
+    stops: ["9:00-17:00 office", "13:00 dog walker", "19:00 dinner nico"],
+    wrong: ["dog walker off"],
+  },
+  {
+    who: "phone 45 cat sitter",
+    text: "pack 9, cat sitter comes at 11, train to Bath at 1, dinner with Lou 7. cat sitter can't come",
+    stops: ["9:00 pack", "11:00 cat sitter", "13:00 train", "19:00 dinner lou"],
+    wrong: ["cat sitter"],
+  },
+  {
+    who: "phone 46 groomer",
+    text: "drop Rufus at the groomer 9, coffee with Pia 10, pick up Rufus 12, swim 5. groomer says he's ready at 11",
+    stops: ["9:00 rufus", "10:00 coffee pia", "12:00 pick up rufus", "17:00 swim"],
+    wrong: ["pick up rufus to 11:00"],
+  },
+  // Somebody who needs care
+  {
+    who: "phone 47 mum's clinic",
+    text: "take mum to the clinic at 10, chemist 12, work 1 to 5, call the council at 5.15. The clinic moved mum to 11.30",
+    stops: ["10:00 mum clinic", "12:00 chemist", "13:00-17:00 work", "17:15 council"],
+    wrong: ["clinic to 11:30"],
+  },
+  {
+    who: "phone 48 carer",
+    text: "carer for dad 9 to 12, supermarket 10, lunch with dad 12.30, bridge at 3. the carer is off sick",
+    stops: ["9:00-12:00 carer", "10:00 supermarket", "12:30 lunch dad", "15:00 bridge"],
+    wrong: ["carer"],
+  },
+  {
+    who: "phone 49 mum fell",
+    text: "work 9 to 5, gym 6, dinner with Al 8. mum fell and I need to go to her",
+    stops: ["9:00-17:00 work", "18:00 gym", "20:00 dinner al"],
+    asks: ["mum"],
+  },
+  {
+    who: "phone 50 brother",
+    text: "brother takes dad to dialysis at 9, work 10-4, collect dad at 1, choir 7. My brother's car broke down",
+    stops: ["9:00 dad dialysis", "10:00-16:00 work", "13:00 collect dad", "19:00 choir"],
+    clashes: true,
+    wrong: ["?brother | ?rides slower"],
+    asks: [],
+  },
+  // Two troubles in one sentence
+  {
+    who: "phone 51 two moved",
+    text: "standup 9, dentist 11, lunch with Omar 1, pitch at 3, dinner with Lea 7. dentist moved to 12 and Omar is running 20 min late",
+    stops: ["9:00 standup", "11:00 dentist", "13:00 lunch omar", "15:00 pitch", "19:00 dinner lea"],
+    wrong: ["dentist to 12:00", "13:20"],
+  },
+  {
+    who: "phone 52 car and kid",
+    text: "meeting 10, lunch 12.30 with Gus, pick up Ivy at 3, gym at 6. car has a flat tyre and Gus can't make lunch",
+    stops: ["10:00 meeting", "12:30 lunch gus", "15:00 ivy", "18:00 gym"],
+    wrong: ["rides slower", "gus | lunch off"],
+  },
+  {
+    who: "phone 53 cancelled and earlier",
+    text: "Call with Tess 10, lunch with Paul 1, demo 4, dinner 7. Tess cancelled and the demo is at 2 now",
+    stops: ["10:00 call tess", "13:00 lunch paul", "16:00 demo", "19:00 dinner"],
+    wrong: ["tess | call with tess off", "demo to 14:00"],
+  },
+  {
+    who: "phone 54 ill and pitch",
+    text: "pitch 10, lunch with Nell 12, hairdresser 3, school pickup 4. I'm sick but I can't miss the pitch",
+    stops: ["10:00 pitch", "12:00 lunch nell", "15:00 hairdresser", "16:00 school pickup"],
+    wrong: ["you home"],
+  },
+  {
+    who: "phone 55 school and dentist",
+    text: "9 dentist, 11 call Bo, 1 lunch, 3 pick up Leo, 5 swimming with Leo. pool is closed and the dentist is running 30 minutes late",
+    stops: ["9:00 dentist", "11:00 call bo", "13:00 lunch", "15:00 leo", "17:00 swimming"],
+    wrong: ["swimming off", "dentist to 9:30"],
+  },
+  // Little words left out, no commas, line breaks, odd ways to write a time
+  {
+    who: "phone 56 no commas",
+    text: "gym 7am work 9-5 dinner w Sam 7pm. sam cant make it before 8",
+    now: "6:00",
+    stops: ["7:00 gym", "9:00-17:00 work", "19:00 dinner sam"],
+    wrong: ["sam until 20:00 | dinner to 20:00"],
+  },
+  {
+    who: "phone 57 lines",
+    text: "8.30 school run\n10 accountant\n1 lunch w/ Dee\n4.30 judo\naccountant now 11",
+    stops: ["8:30 school run", "10:00 accountant", "13:00 lunch dee", "16:30 judo"],
+    wrong: ["accountant to 11:00"],
+  },
+  {
+    who: "phone 58 half past",
+    text: "half 9 breakfast with Nan, quarter past 11 optician, 2 garden centre, half 7 theatre. Optician pushed to quarter to 3",
+    stops: ["9:30 breakfast", "11:15 optician", "14:00 garden centre", "19:30 theatre"],
+    wrong: ["optician to 14:45"],
+  },
+  {
+    who: "phone 59 24 hour",
+    text: "09:00 Standup, 11:30 Zahnarzt, 13:00 lunch with Uli, 17:45 pick up Kira, 20:00 cinema. Uli is ill",
+    stops: ["9:00 standup", "11:30 zahnarzt", "13:00 lunch uli", "17:45 kira", "20:00 cinema"],
+    wrong: ["uli | lunch off"],
+  },
+  {
+    who: "phone 60 wedding",
+    text: "hair at 9, photos 11, ceremony at 1, reception 3 til late. photographer is stuck in traffic, he'll be here at 12",
+    stops: ["9:00 hair", "11:00 photos", "13:00 ceremony", "15:00 reception"],
+    wrong: ["photos to 12:00 | photographer until 12:00"],
+  },
+];

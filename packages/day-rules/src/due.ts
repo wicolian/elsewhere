@@ -3,6 +3,7 @@
 import { originOf } from "./parts.ts";
 import type { Day, Minute, Thing } from "./types.ts";
 import { mayWait } from "./wishes/wait.ts";
+import { clock } from "./words.ts";
 
 type Timed = Pick<Thing, "start" | "end" | "due">;
 /** The hour of it that the deadline is about. */
@@ -11,6 +12,10 @@ export const isLate = (thing: Timed): boolean => thing.due !== undefined && read
 
 /** They said by when it has to be over, and not when they have to be there. */
 export const isDoneBy = ({ due }: Pick<Thing, "due">): boolean => due !== undefined && !due.begins;
+
+/** "due 5 pm": the hour they said, and not the one at which we would begin. Null for everything that has an hour of its own. */
+export const dueOf = (thing: Pick<Thing, "due">): string | null =>
+  isDoneBy(thing) ? `due ${clock(thing.due!.by)}` : null;
 
 /** Whoever only waits for it is not there while somebody does it. */
 export const isWaitingFor = ({ due }: Pick<Thing, "due">, who: string | null): boolean =>

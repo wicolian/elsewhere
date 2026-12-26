@@ -7,8 +7,12 @@ import type { News } from "./clause.ts";
 import type { People } from "./people.ts";
 import {
   CALLED_IN,
+  CAN_THEN,
   CANT,
+  CHILD_OUT,
   FETCH_NOW,
+  HALF_DAY,
+  HAS_TO_BE,
   HELD,
   HURT,
   ILL,
@@ -21,32 +25,45 @@ import {
   MOVED,
   NEVER_CAME,
   NO_SERVICE,
+  NEEDS_A_LIFT,
+  NEEDS_ME,
+  NO_SCHOOL,
   NOT_FREE,
+  NOT_OUT_BEFORE,
   NOT_READY,
   NOT_STARTED,
   NOT_THERE,
   OFF_SCHOOL,
+  ONLY_LEFT,
   ONLY_WHEN,
+  ON_THE_ROAD,
   ON_THE_WAY,
   OVER,
   OVERSLEPT,
   READY_AT,
+  READY_THEN,
   RIDE,
   RIDE_TROUBLE,
   SCHOOL,
+  SEES_US,
   SENT_HOME,
   SOONER_LATER,
   STAY_IN,
+  START_NOW,
   STAY_ON,
   STOPPED,
+  THEIR_RIDE,
   THERE_AT,
+  THEN_NOW,
   WAITING_FOR,
+  WANTS_ME,
   WEATHER,
 } from "./sounds.ts";
 import {
   away,
   fetch,
   hasNewPickup,
+  careFor,
   held,
   hurt,
   ill,
@@ -55,6 +72,7 @@ import {
   noSitter,
   overslept,
   SITTER,
+  theirRide,
 } from "./wrong-people.ts";
 import { onlyThen } from "./wrong-hours.ts";
 import {
@@ -64,6 +82,10 @@ import {
   isOff,
   lasts,
   missed,
+  needsALift,
+  needsMe,
+  notOutBefore,
+  onlyLeft,
   neverCame,
   newTime,
   noService,
@@ -71,12 +93,15 @@ import {
   notStarted,
   nowhereUntil,
   readyAt,
+  readyThen,
   runsOver,
+  seesUs,
   shift,
   slower,
   stayIn,
   stayOn,
   waitsFor,
+  wantsMe,
 } from "./wrong-things.ts";
 
 export type Trouble = {
@@ -160,6 +185,9 @@ const HAS_LENGTH = /\b(?:hours?|hrs?|minutes?|mins?|h|m)\b/;
 const CHECKS: readonly Check[] = [
   // Above every other hour: in "the client can't do 2, only 4" the last one counts, and "after 4" is no hour yet.
   { when: (c) => c.hasTime && c.sounds(ONLY_WHEN), does: onlyThen, orGoOn },
+  { when: (c) => c.hasTime && c.sounds(ONLY_LEFT), does: onlyLeft },
+  { when: (c) => c.hasTime && c.sounds(NOT_OUT_BEFORE), does: notOutBefore, orGoOn },
+  { when: (c) => c.times.length > 1 && c.sounds(CAN_THEN), does: newTime, orGoOn },
   { when: (c) => c.times[0]?.end && c.sounds(STAY_IN), does: stayIn },
   // Above everything: "the 5:40 train is cancelled" is about that train, and not about how long every way takes. One that is
   // called off has no new hour, unless they name the next one.
@@ -173,8 +201,13 @@ const CHECKS: readonly Check[] = [
   // Above LATE: in "running late, the dentist hasn't started yet" it is the dentist who is late.
   { when: (c) => c.sounds(NOT_STARTED), does: notStarted, orGoOn },
   // Above MOVED: after "my boss says I start at 7pm" a shift until 2 still ends at 2.
-  { when: (c) => c.sounds(CALLED_IN) && c.hasTime, does: calledIn, orGoOn },
+  { when: (c) => (c.sounds(CALLED_IN) || c.sounds(START_NOW)) && c.hasTime, does: calledIn, orGoOn },
   { when: (c) => c.sounds(STAY_ON), does: stayOn, orGoOn },
+  { when: (c) => c.sounds(WANTS_ME) && !c.thing(null, { onlyByName: true }), does: wantsMe, orGoOn },
+  { when: (c) => c.hasTime && c.sounds(SEES_US), does: seesUs, orGoOn },
+  // Above ILL: Mum is in hospital, and that is where they want to be at two.
+  { when: (c) => c.hasTime && c.sounds(NEEDS_ME), does: needsMe, orGoOn },
+  { when: (c) => c.sounds(NEEDS_A_LIFT), does: needsALift, orGoOn },
   { when: (c) => c.sounds(SENT_HOME) && c.jobs().length, does: (c) => c.stuck(c.jobs().at(-1)!) },
   { when: (c) => c.sounds(LASTS), does: lasts, orGoOn },
   { when: (c) => c.sounds(NEVER_CAME), does: neverCame },
@@ -182,6 +215,11 @@ const CHECKS: readonly Check[] = [
   { when: (c) => c.sounds(THERE_AT), does: nowhereUntil },
   // Above NOT_FREE and MOVED: "can't leave the house till the plumber has been, and he is now coming between 3 and 5".
   { when: (c) => c.sounds(WAITING_FOR), does: waitsFor, orGoOn },
+  // Above everything about the ways: in "my brother's car broke down" yours is fine.
+  { when: (c) => c.sounds(THEIR_RIDE), does: theirRide, orGoOn },
+  // Above the rides: a strike of teachers stops no bus.
+  { when: (c) => c.sounds(NO_SCHOOL) && c.child(), does: (c) => careFor(c, c.child()!, c.now), orGoOn },
+  { when: (c) => c.sounds(ON_THE_ROAD), does: slower },
   { when: (c) => c.sounds(/\bdriver\b/) && c.sounds(RIDE_TROUBLE), does: slower },
   { when: (c) => c.sounds(HURT), does: hurt },
   { when: (c) => c.sounds(ILL) || (c.sounds(OFF_SCHOOL) && c.child()), does: ill },
@@ -191,6 +229,7 @@ const CHECKS: readonly Check[] = [
   // Above HELD, NOT_FREE and CANT: "the plumber got held up and won't be here till 2" says when he comes.
   { when: (c) => c.sounds(NOT_READY), does: notReady, orGoOn },
   { when: (c) => !c.about && c.hasTime && c.sounds(READY_AT), does: readyAt, orGoOn },
+  { when: (c) => c.hasTime && c.sounds(READY_THEN), does: readyThen, orGoOn },
   // Above the rides, WEATHER and LATE: "Rob is stuck in traffic" makes Rob late, and not your own trips slow.
   { when: (c) => c.sounds(ON_THE_WAY) && !c.hasTime, does: lateGuest, orGoOn },
   { when: (c) => c.sounds(HELD) && (c.named() || !c.sounds(/^\s*(?:he|she|they|it)\b/)), does: held },
@@ -204,10 +243,13 @@ const CHECKS: readonly Check[] = [
   {
     when: (c) =>
       c.hasTime &&
-      (c.sounds(MOVED) || ((c.sounds(LATE) || c.sounds(/\b(?:he|she|it|they)\b/)) && c.thing(null))),
+      (c.sounds(MOVED) ||
+        ((c.sounds(LATE) || c.sounds(/\b(?:he|she|it|they)\b/)) && c.thing(null, { people: true }))),
     does: newTime,
     orGoOn,
   },
+  { when: (c) => c.hasTime && (c.sounds(THEN_NOW) || c.sounds(HAS_TO_BE)), does: newTime, orGoOn },
+  { when: (c) => c.hasTime && (c.sounds(CHILD_OUT) || c.sounds(HALF_DAY)), does: hasNewPickup, orGoOn },
   { when: (c) => c.sounds(MISSED), does: missed },
   { when: (c) => c.sounds(IN_REPAIR), does: notReady },
   // Above the rides: "no trains back after 4" does not make the trips before 4 slow. Above STOPPED: "the airport is

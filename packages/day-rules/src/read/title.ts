@@ -59,6 +59,11 @@ const SAID_AS: readonly (readonly [RegExp, string])[] = [
     /^.*\b(?:dropped|put|added|scheduled|sprung|slotted) (?:in )?(?:a|an|another) (.+?)(?: (?:on|for|in) (?:me|us|my (?:calendar|diary)))?$/i,
     "$1",
   ],
+  // "The sitter has Mila", "Grandma has the kids"
+  [
+    /^((?:the |my |our )?(?:(?:baby)?sitter|nanny|childminder|au pair|mum|mom|dad|grandma|granny|nan|gran|grandpa|grandad|husband|wife|partner|sister|brother|aunt|uncle|neighbou?r))(?:'s got| has got| has| have| is having) ((?:the |my |our )?(?:kids?|children|baby|twins|boys|girls|son|daughter|little one)|\p{Lu}[\p{L}-]+)$/iu,
+    "$1 looks after $2",
+  ],
   // "Emma needs collecting"
   [/^(.+?) needs? (?:to be )?(?:picking up|picked up|collecting|collected|fetching|fetched)$/i, "pick up $1"],
   // Getting a haircut is a haircut. Getting Sam is not Sam.
@@ -66,6 +71,8 @@ const SAID_AS: readonly (readonly [RegExp, string])[] = [
   [/^with (?:a |an |my )(?=\p{L}+$)/iu, ""],
   [/^(?:to )?(?:leave|set off|head off|heading off)(?= (?:for|to)\b|$)/i, "leaving"],
   [/^(?:start|starting|begin) (?=work|my shift|the shift)/i, ""],
+  // "Plumber ONLY between 11 and 2"
+  [/(?<=\p{L}) only$/iu, ""],
   // "A 10 o'clock with my manager"
   [/^(?:(?:i've |i |have |had |got )*(?:a |an )?)?with (?=\p{L})/iu, "meeting with "],
 ];
@@ -189,7 +196,7 @@ const COMING =
   /^(?<who>(?:my |our )?[\p{L}'-]+)(?: is|'s| are|'re| can)? (?:coming|comes|come|visiting|joining|here)(?: over| round)?(?: for (?<what>.+))?$/iu;
 /** "The plumber comes at 2", "photographer arrives 10.30", "Engineer can only come 1-3": a visit goes by the name of who comes. */
 const ARRIVES =
-  /^(?!(?:home|site|school|hospital) visits)(?<who>(?:(?!\b(?:i|we|you|they|he|she|it)\b)[\p{L}'-]+ ){0,3}?[\p{L}'-]+?)(?:'s| is| are| can| should| will)?(?: only| probably)? (?:be here|here|coming|comes|come|arrives?|arriving|turns up|due|visits)(?: over| round| here)?$/iu;
+  /^(?!(?:home|site|school|hospital) visits)(?<who>(?:(?!\b(?:i|we|you|they|he|she|it)\b)[\p{L}'-]+ ){0,3}?[\p{L}'-]+?)(?:'s| is| are| can| should| will)?(?: only| probably)? (?:be here|here|coming|comes|come|arrives?|arriving|turns up|due|visits)(?: over| round| here)?(?: only)?$/iu;
 const TO_PLACE =
   /^(?<who>.+?) to (?:the )?(?<place>school|nursery|daycare|kindergarten|preschool|swimming|football|ballet|dance|training|practice)\b/i;
 /** "Noah judo" is Noah's judo. */
@@ -213,6 +220,8 @@ const TELLING = new Set(
 );
 /** "Pick it up at 5", "Do the pitch": these are fine where they stand. */
 const OBJECT = /^(\p{L}+) (?:it|them|him|her|this|that)\b/iu;
+/** "Get there by 5:30": there is no thing in it, only that they have to be somewhere. */
+const ONLY_GETTING = /^(?:get|getting|arrive|arriving|make it)$/i;
 const MOST_WORDS = 5,
   TITLE_CHARS = 60;
 
@@ -220,7 +229,7 @@ const MOST_WORDS = 5,
 export function isTitle(title: string): boolean {
   const said = isAction(title) ? title.replace(OBJECT, "$1") : title;
   const words = said.match(/[\p{L}\p{N}'’&:.-]+/gu) ?? [];
-  if (!words.length || !/\p{L}/u.test(title)) return false;
+  if (!words.length || !/\p{L}/u.test(title) || ONLY_GETTING.test(title)) return false;
   // "Lunch with Will" and "a call with IT" are about somebody.
   const isName = (i: number) => i > 0 && (/^\p{Lu}/u.test(words[i]!) || /^with$/i.test(words[i - 1]!));
   if (words.some((word, i) => TELLING.has(flat(word)) && !isName(i) && !(i === 0 && isAction(title))))
@@ -230,6 +239,8 @@ export function isTitle(title: string): boolean {
   return said.split(/ (?:with|at|in|on|for|to|of|from|by|and|near) /)[0]!.split(/\s+/).length <= MOST_WORDS;
 }
 
+const DOES_THE_RUN =
+  /^(?<who>(?:my |our )?[\p{L}'-]+?)(?:'s| is)? (?:does|do|doing|has|handles|handling|covers|covering) (?:the |our |my )?(?<what>(?:school|nursery|daycare|kindergarten) (?:run|pick[ -]?up|drop[ -]?off))\b/iu;
 export type Named = { title: string; doer: Person };
 
 /** What the words are about, as it would stand in a calendar, and who does it. Null when it is not such a thing. */
@@ -269,7 +280,13 @@ function named(said: string, people: People): Named | null {
   if (whose && whose.role !== "you") rest = `${ownerOf(whose.name)} ${has!.groups!.what}`;
   const does = SOMEBODY_DOES.exec(rest),
     who = does && people.find(does.groups!.who!);
-  if (guest && guest.role !== "you" && guest.role !== "desk")
+  // "My husband does the school run": it is a thing of the day, and it is his.
+  const run = DOES_THE_RUN.exec(rest),
+    runs = run && people.find(run.groups!.who!);
+  if (runs && runs.role === "adult") {
+    doer = runs;
+    rest = run!.groups!.what!;
+  } else if (guest && guest.role !== "you" && guest.role !== "desk")
     rest = coming!.groups!.what
       ? `${coming!.groups!.what} with ${guest.name} at home`
       : `${guest.name}'s visit`;

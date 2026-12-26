@@ -90,6 +90,7 @@ export const isAction = byTitle((given) => {
   const title = asVerb(given);
   const [first = "", second] = title.toLowerCase().split(/\s+/);
   if (NOT_DOING.test(title)) return false;
+  if (/^hand in \S/i.test(title)) return true;
   if (second === undefined) return NEEDS_NOTHING.test(first) && first !== "look" && first !== "work";
   return VERBS.has(first) && (!VERB_NEXT.test(second) || NEEDS_NOTHING.test(first));
 });

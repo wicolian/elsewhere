@@ -4,22 +4,24 @@
 // found goes through here unchanged, down to its keys and colours.
 import {
   applyShock,
+  besideRules,
+  choiceIn,
   hasActed,
   heeded,
   isInNews,
   isOnlyThen,
   isToldAgain,
   HOME,
-  idleIn,
   isAsking,
   missedIn,
   nameOf,
   read,
+  settle,
   whoIsOnlyMet,
   wishesIn,
   withWishes,
 } from "day-rules";
-import type { Block, Day, Person, Reading, Shock, Thing, Wanted } from "day-rules";
+import type { Amiss, Block, Day, Person, Reading, Shock, Thing, Told, Wanted } from "day-rules";
 import type { Infer } from "convex/values";
 import { PEOPLE, THINGS, TITLE_CHARS, WISHES } from "../sizes";
 import type { found } from "../schema";
@@ -46,8 +48,28 @@ export function hear(before: Day, text: string): Reading & { wishes: Wanted[] } 
   const minute = before.minute < 0 ? MORNING : before.minute;
   // While somebody types a new day there is nothing yet that could stay or wait.
   const { wishes, rest } = before.things.length ? wishesIn(before, text) : { wishes: [], rest: text };
-  const heard = read(rest, { minute, day: { ...before, minute } });
-  return { ...heard, wishes, day: { ...heard.day, minute: before.minute } };
+  const heard = read(rest, { minute, day: { ...before, minute } }),
+    day = { ...heard.day, minute: before.minute };
+  if (before.things.length || !day.things.length) return { ...heard, wishes, day };
+  // Now there is a day. "I can't miss the pitch" was in no thing of it, and it is about one.
+  const asked: { wish: Wanted[]; from: number; to: number }[] = [
+    ...heard.unsure.filter(({ kind }) => kind === "left out"),
+    ...heard.troubles,
+  ].flatMap(({ from, to }) => {
+    const { wishes: wish } = wishesIn(day, text.slice(from, to));
+    return wish.length ? [{ wish, from, to }] : [];
+  });
+  if (!asked.length) return { ...heard, wishes, day };
+  const isAsked = (one: { from: number; to: number }) =>
+    asked.some(({ from, to }) => one.from < to && one.to > from);
+  const all = asked.flatMap(({ wish }) => wish);
+  return {
+    ...heard,
+    day,
+    wishes: all.filter((one, i) => all.findIndex((a) => JSON.stringify(a) === JSON.stringify(one)) === i),
+    unsure: heard.unsure.filter((one) => one.kind !== "left out" || !isAsked(one)),
+    troubles: heard.troubles.filter((one) => one.acts || !isAsked(one)),
+  };
 }
 
 /** What the rules read in it, and the keys of the things whose time was a guess that could as well have been another. */
@@ -254,34 +276,47 @@ export function stillKept(before: Day, read: Found, text: string): Found {
 }
 
 /**
- * What the careful reader left out and the rules read without any doubt is part of the day as well. The person sees it there,
- * and that beats being told that nobody understood it.
+ * The day they saw while they typed is the day they get, whoever reads the words again. The rules' reading stands, and a model
+ * only adds to what the page said was still open. When that would leave a day nobody can save, and without it somebody
+ * could, it stays open: a wrong guess must not cost them the day.
  */
-export function fillIn(before: Day, read: Found, text: string): Found {
-  return read.unsure.reduce((all: Found, says): Found => {
-    const missed = missedIn(says),
-      idle = idleIn(says)?.toLowerCase();
-    if (!missed && !idle) return all;
-    const { people, things, busy, travel, shock, unsure } = byRules(
-      before,
-      hear(before, missed ?? text),
-    ).found;
-    if (unsure.length || busy.length || travel !== null || shock) return all;
-    const who = people.find(({ name }) => name.toLowerCase() === idle)?.key;
-    const more = idle ? things.filter(({ doer }) => doer !== null && doer === who) : things;
-    // Half a sentence that was used already is not a second thing.
-    const does = (thing: Thing, all: { key: string; name: string }[]) =>
-      `${thing.start} ${all.find(({ key }) => key === thing.doer)?.name ?? thing.doer}`.toLowerCase();
-    const taken = new Set(all.things.map((one) => does(one, [...before.people, ...all.people])));
-    const isThere = more.some((one) => taken.has(does(one, [...before.people, ...people])));
-    if (!more.length || isThere) return all;
-    return {
-      ...all,
-      people: [...all.people, ...people],
-      things: [...all.things, ...more],
-      unsure: all.unsure.filter((one) => one !== says),
-    };
-  }, read);
+export function asShown(before: Day, text: string, told: Told, wrong: readonly Amiss[]): Found {
+  const heard = hear(before, text),
+    { found: rules } = byRules(before, heard);
+  const { told: more, wrong: amiss, read: answered } = besideRules(text, told, wrong, heard);
+  const { day } = takeIn(before, { ...rules, shock: null, wishes: [] }, text),
+    extra = settle(day, text, more, amiss);
+  // Every way takes longer when the car is gone, as far as the rules know. Whoever read more of it says what it comes to.
+  const isWayRead =
+    extra.shock !== null &&
+    heard.troubles.some((one) => one.isWayGuessed && answered.some(({ from }) => from === one.from));
+  const sure: Found =
+    isWayRead && rules.shock ? { ...rules, shock: { ...rules.shock, travel: null } } : rules;
+  const isRead = (span: { from: number; to: number }) =>
+    answered.some((one) => one.from < span.to && one.to > span.from);
+  const both: Found = {
+    people: [...sure.people, ...extra.people],
+    things: [...sure.things, ...extra.things],
+    busy: [...sure.busy, ...extra.busy.filter(({ who }) => !sure.busy.some((one) => one.who === who))],
+    travel: extra.travel ?? sure.travel,
+    shock: sure.shock && extra.shock ? together(sure.shock, extra.shock) : (sure.shock ?? extra.shock),
+    ...(sure.wishes || extra.wishes ? { wishes: [...(sure.wishes ?? []), ...(extra.wishes ?? [])] } : {}),
+    unsure: [
+      ...heard.unsure.filter((one) => one.kind === "left out" && !isRead(one)).map(({ says }) => says),
+      ...extra.unsure,
+    ],
+    questions: extra.questions,
+  };
+  return isHopeless(before, both, text) && !isHopeless(before, rules, text) ? rules : both;
+}
+
+const isHopeless = (before: Day, found: Found, text: string) =>
+  choiceIn(takeIn(before, found, text).day) !== null;
+/** What went wrong, read so that nobody can save the day. When the rules understood all of it and see a way, that is what they meant. */
+export function mildest(before: Day, read: Found, text: string): Found {
+  if (!isHopeless(before, read, text)) return read;
+  const { found: rules } = byRules(before, hear(before, text));
+  return rules.shock && !rules.unsure.length && !isHopeless(before, rules, text) ? rules : read;
 }
 
 /**

@@ -9,6 +9,7 @@ import type { Time } from "./times.ts";
 
 const TALKS = /\b(?:talk|speak|chat|call|phone)\b/,
   IS_TALK = /\b(?:call|chat|talk|phone|ring|zoom|facetime|catch.?up|1:1|meeting|interview)\b/i,
+  LEAVES = /\b(?:leave|go|be off|be gone|get away|be home|be back)\b[^\d]*\bby\b/,
   CANT_BEFORE = /\b(?:can't|cannot|can not|won't|couldn't)\b[^,]*\bbefore\b/;
 
 export function onlyThen(c: Clause): boolean {
@@ -19,6 +20,12 @@ export function onlyThen(c: Clause): boolean {
   const open = opens(c, time),
     at = c.nearest(time, thing),
     long = thing.end - thing.start;
+  // "Tom can only do 6 and has to leave by 8"
+  const [first] = c.times;
+  if (first !== time && open === "until" && LEAVES.test(c.low)) {
+    const start = c.nearest(first!, thing);
+    return c.reschedule(thing, start, at > start ? at : start + long);
+  }
   // The call was at 11 and it is 2 now: whoever says this did not have it yet.
   const isOver = !isAhead(c.day, thing);
   if (open === null || (isOver && open === "from" && at > c.now)) return c.reschedule(thing, at, at + long);

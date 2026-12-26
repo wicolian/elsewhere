@@ -43,7 +43,8 @@ const DOES_IT =
 export const BRINGS = /\b(?:drop|take|bring)\b/i;
 /** Work that somebody can call you in for, or keep you at. */
 export const isJob = (t: Pick<Thing, "title" | "place" | "start" | "end">) =>
-  /\b(?:work|shift|office)\b/i.test(t.title) || (t.place === "work" && t.end - t.start >= 4 * 60);
+  /\b(?:work|shift|(?<!\b(?:post|passport|visa|tax|registry|council|box|ticket) )office)\b/i.test(t.title) ||
+  (t.place === "work" && t.end - t.start >= 4 * 60);
 const FILLING = new Set(
   "the and with got has was for just now today been cancelled canceled moved can't from make this that until till not won't ready have they their your said says".split(
     " ",
@@ -51,7 +52,7 @@ const FILLING = new Set(
 );
 /** "Jo is stuck at work": a name, when what follows is what people do. */
 const NAME_FIRST =
-  /^\s*(?:(?:and|but|so|now|because|the)\s+)*(?<who>(?:my |our )?[\p{L}-]+)(?='s | is| has| can't| cannot| won't| isn't| hasn't| didn't| just| bailed| cancel| call| says| said| wants| needs| got| pulled| dropped| backed| broke| threw| feels| woke| will| and )/iu;
+  /^\s*(?:(?:and|but|so|now|because|the)\s+)*(?<who>(?:my |our )?[\p{L}-]+)(?='s | is| has| had| fell| slipped| hurt| took| caught| can't| cannot| won't| isn't| hasn't| didn't| just| bailed| cancel| call| says| said| wants| needs| got| pulled| dropped| backed| broke| threw| feels| woke| will| and )/iu;
 
 export class Clause {
   /** The sentence as we say it back. */

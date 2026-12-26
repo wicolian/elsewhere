@@ -1,5 +1,5 @@
 import { kindOf } from "../kinds.ts";
-import type { Day, Minute, Shock, Thing } from "../types.ts";
+import type { Day, Firm, Minute, Shock, Thing } from "../types.ts";
 import { agree, doThing, isLift, nameThing, upper } from "../words.ts";
 import { withoutBrackets } from "./brackets.ts";
 import { byItsHour, isNewsByHour } from "./by-its-hour.ts";
@@ -18,14 +18,17 @@ import { remarked, remarksIn, withoutRemarks } from "./remarks.ts";
 import type { Remark } from "./remarks.ts";
 import {
   CALLED_IN,
+  HALF_DAY,
   IN_REPAIR,
   IS_OVER,
   isMishap,
   isNewMishap,
   LATE,
+  NOT_OUT_BEFORE,
   NOT_READY,
   NOT_STARTED,
   OFF_SCHOOL,
+  ONLY_LEFT,
   ONLY_WHEN,
   OVERSLEPT,
   soundsWrong,
@@ -274,6 +277,17 @@ function readWith(
       return false;
     });
   drafts.sort((a, b) => a.piece.from - b.piece.from);
+  // "Take Dad to dialysis at 9, collect Dad at 1": nobody sits there with him. And whoever is dropped somewhere is fetched there.
+  for (const [i, brought] of drafts.entries()) {
+    const fetched = drafts.slice(i + 1).find((d) => isBackFrom(brought.thing, d.thing));
+    if (!fetched) continue;
+    if (!brought.piece.minutes && !brought.piece.time?.end)
+      brought.piece = { ...brought.piece, minutes: DROPPING };
+    if (!/ (?:from|at) /i.test(fetched.thing.title) && brought.thing.place !== "home") {
+      const { place, where } = brought.thing;
+      fetched.thing = { ...fetched.thing, place, where };
+    }
+  }
 
   const matters: Draft[] = [],
     open: Remark[] = [];
@@ -417,6 +431,14 @@ function readWith(
   };
 }
 
+const DROPPING = 15,
+  BRINGS_THEM = /^(?:take|bring|drop|drive|walk)\b/i,
+  FETCHES_THEM = /^(?:pick up|collect|fetch|get)\b/i;
+const isBackFrom = (brought: Thing, fetched: Thing) =>
+  BRINGS_THEM.test(brought.title) &&
+  FETCHES_THEM.test(fetched.title) &&
+  brought.with.some((who) => fetched.with.includes(who));
+
 /** What stands around a thing in a list, when it is in none. */
 const PLAIN = { minutes: null, part: null, under: null, isNext: false, opens: false } as const;
 
@@ -497,6 +519,12 @@ function splitWrong(low: string, span: Span, isBad: (said: string) => boolean): 
     const left = { from: span.from, to: here },
       right = { from: here + m[0].length, to: span.to };
     if (
+      SAME_ONE.test(inside(low, right)) &&
+      (isBadOrFell(inside(low, left)) || SOMEBODY_HAS.test(inside(low, left))) &&
+      !(timesIn(low, left).length && timesIn(low, right).length)
+    )
+      continue;
+    if (
       (isBad(inside(low, left)) || SOMEBODY_HAS.test(inside(low, left))) &&
       STILL_THEM.test(inside(low, right))
     )
@@ -505,6 +533,7 @@ function splitWrong(low: string, span: Span, isBad: (said: string) => boolean): 
     if (!/ /.test(inside(low, left).trim()) && !isBad(inside(low, left))) continue;
     if (
       isBad(inside(low, right)) ||
+      (isBad(inside(low, left)) && HAS_A_NEW_HOUR.test(inside(low, right))) ||
       (isBad(inside(low, left)) &&
         (isNewMishap(inside(low, right)) || isStillOn(inside(low, right), timesIn(low, right).length > 0)))
     )
@@ -513,6 +542,11 @@ function splitWrong(low: string, span: Span, isBad: (said: string) => boolean): 
   return [span];
 }
 
+const isBadOrFell = (said: string) => soundsWrong(said) || /\b(?:slipped|fell|tripped|crashed)\b/.test(said);
+
+/** "Tess cancelled and the demo is at 2 now" */
+const HAS_A_NEW_HOUR =
+  /^(?!(?:he|she|it|they)\b).*\p{L}(?:'s| is| are) (?:now (?:at )?\d\S*(?: ?[ap]m)?|(?:at )?\d\S*(?: ?[ap]m)? (?:now|instead))$/u;
 /** "Nobody turned up and the tent ripped" are two. */
 function mishapsIn(low: string, span: Span): Span[] {
   for (const m of inside(low, span).matchAll(/\s(?:and|but|so)\s/g)) {
@@ -526,7 +560,7 @@ function mishapsIn(low: string, span: Span): Span[] {
 const isNewMishapOrMine = (said: string) => isNewMishap(said) || (/^(?:i|we) /.test(said) && isMishap(said));
 
 /** "The vet has an emergency and can't see us until 6": it is the vet who can't. */
-const SOMEBODY_HAS = /^(?:the |my |our )?[\p{L}-]+(?:'s| is| has|'s got| got)\b\D*$/u;
+const SOMEBODY_HAS = /^(?:the |my |our )?[\p{L}-]+(?:'s| is| has| had|'s got| got)\b\D*$/u;
 const HE_COMES =
   /^(?:(?:and|so|but) )?(?:(?:he|she|it|they)(?:'s|'ll|'re| will| is| are| can)? (?:only |now )?|now )(?:be |here |there |back |come|comes|coming|arriv|start|begin|land|leav|ready|at|open)\S*.*\d/;
 const HE_IS_OFF = /^(?:(?:and|so|but) )?(?:he|she|they)(?:'s|'re| is| are) /;
@@ -555,6 +589,16 @@ const THE_NEXT =
   /^(?:(?:and|so|but) )?(?:i'm|i am|i'll|i will|we're|we'll|i can|i have to) (?:be |now )?(?:take|taking|get|getting|catch|catching|on) the (?:next one at |one at )?\d/;
 const NEXT_ONE = /^(?:(?:and|so|but) )?(?:the )?next (?:one|train|bus|flight|slot)\b.*\d/;
 
+/** "The dentist forgot me, now 4:30": the hour belongs to what stands before it. */
+const NOW_THEN =
+  /^(?:(?:and|so|but) )?(?:it's |it'll be |probably |maybe )?(?:now|around|about|more like|closer to) (?:at |around |about )?\d[\d:.]*(?: ?[ap]m)?$/;
+/** "Hurt her wrist", "stays in bed": there is nobody in it, so it is about whoever came before. */
+const SAME_ONE =
+  /^(?:(?:and|so|but) )?(?:(?:hurt|broke|broken|sprained|twisted|cut|burnt|burned|fractured|pulled|hit) (?:his|her|their)|(?:he|she|they) (?:can|could) (?:only |now )?(?:do|make|come|be|meet)|(?:stays?|staying|is|has to stay) in bed|(?:has|had|needs|wants|asked) (?:to|me|us))\b/;
+/** "Mum slipped", "Anton took an earlier train", "Nadia can't make 8". */
+const THEY_DID =
+  /^(?!(?:i|we|it)\b)(?:(?:and|so|but) )?(?:the |my |our )?[\p{L}-]+(?: (?:and [\p{L}-]+ )?)?.*\p{L}/u;
+
 /** "The plumber is late, he comes at 2" and "overslept, woke up at 10.40" are one trouble in two breaths. */
 function goesOn(low: string, all: Span[]): Span[] {
   const found: Span[] = [];
@@ -576,7 +620,21 @@ function goesOn(low: string, all: Span[]): Span[] {
       (IN_REPAIR.test(saidLast) && NOT_READY.test(said)) ||
       (LATE.test(saidLast) && NOT_STARTED.test(said));
     const isMore =
-      isTold || (HAS_A_SLOT.test(saidLast) && CAN_I.test(said)) || (soundsWrong(saidLast) && isSame);
+      isTold ||
+      // "Mara is running late, 7.15", "they need me to do the late instead, 2 to 10"
+      (/^\d[\d:.]*(?: ?[ap]m)?(?: ?(?:to|till|until|-) ?\d[\d:.]*(?: ?[ap]m)?)?$/.test(said) &&
+        soundsWrong(saidLast) &&
+        !timesIn(low, last!).length) ||
+      (last !== undefined && NOW_THEN.test(said) && (/\bnow\b/.test(said) || soundsWrong(saidLast))) ||
+      (HALF_DAY.test(saidLast) && timesIn(low, c).length > 0) ||
+      (/\b(?:earlier|later|sooner)$/.test(saidLast) && /^(?:at |to )?\d[\d:.]*(?: ?[ap]m)?$/.test(said)) ||
+      (ONLY_LEFT.test(said) && soundsWrong(saidLast)) ||
+      (NOT_OUT_BEFORE.test(`${saidLast} ${said}`) &&
+        soundsWrong(saidLast) &&
+        !NOT_OUT_BEFORE.test(saidLast)) ||
+      (last !== undefined && SAME_ONE.test(said) && THEY_DID.test(saidLast) && isBadOrFell(saidLast)) ||
+      (HAS_A_SLOT.test(saidLast) && CAN_I.test(said)) ||
+      (soundsWrong(saidLast) && isSame);
     if (last && isMore) found[found.length - 1] = { from: last.from, to: c.to };
     else found.push(c);
   }
@@ -690,6 +748,8 @@ function draftOf(given: Piece, people: People, last: Draft | undefined): Draft |
         : []),
     ]),
   ];
+  // "Only between 11 and 2": those are their hours, and nobody asks them for others.
+  const isOnly = given.time !== null && /\bonly\b/i.test(given.words);
   const thing: Thing = {
     key: "",
     title,
@@ -703,7 +763,8 @@ function draftOf(given: Piece, people: People, last: Draft | undefined): Draft |
     state: "on",
     stuck: null,
     weight: kind === null && (child || isLift(title)) && guests.length ? 2 : (kind?.weight ?? 1),
-    firm: firmOf(title, place, all),
+    firm: isOnly ? [...new Set<Firm>([...firmOf(title, place, all), "time"])] : firmOf(title, place, all),
+    ...(isOnly ? { sure: true as const } : {}),
   };
   // Nobody waits for the child who is to be brought somewhere.
   const waiting = waits && !child && thing.with.includes(waits.key) ? waits.key : null;
@@ -720,7 +781,8 @@ function draftOf(given: Piece, people: People, last: Draft | undefined): Draft |
 /** "Afternoon: it's going to be hot" */
 const SAYS_HOW_IT_IS = /^\W*(?:it|that|this|there|everything|all)\b/i;
 /** While they are there, somebody else does the caring and you are free. */
-const CARES = /^(?:\S+'s )?(respite|carer|babysitter|sitter|nanny|childminder)(?: carer| care| visit)?$/i;
+const CARES =
+  /^(?:\S+'s )?(respite|carer|babysitter|sitter|nanny|childminder)(?: carer| care| visit)?(?: (?:for|with) .+)?$/i;
 /** "Take her to ballet", but not "drop her stuff home". */
 const OBJECT = /\b(?:them|him|her)\b(?=$| (?:up|off|over|round|from|to|at|home|in|back|for|and)\b)/i;
 /** "Two meetings, one at 10 and one at 3." */

@@ -170,7 +170,9 @@ function gain(was: Thing, now: Thing, there: Thing): string {
   if (there.state !== "on") return `${it} still happens, at ${clock(now.start)}`;
   if (there.doer !== was.doer) return `You do ${nameThing(now)} yourself`;
   if (there.place === "online" && now.place !== "online") return `${it} is not online`;
-  if (there.start !== was.start) return `${it} is at ${clock(now.start)}`;
+  // It was at one all along. That it still is, is what you get.
+  if (there.start !== was.start)
+    return now.start === was.start ? itStays(now) : `${it} is at ${clock(now.start)}`;
   return there.where !== was.where ? `${title(now)} stays where it was` : `${it} is not cut short`;
 }
 
@@ -216,7 +218,9 @@ export function whyThis(day: Day, plan: Plan, others: { day: Day; plan: Plan }[]
   if (!rest.length) return null;
   const kept = (d: Day) => d.things.filter((t) => t.state === "on" && !t.light).length;
   if (rest.every((o) => kept(o.day) < kept(day))) return "It keeps more of your day than any other";
-  if (rest.every((o) => asked(o.plan).length > asked(plan).length)) return "It asks the fewest people";
+  // "Asks: nobody" stands next to it, and that is the fewest there can be.
+  if (asked(plan).length && rest.every((o) => asked(o.plan).length > asked(plan).length))
+    return "It asks the fewest people";
   const big = day.things.filter((t) => t.weight === 3 && !t.light);
   const isWhole = (d: Day) =>
     big.every((t) => {

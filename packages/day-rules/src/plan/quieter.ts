@@ -1,36 +1,13 @@
-import { letters } from "../letters.ts";
 import { troubles } from "../problems.ts";
 import { TEMPERS } from "../tempers.ts";
-import { considerate } from "../their-day.ts";
 import type { Day } from "../types.ts";
-import { asAsked, isAsAsked } from "../wishes/as-asked.ts";
-import { granted } from "../wishes/possible.ts";
-import { isAlike } from "./apart.ts";
-import { candidates, seen } from "./candidates.ts";
+import { seen } from "./candidates.ts";
 import type { Found } from "./candidates.ts";
 import { trimmer } from "./needed.ts";
 import { replay } from "./pulls.ts";
 import type { Plan } from "./pulls.ts";
 
 const quiet = TEMPERS.find(({ key }) => key === "quiet")!;
-
-/**
- * "Tell the fewest people" is only true next to the other plans. When one of them that works needs fewer messages than `mine`,
- * this is a plan that needs no more than that one. Null when `mine` is true to its name already.
- */
-export function quieter(real: Day, mine: Day, all: readonly Day[]): Plan | null {
-  const others = all.filter((day) => isAsAsked(real, day)),
-    count = (day: Day) => letters(real, day).length,
-    least = Math.min(...others.map(count));
-  if (count(mine) <= least) return null;
-  const [before, ...known] = granted(real, ...others) as [Day, ...Day[]];
-  const isOld = (day: Day) => +known.some((other) => isAlike(before, day, other));
-  for (const way of quietWays(before, candidates(before, considerate(before)), known, least, isOld)) {
-    const plan = asAsked(real, before, way);
-    if (plan && count(plan.day) <= least) return plan;
-  }
-  return null;
-}
 
 /**
  * Plans with at most `most` messages, the best one first. `closeness` says how much a day is like what the others have: the

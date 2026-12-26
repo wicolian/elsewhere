@@ -1,0 +1,81 @@
+/* One planner, big enough to look you in the eye, and next to it what it needs. */
+.day .stuck {
+  display: grid;
+  grid-template-columns: minmax(180px, 260px) minmax(0, 560px);
+  align-items: center;
+  justify-content: center;
+  gap: 40px;
+  margin: 28px auto 56px;
+  text-align: left;
+}
+.day .stuck figure {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  margin: 0;
+}
+.day .stuck video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 32px;
+  object-fit: cover;
+}
+.day .asks > * {
+  margin: 0;
+}
+.day .asks p {
+  max-width: 52ch;
+  color: var(--ink-2);
+  font-size: 18px;
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+.day .asks .own {
+  margin-bottom: 4px;
+}
+.day .asks h2 {
+  margin-top: 12px;
+  color: var(--ink);
+  font-size: 30px;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+.day .asks .acts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 10px;
+  margin-top: 22px;
+}
+.day .asks .tell {
+  margin-top: 12px;
+}
+@media (max-width: 700px) {
+  .day .stuck {
+    grid-template-columns: 1fr;
+    justify-items: start;
+    gap: 14px;
+    margin: 12px 0 24px;
+  }
+  .day .stuck figure {
+    grid-template-columns: auto auto;
+    align-items: end;
+  }
+  .day .stuck video {
+    width: 132px;
+    border-radius: 24px;
+  }
+  .day .asks h2 {
+    font-size: 25px;
+  }
+  .day .asks p {
+    font-size: 16px;
+  }
+  .day .asks .acts button {
+    flex: 1 1 100%;
+    width: 100%;
+    max-width: none;
+  }
+}

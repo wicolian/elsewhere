@@ -19,8 +19,10 @@ type Props = {
   asking: boolean;
   /** null when it can't be texted, or not now */
   phone: OwnPhone | null;
+  /** once that is done */
+  onward(done: unknown): void;
 };
-export function Original({ app, found, wants, solve, asking, phone }: Props) {
+export function Original({ app, found, wants, solve, asking, phone, onward }: Props) {
   const { day, sample, reading, unsure, questions, choice, mine } = app.state!;
   // While something is not clear, nobody may say that the day works.
   const isClear = !reading && !unsure.length && !questions.length;
@@ -111,7 +113,7 @@ export function Original({ app, found, wants, solve, asking, phone }: Props) {
           You can follow this day. <Link href="/new">Try your own</Link>
         </p>
       ) : choice ? (
-        !mayMove && <Choose app={app} />
+        !mayMove && <Choose app={app} onward={onward} />
       ) : broken || wants ? (
         <>
           <Broken app={app} solve={solve} />

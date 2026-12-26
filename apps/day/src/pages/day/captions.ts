@@ -118,7 +118,7 @@ function brief(day: Day, kind: Plan["changes"][number]["kind"], t: Thing): strin
 /** So many fit in two lines on a phone. */
 const FEW = 3;
 /** In the middle of a line "You" is not the start of anything. */
-const inLine = (says: string[]) => says.map((one, i) => (i ? one.replace(/^You\b/, "you") : one));
+const inLine = (says: string[]) => says.map((one, i) => (i ? inside(one).replace(/^You\b/, "you") : one));
 const some = (words: string[], most: number) =>
   words.length > most ? [...words.slice(0, most), `${words.length - most} more`] : words;
 

@@ -1,8 +1,20 @@
-import { arriveLate, clock, inside, isCrowd, nameOf, nameThing, needsTrust } from "day-rules";
-import { useState } from "react";
+import {
+  arriveLate,
+  clock,
+  inside,
+  isCrowd,
+  leaveOut,
+  nameOf,
+  nameThing,
+  needsTrust,
+  openingOf,
+} from "day-rules";
+import { useMemo, useState } from "react";
 import type { DayApp } from "../../live/types";
 import { Mic } from "../../ui/Mic";
 import { Notice } from "../../ui/Notice";
+import { ALONE } from "../../../convex/talk/stuck";
+import { Asks } from "./Stuck";
 
 /** What we have to know before the day can be right. One tap answers it. */
 export const Questions = ({ app }: { app: DayApp }) =>
@@ -104,7 +116,7 @@ function hintFor(app: DayApp): string {
 }
 
 /** Two things that nobody can move, and only one of you. No plan solves that, so we don't look for one. */
-export function Choose({ app }: { app: DayApp }) {
+export function Choose({ app, onward }: { app: DayApp; onward(done: unknown): void }) {
   const { day, choice } = app.state!;
   const things = day.things.filter(({ key }) => choice!.things.includes(key));
   // Whoever they meet today could fetch the child, if they say so. That comes before missing it.
@@ -117,26 +129,44 @@ export function Choose({ app }: { app: DayApp }) {
     things.length === 1
       ? arriveLate(day, things[0]!.key)?.things.find(({ key }) => key === things[0]!.key)
       : null;
+  const friend = useMemo(() => !!openingOf(day)?.friend, [day]);
   return (
-    <section className="dock" aria-label="What you can choose between">
+    <Asks>
+      <p className="own">{ALONE}</p>
       <p>{choice!.says}</p>
       <div className="acts">
         {helpers.slice(0, 2).map(({ key, name, thing }) => (
-          <button key={key} type="button" className="go" onClick={() => app.letHelp(thing, key)}>
+          <button key={key} type="button" className="go" onClick={() => onward(app.letHelp(thing, key))}>
             {name} can do it
           </button>
         ))}
+        {friend && (
+          <button
+            type="button"
+            className={helpers.length ? "secondary" : "go"}
+            onClick={() => onward(app.bringFriend())}
+          >
+            A friend can
+          </button>
+        )}
         {late && (
-          <button type="button" className="go" onClick={() => app.goLate(late.key)}>
+          <button type="button" className="go" onClick={() => onward(app.goLate(late.key))}>
             Go late, at {clock(late.start)}
           </button>
         )}
         {things.map((thing) => (
-          <button key={thing.key} type="button" className="secondary" onClick={() => app.giveUp(thing.key)}>
-            Miss {nameThing(thing)}
+          <button
+            key={thing.key}
+            type="button"
+            className="secondary"
+            onClick={() => onward(app.giveUp(thing.key))}
+          >
+            {leaveOut(day, [thing.key]).things.some(({ key }) => key === thing.key)
+              ? `Miss ${nameThing(thing)}`
+              : `I’ll see to ${nameThing(thing)}`}
           </button>
         ))}
       </div>
-    </section>
+    </Asks>
   );
 }

@@ -16,10 +16,10 @@ export const pickedUp = () => isPickedUp;
 export const putDown = () => void (isPickedUp = false);
 export const GAME = {
   title: "Don’t ask. Show them.",
-  lead: "Need to move a plan? Show it in their own week. It moves only when they say yes.",
+  lead: "Need to move a plan? Show it in their own week. Nothing is real until they say yes.",
 } as const;
 /** The same family again, on another day. It has to make sense to somebody who has not played, too. */
 export const DAY = {
   title: "Now a whole day falls apart.",
-  lead: "Same family, a work day. Eight planners each fix a copy, and you show Dad the best one.",
+  lead: "Eight planners each fix a copy of it. You show Dad the best one. Nothing is real until he says yes.",
 } as const;

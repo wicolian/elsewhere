@@ -1,7 +1,7 @@
 // Talking to one of the eight about its plan: "Can the dentist be at three?" It changes its own copy, as you could by hand, and
 // says what came of it. All at once or not at all, so a plan never breaks because somebody talked to it.
 // elsewhere-ignore-file: this is about plans, so none of it is ever inside one
-import { changes, unkept, withWishes } from "day-rules";
+import { changes, openingOf, unkept, withWishes } from "day-rules";
 import type { Day, TemperKey } from "day-rules";
 import { v } from "convex/values";
 import { enter, key, refuse } from "../access";
@@ -25,6 +25,7 @@ import type { Fresh } from "./heard";
 import { inOwnWords } from "./own";
 import { pitch } from "./pitch";
 import { after, followsFrom, missing } from "./rules";
+import { stuckAloud } from "./stuck";
 
 const OVER = "This plan is no longer open.";
 const mine = { world: v.string(), ...key };
@@ -215,7 +216,7 @@ export const undo = mutation({
 });
 
 export const what = v.union(
-  ...(["plan", "pitch", "answer", "own", "to"] as const).map((one) => v.literal(one)),
+  ...(["plan", "pitch", "answer", "own", "to", "stuck"] as const).map((one) => v.literal(one)),
 );
 /** The words to say out loud, and who says them. `other`: the planner it talks to, for `to`. */
 export const lines = internalMutation({
@@ -228,15 +229,21 @@ export const lines = internalMutation({
         ...outcome,
         untrue: lookOf(agent).untrue,
       });
+    const stuck = async () => {
+      const opening = openingOf(await load(ctx, day));
+      return opening && stuckAloud(opening);
+    };
     const text =
       what === "pitch"
         ? await pitched()
-        : {
-            answer: agent.said,
-            own: agent.aloud,
-            to: lineTo(temper, other),
-            plan: planAloud(name, outcome.changes),
-          }[what];
+        : what === "stuck"
+          ? await stuck()
+          : {
+              answer: agent.said,
+              own: agent.aloud,
+              to: lineTo(temper, other),
+              plan: planAloud(name, outcome.changes),
+            }[what];
     if (!text) return refuse("There is nothing to say yet.");
     await atMostForAll(ctx, "speak", who.visitor ?? day._id, {
       visitor: "That is a lot of listening for one hour.",

@@ -98,6 +98,7 @@ import type * as talk_rules from "../talk/rules.js";
 import type * as talk_several from "../talk/several.js";
 import type * as talk_sound from "../talk/sound.js";
 import type * as talk_speak from "../talk/speak.js";
+import type * as talk_stuck from "../talk/stuck.js";
 import type * as talk_whom from "../talk/whom.js";
 import type * as talk_why from "../talk/why.js";
 import type * as team_asks from "../team/asks.js";
@@ -227,6 +228,7 @@ declare const fullApi: ApiFromModules<{
   "talk/several": typeof talk_several;
   "talk/sound": typeof talk_sound;
   "talk/speak": typeof talk_speak;
+  "talk/stuck": typeof talk_stuck;
   "talk/whom": typeof talk_whom;
   "talk/why": typeof talk_why;
   "team/asks": typeof team_asks;

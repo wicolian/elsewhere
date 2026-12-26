@@ -84,6 +84,7 @@ export function useLiveDay({ id, meanwhile, share, restart, rephrase, brought, t
     goLate: (thing) => act((day) => convex.mutation(api.days.goLate, { ...day, thing })),
     letHelp: (thing, helper) =>
       act((day) => convex.mutation(api.days.letHelp, { ...day, thing, who: helper })),
+    bringFriend: () => act((day) => convex.mutation(api.days.bringFriend, day)),
     solve() {
       if (id) {
         asked();

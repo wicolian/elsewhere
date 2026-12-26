@@ -185,11 +185,13 @@ export type DayApp = {
   /** something you asked of all eight, by the key it has in `day.wishes`, does not count any more */
   takeBack(wish: string): void;
   /** miss a thing that nobody can move, because the day cannot hold it */
-  giveUp(thing: string): void;
+  giveUp(thing: string): void | Promise<unknown>;
   /** You go all the same, and get there late. */
-  goLate(thing: string): void;
+  goLate(thing: string): void | Promise<unknown>;
   /** Somebody they only meet today may do this, about a child. */
-  letHelp(thing: string, who: string): void;
+  letHelp(thing: string, who: string): void | Promise<unknown>;
+  /** They know somebody who can help. */
+  bringFriend(): void | Promise<unknown>;
   solve(): void;
   /** make a plan the real day. Says whether it happened */
   keep(plan: string, settled?: Settled): Promise<boolean>;
@@ -224,5 +226,6 @@ export type Talk = {
   /** Says why not, when it is too late for that. */
   undo(plan: string): Promise<string | null>;
   /** `pitch`: what it says for its plan. `own`: its last answer. `to`: its line to `other`. null when nobody here has a voice */
-  aloud: ((plan: string, what: "pitch" | "own" | "to", other?: string) => Promise<ArrayBuffer>) | null;
+  aloud:
+    ((plan: string, what: "pitch" | "own" | "to" | "stuck", other?: string) => Promise<ArrayBuffer>) | null;
 };

@@ -267,12 +267,36 @@ export function DayPage({ app, other, call }: Props) {
               hear(startingOver(eight));
               app.takeBack(wish);
             }}
+            giveUp={async (things) => {
+              side(undefined);
+              nextRound();
+              hear(startingOver(eight));
+              for (const thing of things.slice(1)) await app.giveUp(thing);
+              again.current = 0;
+              await app.giveUp(things[0]!);
+            }}
+            letHelp={(thing, who) => {
+              again.current = 0;
+              side(undefined);
+              nextRound();
+              hear(startingOver(eight));
+              void app.letHelp(thing, who);
+            }}
+            friendHelps={() => {
+              again.current = 0;
+              side(undefined);
+              nextRound();
+              hear(startingOver(eight));
+              void app.bringFriend();
+            }}
           />
         ) : after ? (
           <After app={local} spoken={spoken} speak={speak} />
         ) : (
           <Original
             app={local}
+            // What you choose is the last thing that was missing, so the eight begin at once.
+            onward={(done) => void Promise.resolve(done).then(() => state.sample || solve())}
             found={found}
             wants={wants}
             solve={solve}

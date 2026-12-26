@@ -74,6 +74,8 @@ export { besideRules } from "./told/beside.ts";
 export { arriveLate, choiceIn } from "./told/choice.ts";
 export type { Choice } from "./told/choice.ts";
 export { nobodyMoves } from "./told/nobody-moves.ts";
+export { leaveOut, openingOf, withFriend } from "./told/opening.ts";
+export type { Opening } from "./told/opening.ts";
 export { HOLDS, NEWS, QUESTIONS, WISHES, written } from "./told/told.ts";
 export type { Does, Question, Told, ToldNews, ToldThing, ToldWish } from "./told/told.ts";
 export { missedIn, settle } from "./told/settle.ts";

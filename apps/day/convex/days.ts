@@ -4,11 +4,12 @@
 import {
   arriveLate,
   choiceIn,
-  loose,
+  leaveOut,
   needsPlan,
   needsTrust,
   SAMPLES,
   trusting,
+  withFriend,
   withoutWish,
 } from "day-rules";
 import type { Day } from "day-rules";
@@ -262,10 +263,7 @@ export const giveUp = mutation({
     const before = await load(ctx, row);
     if (!before.things.some((one) => one.key === thing && one.state === "on"))
       refuse("That is not on your day.");
-    const things = before.things.map((one) =>
-      one.key === thing ? { ...loose(one), state: "off" as const } : one,
-    );
-    await save(ctx, row, before, { ...before, things });
+    await save(ctx, row, before, leaveOut(before, [thing]));
     await decided(ctx, row._id, thing);
     return null;
   },
@@ -300,6 +298,21 @@ export const letHelp = mutation({
     const ask = await openAsk(ctx, row._id);
     if (ask) await stopAsk(ctx, ask);
     await save(ctx, row, before, trusting(before, helper));
+    return null;
+  },
+});
+
+/** They know somebody who can help, so every plan may ask them. */
+// elsewhere-ignore: the plans of the day are closed first
+export const bringFriend = mutation({
+  args: { day: v.id("days"), ...key },
+  returns: v.null(),
+  handler: async (ctx, { day: id, ...who }) => {
+    const { day: row } = await enter(ctx, id, who, "change");
+    const before = await load(ctx, row);
+    const ask = await openAsk(ctx, row._id);
+    if (ask) await stopAsk(ctx, ask);
+    await save(ctx, row, before, withFriend(before));
     return null;
   },
 });

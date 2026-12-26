@@ -7,7 +7,7 @@ import {
   arriveLate,
   choiceIn,
   letters,
-  loose,
+  leaveOut,
   measure,
   plan as makePlan,
   problems,
@@ -16,6 +16,7 @@ import {
   toTell,
   unkept,
   unsolved,
+  withFriend,
   withoutWish,
   type Day,
   type TemperKey,
@@ -102,18 +103,11 @@ export function useLocalDay({ sample = SAMPLES[0]!, broke = null, solved = false
     // Only the server asks. In the browser the rules read what they can, and there is nobody to answer to.
     answer: () => {},
     takeBack: (wish) => setRoom((now) => ({ ...now, real: withoutWish(now.real, wish), copies: null })),
-    giveUp: (thing) =>
-      setRoom((now) => ({
-        ...now,
-        real: {
-          ...now.real,
-          things: now.real.things.map((one) => (one.key === thing ? { ...loose(one), state: "off" } : one)),
-        },
-        copies: null,
-      })),
+    giveUp: (thing) => setRoom((now) => ({ ...now, real: leaveOut(now.real, [thing]), copies: null })),
     goLate: (thing) =>
       setRoom((now) => ({ ...now, real: arriveLate(now.real, thing) ?? now.real, copies: null })),
     letHelp: (_, who) => setRoom((now) => ({ ...now, real: trusting(now.real, who), copies: null })),
+    bringFriend: () => setRoom((now) => ({ ...now, real: withFriend(now.real), copies: null })),
     solve() {
       quiet();
       const start = room.real;

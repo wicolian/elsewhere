@@ -1,4 +1,4 @@
-import { answersFirst, inside, type Day, doThis } from "day-rules";
+import { answersFirst, inside, type Day, doThis, openingOf, problems } from "day-rules";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { once } from "../../../convex/same";
 import { inShort, pitch, stands } from "../../../convex/talk/pitch";
@@ -15,6 +15,7 @@ import { Ruler } from "./Ruler";
 import { askedIn, canBeKept, reasons } from "./captions";
 import { rowBox, topBox, useSize } from "./measure";
 import { useStill } from "./still";
+import { Stuck } from "./Stuck";
 import { differing, insteadOf, trade, type Trade } from "./trade";
 import { Versus, type Speaker } from "./Versus";
 import { Words, type Saying } from "./Words";
@@ -42,6 +43,11 @@ type Props = {
   said: string | undefined;
   help(says: string): Promise<boolean>;
   takeBack(wish: string): void;
+  /** Nobody can do these today, so plan the day without them. */
+  giveUp(things: string[]): void;
+  /** Whoever they only meet today may do it, they say. */
+  letHelp(thing: string, who: string): void;
+  friendHelps(): void;
 };
 type Days = Record<string, Day>;
 type Had = { plan: Plan; day: Day; real: Day };
@@ -151,6 +157,20 @@ export function Eight(props: Props) {
   }
   // Whoever could not keep their word says so, and steps back behind those who could.
   if (done) shown.sort((a, b) => +!isTrue(a.plan) - +!isTrue(b.plan));
+  // Eight times no is no help. One of them says what is in the way, and one row shows that the rest is in order.
+  const opening = useMemo(() => (done && !first ? openingOf(real) : null), [done, first, real]);
+  /** Whatever is still wrong with it is what stands above already. */
+  const isRest = (plan: Plan) => {
+    const day = days[plan.key];
+    const { things } = opening!;
+    if (!day) return plan.problems.length <= things.length;
+    return problems(day, real).every((one) => one.things.some((key) => things.includes(key)));
+  };
+  if (opening) {
+    const rest = plans.filter((plan) => !plan.failed && isRest(plan));
+    const [least] = rest.toSorted((a, b) => a.problems.length - b.problems.length);
+    shown.splice(0, shown.length, ...(least ? [{ plan: least, same: [] }] : []));
+  }
   const FEW = 3,
     isShort = box.mobile && !!first && !all && shown.length > FEW;
   const kept = shown.filter(({ plan }) => isGood(plan) && isTrue(plan)).length;
@@ -194,16 +214,20 @@ export function Eight(props: Props) {
                     : top && !isMostlyThere(real, top)
                       ? "This much can be saved."
                       : headline(first)
-                : "Still a conflict"}
+                : opening
+                  ? `${count(opening.things.length)} ${opening.things.length > 1 ? "things are" : "thing is"} in the way.`
+                  : "Still a conflict"}
           </h1>
           <p>
             {early
               ? others(plans.length - ready)
-              : done && works > 1
-                ? `${whoPlanned(plans).replace(/,$/, "")}, ${count(works).toLowerCase()} ways out${broke ? `. ${count(broke)} could not keep ${broke > 1 ? "their" : "its"} word` : ""}`
-                : done
-                  ? whoPlanned(plans).replace(/,$/, "")
-                  : "Each one in a copy of your day. Nothing changes yet"}
+              : opening
+                ? `Eight AI planners looked for a way around ${opening.things.length > 1 ? "them" : "it"}`
+                : done && works > 1
+                  ? `${whoPlanned(plans).replace(/,$/, "")}, ${count(works).toLowerCase()} ways out${broke ? `. ${count(broke)} could not keep ${broke > 1 ? "their" : "its"} word` : ""}`
+                  : done
+                    ? whoPlanned(plans).replace(/,$/, "")
+                    : "Each one in a copy of your day. Nothing changes yet"}
             .
           </p>
         </div>
@@ -223,8 +247,18 @@ export function Eight(props: Props) {
           ))}
         </div>
       )}
-      {done && !first && mine && (
-        <Tell app={app} tell={help} act="Try again" label="Who could help?" hint="Who could help?" />
+      {opening ? (
+        <Stuck
+          {...{ app, opening, help }}
+          day={real}
+          without={props.giveUp}
+          letHelp={props.letHelp}
+          friendHelps={props.friendHelps}
+        />
+      ) : (
+        done &&
+        !first &&
+        mine && <Tell app={app} tell={help} act="Try again" label="Who could help?" hint="Who could help?" />
       )}
       {ours && other && (
         <Versus
@@ -276,6 +310,7 @@ export function Eight(props: Props) {
                 {...{ plan, same, box, span, seen, top }}
                 trade={trades.get(plan.key)}
                 isBack={!isTrue(plan)}
+                isRest={!!opening}
                 isOver={done}
                 order={i}
                 isLeftOut={isShort && i >= FEW}
@@ -379,6 +414,7 @@ function Best(props: BestProps) {
   const isOnlyWay = same.length + 1 === props.all;
   const only = isOnlyWay && isHere && !pending ? doThis(then, day) : null;
   const swap = without && !pending ? insteadOf(then, day, without.who) : null;
+  const because = swap ?? only;
   /** On a sample day the best part comes after the button: they may say no. */
   const next = app.state!.sample && answersFirst(day, plan.letters)?.to;
   const asks = day.people.find(({ key }) => key === next);
@@ -432,7 +468,7 @@ function Best(props: BestProps) {
         {pending ? (
           <p role="status">{fresh.doing}</p>
         ) : (
-          (swap ?? only) && <p className="because">{swap ?? only}.</p>
+          because && !words?.includes(because) && <p className="because">{because}.</p>
         )}
         <dl>
           {lines.map(({ label, says, more }) => (
@@ -490,6 +526,8 @@ type RowProps = OneProps & {
   trade: Trade | undefined;
   /** it could not do what it believes in */
   isBack: boolean;
+  /** what is wrong with it stands above already, and all the rest of it works */
+  isRest: boolean;
   /** all eight are what they will be. Before that nobody has failed */
   isOver: boolean;
   isLeftOut: boolean;
@@ -509,15 +547,20 @@ function Row(props: RowProps) {
     [day, real, span, w, line, top, pending],
   );
   const ref = useTrack({ model, view: "row", order, id: plan.key });
-  const wrong = plan.failed || plan.problems.length ? (plan.problems[0] ?? "No repair found") : null;
+  const wrong =
+    !props.isRest && (plan.failed || plan.problems.length) ? (plan.problems[0] ?? "No repair found") : null;
   const missed = plan.unkept.find(canBeKept)?.says;
   // What makes this plan its own. Whom it asks may be the same for all eight.
   const mark = useMemo(
     () => (there && !pending ? inShort(plan.key, real, there, plan) : null),
     [there, pending, plan, real],
   );
-  const isBack = props.isBack && props.isOver && !pending && !wrong;
-  const gives = isBack ? plan.name : (trade?.gives ?? plan.name);
+  const isBack = props.isBack && props.isOver && !pending && !wrong && !props.isRest;
+  const gives = props.isRest
+    ? "The rest of your day works"
+    : isBack
+      ? plan.name
+      : (trade?.gives ?? plan.name);
   const own = props.isBack && !isBack ? askedIn(real, day, plan) : mark === gives ? plan.name : mark;
   const look = (pending ? " working" : "") + (isBack ? " back" : "");
   if (mobile) {
@@ -560,7 +603,7 @@ function Row(props: RowProps) {
               <Care row model={model} than={top} />
             </div>
             <div className="acts">
-              {props.app.state!.mine && !wrong && (
+              {props.app.state!.mine && !wrong && !props.isRest && (
                 <button type="button" className="go" onClick={() => open(plan.key, true)}>
                   Keep this plan
                 </button>

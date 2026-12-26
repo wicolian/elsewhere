@@ -1,0 +1,70 @@
+import { FEW_STEPS, givenUp, rescue } from "../plan/rescue.ts";
+import { isDoneBy } from "../due.ts";
+import { isFixed } from "../fixed.ts";
+import { problems } from "../problems.ts";
+import { read } from "../read/read.ts";
+import type { Day, Thing } from "../types.ts";
+import { loose } from "./account.ts";
+import { clock, doThing, list, nameThing } from "../words.ts";
+
+/** What stands between this day and a plan, and what would open it. */
+export type Opening = {
+  /** the keys of what nobody can do as the day is */
+  things: string[];
+  /** why not, in a sentence */
+  why: string;
+  /** With one more pair of hands there is a way. We have tried it. */
+  friend: boolean;
+  /** Somebody has to do it all the same, like fetching a child. Then it is yours to arrange, and not left undone. */
+  must: boolean;
+  /** what you have to be asked */
+  asks: string;
+};
+
+/** The day with one more pair of hands: "a friend can help". */
+export const withFriend = (day: Day): Day => read("A friend can help", { minute: day.minute, day }).day;
+
+/**
+ * No plan saves the whole day. Then this is what is in the way, the fewest things that everything else works without, and the one
+ * question that helps. Null when everything can be done.
+ */
+export function openingOf(day: Day): Opening | null {
+  const keys = givenUp(day);
+  const things = day.things.filter(({ key }) => keys.has(key));
+  if (!things.length) return null;
+  const why = problems(day).find((one) => one.things.some((key) => keys.has(key)))?.says ?? "";
+  const friend = !!rescue(withFriend(day), undefined, FEW_STEPS);
+  const must = keys.size !== leaveOut(day, [...keys]).things.filter(({ key }) => keys.has(key)).length;
+  return {
+    must,
+    things: things.map(({ key }) => key),
+    why,
+    friend,
+    asks: friend ? whoCould(day, things) : planWithout(things),
+  };
+}
+
+/**
+ * The day without these. What may stay undone stays undone. What somebody has to do all the same is no part of the plan any
+ * more: they said that they see to it themselves.
+ */
+export function leaveOut(day: Day, keys: readonly string[]): Day {
+  const things = day.things.map((one) =>
+    keys.includes(one.key) && one.state === "on" ? { ...loose(one), state: "off" as const } : one,
+  );
+  const open = new Set(
+    problems({ ...day, things }).flatMap((one) => (one.kind === "nobody" ? one.things : [])),
+  );
+  return { ...day, things: things.filter(({ key }) => !(keys.includes(key) && open.has(key))) };
+}
+
+function whoCould(day: Day, things: Thing[]): string {
+  if (things.length > 2) return "Who could help you today?";
+  const all = things.map((one) => {
+    const does = doThing(one) ?? `take over ${nameThing(one)}`;
+    if (isDoneBy(one)) return `${does} by ${clock(one.due!.by)}`;
+    return isFixed(day, one, "time") ? `${does} at ${clock(one.start)}` : does;
+  });
+  return `Who could ${list(all)}?`;
+}
+const planWithout = (things: Thing[]) => `Shall I plan the day without ${list(things.map(nameThing))}?`;

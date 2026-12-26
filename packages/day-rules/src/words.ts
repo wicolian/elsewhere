@@ -306,12 +306,12 @@ export function atThing(day: Day, thing: Thing, who: string): string {
   return `${thing.place === "online" ? "in" : travels ? "on" : "at"} ${name}`;
 }
 
-/** "Lunch with Dad" is just "Lunch" when you say it to Dad, and so is "Lunch with the boss" to your boss. */
+/** "Lunch with Dad" is just "Lunch" when you say it to Dad, and so is "Lunch with my brother Vik" to Vik. */
 export const without = (title: string, name: string) =>
   title.replace(
     new RegExp(
-      `\\s+(with|for)\\s+(?:(?:the|my|our|your)\\s+)?${literal(name.replace(/^(?:the|my|our|your)\s+/i, ""))}$`,
-      "i",
+      `\\s+(with|for)\\s+(?:(?:the|my|our|your)\\s+(?:\\p{L}+\\s+)?)?${literal(name.replace(/^(?:the|my|our|your)\s+/i, ""))}$`,
+      "iu",
     ),
     "",
   );

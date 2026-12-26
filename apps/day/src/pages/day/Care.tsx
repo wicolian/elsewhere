@@ -15,8 +15,10 @@ type Props = {
   row?: boolean;
   /** Only what is different from this day. */
   than?: Day | undefined;
+  /** What still needs a yes, and whose. */
+  open?: ReadonlyMap<string, string> | undefined;
 };
-export function Care({ model, row = false, than }: Props) {
+export function Care({ model, row = false, than, open }: Props) {
   const { day, land, span, care, stops } = model;
   const who = (t: Thing) => day.people.find((p) => p.key === t.doer);
   const child = (t: Thing) => day.people.find((p) => p.role === "child" && t.with.includes(p.key));
@@ -119,6 +121,7 @@ export function Care({ model, row = false, than }: Props) {
           <span key={t.key} className={unavailable(t) ? "unavailable" : ""}>
             <b>{who(t)?.name ?? "Nobody"}</b> {clock(t.start).replace(/ [ap]m/, "")} to{" "}
             {clock(t.end).replace(/ [ap]m/, "")}
+            {t.doer !== "you" && open?.has(t.key) && ", if they say yes"}
           </span>
         ))}
       </div>

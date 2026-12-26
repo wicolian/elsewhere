@@ -146,7 +146,12 @@ export const view = query({
             /** They said no to a part of it, so the rest is a yes. */
             partly: state === "no" && cant !== undefined,
             /** How far your own mail has got with it. Null: it did not go by mail. Whether anybody has read it, nobody knows. */
-            mail: owner && !ctx.world && mail ? (mail === "queued" ? ("sending" as const) : mail) : null,
+            mail:
+              owner && !ctx.world && mail && mail !== "waiting"
+                ? mail === "queued"
+                  ? ("sending" as const)
+                  : mail
+                : null,
             /** On a sample day: until when you may answer for them. */
             waits: owner && !ctx.world && state === "sent" ? (waits ?? null) : null,
             /** The link this person answers with. Only the owner may pass it on. */

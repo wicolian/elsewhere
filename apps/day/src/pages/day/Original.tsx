@@ -2,7 +2,7 @@ import { asksWhen, type Problem } from "day-rules";
 import { redIn, Strip } from "../../land";
 import { Link } from "wouter";
 import type { DayApp } from "../../live/types";
-import { count } from "./words";
+import { count, notAgreed } from "./words";
 import { Choose, Questions, Steer } from "./Asked";
 import { ReadDay } from "./ReadDay";
 import { WhatHappened, Broken, Tell } from "./Dock";
@@ -69,7 +69,7 @@ export function Original({ app, found, wants, solve, asking }: Props) {
         )}
         {!broken && isClear && sample && <p>{sample.says}</p>}
       </div>
-      <ReadDay day={day} view="day" found={found} />
+      <ReadDay day={day} view="day" found={found} open={notAgreed(app.state!)} />
       {unsure.map((one) =>
         one === when ? (
           <section key={one} className="dock when-is">

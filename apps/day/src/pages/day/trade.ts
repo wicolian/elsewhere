@@ -121,7 +121,10 @@ export function insteadOf(real: Day, day: Day, who: string): string | null {
   );
   const names = [...new Set(now.map(({ doer }) => nameOf(day, doer)))];
   if (!names.length) return null;
-  const has = names.length > 1 || names[0] === "you" ? now[0]!.what.replace(/^has/, "have") : now[0]!.what;
+  const has =
+    names.length > 1 || names[0] === "you"
+      ? now[0]!.what.replace(/^has/, "have").replace(/^is/, "are")
+      : now[0]!.what;
   return `${upper(list(names))} ${has} now, not ${inside(nameOf(day, who))}`;
 }
 
@@ -170,7 +173,7 @@ export function careOf(day: Day): Map<string, Visit> {
   const care = new Map<string, Visit>();
   for (const { doer, from, until, what } of shifts(day)) {
     const before = care.get(doer);
-    const says = `${upper(nameOf(day, doer))} ${doer === "you" ? what.replace(/^has/, "have") : what} from ${clock(from)} to ${clock(until)}`;
+    const says = `${upper(nameOf(day, doer))} ${doer === "you" ? what.replace(/^has/, "have").replace(/^is/, "are") : what} from ${clock(from)} to ${clock(until)}`;
     care.set(doer, {
       minutes: (before?.minutes ?? 0) + until - from,
       says: before ? `${before.says} and from ${clock(from)} to ${clock(until)}` : says,
@@ -188,7 +191,11 @@ export function shifts(day: Day): Shift[] {
     .filter((t) => t.light && t.state === "on" && t.doer)
     .sort((a, b) => a.start - b.start)) {
     const child = day.people.find((p) => p.role === "child" && t.with.includes(p.key));
-    const what = child ? `has ${child.name}` : `covers ${title(t)}`;
+    const what = child
+      ? `has ${child.name}`
+      : t.place === "home"
+        ? `is home for ${nameThing(t)}`
+        : `covers ${nameThing(t)}`;
     const last = all.findLast(({ doer }) => doer === t.doer);
     if (last && last.until >= t.start && last.what === what) last.until = Math.max(last.until, t.end);
     else all.push({ doer: t.doer!, from: t.start, until: t.end, what, thing: originOf(t.key) });

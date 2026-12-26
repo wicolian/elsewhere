@@ -16,7 +16,8 @@ export const place = words(...PLACE_KINDS);
 /** The apps a day can be texted from. */
 export const channel = words("whatsapp", "imessage");
 /** How far a mail of ours has come. `queued`: nobody has touched it. `sending`: it may be out already, so nobody sends it again. */
-export const mailState = words("queued", "sending", "sent", "unsure", "failed");
+/** waiting: it speaks of somebody who has not said yes yet. */
+export const mailState = words("waiting", "queued", "sending", "sent", "unsure", "failed");
 /** The two toys that can ask for you by video. */
 export const toy = words("blue", "pink");
 export const letterState = words("held", "unneeded", "sending", "sent", "replaced", "yes", "no");

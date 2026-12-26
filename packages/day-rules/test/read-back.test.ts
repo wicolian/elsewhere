@@ -2,6 +2,7 @@
 import { expect, it } from "vitest";
 import {
   applyShock,
+  letters,
   LEVERS,
   needsTrust,
   plan,
@@ -10,6 +11,7 @@ import {
   read,
   TEMPERS,
   unsolved,
+  waitsFor,
 } from "../src/index.ts";
 import type { Day, Person } from "../src/index.ts";
 
@@ -156,9 +158,10 @@ it.each([
   expect(heard.things.slice(0, day.things.length)).toEqual(day.things);
   expect(heard.things.slice(day.things.length)).toMatchObject([{ title: "Plumber", start, end }]);
   // Nobody cuts the hours the plumber gave.
-  for (const { key } of TEMPERS)
-    for (const one of plan(heard, key).day.things)
-      if (one.title === "Plumber" && one.state === "on") expect(one.end - one.start).toBe(end - start);
+  for (const { key } of TEMPERS) {
+    const parts = plan(heard, key).day.things.filter((one) => one.title === "Plumber" && one.state === "on");
+    if (parts.length) expect(parts.reduce((sum, one) => sum + one.end - one.start, 0)).toBe(end - start);
+  }
 });
 
 it("an hour less with somebody who was told until when is a question to them", () => {
@@ -171,4 +174,25 @@ it("an hour less with somebody who was told until when is a question to them", (
     { asks: true, text: expect.stringMatching(/finish .* at 1:30 pm/) },
   ]);
   expect(shorter(/coffee/i)).toMatchObject([{ asks: false }]);
+});
+
+it("the plumber hears that Vik is home only once Vik has said so", () => {
+  const { day } = read("the plumber is coming from 10:30 to 2, dinner with my brother Vik at 7", {
+    minute: 480,
+  });
+  const vik = day.people.find(({ name }) => /vik/i.test(name))!.key,
+    visit = day.things.find(({ title }) => /plumber/i.test(title))!.key;
+  const { day: after } = pull(day, "hand", { thing: visit, to: vik });
+  const all = letters(day, after),
+    toPlumber = all.find(({ to }) => to !== vik)!;
+  expect(waitsFor(after, all, toPlumber)).toEqual([vik]);
+  expect(
+    waitsFor(
+      after,
+      all,
+      all.find(({ to }) => to === vik)!,
+    ),
+  ).toEqual([]);
+  const agreed = all.map((one) => (one.to === vik ? { ...one, state: "yes" } : one));
+  expect(waitsFor(after, agreed, toPlumber)).toEqual([]);
 });

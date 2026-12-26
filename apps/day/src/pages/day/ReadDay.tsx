@@ -3,10 +3,16 @@ import { useState } from "react";
 import { outside } from "../../ui/outside";
 import { Landscape, locationLabel } from "./Landscape";
 
-type Props = { day: Day; found?: Problem[]; visitor?: number; view: "day" | "phone" | "kept" };
+type Props = {
+  day: Day;
+  found?: Problem[];
+  visitor?: number;
+  /** what still needs a yes, and whose */ open?: ReadonlyMap<string, string>;
+  view: "day" | "phone" | "kept";
+};
 
 /** The same inspection on the real day before and after a repair. Editing belongs to the copy. */
-export function ReadDay({ day, found = [], visitor, view }: Props) {
+export function ReadDay({ day, found = [], visitor, open, view }: Props) {
   const [key, inspect] = useState("");
   const picked = day.things.find((t) => t.key === key);
   const people = picked
@@ -16,7 +22,7 @@ export function ReadDay({ day, found = [], visitor, view }: Props) {
     : [];
   return (
     <>
-      <Landscape id="real" day={day} view={view} visitor={visitor} pick={(t) => inspect(t.key)} />
+      <Landscape id="real" day={day} view={view} visitor={visitor} open={open} pick={(t) => inspect(t.key)} />
       {picked && (
         <dialog
           className="details sheet"
@@ -31,7 +37,11 @@ export function ReadDay({ day, found = [], visitor, view }: Props) {
           <p>
             {clock(picked.start)} to {clock(picked.end)} {locationLabel(picked.where)}
           </p>
-          {picked.doer !== "you" && <p>{upper(nameOf(day, picked.doer))} does this for you</p>}
+          {picked.doer !== "you" && (
+            <p>
+              {upper(nameOf(day, picked.doer))} does this for you{open?.has(key) ? `, ${open.get(key)}` : ""}
+            </p>
+          )}
           {!!people.length && <p>With {list(people)}</p>}
           {found
             .filter((p) => p.things.includes(key))

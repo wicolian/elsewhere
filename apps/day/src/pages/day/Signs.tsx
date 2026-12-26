@@ -7,12 +7,14 @@ export type Move = { key: string; minute: number };
 type Props = {
   model: Model;
   drag?: Move;
+  /** what still needs a yes, and whose */
+  open?: ReadonlyMap<string, string> | undefined;
   setDrag(next?: Move): void;
   pick(t: Thing): void;
   move?(next: Move): void;
 };
 
-export function Signs({ model, drag, setDrag, pick, move }: Props) {
+export function Signs({ model, drag, open, setDrag, pick, move }: Props) {
   const { land, day, real, span } = model;
   const vertical = !!land.angle;
   const { gap, labels } = captions(model);
@@ -39,7 +41,9 @@ export function Signs({ model, drag, setDrag, pick, move }: Props) {
         const active = drag?.key === t.key;
         const before = real?.things.find((a) => a.key === t.key);
         // On the day itself nothing is new, but whoever does something for you still does.
-        const desc = real ? difference(day, t, before) : t.doer === "you" ? "" : nameOf(day, t.doer);
+        const desc = real
+          ? difference(day, t, before)
+          : (t.state === "on" && open?.get(t.key)) || (t.doer === "you" ? "" : nameOf(day, t.doer));
         const canMove = move && t.state === "on" && !t.firm.includes("time");
         const when = clock(active ? drag.minute : t.start);
         const moving = active ? place(land, hourPos(land, span, drag.minute)) : undefined;

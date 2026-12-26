@@ -227,3 +227,26 @@ test("nobody plans on the day as it was while your words about it are still bein
     state: "working",
   });
 });
+
+test("an answer gives hours to what was asked about, and to nothing else on the day", async () => {
+  const day = await blank();
+  await tell(day, SURE);
+  const before = times(await whenRead(day));
+  const change = async (text: string, answers?: string) => {
+    await a.t.mutation(api.shocks.tell, { day, visitor: ME, text, ...(answers ? { answers } : {}) });
+    const seen = await whenRead(day);
+    return { unsure: seen.unsure, times: times(seen), day: seen.day };
+  };
+  // Hours without a question are about nothing we know of.
+  expect((await change("From 10:30 am to 2 pm.")).times).toEqual(before);
+  const { unsure } = await change("The plumber is coming.");
+  expect(unsure).toHaveLength(1);
+  const lost = await change("no idea yet", unsure[0]);
+  expect(lost.times).toEqual(before);
+  expect(lost.unsure).toHaveLength(1);
+  expect(lost.unsure).not.toEqual(unsure);
+  const done = await change("From 10:30 am to 2 pm.");
+  expect(done).toMatchObject({ unsure: [], times: { ...before, Plumber: 630 } });
+  expect(done.day.things.find(({ title }) => title === "Plumber")!.end).toBe(840);
+  expect(done.day.troubles ?? []).toEqual([]);
+});

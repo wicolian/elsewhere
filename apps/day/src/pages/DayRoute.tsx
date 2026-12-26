@@ -10,7 +10,7 @@ import type { Brought } from "../live/calendar";
 import { useLiveDay } from "../live/day";
 import { sentence } from "../live/problem";
 import { useLocalDay } from "../live/local";
-import type { DayState } from "../live/types";
+import type { DayApp, DayState } from "../live/types";
 import { visitor } from "../live/visitor";
 import { asked } from "../site/watch";
 import { reached } from "../site/count";
@@ -133,6 +133,13 @@ function OnServer({ id, share, ...first }: Wanted & { id: string | undefined; sh
     ...(meanwhile ? { meanwhile } : {}),
     brought: built?.brought ?? null,
   });
+  // "Change what I said" opens the day with everything they said since, not only with how it began.
+  const tell: DayApp["tell"] = (text, answers) => {
+    app.tell(text, answers);
+    if (!built?.said) return;
+    const said = `${built.said.trim().replace(/[.!?]?$/, ".")} ${text.trim()}`;
+    go(location.pathname + location.search, { replace: true, state: { ...built, said } });
+  };
   const other = (key: string) => {
     setSample(SAMPLES.find((one) => one.key === key)!);
     setAlone(null);
@@ -143,7 +150,7 @@ function OnServer({ id, share, ...first }: Wanted & { id: string | undefined; sh
       {alone ? (
         <InBrowser {...alone} other={other} />
       ) : (
-        <DayPage app={app} other={other} call={calling ? () => hangUp(false) : undefined} />
+        <DayPage app={{ ...app, tell }} other={other} call={calling ? () => hangUp(false) : undefined} />
       )}
       <Notice says={problem} close={() => setProblem(null)} />
     </>

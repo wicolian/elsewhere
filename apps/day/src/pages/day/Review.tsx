@@ -1,12 +1,12 @@
-import { nameOf, toTell, type Day } from "day-rules";
-import { useLayoutEffect, useEffect, useRef, useState } from "react";
+import { letters as draft, nameOf, toTell, type Day } from "day-rules";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useAccount } from "../../live/account";
 import { keepName, lastName } from "../../live/name";
 import type { Clash, DayApp, Plan, Settled } from "../../live/types";
 import { Landscape } from "./Landscape";
 import { WhoSends } from "./Mail";
 import { Settle } from "./Settle";
-import { messages } from "./words";
+import { inOrder, messages, once } from "./words";
 
 type Props = { app: DayApp; real: Day; day: Day; plan: Plan; clashes: Clash[]; back(): void };
 
@@ -16,7 +16,12 @@ export function Review({ app, real, day, plan, clashes, back }: Props) {
     document.querySelector<HTMLElement>(".day .review h1")?.focus({ preventScroll: true });
   }, []);
   const { owning } = app;
-  const { letters, key } = plan;
+  const { key } = plan;
+  // A plan only says who hears what. What each message is about says whose yes it has to wait for.
+  const letters = useMemo(() => {
+    const about = new Map(draft(real, day).map((one) => [one.to, one.about]));
+    return plan.letters.map((one) => ({ ...one, about: about.get(one.to) ?? one.about }));
+  }, [real, day, plan.letters]);
   const { sample } = app.state!;
   const account = useAccount();
   const [from, setFrom] = useState(() => app.state!.from ?? account.name ?? lastName());
@@ -116,11 +121,11 @@ export function Review({ app, real, day, plan, clashes, back }: Props) {
         }}
       >
         <fieldset disabled={saving} className="mail">
-          {letters.map((l) => (
+          {inOrder(day, letters).map((l) => (
             <label key={l.to}>
               <span>
                 {nameOf(day, l.to)}
-                <small>{l.asks ? "Reply needed" : "For information"}</small>
+                <small>{once(day, letters, l) ?? (l.asks ? "Reply needed" : "For information")}</small>
               </span>
               <textarea
                 value={drafts[l.to] ?? l.text}
@@ -141,9 +146,14 @@ export function Review({ app, real, day, plan, clashes, back }: Props) {
         {yours.length > 0 && (
           <section>
             <h2>You tell them</h2>
-            {yours.map((y) => (
-              <p key={y.who + y.thing}>{y.says}</p>
-            ))}
+            {yours.map((y) => {
+              const later = once(day, letters, { to: null, about: [y.thing] });
+              return (
+                <p key={y.who + y.thing}>
+                  {later ? `${later}: ${y.says[0]!.toLowerCase()}${y.says.slice(1)}` : y.says}
+                </p>
+              );
+            })}
           </section>
         )}
         {clashes.map((c) => (

@@ -22,24 +22,23 @@ export function Steer({ app, takeBack = app.takeBack, tell }: SteerProps) {
   const { day, mine } = app.state!;
   const { wishes = [] } = day;
   if (!mine || (!wishes.length && !tell)) return null;
-  const tags = wishes.map(({ key, says }) => (
-    <button
-      key={key}
-      type="button"
-      className="wish"
-      aria-label={`Take back: ${says}`}
-      onClick={() => takeBack(key)}
-    >
-      {says}
-      <span aria-hidden="true">×</span>
-    </button>
-  ));
-  if (!tell)
-    return (
-      <div className="steer" role="group" aria-label="What you asked of every plan">
-        {tags}
-      </div>
-    );
+  const tags = !!wishes.length && (
+    <div className="wishes" role="group" aria-label="What you asked of every plan">
+      {wishes.map(({ key, says }) => (
+        <button
+          key={key}
+          type="button"
+          className="wish"
+          aria-label={`Take back: ${says}`}
+          onClick={() => takeBack(key)}
+        >
+          {says}
+          <span aria-hidden="true">×</span>
+        </button>
+      ))}
+    </div>
+  );
+  if (!tell) return <div className="steer">{tags}</div>;
   return (
     <form
       className="steer asking"

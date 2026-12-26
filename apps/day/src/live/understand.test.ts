@@ -36,7 +36,7 @@ test("bad news without a day asks for the day, and there is a made-up one that i
     "I have to stay until 7",
   ]) {
     expect(read(trouble).needsMore, trouble).toBe(true);
-    const made = read(`${trouble}. ${dayFor(`${trouble}. `, read)}`);
+    const made = read(`${dayFor(trouble, read)} ${trouble}`);
     expect(made.needsMore, trouble).toBe(false);
     expect(problems(made.day), trouble).not.toEqual([]);
   }

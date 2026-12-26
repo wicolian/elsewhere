@@ -64,15 +64,15 @@ export function New() {
     PART.test(text) ? 0 : PAUSE_MS,
   );
 
-  /** Whatever they go on with, or we make up, comes after their own words. */
-  const lead = `${calm.text.trim().replace(/[\s,.;!?]+$/, "")}. `;
   const madeUp = useMemo(
     () =>
       // Half a day of their own and a made-up one would not go together.
       calm.needsMore && !(calm.day.things.length && calm.troubles.length)
-        ? dayFor(lead, (said) => understand(said, blank(midnightOf(picked ?? dayIn(said) ?? guess(said)))))
+        ? dayFor(calm.text.trim(), (said) =>
+            understand(said, blank(midnightOf(picked ?? dayIn(said) ?? guess(said)))),
+          )
         : null,
-    [calm, lead, picked],
+    [calm, picked],
   );
 
   const start = useMutation(api.days.start);
@@ -191,7 +191,7 @@ export function New() {
                 key={asked}
                 isAsked={asked === text}
                 disabled={building}
-                {...(madeUp && { makeUp: () => calm.text === text && type(madeUp, lead) })}
+                {...(madeUp && { makeUp: () => calm.text === text && type(madeUp, ` ${text.trim()}`) })}
               />
             )}
             <div className="compose-actions">

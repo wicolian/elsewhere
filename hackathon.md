@@ -101,7 +101,7 @@ action, and the screen fills in while they work. Keeping a plan merges its world
 
 Type or say your own day and watch the town being built. Docs with samples that compile. The site is served by Convex next to its backend. Your own Google Calendar
 comes in and your own Gmail can send the messages, through Composio. Convex features: static hosting, internal
-functions (`apps/day/convex/google/calendar.ts`, `apps/day/convex/google/mail.ts`, `apps/day/src/docs`, `packages/elsewhere/src/component`).
+functions (`apps/day/convex/google/calendar.ts`, `apps/day/convex/google/mail.ts`, `apps/day/src/docs`).
 
 ### 2026-12-26 - ecb4423
 
@@ -118,8 +118,8 @@ message. Your own AI can take part in the dry run over MCP. A team can share one
 
 The eight became characters: a face, a voice and a belief each, on film with Hedra. Answer the school's call, and the
 best one tells you its plan. Then talk to it. What no plan can solve is named. Convex features: realtime queries,
-actions, file storage (`apps/day/src/pages/day/Crew.tsx`, `apps/day/convex/talk/plain.ts`, `apps/day/convex/words/check.ts`,
-`packages/day-rules/src/unsolved.ts`, `apps/day/convex/shop/runs.ts`).
+actions, file storage (`apps/day/src/pages/day/Crew.tsx`, `apps/day/convex/talk/plain.ts`,
+`packages/day-rules/src/unsolved.ts`).
 
 ### 2026-12-26 - 058933c
 

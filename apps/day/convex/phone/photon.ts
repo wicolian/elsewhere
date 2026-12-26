@@ -93,7 +93,7 @@ function call(
   path: string,
   how: { method?: string; headers?: object; body?: string } = {},
 ) {
-  const base = env.PHOTON_BASE_URL ?? "https://api.phone.photon.codes";
+  const base = env.PHOTON_BASE_URL ?? "https://api.photon.codes";
   return fetch(`${base}/v1/projects/${env.PHOTON_PROJECT_ID}/platforms/${channel}/assignments${path}`, {
     ...how,
     headers: {

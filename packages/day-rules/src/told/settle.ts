@@ -251,7 +251,7 @@ export function settle(
     const said = missedIn(says)?.toLowerCase();
     return (
       !!said &&
-      !!all.shock &&
+      (!!all.shock || all.busy.length > 0) &&
       news.some((one) => {
         const own = one.said.toLowerCase().replace(/[.!?]+$/, "");
         return one.what !== "nothing" && own.length > 9 && (said.includes(own) || own.includes(said));

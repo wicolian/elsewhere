@@ -633,7 +633,7 @@ describe("words of people on a bad morning", () => {
       read,
       {
         ...NOTHING_TOLD,
-        right: [1],
+        right: [1, 2],
         helps: [{ who: "Beryl", n, how: "does" }],
         hours: [{ who: "Beryl", from: "11:00", until: "13:00" }],
       },

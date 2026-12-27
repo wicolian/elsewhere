@@ -129,6 +129,8 @@ const CARE: Firm[] = ["time", "place", "today"];
  * a flight either, and its own kind says so. But you do miss one when you wake up sick.
  */
 export const firmOf = (title: string, place: PlaceKind, others: readonly Person[]): Firm[] => {
+  // The hours are theirs, and any adult can open the door.
+  if (place === "home" && /\b(?:inspector|meter reader)$/i.test(title)) return ["time", "today"];
   const usual = usualFirm(title, place, others),
     firm = nobodyMoves(title) && !/\b(?:flight|fly|flying)\b/i.test(title) ? firmly(usual, others) : usual;
   return isBrought(title, place, others) ? firm.filter((what) => what !== "who") : firm;

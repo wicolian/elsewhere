@@ -57,8 +57,8 @@ await worlds.merge(ctx, world); // keep it, in one transaction
   into one, keep it, and each person is shown their own day with only their part in colour. A no sets the eight to work again.
 - **The planners are people you meet.** Each of the eight is a toy with a face, a voice and a temper: a
   station master who keeps every promise, a coach who guards the big pitch. Two who disagree argue on film, and you choose
-  (`apps/day/convex/talk/cast.ts`, `apps/day/src/pages/day/Versus.tsx`). On a day of your own a toy can ask a person
-  for you, by video, in the words of your message.
+  (`apps/day/convex/talk/cast.ts`, `apps/day/src/pages/day/Versus.tsx`). A toy asks a real person
+  for you: they tap yes or no on a link, and your screen has it live (`apps/day/convex/weekend/ask.ts`).
 - **And when nothing works, a planner asks.** It says what is in the way, and asks for the one thing that opens the day: "Who
   could pick up Leo at 3:30?" Every answer it offers was tried first (`packages/day-rules/src/told/opening.ts`).
 - **Talk to a planner.** Open a plan and say "can the dentist be at three?". It tries that on its own copy, keeps it only when
@@ -83,7 +83,7 @@ That measures the rules, not how a model reads your words: https://elsewhere.kel
 - **Composio:** your own Google Calendar comes in, and the new day goes back out (`apps/day/convex/google/composio.ts`, `apps/day/convex/google/sync.ts`)
 - **Mastra:** on the sample days each of the eight is a Mastra agent with eleven tools, all inside its copy (`apps/day/convex/agents/planner.ts` imports `@mastra/core`). So are Dad (`apps/day/convex/weekend/mouth.ts`), the dry run and the reader of a typed day (`apps/day/convex/shop/think.ts`, `apps/day/convex/words/friend.ts`). On your own day each writes one plan, and a clock checks it (`apps/day/convex/agents/friends.ts`)
 - **AssemblyAI:** say your day out loud, or talk to Dad or a planner, streamed from the browser with a token that lasts a minute (`apps/day/convex/voice.ts`)
-- **Hedra:** the toys are the product: Dad, eight planners and a school that calls, in 71 films. [How they were made and what each cost](https://elsewhere.kelashik.in/made) (`apps/day/public/pitch`, `apps/day/public/crew`, `apps/day/public/talk`, `apps/day/src/pages/day/Crew.tsx`). When Dad talks live or sings, his lips come from a reel of those films (`apps/day/src/pages/weekend/mouth.ts`). On your own day Hedra makes a new film on the spot: a toy reads your message out loud (`apps/day/convex/agents/film.ts`). If a film fails, the voice still plays. On ten sample days a day, two planners also think at Hedra (`apps/day/convex/agents/hedra.ts`)
+- **Hedra:** the toys are the product: Dad, eight planners and a school that calls, in 71 films. [How they were made and what each cost](https://elsewhere.kelashik.in/made) (`apps/day/public/pitch`, `apps/day/public/crew`, `apps/day/public/talk`, `apps/day/src/pages/day/Crew.tsx`). When Dad talks live or sings, his lips come from a reel of those films (`apps/day/src/pages/weekend/mouth.ts`). Type a line and Hedra films a toy saying it, on the spot (`apps/day/convex/agents/film.ts`). If a film fails, the voice still plays. On ten sample days a day, two planners also think at Hedra (`apps/day/convex/agents/hedra.ts`)
 - **Photon:** text what went wrong, get the ways out back, answer with a number to keep one. Tried on a real phone over WhatsApp (`apps/day/convex/phone/photon.ts` imports `@photon-ai/convex`, `apps/day/convex/phone/inbox.ts`)
 - **Sentry:** each ask is one trace: eight planners, their models and tools, our code (`apps/day/convex/trace.ts`). Bug found: mastra-ai/mastra#34625
 
@@ -124,12 +124,12 @@ actions, file storage (`apps/day/src/pages/day/Crew.tsx`, `apps/day/convex/talk/
 
 ### 2026-12-26 - 058933c
 
-Drag dinner and Dad answers with his face, live on both phones (`/what-if`). Two planners argue on film, and a real phone did a whole day by text. Convex features: realtime queries, mutations, scheduled functions
+Drag dinner and Dad answers with his face, live on both phones (`/what-if`). A phone did a day by text. Convex features: realtime queries, mutations, scheduled functions
 (`apps/day/convex/weekend`, `apps/day/convex/phone`).
 
 ### 2026-12-26 - 11685bc
 
-The game with Dad opens the front page. Lend his side to a second phone, or talk to him: he answers in his own voice. Convex features: realtime queries, actions, internal mutations, crons (`apps/day/convex/weekend/voice.ts`).
+The game with Dad opens the front page. Lend his side to a second phone, or talk to him: he answers in his own voice. Convex features: realtime queries, actions (`apps/day/convex/weekend/voice.ts`).
 
 ### 2026-12-26 - 01cdcc5
 
@@ -143,5 +143,8 @@ Your own day is read from plain words: shifts, "until 6", "two hours late". Conv
 
 ### 2026-12-27 - 633277a
 
-Dad's lips follow what he says live. When no plan saves a day, a planner asks for what opens it. Before Dad says yes he now
-minds everything that was moved, not only the last thing (`apps/day/convex/weekend/judge.ts`). Convex features: mutations, realtime queries (`apps/day/src/pages/day/Stuck.tsx`, `apps/day/convex/talk/stuck.ts`).
+Dad's lips follow what he says live. When no plan saves a day, a planner asks for what opens it. Convex features: mutations, realtime queries (`apps/day/convex/talk/stuck.ts`).
+
+### 2026-12-28 - 48d7c95
+
+A toy says your line in two seconds and goes to a real person. Their answer is live. Convex features: realtime queries, file storage, scheduled functions, internal actions (`apps/day/convex/weekend/ask.ts`).

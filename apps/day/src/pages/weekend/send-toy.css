@@ -81,6 +81,101 @@
   justify-self: start;
   min-height: 44px;
 }
+.toy-film video {
+  pointer-events: none;
+}
+/* The link is out. The code is for whoever sits at a computer. */
+.toy-out {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  margin-top: 6px;
+}
+.toy-out .code-square {
+  flex: none;
+  width: 156px;
+  height: 156px;
+  border-radius: 18px;
+  fill: var(--ink);
+  background: #fff;
+  box-shadow: var(--lift);
+}
+.toy-news {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+}
+.toy-news i {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #c9c9c1;
+}
+.toy-news i.is-here {
+  background: #2f9e5b;
+  animation: here 1.4s ease-in-out infinite alternate;
+}
+@keyframes here {
+  to {
+    box-shadow: 0 0 0 7px #2f9e5b22;
+  }
+}
+.send-words .toy-out p.toy-news {
+  margin: 12px 0 0;
+}
+/* What opens for the other person. */
+.toy-page main {
+  display: grid;
+  justify-items: center;
+  gap: 18px;
+  width: min(100% - 2 * var(--edge), 460px);
+  margin: 0 auto;
+  padding: clamp(8px, 4svh, 48px) 0 40px;
+  text-align: center;
+}
+.toy-page .toy-film {
+  width: min(100%, 46svh);
+  border-radius: 36px;
+  box-shadow: var(--float);
+}
+.toy-page h1 {
+  font-size: clamp(26px, 7vw, 36px);
+  line-height: 1.12;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.toy-page p {
+  font-size: 16px;
+  color: var(--ink-3);
+  text-wrap: pretty;
+}
+.toy-answer,
+.toy-done {
+  display: grid;
+  gap: 12px;
+  width: 100%;
+}
+.toy-done {
+  justify-items: center;
+}
+.toy-answer > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.toy-answer input {
+  height: 54px;
+  padding: 0 20px;
+  border: 1px solid var(--field);
+  border-radius: 27px;
+  background: #fff;
+  font: inherit;
+  font-size: 17px;
+  color: var(--ink);
+}
 .send-face.works {
   animation: filming 1.6s ease-in-out infinite alternate;
 }
@@ -135,8 +230,21 @@
   .send-words p {
     margin: -6px 0 2px;
   }
+  .toy-out {
+    margin-top: 0;
+  }
+  .toy-out > div {
+    flex: 1;
+  }
+  .toy-out .go {
+    width: 100%;
+  }
+  .toy-out p:first-child {
+    margin: 0 0 10px;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
+  .toy-news i.is-here,
   .send-face.works {
     animation: none;
   }

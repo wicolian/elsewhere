@@ -41,7 +41,9 @@ Each of these films was made once and plays for everybody, so watching costs not
 
 When Dad answers what you just said, nobody has filmed that. His films are joined into one reel, and for every moment of his voice the page picks a picture with the right mouth. `scripts/reel.py` makes the reel, and `src/pages/weekend/mouth.ts` picks.
 
-On the front page you can send a toy to Dad. Type one line, and Hedra films a toy that says it, in about half a minute. When the film ends, Dad hears the same words and answers them live. If there can be no film, he hears them anyway. `convex/weekend/film.ts` is that part.
+On the front page you can send a toy to Dad. Type one line, and in about two seconds the toy says it in an ElevenLabs voice. Then Dad answers it live, and meanwhile Hedra makes the real film with that same voice, in about half a minute. If there can be no film, the toy still talks. `convex/weekend/film.ts` is that part.
+
+Then send the same toy to somebody real. They get a link, hear the question, and tap yes or no, with a few words if they like. A Convex query on your screen shows when they have it open and what they said, and the other toy says it out loud. Nobody signs in: the key is in the part of the link behind the #, which browsers send to no server. It opens that one question, takes one answer, and ends after a week. `convex/weekend/ask.ts` is all of it.
 
 On a day of your own, a toy can ask for you. Under a message press "Let a toy ask by video" and pick one of the two toys. Hedra reads the message out loud and moves the toy's mouth to it, in about half a minute, and the film waits behind the link, above the same words. One Convex action does it: it asks for the voice, then for the film, and puts the film into Convex storage, so the page fills in by itself. The film goes when the day goes, and there is a cap on films a day. `convex/agents/film.ts` is all of it.
 

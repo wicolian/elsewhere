@@ -104,12 +104,21 @@ export const weekendTables = {
     y: v.number(),
     at: v.number(),
   }).index("by_weekend", ["weekend"]),
-  /** What you had a toy ask Dad, on film. It goes with the weekend. */
+  /** What you had a toy say, on film. It goes with the weekend, or a week after a real person got the link to it (`ask.ts`). */
   weekendFilms: defineTable({
     weekend,
     toy: words("blue", "pink"),
     says: v.string(),
     state: words("making", "ready", "failed"),
     file: v.optional(v.id("_storage")),
-  }).index("by_weekend", ["weekend"]),
+    /** Its voice, which is there long before the film. */
+    voice: v.optional(v.id("_storage")),
+    /** The link for a real person, what came back over it, and when all of it goes. */
+    token: v.optional(v.string()),
+    until: v.optional(v.number()),
+    isOpened: v.optional(v.boolean()),
+    answer: v.optional(v.object({ yes: v.boolean(), says: v.string() })),
+  })
+    .index("by_weekend", ["weekend"])
+    .index("by_token", ["token"]),
 };

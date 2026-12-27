@@ -105,6 +105,10 @@ export function Own({ shut, onReady }: { shut?: ReactNode; onReady?(): void }) {
   useEffect(() => {
     if (isReady || problem) onReady?.();
   }, [isReady, problem]);
+  // Whoever got a toy and sends one back comes here for that alone.
+  useEffect(() => {
+    if (isReady && canFilm && location.hash === "#toy") goSend();
+  }, [isReady, canFilm]);
   // Whoever lent a side is down at the code. The moment it is taken, the weekend is what matters.
   const phones = isReady ? dad.seen!.phones : 0;
   const before = useRef(0);

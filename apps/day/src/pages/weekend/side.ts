@@ -24,14 +24,14 @@ export const dadsServer = () => (second ??= new ConvexReactClient(import.meta.en
 const KEY = "elsewhere.weekend";
 /** `lent`: somebody has a link to it, and may be on their way. */
 export type Secrets = { mia: string; dad: string; lent?: true };
-const read = <Kept>(key: string): Kept | null => {
+export const read = <Kept>(key: string): Kept | null => {
   try {
     return JSON.parse(localStorage.getItem(key) ?? "null");
   } catch {
     return null;
   }
 };
-const keep = (key: string, value: unknown) => {
+export const keep = (key: string, value: unknown) => {
   try {
     localStorage.setItem(key, JSON.stringify(value));
   } catch {

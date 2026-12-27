@@ -1,15 +1,19 @@
-// Send a toy: it says your words on film, made for you by Hedra, and then Dad hears them and answers. If there can be no film,
-// Dad hears them all the same.
+// Send a toy: it says your words at once, and then Dad hears them and answers. Hedra makes a film of it meanwhile. Then it can go
+// to somebody real, too. If there can be no film and no voice, Dad hears the words all the same.
 import { useMutation, useQuery } from "convex/react";
 import { useEffect, useRef, useState } from "react";
 import { api } from "../../../convex/_generated/api";
 import { ASK_CHARS } from "../../../convex/sizes";
+import { BLUSHED, isRude } from "../../../convex/weekend/polite";
 import { sentence } from "../../live/problem";
+import { useVoice } from "../../live/speech/useVoice";
 import type { Toy as Name } from "../../live/types";
 import { visitor } from "../../live/visitor";
 import { Film } from "../day/Film";
 import { isCalm } from "../day/films";
 import { faceOf } from "./faces";
+import { Answered, useSent, Waiting } from "./Sent";
+import { soundAt, Talker } from "./Talker";
 import "./send-toy.css";
 
 const TOYS: { key: Name; name: string }[] = [
@@ -59,23 +63,53 @@ export function SendToy({ seat, ready, isHeld, tell }: Props) {
     hear(true);
     tell(words);
   };
-  const isFailed = film?.state === "failed" && film.id === mine;
+  const isMine = !!film && film.id === mine;
+  // Its voice is there long before the film. It speaks once by itself, and then it is Dad's turn.
+  const voice = useVoice();
+  const [spoke, speak] = useState<string | null>(null);
+  const isSpeaking = voice.state !== null;
+  const sayIt = (url: string) => voice.say(soundAt(url));
+  useEffect(() => {
+    if (!isMine || !film.voice || spoke === film.id) return;
+    speak(film.id);
+    // A phone that allows no sound now has a button for it, and Dad hears the words either way.
+    void sayIt(film.voice)
+      .catch(() => false)
+      .then((isPlaying) => isPlaying || pass(film.id, film.says));
+  }, [isMine, film?.voice]);
+  useEffect(() => {
+    if (isMine && !isSpeaking && spoke === film.id && !isAgain) pass(film.id, film.says);
+  }, [isSpeaking]);
+  const isFailed = film?.state === "failed" && isMine && !film.voice;
   useEffect(() => {
     if (isFailed) pass(film.id, film.says);
   }, [isFailed]);
-  const isThere = film?.state === "ready" && film.id === mine;
+  const link = useMutation(api.weekend.ask.link);
+  const { sent, keep, see, forget } = useSent();
+  const answer = sent?.answer;
+  /** They were here when the answer came. */
+  const [isAwaited, wait] = useState<string | null>(null);
+  useEffect(() => {
+    if (sent && !answer) wait(sent.token);
+  }, [sent, answer]);
+  const isThere = film?.state === "ready" && isMine;
+  const isNews = !!answer && isAwaited === sent!.token;
+  const isUnseen = !!answer && !sent!.isSeen;
   const place = useRef<HTMLElement>(null);
   // Half a minute is long. They may be back at the weekend, and this is what they asked for.
   useEffect(() => {
-    if (isThere && !isHeld)
+    if ((isThere && spoke !== film.id && !isHeld) || isUnseen)
       place.current?.scrollIntoView({ block: "nearest", behavior: isCalm() ? "auto" : "smooth" });
-  }, [isThere]);
+    if (isUnseen) see();
+  }, [isThere, isUnseen]);
   if (isOn === false) return null;
 
   async function go() {
     const says = text.trim();
     if (!says || isSending) return;
+    if (isRude(says)) return warn(BLUSHED);
     ready();
+    voice.ready();
     warn(null);
     send(true);
     try {
@@ -89,28 +123,75 @@ export function SendToy({ seat, ready, isHeld, tell }: Props) {
       send(false);
     }
   }
-  const shown = film && !isAgain && film.state !== "failed" ? film : null;
+  async function out() {
+    voice.ready();
+    try {
+      keep(await link({ seat: seat!, film: film!.id }));
+    } catch (error) {
+      warn(sentence(error));
+    }
+  }
+  // One that is out in the world stays here until they want another, whatever becomes of this weekend.
+  const shown = sent ?? (film && !isAgain && (film.state !== "failed" || film.voice) ? film : null);
+  const startOver = () => {
+    again(true);
+    forget();
+  };
+  const another = (
+    <button type="button" className="quiet" onClick={startOver}>
+      Say something else
+    </button>
+  );
   return (
     <section ref={place} className="send-toy" aria-label="Send a toy">
-      {shown?.state === "ready" && shown.url ? (
+      {shown && answer ? (
         <>
-          <Film
-            key={shown.id}
-            face={faceOf(shown.toy)}
-            url={shown.url}
-            play="Play your film"
-            isDue={shown.id === mine}
-            onEnd={() => shown.id === mine && pass(shown.id, shown.says)}
-          />
+          <Answered key={sent!.token} sent={sent!} voice={voice} isNews={isNews} />
+          <div className="send-words" role="status">
+            <p>You asked: “{shown.says}”</p>
+            <h2>“{answer.aloud}”</h2>
+            {another}
+          </div>
+        </>
+      ) : shown && (shown.voice || shown.url) ? (
+        <>
+          {shown.url && !isSpeaking ? (
+            <Film
+              key={shown.url}
+              face={faceOf(shown.toy)}
+              url={shown.url}
+              play="Play the film"
+              isDue={isMine && !sent && spoke !== film.id}
+              onEnd={() => isMine && pass(film.id, film.says)}
+            />
+          ) : (
+            <Talker
+              toy={shown.toy}
+              voice={voice}
+              play="Hear it"
+              hear={() => void sayIt(shown.voice!).catch(() => {})}
+            />
+          )}
           <div className="send-words">
             <h2>“{shown.says}”</h2>
-            <p>
-              Hedra made this film from your words.
-              {shown.id === mine && (isHeard ? " Dad has heard it." : " Dad answers when it ends.")}
-            </p>
-            <button type="button" className="quiet" onClick={() => again(true)}>
-              Send another
-            </button>
+            {sent ? (
+              <Waiting sent={sent} />
+            ) : (
+              <>
+                <p role="status">
+                  {film?.state === "making"
+                    ? "Hedra is making a film of it."
+                    : shown.url
+                      ? "Hedra has made a film of it."
+                      : "There is no film this time, but it can talk."}
+                  {isMine && isHeard && " Dad is answering above."}
+                </p>
+                <button type="button" className="go" onClick={() => void out()}>
+                  Send it to somebody real
+                </button>
+              </>
+            )}
+            {another}
           </div>
         </>
       ) : shown ? (
@@ -118,7 +199,7 @@ export function SendToy({ seat, ready, isHeld, tell }: Props) {
           <img className="send-face works" src={faceOf(shown.toy)} alt="" />
           <div className="send-words" role="status">
             <h2>“{shown.says}”</h2>
-            <p>Hedra is filming your words. It takes about half a minute.</p>
+            <p>The toy is learning your words.</p>
             <span className="send-bar" aria-hidden="true">
               <i />
             </span>
@@ -126,7 +207,7 @@ export function SendToy({ seat, ready, isHeld, tell }: Props) {
         </>
       ) : (
         <>
-          <div className="send-toys" role="radiogroup" aria-label="Who should ask him?">
+          <div className="send-toys" role="radiogroup" aria-label="Who should ask?">
             {TOYS.map(({ key, name }) => (
               <button
                 key={key}
@@ -147,12 +228,12 @@ export function SendToy({ seat, ready, isHeld, tell }: Props) {
               void go();
             }}
           >
-            <h2>Send a toy to ask Dad.</h2>
+            <h2>Let a toy ask for you.</h2>
             <p>
               {problem ??
                 (isFailed
                   ? "There was no film this time. Dad heard you anyway."
-                  : "It says your words on film, and he answers.")}
+                  : "Dad answers it. Then send it to somebody real.")}
             </p>
             <input
               id={FIELD}
@@ -160,7 +241,7 @@ export function SendToy({ seat, ready, isHeld, tell }: Props) {
               onChange={(event) => write(event.target.value)}
               onFocus={(event) => text === EXAMPLE && event.target.select()}
               maxLength={ASK_CHARS}
-              aria-label="What the toy should ask Dad"
+              aria-label="What the toy should ask"
               placeholder={EXAMPLE}
               enterKeyHint="send"
             />

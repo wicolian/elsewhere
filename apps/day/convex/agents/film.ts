@@ -77,30 +77,38 @@ export const shoot = internalAction({
   },
 });
 
-/** The toy says it, on film. Null when it could not, and somebody has heard of it then. */
+/**
+ * The toy says it, on film. Null when it could not, and somebody has heard of it then. With `sound` it says it in that voice,
+ * and otherwise Hedra finds one.
+ */
 export async function filmed(
   ctx: Pick<ActionCtx, "storage">,
   toy: Toy,
   says: string,
+  sound?: Blob | null,
 ): Promise<Id<"_storage"> | null> {
   try {
     const [voice, face] = await Promise.all([
-      job("elevenlabs-flash-v2", { text: says, voice_id: VOICES[toy] }, VOICE_MS),
+      sound ? null : job("elevenlabs-flash-v2", { text: says, voice_id: VOICES[toy] }, VOICE_MS),
       faceOf(toy),
     ]);
+    const audio = voice
+      ? { source: "asset", asset_id: voice.asset_id }
+      : { source: "url", url: await handed(sound!, "voice.mp3") };
     const made = await job(
       "hedra-avatar",
       {
         prompt: ACTS,
         start_image: { source: "url", url: face },
-        audio: { source: "asset", asset_id: voice.asset_id },
-        duration_ms: voice.duration_ms,
+        audio,
+        ...(voice ? { duration_ms: voice.duration_ms } : {}),
         aspect_ratio: "1:1",
         resolution: "540p",
       },
       FILM_MS,
     ).catch(async (error) => {
       // The voice is there already, so the toy still says it, only with its mouth shut.
+      if (!voice) throw error;
       await report("agents.film", error);
       return voice;
     });
@@ -144,12 +152,16 @@ async function job(model: string, input: object, patience: number): Promise<Made
   throw new Error(`${model} did not finish`);
 }
 
-/** Hedra only takes a picture that was handed to it. */
+/** Hedra only takes a picture or a sound that was handed to it. */
 async function faceOf(toy: string): Promise<string> {
   const picture = await fetch(`${env.APP_ORIGIN}/talk/toy-${toy}.jpg`);
   if (!picture.ok) throw new Error("no toy");
+  return await handed(await picture.blob(), "toy.jpg");
+}
+
+async function handed(file: Blob, name: string): Promise<string> {
   const body = new FormData();
-  body.append("file", await picture.blob(), "toy.jpg");
+  body.append("file", file, name);
   return (await ask<{ url: string }>("/files", { method: "POST", body })).url;
 }
 

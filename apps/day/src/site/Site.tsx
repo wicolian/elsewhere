@@ -20,6 +20,7 @@ const Connect = lazy(() => import("../pages/Connect").then((m) => ({ default: m.
 const New = lazy(() => import("../pages/New").then((m) => ({ default: m.New })));
 const Privacy = lazy(() => import("../pages/Privacy").then((m) => ({ default: m.Privacy })));
 const Reply = lazy(() => import("../pages/Reply").then((m) => ({ default: m.Reply })));
+const Toy = lazy(() => import("../pages/Toy").then((m) => ({ default: m.Toy })));
 const Team = lazy(() => import("../pages/team/Team"));
 const WhatIf = lazy(() => import("../pages/weekend/WhatIf"));
 const Docs = lazy(() => import("../docs/Docs"));
@@ -54,6 +55,7 @@ export function Site() {
               <Route path="/calendar" component={server ? Bring : Lost} />
               <Route path={/^\/connect\/(?<service>calendar|mail)\/?$/} component={server ? Connect : Lost} />
               <Route path="/r/:token" component={server ? Reply : Lost} />
+              <Route path={/^\/toy(?:\.html)?\/?$/} component={server ? Toy : Lost} />
               <Route path={/^\/team(?:\/[a-z0-9]+){0,2}\/?$/} component={server ? Team : Lost} />
               <Route path={/^\/what-if(?:\/[a-z0-9]+)?\/?$/} component={server ? WhatIf : Lost} />
               <Route path="/days" component={Days} />

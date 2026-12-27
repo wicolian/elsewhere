@@ -11,6 +11,7 @@ const PAGES = [
   "calendar",
   "connect",
   "r",
+  "toy.html",
   "days",
   "sign-in",
   "callback",

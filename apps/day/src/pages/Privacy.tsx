@@ -59,8 +59,13 @@ export function Privacy() {
               loud and makes the video. The video is kept with your day and deleted with it.
             </p>
             <p>
-              On the front page it is the same with what you type for Dad. That video goes with the weekend,
-              two days after you last played.
+              On the front page ElevenLabs gets the words too, for the toy’s voice. Voice and video go with
+              the weekend, two days after you last played.
+            </p>
+            <p>
+              Unless you make a link for somebody real. Then we keep the toy and their answer for seven days,
+              and whoever has the link can see both. We ask for no name, and we send nothing to anybody
+              ourselves.
             </p>
           </details>
           <details>

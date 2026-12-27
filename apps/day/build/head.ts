@@ -1,6 +1,7 @@
 import { examples } from "./examples.ts";
 import { fixes } from "./fixes.ts";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { fileURLToPath } from "node:url";
@@ -44,6 +45,10 @@ export function head(): Plugin {
       if (id === "\0virtual:examples")
         return `export const { store, install, fixes } = ${JSON.stringify({ ...examples(), fixes: fixes() })};`;
     },
+    writeBundle({ dir }) {
+      const page = readFileSync(join(dir!, "index.html"), "utf8");
+      writeFileSync(join(dir!, "toy.html"), toyPage(page));
+    },
     transformIndexHtml: {
       order: "post",
       async handler(html, { bundle }) {
@@ -60,6 +65,27 @@ export function head(): Plugin {
       },
     },
   };
+}
+
+/** What a chat shows of a link to a toy. It is the same page, only with a card of its own: a chat runs no script. */
+function toyPage(html: string): string {
+  const say = (page: string, [was, is]: [RegExp, string]) => {
+    if (!was.test(page)) throw new Error(`The page has no ${was} for the card of a toy`);
+    return page.replace(was, is);
+  };
+  const says = "Tap yes or no, and it passes that on.";
+  return (
+    [
+      [/(property="og:title" content=")[^"]*/, "$1A toy has a question for you"],
+      [/(property="og:description"\s+content=")[^"]*/, `$1${says}`],
+      [/(name="description"\s+content=")[^"]*/, `$1${says}`],
+      [/card\.jpg/, "toy-card.jpg"],
+      [/(property="og:url" content=")[^"]*/, `$1${SITE}/toy.html`],
+      [/<title>[^<]*/, "<title>A toy has a question for you"],
+      // The pictures of the front page.
+      [/<link rel="preload" as="image"[^>]*>\s*/g, ""],
+    ] satisfies [RegExp, string][]
+  ).reduce(say, html);
 }
 
 /** Which of the lines in `MORE` have a clip by now. Without one his voice is made when somebody wants to hear it. */

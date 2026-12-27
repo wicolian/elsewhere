@@ -165,7 +165,7 @@ export function reasons(real: Day, day: Day, plan: Plan, isWhole: boolean, said:
     return { label, says: more ? all.slice(0, most).join(", ") : list(all), more };
   };
   return [
-    few("Stays", stays),
+    few("Stays", inLine(stays)),
     few("Changes", inLine([...care.slice(0, 1), ...gives, ...care.slice(1)])),
     { label: "Not today", says: list(lost.map(title)) },
     asks.length

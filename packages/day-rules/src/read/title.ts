@@ -18,7 +18,7 @@ const LEADS = wordsOf(
   "me, a, an, the, at, in, on, of, some, my, our, see, see the, another, coming, with, for",
 );
 const TRAILS = wordsOf(
-  "today, tomorrow, tonight, this morning, this afternoon, this evening, in the morning, in the afternoon, in the evening, near, near there, there, coming, again, please, too, as well, or so, sharp, actually, sometime, some time, first thing, ideally, hopefully, me, late",
+  "today, tomorrow, tonight, this morning, this afternoon, this evening, in the morning, in the afternoon, in the evening, near, near there, there, coming, again, please, too, as well, or so, sharp, actually, sometime, some time, anytime, any time, across town, first thing, ideally, hopefully, me, late",
   "at, on, in, from, for, by, around, about, between, and, then, with, is, are, was, start, starts, i, so, because, before that, after that, before, after, afterwards, until, till, the, a, to, my, our",
 );
 const longestFirst = (all: string[]) =>

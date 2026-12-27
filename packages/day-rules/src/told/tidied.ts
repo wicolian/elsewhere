@@ -5,7 +5,7 @@ import { bareName } from "./amiss.ts";
 import { isOffer } from "./offer.ts";
 import { minuteIn } from "./told.ts";
 import { Words } from "./words.ts";
-import type { Told, ToldNews, ToldThing } from "./told.ts";
+import type { Told, ToldNews, ToldPerson, ToldThing } from "./told.ts";
 
 const SOON = 3 * 60,
   HALF_DAY = 12 * 60,
@@ -70,7 +70,7 @@ const POWER = /\b(?:power|electricity)\b/i,
     /\b(?:stand.?up|demo|meeting|call|1:1|one.to.one|sync|review|interview|presentation|webinar|zoom|teams)\b/i;
 /** Whoever buys your trailer does not go to the sports day for you. */
 const STRANGER =
-  /\b(?:guy|buyer|seller|driver|agent|student|pupil|customer|client|receptionist|tenant|courier|inspector|examiner)$/i;
+  /\b(?:guy|buyer|seller|driver|agent|student|pupil|customer|client|receptionist|tenant|courier|inspector|examiner|c[efot]o|chair(?:man|woman)?|accountant|solicitor|lawyer|landlord|landlady|investor|professor)$/i;
 const BIG_DAY = /\b(?:fair|f[eê]te|festival|market|party|wedding|gala|bazaar|fundraiser|open day|show)\b/i;
 const JOBS =
     "barista|receptionist|chef|cook|waiter|waitress|colleague|coworker|assistant|manager|cashier|bartender|nurse|driver|intern",
@@ -119,6 +119,43 @@ export const isFetchedAgain = (told: ToldThing, all: readonly ToldThing[]) =>
   FETCH_FROM.test(told.title) &&
   all.some((one) => BRING_TO.test(one.title) && !one.end && isSameTrip(one, told));
 
+const isTheirJob = ({ title, start, end }: ToldThing, text: string) =>
+  title.toLowerCase() === HEADING.exec(text)?.groups?.said?.toLowerCase() &&
+  (minuteIn(end) ?? 0) - (minuteIn(start) ?? 0) >= SOON;
+/** "Shift 7 till 11" is over at eleven in the morning, not at night. */
+const SEVEN_TILL_ELEVEN =
+  /(?<![\d:.])(\d{1,2}) ?(?:-|to|till|til|until) ?(\d{1,2})(?![\d:.]| ?(?:[ap]\.?m|at night|in the evening|tonight))/i;
+const sameHalf = ({ said, start, end }: ToldThing) => {
+  const [, from, till] = SEVEN_TILL_ELEVEN.exec(said)!.map(Number),
+    starts = minuteIn(start),
+    ends = minuteIn(end);
+  return starts === from! * 60 && ends === (till! + 12) * 60 && till! > from!
+    ? `${String(till).padStart(2, "0")}:00`
+    : end;
+};
+/** "She has my two from three" */
+const MY_TWO =
+  /^(?:my |the |our |your )?(?:two|three|four|[234]|both|little ones?|lot)(?: kids| children)?$/i;
+/** "Collect Mum from hospital anytime", "Lunch with Sarah across town" and "Van at 8": where and when stand next to it. */
+const inFewer = (one: ToldThing) => {
+  const title = one.title
+      .replace(/ [\u2013\u2014] /g, ", ")
+      .replace(/ (?:anytime|any time|across town|at mine|at some point)(?: today)?$/i, ""),
+    timed = isTimed(one) ? title.replace(AT_TEN, "") : title;
+  return PLAYS_AT.exec(title)?.groups?.what ?? (isAction(title) ? title : timed.replace(COMES, ""));
+};
+/** "Play piano at daughter's recital" */
+const PLAYS_AT =
+  /^play (?:the )?(?:piano|guitar|violin|cello|drums|organ|flute|trumpet) (?:at|for|in) (?<what>.+)$/i;
+/** "Power cut till 1" began before anybody wrote it down. */
+const isOnlyTill = ({ said, from, until }: ToldNews) =>
+  !!from &&
+  !!until &&
+  /\b(?:un)?till?\b/i.test(said) &&
+  !/\b(?:from|since|after|between)\b/i.test(said) &&
+  !new Words(said).hours().has(minuteIn(from)! % HALF_DAY);
+const kids = (name: string) => (MY_TWO.test(name) ? "kids" : name);
+
 /**
  * A reader writes down everything as something to do. "Head chef." is who is talking, the taxi to the hospital is the way there,
  * and while Dad is at his dialysis nobody sits next to him who only drives him. None of that is lost: it stays as words that
@@ -127,11 +164,21 @@ export const isFetchedAgain = (told: ToldThing, all: readonly ToldThing[]) =>
 export function tidied(text: string, read: Told): Told {
   const given: Told = {
     ...read,
-    things: read.things.map((one) =>
-      isAction(one.title) || /['\u2019]s \S+ /.test(one.title)
-        ? one
-        : { ...one, title: one.title.replace(COMES, "") },
-    ),
+    people: read.people.map((one) => (MY_TWO.test(one.name) ? { ...one, name: "kids", role: "child" } : one)),
+    news: read.news.map((one) => ({
+      ...one,
+      ...(one.with ? { with: one.with.map(kids) } : {}),
+      from: isOnlyTill(one) ? null : one.from,
+    })),
+    things: read.things.map((one) => ({
+      ...one,
+      ...(one.with ? { with: one.with.map(kids) } : {}),
+      ...(SEVEN_TILL_ELEVEN.test(one.said) ? { end: sameHalf(one) } : {}),
+      // "Barber. booked 10 to 6." is not in the chair.
+      ...(isTheirJob(one, text)
+        ? { title: `${one.title} work`, place: "work" as const }
+        : { title: inFewer(one) }),
+    })),
   };
   const hours = new Words(text).hours();
   /** Jonas is ill, and the bakery opens. */
@@ -278,12 +325,18 @@ export function tidied(text: string, read: Told): Told {
     new RegExp(`^(?:my |our |the )?${literal(one.title)}\\b`, "i").test(one.said.trim());
   /** "Rosa starts at 9" is when Rosa is there. */
   const isTheirStart = (one: ToldThing) =>
-    /^(?:my |our )?\S+ (?:starts?|begins?|clocks in)$/i.test(one.title) &&
+    /^(?:the |my |our )?\S+ (?:(?:starts?|begins?|clocks in)$|(?:has|have|watches|minds|looks after|takes) )/i.test(
+      one.title,
+    ) &&
     !one.end &&
     told.people.some(
       ({ name, role }) =>
         role === "adult" && one.title.toLowerCase().startsWith(bareName(name).toLowerCase()),
     );
+  /** "Childminder just texted, she's sick" is news about her. Seeing her was never on the list. */
+  const isOnlyThem = (one: ToldThing) =>
+    told.people.some(({ name }) => bare(name) === bare(one.title)) &&
+    told.news.some(({ said, what }) => what !== "nothing" && said.trim() === one.said.trim());
   const isTheirRest = (one: ToldThing) =>
     (THEIR_REST.test(one.title) || THEIR_DAY.test(one.title)) &&
     !(one.start && one.end) &&
@@ -352,6 +405,9 @@ export function tidied(text: string, read: Told): Told {
       if (isTheirs && CARER.test(one.said)) return { ...one, who: null, with: [childOf(told)] };
       if (isTheirs && A_COLLEAGUE_IN.test(one.said)) return { said: one.said, why: one.why, what: "nothing" };
     }
+    // Somebody has a charger to lend. The laptop is fine.
+    if (/\b(?:borrow|lend|spare|has|have|got)\b.*\bcharger\b/i.test(one.said))
+      return { said: one.said, why: one.why, what: "nothing" };
     // Whoever is on call can't be asked, and that is all it is.
     if (
       one.what === "cannot" &&
@@ -402,6 +458,7 @@ export function tidied(text: string, read: Told): Told {
       isActAtTheParty(one) ||
       isTheirRest(one) ||
       isTheirStart(one) ||
+      isOnlyThem(one) ||
       isPartOf(one) ||
       isTheirArrival(one) ||
       isTheNews(one) ||
@@ -417,7 +474,16 @@ export function tidied(text: string, read: Told): Told {
       });
   }
   const thereFrom = [...text.matchAll(THERE_FROM)].map(({ groups }) => groups!.hour!.replace(".", ":"));
-  const people = told.people.map((one) => {
+  // The examiner's train is late, and the examiner picks up nobody's mum.
+  const strangers: ToldPerson[] = told.news.flatMap(({ who }) =>
+    who &&
+    STRANGER.test(who) &&
+    !told.people.some(({ name }) => bareName(name).toLowerCase() === bareName(who).toLowerCase())
+      ? [{ name: who, role: "adult" as const, side: "work" as const, helps: false }]
+      : [],
+  );
+  const everybody: readonly ToldPerson[] = [...told.people, ...strangers];
+  const people = everybody.map((one) => {
     // "Son can help after school": old enough for that.
     if (
       one.role === "child" &&

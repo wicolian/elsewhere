@@ -56,10 +56,17 @@ export const KINDS: readonly Kind[] = [
     light: true,
   }),
   kind("health visitor, nurse visit, home visit", "home", 45, 8, 18, { firm: ["place"] }),
-  kind("plumber, electrician, delivery, gas man, engineer visit, handyman, wait for", "home", 120, 8, 16, {
-    firm: ["place"],
-    light: true,
-  }),
+  kind(
+    "plumber, electrician, roofer, roofers, decorator, decorators, builders, tiler, delivery, gas man, engineer visit, handyman, wait for",
+    "home",
+    120,
+    8,
+    16,
+    {
+      firm: ["place"],
+      light: true,
+    },
+  ),
   // Before the clinics and the food: a shift at the hospital is a job, and so is closing the cafe.
   kind("shift", "work", 480, 6, 22, { weight: 2, firm: ["time", "place"], routine: true }),
   kind("open the, close the, open up, close up, opening up, closing up", "work", 60, 6, 22, {
@@ -95,6 +102,7 @@ export const KINDS: readonly Kind[] = [
   kind("graduation", "other", 120, 9, 18, { weight: 3, ...YOUR_BODY }),
   kind("wedding, funeral, ceremony, christening", "worship", 120, 10, 18, { weight: 3, ...TICKET }),
   kind("stand-up, standup, stand up, daily, scrum", "online", 15, 8, 12, { routine: true, job: true }),
+  kind("inspection, audit, fire drill", "work", 60, 8, 17, { weight: 2, firm: CARE }),
   kind("photo shoot, photoshoot, photos", "work", 90, 9, 18, { weight: 2 }),
   kind("job interview, interview", "work", 60, 8, 18, { weight: 3, ...YOURS }),
   // Your supervisor wants to see you, and not whoever has time.

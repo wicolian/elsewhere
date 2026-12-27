@@ -101,3 +101,65 @@ it("collects the cake before the shop shuts", () => {
   });
   expect(find(day, /cake/)!.end).toBe(10 * 60);
 });
+
+it("reads 'shift 7 till 11, then the health visitor' as a morning, whatever half of the day was written down", () => {
+  const day = dayOf("shift 7 till 11 then health visitor coming 1130", {
+    things: [
+      thing("shift 7 till 11", "Shift", { place: "work", start: "07:00", end: "23:00" }),
+      thing("health visitor coming 1130", "Health visitor", { place: "home", start: "11:30" }),
+    ],
+  });
+  expect(find(day, /shift/i)!.end).toBe(11 * 60);
+  expect(problems(day)).toEqual([]);
+});
+
+it("has a barber working, and never over a screen or in somebody else's chair", () => {
+  const text = "Barber. booked 10 to 6. lunch with my dad at 1";
+  const day = dayOf(text, {
+    people: [{ name: "Dad", role: "adult", side: "home" }],
+    things: [
+      thing("booked 10 to 6", "Barber", { start: "10:00", end: "18:00" }),
+      thing("lunch with my dad at 1", "Lunch with Dad", { place: "food", start: "13:00", with: ["Dad"] }),
+    ],
+  });
+  const works = day.things.filter(({ place }) => place === "work");
+  expect(works.length).toBeGreaterThan(0);
+  const plans = TEMPERS.flatMap(({ key }) => plan(day, key).day.things);
+  expect(plans.filter(({ title, place }) => /barber/i.test(title) && place === "online")).toEqual([]);
+});
+
+it("does not have the CEO do the stand-up, or the examiner fetch your mum", () => {
+  const day = dayOf(
+    "standup 9:30, demo to the CEO 9:40, examiner's train is late, pick up mum at the airport 9:30",
+    {
+      people: [
+        { name: "CEO", role: "adult", side: "work" },
+        { name: "Mum", role: "adult", side: "home" },
+      ],
+      things: [
+        thing("standup 9:30", "Standup", { place: "work", start: "09:30" }),
+        thing("demo to the CEO 9:40", "Demo to the CEO", { place: "work", start: "09:40", with: ["CEO"] }),
+        thing("pick up mum at the airport 9:30", "Pick up Mum from the airport", {
+          ...{ place: "airport", start: "09:30", with: ["Mum"] },
+        }),
+      ],
+      news: [news("cannot", "examiner's train is late", { who: "examiner" })],
+    },
+  );
+  expect(problems(day).length).toBeGreaterThan(0);
+  const doers = TEMPERS.flatMap(({ key }) => {
+    const { day: now } = plan(day, key);
+    return now.things.map(({ doer }) => nameOf(now, doer));
+  });
+  expect(doers.filter((name) => /ceo|examiner/i.test(name))).toEqual([]);
+});
+
+it("does not put 'anytime' or 'across town' in the name of a thing", () => {
+  const { day } = read("collect my mum from hospital anytime after 2, lunch with Sarah 12.30 across town", {
+    minute: 8 * 60,
+  });
+  expect(day.things.map(({ title }) => title).sort()).toEqual([
+    "Collect Mum from hospital",
+    "Lunch with Sarah",
+  ]);
+});

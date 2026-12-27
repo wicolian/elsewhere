@@ -21,6 +21,11 @@ const VISIT: Matters[] = ["gone", "time", "place"];
 /** Who is waiting, from the name of the thing. The first one that fits. `the $1` is the word that was found. */
 const WAITING: [RegExp, string, Matters[]][] = [
   [/\b(client|customer)s?\b/i, "the $1", ALL],
+  [
+    /\b(?:barber|hairdresser|florist|mechanic|plumber|electrician|gardener|cleaner|builder|photographer|baker) work$/i,
+    "your customers",
+    ALL,
+  ],
   [/\b(boss|manager)\b/i, "your $1", ALL],
   [/\bshift\b|^(?:open|close) (?:the|up)\b|\b(?:lunch|dinner) (?:service|rush)\b/i, "your boss", ALL],
   [/^teach(?:ing)?\b|\boffice hours\b/i, "your students", ALL],

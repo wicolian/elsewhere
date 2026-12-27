@@ -137,6 +137,9 @@ const isCaredFor = (day: Day, person: Person) =>
   day.things.some((one) => one.with.includes(person.key) && isCare(one.title) && isNamedIn(one, person));
 
 /** Can this person do it instead of whoever does it now? Priya can't do your call with Priya, and Sam can't pick up Sam. */
+/** Dad is on that train himself. */
+const PARENTS = /\bparents(?! evening)\b(?!['\u2019])/i,
+  A_PARENT = /^(?:my |your )?(?:mum|mom|mother|dad|father)$/i;
 export function canTake(day: Day, thing: Thing, who: string): boolean {
   const person = personOf(day, who);
   if ((person?.role !== "adult" && person?.role !== "you") || isCrowd(person)) return false;
@@ -145,6 +148,7 @@ export function canTake(day: Day, thing: Thing, who: string): boolean {
     !isFixed(day, thing, "who") &&
     (person.role === "you" ||
       (!isNamedIn(thing, person) &&
+        !(PARENTS.test(thing.title) && A_PARENT.test(person.name)) &&
         isOnTheirSide(day, thing, person) &&
         isThere(day, thing, who) &&
         !isOnTheirWay(day, thing, who) &&

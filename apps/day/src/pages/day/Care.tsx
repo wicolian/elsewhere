@@ -1,4 +1,4 @@
-import { clock, canDoNothing, nameOf, originOf, type Day, type Thing } from "day-rules";
+import { clock, canDoNothing, inside, nameOf, originOf, type Day, type Thing } from "day-rules";
 import { hourPos, type Model } from "../../land";
 import { title } from "./captions";
 
@@ -52,12 +52,23 @@ export function Care({ model, row = false, than, open, names = false }: Props) {
     return visits;
   };
   if (row) {
+    // "The cafe closes early": the same hands, and other hours.
+    const isMoved = (t: Thing) => {
+      const was = model.real?.things.find((b) => b.key === t.key);
+      return (
+        !!was &&
+        was.doer === t.doer &&
+        (was.start !== t.start || was.end !== t.end) &&
+        !care.some((o) => o.key !== t.key && originOf(o.key) === originOf(t.key))
+      );
+    };
     const shifts = together(
       care.filter(
         (t) =>
           who(t) &&
-          model.real?.things.find((b) => b.key === t.key)?.doer !== t.doer &&
-          (t.doer !== "you" || model.real?.things.some((b) => originOf(b.key) === originOf(t.key))),
+          (isMoved(t) ||
+            (model.real?.things.find((b) => b.key === t.key)?.doer !== t.doer &&
+              (t.doer !== "you" || model.real?.things.some((b) => originOf(b.key) === originOf(t.key))))),
       ),
     );
     const there = than ? together(than.things.filter((t) => t.light && t.state === "on").sort(early)) : [];
@@ -97,9 +108,9 @@ export function Care({ model, row = false, than, open, names = false }: Props) {
               >
                 <span>
                   <Face ink={actor.ink} />
-                  {actor.name}
+                  {isMoved(t) && !child(t) ? `${t.title}, ${clock(t.start)} to ${clock(t.end)}` : actor.name}
                   {child(t) && (shifts.length === 1 || x(t.end) - x(t.start) > 99)
-                    ? " with " + child(t)!.name
+                    ? " with " + inside(child(t)!.name)
                     : ""}
                 </span>
               </span>
@@ -136,7 +147,7 @@ export function Care({ model, row = false, than, open, names = false }: Props) {
   const first = care[0]!;
   return (
     <div className="care">
-      <strong>{child(first)?.name ? "Who stays with " + child(first)!.name : first.title}</strong>
+      <strong>{child(first)?.name ? "Who stays with " + inside(child(first)!.name) : first.title}</strong>
       <div>
         {together(care).map((t) => (
           <span key={t.key} className={unavailable(t) ? "unavailable" : ""}>

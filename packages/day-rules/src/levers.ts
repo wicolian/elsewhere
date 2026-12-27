@@ -101,7 +101,7 @@ const TALK =
 const BROUGHT = /\b(?:orders?|delivery|deliveries|doors|soundcheck|gig)\b|^play$/i;
 /** Nobody cuts hair over a screen. */
 const ON_YOU =
-  /\b(?:grooms?|brides?|best man|hair\w*|haircuts?|barber|nails?|manicure|massage|facial|tattoo|waxing|fittings?|trim|colour|dye)\b/i;
+  /\b(?:grooms?|brides?|best man|hair\w*|haircuts?|barber|nails?|manicure|massage|facial|tattoo|waxing|fittings?|trim|colour|dye|(?:hairdresser|chef|cook|baker|florist|nurse|carer|mechanic|plumber|electrician|gardener|cleaner|driver|waiter|waitress|builder|photographer|vet|midwife) work)\b/i;
 /** What went wrong took the screen with it. */
 const NO_SCREEN =
   /\b(?:laptop|computer|internet|wi-?fi|broadband|router|no power|power(?:['’]s| is| has)? (?:gone|out|cut)|power cut|blackout|docker|database|db|servers?)\b/i;

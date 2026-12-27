@@ -172,4 +172,6 @@ const DESKS: readonly [RegExp, string][] = [
     "The engineer",
   ],
 ];
-export const deskOf = (title: string) => DESKS.find(([word]) => word.test(title))?.[1] ?? null;
+/** "Barber work" is what the barber does all day. Nobody else has to say yes to it. */
+export const deskOf = (title: string) =>
+  / work$/i.test(title) ? null : (DESKS.find(([word]) => word.test(title))?.[1] ?? null);

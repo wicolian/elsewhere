@@ -3,7 +3,6 @@
 // does is in `agents/planner.ts`. How the model is reached, and what it cost, is here.
 import { getServiceToken } from "convex/server";
 import { v } from "convex/values";
-import { canBeOutdone, plan, promise, TEMPERS } from "day-rules";
 import type { Day } from "day-rules";
 import { internal } from "./_generated/api";
 import { internalAction } from "./_generated/server";
@@ -13,6 +12,7 @@ import { askTheFriends } from "./agents/friends";
 import { onHedra } from "./agents/hedra";
 import { plan as letPlan } from "./agents/planner";
 import type { Brief, Job } from "./agents/planner";
+import { getReady, lookAt, readyDays } from "./agents/ready";
 import { compareThem, known } from "./compare";
 import type { Known } from "./compare";
 import { GATEWAY } from "./gateway";
@@ -32,7 +32,7 @@ export const work = internalAction({
   handler: (ctx, { ask }) =>
     watched("think.work", async () => {
       const began = Date.now(),
-        same = known();
+        same = known(readyDays());
       try {
         for (let isFirst = true; await round(ctx, ask, same, isFirst ? began : null); isFirst = false);
       } finally {
@@ -92,13 +92,7 @@ const SENT_MS = 350;
  */
 async function lookAhead(day: Day, its: Piece) {
   await soon(SENT_MS);
-  its.piece({ name: "look ahead", op: "day.rules" }, () => {
-    for (const { key } of TEMPERS) {
-      const { day: made } = plan(day, key);
-      promise(key, day, made);
-      canBeOutdone(day, { key, day: made });
-    }
-  });
+  its.piece({ name: "look ahead", op: "day.rules" }, () => lookAt(day));
 }
 const soon = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
@@ -114,8 +108,8 @@ async function whenAllAreDone(ctx: ActionCtx, ask: Id<"asks">): Promise<boolean>
   return false;
 }
 
-/** Does nothing but load this file, see `awake.ts`. */
-export const warmUp = internalAction({ args: {}, handler: async () => {} });
+/** Loads this file, and looks at the day most people see first. See `awake.ts`. */
+export const warmUp = internalAction({ args: {}, handler: async () => getReady() });
 
 export type Model = {
   providerId: string;

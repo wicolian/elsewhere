@@ -10,6 +10,7 @@ import { z } from "zod";
 import { internal } from "../_generated/api";
 import { action, internalAction } from "../_generated/server";
 import { refuse } from "../access";
+import { getReady } from "../agents/ready";
 import { DAD_MS, DAD_ROUNDS, DAD_SAYS, SPEND_PER_TALK } from "../limits";
 import { report, watched } from "../report";
 import { costOf, howWeAsk, theModel } from "../think";
@@ -38,8 +39,8 @@ const does = z.object({
 /** What he knows by heart does not wait for a slow model. */
 const KNOWN_MS = 6000;
 
-/** Does nothing but load this file, see `awake.ts`. */
-export const warmUp = internalAction({ args: {}, handler: async () => {} });
+/** Loads this file. The same server may be asked for the eight, so it gets ready for that too. See `awake.ts`. */
+export const warmUp = internalAction({ args: {}, handler: async () => getReady() });
 
 /** You say something to him. He is done when his answer is on the weekend, where every phone of his sees it. */
 export const tell = action({

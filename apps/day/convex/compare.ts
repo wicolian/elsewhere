@@ -47,15 +47,24 @@ export const plans = internalAction({
 
 /** The same day is the same object. What the rules find out about a day is kept with the object, and it takes them long. */
 export type Known = (day: Day) => Day;
-export function known(): Known {
-  const days = new Map<string, Day>();
+/** `ready`: days that somebody has looked at before. */
+export function known(ready: readonly Day[] = []): Known {
+  const days = new Map(ready.map((day) => [asText(day), day]));
   return (day) => {
-    const all = JSON.stringify(day),
+    const all = asText(day),
       had = days.get(all);
     if (!had) days.set(all, day);
     return had ?? day;
   };
 }
+
+/** The same for the same day, whatever order its parts were sent in. */
+const asText = (day: Day) =>
+  JSON.stringify(day, (_, part: unknown) =>
+    part && typeof part === "object" && !Array.isArray(part)
+      ? Object.fromEntries(Object.entries(part).sort(([a], [b]) => (a < b ? -1 : 1)))
+      : part,
+  );
 
 /** `order`: how somebody who has looked at all of them would tell them, on a day that no rule understands. */
 export async function compareThem(

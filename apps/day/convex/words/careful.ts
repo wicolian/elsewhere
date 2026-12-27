@@ -21,6 +21,7 @@ import {
 } from "../limits";
 import { report, watched } from "../report";
 import { costOf, howWeAsk, theModel } from "../think";
+import { getReady } from "../agents/ready";
 import { asAFriend } from "./friend";
 import { withChange, withSense } from "./sense";
 
@@ -77,12 +78,13 @@ export const words = internalAction({
     }),
 });
 
-/** Does nothing but load all of this, see `awake.ts`. */
+/** Loads all of this. The same server may be asked for the eight, so it gets ready for that too. See `awake.ts`. */
 export const warm = internalAction({
   args: {},
   returns: v.null(),
   handler: async () => {
     await theModel(process.env.READER_MODEL);
+    getReady();
     return null;
   },
 });

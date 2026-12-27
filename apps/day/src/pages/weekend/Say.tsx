@@ -28,11 +28,9 @@ type Props = {
   isOver: boolean;
   /** `SING` stands above the weekend already. */
   isSingAbove: boolean;
-  /** To the toys, where they are out of sight. */
-  goSend?: () => void;
   send(text: string): Promise<unknown>;
 };
-export function Say({ ref, voice, ask, isReady, hasChoir, isOver, isSingAbove, goSend, send }: Props) {
+export function Say({ ref, voice, ask, isReady, hasChoir, isOver, isSingAbove, send }: Props) {
   const hasMic = useQuery(api.voice.on);
   const [text, write] = useState("");
   const [isOut, set] = useState(false);
@@ -128,11 +126,6 @@ export function Say({ ref, voice, ask, isReady, hasChoir, isOver, isSingAbove, g
             {one}
           </button>
         ))}
-        {goSend && !isOver && !hasChoir && (
-          <button type="button" onClick={goSend}>
-            Send a toy
-          </button>
-        )}
       </div>
       <Notice says={problem} close={() => tell(null)} />
     </form>

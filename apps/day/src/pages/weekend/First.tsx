@@ -4,6 +4,7 @@ import { START, type Person } from "../../../convex/weekend/fit";
 import { LINES } from "../../../convex/weekend/lines";
 import { GAME } from "../home/pitch";
 import { Board } from "./Board";
+import { Sign } from "./Sign";
 import type { ThingId } from "./side";
 
 const Weekend = ({ of }: { of: Person }) => (
@@ -45,8 +46,11 @@ const Say = () => (
 
 export const First = () => (
   <>
-    <h1>{GAME.title}</h1>
-    <p className="weekend-lead">{GAME.lead}</p>
+    <div className="weekend-title">
+      <h1>{GAME.title}</h1>
+      <p className="weekend-lead">{GAME.lead}</p>
+      <Sign />
+    </div>
     <div className="weekend-pair first">
       <section className="weekend-phone">
         <Dad />

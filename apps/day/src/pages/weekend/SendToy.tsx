@@ -7,8 +7,9 @@ import { ASK_CHARS } from "../../../convex/sizes";
 import { sentence } from "../../live/problem";
 import type { Toy as Name } from "../../live/types";
 import { visitor } from "../../live/visitor";
-import { faceOf, Film } from "../day/Film";
+import { Film } from "../day/Film";
 import { isCalm } from "../day/films";
+import { faceOf } from "./faces";
 import "./send-toy.css";
 
 const TOYS: { key: Name; name: string }[] = [
@@ -21,7 +22,8 @@ const FIELD = "toy-says";
 /** From somewhere else on the page to here. */
 export function goSend() {
   const field = document.getElementById(FIELD);
-  field?.focus({ preventScroll: true });
+  // On a phone the keyboard would hide the button, and there are words in it already.
+  if (matchMedia("(pointer: fine)").matches) field?.focus({ preventScroll: true });
   document
     .querySelector(".send-toy")
     ?.scrollIntoView({ block: "center", behavior: isCalm() ? "auto" : "smooth" });
@@ -68,7 +70,7 @@ export function SendToy({ seat, ready, isHeld, tell }: Props) {
     if (isThere && !isHeld)
       place.current?.scrollIntoView({ block: "nearest", behavior: isCalm() ? "auto" : "smooth" });
   }, [isThere]);
-  if (!isOn || !seat) return null;
+  if (isOn === false) return null;
 
   async function go() {
     const says = text.trim();
@@ -162,7 +164,7 @@ export function SendToy({ seat, ready, isHeld, tell }: Props) {
               placeholder={EXAMPLE}
               enterKeyHint="send"
             />
-            <button type="submit" className="go" disabled={isSending || !text.trim()}>
+            <button type="submit" className="go" disabled={!seat || isSending || !text.trim()}>
               Film my words
             </button>
           </form>

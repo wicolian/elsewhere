@@ -1,13 +1,13 @@
 import { inside } from "day-rules";
 import { useEffect, useRef, useState } from "react";
 import type { Letter, Toy } from "../../live/types";
+import { faceOf } from "../weekend/faces";
 import "./film.css";
 
 const TOYS: { key: Toy; name: string }[] = [
   { key: "blue", name: "The toy with the blue cap" },
   { key: "pink", name: "The toy in the pink shirt" },
 ];
-export const faceOf = (toy: Toy) => `/talk/toy-${toy}.jpg`;
 
 /** A toy says the message. It never starts by itself: whoever opens a link may sit in a quiet room. */
 export function Film({

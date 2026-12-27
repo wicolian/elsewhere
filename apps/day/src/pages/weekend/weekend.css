@@ -796,6 +796,59 @@ button.dad-sound:hover::before {
   font-size: 17px;
   color: var(--ink-3);
 }
+/* Beside the title where there is room, so that the weekend stays where it was. */
+@media (min-width: 1000px) {
+  .weekend-title:has(.toy-sign) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 24px;
+    max-width: calc(888px + 2 * var(--edge));
+    margin-inline: auto;
+    padding-inline: var(--edge);
+  }
+  .weekend-title:has(.toy-sign) > :is(h1, .weekend-lead) {
+    grid-column: 1;
+    padding-inline: 0;
+    text-align: left;
+  }
+  .weekend-title:has(.toy-sign) > .weekend-lead {
+    font-size: 16px;
+  }
+  .toy-sign {
+    grid-area: 1 / 2 / span 2;
+  }
+}
+.toy-sign {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 4px 20px 4px 5px;
+  border-radius: 26px;
+  background: var(--paper-lit);
+  box-shadow: var(--float);
+  font-weight: 600;
+  transition: scale 0.16s var(--ease);
+}
+@media (max-width: 999px) {
+  .toy-sign {
+    margin: 8px auto 0;
+  }
+}
+.toy-sign:active {
+  scale: 0.97;
+}
+.toy-sign img {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  object-fit: cover;
+  box-shadow: 0 0 0 2px var(--paper-lit);
+}
+.toy-sign img + img {
+  margin-left: -22px;
+}
 .weekend-next {
   display: grid;
   justify-items: center;

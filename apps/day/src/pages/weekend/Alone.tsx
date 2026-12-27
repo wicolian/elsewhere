@@ -13,7 +13,7 @@ import { NEXT } from "../home/pitch";
 import { Board, type Toy } from "./Board";
 import { Dad, DADS_FACE, lineOf } from "./Dad";
 import { goTalk, Say, SING, type Saying } from "./Say";
-import { goSend, SendToy } from "./SendToy";
+import { SendToy } from "./SendToy";
 import { useShow } from "./Show";
 import { overThere, sceneOf, useDad, useNews, useSource, useTrying, type Scene } from "./look";
 import { MORE } from "../../../convex/weekend/lines";
@@ -85,8 +85,7 @@ export function Alone({ mia, dad, isReady, isSmall, tell }: Props) {
     shows: step === "plays" && dinner ? { thing: dinner.id, at: CHOIR, onDone: stop } : null,
   };
   const voice = useVoice(),
-    canTalk = useQuery(api.weekend.chat.on),
-    canFilm = useQuery(api.agents.film.on);
+    canTalk = useQuery(api.weekend.chat.on);
   // The server is done a moment before his answer is on the page. He thinks until it is, so what he said before never comes back.
   const [asked, wait] = useState<number | null>(null);
   const late = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -133,7 +132,6 @@ export function Alone({ mia, dad, isReady, isSmall, tell }: Props) {
       hasChoir={hasTold && !hasGiven}
       isOver={isReal}
       isSingAbove={canBargain}
-      goSend={canFilm && !isSmall ? goSend : undefined}
       send={(text) => mia.act.tell(text)}
     />
   );
@@ -288,7 +286,7 @@ export function Alone({ mia, dad, isReady, isSmall, tell }: Props) {
           </section>
         )}
       </div>
-      {canTalk && (
+      {canTalk !== false && (
         <SendToy
           seat={mia.seat}
           isHeld={isHeld}

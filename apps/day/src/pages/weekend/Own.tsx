@@ -1,7 +1,9 @@
 // Your own weekend: you are Mia, and Dad answers, or you are both of them. It stands there from the first frame, and can be
 // touched as soon as the server has it.
+import { useQuery } from "convex/react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "wouter";
+import { api } from "../../../convex/_generated/api";
 import { DAY, START } from "../../../convex/weekend/fit";
 import { orTell } from "../../live/problem";
 import { visitor } from "../../live/visitor";
@@ -12,6 +14,8 @@ import { Alone } from "./Alone";
 import { Calm } from "./Calm";
 import { Lend } from "./Lend";
 import { Pair } from "./Pair";
+import { goSend } from "./SendToy";
+import { Sign } from "./Sign";
 import { useIsCutOff, useOtherTab, useOwnWeekend, type Seen, type Side, type ThingId } from "./side";
 import "./weekend.css";
 
@@ -93,6 +97,7 @@ export function Own({ shut, onReady }: { shut?: ReactNode; onReady?(): void }) {
   const isCutOff = useIsCutOff();
   const { mia, dad, problem, retry } = useOwnWeekend(visitor());
   const isSmall = useIsSmall();
+  const canFilm = useQuery(api.agents.film.on);
   const hasOther = useOtherTab();
   const { isMiaNext, showDad, wait } = useMiaShowsDad(mia, dad);
   const isReady = !!mia.seen && !!dad.seen;
@@ -141,14 +146,17 @@ export function Own({ shut, onReady }: { shut?: ReactNode; onReady?(): void }) {
     }).then(toTop);
   return (
     <>
-      <h1>{GAME.title}</h1>
-      <p className="weekend-lead">
-        {isPlayed
-          ? GAME.lead
-          : isElsewhere
-            ? "The other phone is Dad’s now. Show him something."
-            : "You are Dad now. Mia can’t see your choir."}
-      </p>
+      <div className="weekend-title">
+        <h1>{GAME.title}</h1>
+        <p className="weekend-lead">
+          {isPlayed
+            ? GAME.lead
+            : isElsewhere
+              ? "The other phone is Dad’s now. Show him something."
+              : "You are Dad now. Mia can’t see your choir."}
+        </p>
+        {isPlayed && canFilm !== false && <Sign press={goSend} />}
+      </div>
       {isPlayed ? (
         <Alone
           {...{ isSmall, tell }}

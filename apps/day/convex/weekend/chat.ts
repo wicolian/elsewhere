@@ -61,11 +61,20 @@ export const listen = internalMutation({
         ...{ name: thing.name, day: dayOf(thing.at) ? "Sunday" : "Saturday", hour: hourOf(thing.at) },
         ...{ hours: thing.minutes / 60, isAlone: isPrivate(thing), off: thing.off },
       }));
+    const things = one ? await thingsIn(ctx, weekend._id, one.world) : null;
+    const moved = things ? movedIn(real, things).map(({ thing }) => thing) : [];
+    const gaveUp = things ? givenUp(one ?? null, things, moved) : [];
     return {
       ...{ weekend: weekend._id, text, before },
+      stuck:
+        things &&
+        stuckIn(
+          things.filter((thing) => !gaveUp.includes(thing)),
+          moved,
+        ),
       ready: readyFor(text, before, real),
       now: told(real),
-      idea: one ? told(await thingsIn(ctx, weekend._id, one.world)) : null,
+      idea: things && told(things),
     };
   },
 });
@@ -219,6 +228,17 @@ const hoursIn = (text: string) =>
     return (/^\d/.test(said) ? Number(said) : HOURS.indexOf(said)) % 12;
   });
 
+/** What was moved before and does not work where it is now, in a sentence for him. */
+function stuckIn(things: Thing[], moved: Thing["_id"][]): string | null {
+  const his = things.filter(isHis).map((one) => ({ ...one, id: one._id, isPrivate: isPrivate(one) }));
+  for (const { _id, name, at: now } of his.filter(({ _id }) => moved.includes(_id))) {
+    const line = judge(his, _id, 0);
+    if (line !== "works")
+      return `${name} is at ${HOURS[hourOf(now) % 12]} on ${dayOf(now) ? "Sunday" : "Saturday"} in this idea, and that does not work: ${why[line] ?? "it does not fit"}.`;
+  }
+  return null;
+}
+
 /** All of it or nothing. Gives back why not. */
 async function move(ctx: MutationCtx, weekend: Doc<"weekends">, puts: Put[]): Promise<string | null> {
   const mia = { weekend, me: "mia" as const };
@@ -249,13 +269,11 @@ async function move(ctx: MutationCtx, weekend: Doc<"weekends">, puts: Put[]): Pr
       moving.some(({ _id }) => _id === thing) ? [] : [thing],
     ),
     before = givenUp(open ?? null, things, rest).filter((one) => !moving.some((other) => meet(one, other)));
-  const left = his.filter((one) => ![...given, ...before].some(({ _id }) => _id === one._id));
-  for (const id of rest) {
-    const line = judge(left, id, 0),
-      { name, at: now } = left.find((one) => one._id === id)!;
-    if (line !== "works")
-      return `${name} is at ${HOURS[hourOf(now) % 12]} on ${dayOf(now) ? "Sunday" : "Saturday"} in this idea, and that does not work: ${why[line] ?? "it does not fit"}. Move ${name.toLowerCase()} in the same answer, too, to an hour that works, and say both.`;
-  }
+  const stuck = stuckIn(
+    things.filter((one) => ![...given, ...before].some(({ _id }) => _id === one._id)),
+    rest,
+  );
+  if (stuck) return `${stuck} Move that in the same answer, too, to an hour that works, and say both.`;
   if (!movedIn(real, things).length) return "It is there already. Say so, and move nothing.";
   const one = open ?? (await begin(ctx, mia, moving[0]!._id));
   for (const { _id: thing, at } of moving)

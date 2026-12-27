@@ -135,10 +135,10 @@ const list = (things: Things) =>
         `- ${name}: ${day} ${clock(hour)} to ${clock(hour + hours)}${isAlone ? ", yours alone, Mia does not know of it" : ", with Mia"}${off ? ", skipped" : ""}`,
     )
     .join("\n");
-const told = ({ now, idea, before, text }: Scene) => `Your weekend as it is:
+const told = ({ now, idea, stuck, before, text }: Scene) => `Your weekend as it is:
 ${list(now)}
 
-${idea ? `Mia is showing you this in the copy. Nothing of it is real yet:\n${list(idea)}` : "Nobody has moved anything yet."}
+${idea ? `Mia is showing you this in the copy. Nothing of it is real yet:\n${list(idea)}${stuck ? `\n${stuck} Whatever else you move, move that too, in the same answer, and say both hours.` : ""}` : "Nobody has moved anything yet."}
 
 ${before.length ? `What was said so far:\n${before.map(({ by, says }) => `${by === "mia" ? "Mia" : "You"}: ${JSON.stringify(says)}`).join("\n")}\n` : ""}
 Mia says now: ${JSON.stringify(text)}`;

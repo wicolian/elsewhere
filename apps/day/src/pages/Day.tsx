@@ -148,6 +148,8 @@ export function DayPage({ app, other, call }: Props) {
       state.yours.length ||
       (owning?.calendar && hasNews(owning.calendar.due)));
   const view = chosen ? "plan" : eight && at ? "eight" : after ? "kept" : "day";
+  // The eight may stand ready behind the call. Then the view is the same when it ends, and the page is still another one.
+  const isCalling = !!call && call.at !== "over";
   useEffect(() => {
     window.scrollTo(0, 0);
     const title = document.querySelector<HTMLElement>(".day main h1");
@@ -155,8 +157,8 @@ export function DayPage({ app, other, call }: Props) {
       title.tabIndex = -1;
       title.focus({ preventScroll: true });
     }
-  }, [view]);
-  if (call && call.at !== "over")
+  }, [view, isCalling]);
+  if (call && isCalling)
     return (
       <div className="day kept">
         <Header />

@@ -567,6 +567,11 @@
   z-index: 4;
   margin: 16px 0 24px;
 }
+/* The day runs on under it, and must not be read through it. */
+.day .ways-out .go:disabled {
+  opacity: 1;
+  background: #73746f;
+}
 @media (max-width: 759px) {
   .talk.big > div {
     width: min(100%, 44svh);

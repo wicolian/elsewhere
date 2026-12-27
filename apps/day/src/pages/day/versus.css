@@ -186,8 +186,11 @@
   .day .best.argued .why :is(p, dl) {
     margin-top: 2px;
   }
+  /* What it changes comes after the buttons. Above them it pushed them off a small screen. */
   .day .best.argued dl {
+    order: 1;
     gap: 3px;
+    margin: 6px 0 2px;
   }
   .day .best.argued .because {
     font-size: 15px;

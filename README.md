@@ -47,6 +47,8 @@ await worlds.merge(ctx, world); // keep it, in one transaction
 
 **Code decides what works.** [`packages/day-rules`](packages/day-rules) knows who is where, who may look after a child and how long the way takes. It checks every plan, in the browser and on the server. When nothing works it says so. What we measured, and how, is on [one page](https://elsewhere.kelashik.in/docs/numbers).
 
+**Sentry shows where the time goes.** Each ask is one trace, from the button to the eight plans ([`trace.ts`](apps/day/convex/trace.ts)). On your own day only times, counts, names of tools and cost are sent, never your words. Reading those traces took three seconds off a typical wait: [the whole story](https://dev.to/kelashik/eight-agents-had-drafts-in-7-seconds-my-code-kept-the-family-waiting-sentry-challenge-aii), and [the traces to play](https://trace.kelashik.in). On the way we found a bug in Mastra's own exporter for Sentry, and [reported it with a fix](https://github.com/mastra-ai/mastra/issues/34625).
+
 ## Reading the code
 
 | To see                                 | Start at                                                                                                            |

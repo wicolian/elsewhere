@@ -49,6 +49,20 @@ await worlds.merge(ctx, world); // keep it, in one transaction
 
 **Sentry shows where the time goes.** Each ask is one trace, from the button to the eight plans ([`trace.ts`](apps/day/convex/trace.ts)). On your own day only times, counts, names of tools and cost are sent, never your words. Reading those traces took three seconds off a typical wait: [the whole story](https://dev.to/kelashik/eight-agents-had-drafts-in-7-seconds-my-code-kept-the-family-waiting-sentry-challenge-aii), and [the traces to play](https://trace.kelashik.in). On the way we found a bug in Mastra's own exporter for Sentry, and [reported it with a fix](https://github.com/mastra-ai/mastra/issues/34625).
 
+## Where the film came from
+
+Five films in two days, oldest first. Each one stays up, so you can see how the idea moved.
+
+| When          | Film                                           | Length | What changed                                             |
+| ------------- | ---------------------------------------------- | ------ | -------------------------------------------------------- |
+| 26 Dec, 15:34 | [The day breaks](https://youtu.be/6czl_vZS85E) | 1:54   | The school calls, and eight planners each show a way out |
+| 26 Dec, 17:33 | [Ask Grandma](https://youtu.be/FolxBHMc8mY)    | 2:11   | A toy asks Grandma for help, by video                    |
+| 26 Dec, 21:47 | [Dad first](https://youtu.be/QK6-AczsRRk)      | 2:03   | It starts with one dinner and Dad, then the whole day    |
+| 27 Dec, 01:07 | [Talk Dad round](https://youtu.be/G-lAXI0rcPE) | 2:11   | You talk to Dad out loud, and he moves dinner himself    |
+| 27 Dec, 20:35 | [Dad says no](https://youtu.be/0-w1D9NDMyc)    | 1:35   | The one we show now: shorter, and it opens on his no     |
+
+Times are Indian time. How the toys were made, and what they cost, is on [its own page](https://elsewhere.kelashik.in/made).
+
 ## Reading the code
 
 | To see                                 | Start at                                                                                                            |

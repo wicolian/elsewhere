@@ -7,6 +7,7 @@ import { HOME } from "../types.ts";
 import type { Block, Day, Firm, Minute, Person, Shock, Thing, Wanted } from "../types.ts";
 import { clock, nameOf } from "../words.ts";
 import { sharesAWord } from "./amiss.ts";
+import { missedIn } from "./settle.ts";
 import { minuteIn, written } from "./told.ts";
 import { Words } from "./words.ts";
 
@@ -356,8 +357,11 @@ export function changedBy<Of extends Read>(
     ([...day.people, ...read.people].some((one) => one.role !== "you" && same(one.name, name)) ||
       words.has(name.trim().replace(/^(?:my|your|our) /i, "")));
 
+  const { right, helps: does, ...more } = sensed;
+  // They said that something happened. Whoever finds nothing right in it, and has nothing to put there instead, was no help.
+  const isNoHelp = ![right, does, ...Object.values(more)].some((some) => Array.isArray(some) && some.length);
   const guesses = guessesIn(day, read),
-    kept = guesses.reduce(
+    kept = (isNoHelp ? [] : guesses).reduce(
       (from, { without }, i) => (sensed.right.includes(i + 1) ? from : without(from)),
       read,
     );
@@ -504,7 +508,13 @@ export function changedBy<Of extends Read>(
     shock: doesAnything(change) ? change : null,
     unsure: isNothing
       ? [NOT_CLEAR]
-      : kept.unsure.filter((says) => says !== NOT_CLEAR && !told.some(({ who }) => isIn(says, who))),
+      : kept.unsure.filter(
+          (says) =>
+            says !== NOT_CLEAR &&
+            !told.some(({ who }) => isIn(says, who)) &&
+            // "Beryl can sit with her from 11 until 1": when she does, it was understood.
+            !(missedIn(says) && helps.some(({ who }) => isIn(says, who))),
+        ),
     // Nobody has to be asked what their hours change.
     ...(told.length && kept.questions
       ? { questions: kept.questions.filter(({ says }) => !told.some(({ who }) => isIn(says, who))) }

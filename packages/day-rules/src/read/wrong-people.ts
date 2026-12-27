@@ -37,7 +37,11 @@ export function overslept(c: Clause): boolean {
   // People wake up in the morning, unless it is 2.
   const up = !sure && minute < 5 * 60 ? minute + NOON : minute;
   c.why = `You overslept until ${clock(up)}.`;
-  return c.block(c.people.you, Math.min(c.now, up - 5), Math.max(up, c.now + 5), null);
+  // They write it when they are up: the gym at seven was slept through all the same.
+  const slept = c.day.things
+    .filter((t) => t.state === "on" && inThing(t, "you") && t.start < up)
+    .map((t) => t.start);
+  return c.block(c.people.you, Math.min(c.now, up - 5, ...slept), Math.max(up, c.now + 5), null);
 }
 
 export function late(c: Clause): boolean {

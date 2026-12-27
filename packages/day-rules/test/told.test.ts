@@ -6,6 +6,7 @@ import {
   arriveLate,
   asPlanned,
   canItMove,
+  changedBy,
   choiceIn,
   fullerOf,
   LeverError,
@@ -19,6 +20,7 @@ import type { Day, Settled, Told, ToldNews, ToldThing, ToldWish } from "../src/i
 
 const EIGHT = 8 * 60,
   at = (hour: number, minute = 0) => hour * 60 + minute;
+const NOTHING_TOLD = { right: [], helps: [], hours: [], works: [], times: [], opens: [], drops: [] };
 const dayOf = (text: string): Day => read(text, { minute: EIGHT }).day;
 const thing = (said: string, title: string, more: Partial<ToldThing> = {}): ToldThing => ({
   ...{ key: title.toLowerCase().replaceAll(" ", "-"), said, title, place: "other" },
@@ -600,5 +602,44 @@ describe("words of people on a bad morning", () => {
       ),
     );
     expect(choiceIn(day)?.says).toMatch(/Who else could look after Nan from 11 am to 1:30 pm\?/);
+  });
+
+  it("slept through the gym when it is written at half past eight, and not only the last five minutes", () => {
+    const { day: planned, shock } = read("gym 7, work 9-5, date 8. overslept till 8:30", {
+      minute: at(8, 30),
+    });
+    const day = applyShock(planned, shock!);
+    expect(day.blocks).toMatchObject([{ who: "you", from: at(7) }]);
+  });
+
+  it("keeps the fever when the one who looked it over had nothing to say", () => {
+    const day = dayOf("9 standup, 11 dentist, lunch with Sam at 1, pick up Leo from school at 3"),
+      text = "school just called, Leo has a fever";
+    const heard = hear(day, text, { news: [news("minding", text, { with: ["Leo"], until: "15:00" })] });
+    expect(heard.shock).not.toBeNull();
+    const read = { ...heard, busy: [] };
+    expect(changedBy(day, read, NOTHING_TOLD, text)?.shock ?? read.shock).toEqual(heard.shock);
+    expect(changedBy(day, read, NOTHING_TOLD, text)?.unsure ?? []).toEqual([]);
+  });
+
+  it("does not say that it did not understand the very words it acts on", () => {
+    const day = dayOf("look after Glenys 11 to 1:30, heart clinic 11:40"),
+      text = "Our neighbour Beryl can sit with her from 11 until 1",
+      n = day.things.findIndex(({ title }) => /Glenys/.test(title)) + 1;
+    const read = { ...hear(day, text, {}), busy: [] };
+    expect(read.unsure.join(" ")).toMatch(/Beryl/);
+    const changed = changedBy(
+      day,
+      read,
+      {
+        ...NOTHING_TOLD,
+        right: [1],
+        helps: [{ who: "Beryl", n, how: "does" }],
+        hours: [{ who: "Beryl", from: "11:00", until: "13:00" }],
+      },
+      text,
+    );
+    expect(changed?.people.map(({ name }) => name)).toContain("Beryl");
+    expect(changed?.unsure).toEqual([]);
   });
 });

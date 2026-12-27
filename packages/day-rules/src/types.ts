@@ -183,12 +183,14 @@ export type Day = {
     fine?: string[];
     /** The hour it was when they wrote, or the hour of the last thing that had happened. No plan can do anything before it. */
     hour?: Minute;
+    /** Something was wrong, and what they told after that made it right again. */
+    solved?: true;
   };
 };
 /** A message. `to`: null for somebody who is not in the day, like the garage. `asks`: they have to say yes to it. */
 export type Tell = { to: string | null; name: string; asks: boolean; text: string };
-/** `open`: what stays unsolved. */
-export type Way = { says: string; open: string | null };
+/** `open`: what stays unsolved. `fine`: what a clock found and `open` says in words, see `nameOfTrouble`. */
+export type Way = { says: string; open: string | null; fine?: string[] };
 /** One change of a plan. `thing` is left out for something new, which has a `title` then. */
 export type Step = {
   do: "move" | "give" | "place" | "online" | "ride" | "skip" | "later" | "shorter" | "new" | "keep";

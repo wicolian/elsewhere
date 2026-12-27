@@ -122,7 +122,7 @@ export function hoursOf(day: Day, before?: Day): Trouble[] {
       } else if (!isWay(a) && !isFromHere(a, b) && between + A_MOMENT < wayBetween(day, a, b))
         add("travel", [a, b], who);
     }
-  const fine = new Set(day.friend?.fine);
+  const fine = new Set([...(day.friend?.fine ?? []), ...day.things.flatMap(({ way }) => way?.fine ?? [])]);
   return found.filter((one) => !fine.has(nameOfTrouble(one))).sort((x, y) => x.at - y.at);
 }
 

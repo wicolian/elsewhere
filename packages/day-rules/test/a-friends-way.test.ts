@@ -1,7 +1,7 @@
 // A day in somebody's own words, read and planned by somebody who understands people. What they think of is theirs. What is
 // checked here is what no plan may do to the people in it, whatever was thought of.
 import { expect, test } from "vitest";
-import { asFriend, befriended, isAnotherDay, wayOf } from "../src/index.ts";
+import { asFriend, befriended, eased, followed, isAnotherDay, problems, wayOf } from "../src/index.ts";
 import type { Block, Day, Person, Thing } from "../src/index.ts";
 
 const person = (key: string, name: string, role: Person["role"] = "adult"): Person => ({
@@ -164,4 +164,45 @@ test("a plan that says another hour gets it, also when it calls that keeping it"
     ]),
   );
   expect(way?.wrong.filter((says) => says.includes("at the same time"))).toEqual([]);
+});
+
+test("a wrong bracket in the ideas does not lose the day", () => {
+  const written = JSON.stringify({
+    ...{ now: null, people: [], facts: [], away: [], problem: "HR has the room." },
+    stops: [{ title: "Present the budget", start: "9:15", end: "10:15", who: "you", takenBy: "HR" }],
+    plans: [],
+  }).replace(/\[\]\}$/, '[{"says":"Another hour"}]}]}');
+  expect(asFriend(written)?.stops.map(({ title, taken }) => [title, taken])).toEqual([
+    ["Present the budget", true],
+  ]);
+});
+
+test("when what they tell later makes it right again, the day says so", () => {
+  const read = (problem: string) =>
+    asFriend(
+      JSON.stringify({
+        ...{ now: null, people: [], facts: [], away: [], problem, plans: [] },
+        stops: [{ title: "Test the heifers", start: "12:00", end: "13:00", who: "you" }],
+      }),
+    )!;
+  expect(befriended(day([scan]), read("")).friend?.solved).toBe(true);
+  expect(befriended(day([scan]), read("The vet is late.")).friend?.solved).toBeUndefined();
+});
+
+test("a short way between two stops is said and does not throw the plan away, and the best of all bad ones is still told", () => {
+  const keys = stop("keys", "Get the keys", 12 * 60, "you", {
+      where: "The agent",
+      stuck: "Not ready before 1.",
+    }),
+    today = day([scan, keys]);
+  const left = (way: NonNullable<ReturnType<typeof wayOf>>) =>
+    problems(followed(today, way.steps).day, today).map(({ kind }) => kind);
+  const close = wayOf(today, plan([{ n: 2, do: "move", start: "12:35", says: "Get them at 12:35" }]))!;
+  expect(left(close)).toEqual(["travel"]);
+  expect(left(eased(today, close))).toEqual([]);
+  expect(eased(today, close).open).toContain("the way takes about 20 minutes");
+  const both = wayOf(today, plan([{ n: 2, do: "move", start: "12:10", says: "Get them at 12:10" }]))!;
+  expect(left(eased(today, both))).toEqual(["clash"]);
+  expect(left(eased(today, both, true))).toEqual([]);
+  expect(eased(today, both, true).open).toContain("at the same time");
 });

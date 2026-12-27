@@ -20,7 +20,7 @@ Answer with one JSON object and nothing else.
 
 {"now":null,"since":null,"people":[{"name":"","is":"adult|child|colleague|business","can":""}],
 "facts":[""],
-"stops":[{"n":1,"title":"","start":"HH:MM","end":"HH:MM","place":"","kind":"home|work|school|clinic|food|cafe|shop|gym|pool|park|party|airport|station|online|salon|garage|stage|hotel|worship|other","who":"you","with":[],"big":false,"fixed":true,"earliest":null,"latest":null,"today":true,"person":true,"light":false,"wrong":null,"taken":false,"after":[],"can":[],"cannot":[]}],
+"stops":[{"n":1,"title":"","start":"HH:MM","end":"HH:MM","place":"","kind":"home|work|school|clinic|food|cafe|shop|gym|pool|park|party|airport|station|online|salon|garage|stage|hotel|worship|other","who":"you","with":[],"big":false,"fixed":true,"earliest":null,"latest":null,"today":true,"person":true,"light":false,"wrong":null,"takenBy":null,"after":[],"can":[],"cannot":[]}],
 "away":[{"who":"","from":"HH:MM","until":"HH:MM","why":""}],
 "problem":"",
 "plans":[{"says":"","steps":[{"n":1,"do":"move|give|place|online|ride|skip|later|shorter|keep|new","says":"","title":null,"start":null,"end":null,"who":null,"with":null,"place":null}],"open":null}]}
@@ -45,7 +45,7 @@ stops: everything that happens on this day at an hour, in order, as it stands NO
 - "person": true only when it cannot be anybody else: their own body, exam, interview, court case, signature, a licence nobody else here has, or they said so. False for cooking, carrying, shopping, bringing, fetching, waiting, cleaning.
 - "light": somebody only has to be there (wait for a delivery, sit with somebody).
 - "wrong": one short sentence when it cannot happen as it stands, or null. Only what is really broken: not two things at the same hour, the planner sees that itself. When a stop needs something they do not have now (the ID for the exam, the car for the test), that stop is the one with "wrong", not what they do meanwhile. So every trouble can be seen on the stops: something has "wrong", or two of them are at the same hour.
-- "taken": true only when it has "wrong" because somebody else has the room, the yard, the court or the machine at that hour: the hall is double booked, or two of the stops need the same yards at once (then both). A closed place or a missing thing is not that.
+- "takenBy": who else has the room, the yard, the court or the machine that it needs at that hour: "HR", when the big room is double booked with them. When two of the stops need the same yards at once, both have the other one there: "The vet", "The shearers". Else null, also for a closed place or a missing thing.
 - "after": the n of stops that must be over before this one can begin, only for a real reason: the flat must be empty before the keys go back, the demo needs the kit, lunch needs the food cooked. Not just because one is later.
 - "can": names of people who could do it instead, as far as you can tell from what was written. "cannot": names who clearly could not or who said so.
 

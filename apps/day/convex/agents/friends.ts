@@ -4,6 +4,7 @@
 // at all of them, and whoever has a way that nobody should be told takes the best one instead.
 import {
   chosenFrom,
+  eased,
   HOW_TO_CHOOSE,
   howToPlan,
   ONCE_MORE,
@@ -65,7 +66,7 @@ export async function askTheFriends(
       // The kind of error and nothing else: the message may quote the day.
       console.warn(`A friend has no idea: ${error instanceof Error ? error.name : "unknown error"}`);
     }
-    if (way) await pullIn(job, way);
+    if (way) await pullIn(job, (way = eased(day, way)));
     return { job, way, spent };
   };
   const all = await its.piece({ name: "eight friends think", op: "gen_ai.invoke_agent" }, () =>
@@ -76,8 +77,13 @@ export async function askTheFriends(
     choose(model, told, made),
   );
   const [first] = chosen.best;
-  if (first !== undefined)
-    await Promise.all(chosen.bad.map((at) => pullIn(made[at]!.job, made[first]!.way, true)));
+  if (first !== undefined) {
+    // Nobody has one without a fault: the best one is told all the same, with what it leaves open.
+    const isLast = made.every(({ way }) => way.wrong.length),
+      best = isLast ? eased(day, made[first]!.way, true) : made[first]!.way;
+    const again = isLast ? [first, ...chosen.bad] : chosen.bad;
+    await Promise.all(again.map((at) => pullIn(made[at]!.job, best, true)));
+  }
   await Promise.all(
     all.map(({ job: { agent, lease }, spent }) =>
       ctx.runMutation(internal.crew.thought, {

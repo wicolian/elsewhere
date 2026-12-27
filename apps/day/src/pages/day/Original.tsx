@@ -84,15 +84,17 @@ export function Original({ app, found, wants, solve, asking, phone, onward }: Pr
               ? questions.length || when
                 ? "Quick question"
                 : "This is what I have so far."
-              : day.wrong
-                ? isClear
-                  ? wants
-                    ? "Your day still works, but not as you asked."
-                    : "Your day works all the same"
-                  : day.wrong
-                : (sample?.name ?? "Your day")}
+              : isClear && day.friend?.solved
+                ? "That solves it. Your day works."
+                : day.wrong
+                  ? isClear
+                    ? wants
+                      ? "Your day still works, but not as you asked."
+                      : "Your day works all the same"
+                    : day.wrong
+                  : (sample?.name ?? "Your day")}
         </h1>
-        {broken && (
+        {broken && !day.friend && (
           <p>
             {!red ||
             (app.state!.letters.some((l) => l.state === "no") &&
@@ -139,7 +141,12 @@ export function Original({ app, found, wants, solve, asking, phone, onward }: Pr
         </>
       ) : (
         <>
-          {!when && (isSmall ? <WhatElse app={app} /> : <WhatHappened app={app} />)}
+          {!when &&
+            (isSmall ? (
+              <WhatElse app={app} />
+            ) : (
+              <WhatHappened app={app} title={day.friend?.solved ? "Did anything else change?" : undefined} />
+            ))}
           {phone && <TextThis phone={phone} />}
           {!sample && isClear && !app.owning?.calendar && (
             <div className="acts to-calendar">

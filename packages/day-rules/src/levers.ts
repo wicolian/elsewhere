@@ -700,7 +700,13 @@ const change = lever({
     place: text(60),
     start: minute(),
     end: minute(),
-    way: z.optional(z.strictObject({ says: z.string(), open: z.nullable(z.string()) })),
+    way: z.optional(
+      z.strictObject({
+        says: z.string(),
+        open: z.nullable(z.string()),
+        fine: z.optional(z.array(z.string())),
+      }),
+    ),
     tells: z.optional(
       z.array(
         z.strictObject({

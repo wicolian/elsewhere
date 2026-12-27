@@ -105,7 +105,7 @@ const thing = v.object({
   taken: v.optional(v.literal(true)),
   within: v.optional(v.object({ from: v.number(), until: v.number() })),
   told: v.optional(v.string()),
-  way: v.optional(v.object({ says: v.string(), open: maybe })),
+  way: v.optional(v.object({ says: v.string(), open: maybe, fine: v.optional(v.array(v.string())) })),
   tells: v.optional(v.array(v.object({ to: maybe, name: v.string(), asks: v.boolean(), text: v.string() }))),
 });
 const person = v.object({
@@ -156,6 +156,7 @@ const friend = v.object({
   ),
   fine: v.optional(v.array(v.string())),
   hour: v.optional(v.number()),
+  solved: v.optional(v.literal(true)),
 });
 const shock = v.object({
   says: v.string(),

@@ -92,8 +92,15 @@ export function jsonIn(written: string): Record<string, unknown> | null {
   const from = written.indexOf("{"),
     until = written.lastIndexOf("}");
   if (from < 0 || until < from) return null;
+  // The ideas come last. When a bracket is wrong in them, or they were cut off, the day before them still counts.
+  const ideas = written.search(/,\s*"plans"\s*:/);
+  return (
+    parsed(written.slice(from, until + 1)) ?? (ideas > from ? parsed(`${written.slice(from, ideas)}}`) : null)
+  );
+}
+function parsed(written: string): Record<string, unknown> | null {
   try {
-    return JSON.parse(written.slice(from, until + 1)) as Record<string, unknown>;
+    return JSON.parse(written) as Record<string, unknown>;
   } catch {
     return null;
   }
@@ -108,6 +115,7 @@ export function asFriend(written: string): Friend | null {
   if (!all) return null;
   const stops = rows(all.stops)
     .slice(0, MOST_STOPS)
+    .map((one) => ({ ...one, by: line(one.takenBy, NAME) }) as Record<string, unknown> & { by: string })
     .map((one, i): Stop => ({
       n: Number.isInteger(Number(one.n)) ? Number(one.n) : i + 1,
       title: upper(line(one.title, TITLE)).replace(/[.!]+$/, ""),
@@ -117,7 +125,8 @@ export function asFriend(written: string): Friend | null {
       ...{ big: one.big === true, fixed: one.fixed === true, today: one.today !== false },
       ...{ earliest: line(one.earliest, 5), latest: line(one.latest, 5) },
       ...{ person: one.person === true, light: one.light === true },
-      ...{ wrong: line(one.wrong, SAYS), taken: one.taken === true || IS_TAKEN.test(line(one.wrong, SAYS)) },
+      wrong: line(one.wrong, SAYS) || (one.by && `Somebody else is there at that hour: ${one.by}.`),
+      taken: !!one.by || IS_TAKEN.test(line(one.wrong, SAYS)),
       ...{ after: numbers(one.after), can: names(one.can), cannot: names(one.cannot) },
     }))
     .filter(({ title, start }) => title && minuteOf(start) !== null);
@@ -354,6 +363,9 @@ export function befriended(before: Day, friend: Friend): Day {
       facts: friend.facts,
       plans: [],
       ...(hour === undefined ? {} : { hour }),
+      ...(!friend.problem && (before.friend?.problem || before.friend?.solved)
+        ? { solved: true as const }
+        : {}),
     },
   };
   delete day.troubles;
@@ -583,7 +595,7 @@ export function toldAgain(day: Day): object {
       ...(one.within && one.within.until < LATEST ? { latest: asTime(one.within.until) } : {}),
       ...(one.ride && one.ride !== "lost" ? { ride: name(one.ride) ?? one.ride } : {}),
       ...(one.stuck
-        ? { wrong: one.stuck, ...(one.taken ? { taken: true } : {}) }
+        ? { wrong: one.stuck, ...(one.taken ? { takenBy: "somebody else" } : {}) }
         : refusing(one).length
           ? {
               wrong: `${list(all(refusing(one)))} said no to this. Somebody else does it, or they do it themselves.`,

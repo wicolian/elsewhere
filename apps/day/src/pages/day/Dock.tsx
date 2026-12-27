@@ -11,11 +11,11 @@ import { ShownTo } from "./Shown";
 import { inOrder, isStuck, isYours, once } from "./words";
 
 /** The strip under the town: the one thing to do next. */
-export function WhatHappened({ app }: { app: DayApp }) {
+export function WhatHappened({ app, title = "What went wrong?" }: { app: DayApp; title?: string }) {
   const shocks = app.state?.sample?.shocks ?? [];
   return (
     <section className={`dock ask ${shocks.length ? "" : "own"}`} aria-labelledby="ask">
-      <h2 id="ask">What went wrong?</h2>
+      <h2 id="ask">{title}</h2>
       {shocks.length > 0 && (
         <ul className="shocks">
           {shocks.map((shock) => (

@@ -1,7 +1,7 @@
 // One way out, from what a model wrote to steps for the copy of the day, and what a clock has to say about it.
 import { problems } from "../problems.ts";
 import type { Day, Step, Suggestion, Tell, Thing } from "../types.ts";
-import { clock } from "../words.ts";
+import { clock, noStop } from "../words.ts";
 import { followed } from "./change.ts";
 import { asPlans, hasRefused, jsonIn, suggested, whoIs } from "./friend.ts";
 
@@ -24,6 +24,23 @@ export function wayOf(day: Day, written: string): WayOut | null {
       ...moved(day, after),
       ...taken(day, after),
     ],
+  };
+}
+
+/**
+ * Twenty minutes for a way are a guess, and no reason to throw a plan away: that goes into what it leaves open. `isBest`: nobody
+ * has one without a fault. Then the best of them is still told, and says everything that is left.
+ */
+export function eased(day: Day, way: WayOut, isBest = false): WayOut {
+  const [first, ...rest] = way.steps,
+    left = problems(followed(day, way.steps).day, day).filter(({ kind }) => isBest || kind === "travel");
+  if (!first || !left.length) return way;
+  const says = left.map((one) => one.says),
+    open = [...(way.open ? [`${noStop(way.open)}.`] : []), ...says.slice(0, 2)].join(" "),
+    fine = left.map(({ kind, things }) => [kind, ...things].join(" "));
+  return {
+    ...{ ...way, open, steps: [{ ...first, way: { says: way.says, open, fine } }, ...rest] },
+    wrong: way.wrong.filter((one) => !says.includes(one)),
   };
 }
 

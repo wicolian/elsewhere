@@ -180,15 +180,28 @@ export function reasons(real: Day, day: Day, plan: Plan, isWhole: boolean, said:
           more: steps.length - most,
         }
       : few("Changes", inLine([...care.slice(0, 1), ...gives, ...care.slice(1)])),
-    { label: "Not today", says: list(lost.map(title)) },
+    {
+      label: "Not today",
+      says: list(lost.map((one, i) => (i && real.friend ? inLineOf(real, title(one)) : title(one)))),
+    },
     asks.length
-      ? { label: "Works if", says: `${upper(list(asks))} ${asks.length > 1 ? "say" : "says"} yes` }
+      ? {
+          label: "Works if",
+          says: `${upper(list(asks))} ${asks.length > 1 || areMany(asks[0]!) ? "say" : "says"} yes`,
+        }
       : {
           label: "Asks",
           says: ["Nobody", ...(tells ? [`tells ${tells}`] : []), ...(yours ? [yours] : [])].join(", "),
         },
   ].filter(({ says }) => says);
 }
+
+/** "Get the keys and take the delivery": what they typed begins with a big letter, and only a name keeps it. */
+const inLineOf = ({ people }: Day, says: string) =>
+  people.some(({ name }) => says.startsWith(name)) ? says : says[0]!.toLowerCase() + says.slice(1);
+
+/** "The movers", and not "the boss". */
+const areMany = (name: string) => /^the .*[^s]s$/i.test(name);
 
 /** Only move colliding labels. Each group stays centred over its real times. */
 export function captions({ land, stops }: Model) {

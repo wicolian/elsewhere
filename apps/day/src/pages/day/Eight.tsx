@@ -99,11 +99,13 @@ export function Eight(props: Props) {
   const had = useRef<Had>(undefined);
   if (first && top) had.current = { plan: first, day: top, real };
   /** Does this plan do what its planner believes in? Nobody can say so before its day is there. */
-  const isTrue = (plan: Plan) => !days[plan.key] || stands(plan.key, real, days[plan.key]!, plan);
+  // On a typed day each of them only looks for a way that makes sense, and nobody has to act a part.
+  const isTyped = !!real.friend;
+  const isTrue = (plan: Plan) => isTyped || !days[plan.key] || stands(plan.key, real, days[plan.key]!, plan);
   // Somebody argues with our pick. Whoever you side with stays, even when our pick changes after that. On a day of your own
   // the pick is made once all eight are there.
   const rival =
-    ours && (done || app.state!.sample)
+    ours && !isTyped && (done || app.state!.sample)
       ? first !== ours
         ? first!.key
         : isTrue(ours)
@@ -128,16 +130,21 @@ export function Eight(props: Props) {
     const day = days[plan.key];
     if (first && top && day && isGood(plan)) trades.set(plan.key, trade(real, top, day, used));
   }
+  /** On a typed day: the plan in one sentence of its planner. */
+  const idea = (plan: Plan | undefined) =>
+    plan && isTyped && isGood(plan) && days[plan.key] ? wayIn(real, days[plan.key]!)?.says : undefined;
   // Nobody can choose between two rows that say the same.
   const shown: typeof rows = [];
   let alike = ways.find(({ plan }) => plan === first)?.same.slice() ?? [];
   for (const way of rows) {
-    const mine = trades.get(way.plan.key);
-    if (mine?.isSame) {
+    const mine = trades.get(way.plan.key),
+      its = idea(way.plan);
+    if (mine?.isSame || (its && its === idea(first))) {
       alike.push(way.plan, ...way.same);
       continue;
     }
-    const like = mine && shown.find(({ plan }) => isLike(mine, trades.get(plan.key)));
+    const like =
+      mine && shown.find(({ plan }) => isLike(mine, trades.get(plan.key)) || (its && its === idea(plan)));
     if (like) like.same = [...like.same, way.plan, ...way.same];
     else shown.push({ ...way });
   }
@@ -171,6 +178,8 @@ export function Eight(props: Props) {
     const [least] = rest.toSorted((a, b) => a.problems.length - b.problems.length);
     shown.splice(0, shown.length, ...(least ? [{ plan: least, same: [] }] : []));
   }
+  // What did not work out is no choice, when there is one that did.
+  if (isTyped && done && first) shown.splice(0, shown.length, ...shown.filter(({ plan }) => isGood(plan)));
   const FEW = 3,
     isShort = box.mobile && !!first && !all && shown.length > FEW;
   const kept = shown.filter(({ plan }) => isGood(plan) && isTrue(plan)).length;
@@ -220,7 +229,9 @@ export function Eight(props: Props) {
                     ? "Do this instead."
                     : top && !isMostlyThere(real, top)
                       ? "This much can be saved."
-                      : headline(first)
+                      : isTyped && top && wayIn(real, top)?.open
+                        ? "This gets you through the day."
+                        : headline(first)
                 : opening
                   ? `${count(opening.things.length)} ${opening.things.length > 1 ? "things are" : "thing is"} in the way.`
                   : "Still a conflict"}
@@ -569,7 +580,8 @@ function Row(props: RowProps) {
     ? "The rest of your day works"
     : isBack
       ? plan.name
-      : (trade?.gives ?? plan.name);
+      : // On a typed day the plan has a sentence of its own, and it is better than one made from titles.
+        (real.friend && mark) || (trade?.gives ?? plan.name);
   const own = props.isBack && !isBack ? askedIn(real, day, plan) : mark === gives ? plan.name : mark;
   const look = (pending ? " working" : "") + (isBack ? " back" : "");
   if (mobile) {
@@ -602,7 +614,11 @@ function Row(props: RowProps) {
           <div className="opened">
             {!wrong && (
               <p>
-                {[isBack && trade?.gives, trade?.gets, agree(same) ?? askedIn(real, day, plan)]
+                {[
+                  isBack && trade?.gives,
+                  !real.friend && trade?.gets,
+                  agree(same) ?? askedIn(real, day, plan),
+                ]
                   .filter(Boolean)
                   .join(". ")}
                 .

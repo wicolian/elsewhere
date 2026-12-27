@@ -68,6 +68,12 @@ async function load(dsn: string): Promise<On> {
   return { S, client };
 }
 
+/** Loads what the first trace needs, and sends nothing. See `agents/rehearsal.ts`. */
+export async function wakeTrace(): Promise<void> {
+  const { SENTRY_DSN: dsn, SENTRY_TRACES: how } = process.env;
+  if (dsn && how) await (sentry ??= load(dsn));
+}
+
 /** One function's part in an ask. `since`: when it was asked for, if that was before this function began. */
 export async function traced<T>(
   { ask, isSample, since, ...what }: What & { ask: Id<"asks">; isSample: boolean; since?: number },

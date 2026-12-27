@@ -12,7 +12,8 @@ import { askTheFriends } from "./agents/friends";
 import { onHedra } from "./agents/hedra";
 import { plan as letPlan } from "./agents/planner";
 import type { Brief, Job } from "./agents/planner";
-import { getReady, lookAt, readyDays } from "./agents/ready";
+import { lookAt, readyDays } from "./agents/ready";
+import { rehearse } from "./agents/rehearsal";
 import { compareThem, known } from "./compare";
 import type { Known } from "./compare";
 import { GATEWAY } from "./gateway";
@@ -108,8 +109,8 @@ async function whenAllAreDone(ctx: ActionCtx, ask: Id<"asks">): Promise<boolean>
   return false;
 }
 
-/** Loads this file, and looks at the day most people see first. See `awake.ts`. */
-export const warmUp = internalAction({ args: {}, handler: async () => getReady() });
+/** Loads this file, and goes through the work once. See `awake.ts`. */
+export const warmUp = internalAction({ args: {}, handler: rehearse });
 
 export type Model = {
   providerId: string;

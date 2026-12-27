@@ -16,6 +16,7 @@ import type * as agents_friends from "../agents/friends.js";
 import type * as agents_hedra from "../agents/hedra.js";
 import type * as agents_planner from "../agents/planner.js";
 import type * as agents_ready from "../agents/ready.js";
+import type * as agents_rehearsal from "../agents/rehearsal.js";
 import type * as agents_trace from "../agents/trace.js";
 import type * as ask from "../ask.js";
 import type * as awake from "../awake.js";
@@ -157,6 +158,7 @@ declare const fullApi: ApiFromModules<{
   "agents/hedra": typeof agents_hedra;
   "agents/planner": typeof agents_planner;
   "agents/ready": typeof agents_ready;
+  "agents/rehearsal": typeof agents_rehearsal;
   "agents/trace": typeof agents_trace;
   ask: typeof ask;
   awake: typeof awake;

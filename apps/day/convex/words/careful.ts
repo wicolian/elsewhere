@@ -21,7 +21,7 @@ import {
 } from "../limits";
 import { report, watched } from "../report";
 import { costOf, howWeAsk, theModel } from "../think";
-import { getReady } from "../agents/ready";
+import { rehearse } from "../agents/rehearsal";
 import { asAFriend } from "./friend";
 import { withChange, withSense } from "./sense";
 
@@ -84,7 +84,7 @@ export const warm = internalAction({
   returns: v.null(),
   handler: async () => {
     await theModel(process.env.READER_MODEL);
-    getReady();
+    await rehearse();
     return null;
   },
 });

@@ -1,3 +1,12 @@
+.home .to-film {
+  display: flex;
+  align-items: center;
+  width: fit-content;
+  min-height: 44px;
+  margin: 8px auto 0;
+  padding-inline: 12px;
+  font-size: 15px;
+}
 .home .hero {
   margin-top: 72px;
   display: flex;

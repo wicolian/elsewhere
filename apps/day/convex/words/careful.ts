@@ -28,7 +28,12 @@ export const words = internalAction({
     watched("hear.careful", async () => {
       const told = await ctx.runQuery(internal.words.read.told, { reading });
       if (!told) return;
-      const job: Job = { ...told, asked: Math.min(Date.now(), told.asked + WAKE_MS) };
+      const job: Job = {
+        ...told,
+        asked: Math.min(Date.now(), told.asked + WAKE_MS),
+        // After this the rules read it, see `askTheReader`. Two seconds to write it down.
+        latest: told.asked + WAKE_MS + READ_MS - 2_000,
+      };
       const model = await theModel(process.env.READER_MODEL);
       let spent = model ? SPEND_PER_READING : 0,
         problem: unknown = null;
@@ -69,8 +74,8 @@ export const warm = internalAction({
   },
 });
 
-/** `asked`: since when somebody waits for it, without the seconds a server that was asleep takes to wake up. */
-export type Job = { what: "day" | "trouble"; text: string; day: Day; asked: number };
+/** `asked`: since when somebody waits for it, without the seconds a server that was asleep takes to wake up. `latest`: when nobody waits any more. */
+export type Job = { what: "day" | "trouble"; text: string; day: Day; asked: number; latest?: number };
 /** What the model wrote last, and what is wrong with it. When its time runs out in the second turn, the first one counts. */
 export type Answer = { last: { told: Told; wrong: Amiss[] } | null };
 

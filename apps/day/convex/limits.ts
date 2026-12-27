@@ -12,6 +12,8 @@ export const READ_MS = 16_000;
 export const WAKE_MS = 9_000;
 /** After this long the first answer is taken as it is, and nobody waits for a better one. */
 export const LOOK_AGAIN_MS = 8_000;
+/** Whoever looks over a day with some common sense gets at least this long for it. */
+export const LOOK_OVER_MS = 9_000;
 /** No answer after this long, and another model is asked the same next to it. */
 export const ASK_TWICE_MS = 5_000;
 /** The most one reading may cost. Set aside before, and what is left comes back after. */

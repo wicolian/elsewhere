@@ -18,7 +18,7 @@ import {
 } from "day-rules";
 import type { Sensed, SensedChange } from "day-rules";
 import { z } from "zod";
-import { ASK_TWICE_MS, READ_MS, TOKENS_PER_SENSE } from "../limits";
+import { ASK_TWICE_MS, LOOK_OVER_MS, READ_MS, TOKENS_PER_SENSE } from "../limits";
 import { report } from "../report";
 import { costOf, howWeAsk, theModel } from "../think";
 import type { Answer, Job } from "./careful";
@@ -27,6 +27,11 @@ import type { Found } from "./check";
 
 /** Less than this left, and nobody is asked any more. */
 const TOO_LATE_MS = 2_000;
+/** The words took long to read? It gets its time all the same, for as long as somebody still waits for the day. */
+const lookUntil = ({ asked, latest }: Job) => {
+  const until = asked + READ_MS - 1_000;
+  return latest ? Math.min(latest, Math.max(until, Date.now() + LOOK_OVER_MS)) : until;
+};
 /** Who is asked next to the first one when that takes long. */
 const SPARE = "deepseek/deepseek-v4.1-flash-1214";
 
@@ -37,7 +42,7 @@ export async function withSense(
 ): Promise<{ found: Found; spent: number }> {
   const { day, text } = job,
     found = asShown(day, text, told, wrong),
-    until = job.asked + READ_MS - 1_000,
+    until = lookUntil(job),
     // It knows a day by the one thing on it as well. On an empty one there is nothing to know.
     isEmpty = !found.things.length && !found.shock?.add.length;
   if (isEmpty || until - Date.now() < TOO_LATE_MS) return { found, spent: 0 };
@@ -65,7 +70,7 @@ export async function withChange(
   last: Answer["last"],
 ): Promise<{ found: Found | null; spent: number }> {
   const { day, text } = job,
-    until = job.asked + READ_MS - 1_000,
+    until = lookUntil(job),
     model =
       process.env.SENSE_MODEL && day.things.length && until - Date.now() >= TOO_LATE_MS
         ? await theModel(process.env.SENSE_MODEL)

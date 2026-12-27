@@ -6,9 +6,9 @@ import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import { internalMutation } from "../_generated/server";
 import { worlds } from "../elsewhere";
-import { isOpen, isPrivate, movedIn, pictureOf, thingsIn } from "./door";
+import { givenUp, isOpen, isPrivate, movedIn, pictureOf, thingsIn } from "./door";
 import type { If, Thing } from "./door";
-import { FIVE } from "./fit";
+import { FIVE, meet } from "./fit";
 import { judgeAll } from "./judge";
 import { LINES } from "./lines";
 import type { Line } from "./lines";
@@ -28,14 +28,22 @@ export async function answer(ctx: MutationCtx, one: If, weekend: Doc<"weekends">
   const [real, things] = [await thingsIn(ctx, weekend._id), await thingsIn(ctx, weekend._id, one.world)];
   const thing = things.find(({ _id }) => _id === one.last);
   if (!thing) return;
-  const { line, about } = askHim(real, things, thing._id, weekend.refused),
+  // He gave up choir for dinner, and now it is the swim that moves. That does not bring choir back.
+  const rest = movedIn(real, things).flatMap(({ thing: id }) => (id === thing._id ? [] : [id])),
+    given = givenUp(one, things, rest).filter((own) => !meet(own, thing));
+  const { line, about } = askHim(
+      real,
+      things.filter((own) => !given.includes(own)),
+      thing._id,
+      weekend.refused,
+    ),
     picture = pictureOf(movedIn(real, things));
   const isYes = line === "works";
   const others = one.yes.filter(({ who }) => who !== "dad");
   await ctx.db.patch("weekendIfs", one._id, {
     opened: true,
     last: about,
-    yes: isYes ? [...others, { who: "dad" as const, picture, skip: false }] : others,
+    yes: isYes ? [...others, { who: "dad" as const, picture, skip: given.length > 0 }] : others,
   });
   if (line === "choir" || line === "again") {
     await ctx.db.patch("weekends", weekend._id, { refused: weekend.refused + 1 });

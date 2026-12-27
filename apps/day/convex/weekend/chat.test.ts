@@ -56,6 +56,41 @@ test("he moves only what they share, only in the copy, and misses choir only for
   expect(hers.now.find(({ name }) => name === "Dinner")!.at).toBe(at(0, 19));
 });
 
+test("his yes is to all that was moved, and choir stays given up while dinner stays", async () => {
+  const drag = async (name: string, to: number) => {
+    const { now, ifs } = await see(MIA);
+    const thing = now.find((one) => one.name === name)!.id;
+    await a.t.mutation(api.weekend.ifs.move, { seat: MIA, on: ifs[0]?.id ?? null, thing, at: to });
+  };
+  await drag("Dinner", at(0, 10));
+  const swim = { name: "Swim", hour: 16 };
+  expect(await dad("Move swim to Sunday at 4", "The swim at four, then.", swim)).toMatch(
+    /Dinner is at ten on Saturday .* football/,
+  );
+  expect((await see(MIA)).ifs[0]!.yes.other).toBe(false);
+  expect(
+    await dad("Move dinner too", "Swim at two, dinner at five.", { name: "Swim", hour: 14 }, { hour: 17 }),
+  ).toBe(null);
+  expect((await see(MIA)).ifs[0]!.yes.other).toBe(true);
+
+  const why = "Jo turns forty";
+  expect(await dad(`Sunday at seven, ${why}!`, "Seven it is.", { hour: 19, skipChoirFor: why })).toBe(null);
+  await drag("Swim", at(1, 15));
+  expect((await see(DAD)).said!.line).toBe("works");
+  expect(await dad("Swim at four?", "The swim at four.", swim)).toBe(null);
+  const [his] = (await see(DAD)).ifs;
+  expect(his!.yes.me).toBe(true);
+  expect(his!.things.find(({ name }) => name === "Choir")!.off).toBe(true);
+});
+
+test("the hour he says for something is the hour it moves to", async () => {
+  const lunch = { day: "saturday" as const, hour: 12 };
+  expect(await dad("Lunch after football?", "Football ends at twelve, so lunch at one.", lunch)).toMatch(
+    /lunch|dinner is at one/,
+  );
+  expect(await dad("Lunch after football?", "Football ends at twelve, so lunch at noon.", lunch)).toBe(null);
+});
+
 test("his yes was for the hour they talked about, and is gone when she names another one", async () => {
   expect(await dad("Sunday at five?", "Five it is.", { hour: 17 })).toBe(null);
   expect(await dad("Lovely, one more thing: bring the bread", "With butter.")).toBe(null);

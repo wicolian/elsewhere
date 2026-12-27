@@ -5,6 +5,7 @@ import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { refuse } from "../access";
 import { atMost } from "../limits";
+import { meet } from "./fit";
 import type { Person } from "./fit";
 
 export const seat = { seat: v.string() };
@@ -45,6 +46,15 @@ export const ifsOf = (ctx: Pick<QueryCtx, "db">, weekend: Id<"weekends">) =>
     .withIndex("by_weekend", (q) => q.eq("weekend", weekend))
     .order("desc")
     .take(20);
+
+/** What Dad has said he gives up for this idea. It stays given while the thing he gave it for stays where it is. */
+export function givenUp(one: Pick<If, "yes"> | null, things: Thing[], moved: Thing["_id"][]): Thing[] {
+  if (!one?.yes.some(({ who, skip }) => who === "dad" && skip)) return [];
+  const forIt = things.filter(({ _id }) => moved.includes(_id));
+  return things.filter(
+    (thing) => isPrivate(thing) && thing.who[0] === "dad" && forIt.some((other) => meet(thing, other)),
+  );
+}
 
 /** What a what if moves, and where from. Nobody can move a thing only one person knows of, so both may see all of it. */
 export function movedIn(real: Thing[], things: Thing[]) {

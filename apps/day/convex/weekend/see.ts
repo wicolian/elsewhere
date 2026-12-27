@@ -36,7 +36,8 @@ export const see = query({
       ifs: await Promise.all(ifs.filter(isOpen).map((one) => tellIf(ctx, found, one, real))),
       // With our own Dad an idea that was put away takes nothing from what is real: how to undo it, and how the story goes on.
       last: tellLast(
-        (weekend.dad === "played" && ifs.find(({ state }) => state === "real" || state === "undone")) ||
+        (weekend.dad === "played" &&
+          (ifs.find(({ state }) => state === "real") ?? ifs.find(({ state }) => state === "undone"))) ||
           ifs.find(({ closed }) => closed),
         real,
         me,

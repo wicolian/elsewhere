@@ -100,11 +100,19 @@ export const way = mutation({
     const seated = await enter(ctx, seat),
       one = await openIf(ctx, seated, on);
     const { _id: weekend } = seated.weekend;
-    const real = (await thingsIn(ctx, weekend)).find(({ _id }) => _id === one.last);
-    const things = (await thingsIn(ctx, weekend, one.world)).map((thing) => ({ ...thing, id: thing._id }));
-    const at = real && wayFor(things, one.last, real.at);
+    const all = await thingsIn(ctx, weekend),
+      things = (await thingsIn(ctx, weekend, one.world)).map((thing) => ({ ...thing, id: thing._id }));
+    // Not always what was moved last is in the way: the swim is fine, and dinner is still on the haircut.
+    const isStuck = (id: string) => {
+      const thing = things.find(({ _id }) => _id === id);
+      return !!thing && things.some((other) => other !== thing && meet(other, thing));
+    };
+    const moved = movedIn(all, things).map(({ thing }) => thing);
+    const id = isStuck(one.last) ? one.last : (moved.find(isStuck) ?? one.last);
+    const real = all.find(({ _id }) => _id === id);
+    const at = real && wayFor(things, id, real.at);
     if (typeof at !== "number") refuse("There is no free hour for that. Move something else.");
-    await putThere(ctx, seated, one, one.last, at);
+    await putThere(ctx, seated, one, id, at);
     return null;
   },
 });

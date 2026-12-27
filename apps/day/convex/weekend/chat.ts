@@ -8,7 +8,7 @@ import type { MutationCtx } from "../_generated/server";
 import { env, internalMutation, query } from "../_generated/server";
 import { refuse } from "../access";
 import { atMostForAll, DAD_HEARS, limiter, SPEND_PER_TALK } from "../limits";
-import { enter, find, isPrivate, movedIn, pictureOf, seat, thingsIn } from "./door";
+import { enter, find, givenUp, isPrivate, movedIn, pictureOf, seat, thingsIn } from "./door";
 import type { Thing } from "./door";
 import { at, dayOf, hourOf, isHour, meet } from "./fit";
 import { begin, ownIf } from "./ifs";
@@ -169,10 +169,27 @@ function untrue(says: string, puts: Put[], asked: string): string | null {
       )
     )
       return `You moved ${name} to ${HOURS[hour % 12]} and did not say so. Say the hour you move it to.`;
+  // "Lunch at one", and dinner goes to noon.
+  for (const { name, hour } of puts) {
+    const called = /dinner/i.test(name) ? "dinner|lunch|supper" : name.replace(/[^\p{L} ]/gu, "");
+    const hours = [
+      ...says.matchAll(
+        new RegExp(
+          `\\b(?:${called})(?:’s| is)?,? (?:then,? )?at (\\d{1,2}|noon|${HOURS.join("|")})\\b`,
+          "gi",
+        ),
+      ),
+    ].map(([, said]) => said!.toLowerCase());
+    const its = [HOURS[hour % 12]!, `${hour % 12 || 12}`, ...(hour === 12 ? ["noon"] : [])];
+    if (hours.length && !hours.some((said) => its.includes(said)))
+      return `You say ${name.toLowerCase()} is at ${hours[0]} and you moved it to ${HOURS[hour % 12]}. Make both the same hour.`;
+  }
   const left = ["Football", "Dinner", "Swim"].find(
     (name) =>
       has(says, name) &&
       has(asked, name) &&
+      // "Lunch after football?" is about lunch.
+      !has(asked, `(?:after|before) ${name}`) &&
       !puts.some((put) => put.name.toLowerCase() === name.toLowerCase()),
   );
   return left ? `You speak of ${left.toLowerCase()} and it is not in moves. If it moves too, do both.` : null;
@@ -227,6 +244,18 @@ async function move(ctx: MutationCtx, weekend: Doc<"weekends">, puts: Put[]): Pr
       line = judge(left, _id, 0);
     if (line !== "works") return `${name} does not work then: ${why[line] ?? "it does not fit"}.`;
   }
+  // A yes is to the whole weekend, also to what she has moved before.
+  const rest = movedIn(real, things).flatMap(({ thing }) =>
+      moving.some(({ _id }) => _id === thing) ? [] : [thing],
+    ),
+    before = givenUp(open ?? null, things, rest).filter((one) => !moving.some((other) => meet(one, other)));
+  const left = his.filter((one) => ![...given, ...before].some(({ _id }) => _id === one._id));
+  for (const id of rest) {
+    const line = judge(left, id, 0),
+      { name, at: now } = left.find((one) => one._id === id)!;
+    if (line !== "works")
+      return `${name} is at ${HOURS[hourOf(now) % 12]} on ${dayOf(now) ? "Sunday" : "Saturday"} in this idea, and that does not work: ${why[line] ?? "it does not fit"}. Move ${name.toLowerCase()} in the same answer, too, to an hour that works, and say both.`;
+  }
   if (!movedIn(real, things).length) return "It is there already. Say so, and move nothing.";
   const one = open ?? (await begin(ctx, mia, moving[0]!._id));
   for (const { _id: thing, at } of moving)
@@ -234,7 +263,10 @@ async function move(ctx: MutationCtx, weekend: Doc<"weekends">, puts: Put[]): Pr
   const picture = pictureOf(movedIn(real, await thingsIn(ctx, weekend._id, one.world)));
   await ctx.db.patch("weekendIfs", one._id, {
     ...{ last: moving.at(-1)!._id, state: "shown", opened: true },
-    yes: [...one.yes.filter(({ who }) => who !== "dad"), { who: "dad", picture, skip: given.length > 0 }],
+    yes: [
+      ...one.yes.filter(({ who }) => who !== "dad"),
+      { who: "dad", picture, skip: given.length + before.length > 0 },
+    ],
   });
   return null;
 }

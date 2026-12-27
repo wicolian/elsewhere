@@ -221,6 +221,26 @@ test("an idea that ends where it began takes nothing from what is real", async (
   expect((await see(MIA)).last).toMatchObject({ state: "real", canUndo: true });
 });
 
+test("a way is for what is stuck, and undoing the last of two leaves the first", async () => {
+  // Dinner stands on her haircut, and it is the swim that moved last.
+  await drag(MIA, "Dinner", at(0, 14));
+  await drag(MIA, "Swim", at(1, 16), "open");
+  const [open] = (await see(MIA)).ifs;
+  await press(MIA, a.t.mutation(ifs.way, { seat: MIA, on: open!.id }));
+  const hours = (await see(MIA)).ifs[0]!.things;
+  expect(hours.find(({ name }) => name === "Swim")!.at).toBe(at(1, 16));
+  expect(hours.find(({ name }) => name === "Dinner")!.at).not.toBe(at(0, 14));
+  await press(MIA, a.t.mutation(ifs.end, { seat: MIA, on: open!.id }));
+
+  await drag(MIA, "Dinner", FIVE);
+  await answer(MIA, "yes");
+  await drag(MIA, "Dinner", at(1, 16));
+  await answer(MIA, "yes");
+  await press(MIA, a.t.mutation(ifs.undo, { seat: MIA, on: (await see(MIA)).last!.id }));
+  expect(await hourOf(MIA, "Dinner")).toBe(FIVE);
+  expect((await see(MIA)).last).toMatchObject({ state: "real", canUndo: true, moved: [{ now: FIVE }] });
+});
+
 test("Dad is whose phone is here, and never somebody's who has left", async () => {
   const isWith = async () => {
     const { dad, isDadHere, phones } = await see(DAD);

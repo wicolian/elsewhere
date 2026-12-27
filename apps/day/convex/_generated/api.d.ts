@@ -118,6 +118,7 @@ import type * as voice from "../voice.js";
 import type * as weekend_chat from "../weekend/chat.js";
 import type * as weekend_dad from "../weekend/dad.js";
 import type * as weekend_door from "../weekend/door.js";
+import type * as weekend_film from "../weekend/film.js";
 import type * as weekend_fit from "../weekend/fit.js";
 import type * as weekend_ifs from "../weekend/ifs.js";
 import type * as weekend_judge from "../weekend/judge.js";
@@ -255,6 +256,7 @@ declare const fullApi: ApiFromModules<{
   "weekend/chat": typeof weekend_chat;
   "weekend/dad": typeof weekend_dad;
   "weekend/door": typeof weekend_door;
+  "weekend/film": typeof weekend_film;
   "weekend/fit": typeof weekend_fit;
   "weekend/ifs": typeof weekend_ifs;
   "weekend/judge": typeof weekend_judge;

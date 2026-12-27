@@ -12,6 +12,8 @@ export const NAME_CHARS = 40,
   LETTER_CHARS = 600,
   /** About twenty seconds of talking. */
   FILM_CHARS = 320,
+  /** On the front page anybody can have one made. Six seconds of film cost about 15 cents. */
+  ASK_CHARS = 90,
   TEXT_CHARS = 4_000,
   /** One thing said to a planner. */
   TALK_CHARS = 300,

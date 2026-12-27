@@ -2,11 +2,11 @@
 // moves the toy's mouth to them. The film waits on the page behind the link, above the same words, and the answer goes the
 // same way as always. Half a minute of work, and nobody has to wait for it: the letter is out already.
 // elsewhere-ignore-file: only a letter that is out for real gets a film
-import { v } from "convex/values";
+import { v, type Infer } from "convex/values";
 import { internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 import { env, internalAction, internalMutation, mutation, query } from "../_generated/server";
-import type { QueryCtx } from "../_generated/server";
+import type { ActionCtx, QueryCtx } from "../_generated/server";
 import { enter, key, refuse } from "../access";
 import { atMostForAll, atMost } from "../limits";
 import { report } from "../report";
@@ -14,6 +14,7 @@ import { toy } from "../schema";
 import { FILM_CHARS } from "../sizes";
 
 const HEDRA = "https://api.hedra.com/v3";
+type Toy = Infer<typeof toy>;
 const VOICES = {
   blue: "voice_749ab338-4458-4283-a853-2a7d3b524dce",
   pink: "voice_84ebb574-9bc8-4f10-8a40-daed8a009931",
@@ -71,37 +72,46 @@ export const make = mutation({
 export const shoot = internalAction({
   args: { film: v.id("films"), toy, says: v.string() },
   handler: async (ctx, { film, toy, says }) => {
-    let file: Id<"_storage"> | null = null;
-    try {
-      const [voice, face] = await Promise.all([
-        job("elevenlabs-flash-v2", { text: says, voice_id: VOICES[toy] }, VOICE_MS),
-        faceOf(toy),
-      ]);
-      const made = await job(
-        "hedra-avatar",
-        {
-          prompt: ACTS,
-          start_image: { source: "url", url: face },
-          audio: { source: "asset", asset_id: voice.asset_id },
-          duration_ms: voice.duration_ms,
-          aspect_ratio: "1:1",
-          resolution: "540p",
-        },
-        FILM_MS,
-      ).catch(async (error) => {
-        // The voice is there already, so the toy still says it, only with its mouth shut.
-        await report("agents.film", error);
-        return voice;
-      });
-      const got = await fetch(made.url);
-      if (!got.ok) throw new Error("no film");
-      file = await ctx.storage.store(await got.blob());
-    } catch (error) {
-      await report("agents.film", error);
-    }
+    const file = await filmed(ctx, toy, says);
     await ctx.runMutation(internal.agents.film.done, { film, file });
   },
 });
+
+/** The toy says it, on film. Null when it could not, and somebody has heard of it then. */
+export async function filmed(
+  ctx: Pick<ActionCtx, "storage">,
+  toy: Toy,
+  says: string,
+): Promise<Id<"_storage"> | null> {
+  try {
+    const [voice, face] = await Promise.all([
+      job("elevenlabs-flash-v2", { text: says, voice_id: VOICES[toy] }, VOICE_MS),
+      faceOf(toy),
+    ]);
+    const made = await job(
+      "hedra-avatar",
+      {
+        prompt: ACTS,
+        start_image: { source: "url", url: face },
+        audio: { source: "asset", asset_id: voice.asset_id },
+        duration_ms: voice.duration_ms,
+        aspect_ratio: "1:1",
+        resolution: "540p",
+      },
+      FILM_MS,
+    ).catch(async (error) => {
+      // The voice is there already, so the toy still says it, only with its mouth shut.
+      await report("agents.film", error);
+      return voice;
+    });
+    const got = await fetch(made.url);
+    if (!got.ok) throw new Error("no film");
+    return await ctx.storage.store(await got.blob());
+  } catch (error) {
+    await report("agents.film", error);
+    return null;
+  }
+}
 
 export const done = internalMutation({
   args: { film: v.id("films"), file: v.union(v.id("_storage"), v.null()) },

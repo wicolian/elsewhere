@@ -104,4 +104,12 @@ export const weekendTables = {
     y: v.number(),
     at: v.number(),
   }).index("by_weekend", ["weekend"]),
+  /** What you had a toy ask Dad, on film. It goes with the weekend. */
+  weekendFilms: defineTable({
+    weekend,
+    toy: words("blue", "pink"),
+    says: v.string(),
+    state: words("making", "ready", "failed"),
+    file: v.optional(v.id("_storage")),
+  }).index("by_weekend", ["weekend"]),
 };

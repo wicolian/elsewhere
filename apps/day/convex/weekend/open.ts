@@ -8,6 +8,7 @@ import { checkVisitor, newToken, refuse } from "../access";
 import { worlds } from "../elsewhere";
 import { atMostForAll, DAY_LIFE_MS } from "../limits";
 import { answer, say } from "./dad";
+import { wipeFilms } from "./film";
 import { enter, find, ifsOf, isOpen, movedIn, pictureOf, seat, thingsIn } from "./door";
 
 /** So many phones for one person. */
@@ -274,6 +275,7 @@ export const sweep = internalMutation({
         .collect();
       for (const { _id } of rows) await ctx.db.delete(table, _id);
     }
+    await wipeFilms(ctx, weekend);
     await ctx.db.delete("weekends", weekend);
   },
 });

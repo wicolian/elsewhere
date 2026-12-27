@@ -9,18 +9,23 @@ export const Calls = ({ press }: { press?(): void }) => (
     <div>
       <h1 id="calls">{CALL.title}</h1>
       <p>{CALL.lead}</p>
-      <a
-        className="go"
-        href={NEXT.href}
-        onClick={(e) => {
-          if (!press || e.metaKey || e.ctrlKey || e.shiftKey) return;
-          e.preventDefault();
-          NEXT.onClick();
-          press();
-        }}
-      >
-        Answer
-      </a>
+      <div className="or">
+        <a
+          className="go"
+          href={NEXT.href}
+          onClick={(e) => {
+            if (!press || e.metaKey || e.ctrlKey || e.shiftKey) return;
+            e.preventDefault();
+            NEXT.onClick();
+            press();
+          }}
+        >
+          Answer
+        </a>
+        <a className="quiet" href="/new">
+          Use my own day
+        </a>
+      </div>
       <MadeOf />
     </div>
   </section>

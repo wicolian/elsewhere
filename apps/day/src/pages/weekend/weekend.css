@@ -825,10 +825,15 @@ button.dad-sound:hover::before {
   color: var(--ink-2);
   text-wrap: balance;
 }
+.school-calls .or {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  margin-top: 22px;
+}
 .school-calls .go {
   min-width: 220px;
   min-height: 56px;
-  margin-top: 22px;
 }
 .weekend-title {
   scroll-margin-top: 12px;
@@ -941,9 +946,13 @@ button.dad-sound:hover::before {
     font-size: 17px;
     line-height: 1.3;
   }
-  .school-calls .go {
-    width: 100%;
+  .school-calls .or {
+    display: grid;
+    gap: 4px;
     margin-top: 14px;
+  }
+  .school-calls .quiet {
+    justify-self: center;
   }
   .school-calls .made-of {
     display: flex;

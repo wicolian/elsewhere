@@ -96,8 +96,11 @@ export function hoursOf(day: Day, before?: Day): Trouble[] {
     const driver = driverOf(day, thing);
     if (!driver) continue;
     const way = wayTo(day, thing);
+    // Somebody who said they can drive can drive: "a broken wrist, she can't milk" is no hour at which she is away.
+    const isAllDay = ({ from, until }: Block) =>
+      day.things.every(({ start, end }) => from <= start && until >= end);
     const block = day.blocks.find(
-      (one) => one.who === driver.key && one.from < way.end && one.until > way.start,
+      (one) => one.who === driver.key && !isAllDay(one) && one.from < way.end && one.until > way.start,
     );
     if (block) add("blocked", [thing], driver.key, block);
     for (const other of ahead)

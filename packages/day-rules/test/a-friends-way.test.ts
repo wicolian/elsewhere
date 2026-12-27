@@ -308,3 +308,15 @@ test("a way that says what it costs is not put behind one that keeps quiet about
     bad: [0],
   });
 });
+
+test("two ways that only differ in words are one, and it is never the one with a fault", () => {
+  const way = (says: string, wrong: string[] = []) => ({ says, open: null, wrong, steps: [] });
+  const ways = [
+    way("Ring Jo."),
+    way("Take the late boat."),
+    way("Give Jo a ring."),
+    way("Call Jo.", ["Jo is at work."]),
+  ];
+  const written = JSON.stringify({ best: [2, 3, 1, 4], same: [[1, 3, 4], [2]], bad: [] });
+  expect(chosenOrder(written, ways).same).toEqual([[2, 0]]);
+});

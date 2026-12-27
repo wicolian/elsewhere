@@ -95,7 +95,13 @@ export async function askTheFriends(
     const isLast = made.every(({ way }) => way.wrong.length),
       best = isLast ? eased(day, made[first]!.way, true) : made[first]!.way;
     const again = isLast ? [first, ...chosen.bad] : chosen.bad;
-    await Promise.all(again.map((at) => pullIn(made[at]!.job, best, true)));
+    await Promise.all([
+      ...again.map((at) => pullIn(made[at]!.job, best, true)),
+      // "Another way" in other words is no other way. They count as planners who chose the same.
+      ...(isLast ? [] : (chosen.same ?? [])).flatMap(([clearest, ...others]) =>
+        others.map((at) => pullIn(made[at]!.job, made[clearest!]!.way, true)),
+      ),
+    ]);
   }
   await Promise.all(
     all.map(({ job: { agent, lease }, spent }) =>

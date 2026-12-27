@@ -181,7 +181,7 @@ export const sideBySide = (ways: readonly WayOut[]): object[] =>
   }));
 
 /** Which are worth telling, the best first, and which nobody should be told. The places in the list, from 0. */
-function chosenFrom(written: string, many: number): { best: number[]; bad: number[] } | null {
+function chosenFrom(written: string, many: number): Order | null {
   const all = jsonIn(written);
   if (!all) return null;
   const places = (given: unknown): number[] =>
@@ -189,10 +189,12 @@ function chosenFrom(written: string, many: number): { best: number[]; bad: numbe
       .map((one: unknown) => Number(typeof one === "object" && one !== null && "n" in one ? one.n : one) - 1)
       .filter((at, i, them) => Number.isInteger(at) && at >= 0 && at < many && them.indexOf(at) === i);
   const best = places(all.best);
-  return best.length ? { best, bad: places(all.bad).filter((at) => !best.includes(at)) } : null;
+  const same = (Array.isArray(all.same) ? all.same : []).map(places).filter((group) => group.length > 1);
+  return best.length ? { best, same, bad: places(all.bad).filter((at) => !best.includes(at)) } : null;
 }
 
-type Order = { best: number[]; bad: number[] };
+/** `same`: the ways that only use other words, in groups, with the one that is told first. */
+type Order = { best: number[]; bad: number[]; same?: number[][] };
 /** Without somebody who chose, the clock says who is first: whoever leaves the least wrong. */
 export const orderOf = (ways: readonly WayOut[]): Order => ({
   best: ways
@@ -213,8 +215,10 @@ export function chosenOrder(written: string, ways: readonly WayOut[]): Order {
   // They would tell one that a clock finds fault with, although there is one without a fault.
   if (!chosen || chosen.best.every(isWrong) !== ways.every(({ wrong }) => wrong.length)) return plainly;
   const rest = plainly.best.filter((at) => !chosen.best.includes(at) && !chosen.bad.includes(at));
-  return {
-    best: [...chosen.best, ...rest].toSorted((a, b) => +isWrong(a) - +isWrong(b)),
-    bad: chosen.bad,
-  };
+  const best = [...chosen.best, ...rest].toSorted((a, b) => +isWrong(a) - +isWrong(b));
+  // Whoever comes first of them is the one that is told, and never one that has a fault or that nobody should hear.
+  const same = (chosen.same ?? [])
+    .map((group) => best.filter((at) => group.includes(at) && !isWrong(at)))
+    .filter((group) => group.length > 1);
+  return { best, bad: chosen.bad, ...(same.length ? { same } : {}) };
 }

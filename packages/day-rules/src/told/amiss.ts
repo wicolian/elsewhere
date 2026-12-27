@@ -322,7 +322,7 @@ export function amiss(day: Day, text: string, told: Told, isTrouble: boolean): A
       add(
         "hour",
         said.trim(),
-        `They have to be at home for this at ${said.slice(hour.from, hour.to)}: "${said.trim()}". Write it down as a thing of its own, at home, with that start.`,
+        `They have to be at home for this at ${said.slice(hour.from, hour.to).replace(/^at /i, "")}: "${said.trim()}". Write it down as a thing of its own, at home, with that start.`,
       );
   }
 

@@ -312,9 +312,12 @@ function howTheyDoIt(day: Day, thing: Thing): string {
   const verb = actingVerb(day, thing);
   return `${who} ${you ? (verb === "be" ? "are" : verb) : { be: "is", do: "does", "go to": "goes to" }[verb]} ${verb === "be" ? "home for " : ""}${nameThing(thing)}`;
 }
+/** Nobody does the gas inspector. */
+const AT_THE_DOOR =
+  /\b(?:inspector|plumber|electrician|engineer|technician|locksmith|(?:repair|gas|boiler|broadband|internet|tv|washing machine) ?(?:man|men|guy|woman))$/i;
 /** A colleague does your pitch. Your mum goes to the parents evening, and is home for the plumber. */
 export function actingVerb(day: Day, thing: Thing): "do" | "be" | "go to" {
-  if (thing.place === "home") return thing.light ? "be" : "do";
+  if (thing.place === "home") return thing.light || AT_THE_DOOR.test(thing.title) ? "be" : "do";
   return thing.place === "online" ||
     thing.place === "work" ||
     personOf(day, thing.doer)?.side === "work" ||

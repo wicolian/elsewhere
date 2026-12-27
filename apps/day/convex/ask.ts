@@ -269,6 +269,8 @@ export const hurry = internalMutation({
   handler: async (ctx, { ask: id, since, last }) => {
     const ask = await ctx.db.get("asks", id);
     if (ask?.state !== "working" || ask.readyAt !== since) return;
+    // Whoever was to compare them may be gone with their server. From here on they are compared the other way.
+    if (ask.watched) await ctx.db.patch("asks", id, { watched: undefined });
     const slow: Doc<"agents">[] = (await agentsOf(ctx, id)).filter(({ state }) => state === "working");
     for (const agent of slow) await (last ? finishAgent : handToRules)(ctx, agent);
     // They are all done, and comparing them went wrong.

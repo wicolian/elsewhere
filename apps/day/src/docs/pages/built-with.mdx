@@ -69,7 +69,9 @@ Open a plan and talk to its planner. It changes its own copy when the day still 
 
 ## Sentry
 
-The code can report to [Sentry](https://sentry.io). That is off on the live site until it has a key there. When it is on and something breaks, Sentry hears the kind of error, the function or the sort of page it happened on, and the lines of our own code. The browser also tells it how long it took until all eight were done. It never gets the message of an error, because that may quote your day. It gets no address of a page, no name, no click and no recording either. A refusal, such as "Sign in first", is an answer and is not reported.
+The server reports to [Sentry](https://sentry.io), and your browser does not. Each time eight planners go to work, Sentry gets one trace: which tools each planner used, how long every step took and what it cost. That is how we found three seconds of waiting that nobody needed. When something breaks, Sentry hears the kind of error, the function it happened in, and the lines of our own code.
+
+It never gets your day, a name, or what a planner reads and says. It does not get the message of an error either, because that may quote your day. A refusal, such as "Sign in first", is an answer and is not reported.
 
 ## Plain code
 

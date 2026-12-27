@@ -225,6 +225,17 @@ describe("what everybody shares", () => {
     await start(from("198.51.100.4"), STRANGER);
   });
 
+  test("nobody is turned away while their address has asks left", async () => {
+    const key = drawerOf("203.0.113.9");
+    const refused = await a.t.run(async (ctx) => {
+      let first: number | null = null;
+      for (let nth = 1; nth <= 301 && first === null; nth++)
+        if (!(await limiter.limit(ctx, "askPerAddress", { key })).ok) first = nth;
+      return first;
+    });
+    expect(refused).toBe(301);
+  });
+
   test("a new address on the same line is the same address", () => {
     const [one, ...same] = ["2001:db8:0:7::1", "2001:db8:0:7:a:b:c:d", "2001:db8:0:7:ffff::2"].map(drawerOf);
     expect(same).toEqual([one, one]);

@@ -129,13 +129,9 @@ const FOR_ALL = {
 };
 /** Counted in a few places at once. In one place, visitors who arrive in the same second would stand in each other's way. */
 const forAll = (rate: number, shards = 20) => ({ kind: "fixed window" as const, rate, period: DAY, shards });
-/** One address gets a fifth of it at most, so nobody can close the place for everybody else. An office is one address too. */
-const forOne = (rate: number, shards = 5) => ({
-  kind: "fixed window" as const,
-  rate: rate / 5,
-  period: DAY,
-  shards,
-});
+/** One address gets a fifth of it at most, so nobody can close the place for everybody else. An office is one address too.
+ * Counted in one place: in more, somebody is turned away when their two are empty and the others are not. */
+const forOne = (rate: number) => ({ kind: "fixed window" as const, rate: rate / 5, period: DAY, shards: 1 });
 
 /** Money: full for a rush, and then it comes back slowly. */
 const aPurse = (capacity: number, rate: number, shards: number) => ({
@@ -148,7 +144,7 @@ const aPurse = (capacity: number, rate: number, shards: number) => ({
 
 const LIMITS = {
   dayPerVisitor: { kind: "fixed window", rate: 60, period: HOUR },
-  dayPerAddress: forOne(FOR_ALL.day, 1),
+  dayPerAddress: forOne(FOR_ALL.day),
   dayPerDay: forAll(FOR_ALL.day),
   askPerVisitor: { kind: "fixed window", rate: 60, period: HOUR },
   askPerAddress: forOne(FOR_ALL.ask),
@@ -161,7 +157,7 @@ const LIMITS = {
   voicePerAddress: forOne(FOR_ALL.voice),
   voicePerDay: forAll(FOR_ALL.voice, 4),
   pairPerVisitor: { kind: "fixed window", rate: 6, period: HOUR },
-  pairPerAddress: forOne(FOR_ALL.pair, 1),
+  pairPerAddress: forOne(FOR_ALL.pair),
   pairPerDay: forAll(FOR_ALL.pair, 4),
   textPerPhone: { kind: "fixed window", rate: 40, period: HOUR },
   strangerPerPhone: { kind: "fixed window", rate: 5, period: HOUR },

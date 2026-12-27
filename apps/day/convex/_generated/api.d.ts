@@ -41,6 +41,7 @@ import type * as google_sync from "../google/sync.js";
 import type * as google_zones from "../google/zones.js";
 import type * as http from "../http.js";
 import type * as ifNo from "../ifNo.js";
+import type * as left from "../left.js";
 import type * as letters from "../letters.js";
 import type * as levers from "../levers.js";
 import type * as limits from "../limits.js";
@@ -177,6 +178,7 @@ declare const fullApi: ApiFromModules<{
   "google/zones": typeof google_zones;
   http: typeof http;
   ifNo: typeof ifNo;
+  left: typeof left;
   letters: typeof letters;
   levers: typeof levers;
   limits: typeof limits;

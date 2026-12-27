@@ -51,11 +51,14 @@ export const messages = (n: number, sends: boolean, yours: number) =>
     : `${sends ? "Sends " : ""}${n} ${n === 1 ? "message" : "messages"}${sends ? "" : " for you to send"}.`;
 
 /** Above the plan we would keep. Nothing is "fixed" while something is open, and what is open stands under it. */
-export const headline = ({ unsolved, unkept }: Pick<Plan, "unsolved" | "unkept">) => {
+export const headline = ({ unsolved, unkept }: Pick<Plan, "unsolved" | "unkept">, isTyped = false) => {
   const open = unsolved.length + unkept.filter(({ never }) => !never).length;
   return open
     ? `${count(open)} ${open === 1 ? "thing is" : "things are"} still open.`
-    : "This can save your day.";
+    : isTyped
+      ? // Somebody may have died in it, and nothing saves that day.
+        "This gets you through the day."
+      : "This can save your day.";
 };
 
 /** All eight have finished and have been compared. Before that nobody can say which one is best. */

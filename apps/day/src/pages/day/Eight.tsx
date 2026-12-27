@@ -231,7 +231,7 @@ export function Eight(props: Props) {
                       ? "This much can be saved."
                       : isTyped && top && wayIn(real, top)?.open
                         ? "This gets you through the day."
-                        : headline(first)
+                        : headline(first, isTyped)
                 : opening
                   ? `${count(opening.things.length)} ${opening.things.length > 1 ? "things are" : "thing is"} in the way.`
                   : "Still a conflict"}

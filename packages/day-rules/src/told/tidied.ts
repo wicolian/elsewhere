@@ -1,7 +1,7 @@
 import { kindOf } from "../kinds.ts";
 import { literal } from "../literal.ts";
 import { isAction } from "../words.ts";
-import { bareName } from "./amiss.ts";
+import { bareName, sharesAWord } from "./amiss.ts";
 import { meant } from "./meant.ts";
 import { isOffer } from "./offer.ts";
 import { minuteIn } from "./told.ts";
@@ -77,6 +77,8 @@ const OPEN_ALL_DAY =
 /** Whoever it belongs to can close at three. */
 const IS_THEIRS =
   /\b(?:(?:i|we) (?:run|own|have|manage)|(?:my|our)(?: own)?)\b[^.,;!?\n]{0,20}\b(?:caf[eé]|shop|store|bakery|restaurant|bar|pub|salon|studio)\b/i;
+const THE_CLOCK =
+  /^\W*(?:(?:ok(?:ay)?|so|well|right|hi|now|and)\W+)*it(?:['\u2019]?s| is) (?:already |now |only |just |about )?(?<at>\d{1,2}(?:[.:]\d\d)?)(?!\d)/i;
 const ON_LINE = /\b(?:internet|wi-?fi|broadband)\b/i;
 /** Your wife's course is where she is, and not where you go. */
 const THEIR_DAY = /['\u2019]s (?:course|conference|training|trip|flight|night out|work do|offsite)$/i;
@@ -99,6 +101,8 @@ const childOf = ({ people }: Told) => people.find(({ role }) => role === "child"
 /** "The next one gets in at 11:20" is when you are there. */
 const GETS_IN = /\b(?:gets? in|gets? there|arrives?|arriving)\b/i,
   A_RIDE = /^(?:the |next |catch |take |get )*(?:train|bus|coach|flight|plane|ferry)\b/i;
+/** They sit in it themselves. */
+const A_TRIP = /^(?:(?:the|my|take|catch|get) )*(?:\S+ )?(?:train|bus|coach|flight|plane|ferry|eurostar)\b/i;
 const AT_TEN = / (?:at|from) \d{1,2}(?:[:.]\d\d)? ?(?:am|pm)?$/i;
 /** "Cleaner comes" is the cleaner. */
 const COMES = /(?<=\S) (?:comes?|arrives?|(?:is )?coming)(?: (?:over|round|by|home))?$/i;
@@ -338,6 +342,12 @@ export function tidied(text: string, said: Told): Told {
   /** What is broken is news. Whether anybody repairs it today is up to them. */
   const isTheNews = (one: ToldThing) =>
     !isTimed(one) && FIX_IT.test(one.title) && told.news.some(({ said }) => said.includes(one.said));
+  /** "ok its 9.30" is what the clock says, and nothing to do. */
+  const isTheClock = (one: ToldThing) => {
+    const at = THE_CLOCK.exec(one.said)?.groups?.at?.replace(".", ":"),
+      hour = one.start ?? one.by;
+    return !!at && !!hour && !one.end && isSameHour(at, hour) && !sharesAWord(one.title, one.said);
+  };
   const isNotIn = (one: ToldThing) =>
     NOT_IN.test(one.said) &&
     !one.end &&
@@ -415,6 +425,16 @@ export function tidied(text: string, said: Told): Told {
     ) &&
     all.some((one) => things?.includes(one.key) && BIG_DAY.test(one.title));
   const heard = (one: ToldNews): ToldNews => {
+    // "My train is late, so I arrive at 13:00" is when they get off it.
+    if (
+      one.what === "newTime" &&
+      one.from &&
+      !one.until &&
+      /\b(?:arriv(?:es?|ing|al)|gets? (?:in|there)|lands?)\b/i.test(one.said) &&
+      !/\b(?:leaves?|departs?|departure|sets? off)\b/i.test(one.said) &&
+      all.some(({ key, title }) => one.things?.includes(key) && A_TRIP.test(title))
+    )
+      return { ...one, from: null, until: one.from };
     if (one.what === "noRide" && NO_CAR.test(one.said) && !/\b(?:car|van|bus|train)s?\b/i.test(one.said))
       return { said: one.said, why: one.why, what: "nothing" };
     // The barista who is ill is at home in bed, and nobody at the cafe looks after them. When it is the childminder, the
@@ -483,6 +503,7 @@ export function tidied(text: string, said: Told): Told {
       isTheirArrival(one) ||
       isTheNews(one) ||
       isNotIn(one) ||
+      isTheClock(one) ||
       isTheirCar(one) ||
       isWhileTheyAreThere(one)
     )

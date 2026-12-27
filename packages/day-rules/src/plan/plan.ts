@@ -93,11 +93,14 @@ function eight(before: Day): Map<TemperKey, Plan> {
   const seen = lookOnce(before, asking);
   let picks: Choice[] | null = null;
   for (const fine of [...ways, null]) picks ??= pick(before, ideas, trim, seen, fine);
-  if (picks) return forAll((i) => picks[i]!.plan!);
+  const least = picks && Math.min(...picks.map(({ problems }) => problems));
+  if (picks && !least) return forAll((i) => picks[i]!.plan!);
   // The levers could not reach any of these ideas. What the last resort finds, they can.
-  const saved = rescue(before) ?? rescue(before, givenUp(before));
-  const last = (saved && replay(before, saved)) ?? { pulls: [], day: before };
-  return forAll(() => last);
+  const saved = rescue(before) ?? rescue(before, givenUp(before)),
+    last = saved && replay(before, saved);
+  // One thing that nobody can do anything about is no reason to leave the rest of the day broken as well.
+  if (picks && !(last && troubles(last.day, before).length < least!)) return forAll((i) => picks[i]!.plan!);
+  return forAll(() => last ?? { pulls: [], day: before });
 }
 const forAll = (planOf: (i: number) => Plan) => new Map(TEMPERS.map((t, i) => [t.key, planOf(i)]));
 

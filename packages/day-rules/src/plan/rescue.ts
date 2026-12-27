@@ -98,6 +98,11 @@ export function givenUp(before: Day): Lost {
   const lost = new Set(
     must.filter((t) => !hasRoom(alone, t, NOTHING, wholeOf(before, FEW_STEPS))).map((t) => t.key),
   );
+  // Nobody else can sit with her, and nobody else can go to your appointment. No third thing changes that.
+  for (const [i, one] of must.entries())
+    for (const other of must.slice(i + 1))
+      if (!lost.has(one.key) && !lost.has(other.key) && !haveRoom(before, alone, one, other))
+        lost.add(one.key).add(other.key);
   while (!rescue(before, lost, FEW_STEPS)) {
     const left = must.filter((t) => !lost.has(t.key));
     const next = left.find((t) => rescue(before, new Set([...lost, t.key]), FEW_STEPS)) ?? left[0];
@@ -107,6 +112,16 @@ export function givenUp(before: Day): Lost {
   return lost;
 }
 
+/** Whether both of them can happen on a day with nothing else in it. */
+function haveRoom(before: Day, alone: Day, one: Thing, other: Thing): boolean {
+  const whole = wholeOf(before, FEW_STEPS);
+  for (const rows of ways(alone, one, whole)) {
+    const placed = place(alone, one, rows);
+    if (whole.looks-- <= 0) return true;
+    if (!troubles(placed).length && hasRoom(placed, other, NOTHING, whole)) return true;
+  }
+  return false;
+}
 const hasToHappen = (day: Day, thing: Thing) => isAhead(day, thing) && isFixed(day, thing, "today");
 
 const place = (day: Day, thing: Thing, rows: Outcome) =>

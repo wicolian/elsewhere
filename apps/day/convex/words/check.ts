@@ -191,6 +191,12 @@ export function takeIn(before: Day, found: Found, text = ""): Read {
         ...(thing.whole ? { whole: true } : {}),
         ...(thing.due && isMinute(thing.due.by) ? { due: { ...thing.due, to: who(thing.due.to) } } : {}),
         ...(thing.ours ? { ours: true } : {}),
+        ...(thing.can ? { can: thing.can.flatMap((one) => who(one) ?? []) } : {}),
+        ...(thing.cannot ? { cannot: thing.cannot.flatMap((one) => who(one) ?? []) } : {}),
+        ...(thing.lifts ? { lifts: thing.lifts.flatMap((one) => who(one) ?? []) } : {}),
+        ...(thing.off && isSpan(thing.off.from, thing.off.until)
+          ? { off: { ...thing.off, why: line(thing.off.why, WHY_CHARS) } }
+          : {}),
         where:
           place === "home" ? HOME : place === "online" ? "Online" : line(thing.where, TITLE_CHARS) || title,
         with: [...new Set(thing.with.map(who))].filter((one): one is string => one !== null && one !== doer),

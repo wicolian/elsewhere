@@ -190,6 +190,12 @@ export function measure(real: Day, made: Day, found: Trouble[] = troubles(made, 
       )
     )
       m.keptBig = false;
+    // A lift is help as well, and nobody does anything for it but drive.
+    const driver = now.find(({ ride }) => ride !== was.ride && personOf(before, ride ?? null))?.ride;
+    if (driver) {
+      m.takenOver++;
+      gives.set(driver, (gives.get(driver) ?? 0) + before.travel);
+    }
     if (now.length === 1 && isBorrowed(was, now[0]!)) lent.add(missing(was)!);
     else if (now.some((t) => t !== was)) m.changed++;
     if (now.some((t) => t !== was) && !broken(before).has(was.key)) {

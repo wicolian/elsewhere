@@ -95,7 +95,22 @@ export function asSaved(before: Day, after: Day): Day {
 }
 
 /** A field that not every row has. When a row has one no longer, it must go from the database too. */
-const EXTRAS = ["ride", "early", "sure", "whose", "about", "only", "met", "whole", "due", "ours"] as const;
+const EXTRAS = [
+  "ride",
+  "early",
+  "sure",
+  "whose",
+  "about",
+  "only",
+  "met",
+  "whole",
+  "due",
+  "ours",
+  "can",
+  "cannot",
+  "off",
+  "lifts",
+] as const;
 const withoutExtras = (row: object) =>
   Object.fromEntries(EXTRAS.filter((field) => field in row).map((field) => [field, undefined]));
 /** A diff says null for what a row did not have. Only `whose` can also be null: a thing that was nobody's. */

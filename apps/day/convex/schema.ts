@@ -96,6 +96,10 @@ const thing = v.object({
     }),
   ),
   ours: v.optional(v.literal(true)),
+  can: v.optional(v.array(v.string())),
+  cannot: v.optional(v.array(v.string())),
+  lifts: v.optional(v.array(v.string())),
+  off: v.optional(v.object({ from: v.number(), until: v.number(), why: v.string() })),
 });
 const person = v.object({
   key: v.string(),

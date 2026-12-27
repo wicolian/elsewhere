@@ -118,6 +118,14 @@ export function troubles(day: Day, before?: Day): Trouble[] {
     if (thing.stuck !== null) add("stuck", [thing], null, thing.start);
   }
 
+  for (const thing of ahead) {
+    const { off, doer } = thing;
+    if (off && doer !== null && overlap(thing, { start: off.from, end: off.until }))
+      add("blocked", [thing], doer, thing.start, {
+        block: { ...off, key: `off-${thing.key}`, who: doer, where: null },
+      });
+  }
+
   for (const block of day.blocks) {
     if ((block.until <= day.minute && !isHere(day, block)) || !people.has(block.who)) continue;
     for (const thing of ahead) {

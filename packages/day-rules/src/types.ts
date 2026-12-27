@@ -95,6 +95,13 @@ export type Thing = {
   due?: { by: Minute; to: string | null; begins?: true; shuts?: true };
   /** We chose when it begins, because nobody said. So nobody is told that it was agreed for then. */
   ours?: true;
+  /** Who could do it instead and who could not, from somebody who read the whole day. About everybody else the rules decide. */
+  can?: string[];
+  cannot?: string[];
+  /** Who offered to drive them there. Then nobody else is asked for a lift. */
+  lifts?: string[];
+  /** The hours in which nobody at all can do it: no power until one, a cake that is ready at eleven. */
+  off?: { from: Minute; until: Minute; why: string };
 };
 
 /** where null: can do nothing. where set: has to be at that place, and can still do things there or online. */

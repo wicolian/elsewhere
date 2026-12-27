@@ -17,6 +17,8 @@ import { byTitle, childIn, isAction, isErrand, isLift, personOf } from "./words.
 export function isFixed(day: Day, thing: Thing, what: Firm): boolean {
   // They said themselves that it can wait, and they know best.
   if (what === "today" && mayWait(day, thing)) return false;
+  // Somebody has read the whole day and knows who could do it. That is more than its name tells.
+  if (what === "who" && thing.can?.length) return false;
   if (thing.firm.includes(what)) return true;
   if (what === "today" && !thing.due?.shuts && holds(day, thing)) return true;
   if (what === "who") return isYours(day, thing);
@@ -154,6 +156,8 @@ export function canTake(day: Day, thing: Thing, who: string): boolean {
   const person = personOf(day, who);
   if ((person?.role !== "adult" && person?.role !== "you") || isCrowd(person)) return false;
   if (person.helps === false || isCaredFor(day, person)) return false;
+  if (thing.cannot?.includes(who)) return false;
+  if (thing.can?.includes(who)) return isThere(day, thing, who) && !isOnTheirWay(day, thing, who);
   return (
     !isFixed(day, thing, "who") &&
     (person.role === "you" ||

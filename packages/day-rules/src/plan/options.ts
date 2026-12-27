@@ -124,7 +124,13 @@ export const rides = (day: Day, thing: Thing): Outcome[] =>
   [
     "taxi",
     ...day.people
-      .filter((p) => !p.saidNo && canDrive(thing, p) && free(busy(day, p.key, thing), wayTo(day, thing)))
+      .filter(
+        (p) =>
+          !p.saidNo &&
+          canDrive(thing, p) &&
+          (!thing.lifts || thing.lifts.includes(p.key)) &&
+          free(busy(day, p.key, thing), wayTo(day, thing)),
+      )
       .map((p) => p.key),
   ].map((ride) => [{ ...thing, ride, stuck: null }]);
 
@@ -196,7 +202,7 @@ function helpers(day: Day, thing: Thing, was: Thing): string[] {
       (p) =>
         p.key !== thing.doer &&
         !p.saidNo &&
-        (p.role === "you" || p.side === side) &&
+        (p.role === "you" || p.side === side || !!thing.can?.includes(p.key)) &&
         canTake(day, thing, p.key),
     )
     .map((p) => p.key);
@@ -225,6 +231,7 @@ export function busy(day: Day, who: string, thing: Thing): Span[] {
     const travel = block.where === null || thing.place === "online" ? 0 : lengthOfWay(day, thing);
     spans.push({ from: block.from - travel, to: block.until + travel });
   }
+  if (thing.off) spans.push({ from: thing.off.from, to: thing.off.until });
   return spans.sort((a, b) => a.from - b.from);
 }
 export const free = (spans: Span[], thing: { start: Minute; end: Minute }) =>
@@ -247,7 +254,12 @@ export function hoursOf(day: Day, thing: Thing): [Minute, Minute] {
   // Nobody books a table for nine, but with a friend who is stuck at work until eight you may eat then.
   const isLate = kind?.place === "food" && thing.start >= DINNERTIME && thing.with.length > 0;
   const isCooking = /\b(?:dinner|supper)\b/i.test(thing.title) && kind?.place === "home";
-  return [isCooking ? COOKING : from, isLate ? Math.max(to, LAST_ORDERS - length(thing)) : to];
+  // A deadline that costs three hours is worth getting up for.
+  const isEarly = !!thing.due && !thing.with.length && thing.where === HOME && length(thing) >= 2 * HOUR;
+  return [
+    isCooking ? COOKING : isEarly ? Math.min(from, 7 * HOUR) : from,
+    isLate ? Math.max(to, LAST_ORDERS - length(thing)) : to,
+  ];
 }
 
 /** The gaps between busy spans, inside a window. */

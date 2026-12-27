@@ -17,7 +17,11 @@ export const isOffer = ({ people }: Told, said: string) =>
   !/n['’]t\b|\b(?:not|never)\b/i.test(said) &&
   people.some(({ name, helps, from, until }) => {
     if (helps === false) return false;
-    if (isNamedIn(said, name) && MAY_HELP.test(said) && !/\d|\b(?:only|until|after)\b/i.test(said))
+    if (
+      isNamedIn(said, name) &&
+      MAY_HELP.test(said) &&
+      !/\d|\b(?:only(?! (?:got|has|have) )|until|after)\b/i.test(said)
+    )
       return true;
     // "Tom is home from 4 maybe", "home by 3:45": from when somebody can help stands with them.
     const hours = new Words(said).hours();

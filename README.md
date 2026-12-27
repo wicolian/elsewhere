@@ -8,9 +8,9 @@ You want to move Saturday’s dinner. Drag it to Sunday, and Dad sees it move in
 
 School calls: Leo has a fever. The dentist, the pitch, lunch with Dad and the birthday dinner no longer fit. Eight AI planners each try to fix the whole day, each in its own live copy of the database. Open one, change it, and keep it. Then each person sees their own day, with only their part in colour. Whoever is asked for help can say no, and the eight start again around them.
 
-**[Break a day now](https://elsewhere.kelashik.in/demo?broke=fever&see=eight)**. No account, nothing to install. Or [watch the film](https://youtu.be/G-lAXI0rcPE), two minutes ([download it](https://github.com/wicolian/elsewhere/raw/main/film/elsewhere.mp4)).
+**[Break a day now](https://elsewhere.kelashik.in/demo?broke=fever&see=eight)**. No account, nothing to install. Or [watch the film](https://youtu.be/0-w1D9NDMyc), a minute and a half ([download it](https://github.com/wicolian/elsewhere/raw/main/film/elsewhere.mp4)).
 
-[![You drag dinner to Sunday. Dad sees it land next to his choir, answers out loud and puts it at five. You tell him that he can sing for you all at the table, and he moves it to seven himself.](film/preview.webp)](https://youtu.be/G-lAXI0rcPE)
+[![You drag dinner to Sunday. Dad sees it land next to his choir, answers out loud and puts it at five. You tell him that he can sing for you all at the table, and he moves it to seven himself.](film/preview.webp)](https://youtu.be/0-w1D9NDMyc)
 
 ## Built on Convex, and for Convex
 

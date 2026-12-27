@@ -5,7 +5,7 @@
 - **What it does:** Show people a change to your plans instead of asking about it. Move dinner, and Dad answers with his face and voice; until you both agree it is a live copy of the database. When a whole day breaks, eight planners each try to mend it in a copy of their own. You keep one, and a no sets them to work again.
 - **Live app:** https://elsewhere.kelashik.in
 - **Repo:** https://github.com/wicolian/elsewhere
-- **Film:** https://youtu.be/G-lAXI0rcPE
+- **Film:** https://youtu.be/0-w1D9NDMyc
 - **Frontend:** Convex static hosting
 - **Convex deployment:** https://mellow-iguana-961.convex.cloud
 - **Components:** convex-elsewhere (ours, written for this event), @convex-dev/rate-limiter, @photon-ai/convex, @convex-dev/static-hosting

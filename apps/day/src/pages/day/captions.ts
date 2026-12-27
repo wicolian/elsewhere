@@ -14,7 +14,7 @@ import {
   type Unkept,
 } from "day-rules";
 import type { Plan } from "../../live/types";
-import { itStays, shifts } from "./trade";
+import { goneBefore, itStays, shifts } from "./trade";
 import { clamp, type Model, place } from "../../land/layout";
 
 export function title(t: Thing) {
@@ -181,6 +181,7 @@ export function reasons(real: Day, day: Day, plan: Plan, isWhole: boolean, said:
           more: steps.length - most,
         }
       : few("Changes", inLine([...care.slice(0, 1), ...gives, ...care.slice(1)])),
+    { label: "Already off", says: list(goneBefore(real, day).map(title)) },
     {
       label: "Not today",
       says: list(lost.map((one, i) => (i && real.friend ? inLineOf(real, title(one)) : title(one)))),

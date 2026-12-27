@@ -287,6 +287,13 @@
   .day .phones .because {
     margin-block: 4px 0;
   }
+  /* The message says what the picture shows, and takes its place. So both answers stay where they are. */
+  .day .glass.reads :is(.their-strip, .their-changes, .because) {
+    display: none;
+  }
+  .day .phones .glass.reads .bubble {
+    margin: 12px 0 14px;
+  }
   .day .phones .their-changes {
     margin-block: 8px 14px;
   }

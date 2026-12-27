@@ -19,7 +19,7 @@ import {
   wayIn,
 } from "day-rules";
 import type { Day, Measure, TemperKey, Thing } from "day-rules";
-import { decision, itStays } from "../../src/pages/day/trade";
+import { decision, goneBefore, itStays } from "../../src/pages/day/trade";
 
 /** As much of a plan as this takes. `untrue`: why it is not what its name says, once somebody has looked. */
 export type Made = {
@@ -103,6 +103,7 @@ function factsOf(key: TemperKey, real: Day, day: Day, made: Made) {
     helps: [...new Map(helps.map((t) => [t.doer, upper(doesThing(day, t))])).values()],
     helpers: [...new Set(helps.map(({ doer }) => nameOf(day, doer)))],
     lost: lost.map(({ now }) => now),
+    before: goneBefore(real, day),
     isAnyLost,
     lostPeople: lost.map(({ now }) => now).filter(dear),
     names,
@@ -148,6 +149,12 @@ type Says = {
 const willNot = (f: Facts, those: Thing[]) => `${upper(f.names(those))} won’t happen today`;
 const waits = (f: Facts, those: Thing[]) =>
   `${upper(f.names(those))} ${those.length > 1 ? "wait" : agree(those[0]!, "waits")} for another day`;
+/** "Only lunch goes" would forget what went before it. */
+const alsoGone = (f: Facts) =>
+  `${upper(f.names(f.before))} ${verb(f.before, "is", "are")} already off. ${
+    f.lost.length ? `${upper(f.names(f.lost))} ${verb(f.lost, "goes", "go")} too` : "Nothing else goes"
+  }.`;
+const verb = (those: Thing[], one: string, more: string) => (those.length > 1 ? more : agree(those[0]!, one));
 const times = (n: number) => (n === 1 ? "once" : n === 2 ? "twice" : `${n} times`);
 const SAYS: Record<TemperKey, Says> = {
   ask: {
@@ -160,11 +167,13 @@ const SAYS: Record<TemperKey, Says> = {
     first: "All aboard!",
     after: (who) => `${who} can’t, and the day still runs!`,
     did: (f) =>
-      f.lost.length
-        ? `Only ${f.names(f.lost)} won’t run today.`
-        : f.isAnyLost
-          ? "Nothing big is cancelled."
-          : "Not one thing is cancelled.",
+      f.before.length
+        ? alsoGone(f)
+        : f.lost.length
+          ? `Only ${f.names(f.lost)} won’t run today.`
+          : f.isAnyLost
+            ? "Nothing big is cancelled."
+            : "Not one thing is cancelled.",
     couldnt: (f) =>
       f.lost.length
         ? `I couldn’t keep them all. ${upper(f.names(f.lost))} won’t run today.`
@@ -263,7 +272,8 @@ export function pitch(key: string, real: Day, day: Day, made: Made): string {
         : said,
     own = says.did(facts);
   const isSaid =
-    facts.online && own.includes("sofa") && facts.decision?.startsWith(upper(nameThing(facts.online)));
+    (big && own.includes(big)) ||
+    (facts.online && own.includes("sofa") && facts.decision?.startsWith(upper(nameThing(facts.online))));
   return [no ? says.after(no) : says.first, own, facts.given && `${upper(facts.given)}.`, !isSaid && big]
     .filter((one, i, all) => one && all.indexOf(one) === i)
     .join(" ");
@@ -288,13 +298,17 @@ export function inShort(key: string, real: Day, day: Day, made: Made): string {
           : (f.helps[0] ?? "You carry less");
     case "keep":
       return !f.lost.length
-        ? f.isAnyLost
-          ? "Nothing big is cancelled"
-          : "Nothing is cancelled"
+        ? f.before.length
+          ? "Nothing else is cancelled"
+          : f.isAnyLost
+            ? "Nothing big is cancelled"
+            : "Nothing is cancelled"
         : isKept
-          ? f.lost.length > 2
-            ? `Only ${f.lost.length} things are cancelled`
-            : `Only ${f.names(f.lost)} ${f.lost.length > 1 ? "are" : agree(f.lost[0]!, "is")} cancelled`
+          ? f.before.length
+            ? `${upper(f.names(f.lost))} ${verb(f.lost, "goes", "go")} too`
+            : f.lost.length > 2
+              ? `Only ${f.lost.length} things are cancelled`
+              : `Only ${f.names(f.lost)} ${f.lost.length > 1 ? "are" : agree(f.lost[0]!, "is")} cancelled`
           : `Couldn’t keep ${f.names(f.lost)}`;
     case "big":
       return isKept

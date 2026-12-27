@@ -64,7 +64,7 @@ export function Phone({ app, letter, spoken, answer, heard, close }: Props) {
         </div>
       )}
       <div className="device">
-        <div className="glass">
+        <div className={"glass" + (isRead && !cant && !spoken ? " reads" : "")}>
           <i className="speaker" />
           {spoken ? (
             <>

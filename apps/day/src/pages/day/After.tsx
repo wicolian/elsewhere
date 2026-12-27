@@ -1,5 +1,5 @@
-import { inside, list, nameOf, problems, upper, type Thing } from "day-rules";
-import { useEffect, useRef, useState } from "react";
+import { nameOf, problems } from "day-rules";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Link } from "wouter";
 import { titlesOf } from "../../../convex/same";
 import type { DayApp, DayState, Letter } from "../../live/types";
@@ -9,9 +9,14 @@ import { Face } from "./Care";
 import { ReadDay } from "./ReadDay";
 import { Share } from "./Share";
 import { title } from "./captions";
+import { lossesOf } from "./friends";
 import { partsOf, saySome } from "./parts";
 import { helps, Phone, replyOf } from "./Phone";
 import { notAgreed, refusal } from "./words";
+
+/** Its own file, and on its way while somebody still says yes. Without it the day is still there. */
+const loadEnding = () => import("./Ending").catch(() => ({ default: () => null }));
+const Ending = lazy(loadEnding);
 
 /** Somebody has answered on a sample day, and is still saying so. */
 export type Spoken = {
@@ -42,6 +47,8 @@ export function After({ app, spoken, speak }: Props) {
     if (last.current && letters.some((l) => l.to === last.current && l.state === "yes"))
       remember(last.current);
   }, [letters]);
+  const isSample = !!sample;
+  useEffect(() => void (isSample && loadEnding()), [isSample]);
   const person = day.people.find((p) => p.key === answered);
   const phone = wait && (!isAway || spoken);
   // The phone is long, and what comes after it begins at the top.
@@ -85,7 +92,7 @@ export function After({ app, spoken, speak }: Props) {
         {says ? (
           <p>{isBroken ? "The eight planners start again." : "Your day still works."}</p>
         ) : isOver ? (
-          <p>{tally(app)}</p>
+          <p>{lossesOf(day)}</p>
         ) : (
           sample && (
             <p>
@@ -96,6 +103,11 @@ export function After({ app, spoken, speak }: Props) {
           )
         )}
       </div>
+      {isOver && (
+        <Suspense fallback={null}>
+          <Ending state={app.state!} />
+        </Suspense>
+      )}
       <ReadDay
         day={day}
         view={phone ? "phone" : "kept"}
@@ -155,7 +167,6 @@ export function After({ app, spoken, speak }: Props) {
   );
 }
 
-/** How the sample day ended: what still happens, what waits, and who agreed. */
 /** What left the street has not left the plan: when it moved to another day, and who still has to agree to that. */
 function NotToday({ state }: { state: DayState }) {
   const open = notAgreed(state);
@@ -171,31 +182,4 @@ function NotToday({ state }: { state: DayState }) {
       ))}
     </ul>
   );
-}
-
-function tally(app: DayApp): string {
-  const { day, letters } = app.state!;
-  const those = (state: Thing["state"]) =>
-    day.things
-      .filter((t) => !t.light && t.state === state)
-      .sort((a, b) => a.start - b.start)
-      .map(title);
-  const on = those("on"),
-    later = those("later");
-  const no = new Set(letters.filter(({ state }) => state === "no").map(({ to }) => to));
-  const yes = new Set(
-    letters.filter((l) => l.asks && l.state === "yes" && !no.has(l.to)).map(({ to }) => to),
-  );
-  const people = day.people
-    .filter(({ key }) => yes.has(key))
-    // Your own people first, and then the dentist.
-    .sort((a, b) => +(a.role === "desk") - +(b.role === "desk"))
-    .map(({ name }) => inside(name));
-  const says = (names: string[], one: string, more: string) =>
-    names.length ? [`${upper(list(names))} ${names.length === 1 ? one : more}.`] : [];
-  return [
-    ...says(on, "still happens", "still happen"),
-    ...says(later, "waits for another day", "wait for another day"),
-    ...says(people, "said yes", "said yes"),
-  ].join(" ");
 }

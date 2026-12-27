@@ -78,6 +78,16 @@ export function trade(real: Day, pick: Day, day: Day, used: Set<string>): Trade 
   };
 }
 
+/** What an earlier plan gave up already. A no begins the next round, and none of this comes back by that. */
+export const goneBefore = (real: Day, day: Day): Thing[] =>
+  real.things.filter(
+    (was) =>
+      !was.light &&
+      was.state !== "on" &&
+      was.start >= real.minute &&
+      day.things.find(({ key }) => key === was.key)?.state !== "on",
+  );
+
 /** The things that are not what they are in our pick. Those get the paint. */
 export function differing(real: Day, pick: Day, day: Day): Set<string> {
   const same = (a: Thing | undefined, b: Thing) =>

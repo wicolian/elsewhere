@@ -124,18 +124,22 @@ export type Model = {
   apiKey: string;
   /** What to call it on the page, when it is not the one that thinks for everybody. */
   name?: string;
+  /** How much it thinks before it writes, for one that cannot do without: "low". */
+  effort?: string;
   /** How long to wait for it, when somebody else could still do the job. */
   patience?: number;
 };
-/** The model that is set up here, or null when it cannot be reached. */
-export async function theModel(modelId = process.env.AGENT_MODEL): Promise<Model | null> {
+/** The model that is set up here, or null when it cannot be reached. "minimax/minimax-m4@low" thinks a little first. */
+export async function theModel(set = process.env.AGENT_MODEL): Promise<Model | null> {
   // Every call of a Node action has an environment of its own. `env` from `_generated/server` is the one the file was loaded in.
   const { AGENT_BASE_URL: url, AGENT_API_KEY: apiKey = "none" } = process.env;
   process.env.MASTRA_TELEMETRY_DISABLED = "1";
+  const [modelId, effort] = (set ?? "").split("@");
   if (!modelId) return null;
-  if (url) return { providerId: "own", modelId, url, apiKey };
+  const its = { modelId, ...(effort ? { effort } : {}) };
+  if (url) return { providerId: "own", ...its, url, apiKey };
   try {
-    return { providerId: "gateway", modelId, url: GATEWAY, apiKey: await getServiceToken("ai-gateway") };
+    return { providerId: "gateway", ...its, url: GATEWAY, apiKey: await getServiceToken("ai-gateway") };
   } catch (error) {
     // This is about the setup and knows nothing of anybody's day, so it can be told in full.
     console.warn(`The AI gateway is not there: ${error instanceof Error ? error.message : "unknown error"}`);
@@ -151,11 +155,15 @@ type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
  */
 export const howWeAsk = ({
   providerId,
+  effort,
 }: Model): { providerOptions?: Record<string, Record<string, Json>> } =>
   providerId === "gateway"
     ? {
         providerOptions: {
-          gateway: { provider: { zdr: true, data_collection: "deny" }, reasoning: { enabled: false } },
+          gateway: {
+            provider: { zdr: true, data_collection: "deny" },
+            reasoning: effort ? { effort } : { enabled: false },
+          },
         },
       }
     : providerId === "hedra"

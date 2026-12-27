@@ -51,6 +51,8 @@ export const ROUNDS = 4,
 export const TOKENS_PER_READING = 2_000;
 /** A friend writes the whole day down, and what they would do. */
 export const TOKENS_PER_FRIEND = 4_000;
+/** What one that has to think first may think. */
+export const TOKENS_TO_THINK = 3_000;
 /** One way out of it, as steps, and then one look at all eight. */
 export const TOKENS_PER_WAY = 1_600,
   WAY_MS = 14_000,

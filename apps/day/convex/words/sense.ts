@@ -8,6 +8,7 @@ import { createTool } from "@mastra/core/tools";
 import {
   amiss,
   changedBy,
+  withHours,
   MAY,
   PLACE_KINDS,
   sensibly,
@@ -75,10 +76,11 @@ export async function withChange(
       process.env.SENSE_MODEL && day.things.length && until - Date.now() >= TOO_LATE_MS
         ? await theModel(process.env.SENSE_MODEL)
         : null;
-  if (!model) return { found: null, spent: 0 };
   const read: Found = last
-    ? settle(day, text, last.told, last.wrong, true)
-    : { people: [], things: [], busy: [], travel: null, shock: null, unsure: [] };
+      ? settle(day, text, last.told, last.wrong, true)
+      : { people: [], things: [], busy: [], travel: null, shock: null, unsure: [] },
+    alone = () => ({ found: last && withHours(day, read, text), spent: 0 });
+  if (!model) return alone();
   try {
     const { sensed, spent } = await askQuick<SensedChange>(
       model,
@@ -90,7 +92,7 @@ export async function withChange(
   } catch (error) {
     console.warn(`Nobody looked over a change: ${error instanceof Error ? error.name : "unknown error"}`);
     await report("hear.sense", error);
-    return { found: null, spent: 0 };
+    return alone();
   }
 }
 

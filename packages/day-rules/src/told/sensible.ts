@@ -242,7 +242,6 @@ export function sensibly<Of extends Read>(
       ...(given.unsure ? { unsure: given.unsure.filter(isWorth) } : {}),
       ...(given.questions ? { questions: given.questions.filter(({ says }) => isWorth(says)) } : {}),
     },
-    { shock } = read,
     all = allOf(read);
   const isOut = ({ name }: Person) => sensed.out.some((one) => same(one, name));
   const isAble = (one: Person, can: readonly string[]) =>
@@ -253,7 +252,27 @@ export function sensibly<Of extends Read>(
         sensed.things.some(({ can }) => isAble(one, can)) ||
         sensed.missing.some(({ can }) => isAble(one, can)),
     );
-  const whyOf = (thing: string) => shock?.stuck.find((one) => one.thing === thing)?.why;
+  // "The van is cancelled", and nobody knew what that changes. Whoever looked over the day knows that it is the van.
+  const ride = all.find(
+      ({ key, title }) =>
+        about.get(key)?.hit &&
+        RIDE.test(title) &&
+        CANCELLED.test(text) &&
+        !read.shock?.stuck.length &&
+        !read.shock?.gone?.length,
+    ),
+    isRide = (says: string) => !!ride && CANCELLED.test(says);
+  const shock: Shock | null =
+    ride && !read.shock
+      ? { says: text.trim(), blocks: [], add: [], move: [], stuck: [], travel: null }
+      : read.shock;
+  if (ride) {
+    if (read.questions) read.questions = read.questions.filter(({ says }) => !isRide(says));
+    if (read.unsure) read.unsure = read.unsure.filter((says) => !isRide(says));
+  }
+  const whyOf = (thing: string) =>
+    shock?.stuck.find((one) => one.thing === thing)?.why ??
+    (thing === ride?.key ? "Your ride there was cancelled" : undefined);
 
   // "He collects it at noon" is by when it has to be ready, and he can be asked for more time.
   const waits = new Map(
@@ -274,7 +293,11 @@ export function sensibly<Of extends Read>(
   // The van to the interview is no stop of its own. When it is cancelled, it is the interview that nobody gets to.
   const lost = new Map(
     all.flatMap(({ key }) => {
-      const to = keyOf(about.get(key)?.bringsTo),
+      const to =
+          keyOf(about.get(key)?.bringsTo) ??
+          (key === ride?.key
+            ? all.find(({ start }) => start >= ride.end && start <= ride.end + RIGHT_AFTER)?.key
+            : undefined),
         why = whyOf(key);
       return to && why && to !== key && keys.has(to) ? [[key, { thing: to, why }] as const] : [];
     }),
@@ -553,14 +576,20 @@ export function sensibly<Of extends Read>(
 
 /** "It won't be ready till 11", "he opens at ten": before that nobody can do it, and after it anybody can. */
 const isFrom = (text: string, { title, start }: Pick<Thing, "title" | "start">, isMoved: boolean) =>
-  text
-    .split(/[.;!?\n](?!\d)/)
-    .some(
-      (said) =>
-        (NOT_BEFORE.test(said) || OPENS_AT.test(said)) &&
+  text.split(/[.;!?\n](?!\d)/).some(
+    (said) =>
+      ((NOT_BEFORE.test(said) || OPENS_AT.test(said)) &&
         (isMoved || sharesAWord(said, title)) &&
-        new Words(said).hours().has(start % HALF_DAY),
-    );
+        new Words(said).hours().has(start % HALF_DAY)) ||
+      // "He says five at the earliest" is about the laptop that they collect at five.
+      (isFetched(title) &&
+        new Words(said)
+          .clocks()
+          .some(
+            ({ to, at }) =>
+              at % HALF_DAY === start % HALF_DAY && /^\s*(?:at (?:the )?)?earliest\b/i.test(said.slice(to)),
+          )),
+  );
 const NOT_BEFORE =
     /\b(?:not|never|won['’]?t|isn['’]?t|can['’]?t|only|earliest)\b.*\b(?:ready|done|finished|open)\b|\b(?:ready|done|finished|open)\b.*\bearliest\b/i,
   OPENS_AT = /\b(?:opens?|open|ready) (?:only )?(?:at|from)\b/i;
@@ -579,6 +608,10 @@ function shutsAt(text: string, { start, end }: Thing): Minute {
   return new Set(shuts).size === 1 && shuts[0]! > end && shuts[0]! <= DAY_LASTS ? shuts[0]! : end;
 }
 const DAY_LASTS = 24 * 60;
+const RIDE =
+    /^(?:(?:take|get|ride|catch|book|board) (?:the |a |an |my )?)?(?:[\p{L}-]+ ){0,2}(?:van|taxi|cab|uber|minibus|shuttle|lift|ride)\b/iu,
+  CANCELLED = /\b(?:cancel\w*|no driver|(?:not|n['’]t|never) (?:coming|come|turn(?:ing)? up))\b/i,
+  RIGHT_AFTER = 60;
 
 const MINDS = /^(?:look after|mind|watch|stay (?:home )?with|be (?:at )?home with)\b/i;
 /** Nobody looks after Bo at home while he still waits at the nursery. It begins when he has been fetched and is there. */
@@ -732,10 +765,12 @@ function nextAfter(all: readonly Thing[], one: Thing, travel: Minute): Minute {
 
 /** "The application closes at six" is by when you have to be done with it, and that is on the list already. */
 const isOnlyTheEnd = (all: readonly Thing[], { key, title, due }: Thing) =>
-  /\b(?:closes?|closing|shuts?|deadline|(?:is )?due)$/i.test(title) &&
-  all.some(
-    (other) => other.key !== key && !!due && other.due?.by === due.by && sharesAWord(other.title, title),
-  );
+  // "The repair man opens at ten" is nothing that you do.
+  /\S opens$/i.test(title) ||
+  (/\b(?:closes?|closing|shuts?|deadline|(?:is )?due)$/i.test(title) &&
+    all.some(
+      (other) => other.key !== key && !!due && other.due?.by === due.by && sharesAWord(other.title, title),
+    ));
 
 /** "Be there from 11 to 12" next to "Gas inspector, 11 to 12": that is what being there is for. */
 const isOnlyBeingThere = (all: readonly Thing[], { key, title, start, end, doer }: Thing) =>

@@ -298,3 +298,126 @@ test("an ill child is fetched and then looked after, and the grandmother who is 
   });
   expect(kept.length).toBeGreaterThan(days.length / 2);
 });
+
+test.each([
+  ["somebody with common sense missed it", {}],
+  ["nobody with common sense answers", null],
+])("the hour next to somebody's name counts, also when %s", async (_, seenToo) => {
+  const { id, seen } = await typed(
+    "My chem exam moved to 11 til 12:30 and I'm on shift at the pharmacy 8 to 1. My coworker Joana owes me a favour.",
+    {
+      people: [{ name: "Joana", role: "adult", side: "work" }],
+      things: [
+        {
+          ...{ key: "shift", said: "I'm on shift at the pharmacy 8 to 1", title: "Work at the pharmacy" },
+          ...{ place: "work", start: "8:00", end: "13:00", fixed: true },
+        },
+        {
+          ...{ key: "exam", said: "My chem exam moved to 11 til 12:30", title: "Chem exam", place: "school" },
+          ...{ start: "11:00", end: "12:30", fixed: true },
+        },
+      ],
+    },
+    [{ minutes: 300, can: ["Joana"] }, { minutes: 90 }],
+  );
+  const joana = seen.day.people.find(({ name }) => name === "Joana")!.key;
+  answers = {
+    write: {
+      ...{ people: [], things: [], questions: [] },
+      // Whoever read it had it the wrong way round.
+      news: [
+        {
+          ...{ what: "cannot", said: "joana can only come at 10:30", who: "Joana", from: "10:30" },
+          why: "Joana can only come at 10:30.",
+        },
+      ],
+    },
+    tell: seenToo
+      ? { right: [], helps: [], hours: [], works: [], times: [], opens: [], drops: [] }
+      : undefined,
+  };
+  await a.t.mutation(api.shocks.tell, { day: id, visitor: ME, text: "joana can only come at 10:30" });
+  const { day, unsure } = await vi.waitFor(
+    async () => {
+      const now = await a.view(id);
+      expect(now.reading).toBe(false);
+      return now;
+    },
+    { timeout: 10_000, interval: 50 },
+  );
+  expect(unsure).toEqual([]);
+  expect(day.blocks).toContainEqual(expect.objectContaining({ who: joana, from: 0, until: 10 * 60 + 30 }));
+  // Nobody has her at the counter before she can be there.
+  for (const planned of eight(day)) {
+    expect(problems(planned)).toEqual([]);
+    for (const one of planned.things.filter(({ doer, state }) => doer === joana && state === "on"))
+      expect(one.start).toBeGreaterThanOrEqual(10 * 60 + 30);
+  }
+});
+
+test("a van that is cancelled is a ride that is lost, and the neighbour with a car drives", async () => {
+  const { id, seen } = await typed(
+    "Interview at 10:30 downtown. I booked the accessible van for 9:30 and they just emailed that its cancelled. My neighbour Dov could drive me in the morning.",
+    {
+      people: [{ name: "Dov", role: "adult", side: "home" }],
+      things: [
+        {
+          ...{ key: "van", said: "I booked the accessible van for 9:30", title: "Take the accessible van" },
+          ...{ place: "home", start: "9:30", fixed: true },
+        },
+        {
+          ...{ key: "interview", said: "Interview at 10:30 downtown", title: "Interview", place: "work" },
+          ...{ start: "10:30", fixed: true },
+        },
+      ],
+      // Whoever read it did not know what that changes, and asked.
+      questions: [
+        {
+          about: "they just emailed that its cancelled",
+          asks: "What does that change?",
+          answers: [
+            {
+              says: "The interview",
+              news: [
+                {
+                  what: "cannot",
+                  said: "they just emailed that its cancelled",
+                  things: ["interview"],
+                  why: "It is cancelled.",
+                },
+              ],
+            },
+            { says: "Nothing", news: [] },
+          ],
+        },
+      ],
+    },
+    [{ minutes: 40, hit: true, lifts: ["Dov"] }, { minutes: 60 }],
+  );
+  expect(problems(seen.day)).toHaveLength(1);
+  expect(seen.questions).toEqual([]);
+  const days = eight(seen.day);
+  expect(days.filter((day) => !problems(day).length).length).toBeGreaterThan(days.length / 2);
+  // It is still you who goes there.
+  for (const day of days) expect(find(day, /interview/i)?.doer ?? "you").toBe("you");
+
+  // He says from when he can. That is a yes, and nobody asks for a taxi any more.
+  answers = {
+    write: { people: [], things: [], questions: [], news: [] },
+    tell: { right: [], helps: [], hours: [], works: [], times: [], opens: [], drops: [] },
+  };
+  await a.t.mutation(api.shocks.tell, { day: id, visitor: ME, text: "dov cant leave before 9:45" });
+  const { day } = await vi.waitFor(
+    async () => {
+      const now = await a.view(id);
+      expect(now.reading).toBe(false);
+      return now;
+    },
+    { timeout: 10_000, interval: 50 },
+  );
+  expect(problems(day)).toEqual([]);
+  expect(find(day, /interview/i)).toMatchObject({
+    doer: "you",
+    ride: day.people.find(({ name }) => name === "Dov")!.key,
+  });
+});

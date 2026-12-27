@@ -210,7 +210,18 @@ function whatTheyDo(
     needs = (one: Thing) => broken.has(one.key) || one.stuck !== null || one.doer === null,
     isMeant = ({ n }: { n: number }) => needs(all[n - 1]!) || sharesAWord(all[n - 1]!.title, text),
     isCare = ({ n }: { n: number }) => LOOKS_AFTER.test(all[n - 1]!.title);
+  // Your niece lends you her laptop, and you do the work on it.
+  if (LENDS.test(text) && !DOES_IT.test(text)) return [];
   const meant = helps.some(isMeant) ? helps.filter((one) => isMeant(one) || isCare(one)) : helps;
+  const [first] = hours,
+    lost = all.findIndex(
+      ({ ride, stuck, lifts }) =>
+        ride === "lost" &&
+        stuck !== null &&
+        lifts?.some((key) => day.people.some((one) => one.key === key && same(one.name, first ?? ""))),
+    );
+  // Whoever could drive you says from when: that is a yes.
+  if (!meant.length && lost >= 0) return [{ who: first!, n: lost + 1, how: "drives" }];
   if (meant.length || !YES.test(text)) return meant;
   const open = all.flatMap((one, i) =>
       needs(one) && one.doer === "you" && !one.firm.includes("who") ? [i + 1] : [],
@@ -218,6 +229,57 @@ function whatTheyDo(
     [who, ...others] = hours;
   return who && !others.length && open.length === 1 ? [{ who, n: open[0]!, how: "does" }] : meant;
 }
+const LENDS = /\b(?:lends?|lending|borrow|loan(?:s|ing)?)\b/i,
+  DOES_IT = /\b(?:does it|do it|do that|for me|instead of me|take over|takes over)\b/i;
+
+type Hours = { key: string; who: string; from: Minute | undefined; until: Minute | undefined };
+/** "Only from half past ten" is not that she is away from then on. */
+const isAgainst = (block: Block, { key, from = 0, until = DAY_ENDS }: Hours) =>
+  block.who === key && block.from < until && block.until > from;
+/** "Joana can only come at 10:30", "she has to leave by four", "from 11 until 1": hours next to a name need no guessing. */
+function hoursOf(day: Day, text: string): Hours[] {
+  const clocks = new Words(text).clocks();
+  return day.people.flatMap(({ key, role, name }) => {
+    const said = role === "you" ? null : new RegExp(`(?<!\\p{L})${literal(name)}(?!\\p{L})`, "iu").exec(text);
+    if (!said) return [];
+    let from: Minute | undefined, until: Minute | undefined;
+    // "Ana can only make it at eight" is in the evening when dinner with her is.
+    const theirs = listed(day).filter((one) => one.with.includes(key) || isIn(one.title, name)),
+      isLate = theirs.length > 0 && theirs.every(({ start }) => start >= HALF_DAY);
+    for (const [i, one] of clocks.entries()) {
+      const itself = text.slice(one.from, one.to),
+        before = text.slice(said.index + name.length, one.from) + (LEADS.exec(itself)?.[0] ?? "");
+      // "But the hall opens at five" says nothing about them.
+      if (one.from < said.index || /[.;!?]/.test(before) || SOMETHING_ELSE.test(before)) continue;
+      if (day.people.some((other) => other.name !== name && other.role !== "you" && isIn(before, other.name)))
+        continue;
+      const isEarly = one.at < 6 * 60 || (isLate && one.at < HALF_DAY && !/\da\.?m\b| a\.?m\b/i.test(itself)),
+        at = isEarly ? one.at + HALF_DAY : one.at;
+      // "From eleven until one" is read as one.
+      if (!HAS_TIME.test(before)) continue;
+      if (from !== undefined && clocks[i - 1]?.from === one.from) until ??= at;
+      else if (FROM.test(before)) from ??= at;
+      else if (UNTIL.test(before)) until ??= at;
+    }
+    return from !== undefined || until !== undefined ? [{ key, who: name, from, until }] : [];
+  });
+}
+const NOT = "(?:can['’]?t|cannot|won['’]?t|isn['’]?t|not)";
+// "Yoga from ten to eleven" and "away until two" are when somebody has no time.
+const HAS_TIME = new RegExp(
+  `^(?!.*\\b(?:(?<!get )away|busy|works|working)\\b).*\\b(?:only|free|available|around|there|can|could|able|leave|go|gone|off|home|back|${NOT})\\b`,
+  "is",
+);
+const LEADS = /^(?:(?:before|until|till?|by|at|from|after|around|about|for|to|between)\s+)+/i;
+const FROM = new RegExp(
+    `\\b(?:only (?:come|start|be there|make it|get there|get away|leave|help|do it)?|${NOT} (?:[^,]* )?(?:before|until|till?)|from|(?:free|there|available) (?:from|after)|(?<!(?:be|get|go) )(?:home|back) (?:by|at|from|after))\\s*(?:at |from |after |around )?$`,
+    "i",
+  ),
+  UNTIL = new RegExp(
+    `\\b(?:only until|until|till?|${NOT} (?:[^,]* )?after|(?:leave|go|gone|off) (?:by|at|before|for)|(?:be|get|go) (?:home|back) (?:by|at|before|for))\\s*(?:about |around )?$`,
+    "i",
+  ),
+  SOMETHING_ELSE = /(?:,|\b(?:but|and|because|so|when|if))\s+(?:the|my|our|your|it|i|we)\b/i;
 const YES =
   /\b(?:say?(?:s|id) (?:yes|ok(?:ay)?|sure)|can (?:do|come|get|help|take|cover|sit|mind|fetch)|will do)\b/i;
 const DANCING = /\b(?:just|only)\b[^.]*\b(?:dancing|the dance|the disco)\b/i,
@@ -239,6 +301,25 @@ function mayLetOff(day: Day, one: Thing, text: string): boolean {
 const isIn = (text: string, name: string) =>
   new RegExp(`(?<!\\p{L})${literal(name)}(?!\\p{L})`, "iu").test(text);
 const FAREWELL = /\b(?:funeral|burial|cremation|wake|memorial)\b/i;
+
+/** What was read, with the hours that somebody has. Nobody with common sense has to be there for that. Null without any. */
+export function withHours<Of extends Read>(day: Day, read: Of, text: string) {
+  const told = hoursOf(day, text),
+    blocks = [...(read.shock?.blocks ?? []), ...read.busy.flatMap((one) => one.blocks)];
+  // The machine knows them already?
+  const isKnown = (one: Hours) =>
+    blocks.some(({ who, until, from }) => who === one.key && (until === one.from || from === one.until)) &&
+    !blocks.some((block) => isAgainst(block, one));
+  // When nobody made anything of it, the rules read all of it once more.
+  if (told.every(isKnown) || (!read.shock && !read.busy.length && !read.things.length)) return null;
+  const right = guessesIn(day, read).map((_, i) => i + 1);
+  return changedBy(
+    day,
+    read,
+    { right, helps: [], hours: [], works: [], times: [], opens: [], drops: [] },
+    text,
+  );
+}
 
 /**
  * The reading with only what was meant, and with what nobody but a person would hear in the words. Hours count when they were
@@ -269,11 +350,20 @@ export function changedBy<Of extends Read>(
       (from, { without }, i) => (sensed.right.includes(i + 1) ? from : without(from)),
       read,
     );
+  const told = hoursOf(day, text),
+    theirHours: SensedChange["hours"] = [
+      ...sensed.hours.filter(({ who }) => !told.some((one) => same(one.who, who))),
+      ...told.map(({ who, from, until }) => ({
+        who,
+        ...(from === undefined ? {} : { from: written(from) }),
+        ...(until === undefined ? {} : { until: written(until) }),
+      })),
+    ];
   const helps = whatTheyDo(
       day,
       all,
       sensed.helps.filter(({ who, n }) => isThere(n) && isSomebody(who)),
-      sensed.hours.map(({ who }) => who).filter(isSomebody),
+      theirHours.map(({ who }) => who).filter(isSomebody),
       text,
     ),
     // "He can come at half past four instead": the laptop has to be ready then, and nobody begins to repair it.
@@ -316,7 +406,14 @@ export function changedBy<Of extends Read>(
         isLess = one && minutes && minutes >= SHORTEST && minutes < one.end - one.start;
       return isLess && at(start) === null && at(end) === null ? [{ one, ends: one.start + minutes }] : [];
     }),
-    works = sensed.works.filter(isThere).map((n) => all[n - 1]!.key);
+    works = [
+      ...sensed.works,
+      ...(LENDS.test(text) && !DOES_IT.test(text)
+        ? sensed.helps.filter(({ n }) => all[n - 1]?.stuck).map(({ n }) => n)
+        : []),
+    ]
+      .filter(isThere)
+      .map((n) => all[n - 1]!.key);
   const people = [...kept.people];
   for (const { who } of helps)
     if (![...day.people, ...people].some((one) => one.role !== "you" && same(one.name, who)))
@@ -326,7 +423,7 @@ export function changedBy<Of extends Read>(
       });
   const keyOf = (name: string) =>
     [...day.people, ...people].find((one) => one.role !== "you" && same(one.name, name))?.key;
-  const busy = sensed.hours.flatMap(({ who, from, until }) => {
+  const busy = theirHours.flatMap(({ who, from, until }) => {
     const key = keyOf(who),
       [first, last] = [at(from), at(until)];
     if (!key || (first === null && last === null)) return [];
@@ -376,6 +473,7 @@ export function changedBy<Of extends Read>(
             ...times.filter(({ thing }) => !isOff.has(thing)),
           ],
           stuck: (shock?.stuck ?? []).filter(({ thing }) => !isOff.has(thing) && !eased.has(thing)),
+          blocks: (shock?.blocks ?? []).filter((block) => !told.some((one) => isAgainst(block, one))),
           gone: [...new Set([...(shock?.gone ?? []), ...drops])],
         }
       : null;
@@ -393,7 +491,11 @@ export function changedBy<Of extends Read>(
     people,
     busy: [...kept.busy.filter(({ who }) => !busy.some((one) => one.who === who)), ...busy],
     shock: doesAnything(change) ? change : null,
-    unsure: isNothing ? [NOT_CLEAR] : kept.unsure,
+    unsure: isNothing ? [NOT_CLEAR] : kept.unsure.filter((says) => !told.some(({ who }) => isIn(says, who))),
+    // Nobody has to be asked what their hours change.
+    ...(told.length && kept.questions
+      ? { questions: kept.questions.filter(({ says }) => !told.some(({ who }) => isIn(says, who))) }
+      : {}),
     eased: [...eased.values()],
   };
 }
@@ -465,7 +567,9 @@ export function easedInto(day: Day, eased: readonly Eased[], keyOf: (who: string
         };
       if (drives) {
         const lifted: Thing = { ...put, lifts: [drives] };
-        return hasTime(day, drives, put) ? { ...lifted, ride: drives, stuck: null } : lifted;
+        return hasTime(day, drives, { ...put, start: put.start - day.travel })
+          ? { ...lifted, ride: drives, stuck: null }
+          : lifted;
       }
       if (!does || does === put.doer) return put;
       const open: Thing = {

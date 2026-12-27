@@ -33,6 +33,7 @@ type Env = {
   readonly AGENT_API_KEY: string | undefined;
   readonly AGENT_BASE_URL: string | undefined;
   readonly AGENT_MODEL: string | undefined;
+  readonly AGENT_REASONING: string | undefined;
   readonly APP_ORIGIN: string | undefined;
   readonly ASSEMBLYAI_API_KEY: string | undefined;
   readonly CALENDAR_SYNC: string | undefined;

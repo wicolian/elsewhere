@@ -78,7 +78,9 @@ export const howWeAsk = ({
       }
     : providerId === "hedra"
       ? { providerOptions: { hedra: { reasoningEffort: "none" } } }
-      : {};
+      : process.env.AGENT_REASONING === "none"
+        ? { providerOptions: { own: { reasoningEffort: "none" } } }
+        : {};
 
 type Usage = { inputTokens?: number; outputTokens?: number; raw?: unknown } | undefined;
 /** In millionths of a dollar. The gateway knows it to the cent. */

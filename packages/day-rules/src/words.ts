@@ -50,7 +50,7 @@ const VERBS = new Set(
   (
     "pick drop look watch call phone buy take walk meet finish get collect fetch bring send write visit return clean cook make " +
     "teach open close repair feed wait pack fix water ring see do go help prepare post pay mind babysit book order wash plan read study bake tidy hand " +
-    "prep print sign give grab run renew file submit practise revise drive move set hang mow build change shop work paint hoover vacuum wrap invoice iron deliver interview let be email publish upload forward reply respond ship restock stock test debug update install charge load unload sell measure plant weed trim pump refill replace unpack sew knit draft edit translate record rehearse apply register"
+    "prep print sign give grab run renew file submit practise revise drive move set hang mow build change shop work paint hoover vacuum wrap invoice iron deliver interview let be email publish upload forward reply respond ship restock stock test debug update install charge load unload sell measure plant weed trim pump refill replace unpack sew knit draft edit translate record rehearse apply register host"
   ).split(" "),
 );
 const VERB_NEXT = /^(with|from|for|about|and|at|on|in|of|through)$/;
@@ -59,7 +59,7 @@ const NEEDS_NOTHING =
   /^(be|wait|look|pack|cook|bake|clean|tidy|shop|study|revise|prepare|practise|work|meet)$/;
 /** A book club books nothing, and a post office posts nothing. */
 const NOT_DOING =
-  /^(be(?! with)|interview (?!an? |the |my )|work (?!with|from|for|on|at|in)|study (group|session|hall|leave)|book (club|group|fair|launch|signing)|post office|run club|return (flight|train|trip)|phone (?:calls?|shop|bill|repairs?|interview|screen|upgrade|contract|meeting)|watch party|call cent|set design|paint (job|shop|party|class|night)|invoice (review|run|meeting|check)|iron man|(?:email|publish|upload|forward) (?!(?:the|a|an|my|our|your) ))/i;
+  /^(be(?! with)|interview (?!an? |the |my )|work (?!with|from|for|on|at|in)|study (group|session|hall|leave)|book (club|group|fair|launch|signing)|post office|run club|return (flight|train|trip)|phone (?:calls?|shop|bill|repairs?|interview|screen|upgrade|contract|meeting)|watch party|call cent|set design|paint (job|shop|party|class|night)|invoice (review|run|meeting|check)|iron man|feed (?:delivery|order|store|merchant)|(?:email|publish|upload|forward) (?!(?:the|a|an|my|our|your) ))/i;
 
 const BASE: Record<string, string> = {
   taking: "take",
@@ -96,7 +96,8 @@ export const isAction = byTitle((given) => {
   if (/^(?:repair|delivery|clean|fix) ?(?:man|guy|men|people|person|woman|lady)\b/i.test(title)) return false;
   const [first = "", second] = title.toLowerCase().split(/\s+/);
   if (NOT_DOING.test(title)) return false;
-  if (/^hand in \S/i.test(title)) return true;
+  if (/^(?:hand in|sign for|put (?:out|away|up|on)|groom(?!['’]s)|milk (?:the|cows?)) \S/i.test(title))
+    return true;
   if (second === undefined) return NEEDS_NOTHING.test(first) && first !== "look" && first !== "work";
   // "Ship the login fix": what is done to the, or to my, is done by somebody.
   if (/^(?:the|my|our|your)$/.test(second) && /^[a-z]{3,}$/.test(first) && !BEFORE_THE.test(first))
@@ -128,7 +129,7 @@ const COMMON = new Set([
   ...(
     "big birthday family party band flat hotel photos statistics team weekly monthly quarterly work revision " +
     "quote handover yearly annual urgent staff sound lab medicine fridge machine inspection delivery tour shift bread parts heating " +
-    "maths history science first last second final new old quick long short early late spare the a an my our board project product " +
+    "maths history science first last second third fourth fifth final new old quick long short early late spare the a an my our board project product " +
     "sales design surprise piano guitar violin eye job dress cake hair car dog cat pet baby house home garden kids kid children blood ear foot back " +
     "skin passport bike boiler window kitchen bathroom furniture phone laptop computer internet tax visa mortgage insurance council street market flower flowers book books poker chess " +
     "quiz karaoke wine beer food cooking cheese ice bowling boxing running cycling climbing hiking rugby golf hockey volleyball netball surf ski skating drama art pottery painting singing drum drums " +
@@ -141,14 +142,14 @@ const COMMON = new Set([
     "doctor smear x-ray flu ultrasound antenatal vaccine bloods tattoo manicure lashes brows personal oil tyre tire van taxi cab checkout keys results survey stock stocktake ward portfolio thesis viva crit critique " +
     "desk sleep rest respite teacher parent parents mother father neighbour neighbor " +
     "repairman engineer technician locksmith plumber electrician glazier roofer handyman courier installer fitter surveyor mechanic man guy recovery repair camera cable sofa washing gas alarm carpet " +
-    "user users class classes lecture lectures lab labs seminar essay deadline deploy release handball basketball netball baseball softball squash athletics fencing ballet bed nap injection insulin buns loaves dough oven kiln stove shed roof fence loft attic cellar pantry deal swap talk speech visit visits visitor check checks round rounds order orders pickup dropoff load loading stall fair fete meal snacks picnic barbecue grave cemetery mass vigil choir band gig opening closing opera play pantomime puppet magic face hearing scan physio podiatrist orthodontist hygienist chiropractor osteopath acupuncture swim meet race marathon relay regatta tournament final semi trial trials audition casting fitting tasting viewing valuation tenancy lease keys deposit council planning permit licence pension benefits job jobcentre shiftwork overtime rota roster training induction onboarding appraisal deploy release standup stand-up retro demo interview interviews rent landing page wireframe wireframes slides report invoice invoices emails email parcel package recital meds prescription market stall shop supervisor manager footy restock deck sketch sketches studio cafe café fun local swim bath burnt"
+    "user users class classes lecture lectures lab labs seminar essay deadline deploy release handball basketball netball baseball softball squash athletics fencing ballet bed nap injection insulin buns loaves dough oven kiln stove shed roof fence loft attic cellar pantry deal swap talk speech visit visits visitor check checks round rounds order orders pickup dropoff load loading stall fair fete meal snacks picnic barbecue grave cemetery mass vigil choir band gig opening closing opera play pantomime puppet magic face hearing scan physio podiatrist orthodontist hygienist chiropractor osteopath acupuncture swim meet race marathon relay regatta tournament final semi trial trials audition casting fitting tasting viewing valuation tenancy lease keys deposit council planning permit licence pension benefits job jobcentre shiftwork overtime rota roster training induction onboarding appraisal deploy release standup stand-up retro demo interview interviews rent landing page wireframe wireframes slides report invoice invoices emails email parcel package recital meds prescription market stall shop supervisor manager footy bins laundry pediatrician paediatrician flour fish feed milk doors critic farm barn cattle horse pony hen hens hay rubbish recycling restock deck sketch sketches studio cafe café fun local swim bath burnt"
   ).split(" "),
 ]);
 /** Words end like this, and names hardly ever do: coaching, presentation, counsellor, mammogram. */
 const ENDS_LIKE_A_WORD = /^[a-z]{3,}(?:ing|tion|sion|ness|ics|ist|ship|ology|gram|scopy|ellor|itian|graphy)$/;
 const isCommon = (word: string) => COMMON.has(word) || ENDS_LIKE_A_WORD.test(word);
 const BARE_FIRST =
-  /^(lunch|dinner|breakfast|brunch|supper|coffee|tea|drinks|church|work|revision|homework|groceries|errands|therapy|physio|yoga|pilates|ballet|football|soccer|tennis|cricket|basketball|karate|judo|choir|bedtime|date|(?!(?:meeting|briefing|viewing|wedding|morning|evening|fitting|hearing|tasting|christening|opening|booking)$)\w+ing|\S+['’]s?)$/;
+  /^(lunch|dinner|breakfast|brunch|supper|coffee|tea|drinks|church|work|revision|homework|groceries|errands|therapy|physio|yoga|pilates|ballet|football|soccer|tennis|cricket|basketball|karate|judo|choir|bedtime|date|(?!(?:meeting|briefing|viewing|wedding|morning|evening|fitting|hearing|tasting|christening|opening|booking)$)\w+ing|\S+['’]s?|mr|mrs|ms|miss|dr)$/;
 /** "The swimming lesson", "the breakfast meeting" */
 const EVENT_LAST =
   /^(?!\S+['’]s? )\S+ (?:lesson|class|test|meeting|session|match|appointment|party|club|rush|service|shift)$/;
@@ -175,7 +176,8 @@ const withArticle = (title: string) => {
   // Ella's party, but the doctor's appointment. Lunch, but the lunch rush.
   const isBare =
     BARE_FIRST.test(first) && !(ofWhom(first) !== first && isCommon(ofWhom(first))) && !EVENT_LAST.test(head);
-  return own || isBare || BARE_LAST.test(head) ? soft : `the ${soft}`;
+  if (own) return soft[0]!.toLowerCase() + soft.slice(1);
+  return isBare || BARE_LAST.test(head) ? soft : `the ${soft}`;
 };
 
 const IRREGULAR: Record<string, string> = { do: "does", go: "goes", be: "is" };
@@ -187,11 +189,13 @@ const thirdPerson = (verb: string) =>
       ? `${verb.slice(0, -1)}ies`
       : `${verb}s`);
 const gerund = (verb: string) =>
-  /[^be]e$/.test(verb)
-    ? `${verb.slice(0, -1)}ing`
-    : /^(?:[^aeiou]*[aeiou][bdgmnprt]|babysit)$/.test(verb)
-      ? `${verb}${verb.slice(-1)}ing`
-      : `${verb}ing`;
+  /ie$/.test(verb)
+    ? `${verb.slice(0, -2)}ying`
+    : /[^be]e$/.test(verb)
+      ? `${verb.slice(0, -1)}ing`
+      : /^(?:[^aeiou]*[aeiou][bdgmnprt]|babysit)$/.test(verb)
+        ? `${verb}${verb.slice(-1)}ing`
+        : `${verb}ing`;
 /** People write "drop car at garage" and "pick up birthday cake", and say it with every "the". */
 const OWNED = new RegExp(
     `^(?:${SMALL_THINGS}|car|van|bike|motorbike|dogs?|cats?|puppy|baby|twins|kids?|children|boys|girls|bins?|plants|buggy|kitchen|bathroom|bedroom|house|flat|garden|lawn|oven|fridge|boiler|sink|windows?|dishes|class|lesson|seminar|workshop|lecture|exam|test|school run|shopping|speech|landlord|landlady|bank|doctor|dentist|gp|vet|plumber|electrician|garage|client|accountant|lawyer|solicitor|agent|insurance|council|school|nursery|hairdresser|builder|caterer|florist|photographer|bride|venue|airline)$`,

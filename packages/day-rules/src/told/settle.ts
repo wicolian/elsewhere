@@ -1,3 +1,4 @@
+import { literal } from "../literal.ts";
 import type { Day } from "../types.ts";
 import { kindOf } from "../kinds.ts";
 import { inside, nameThing, upper } from "../words.ts";
@@ -5,6 +6,7 @@ import { account, isTheWay, whenIs } from "./account.ts";
 import type { Account } from "./account.ts";
 import { bareName, sharesAWord } from "./amiss.ts";
 import type { Amiss } from "./amiss.ts";
+import { isNamedIn, isOffer } from "./offer.ts";
 import { minuteIn, QUESTIONS, written } from "./told.ts";
 import type { Told, ToldNews, ToldThing, ToldWish } from "./told.ts";
 import { Words } from "./words.ts";
@@ -16,14 +18,18 @@ const CHANGES =
   /\b(?:now|instead|cancell?ed|off|late|later|delayed|running|sick|ill|closed|shut|broken?|(?:moved|pushed|changed) (?:to|it))\b/i;
 const SO_I_MUST =
   /^[\s,.]*(?:and )?so (?:now )?(?:i|we)(?:[\u2019\x27](?:ve|ll))? (?:also )?(?:must|have to|need to|got to|gotta|should|will|had to)\b/i;
+/** "3 jobs tomorrow", and then all three. "Mom of 3." */
+const HOW_MANY =
+  /^\W*(?:(?:i(?:'|\u2019)?m|i am) )?(?:an? )?(?:(?:single |busy )?(?:mom|mum|mother|dad|father|parent) (?:of|to) \S+|(?:\p{L}+, )?(?:i (?:have|got|'ve got) )?(?:\d|two|three|four|five|six) (?:jobs|visits|clients|customers|appointments|meetings|things|calls|lessons|classes|kids|children)(?: (?:today|tomorrow|tmrw))?)\W*$/iu;
+/** "I'm a freelance designer working from home", "I run a small cafe". */
+const WHO_I_AM = /^\W*i(?:(?:'|\u2019)?m an?| am an?| run| own| work (?:as|for|from))\b[^\d]*$/i;
+/** The first few words, without an hour, and a full stop behind them. */
+const isOpening = (text: string, said: string) =>
+  !/\d/.test(said) &&
+  said.trim().split(/\s+/).length <= 5 &&
+  new RegExp(`^\\W*${literal(said.trim().replace(/\W+$/, ""))}\\s*(?:[.:,!\n]|- )`, "i").test(text);
 const HALF_DAY = 12 * 60,
   ABOUT_ME = /\b(?:i|i'm|i'd|i'll|me|we|us)\b/i;
-const isNamedIn = (said: string, name: string) =>
-  said
-    .toLowerCase()
-    .split(/[^\p{L}\p{N}'-]+/u)
-    .includes(bareName(name).split(" ").at(-1)!.toLowerCase());
-
 /**
  * The reader has had its second go. What the words still do not bear out is taken out again, and what they say and nobody
  * understood is said out loud. Nothing goes missing in silence.
@@ -51,9 +57,20 @@ export function settle(
     );
   /** "It is all a bit much": no hour, nothing that anybody does, and nothing that changed. */
   const isTalk = (said: string) =>
-    !isTrouble && told.things.length > 1 && !/\d/.test(said) && !CHANGES.test(said) && !kindOf(said);
+    (!isTrouble &&
+      told.things.length > 2 &&
+      (HOW_MANY.test(said) || (WHO_I_AM.test(said) && !CHANGES.test(said)))) ||
+    // "Physio clinic." and then the patients: that is where they are all day.
+    (!isTrouble && told.things.length > 2 && isOpening(text, said) && !CHANGES.test(said)) ||
+    (!isTrouble && told.things.length > 1 && !/\d/.test(said) && !CHANGES.test(said) && !kindOf(said));
   const lost = (said: string) =>
-    void (isMore(said) || isAsked(said) || isTalk(said) || unsure.add(notUnderstood(said)));
+    void (
+      isMore(said) ||
+      isAsked(said) ||
+      isTalk(said) ||
+      (!isTrouble && isOffer(told, said)) ||
+      unsure.add(notUnderstood(said))
+    );
   const of = (about: Amiss["about"]) =>
     new Set(wrong.filter((one) => one.about === about).map((w) => w.wrong));
 
@@ -143,6 +160,8 @@ export function settle(
   for (const { wrong: what, about } of wrong) {
     if ((what === "unused" || what === "hour") && typeof about === "string") lost(about);
     if (
+      // A friend with a broken ankle was in none of it: then nothing is missing, and nobody asks them for help either.
+      isTrouble &&
       what === "who" &&
       typeof about === "object" &&
       "what" in about &&

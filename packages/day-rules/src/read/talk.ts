@@ -53,12 +53,15 @@ const PLACE = new RegExp(
     `^\\s*(?:(?:hi|hello|hey)[ ,]+)?(?:in |from )?(?:${CITY})(?:(?: here)?(?=\\s*(?:[:.!]\\s|\\n))|(?=, ?\\d)|(?= \\d{1,2}(?:[:.]\\d\\d)? (?!to\\b|til|until|am\\b|pm\\b)\\p{L}))`,
     "iu",
   ),
+  /** "Mom of 3." has no three o'clock in it. */
+  PARENT =
+    /^\s*(?:(?:hi|hello|hey)[ ,]+)?(?:i'm |im |i am )?(?:an? )?(?:single |busy |working )?(?:mom|mum|dad|mother|father|parent) (?:of|to) (?:\d|two|three|four|five|six|twins|triplets)(?=\s*[.,:;!\n])/iu,
   /** "Pooja here." and "Delhi student here." */
   SOMEBODY =
     /^\s*(?:(?:hi|hello|hey)[ ,]+)?(?!(?:he|she|they|who|not|work|back)\b)\p{L}+(?: \p{L}+){0,2} here(?=\s*(?:[.,:!\n]|- ))/iu;
 
 /** The text without who and where they are. Everything else stays where it is. */
 export const withoutOpening = (text: string): string => {
-  const [said = ""] = PLACE.exec(text) ?? SOMEBODY.exec(text) ?? [];
+  const [said = ""] = PLACE.exec(text) ?? PARENT.exec(text) ?? SOMEBODY.exec(text) ?? [];
   return said ? " ".repeat(said.length) + text.slice(said.length) : text;
 };

@@ -22,6 +22,8 @@ export type Trouble = {
 };
 
 const same = (a: string, b: string) => a === b || a.trim().toLowerCase() === b.trim().toLowerCase();
+/** The internet is down: everything goes on, and nothing over a screen. */
+export const ONLINE = "Online";
 export const online = (thing: Thing) => thing.place === "online";
 const samePlace = (a: Thing, b: Thing) =>
   same(a.where, b.where) && (a.place === b.place || same(a.where, HOME));
@@ -50,7 +52,9 @@ export const wayBetween = (day: Ways, first: Thing, next: Thing) => {
 export const fitsBlock = (thing: Thing, block: Block) =>
   block.not === undefined
     ? block.where !== null && (online(thing) || same(thing.where, block.where))
-    : online(thing) || (block.not === null ? same(thing.where, HOME) : !same(thing.where, block.not));
+    : block.not === ONLINE
+      ? !online(thing)
+      : online(thing) || (block.not === null ? same(thing.where, HOME) : !same(thing.where, block.not));
 /** Can do nothing at all then, wherever it is. */
 export const canDoNothing = ({ where, not }: Block) => where === null && not === undefined;
 export const inThing = (thing: Thing, who: string) => thing.doer === who || thing.with.includes(who);

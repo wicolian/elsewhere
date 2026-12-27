@@ -11,7 +11,7 @@ import { isAction } from "../words.ts";
 /** A thing on its way into the day, and which of its times nobody said. */
 export type Row = {
   thing: Thing;
-  guessed: { start: boolean; end: boolean };
+  guessed: { start: boolean; end: boolean; /** False when they said how long it takes. */ length?: boolean };
   /** It has only just come up, so nothing they had planned has made room for it. */
   isNew?: boolean;
 };
@@ -24,7 +24,7 @@ const SHORTEST = 5,
   STEP = 15,
   EVENING = 17 * 60;
 const ALL_DAY =
-  /\b(?:work|office|shift|school|uni|college|conference|offsite|studio|study|revision|training day)\b/i;
+  /\b(?:work|office|shift|school|uni|college|service|conference|offsite|studio|study|revision|training day)\b/i;
 
 /** Work from 9 to 5 with a lunch and a meeting in it: the other things happen inside of it. */
 const isAround = ({ thing }: Row, other: Thing) => {
@@ -58,11 +58,12 @@ export function fitted(
   for (const row of all) {
     if (!row.guessed.start) continue;
     const later = beginsLater(row.thing, others(row), day.travel),
-      isSqueezed = length(later) < Math.min(STEP, length(row.thing));
+      isSaid = row.guessed.length === false,
+      isSqueezed = length(later) < (isSaid ? length(row.thing) : Math.min(STEP, length(row.thing)));
     row.thing =
       (isSqueezed && !isTrouble && !row.isNew && row.thing.due
         ? inAGap(row.thing, others(row), day.travel)
-        : null) ?? later;
+        : null) ?? (isSqueezed && isSaid ? row.thing : later);
   }
   // The shorter things first: a meeting ends in time for the next one, and only then work goes around it.
   for (const row of [...all].sort((a, b) => length(a.thing) - length(b.thing)))
@@ -113,11 +114,14 @@ function inAGap(thing: Thing, others: readonly Thing[], travel: Minute): Thing |
 
 /** "Return the books before 2" can begin when the thing before it is over. */
 function beginsLater(thing: Thing, others: readonly Thing[], travel: Minute): Thing {
+  // "Work til 5" with something to pick up at four: that is in the middle of it, and work does not begin after it.
+  const isLong = !thing.due && length(thing) >= HALF_A_DAY;
   const before = others
     .filter(
       (t) =>
         t.doer === thing.doer &&
         !t.light &&
+        !(isLong && t.start > thing.start) &&
         t.end <= thing.end &&
         t.end + travelBetween({ travel }, t, thing) > thing.start,
     )
@@ -175,6 +179,21 @@ function goesAround(row: Row, inside: readonly Thing[], travel: Minute): Row[] {
     ) &&
     away.some(isOutOfWork)
   )
+    return [row];
+  // The cafe is open until four, whoever is in it. With a football final at half past three somebody has to stay.
+  if (
+    /\b(?:caf[eé]|shop|store|bakery|restaurant|bar|pub|salon|fair|market|festival)\b/i.test(thing.title) &&
+    !row.guessed.end &&
+    away.some(
+      (t) =>
+        t.firm.includes("today") &&
+        t.firm.includes("time") &&
+        t.end + travelBetween({ travel }, t, thing) > thing.end - WORTH_IT,
+    )
+  )
+    return [{ ...row, thing: { ...thing, light: inside.length > away.length } }];
+  // Whoever has a shift from one hour to another is there for all of it. Nobody leaves the ward to let a landlord in.
+  if (/\b(?:shift|service)\b/i.test(thing.title) && !row.guessed.start && !row.guessed.end && away.length)
     return [row];
   // They said when it begins, and something else begins just then. That is a clash, and not for us to hide.
   if (!row.guessed.start && row.guessed.end && away[0] && away[0].start <= thing.start) return [row];

@@ -7,6 +7,8 @@ import {
   canShorten,
   canSplit,
   comesFirst,
+  isDead,
+  readyBefore,
   hasNoRide,
   takesTheBus,
   isOffToday,
@@ -215,7 +217,9 @@ function starts(day: Day, thing: Thing, whole: Whole): Minute[] {
         m <= latestStart(day, thing) &&
         (thing.stuck === null || (canRebook(thing) ? m >= nextOne(thing).least : m !== thing.start)) &&
         !otherSide(day, thing, m) &&
-        !comesFirst(day, thing, m),
+        !(isDead(thing) && m < thing.start + 60) &&
+        !comesFirst(day, thing, m) &&
+        !readyBefore(day, thing, m),
     )
     .sort((a, b) => oddness(a) - oddness(b));
 }

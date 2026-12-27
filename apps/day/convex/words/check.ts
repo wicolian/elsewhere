@@ -13,6 +13,7 @@ import {
   HOME,
   isAsking,
   isInNews,
+  isOffer,
   isOnlyThen,
   isSameNews,
   isToldAgain,
@@ -364,13 +365,23 @@ export function asShown(before: Day, text: string, told: Told, wrong: readonly A
     !!missed && heard.troubles.some((one) => one.acts && isSameNews(text.slice(one.from, one.to), missed));
   const both: Found = {
     people: [...sure.people, ...extra.people],
-    things: [...sure.things, ...extra.things],
+    things: [
+      ...sure.things,
+      ...extra.things.filter(
+        ({ title, start }) =>
+          !sure.things.some((one) => one.start === start && one.title.toLowerCase() === title.toLowerCase()),
+      ),
+    ],
     busy: [...sure.busy, ...extra.busy.filter(({ who }) => !sure.busy.some((one) => one.who === who))],
     travel: extra.travel ?? sure.travel,
     shock: sure.shock && extra.shock ? together(sure.shock, extra.shock) : (sure.shock ?? extra.shock),
     ...(sure.wishes || extra.wishes ? { wishes: [...(sure.wishes ?? []), ...(extra.wishes ?? [])] } : {}),
     unsure: [
-      ...heard.unsure.filter((one) => one.kind === "left out" && !isRead(one)).map(({ says }) => says),
+      ...heard.unsure
+        .filter(
+          (one) => one.kind === "left out" && !isRead(one) && !isOffer(told, text.slice(one.from, one.to)),
+        )
+        .map(({ says }) => says),
       ...extra.unsure.filter((says) => !isActedOn(missedIn(says))),
     ],
     questions: extra.questions,

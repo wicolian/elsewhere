@@ -80,6 +80,7 @@ export const canDrive = (thing: Thing, person: Person) =>
 /** Closed today is closed all day. But a restaurant that said no to 7 may say yes to 8, and there are more flights. */
 export const isOffToday = (thing: Thing) =>
   thing.stuck !== null &&
+  !hasNoRide(thing) &&
   !canRebook(thing) &&
   ((isRide(thing) && isNoneToday(thing.stuck)) ||
     /\b(?:cancell?ed|called off|closed|shut|flooded|burn(?:ed|t) down|sold out|out of order)\b(?!.*\buntil\b)/i.test(
@@ -94,9 +95,22 @@ const isAlone = byTitle(
         title,
       )),
 );
+/** The fish does not come over the internet, and nor does the band. */
+const TALK =
+  /\b(?:meeting|call|chat|talks?|review|sync|catch.?up|check.?in|kick.?off|planning|briefing|debrief|demo|presentation|pitch|training|workshop|webinar|class|lesson|lecture|seminar|tutorial|course|session|appointment|consultation|counsell?ing|coaching|council|committee|board|q&a|panel|viewing|quiz|club|group|with \S)/i;
+const BROUGHT = /\b(?:orders?|delivery|deliveries|doors|soundcheck|gig)\b|^play$/i;
+/** Nobody cuts hair over a screen. */
+const ON_YOU =
+  /\b(?:grooms?|brides?|best man|hair\w*|haircuts?|barber|nails?|manicure|massage|facial|tattoo|waxing|fittings?|trim|colour|dye)\b/i;
 /** What went wrong took the screen with it. */
 const NO_SCREEN =
   /\b(?:laptop|computer|internet|wi-?fi|broadband|router|no power|power(?:['’]s| is| has)? (?:gone|out|cut)|power cut|blackout|docker|database|db|servers?)\b/i;
+/** The laptop that died is no help at eight either. */
+export const isDead = ({ stuck }: Thing) =>
+  stuck !== null &&
+  /\b(?:laptop|computer|phone|screen|internet|wi-?fi|broadband|oven|cooker|stove|hob)\b.*\b(?:died|dead|down|broken?|gone|stolen|smashed|won['\u2019]t)\b/i.test(
+    stuck,
+  );
 /** The place and the name both count: a "dentist" at a place we know nothing about still needs your teeth there. */
 export const canGoOnline = (day: Day, thing: Thing) =>
   !isFixed(day, thing, "place") &&
@@ -105,6 +119,10 @@ export const canGoOnline = (day: Day, thing: Thing) =>
   !isDeskWork(thing.title) &&
   !isByHand(thing) &&
   !isAlone(thing.title) &&
+  !BROUGHT.test(thing.title) &&
+  !ON_YOU.test(thing.title) &&
+  // Of a thing we know nothing about, only talk goes over a screen: no boiler, no cows, and no dog that needs a haircut.
+  (kindOf(thing.title) !== null || thing.place === "online" || TALK.test(thing.title)) &&
   !(thing.stuck !== null && NO_SCREEN.test(thing.stuck)) &&
   !runsIt(thing) &&
   CAN_GO_ONLINE.has(thing.place) &&
@@ -124,6 +142,8 @@ export const canBeAtHome = (day: Day, thing: Thing) =>
 export const canSplit = (day: Day, thing: Thing) => forChild(day, thing) !== "run";
 export const canShorten = (day: Day, thing: Thing) =>
   !isFixed(day, thing, "time") &&
+  // "Still needs icing (3 hours)": in one hour it is not iced.
+  !(thing.whole && thing.due) &&
   !TAKES_WHAT_IT_TAKES.has(thing.place) &&
   !/^sleep\b/i.test(thing.title) &&
   !isWaitedFor(day, thing);
@@ -163,6 +183,30 @@ export function otherSide(day: Day, thing: Thing, start: number): Thing | undefi
   return crossed.length % 2 ? crossed[0] : undefined;
 }
 
+/** The cake is iced before it is on its way. */
+const MADE = /^(?:ice|bake|finish|make|decorate|wrap|print|photocopy|sign|cook|sew|repair|write)\b/i,
+  BRINGS = /^(?:deliver|take|drop|bring|post|send|submit|hand|return)\b/i;
+const goods = ({ title }: Thing) =>
+  title
+    .toLowerCase()
+    .split(/\s+/)
+    .slice(1)
+    .filter((word) => word.length > 3);
+const isSameGoods = (one: Thing, two: Thing) => goods(one).some((word) => goods(two).includes(word));
+/** What has to be ready before this can go. */
+export const readyBefore = (day: Day, thing: Thing, start: number): Thing | undefined =>
+  BRINGS.test(thing.title)
+    ? day.things.find(
+        (t) =>
+          MADE.test(t.title) &&
+          t !== thing &&
+          t.state === "on" &&
+          isSameGoods(t, thing) &&
+          t.end <= thing.start &&
+          t.end > start,
+      )
+    : undefined;
+
 const PACKING = /\b(?:pack(?:ing)?|check.?in)\b/i,
   TRIP = /\b(?:flight|fly|plane|train|ferry|coach)\b/i;
 const REVISING = /\b(?:revis\w+|study\w*|practi[sc]e for)\b/i,
@@ -180,6 +224,10 @@ const isAtHotel = (thing: Thing, trip: Thing) =>
       (/\bcheck.?in (?:at|to)\b/i.test(thing.title) || thing.start >= trip.end)));
 /** What this has to come before, when a new time puts it after: nobody packs when the plane is gone. */
 export function comesFirst(day: Day, thing: Thing, start = Infinity): Thing | undefined {
+  const brought = MADE.test(thing.title)
+    ? day.things.find((t) => BRINGS.test(t.title) && t !== thing && t.state === "on" && isSameGoods(thing, t))
+    : undefined;
+  if (brought && start >= brought.start && thing.start < brought.start) return brought;
   const next = PACKING.test(thing.title) ? TRIP : REVISING.test(thing.title) ? EXAM : null;
   if (!next) return undefined;
   const all = day.things.filter(
@@ -328,6 +376,11 @@ const move = lever({
     if (next)
       refuse(
         `${nameThing(thing)} ${agree(thing, "comes")} before ${nameThing(next)}. Pick a time before ${clock(next.start)}.`,
+      );
+    const first = readyBefore(day, thing, start);
+    if (first)
+      refuse(
+        `${nameThing(first)} ${agree(first, "comes")} before ${nameThing(thing)}. Pick ${clock(first.end)} or later.`,
       );
     // From now on this is what they heard.
     const { ours: _, ...rest } = thing;

@@ -118,12 +118,24 @@ export const KINDS: readonly Kind[] = [
   kind("dentist, orthodontist, hygienist", "clinic", 40, 8, 17, YOUR_BODY),
   kind("surgery, operation, mri, scan, chemo, dialysis", "clinic", 120, 7, 18, { weight: 3, ...YOUR_BODY }),
   kind(
-    "doctor, gp, physio, therapy, therapist, optician, blood test, check-up, checkup, midwife, vaccination, jab, clinic, hospital, dermatologist",
+    "doctor, gp, pediatrician, paediatrician, physio, therapy, therapist, optician, blood test, check-up, checkup, midwife, vaccination, jab, clinic, hospital, dermatologist",
     "clinic",
     40,
     8,
     17,
     { weight: 2, ...YOUR_BODY },
+  ),
+  // Cows do not wait.
+  kind(
+    "milking, milk the, feed the animals, feed the cows, feed the horses, feed the sheep, feed the chickens",
+    "other",
+    60,
+    4,
+    20,
+    {
+      weight: 2,
+      firm: ["place", "today"],
+    },
   ),
   kind("kennel, cattery, dog sitter, cat sitter", "other", 30, 7, 19, { firm: ["place", "today"] }),
   kind("vet", "clinic", 40, 8, 17, { weight: 2, firm: ["place"] }),
@@ -161,6 +173,7 @@ export const KINDS: readonly Kind[] = [
     ...YOUR_BODY,
     routine: true,
   }),
+  kind("birthday call", "online", 30, 8, 21),
   kind("party, birthday, reception", "party", 120, 11, 21, { weight: 2, firm: ["who"] }),
   kind("church, mass, mosque, prayers, temple, synagogue", "worship", 60, 7, 20, {
     firm: ["time", "who", "place"],
@@ -235,6 +248,9 @@ export const KINDS: readonly Kind[] = [
   kind("pack, packing", "home", 45, 7, 23, { firm: ["who", "today"] }),
   kind("hour to yourself, hour alone, time alone, me time", "home", 60, 9, 21, YOURS),
   // After a night shift it is today or never.
+  // Nobody puts off a baby's nap until tomorrow.
+  kind("nap", "home", 90, 9, 17, { weight: 2, firm: ["today"], light: true }),
+  kind("movers, removal men, removal van, moving van", "home", 240, 7, 18, { weight: 2, firm: ["place"] }),
   kind("sleep", "home", 480, 0, 24, { weight: 3, firm: ["who", "today"] }),
   kind("homework, nap, bed", "home", 45, 7, 23, YOURS),
   kind("laundry, clean, cleaning, bath, bedtime, story, tidy, garden", "home", 45, 7, 21),
@@ -260,7 +276,14 @@ const FROM_A_SHOP = new RegExp(
 /** For whoever types it. The planner goes by `kindOf`, which knows one word and not what it is for. */
 export const errandIn = (title: string): Kind | null => (FROM_A_SHOP.test(title) ? ERRAND : null);
 const known = new Map<string, Kind | null>();
-export function kindOf(title: string): Kind | null {
+/** The cake for a wedding is a cake. */
+const FOR_THE_DAY =
+  /\b(?:wedding|funeral|christening) (?=(?:cakes?|dress|flowers?|album|rings?|presents?|gifts?|suit|shoes|invitations?|speech)\b)/i;
+/** Whoever rings the lab is on the phone, and not in the lab. */
+const A_CALL =
+  /^(?:call|phone|ring) .*\b(?:labs?|clinic|hospital|doctor|gp|dentist|vet|surgery|salon|hairdresser|school|nursery|airport)\b/i;
+export function kindOf(given: string): Kind | null {
+  const title = A_CALL.test(given) ? "Call" : given.replace(FOR_THE_DAY, "");
   let found = known.get(title);
   if (found === undefined)
     known.set(

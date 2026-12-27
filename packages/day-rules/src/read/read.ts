@@ -60,6 +60,10 @@ import type { Draft } from "./when.ts";
 import { isAsking } from "./wishes.ts";
 import { wrongWith } from "./wrong.ts";
 
+/** "Ana just called, food poisoning": Ana has it, and not whoever types. As long as before, because every letter keeps its place. */
+const CALLED_ILL =
+  /(?<=\p{L} (?:just |has )?)(?<called>called|rang|phoned|texted|messaged)[,:] (?=(?:she|he)?(?:food poisoning|flu|migraine|fever|covid|stomach bug|sick|ill)\b)/giu;
+
 export type Reading = {
   /** The day it is about, with everything new in it. What went wrong is not in it yet: `applyShock(day, shock)`. */
   day: Day;
@@ -108,7 +112,10 @@ function readWith(
     ),
     about?.things ?? [],
   );
-  const { text: tidied, typed } = tidy(asOneVisit(heard), !about?.things.length),
+  const { text: tidied, typed } = tidy(
+      asOneVisit(heard.replace(CALLED_ILL, "$<called>  ")),
+      !about?.things.length,
+    ),
     remarks = remarksIn(tidied),
     whole = withoutOpening(withoutRemarks(tidied, remarks)),
     { text: source, asides } = withoutBrackets(whole),

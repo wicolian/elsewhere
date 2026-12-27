@@ -81,6 +81,7 @@ export { leaveOut, openingOf, withFriend } from "./told/opening.ts";
 export type { Opening } from "./told/opening.ts";
 export { HOLDS, NEWS, QUESTIONS, WISHES, written } from "./told/told.ts";
 export type { Does, Question, Told, ToldNews, ToldThing, ToldWish } from "./told/told.ts";
+export { isOffer } from "./told/offer.ts";
 export { missedIn, settle } from "./told/settle.ts";
 export type { Settled } from "./told/settle.ts";
 export * from "./team/index.ts";

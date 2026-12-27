@@ -19,6 +19,8 @@ const app = defineApp({
     // Any endpoint that speaks the OpenAI chat completions format. Without one the name goes to Convex's AI gateway.
     AGENT_BASE_URL: v.optional(v.string()),
     AGENT_API_KEY: v.optional(v.string()),
+    // "none" for a model of that endpoint that would think out loud first.
+    AGENT_REASONING: v.optional(v.string()),
     // Hedra, where two of the eight think on the sample days. Without a key all eight think with the model above.
     HEDRA_API_KEY: v.optional(v.string()),
     HEDRA_MODEL: v.optional(v.string()),

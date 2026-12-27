@@ -86,6 +86,8 @@ async function askTwice(model: Parameters<typeof ask>[0], job: Job, answer: Answ
   const first = ask(model, job, answer, undefined, over.signal);
   const second = new Promise<void>((go) => {
     setTimeout(go, ASK_TWICE_MS);
+    // Whoever has nothing to say makes nobody wait any longer.
+    first.catch(() => go());
     again.signal.addEventListener("abort", () => go());
   }).then(async () => {
     if (answer.last || again.signal.aborted) return first;
@@ -120,6 +122,9 @@ export async function ask(
         told = asPlanned(job.day, job.text, given as Told, isTrouble),
         wrong = amiss(job.day, job.text, told, isTrouble);
       // A second answer that is worse than the first is not taken.
+      // Now and then a model hands in an empty page for a full day. That is no answer, and somebody else is asked.
+      if (!isTrouble && !told.things.length && wrong.length > 1)
+        return "You wrote down none of it. Call write again with everything they said.";
       if (!answer.last || wrong.length <= answer.last.wrong.length) answer.last = { told, wrong };
       return wrong.length
         ? `Not right yet. Call write again with the whole answer, and put this right:\n${wrong.map(({ says }) => `- ${says}`).join("\n")}`
@@ -147,6 +152,7 @@ export async function ask(
     ]),
     ...how,
   });
+  if (!answer.last) throw new Error("The reader wrote nothing down.");
   return costOf(await totalUsage);
 }
 
@@ -180,7 +186,9 @@ const heard = z.object({
       name: z.string(),
       role: z.enum(["adult", "child", "desk"]).describe("A desk is a business or an office."),
       side: z.enum(["home", "work"]),
-      from: time.describe("Only when they say from when this person is free to help."),
+      from: time.describe(
+        "Only when they say from when this person is free to help. Home by 4 is from 16:00.",
+      ),
       until: time.describe("Only when they say until when this person is free to help."),
       helps: z
         .boolean()
@@ -200,6 +208,11 @@ const heard = z.object({
       start: time,
       end: time,
       by: time,
+      minutes: z
+        .number()
+        .int()
+        .nullish()
+        .describe("How long it takes, only when they say that and not when it starts."),
       who: z.string().nullish().describe("Who does it, when that is not you."),
       with: z.array(z.string()).nullish(),
       fixed: z.boolean().nullish(),
@@ -257,6 +270,11 @@ THINGS are what was planned, each once, at the time that was planned BEFORE anyt
 - fixed is true for what nobody can move or miss: surgery, court, an exam, a funeral, a wedding, a flight or train they have a ticket for, medicine or an injection at its hour, and whatever they say can't move or be missed, also in a few words after it: "recital 5pm cant miss it", "16:30 bank, cannot move", "6 sharp", "8 on the dot", "only time this week", "must be there at 10", "has to be delivered by 10", "I promised", "I want to be there". What they add about a thing, such as "moved twice already", goes into its said and is no news.
 - "3 sharp", "3 on the dot" and "at 3 prompt" are 15:00.
 - Somebody who arrives by train, coach or plane is a thing of theirs: "dad's train gets in 12.40" is "Pick up Dad from the station" at 12:40, place station, with Dad, unless they say that he finds his own way. It is not the journey.
+- What still has to be done for a thing, and takes them time, is a thing of its own, written down before it, with the same by and how long it takes in minutes: "deliver the flowers by 2, still have to tie them, 2 hours" is "Tie the flowers" by 14:00 with minutes 120, and "Deliver the flowers" by 14:00.
+- "I drive her both ways", "there and back", for somebody who stays there without them, is two things and no third: "Take Mum to the clinic" by the hour it starts, and "Pick up Mum from the clinic" at the hour it ends.
+- "Have to be at the concert for 4" starts at 16:00. "Around lunch" and "at lunchtime" start at 12:30.
+- What they are, such as "teacher." or "plumber, 3 jobs today", is nobody else and no thing. What the whole day is about, such as "we are moving house" with the movers at 8, is no thing of its own either.
+- "The dog hasn't been out" is the thing "Walk the dog", without a time. "Someone has to sign" and "I have to be in" are about the delivery or the visit: "Flour delivery" from 9:00 to 12:00.
 - What somebody else needs from them is a thing: "Beth has locked herself out and needs my key before lunch" is "Give Beth the key" by 12:00.
 - That others sleep, or that it has to be quiet, is no thing. "Work at people's homes", "home visits 9 and 11" by a nurse or a cleaner are at place work, with the way there.
 - "Normally 12 to 15" or "usually at 7" is simply when it is. "3 home visits 9:30, 11 and 1" is three things, one for each hour, and the 3 is no hour. "Bakery opens 6:30, I start at 4" is one thing: work at the bakery from 4:00. "Market stall opens 8" is "Work at the market stall" from 8:00. "Sleep, normally 12-15" has start 12:00 and end 15:00.
@@ -269,11 +287,11 @@ NEWS is what went wrong or changed. Most days have none. One event is one news, 
 - newTime: a thing of the day starts or ends at another time. things is its key, from the new start, until the new end. For work that has to start earlier or go on longer, a late train, a guest who will not be there before two, a pick-up that is at 12 now, somebody who "can only talk at 5", a meeting that is running over. A daycare or a school that closes early today is a newTime of the pick-up, from that hour. "Her flight lands at 2:30 now" is a newTime for picking her up, and a cannot for her until then. Never for a thing you add yourself.
 - minding: nobody is there for children, a parent or a pet who can't be alone, because a sitter, a carer, a grandparent, a nursery or a school let them down. with is who has to be looked after, never the one who let them down. from and until only when they say.
 - needed: they have to go to somebody they did not plan to see: "mum fell over and needs me now", "school called, Leo has a fever" (place school, with Leo). with is who needs them. from only when they say.
-- cannot: who can do nothing between from and until. Ill, off sick, a migraine, stuck, kept somewhere, locked out, working late, overslept until now, on a plane or a train that only gets in at noon. who is "you" when it is them. Add where when they are kept at a place. Without until it is the rest of the day. "Ana is only free after 4" is who Ana, until "16:00". "Ana can only do it until 3" is who Ana, from "15:00".
-- noRide: no car, no licence, a hurt foot, a flat tyre, a car still at the garage, somebody else who has the car until 2, a bus strike. "I missed my bus" is only about the next thing. things are the keys of everything away from home that they drive to, and nothing where people come to them.
+- cannot: who can do nothing between from and until. Ill, off sick, a migraine, stuck, kept somewhere, locked out, working late, overslept until now, on a plane or a train that only gets in at noon. who is "you" when it is them. Add where when they are kept at a place. Without until it is the rest of the day. Whoever hurt their back or their arm can still sit in a meeting: then it is off, with the keys of only the things that they need it for. "Ana is only free after 4" is who Ana, until "16:00". "Ana can only do it until 3" is who Ana, from "15:00".
+- noRide: no car, no licence, a hurt foot, a flat tyre, a car still at the garage, somebody else who has the car until 2, a strike of the buses or the trains. "I missed my bus" is only about the next thing. things are the keys of everything away from home that they drive to, and nothing where people come to them.
 - off: the things in things can't happen as they are: the place is closed, the other side cancelled, something needed for it broke. Only what can really not be done without it: with the keys of the car locked in, a lesson is taught all the same, and a dead card reader stops no phone call. With no power or no internet that is every call and everything they do on a computer at home until it is back.
 - slower: every way takes longer than usual, because of traffic, snow or a strike. minutes is how long one way takes now, 40 when they do not say. "It is a 25 min drive" is how long it always takes, and nothing.
-- nothing: words that change nothing about the day: how they feel, how they slept, hunger, nerves, who died and when, what they own or can't afford, "no money for taxis", when a shop or a bakery opens, where somebody lives, who is ill, frail or alone for weeks already, how much of something is done, "day off", "tomorrow is a mess". Never ask about any of these.
+- nothing: words that change nothing about the day: how they feel, how they slept, hunger, nerves, who died and when, what they own or can't afford, "no money for taxis", when a shop or a bakery opens, where somebody lives, who is ill, frail or alone for weeks already, what an appointment is for ("physio at 1, bad shoulder"), somebody who can't do what is no thing of this day, how much of something is done, "day off", "tomorrow is a mess". Never ask about any of these.
 Something they left somewhere or ordered that is ready later is not news either: "the car won't be ready til 6", "my prescription is ready after 5". Bringing it there stays as it was, and there is a new thing "Pick up the car" with start 18:00 and no end. Only when picking it up is on the day already is it a newTime for that. It is no noRide.
 Extra work, a workshop or a meeting that somebody puts on their day is not news. It is a new thing, with its time, also when it falls on top of others.
 Somebody who comes to their home between two hours, and they have to be in, is a new thing from the one hour to the other, at home: "Boiler engineer", 14:00 to 16:00.
@@ -289,6 +307,6 @@ WISHES are what they ask of whoever plans the day. Nothing happened: it is what 
 - noDriving: they would rather not drive, or can't face it. A broken car is news.
 What can't move, said while they tell you of a thing for the first time, is fixed, and not a wish. When you can't tell who or what a wish is about, it is a question and not a wish.
 
-PEOPLE are everybody they name, but never whoever is telling you: "Ruth here" and "it's Ruth" are you, and everybody in who and with, with from and until only when they say when somebody can help. helps is false for whoever can't be asked to do a thing for them: ill, frail, hurt, old and lost in a strange town, asleep after a night shift, a patient, far away or in another country also when they only call from there, somebody they don't talk to, a boss, a teacher, a client, a doctor. Leave out a sitter or a carer who cancelled, and everybody who has died: whose grave it is stands only in the title.
+PEOPLE are everybody they name, but never whoever is telling you: "Ruth here" and "it's Ruth" are you, and everybody in who and with, with from and until only when they say when somebody can help. helps is false for whoever can't be asked to do a thing for them: ill, frail, hurt, old and lost in a strange town, asleep after a night shift, a patient, far away or in another country also when they only call from there, somebody they don't talk to, a boss, a teacher, a client, a customer, a doctor. Somebody who "could maybe do it" is only there to be asked: put them here, with a nothing for these words, and ask no question about it. Whoever is part of something goes into its with: the drummer is in the soundcheck and in the gig. Leave out a sitter or a carer who cancelled, and everybody who has died: whose grave it is stands only in the title.
 
 QUESTIONS are only for words that you can't make out and that change the day, at most two. asks is short, with times like "9 pm". Each has two or three short answers they can tap, with the news or the wishes each one comes to: "Who do you want to leave alone?" has a spare for each person it could be. When you can't think of answers like that, do not ask, and leave it as nothing. If you know what they mean, do not ask. Usually this is empty.`;

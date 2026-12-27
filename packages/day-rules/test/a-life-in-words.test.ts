@@ -1,0 +1,103 @@
+// Whole days the way people type them, with what a model wrote down of them. It is right word for word and still not how a day works:
+// a sick childminder is not who needs looking after, and a cafe does not move to the evening.
+import { expect, it } from "vitest";
+import { amiss, applyShock, asPlanned, nameOf, plan, problems, read, settle, TEMPERS } from "../src/index.ts";
+import type { Day, Told, ToldNews, ToldThing } from "../src/index.ts";
+
+const EMPTY = { ...read("", { minute: 8 * 60 }).day, minute: -1 };
+const thing = (said: string, title: string, more: Partial<ToldThing> = {}): ToldThing => ({
+  ...{ key: title, said, title, place: "other" },
+  ...more,
+});
+const news = (what: ToldNews["what"], said: string, more: Partial<ToldNews> = {}): ToldNews => ({
+  ...{ what, said, why: said },
+  ...more,
+});
+/** The day it becomes, at six in the morning. */
+function dayOf(text: string, given: Partial<Told>): Day {
+  const told = asPlanned(EMPTY, text, { people: [], things: [], news: [], questions: [], ...given }, false);
+  const { people, things, travel, shock } = settle(EMPTY, text, told, amiss(EMPTY, text, told, false), false);
+  const day = {
+    ...EMPTY,
+    people: [...EMPTY.people, ...people],
+    things: [...EMPTY.things, ...things],
+    travel: travel ?? EMPTY.travel,
+  };
+  return { ...(shock ? applyShock(day, shock) : day), minute: 6 * 60 };
+}
+const find = (day: Day, title: RegExp) => day.things.find((one) => title.test(one.title));
+
+it("has the children looked after when the childminder is ill, and not the childminder", () => {
+  const day = dayOf("first lesson 8:45 to 3, childminder is sick", {
+    people: [{ name: "childminder", role: "adult", side: "home" }],
+    things: [thing("first lesson 8:45 to 3", "Lessons", { place: "school", start: "08:45", end: "15:00" })],
+    news: [news("minding", "childminder is sick", { with: ["childminder"] })],
+  });
+  const minding = find(day, /look after/i)!;
+  expect(minding.with.map((who) => nameOf(day, who))).not.toContain("Your childminder");
+  expect(minding.title).toMatch(/kids/i);
+  expect(problems(day).length).toBeGreaterThan(0);
+});
+
+it("closes your own cafe early for the football final, and never opens it in the evening instead", () => {
+  const text = "i run a small cafe. open 8 to 4. my boy has a football final at 3.30, cant move";
+  const day = dayOf(text, {
+    people: [{ name: "my boy", role: "child", side: "home" }],
+    things: [
+      thing("open 8 to 4", "Open the cafe", { place: "work", where: "cafe", start: "08:00", end: "16:00" }),
+      thing("my boy has a football final at 3.30, cant move", "My boy's football final", {
+        ...{ start: "15:30", with: ["my boy"], fixed: true },
+      }),
+    ],
+  });
+  expect(problems(day)).toHaveLength(1);
+  const cafes = TEMPERS.map(({ key }) => find(plan(day, key).day, /cafe/)!).filter(
+    ({ state }) => state === "on",
+  );
+  expect(cafes.length).toBeGreaterThan(0);
+  for (const cafe of cafes) {
+    expect(cafe.start).toBe(8 * 60);
+    expect(cafe.end).toBeLessThanOrEqual(15.5 * 60);
+  }
+});
+
+it("waits for the power to be back before the demo, instead of having it sooner in the dark", () => {
+  const day = dayOf("demo to the CEO 11, power cut in my building till 1", {
+    people: [{ name: "CEO", role: "adult", side: "work" }],
+    things: [
+      thing("demo to the CEO 11", "Demo to the CEO", { place: "home", start: "11:00", with: ["CEO"] }),
+    ],
+    news: [
+      news("off", "power cut in my building till 1", {
+        ...{ things: ["Demo to the CEO"], until: "13:00", place: "home" },
+      }),
+    ],
+  });
+  expect(problems(day)).not.toHaveLength(0);
+  for (const { key } of TEMPERS) {
+    const { state, start } = find(plan(day, key).day, /demo/i)!;
+    if (state === "on") expect(start).toBeGreaterThanOrEqual(13 * 60);
+  }
+});
+
+it("takes the school fair as it is when the face painter cancels, and a tractor for no car", () => {
+  const day = dayOf("school fair 11 to 3, face painter cancelled, tractor wont start", {
+    people: [{ name: "face painter", role: "adult", side: "work" }],
+    things: [thing("school fair 11 to 3", "School fair", { place: "school", start: "11:00", end: "15:00" })],
+    news: [
+      news("off", "face painter cancelled", { things: ["School fair"] }),
+      news("noRide", "tractor wont start", { things: ["School fair"] }),
+    ],
+  });
+  expect(problems(day)).toEqual([]);
+});
+
+it("collects the cake before the shop shuts", () => {
+  const day = dayOf("collect cake 11, the cake shop is closing at 10 today", {
+    things: [thing("collect cake 11", "Collect cake", { place: "shop", start: "11:00" })],
+    news: [
+      news("newTime", "the cake shop is closing at 10 today", { things: ["Collect cake"], until: "10:00" }),
+    ],
+  });
+  expect(find(day, /cake/)!.end).toBe(10 * 60);
+});

@@ -18,6 +18,8 @@ export type ToldThing = {
   end?: string | null;
   /** It only has to be over by then. */
   by?: string | null;
+  /** How long it takes, when they say that and not when it begins. */
+  minutes?: number | null;
   who?: string | null;
   with?: string[] | null;
   /** Nobody moves it, and it cannot be missed. */

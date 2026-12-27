@@ -12,9 +12,11 @@ import {
   canSplit,
   comesFirst,
   hasNoRide,
+  isDead,
   takesTheBus,
   isOffToday,
   otherSide,
+  readyBefore,
   theirOwnWay,
 } from "../levers.ts";
 import { canRebook, nextOne } from "../rebook.ts";
@@ -38,6 +40,8 @@ import type { Day, Minute, Person, Thing } from "../types.ts";
 export type Outcome = Thing[];
 type Span = { from: Minute; to: Minute };
 
+/** So long it takes at the very least until something works again. */
+const SOON_ENOUGH = 60;
 const QUARTER = 15;
 const roundUp = (m: Minute) => Math.ceil(m / QUARTER) * QUARTER;
 const roundDown = (m: Minute) => Math.floor(m / QUARTER) * QUARTER;
@@ -50,6 +54,7 @@ const BEDTIME = 20 * 60;
 const HOUR = 60;
 /** Nobody cooks dinner at three. */
 const COOKING = 16.5 * 60;
+const IS_OPEN = /^(?:keep .+ open|(?:run |hold |the )?.*\b(?:fair|market|f[eê]te|festival))$/i;
 const DINNERTIME = 17 * 60,
   LAST_ORDERS = 23 * 60;
 /** A bank picks up the phone between these. */
@@ -221,7 +226,9 @@ const freeFor = (day: Day, thing: Thing) => thing.stuck === null && free(allBusy
 /** When people start such a thing. Work that we know nothing about happens in the daytime. */
 export function hoursOf(day: Day, thing: Thing): [Minute, Minute] {
   const kind = kindOf(thing.title),
-    [from, to] = kind?.hours ?? [8 * 60, isWork(day, thing) ? 17 * 60 : 19 * 60];
+    // A soundcheck at five can be at six.
+    late = thing.start >= 16 * HOUR ? Math.min(thing.start + 2 * HOUR, 21 * HOUR) : 0,
+    [from, to] = kind?.hours ?? [8 * HOUR, Math.max(isWork(day, thing) ? 17 * HOUR : 19 * HOUR, late)];
   // Nobody books a table for nine, but with a friend who is stuck at work until eight you may eat then.
   const isLate = kind?.place === "food" && thing.start >= DINNERTIME && thing.with.length > 0;
   const isCooking = /\b(?:dinner|supper)\b/i.test(thing.title) && kind?.place === "home";
@@ -283,13 +290,23 @@ function otherTimes(day: Day, thing: Thing): Thing[] {
       roundDown(last),
     ].filter((m) => m >= gap.from && m <= last);
     for (const start of round.length ? round : [nearest])
-      if (start !== thing.start && !otherSide(day, thing, start) && !comesFirst(day, thing, start))
+      if (
+        start !== thing.start &&
+        !otherSide(day, thing, start) &&
+        !comesFirst(day, thing, start) &&
+        !readyBefore(day, thing, start)
+      )
         starts.add(start);
   }
+  // A dead laptop is as dead a quarter of an hour later.
+  if (thing.stuck !== null && !canRebook(thing))
+    for (const start of starts)
+      if (start < thing.start ? isDead(thing) : start - thing.start < SOON_ENOUGH) starts.delete(start);
   // Later than people usually eat is only for when it has to be, so not a minute later than that.
   const usual = Math.max(kindOf(thing.title)?.hours[1] ?? hours[1], thing.start),
     soonestLate = Math.min(...[...starts].filter((start) => start > usual));
-  const moved = [...starts]
+  // The cafe opens when it opens. It can close early.
+  const moved = (IS_OPEN.test(thing.title) ? [] : [...starts])
     .filter((start) => start <= usual || start === soonestLate)
     .sort((a, b) => Math.abs(a - thing.start) - Math.abs(b - thing.start))
     .slice(0, 4)

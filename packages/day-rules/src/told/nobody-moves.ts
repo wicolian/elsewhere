@@ -12,8 +12,11 @@ const ONLY_NEAR =
 /** The surgery where the doctor sits is a place, and you take somebody else to theirs. */
 const PLACE = /\b(?:at|to|from) (?:the )?(?:surgery|court|embassy)$/i;
 
+/** The doors open for everybody who has a ticket. */
+const SHOWTIME = /^(?:doors(?: open)?|(?:we )?play|showtime)$/i;
+
 export const nobodyMoves = (title: string) =>
-  NOBODY_MOVES.test(title) && !ONLY_NEAR.test(title) && !PLACE.test(title);
+  SHOWTIME.test(title) || (NOBODY_MOVES.test(title) && !ONLY_NEAR.test(title) && !PLACE.test(title));
 
 /** For a thing nobody moves: when it is, that it happens, and that it is you. A child has to be brought, and that anybody can. */
 export const firmly = (firm: readonly Firm[], others: readonly Person[]): Firm[] => [

@@ -2,6 +2,7 @@
 // who does what from now on, what is possible again, and which of the things a machine made of the words were never meant.
 import { handed } from "../favours.ts";
 import { literal } from "../literal.ts";
+import { problems } from "../problems.ts";
 import { HOME } from "../types.ts";
 import type { Block, Day, Firm, Minute, Person, Shock, Thing, Wanted } from "../types.ts";
 import { clock, nameOf } from "../words.ts";
@@ -194,6 +195,33 @@ export function tellChange(day: Day, read: Read, text: string): string {
   ].join("\n\n");
 }
 
+/**
+ * "Mum can get him, but she has to leave by four" is about him, and not about the parents evening at half past three. And a yes
+ * from somebody with hours is a yes to the one thing that needs somebody.
+ */
+function whatTheyDo(
+  day: Day,
+  all: readonly Thing[],
+  helps: SensedChange["helps"],
+  hours: readonly string[],
+  text: string,
+): SensedChange["helps"] {
+  const broken = new Set(problems(day).flatMap(({ things }) => things)),
+    needs = (one: Thing) => broken.has(one.key) || one.stuck !== null || one.doer === null,
+    isMeant = ({ n }: { n: number }) => needs(all[n - 1]!) || sharesAWord(all[n - 1]!.title, text),
+    isCare = ({ n }: { n: number }) => LOOKS_AFTER.test(all[n - 1]!.title);
+  const meant = helps.some(isMeant) ? helps.filter((one) => isMeant(one) || isCare(one)) : helps;
+  if (meant.length || !YES.test(text)) return meant;
+  const open = all.flatMap((one, i) =>
+      needs(one) && one.doer === "you" && !one.firm.includes("who") ? [i + 1] : [],
+    ),
+    [who, ...others] = hours;
+  return who && !others.length && open.length === 1 ? [{ who, n: open[0]!, how: "does" }] : meant;
+}
+const YES =
+  /\b(?:say?(?:s|id) (?:yes|ok(?:ay)?|sure)|can (?:do|come|get|help|take|cover|sit|mind|fetch)|will do)\b/i;
+const LOOKS_AFTER = /^(?:look after|mind|watch|stay with|sit with|be with)\b/i;
+
 /** "Tess just wants me there for the dancing" lets you off what is Tess's. Nan's funeral is none of her business. */
 function mayLetOff(day: Day, one: Thing, text: string): boolean {
   const said = day.people.filter(({ role, name }) => role !== "you" && isIn(text, name)),
@@ -236,9 +264,21 @@ export function changedBy<Of extends Read>(
       (from, { without }, i) => (sensed.right.includes(i + 1) ? from : without(from)),
       read,
     );
-  const helps = sensed.helps.filter(({ who, n }) => isThere(n) && isSomebody(who)),
-    times = sensed.times.flatMap(({ n, start, end, minutes }) => {
+  const helps = whatTheyDo(
+      day,
+      all,
+      sensed.helps.filter(({ who, n }) => isThere(n) && isSomebody(who)),
+      sensed.hours.map(({ who }) => who).filter(isSomebody),
+      text,
+    ),
+    // "He can come at half past four instead": the laptop has to be ready then, and nobody begins to repair it.
+    later = sensed.times.flatMap(({ n, start, end }) => {
       const one = all[n - 1],
+        by = at(start);
+      return one?.due && !one.due.begins && by !== null && !end && by > one.due.by ? [{ one, by }] : [];
+    }),
+    times = sensed.times.flatMap(({ n, start, end, minutes }) => {
+      const one = later.some((other) => other.one === all[n - 1]) ? undefined : all[n - 1],
         // "Only for the dancing" is the end of the party, whoever knows when that begins.
         part = minuteIn(start),
         from = at(start) ?? (one && part !== null && part > one.start && part < one.end ? part : null),
@@ -305,6 +345,7 @@ export function changedBy<Of extends Read>(
   for (const { who, n, how } of helps) ease(all[n - 1]!.key, { [how]: keyOf(who)! });
   for (const key of works) ease(key, { works: true });
   for (const { one, ends } of shorter) ease(one.key, { ends });
+  for (const { one, by } of later) ease(one.key, { by });
   for (const { one, first, last } of opens) {
     if (first !== null)
       ease(one.key, { off: { from: 0, until: first, why: `${one.title} is possible from ${clock(first)}` } });

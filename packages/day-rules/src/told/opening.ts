@@ -42,7 +42,11 @@ export function openingOf(day: Day): Opening | null {
     things: things.map(({ key }) => key),
     why,
     friend,
-    asks: friend ? whoCould(day, things) : things.some(isCare) ? whatAbout(things) : planWithout(things),
+    asks: friend
+      ? whoCould(day, things)
+      : must || things.some(({ stuck }) => stuck)
+        ? whatAbout(things)
+        : planWithout(things),
   };
 }
 

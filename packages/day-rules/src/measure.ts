@@ -1,4 +1,5 @@
 import { isFixed, isJob, isWork } from "./fixed.ts";
+import { isBorrowed, missing } from "./gear.ts";
 import { news, needsAnswer } from "./news.ts";
 import { nowIn } from "./now.ts";
 import { cameFrom } from "./parts.ts";
@@ -91,7 +92,19 @@ const COUNTS_WHEN_BEGUN = 4;
 /** And nobody stays away from the exam, or from a shift that they could very well do. */
 const COUNTS_ONCE = 10;
 const isShift = (day: Day, thing: Thing) =>
-  isJob(thing) && isFixed(day, thing, "time") && !broken(day).has(thing.key);
+  isJob(thing) && isFixed(day, thing, "time") && (!broken(day).has(thing.key) || isOnlyInTheWay(day, thing));
+/** A nurse goes to work, and the parcel and their own teeth wait. */
+const isOnlyInTheWay = (day: Day, shift: Thing) =>
+  troubles(day, day).every(
+    ({ kind, things }) =>
+      !things.includes(shift) ||
+      (kind === "clash" &&
+        things.every(
+          (one) =>
+            one === shift ||
+            (!one.with.some((who) => personOf(day, who)?.role !== "desk") && !isFixed(day, one, "today")),
+        )),
+  );
 
 /** The keys of the things with a problem. Asked for thousands of times about the same day, so it is kept. */
 const brokenIn = new WeakMap<Day, Set<string>>();
@@ -113,6 +126,7 @@ export function measure(real: Day, made: Day, found: Trouble[] = troubles(made, 
     if (was) parts.set(was, [...(parts.get(was) ?? []), t]);
   }
 
+  const lent = new Set<string>();
   const m = {
     kept: 0,
     moved: 0,
@@ -176,7 +190,8 @@ export function measure(real: Day, made: Day, found: Trouble[] = troubles(made, 
       )
     )
       m.keptBig = false;
-    if (now.some((t) => t !== was)) m.changed++;
+    if (now.length === 1 && isBorrowed(was, now[0]!)) lent.add(missing(was)!);
+    else if (now.some((t) => t !== was)) m.changed++;
     if (now.some((t) => t !== was) && !broken(before).has(was.key)) {
       m.extra++;
       if (!on.length) m.spoiled++;
@@ -184,6 +199,7 @@ export function measure(real: Day, made: Day, found: Trouble[] = troubles(made, 
     }
   }
 
+  m.changed += lent.size;
   for (const minutes of gives.values()) m.helped += minutes;
   const heaviest = Math.max(0, ...gives.values());
   const heard = news(before, after);

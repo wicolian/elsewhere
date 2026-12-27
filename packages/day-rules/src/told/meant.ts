@@ -1,6 +1,7 @@
 import { literal } from "../literal.ts";
 import { upper } from "../words.ts";
 import { bareName } from "./amiss.ts";
+import { hurried } from "./hurried.ts";
 import { minuteIn } from "./told.ts";
 import type { Told, ToldNews, ToldThing } from "./told.ts";
 
@@ -15,6 +16,7 @@ const YOU = /^(?:you|me|i|myself)$/i;
 /** "Off nights at 6", "back in at 10 pm". */
 const A_SHIFT =
   /^(?:(?:get |come |finish )?off (?:shift|work|nights?|duty)|(?:the |my )?nights?(?: shift)?|(?:go |be )?back (?:in|on|at work)(?: (?:for|at|to|on) (?:the )?(?:nights?|work|shift|ward|duty))?)$/i;
+const BACK_ON = /\bback (?:on|in)\b|\bon (?:tonight|nights?)\b|\bnight ?shift\b/i;
 /** "Landlord looks at the leak" is a visit. Whoever is home for it only opens the door. */
 const A_VISIT = new RegExp(
   `^(?:the |my |our )?(?<who>(?:landlord|landlady|plumber|electrician|engineer|surveyor|inspector|builder|joiner|roofer|decorator|cleaner|gardener|(?:gas|boiler|repair|delivery) ?(?:man|guy|person)))s? (?:(?:is |are )?(?:coming|looking|checking|fixing|visiting)|comes?|looks?|checks?|fix(?:es)?|repairs?|visits?|inspects?|reads?|measures?|installs?|services?)\\b.*$`,
@@ -40,7 +42,9 @@ export function meant(text: string, told: Told): Told {
   const shiftOf = (one: ToldThing): string | null => {
     const start = minuteIn(one.start),
       end = minuteIn(one.end) ?? minuteIn(one.by);
-    if (!A_SHIFT.test(one.title.trim())) return null;
+    // "I'm back on at 7 pm", and somebody calls that "Work".
+    const isBackOn = /^(?:work|(?:on |start )?shift)$/i.test(one.title.trim()) && BACK_ON.test(one.said);
+    if (!A_SHIFT.test(one.title.trim()) && !isBackOn) return null;
     if (start === null && end !== null && end < NOON) return "Last night's shift";
     return start !== null && start >= EVENING ? "Tonight's shift" : null;
   };
@@ -86,7 +90,6 @@ export function meant(text: string, told: Told): Told {
       (thing) =>
         (!thing.who || YOU.test(thing.who)) &&
         minuteIn(thing.end) === minuteIn(one.until) &&
-        !!thing.start &&
         (thing.said.includes(one.said) || one.said.includes(thing.said)),
     );
   const heard = (one: ToldNews): ToldNews => {
@@ -137,7 +140,7 @@ export function meant(text: string, told: Told): Told {
       `\\b${literal(bareName(name))}['’]?s (?:big |surprise )?(?:\\d+(?:st|nd|rd|th)\\b(?! (?:birthday )?(?:next|last)\\b)|birthday)`,
       "i",
     ).test(text);
-  return {
+  return hurried({
     ...told,
     people: told.people.map((one) => (isTheirDay(one.name) ? { ...one, helps: false } : one)),
     things: things
@@ -153,5 +156,5 @@ export function meant(text: string, told: Told): Told {
       })),
     ],
     questions: told.questions.filter((one) => !isSettled(one)),
-  };
+  });
 }

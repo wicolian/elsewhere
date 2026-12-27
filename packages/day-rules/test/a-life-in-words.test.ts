@@ -6,10 +6,12 @@ import {
   answersTo,
   applyShock,
   asPlanned,
+  changes,
   nameOf,
   openingOf,
   plan,
   problems,
+  pull,
   read,
   settle,
   TEMPERS,
@@ -350,6 +352,96 @@ it("asks what to do about the dialysis, and never offers a day without it", () =
   const { asks, must } = openingOf(day)!;
   expect(asks).not.toMatch(/without/i);
   expect(must).toBe(true);
+});
+
+it("goes on with lunch when the sous chef is ill, and lets the critic come by", () => {
+  const day = dayOf(
+    "lunch service 12-3, food critic coming at 1, sous chef Ana just called, food poisoning",
+    {
+      people: [{ name: "Ana", role: "desk", side: "work" }],
+      things: [
+        thing("lunch service 12-3", "Lunch service", {
+          ...{ place: "work", where: "Restaurant", start: "12:00", end: "15:00", with: ["Ana"] },
+        }),
+        thing("food critic coming at 1", "Food critic", { place: "work", start: "13:00" }),
+      ],
+      news: [news("cannot", "sous chef Ana just called, food poisoning", { who: "Ana" })],
+    },
+  );
+  expect(problems(day)).toEqual([]);
+  expect(find(day, /lunch/i)).toMatchObject({ state: "on", with: [] });
+});
+
+it("borrows a laptop once for all there is to do on it, and never a passport", () => {
+  const broken = (what: string) =>
+    dayOf(`standup 9, demo to the board at 11, my ${what}`, {
+      things: [
+        thing("standup 9", "Standup", { start: "09:00", place: "work" }),
+        thing("demo to the board at 11", "Demo to the board", {
+          ...{ start: "11:00", place: "work" },
+        }),
+      ],
+      news: [news("off", `my ${what}`, { things: ["Standup", "Demo to the board"] })],
+    });
+  const laptop = broken("laptop died");
+  expect(problems(laptop)).toHaveLength(2);
+  expect(changes(laptop, plan(laptop, "quiet").day).map(({ says }) => says)).toEqual([
+    "You borrow a laptop.",
+  ]);
+  const passport = broken("passport is lost");
+  for (const { key } of TEMPERS)
+    expect(plan(passport, key).pulls.map((one) => one.name)).not.toContain("borrow");
+});
+
+it("does not look after a flatmate who is locked out like a child", () => {
+  const day = dayOf("work 9 to 5, my flatmate locked himself out", {
+    people: [{ name: "flatmate", role: "adult", side: "home" }],
+    things: [thing("work 9 to 5", "Work", { place: "work", start: "09:00", end: "17:00" })],
+    news: [news("needed", "my flatmate locked himself out", { who: "flatmate", place: "home" })],
+  });
+  expect(find(day, /look after|be with/i)).toBeUndefined();
+  expect(problems(day)).toEqual([]);
+});
+
+it("leaves the milking of a bad back to somebody else, and only that", () => {
+  const day = dayOf("milk the cows at 6.30, vet at 10, my back is gone so I can't lift anything", {
+    things: [
+      thing("milk the cows at 6.30", "Milk the cows", { place: "work", start: "06:30" }),
+      thing("vet at 10", "Vet for the cow", { place: "work", start: "10:00" }),
+    ],
+    news: [news("cannot", "my back is gone so I can't lift anything", { who: "you" })],
+  });
+  const hit = problems(day).flatMap(({ things }) => things);
+  expect(new Set(hit)).toEqual(new Set([find(day, /milk/i)!.key]));
+});
+
+it("visits Gran for an hour in the visiting hours, and picks the parcel up tomorrow", () => {
+  const day = dayOf("visit gran 2-4 visiting hours only. parcel from the post office, shuts at 5", {
+    people: [{ name: "Gran", role: "adult", side: "home", helps: false }],
+    things: [
+      thing("visit gran 2-4 visiting hours only", "Visit Gran", {
+        ...{ place: "clinic", start: "14:00", end: "16:00", with: ["Gran"] },
+      }),
+      thing("parcel from the post office, shuts at 5", "Pick up a parcel", { place: "shop", by: "17:00" }),
+    ],
+  });
+  const visit = find(day, /gran/i)!;
+  expect(visit.end - visit.start).toBe(60);
+  expect(visit.due?.by).toBe(16 * 60);
+  const parcel = find(day, /parcel/i)!;
+  expect(pull(day, "later", { thing: parcel.key }).day.things.find((t) => t.key === parcel.key)!.state).toBe(
+    "later",
+  );
+});
+
+it("ices the cake before it goes, whichever they name first", () => {
+  const day = dayOf("deliver the cake by 2, needs icing first", {
+    things: [
+      thing("deliver the cake by 2", "Deliver the cake", { place: "shop", by: "14:00" }),
+      thing("needs icing first", "Ice the cake", { place: "home", by: "14:00" }),
+    ],
+  });
+  expect(find(day, /^ice/i)!.end).toBeLessThanOrEqual(find(day, /deliver/i)!.start);
 });
 
 it.each([

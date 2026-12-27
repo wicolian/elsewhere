@@ -17,7 +17,7 @@ export function isFixed(day: Day, thing: Thing, what: Firm): boolean {
   // They said themselves that it can wait, and they know best.
   if (what === "today" && mayWait(day, thing)) return false;
   if (thing.firm.includes(what)) return true;
-  if (what === "today" && holds(day, thing)) return true;
+  if (what === "today" && !thing.due?.shuts && holds(day, thing)) return true;
   if (what === "who") return isYours(day, thing);
   // Nobody is left to bring or fetch. That is no plan of yours, that is what happened.
   if (what === "today" && thing.state === "off" && thing.stuck !== null) return false;

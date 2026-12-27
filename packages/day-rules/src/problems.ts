@@ -50,11 +50,12 @@ export const wayBetween = (day: Ways, first: Thing, next: Thing) => {
 };
 /** Can the person do the thing while the block lasts? */
 export const fitsBlock = (thing: Thing, block: Block) =>
-  block.not === undefined
+  (block.only === true && block.about !== undefined && originOf(block.about) !== originOf(thing.key)) ||
+  (block.not === undefined
     ? block.where !== null && (online(thing) || same(thing.where, block.where))
     : block.not === ONLINE
       ? !online(thing)
-      : online(thing) || (block.not === null ? same(thing.where, HOME) : !same(thing.where, block.not));
+      : online(thing) || (block.not === null ? same(thing.where, HOME) : !same(thing.where, block.not)));
 /** Can do nothing at all then, wherever it is. */
 export const canDoNothing = ({ where, not }: Block) => where === null && not === undefined;
 export const inThing = (thing: Thing, who: string) => thing.doer === who || thing.with.includes(who);

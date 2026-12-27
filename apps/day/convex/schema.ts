@@ -87,7 +87,14 @@ const thing = v.object({
   early: v.optional(v.number()),
   sure: v.optional(v.literal(true)),
   whole: v.optional(v.literal(true)),
-  due: v.optional(v.object({ by: v.number(), to: maybe, begins: v.optional(v.literal(true)) })),
+  due: v.optional(
+    v.object({
+      by: v.number(),
+      to: maybe,
+      begins: v.optional(v.literal(true)),
+      shuts: v.optional(v.literal(true)),
+    }),
+  ),
   ours: v.optional(v.literal(true)),
 });
 const person = v.object({
@@ -110,6 +117,7 @@ const block = v.object({
   why: v.string(),
   /** The thing they said no to, when it is a no. */
   about: v.optional(v.string()),
+  only: v.optional(v.literal(true)),
 });
 const shock = v.object({
   says: v.string(),

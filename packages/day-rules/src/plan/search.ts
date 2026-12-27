@@ -34,7 +34,7 @@ export const idOf = (day: Day) =>
   day.things
     .map(
       (t) =>
-        `${originOf(t.key)},${t.state},${t.start},${t.end},${t.doer},${t.where},${t.with.length},${t.ride ?? ""}`,
+        `${originOf(t.key)},${t.state},${t.start},${t.end},${t.doer},${t.where},${t.with.length},${t.ride ?? ""},${t.stuck === null ? "" : "stuck"}`,
     )
     .sort()
     .join("|");

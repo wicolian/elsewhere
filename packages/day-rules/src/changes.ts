@@ -1,5 +1,6 @@
 import { expectedBy, isStartAgreed, needsMoreTime, readyAt } from "./due.ts";
 import { goesOnWithoutYou } from "./fixed.ts";
+import { borrowing, isBorrowed, missing } from "./gear.ts";
 import { cameFrom, originOf } from "./parts.ts";
 import { driverOf, inThing } from "./problems.ts";
 import { isLaterOne, laterOne } from "./rebook.ts";
@@ -43,14 +44,42 @@ export function changes(before: Day, after: Day): Change[] {
   const old = new Map(before.things.map((t) => [t.key, t]));
   const things = asOne(old, after.things);
   const cut = new Set(things.filter((t) => !old.has(t.key)).map((t) => cameFrom(before, t)?.key));
+  const lent = loans(after, old, things);
   return things.flatMap((now) => {
     const was = old.get(now.key);
     if (was === now) return [];
     // Thought of and called off again: it was never in their day.
     if (!was && now.state !== "on") return [];
     if (!was) return [fresh(after, now, cameFrom(before, now) !== undefined)];
-    return differences({ ...after, things }, was, now, cut.has(now.key));
+    return [...(lent.get(now) ?? []), ...differences({ ...after, things }, was, now, cut.has(now.key))];
   });
+}
+
+/** You borrow a laptop once, for all there is to do on it. Said with the first of those. */
+function loans(day: Day, old: ReadonlyMap<string, Thing>, things: readonly Thing[]): Map<Thing, Change[]> {
+  const all = things.filter((now) => old.has(now.key) && isBorrowed(old.get(now.key)!, now)),
+    whatFor = (now: Thing) => missing(old.get(now.key)!)!;
+  return new Map(
+    [...new Set(all.map(whatFor))].map((what) => {
+      const [first, ...rest] = all.filter((now) => whatFor(now) === what),
+        { doer, key } = first!,
+        takes = `${whoIn(day, doer)} ${borrowing(what, doer === "you")}`;
+      return [
+        first!,
+        [
+          {
+            kind: "changed",
+            thing: key,
+            says: upper(
+              rest.length
+                ? `${takes}.`
+                : `${takes} ${doThing(first!) ? `to ${doThing(first!)}` : `for ${nameThing(first!)}`}.`,
+            ),
+          },
+        ],
+      ];
+    }),
+  );
 }
 
 /** In the order of the day. Two new parts that follow each other, with the same person at the same place, are one thing to whoever reads it. */

@@ -1,3 +1,4 @@
+import { isBorrowed } from "../gear.ts";
 import { canHelp, LeverError, pull } from "../levers.ts";
 import type { LeverName } from "../levers.ts";
 import { cameFrom, newPartKey } from "../parts.ts";
@@ -5,7 +6,8 @@ import { HOME } from "../types.ts";
 import type { Day, Thing } from "../types.ts";
 import { personOf } from "../words.ts";
 
-export type Pull = { name: LeverName; args: Record<string, string | number> };
+/** What a plan may do: what a planner may, and borrowing what broke. */
+export type Pull = { name: LeverName | "borrow"; args: Record<string, string | number> };
 export type Plan = { pulls: Pull[]; day: Day };
 
 /**
@@ -55,13 +57,13 @@ export function withReturns(day: Day, asked: Day, pulls: Pull[], about = asked.t
   });
   return returns.length ? [...returns, ...pulls] : pulls;
 }
-const GOES_ON: ReadonlySet<LeverName> = new Set(["hand", "split", "drop", "later"]);
+const GOES_ON: ReadonlySet<Pull["name"]> = new Set(["hand", "split", "drop", "later"]);
 
 /** Everything that happens to one thing. */
 function change(plan: Plan, before: Day, after: Day, was: Thing): Plan {
   const pulls = [...plan.pulls];
   let day = plan.day;
-  const run = (name: LeverName, args: Pull["args"]) => {
+  const run = (name: Pull["name"], args: Pull["args"]) => {
     pulls.push({ name, args });
     day = pull(day, name, args).day;
   };
@@ -74,6 +76,9 @@ function change(plan: Plan, before: Day, after: Day, was: Thing): Plan {
   if (now.place !== was.place) run(now.where === HOME ? "atHome" : "goOnline", { thing: was.key });
   if (now.ride !== undefined && now.ride !== was.ride && now.ride !== "lost")
     run("ride", { thing: was.key, to: now.ride });
+  // Whoever has the laptop for one thing has it for the next one too.
+  if (isBorrowed(was, now) && day.things.find((t) => t.key === was.key)!.stuck !== null)
+    run("borrow", { thing: was.key });
   if (now.start !== was.start) run("move", { thing: was.key, start: now.start });
 
   const [first, ...rest] = joined(before, after, was, now);

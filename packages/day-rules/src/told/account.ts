@@ -19,6 +19,7 @@ import { FIRM, HOME } from "../types.ts";
 import type { Block, Day, Firm, Minute, Person, Shock, Thing, Wanted } from "../types.ts";
 import { MIDNIGHT } from "../wishes/join.ts";
 import { agree, clock, inside, list, nameThing, upper, isLift } from "../words.ts";
+import { comesBy } from "./hurried.ts";
 import { firmly, nobodyMoves } from "./nobody-moves.ts";
 import { NOT_OVER } from "./amiss.ts";
 import { isDropped, isFetchedAgain } from "./tidied.ts";
@@ -88,7 +89,7 @@ const NIGHTS = /\b(?:over)?night(?:s|shift)?\b/i;
 const plainly = (says: string) => says.replace(/(?<=\d) ?[–—-] ?(?=\d)/g, " to ").replace(/ ?[–—] ?/g, ", ");
 /** "In bed 20:30" and "be in bed by 10" are the same thing. */
 const titleOf = (given: string) => {
-  const title = upper(given.trim().replace(/^be at (?=\S)/i, ""));
+  const title = upper(given.trim().replace(/^(?:be at |at (?:the )?)(?=\S)/i, ""));
   // "Pick up my daughter" is read back to them.
   return /^(?:(?:be |get )?in(?:to)? bed|bed ?time|bed)$/i.test(title)
     ? "Go to bed"
@@ -117,6 +118,8 @@ function tillIn(said: string): Minute | null {
     (at < 12 && (half?.toLowerCase() === "pm" || (!half && at < 7)) ? at + 12 : at) * 60 + Number(minute ?? 0)
   );
 }
+/** The post office opens again tomorrow. */
+const CAN_WAIT = /\b(?:parcels?|packages?|letters?|post|library books?|shoes|dry cleaning|returns?|pram)\b/i;
 const SHUTS = /\b(?:clos(?:es?|ing)|shuts?|shutting)\b/i;
 const MY_FRIEND =
   /^(?:my |our |your )?(?:best )?(?:friend|mate|colleague|coworker|neighbou?r|buddy|pal|helper|assistant) (?<name>\p{L}+)$/u;
@@ -130,6 +133,7 @@ const HURT =
 const LIFTING = /\b(?:lift|carry|bend)\b/i,
   SITTING =
     /\b(?:meeting|call|talk|vet|doctor|dentist|physio|hospital|appointment|interview|exam|class|lunch|dinner|coffee|tea|review|demo|pitch)\b/i;
+const BEFORE_BED = /\bbefore (?:bed(?:time)?|(?:he|she|they) (?:goes?|go) to (?:bed|sleep)|lights out)\b/i;
 const PROMISED = /\bpromised?\b/i;
 const NO_TRAINS =
   /\b(?:rail|trains?|tube|metro|bus(?:es)?|trams?)\b.*\bstrikes?\b|\bstrikes?\b.*\b(?:rail|trains?|tube|metro|bus(?:es)?|trams?)\b/i;
@@ -338,8 +342,15 @@ class Accountant {
     }
     // Icing the cake and bringing it there both by two: first the icing, for as long as they said.
     for (const [i, row] of rows.entries()) {
-      const next = rows.slice(i + 1).find(({ thing }) => thing.due?.by === row.thing.due?.by);
-      if (row.guessed.length !== false || !row.thing.due || !next) continue;
+      const next = rows.find(
+        ({ thing }, j) =>
+          thing.due?.by === row.thing.due?.by &&
+          j !== i &&
+          // They may name the delivery first.
+          (j > i ? !isBroughtLater(thing, row.thing) : isBroughtLater(row.thing, thing)),
+      );
+      if (!row.thing.due || !next) continue;
+      if (row.guessed.length !== false && !isBroughtLater(row.thing, next.thing)) continue;
       const end = row.thing.end - (next.thing.end - next.thing.start),
         start = Math.max(end - (row.thing.end - row.thing.start), 0);
       row.thing = { ...row.thing, start, end, due: { ...row.thing.due, by: end } };
@@ -417,7 +428,7 @@ class Accountant {
         (isDrive ? QUARTER + Number(drive) : null) ??
         (isBrought || isFetchedAgain(told, this.#told) || (!told.start && !!told.by && BRINGS.test(title))
           ? Math.min(SOME_TIME, kind?.minutes ?? SOME_TIME)
-          : (kind?.minutes ?? SOME_TIME));
+          : (kind?.minutes ?? (/^let\b.* (?:in|out)$/i.test(title) ? QUARTER : SOME_TIME)));
     const key = keyOf(title, others);
     this.#keys.set(told.key, key);
     const plain: Thing = {
@@ -440,7 +451,7 @@ class Accountant {
           ...(isAnyMinute(told) || isHandedIn(told) ? ["today" as const] : []),
         ]),
       ],
-      light: (kind?.light ?? false) || isAnyMinute(told) || /['’]s visit$/i.test(title),
+      light: (kind?.light ?? false) || isAnyMinute(told) || comesBy(told) || /['’]s visit$/i.test(title),
       state: "on",
       stuck: null,
       ...(place === "airport" && kind?.place === "airport" ? { early: BOARDING } : {}),
@@ -474,6 +485,15 @@ class Accountant {
         guessed: { start: false, end: false },
       };
     }
+    const closes = isInVisitingHours(told) ? minuteIn(told.end) : null;
+    if (start !== null && closes !== null && closes - start > HOUR)
+      return {
+        thing: {
+          ...{ ...thing, start, end: start + HOUR, due: { by: closes, to: null } },
+          firm: firm.filter((what) => what !== "time"),
+        },
+        guessed: { start: false, end: false },
+      };
     if (start !== null) {
       // "Drop off is 5 to 6": a few minutes, and the last ones will do.
       const end = minuteIn(told.end);
@@ -501,7 +521,12 @@ class Accountant {
                 { ...thing, ...at, ...(said_ === null ? {} : { whole: true as const }) },
                 told.said,
               ),
-        guessed: { start: true, end: false, ...(said_ === null ? {} : { length: false }) },
+        // Before bed is before bed, and not at breakfast.
+        guessed: {
+          start: !BEFORE_BED.test(told.said),
+          end: false,
+          ...(said_ === null ? {} : { length: false }),
+        },
       };
     }
     if (!isTheWay(title)) this.#open.push({ thing, minutes });
@@ -531,7 +556,10 @@ class Accountant {
       with: isAdult ? [...new Set([...thing.with, to.key])] : thing.with,
       // They can't miss it, and can still do it sooner.
       firm: thing.firm.filter((what) => what !== "time"),
-      due: { by: thing.end, to: isAdult ? to.key : null },
+      due: {
+        ...{ by: thing.end, to: isAdult ? to.key : null },
+        ...(SHUTS.test(clause) && CAN_WAIT.test(thing.title) && !isAdult ? { shuts: true as const } : {}),
+      },
     };
   }
 
@@ -840,7 +868,8 @@ class Accountant {
         if (/^(?:you|me|i)$/i.test(news.who ?? "you") && HURT.test(news.said) && hit.length) {
           // Whoever can't lift can still sit in a meeting.
           const isHeavy = hit.filter(({ title }) => !SITTING.test(title));
-          for (const { key } of LIFTING.test(news.said) && isHeavy.length ? isHeavy : hit)
+          const isOnlyHeavy = LIFTING.test(news.said) && isHeavy.length > 0;
+          for (const { key } of isOnlyHeavy ? isHeavy : hit)
             shock.blocks.push({
               key: `cannot-${shock.blocks.length + 1}`,
               who: "you",
@@ -848,6 +877,7 @@ class Accountant {
               until: until ?? FAR,
               where: null,
               about: key,
+              ...(isOnlyHeavy ? { only: true as const } : {}),
               why,
             });
           return;
@@ -1291,6 +1321,13 @@ const isThereBefore = ({ start, by }: ToldThing) => {
   return wait > 0 && wait <= 2 * HOUR;
 };
 
+/** The cake is iced, and then it goes. */
+const isBroughtLater = (made: Thing, brought: Thing) =>
+  /^(?:ice|bake|make|cook|finish|decorate|wrap|print|write|sew)\b/i.test(made.title) &&
+  /^(?:deliver|take|drop|bring|post|send|submit|hand)\b/i.test(brought.title);
+/** "Two to four, visiting hours" is an hour with Gran, somewhere in there. */
+const isInVisitingHours = ({ title, said }: ToldThing) =>
+  /^(?:visit|see|go (?:and |to )?see)\b/i.test(title) && /\bvisiting (?:hours?|times?)\b/i.test(said);
 const isSleep = ({ title }: Thing) => /^(?:sleep|nap|get some sleep|go to bed)\b/i.test(title);
 const MADE_FOR_IT = /^(?:make|bake|cook|ice|write|print) (.+)$/i;
 const FOR_A_PARTY =

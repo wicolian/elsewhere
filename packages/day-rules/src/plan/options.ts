@@ -3,6 +3,7 @@ import { earliestIn, latestIn } from "../now.ts";
 import { newPartKey } from "../parts.ts";
 import { isPromised, isWaitingFor, latestStart } from "../due.ts";
 import { canTake, goesOnWithoutYou, isFixed, isWork } from "../fixed.ts";
+import { isBorrowed, missing, withBorrowed } from "../gear.ts";
 import { kindOf } from "../kinds.ts";
 import {
   canBeAtHome,
@@ -91,6 +92,8 @@ function changes(day: Day, thing: Thing, was: Thing): Outcome[] {
 
   if (hasNoRide(thing) || takesTheBus(thing)) found.push(...rides(day, thing));
 
+  if (missing(thing)) found.push([{ ...thing, stuck: null }]);
+
   const places = [thing];
   const inPlace = thing.where === was.where;
   if (inPlace && thing.place !== "online" && canGoOnline(day, thing))
@@ -108,7 +111,7 @@ function changes(day: Day, thing: Thing, was: Thing): Outcome[] {
 const isStillInTime = (moved: Thing, was: Thing) => {
   const isNear = Math.abs(moved.start - was.start) <= 2 * HOUR;
   // The morning pill is for the morning.
-  if (PILL.test(was.title) && !was.ours) return isNear;
+  if ((PILL.test(was.title) || /\bbefore bed(?:time)?\b/i.test(was.title)) && !was.ours) return isNear;
   // Nobody takes their father to the hospital four hours before they expect him.
   if (was.due && was.with.length && DRIVES_THEM.test(was.title)) return moved.end >= was.due.by - HOUR;
   return !isTheirsToBring(was) || was.where === HOME || isNear;
@@ -411,6 +414,7 @@ function cut(day: Day, thing: Thing, who: string, span: Span, theirs: Span): Out
 
 /** The day with one thing turned into an outcome. The first part keeps the key. */
 export function put(day: Day, old: Thing, rows: Outcome): Day {
+  if (rows.length === 1 && isBorrowed(old, rows[0]!)) return withBorrowed(day, old);
   const things: Thing[] = [];
   let next = { ...day, things: day.things };
   for (const [i, row] of rows.entries()) {

@@ -5,6 +5,7 @@ import { isCrowd } from "./crowd.ts";
 import { holds, isPromised, latestStart } from "./due.ts";
 import { handed } from "./favours.ts";
 import { aboutChild, canTake, goesOnWithoutYou, isFixed, isOnTheirSide, isByHand } from "./fixed.ts";
+import { missing, withBorrowed } from "./gear.ts";
 import { isRide, isThere } from "./journey.ts";
 import { isDeskWork, kindOf } from "./kinds.ts";
 import { earliestIn, latestIn } from "./now.ts";
@@ -326,7 +327,8 @@ const sayDue = (thing: Thing) =>
 /** Somebody is waiting for it, so it cannot simply go away. */
 function letGo(day: Day, key: string): Thing {
   const thing = open(day, key);
-  if (holds(day, thing)) refuse(`${sayDue(thing)}. Do it before that, or hand it to somebody.`);
+  if (holds(day, thing) && !thing.due!.shuts)
+    refuse(`${sayDue(thing)}. Do it before that, or hand it to somebody.`);
   if (isFixed(day, thing, "today"))
     refuse(
       `${doThing(thing) ? `Somebody has to ${doThing(thing)}` : `${nameThing(thing)} ${agree(thing, "has")} to happen`} today. Hand it to somebody instead.`,
@@ -660,6 +662,19 @@ export function needsTrust(day: Day, thing: string, to: string): boolean {
   return !can(hand) && can(trust);
 }
 
+/** Only for what broke, and most things are not broken. So this is on no list a model reads either: the rules know when it helps. */
+const borrow = lever({
+  name: "borrow",
+  title: "Borrow one",
+  says: "Somebody lends you what broke, and the thing goes on as planned.",
+  args: z.strictObject({ thing: aThing }),
+  act(day, { thing: key }) {
+    const thing = open(day, key);
+    if (!missing(thing)) refuse(`Nothing that ${nameThing(thing)} needs can be borrowed.`);
+    return withBorrowed(day, thing);
+  },
+});
+
 /** What a model reads when it got the arguments wrong. */
 function fixFor({ name, args }: Lever, issue: z.core.$ZodIssue): string {
   if (issue.code === "unrecognized_keys")
@@ -680,7 +695,7 @@ function fixFor({ name, args }: Lever, issue: z.core.$ZodIssue): string {
 /** Change the day in one way. Says what changed, or throws a LeverError that says why not and what to try. */
 export function pull(day: Day, name: string, args: unknown): { day: Day; says: string } {
   const found =
-    [...LEVERS, trust as unknown as Lever].find((l) => l.name === name) ??
+    [...LEVERS, ...[trust, borrow].map((one) => one as unknown as Lever)].find((l) => l.name === name) ??
     refuse(`There is no lever called "${name}". Use one of these: ${LEVERS.map((l) => l.name).join(", ")}.`);
   const given = found.args.safeParse(args);
   if (!given.success) return refuse(given.error.issues.map((issue) => fixFor(found, issue)).join(" "));

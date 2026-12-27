@@ -89,9 +89,10 @@ export type Thing = {
   whole?: true;
   /**
    * The latest it can be over, in their words "by 4". `to`: who waits for it and can give more time, null when nobody is known.
-   * `begins`: they have to be there by then ("at the airport by 4"), so it is the latest it can begin.
+   * `begins`: they have to be there by then ("at the airport by 4"), so it is the latest it can begin. `shuts`: that is when
+   * the shop closes, and it opens again tomorrow.
    */
-  due?: { by: Minute; to: string | null; begins?: true };
+  due?: { by: Minute; to: string | null; begins?: true; shuts?: true };
   /** We chose when it begins, because nobody said. So nobody is told that it was agreed for then. */
   ours?: true;
 };
@@ -111,6 +112,8 @@ export type Block = {
   why: string;
   /** The thing this person said no to. No plan asks them for it again today, at any hour. */
   about?: string;
+  /** Only that thing. With a bad back you carry nothing, and still chair the meeting. */
+  only?: true;
 };
 
 /**

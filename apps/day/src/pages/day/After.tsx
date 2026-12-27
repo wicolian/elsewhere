@@ -141,7 +141,7 @@ export function After({ app, spoken, speak }: Props) {
             person && (
               <div className="accepted" role="status">
                 <Face ink={person.ink} />
-                {person.name} says yes
+                Yes from {person.name}
               </div>
             )
           )}

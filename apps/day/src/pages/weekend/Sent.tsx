@@ -30,8 +30,8 @@ export function useSent() {
 }
 export type SentToy = NonNullable<ReturnType<typeof useSent>["sent"]>;
 
-/** They have answered. It says so by itself when you were there to see it. */
-type Props = { sent: SentToy; voice: Voice; isNews: boolean };
+/** They have answered. It says so by itself when you were there to see it. Whoever answered hears it, too. */
+type Props = { sent: Pick<SentToy, "toy" | "token">; voice: Voice; isNews: boolean };
 export function Answered({ sent, voice, isNews }: Props) {
   const say = useAction(api.weekend.ask.aloud);
   const [isMute, mute] = useState(false);

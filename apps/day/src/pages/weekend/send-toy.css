@@ -161,14 +161,29 @@
 .toy-done {
   justify-items: center;
 }
-.toy-answer > div {
+.toy-field {
+  position: relative;
+  display: grid;
+  align-items: center;
+}
+.toy-field .mic {
+  position: absolute;
+  right: 5px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+}
+.toy-yes-no {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 10px;
 }
 .toy-answer input {
+  width: 100%;
   height: 54px;
-  padding: 0 20px;
+  padding: 0 54px 0 20px;
   border: 1px solid var(--field);
   border-radius: 27px;
   background: #fff;

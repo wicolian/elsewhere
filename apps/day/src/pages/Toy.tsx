@@ -9,8 +9,10 @@ import { sentence } from "../live/problem";
 import { useVoice } from "../live/speech/useVoice";
 import { useTitle } from "../site/title";
 import { Header } from "../ui/Header";
+import { Mic } from "../ui/Mic";
 import { Film } from "./day/Film";
 import { faceOf } from "./weekend/faces";
+import { Answered } from "./weekend/Sent";
 import { soundAt, Talker } from "./weekend/Talker";
 import "./weekend/send-toy.css";
 
@@ -28,8 +30,13 @@ export function Toy() {
     reply = useMutation(api.weekend.ask.reply);
   const voice = useVoice();
   const [words, write] = useState("");
+  /** Out loud it is easily more than a toy says in one breath. */
+  const say = (words: string) => write(words.slice(0, ASK_CHARS));
+  const hasMic = useQuery(api.voice.on);
   const [problem, warn] = useState<string | null>(null);
   const [isSending, send] = useState(false);
+  /** Answered here and now, and not on an earlier visit. */
+  const [isJust, just] = useState(false);
   useTitle("A toy has a question for you");
   const isHere = !!toy;
   useEffect(() => {
@@ -37,8 +44,10 @@ export function Toy() {
   }, [isHere, token]);
 
   async function answer(yes: boolean) {
+    voice.ready();
     warn(null);
     send(true);
+    just(true);
     try {
       await reply({ token, yes, says: words });
     } catch (error) {
@@ -64,7 +73,9 @@ export function Toy() {
         ) : (
           <>
             {/* The voice is enough. When the film comes while they listen, it waits. */}
-            {toy.url && !voice.state ? (
+            {toy.answer ? (
+              <Answered sent={{ toy: toy.toy, token }} voice={voice} isNews={isJust} />
+            ) : toy.url && !voice.state ? (
               <Film face={faceOf(toy.toy)} url={toy.url} play="Hear it" />
             ) : (
               <Talker
@@ -74,25 +85,28 @@ export function Toy() {
                 hear={() => void voice.say(soundAt(toy.voice!)).catch(() => {})}
               />
             )}
-            <h1>“{toy.says}”</h1>
+            <h1>“{toy.answer?.aloud ?? toy.says}”</h1>
             {toy.answer ? (
               <div className="toy-done" role="status">
-                <p>You said: “{toy.answer.aloud}” It is on their screen now.</p>
+                <p>That is on their screen now.</p>
                 <Link className="go" href="/#toy">
                   Send a toy back
                 </Link>
               </div>
             ) : (
               <form className="toy-answer" onSubmit={(event) => event.preventDefault()}>
-                <input
-                  value={words}
-                  onChange={(event) => write(event.target.value)}
-                  maxLength={ASK_CHARS}
-                  aria-label="A few words with your answer"
-                  placeholder="Add a few words"
-                  autoComplete="off"
-                />
-                <div>
+                <div className="toy-field">
+                  <input
+                    value={words}
+                    onChange={(event) => write(event.target.value)}
+                    maxLength={ASK_CHARS}
+                    aria-label="A few words with your answer"
+                    placeholder={hasMic ? "Say or type a few words" : "Add a few words"}
+                    autoComplete="off"
+                  />
+                  {hasMic && !isSending && <Mic heard={say} said={say} tell={warn} />}
+                </div>
+                <div className="toy-yes-no">
                   <button type="button" className="go" disabled={isSending} onClick={() => void answer(true)}>
                     Yes
                   </button>

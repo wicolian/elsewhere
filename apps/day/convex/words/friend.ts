@@ -4,7 +4,7 @@
 import { Agent } from "@mastra/core/agent";
 import { noopLogger } from "@mastra/core/logger";
 import { asFriend, HOW_TO_READ, TOLD_MORE, toldAgain } from "day-rules";
-import { ASK_TWICE_MS, TOKENS_PER_FRIEND, TOKENS_TO_THINK } from "../limits";
+import { ASK_TWICE_MS, THOUGHT_MS, TOKENS_PER_FRIEND, TOKENS_TO_THINK } from "../limits";
 import { report } from "../report";
 import { costOf, howWeAsk, theModel } from "../think";
 import type { Model } from "../think";
@@ -36,6 +36,12 @@ export async function askAFriend(
  * so does which of the eight ways comes first: one that is only quick sends Lupe at two, who works until three. */
 export const friendModel = async (): Promise<Model | null> =>
   process.env.FRIEND_MODEL ? await theModel(process.env.FRIEND_MODEL) : null;
+/**
+ * The same one with a moment to think, for the two questions that everything hangs on: what is this day, and which way comes
+ * first. At once it says that he can't get up without the lift, and forgets that he has to get down first.
+ */
+export const thoughtful = async (quick: Model): Promise<Model> =>
+  (process.env.FRIEND_THINKS && (await theModel(process.env.FRIEND_THINKS))) || quick;
 
 /** So much of the time is left for the other reader, when this one has nothing to say. */
 const SPARE_MS = 3_000;
@@ -44,8 +50,9 @@ export async function asAFriend(
   { text, day, asked, latest }: Job,
   isSample: boolean,
 ): Promise<Written | null> {
-  const model = isSample ? null : await friendModel();
-  if (!model) return null;
+  const quick = isSample ? null : await friendModel();
+  if (!quick) return null;
+  const model = await thoughtful(quick);
   const question: Question = {
     ...{ id: "read-as-a-friend", instructions: HOW_TO_READ, tokens: TOKENS_PER_FRIEND },
     told: day.things.length
@@ -63,11 +70,11 @@ export async function asAFriend(
   const first = ask(model),
     // Now and then one takes long, or writes nonsense. Then the same is asked again, next to it.
     second = new Promise<void>((go) => {
-      timer = setTimeout(go, ASK_TWICE_MS + 1_500);
+      timer = setTimeout(go, model.effort === quick.effort ? ASK_TWICE_MS + 1_500 : THOUGHT_MS);
       first.catch(() => go());
     }).then(async () => {
-      const quick = await theModel(process.env.SECOND_READER ?? process.env.READER_MODEL);
-      return ask(quick ?? model);
+      const other = await theModel(process.env.SECOND_READER ?? process.env.READER_MODEL);
+      return ask(other ?? quick);
     });
   try {
     return await Promise.any([first, second]);

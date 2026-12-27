@@ -22,7 +22,7 @@ import type { Pull } from "../crew";
 import { CHOOSE_MS, DOLLAR, SPEND_PER_RUN, TOKENS_PER_WAY, WAY_MS } from "../limits";
 import type { Model } from "../think";
 import type { Piece } from "../trace";
-import { askAFriend } from "../words/friend";
+import { askAFriend, thoughtful } from "../words/friend";
 import type { Brief, Job } from "./planner";
 
 type Thought = { job: Job; way: WayOut | null; spent: number };
@@ -85,9 +85,10 @@ export async function askTheFriends(
     },
   );
   const made = all.flatMap(({ job, way }) => (way ? [{ job, way }] : []));
+  let choosing = 0;
   const chosen = await its.piece(
     { name: "which would you tell a friend?", op: "gen_ai.invoke_agent", facts },
-    () => choose(model, told, made),
+    async () => choose(await thoughtful(model), told, made, (spent) => (choosing = spent)),
   );
   const [first] = chosen.best;
   if (first !== undefined) {
@@ -104,10 +105,11 @@ export async function askTheFriends(
     ]);
   }
   await Promise.all(
-    all.map(({ job: { agent, lease }, spent }) =>
+    all.map(({ job: { agent, lease }, spent }, at) =>
       ctx.runMutation(internal.crew.thought, {
         ...{ agent, lease, by: model.name, asIs: true },
-        spent: Math.min(spent, SPEND_PER_RUN),
+        // What the choosing cost is put on the first one's bill. It was put aside for them all.
+        spent: Math.min(spent + (at ? 0 : choosing), SPEND_PER_RUN),
       }),
     ),
   );
@@ -115,14 +117,15 @@ export async function askTheFriends(
 }
 
 /** Without an answer the clock says who is first. */
-async function choose(model: Model, told: string, made: { way: WayOut }[]) {
+async function choose(model: Model, told: string, made: { way: WayOut }[], pay: (spent: number) => void) {
   const ways = made.map(({ way }) => way);
   if (ways.length < 2) return orderOf(ways);
   try {
-    const { written } = await askAFriend(model, {
+    const { written, spent } = await askAFriend(model, {
       ...{ id: "choose", instructions: HOW_TO_CHOOSE, tokens: TOKENS_PER_WAY, until: Date.now() + CHOOSE_MS },
       told: `${told}\n\nThe ways out:\n${JSON.stringify(sideBySide(ways))}`,
     });
+    pay(spent);
     return chosenOrder(written, ways);
   } catch {
     return orderOf(ways);

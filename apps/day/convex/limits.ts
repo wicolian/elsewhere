@@ -16,6 +16,8 @@ export const LOOK_AGAIN_MS = 8_000;
 export const LOOK_OVER_MS = 9_000;
 /** No answer after this long, and another model is asked the same next to it. */
 export const ASK_TWICE_MS = 5_000;
+/** One that thinks before it writes gets longer, before somebody else is asked too. */
+export const THOUGHT_MS = 11_000;
 /** Two read a whole day at once. When one of them is done, the other one gets this long. */
 export const BOTH_MS = 3_500;
 /** The most one reading may cost. Set aside before, and what is left comes back after. */
@@ -56,7 +58,7 @@ export const TOKENS_TO_THINK = 3_000;
 /** One way out of it, as steps, and then one look at all eight. */
 export const TOKENS_PER_WAY = 1_600,
   WAY_MS = 14_000,
-  CHOOSE_MS = 6_000;
+  CHOOSE_MS = 11_000;
 /** What one look at that day says about each part of it. */
 export const TOKENS_PER_SENSE = 3_000;
 /** Money is counted in millionths of a dollar. The gateway says what a call cost. These prices are for a model that does not, and deliberately high. */

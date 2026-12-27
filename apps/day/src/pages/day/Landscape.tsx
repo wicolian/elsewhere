@@ -65,7 +65,8 @@ export function Where({ day, minute }: { day: Day; minute: number }) {
       block?.where ??
       (block && !day.friend ? "Busy" : null);
     if (place) places.set(place, [...(places.get(place) ?? []), p.name]);
-    else if (p.role === "you") free = between(day, p.key, minute);
+    // Between two stops of a day in their own words only they know where they are.
+    else if (p.role === "you" && !day.friend) free = between(day, p.key, minute);
   }
   return (
     <div className="where" aria-live="polite">

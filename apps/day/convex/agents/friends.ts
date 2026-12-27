@@ -130,8 +130,9 @@ async function choose(model: Model, told: string, made: { way: WayOut }[]) {
     )
       return plainly;
     const rest = plainly.best.filter((at) => !chosen.best.includes(at) && !chosen.bad.includes(at)),
-      // Between two that they would tell, the one that leaves nothing open goes first.
-      leaves = (at: number) => +!!(made[at]!.way.open || made[at]!.way.wrong.length);
+      // Between two that they would tell, one that the clock finds a fault with goes last. What a way admits itself is no fault: the
+      // honest one said what it costs, and the one that leaves a dying father at 9:40 did not.
+      leaves = (at: number) => +!!made[at]!.way.wrong.length;
     return {
       best: [...chosen.best, ...rest].toSorted((a, b) => leaves(a) - leaves(b)),
       bad: chosen.bad,

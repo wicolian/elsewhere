@@ -230,7 +230,10 @@ export function Eight(props: Props) {
                     : top && !isMostlyThere(real, top)
                       ? "This much can be saved."
                       : isTyped && top && wayIn(real, top)?.open
-                        ? "This gets you through the day."
+                        ? // The clock still finds something in the best of them, and that is written under it.
+                          wayIn(real, top)!.fine?.some((one) => !one.startsWith("travel"))
+                          ? "This is as close as it gets."
+                          : "This gets you through the day."
                         : headline(first, isTyped)
                 : opening
                   ? `${count(opening.things.length)} ${opening.things.length > 1 ? "things are" : "thing is"} in the way.`

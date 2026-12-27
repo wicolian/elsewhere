@@ -46,15 +46,15 @@ await worlds.merge(ctx, world); // keep it, in one transaction
 
 ## What we built on it
 
+- **A whole day falls apart** (`/demo`): eight planners mend the same day at the same time, each in a world of its own
+  (`apps/day/convex/agents/copies.ts`, `apps/day/convex/agents/planner.ts`, `apps/day/convex/crew.ts`). Walk
+  into one, keep it, and each person is shown their own day with only their part in colour. A no sets the eight to work again.
 - **Don't ask. Show them** (`/`, the front page): drag dinner to Sunday, and Dad sees it move in his own weekend, where he has
   choir. He says so with his face and voice, and puts it at five. That is one world with two people in it. One transaction makes
   it real. Or lend his side to a second phone (`apps/day/convex/weekend`, `apps/day/src/pages/weekend`).
 - **Or just talk to Dad.** Say "You can sing for us!" and he gives up choir, out loud, and moves dinner himself. He is an agent
   in the same copy, and rules check each move: never his choir without a reason from you, never a word he does not keep
   (`apps/day/convex/weekend/chat.ts`, `apps/day/convex/weekend/mouth.ts`).
-- **Now a whole day falls apart** (`/demo`): eight planners mend the same day at the same time, each in a world of its own
-  (`apps/day/convex/agents/copies.ts`, `apps/day/convex/agents/planner.ts`, `apps/day/convex/crew.ts`). Walk
-  into one, keep it, and each person is shown their own day with only their part in colour. A no sets the eight to work again.
 - **The planners are people you meet.** Each of the eight is a toy with a face, a voice and a temper: a
   station master who keeps every promise, a coach who guards the big pitch. Two who disagree argue on film, and you choose
   (`apps/day/convex/talk/cast.ts`, `apps/day/src/pages/day/Versus.tsx`). A toy asks a real person

@@ -201,12 +201,16 @@ export function ill(c: Clause): boolean {
   const pickup = c.pickup(who),
     name = c.nameIn(who);
   const isTold =
-    FETCH_NOW.test(c.low) || /\b(?:at|from) (?:school|nursery|daycare|kindergarten|preschool)\b/.test(c.low);
+    c.fetching(who) !== undefined ||
+    FETCH_NOW.test(c.low) ||
+    /\b(?:at|from) (?:school|nursery|daycare|kindergarten|preschool)\b/.test(c.low);
   if (!OFF_SCHOOL.test(c.low) && (isTold || (pickup && isAtSchool(c, who)))) {
     if (!isTold) c.guess(`I took it that ${name} is at school, so somebody has to fetch ${name} now.`);
     return fetch(c, who);
   }
-  if (pickup) c.guess(`${upper(name)} stays home, so there is no pick-up.`);
+  // "School called. Ava is ill": somebody is on the way already.
+  const isFetched = c.shock.add.some(({ key }) => key === `care-${who.key}`);
+  if (pickup && !isFetched) c.guess(`${upper(name)} stays home, so there is no pick-up.`);
   return careFor(c, who, c.now);
 }
 
@@ -251,7 +255,10 @@ export function fetch(c: Clause, child: Person | null): boolean {
   if (c.shock.add.some((t) => t.with.includes(child.key))) return true;
   const { travel } = c.day,
     minute = c.now,
-    pickup = c.pickup(child);
+    pickup = c.pickup(child),
+    told = c.fetching(child);
+  // They know when, so nobody guesses. And whoever is home at eleven is not fetched again at three.
+  if (told) return careFor(c, child, told.end + travel);
   const start = Math.ceil((minute + Math.max(travel, RIDE_MINUTES)) / 15) * 15,
     end = start + 15;
   if (pickup) c.reschedule(pickup, start, end);

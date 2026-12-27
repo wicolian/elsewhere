@@ -404,9 +404,10 @@ function throughOneOf(mine: Scene, theirs: Scene, isTheirs: boolean): Toy[] {
 const dinnerIsAtFive = ({ moved: [one, ...more] }: Scene) =>
   one?.toy === "food" && one.at === FIVE && !more.length;
 
+/** All of the board it stands on: they have to see where the hand takes it. */
 const isInSight = (what: string) => {
-  const rect = document.querySelector(what)?.getBoundingClientRect();
-  return !!rect && rect.top > 60 && rect.top < innerHeight;
+  const board = document.querySelector(what)?.closest(".weekend-board")?.getBoundingClientRect();
+  return !!board && board.top >= 0 && board.bottom <= innerHeight;
 };
 
 const atOfDay = (at: number) => ((at % DAY) / 60 - 15) / 6;

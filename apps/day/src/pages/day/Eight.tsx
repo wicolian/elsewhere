@@ -60,6 +60,21 @@ type Props = {
   friendHelps(): void;
 };
 type Days = Record<string, Day>;
+
+const SLOW_MS = 14_000;
+/** Nobody should wonder whether anything still happens. */
+function useSlow(isWaiting: boolean): boolean {
+  const [isSlow, set] = useState(false);
+  useEffect(() => {
+    if (!isWaiting) return;
+    const timer = setTimeout(() => set(true), SLOW_MS);
+    return () => {
+      clearTimeout(timer);
+      set(false);
+    };
+  }, [isWaiting]);
+  return isSlow;
+}
 type Had = { plan: Plan; day: Day; real: Day };
 
 export function Eight(props: Props) {
@@ -73,6 +88,7 @@ export function Eight(props: Props) {
   );
   const ready = plans.filter((p) => p.doing === null).length;
   const done = isCompared(plans);
+  const isSlow = useSlow(!ready && !done);
   // It stays on top while the eight work on something you asked, so the page does not jump under your finger.
   const [best, pick] = useState<string>();
   // Our pick is there before the last ones have made theirs different. Nobody has to wait for those.
@@ -241,7 +257,9 @@ export function Eight(props: Props) {
                 ? "Making all eight different"
                 : isAgain && !ready
                   ? "All eight are looking again"
-                  : `${ready} of ${plans.length} ready`
+                  : ready
+                    ? `${ready} of ${plans.length} ready`
+                    : `${count(plans.length)} planners are on it`
               : first
                 ? lost.length
                   ? "This is as close as it gets."
@@ -268,7 +286,9 @@ export function Eight(props: Props) {
                   ? `${whoPlanned(plans).replace(/,$/, "")}, ${count(works).toLowerCase()} ways out${bent ? `. ${count(bent)} had to bend ${bent > 1 ? "their" : "its"} own rule` : ""}`
                   : done
                     ? whoPlanned(plans).replace(/,$/, "")
-                    : "Each one in a copy of your day. Nothing changes yet"}
+                    : isSlow
+                      ? "This takes longer than usual. If a planner gets stuck, plain rules finish its plan"
+                      : "Each one in a copy of your day. Nothing changes yet"}
             .
           </p>
         </div>

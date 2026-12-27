@@ -255,7 +255,7 @@ export async function catchUp(ctx: MutationCtx, weekend: Id<"weekends">) {
   }
 }
 
-async function takeBack(
+export async function takeBack(
   ctx: MutationCtx,
   one: If,
   by: Person | null,

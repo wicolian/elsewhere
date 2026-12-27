@@ -20,6 +20,7 @@ export type News = {
   said: string;
   about: string | null;
   /** As they typed it, when the rules put it in words of their own. That is what everybody gets to see. */ own?: string;
+  /** What they went on to tell after it. */ then?: readonly string[];
 };
 
 export const MIDNIGHT = 24 * 60,
@@ -71,6 +72,7 @@ export class Clause {
   /** The same, when they call it by its hour: "the 5:40 train". That hour is its name then, and none of the `times`. */
   readonly byHour: ByHour<Thing> | null;
   readonly now: Minute;
+  readonly then: readonly string[];
   readonly day: Day;
   readonly people: People;
   /** What has come of the news so far, this sentence and the ones before it. */
@@ -81,11 +83,12 @@ export class Clause {
     day: Day,
     shock: Shock,
     people: People,
-    { said, about, own }: News,
+    { said, about, own, then = [] }: News,
     guess: (says: string) => void,
   ) {
     [this.day, this.shock, this.people, this.said, this.guess] = [day, shock, people, said, guess];
     this.now = nowIn(day);
+    this.then = then;
     this.byHour = byItsHour(
       said,
       day.things.filter((t) => t.state === "on" && isAhead(day, t) && (!about || t.key === about)),
@@ -250,6 +253,21 @@ export class Clause {
         t.with.includes(child.key) &&
         !BRINGS.test(t.title),
     );
+
+  /** "School called, I need to get her at 11", and on other days it is at three: the hour they fetch the child today. */
+  fetching(child: Person): Thing | undefined {
+    const usual = this.pickup(child);
+    if (!usual || this.then.includes(usual.key)) return undefined;
+    return this.day.things.find(
+      (t) =>
+        this.then.includes(t.key) &&
+        t.start < usual.start &&
+        t.state === "on" &&
+        t.place === "school" &&
+        t.with.includes(child.key) &&
+        /^(?:go )?(?:get|pick|fetch|collect|grab)\b/i.test(t.title),
+    );
+  }
 
   jobs = () =>
     this.day.things

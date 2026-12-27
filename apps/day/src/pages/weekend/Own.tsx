@@ -2,20 +2,20 @@
 // touched as soon as the server has it.
 import { useQuery } from "convex/react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 import { api } from "../../../convex/_generated/api";
 import { DAY, START } from "../../../convex/weekend/fit";
 import { orTell } from "../../live/problem";
 import { visitor } from "../../live/visitor";
 import { Notice } from "../../ui/Notice";
 import { isCalm } from "../day/films";
-import { GAME } from "../home/pitch";
+import { GAME, NEXT, DINNER } from "../home/pitch";
 import { Alone } from "./Alone";
+import { Calls } from "./Calls";
 import { Calm } from "./Calm";
 import { Lend } from "./Lend";
 import { Pair } from "./Pair";
 import { goSend } from "./SendToy";
-import { Sign } from "./Sign";
 import { useIsCutOff, useOtherTab, useOwnWeekend, type Seen, type Side, type ThingId } from "./side";
 import "./weekend.css";
 
@@ -89,10 +89,14 @@ function useEarly(mia: Side, isReady: boolean) {
 }
 
 /** The buttons are below the phones, and what they change is above. */
-const toTop = () => scrollTo({ top: 0, behavior: isCalm() ? "auto" : "smooth" });
+const toTop = () =>
+  document
+    .querySelector(".weekend-title")
+    ?.scrollIntoView({ block: "start", behavior: isCalm() ? "auto" : "smooth" });
 
 /** `shut` stands there when no weekend can be opened. */
 export function Own({ shut, onReady }: { shut?: ReactNode; onReady?(): void }) {
+  const [, go] = useLocation();
   const [notice, tell] = useState<string | null>(null);
   const isCutOff = useIsCutOff();
   const { mia, dad, problem, retry } = useOwnWeekend(visitor());
@@ -155,16 +159,16 @@ export function Own({ shut, onReady }: { shut?: ReactNode; onReady?(): void }) {
     }).then(toTop);
   return (
     <>
+      {isPlayed && <Calls press={() => go(NEXT.href)} />}
       <div className="weekend-title">
-        <h1>{GAME.title}</h1>
+        {isPlayed ? <h2>{DINNER.title}</h2> : <h1>{GAME.title}</h1>}
         <p className="weekend-lead">
           {isPlayed
-            ? GAME.lead
+            ? DINNER.lead
             : isElsewhere
               ? "The other phone is Dad’s now. Show him something."
               : "You are Dad now. Mia can’t see your choir."}
         </p>
-        {isPlayed && canFilm !== false && <Sign press={toFriend} />}
       </div>
       {isPlayed ? (
         <Alone

@@ -11,6 +11,7 @@ import {
   isAnotherDay,
   problems,
   pull,
+  toTell,
   wayOf,
 } from "../src/index.ts";
 import type { Block, Day, Person, Thing } from "../src/index.ts";
@@ -364,4 +365,22 @@ test("a stop that comes back without a car goes by taxi, at its own hour", () =>
   expect(pull(before, "restore", { thing: "garage" }).day.things[2]).toMatchObject({
     stuck: "The car is not ready.",
   });
+});
+
+test("once you change what a planner did, nobody is told the planner's words about it", () => {
+  const call = stop("call", "Client call", 15 * 60, "you"),
+    dentist = stop("dentist", "Dentist", 15 * 60, "you", { place: "other", where: "Dentist" }),
+    before = day([call, dentist]);
+  const planned = pull(before, "change", {
+    ...{ do: "move", thing: "call", start: 16 * 60 + 30, says: "Move the call" },
+    tells: [{ to: null, name: "the client", asks: true, text: "Could we do 4:30?" }],
+  }).day;
+  expect(toTell(before, planned).map(({ says }) => says)).toEqual(["Tell the client: “Could we do 4:30?”"]);
+  const start = (now: Day, thing: string, at: number) => pull(now, "move", { thing, start: at }).day;
+  // Another hour: they hear of that one.
+  const later = toTell(before, start(planned, "call", 17 * 60));
+  expect(later.map(({ says }) => says).join()).toMatch(/client.*5 pm/);
+  // Back where it was, and the dentist moves: only the dentist hears of it.
+  const own = start(start(planned, "call", 15 * 60), "dentist", 17 * 60 + 40);
+  expect(toTell(before, own).map(({ who }) => who)).toEqual(["the dentist"]);
 });

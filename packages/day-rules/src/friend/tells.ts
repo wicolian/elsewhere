@@ -7,6 +7,23 @@ import type { Day, Tell, Thing, Way } from "../types.ts";
 export const isTold = (day: Day, was: Thing | undefined, now: Thing) =>
   day.friend !== undefined && now.told !== undefined && now.told !== was?.told;
 
+/**
+ * Whoever thought of the plan spoke of what they did. Once you change that yourself, their words are about another plan: "Could
+ * we do 4:30?", and the call is at three again. From here on the rules say it.
+ */
+export function inYourHands(before: Day, after: Day): Day {
+  if (!after.friend) return after;
+  const old = new Map(before.things.map((one) => [one.key, one]));
+  const things = after.things.map((one) => {
+    const was = old.get(one.key);
+    if (!was || was === one || (!one.told && !one.tells && !one.way)) return one;
+    if (JSON.stringify(was) === JSON.stringify(one)) return one;
+    const { told: _told, tells: _tells, way: _way, ...bare } = one;
+    return bare;
+  });
+  return things.some((one, at) => one !== after.things[at]) ? { ...after, things } : after;
+}
+
 function* freshly(before: Day, after: Day): Generator<{ thing: Thing; tell: Tell }> {
   if (!after.friend) return;
   const old = new Map(before.things.map((one) => [one.key, one]));

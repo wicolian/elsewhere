@@ -11,7 +11,7 @@ import { atMostForAll, DAD_HEARS, limiter, SPEND_PER_TALK } from "../limits";
 import { enter, find, givenUp, isPrivate, movedIn, pictureOf, seat, thingsIn } from "./door";
 import type { Thing } from "./door";
 import { at, dayOf, hourOf, isHour, meet } from "./fit";
-import { begin, ownIf } from "./ifs";
+import { begin, ownIf, takeBack as letGo } from "./ifs";
 import { judge } from "./judge";
 import type { Line } from "./lines";
 import {
@@ -223,7 +223,16 @@ async function takeBack(ctx: MutationCtx, weekend: Doc<"weekends">, asked: strin
   const one = await ownIf(ctx, { weekend, me: "mia" });
   const hours = hoursIn(asked);
   if (!one || !(hours.length || wantsItOff(asked))) return;
-  const moved = movedIn(await thingsIn(ctx, weekend._id), await thingsIn(ctx, weekend._id, one.world));
+  const real = await thingsIn(ctx, weekend._id),
+    moved = movedIn(real, await thingsIn(ctx, weekend._id, one.world));
+  // She wants it where it was, and he says so too. Then that is where it stands.
+  const isBack = moved.every(({ thing, now }) => {
+    const was = real.find(({ _id }) => _id === thing)!.at,
+      day = dayOf(was) ? /\bsun(?:day)?\b/i : /\bsat(?:urday)?\b/i;
+    const isSaid = (text: string) => day.test(text) && hoursIn(text).includes(hourOf(was) % 12);
+    return isSaid(asked) && isSaid(says) && !hoursIn(says).includes(hourOf(now) % 12);
+  });
+  if (isBack) return await letGo(ctx, one, "dad");
   const named = [...hours, ...hoursIn(says)];
   if (moved.some(({ now }) => named.includes(hourOf(now) % 12))) return;
   await ctx.db.patch("weekendIfs", one._id, { yes: one.yes.filter(({ who }) => who !== "dad") });
@@ -285,7 +294,12 @@ async function move(ctx: MutationCtx, weekend: Doc<"weekends">, puts: Put[]): Pr
     rest,
   );
   if (stuck) return `${stuck} Move that in the same answer, too, to an hour that works, and say both.`;
-  if (!movedIn(real, things).length) return "It is there already. Say so, and move nothing.";
+  if (!movedIn(real, things).length) {
+    if (!open) return "It is there already. Say so, and move nothing.";
+    // "Saturday at seven after all": all is as it was, and there is no idea left to agree on.
+    await letGo(ctx, open, "dad");
+    return null;
+  }
   const one = open ?? (await begin(ctx, mia, moving[0]!._id));
   for (const { _id: thing, at } of moving)
     await ctx.runMutation(internal.weekend.things.put, { thing, at, world: one.world });

@@ -154,3 +154,19 @@ test("when the model fails him he still sings for them, from any point of the ta
   // Talk about singing is no offer.
   expect([byHeart("What do you sing there?"), byHeart("Do they sing well?")]).toEqual([null, null]);
 });
+
+test("back to the hour it had: the idea is gone from both roads, whether he moves it or only says so", async () => {
+  const back = "Let’s keep dinner on Saturday at seven after all";
+  for (const puts of [[{ day: "saturday" as const, hour: 19 }], []]) {
+    expect(await dad("Sunday at five?", "Five it is.", { hour: 17 })).toBe(null);
+    expect((await see(MIA)).ifs).toHaveLength(1);
+    expect(await dad(back, "Saturday at seven it stays, love.", ...puts)).toBe(null);
+    for (const seat of [MIA, DAD]) expect((await see(seat)).ifs).toEqual([]);
+    expect((await see(DAD)).said!.words).toBe("Saturday at seven it stays, love.");
+    expect((await see(MIA)).now.find(({ name }) => name === "Dinner")!.at).toBe(at(0, 19));
+  }
+  // He only speaks of Saturday, and does not agree to it.
+  expect(await dad("Sunday at five?", "Five it is.", { hour: 17 })).toBe(null);
+  expect(await dad("Saturday at seven?", "Oh, but Sunday at five suits me so well.")).toBe(null);
+  expect((await see(MIA)).ifs).toHaveLength(1);
+});

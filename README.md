@@ -1,16 +1,16 @@
 # Elsewhere
 
-**Don’t ask. Show them.**
+**Your son’s school is calling.**
+
+Leo has a fever, and today is your big pitch. The dentist, the pitch, lunch with Dad and the birthday dinner no longer fit. Eight AI planners each try to fix the whole day, each in its own live copy of the database. Open one, change it, and keep it. Then each person sees their own day, with only their part in colour. Whoever is asked for help can say no, and the eight start again around them.
+
+**[Break a day now](https://elsewhere.kelashik.in/demo?broke=fever&see=eight)**. No account, nothing to install. Or [watch the film](https://youtu.be/g2OKwJmLfkc), a minute and a half ([download it](https://github.com/wicolian/elsewhere/raw/main/film/elsewhere.mp4)).
+
+## Or just move one dinner
 
 You want to move Saturday’s dinner. Drag it to Sunday, and Dad sees it move in his own weekend, next to the choir you did not know about. He puts it at five. Or just talk to him: say “You can sing for us!” and he answers out loud, gives up choir and moves dinner himself. Until you both say yes it is a live copy of the database, and nothing has changed for anybody. **[Drag dinner](https://elsewhere.kelashik.in)**, and Dad answers with a face and a voice.
 
 Then ask somebody real. Type a line, and two seconds later a toy says it. Send them the link: they hear it and tap yes or no, and the other toy tells you the answer on your screen, live. Nobody signs in.
-
-## Now a whole day falls apart
-
-School calls: Leo has a fever. The dentist, the pitch, lunch with Dad and the birthday dinner no longer fit. Eight AI planners each try to fix the whole day, each in its own live copy of the database. Open one, change it, and keep it. Then each person sees their own day, with only their part in colour. Whoever is asked for help can say no, and the eight start again around them.
-
-**[Break a day now](https://elsewhere.kelashik.in/demo?broke=fever&see=eight)**. No account, nothing to install. Or [watch the film](https://youtu.be/g2OKwJmLfkc), a minute and a half ([download it](https://github.com/wicolian/elsewhere/raw/main/film/elsewhere.mp4)).
 
 [![You drag dinner to Sunday. Dad sees it land next to his choir, answers out loud and puts it at five. You tell him that he can sing for you all at the table, and he moves it to seven himself.](film/preview.webp)](https://youtu.be/g2OKwJmLfkc)
 

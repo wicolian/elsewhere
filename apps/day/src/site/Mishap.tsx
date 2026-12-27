@@ -9,12 +9,15 @@ type Props = { children: ReactNode; /** another place on the site: try again the
 const isHiccup = (error: unknown) =>
   error instanceof Error && !(error instanceof ConvexError) && error.message.includes("[CONVEX Q(");
 const TRIES = 3,
-  REST_MS = 1200;
+  REST_MS = 1200,
+  /** After this long without one, the next hiccup is the first again. */
+  CALM_MS = 15_000;
 
 /** When a page cannot be shown: say why, and offer a way out. */
 export class Mishap extends Component<Props, { error: unknown; place: string }> {
   override state = { error: null as unknown, place: this.props.place };
   tries = 0;
+  last = 0;
   rest: ReturnType<typeof setTimeout> | undefined;
 
   static getDerivedStateFromError = (error: unknown) => ({ error });
@@ -23,6 +26,8 @@ export class Mishap extends Component<Props, { error: unknown; place: string }> 
 
   override componentDidCatch(error: unknown) {
     broke(error);
+    if (performance.now() - this.last > CALM_MS) this.tries = 0;
+    this.last = performance.now();
     if (isHiccup(error) && this.tries++ < TRIES)
       this.rest = setTimeout(() => this.setState({ error: null }), REST_MS * this.tries);
   }

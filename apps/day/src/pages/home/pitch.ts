@@ -18,6 +18,16 @@ export const GAME = {
   title: "Don’t ask. Show them.",
   lead: "Need to move a plan? Show it in their own week. Nothing is real until they say yes.",
 } as const;
+/** The front page begins with the day that falls apart. */
+export const CALL = {
+  title: "Your son’s school is calling.",
+  lead: "And today is your big pitch. See eight ways to save the day before you change anything.",
+} as const;
+/** Below that, the same thing with one small plan. */
+export const DINNER = {
+  title: "Or just move one dinner.",
+  lead: "Show Dad in his own week. Nothing is real until he says yes.",
+} as const;
 /** The same family again, on another day. It has to make sense to somebody who has not played, too. */
 export const DAY = {
   title: "Now a whole day falls apart.",

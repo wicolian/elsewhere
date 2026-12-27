@@ -21,6 +21,8 @@ export type Step = "no" | "waits" | "plays";
 export function useShow({ isRipe, canSee }: { isRipe: boolean; canSee(): boolean }) {
   const [step, go] = useState<Step>(() => (isOver || isCalm() ? "no" : "waits"));
   const isDue = step !== "no";
+  /** When the page last stood still. */
+  const rested = useRef(0);
   const stop = () => {
     isOver = true;
     go("no");
@@ -28,14 +30,23 @@ export function useShow({ isRipe, canSee }: { isRipe: boolean; canSee(): boolean
   useEffect(() => {
     if (!isDue) return;
     const how = { capture: true, passive: true };
-    for (const touch of TOUCHES) addEventListener(touch, stop, how);
-    // Only the page itself: something on it may scroll without anybody.
-    addEventListener("scroll", stop, { passive: true });
-    return () => {
-      for (const touch of TOUCHES) removeEventListener(touch, stop, how);
-      removeEventListener("scroll", stop);
+    // On the way down to the weekend nobody has touched it yet.
+    const touched = ({ type, target }: Event) => {
+      const isIn = type !== "wheel" && target instanceof Element && !!target.closest(".weekend-pair");
+      if (step === "plays" || isIn) stop();
     };
-  }, [isDue]);
+    for (const touch of TOUCHES) addEventListener(touch, touched, how);
+    // Only the page itself: something on it may scroll without anybody.
+    const scrolled = () => {
+      if (step === "plays") stop();
+      else rested.current = performance.now();
+    };
+    addEventListener("scroll", scrolled, { passive: true });
+    return () => {
+      for (const touch of TOUCHES) removeEventListener(touch, touched, how);
+      removeEventListener("scroll", scrolled);
+    };
+  }, [isDue, step]);
   // They read from the first frame on, and not only since the server is there.
   const since = useRef(performance.now());
   useEffect(() => {
@@ -50,7 +61,10 @@ export function useShow({ isRipe, canSee }: { isRipe: boolean; canSee(): boolean
       clearTimeout(timer);
       if (document.hidden) return;
       const left = Math.max(HOP_MS, since.current + WAIT_MS - performance.now());
-      timer = setTimeout(() => go(canSee() ? "plays" : "no"), left);
+      timer = setTimeout(() => {
+        if (canSee() && performance.now() - rested.current > HOP_MS / 2) go("plays");
+        else wait();
+      }, left);
     };
     wait();
     document.addEventListener("visibilitychange", wait);

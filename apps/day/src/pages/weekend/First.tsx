@@ -2,9 +2,9 @@
 // same board that takes over a moment later, so nothing moves when it does. Nothing in here may need a browser.
 import { START, type Person } from "../../../convex/weekend/fit";
 import { LINES } from "../../../convex/weekend/lines";
-import { GAME } from "../home/pitch";
+import { DINNER } from "../home/pitch";
 import { Board } from "./Board";
-import { Sign } from "./Sign";
+import { Calls } from "./Calls";
 import { Untouched } from "./Untouched";
 import type { ThingId } from "./side";
 
@@ -47,10 +47,10 @@ const Say = () => (
 
 export const First = () => (
   <>
+    <Calls />
     <div className="weekend-title">
-      <h1>{GAME.title}</h1>
-      <p className="weekend-lead">{GAME.lead}</p>
-      <Sign />
+      <h2>{DINNER.title}</h2>
+      <p className="weekend-lead">{DINNER.lead}</p>
     </div>
     <div className="weekend-pair first">
       <section className="weekend-phone">

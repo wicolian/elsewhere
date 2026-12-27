@@ -40,7 +40,9 @@ export function Preview({ day, open, isLater = false, lengths = {}, disabled, pi
   // What a trouble does stands on its tag.
   const found = useProblems(day).filter(({ kind }) => kind !== "blocked" && kind !== "stuck");
   const [asked, setAsked] = useState<string | null>(null);
-  const n = day.things.length,
+  // Nobody picks up a child who is home already.
+  const things = day.things.filter(({ state }) => state !== "off"),
+    n = things.length,
     // While a part of the words is not understood, nobody can say how many there are.
     events = `${n === 1 ? "1 event" : `${n} events`}${open ? ` so far, ${open} more to sort out` : isLater ? " so far" : ""}`;
   return (
@@ -58,7 +60,7 @@ export function Preview({ day, open, isLater = false, lengths = {}, disabled, pi
             )}
           </summary>
           <ol>
-            {day.things
+            {things
               .toSorted((a, b) => a.start - b.start)
               .map((t) => {
                 const length = lengths[t.key];

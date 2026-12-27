@@ -5,6 +5,7 @@ import { isCrowd } from "./crowd.ts";
 import { holds, isPromised, latestStart } from "./due.ts";
 import { handed } from "./favours.ts";
 import { DOES, stepped } from "./friend/change.ts";
+import { inYourHands } from "./friend/tells.ts";
 import { aboutChild, canTake, goesOnWithoutYou, isFixed, isOnTheirSide, isByHand } from "./fixed.ts";
 import { missing, withBorrowed } from "./gear.ts";
 import { isRide, isThere } from "./journey.ts";
@@ -773,7 +774,8 @@ export function pull(day: Day, name: string, args: unknown): { day: Day; says: s
     refuse(`There is no lever called "${name}". Use one of these: ${LEVERS.map((l) => l.name).join(", ")}.`);
   const given = found.args.safeParse(args);
   if (!given.success) return refuse(given.error.issues.map((issue) => fixFor(found, issue)).join(" "));
-  const after = found.act(day, given.data);
+  const did = found.act(day, given.data),
+    after = name === change.name ? did : inYourHands(day, did);
   return {
     day: after,
     says: changes(day, after)

@@ -191,3 +191,15 @@ it("something that moved is on the day at its new hour, also when that is the fi
   // Lunch is not lost behind it. Without a comma nobody knows which hour is whose, so nothing is made up.
   expect(seen("dentist is moved to 1 lunch with Sam at 1")).toEqual([[], 0]);
 });
+
+it("the school calls and they say when they fetch the child: that is the one time, and no other is guessed", () => {
+  const { day, shock, unsure } = read(
+    "dentist at 11 am, pick up Ava from school at 3 pm. School just called. Ava is sick and I need to get her at 11 am.",
+    { minute: 8 * 60 },
+  );
+  const { things } = applyShock(day, shock!),
+    on = things.filter(({ state }) => state === "on");
+  expect(on.filter(({ place }) => place === "school").map(({ start }) => start)).toEqual([11 * 60]);
+  expect(on.find(({ key }) => key === "care-ava")!.start).toBeGreaterThan(11 * 60);
+  expect(unsure).toEqual([]);
+});

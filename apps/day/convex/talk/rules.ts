@@ -14,6 +14,7 @@ import {
   needsTrust,
   problems,
   pull,
+  toTell,
   unkept,
   upper,
   ways,
@@ -270,7 +271,14 @@ export function followsFrom({ real, now }: Days, day: Day): string {
     about.filter((one) => one.asks === asks).map(({ to }) => inside(nameOf(day, to)));
   const [asked, told] = [names(true), names(false)];
   if (asked.length) return `${upper(list(asked))} ${asked.length > 1 ? "have" : "has"} to say yes to that.`;
-  return told.length
-    ? `${upper(list(told))} ${told.length > 1 ? "get" : "gets"} a message about it.`
-    : "Nobody has to agree to that.";
+  if (told.length) return `${upper(list(told))} ${told.length > 1 ? "get" : "gets"} a message about it.`;
+  // The dentist is not in the day, and has to hear of it all the same.
+  const others = [
+    ...new Set(
+      toTell(real, day)
+        .filter(({ thing }) => touched.has(thing))
+        .map(({ who }) => who),
+    ),
+  ];
+  return others.length ? `You tell ${list(others)} yourself.` : "Nobody has to agree to that.";
 }

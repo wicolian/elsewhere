@@ -17,11 +17,17 @@ export function useSee(plans: Plan[] | null, isComing: boolean) {
   const search = useSearch();
   const see = new URLSearchParams(search).get("see");
 
+  /** The browser takes a moment to go back. Until it has, a second one would lead out of the day. */
+  const left = useRef({ see, at: -GOES_BACK_MS });
   const look = (at: string | null) => {
+    if (left.current.see === see && performance.now() - left.current.at < GOES_BACK_MS) return;
     const { steps = 0 } = (history.state as State) ?? {};
     const up = depth(see) - depth(at);
     // The way out is the way in, backwards. Somebody who came in by a link has no way in to go back.
-    if (up > 0 && steps >= up) return history.go(-up);
+    if (up > 0 && steps >= up) {
+      left.current = { see, at: performance.now() };
+      return history.go(-up);
+    }
     const next = new URLSearchParams(search);
     if (at) next.set("see", at);
     else next.delete("see");
@@ -48,4 +54,5 @@ export function useSee(plans: Plan[] | null, isComing: boolean) {
 
 /** This long the next eight may take to appear before we take you back to the day. */
 const NEXT_ROUND_MS = 600,
+  GOES_BACK_MS = 1000,
   COMING_MS = 25_000;

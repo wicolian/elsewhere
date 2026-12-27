@@ -506,6 +506,7 @@ function readWith(
         said: aboutIt(saidIn(c), c, all, drafts),
         about: aboutWhat(news.get(c)),
         ...(isReworded(saidIn(c), quoted(c)) ? { own: bare(quoted(c)) } : {}),
+        then: rows.filter((r) => r.draft.piece.from >= c.to).map((r) => r.thing.key),
       })),
       people,
     );

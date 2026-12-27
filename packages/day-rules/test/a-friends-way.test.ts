@@ -95,3 +95,12 @@ test("a stop with a wrong turn in it is still there, with the reason, in the day
     ["Exam", 9 * 60, "The car won't start."],
   ]);
 });
+
+test("later today is not another day, and tomorrow is", () => {
+  const lunch = stop("lunch", "Lunch", 13 * 60, "you");
+  const step = { n: 1, do: "later", start: "13:30" };
+  expect(wayOf(day([lunch]), plan([{ ...step, says: "Lunch moves to 1:30 pm" }]))?.steps[0]?.do).toBe("move");
+  expect(wayOf(day([lunch]), plan([{ ...step, says: "Lunch moves to tomorrow" }]))?.steps[0]?.do).toBe(
+    "later",
+  );
+});

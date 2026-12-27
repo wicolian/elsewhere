@@ -485,6 +485,9 @@ const you = (day: Day) => day.people.find(({ role }) => role === "you")!.key;
 export const hasRefused = (day: Day, thing: Thing) =>
   day.blocks.some((block) => block.who === thing.doer && saidNoTo(block, thing));
 
+const OTHER_DAY =
+  /\b(?:tomorrow|another|other|next|days?|week(?:end|s)?|month|(?:mon|tues|wednes|thurs|fri|satur|sun)day)\b/i;
+
 /** The steps of a plan with the keys of this day in them. The numbers are the places in `day.things`. */
 export function suggested(day: Day, plan: Friend["plans"][number]): Suggestion {
   const find = (name: string) => whoIs(day, name);
@@ -492,7 +495,9 @@ export function suggested(day: Day, plan: Friend["plans"][number]): Suggestion {
     says: plan.says,
     open: plan.open || null,
     steps: plan.steps.flatMap((told): Step[] => {
-      const what = DOES.find((one) => one === told.do.toLowerCase()) ?? "move",
+      const act = DOES.find((one) => one === told.do.toLowerCase()) ?? "move",
+        // "Lunch moves to 1:30" is later, and still today.
+        what = act === "later" && minuteOf(told.start) !== null && !OTHER_DAY.test(told.says) ? "move" : act,
         // Something new with a name of its own is new, whatever number they gave it.
         thing = told.n === null || (what === "new" && told.title) ? undefined : day.things[told.n - 1];
       if (!thing && (what !== "new" || !(told.title || told.says) || minuteOf(told.start) === null))

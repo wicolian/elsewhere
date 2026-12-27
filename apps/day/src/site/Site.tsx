@@ -9,6 +9,7 @@ import DryRun from "../pages/shop/DryRun";
 import { Paper } from "../ui/Paper";
 import { Mishap } from "./Mishap";
 
+const Made = lazy(() => import("../pages/made/Made"));
 const Lost = lazy(() => import("../pages/Lost").then((m) => ({ default: m.Lost })));
 const Callback = lazy(() => import("../pages/Account").then((m) => ({ default: m.Callback })));
 const Days = lazy(() => import("../pages/Account").then((m) => ({ default: m.Days })));
@@ -58,6 +59,7 @@ export function Site() {
               <Route path="/days" component={Days} />
               <Route path="/sign-in" component={SignIn} />
               <Route path="/callback" component={Callback} />
+              <Route path="/made" component={Made} />
               <Route path="/privacy" component={Privacy} />
               <Route path="/docs/*?">
                 <Docs />

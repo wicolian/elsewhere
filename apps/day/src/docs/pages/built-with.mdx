@@ -37,6 +37,8 @@ Everybody who talks here is a toy, and every one of them moves its mouth because
 
 Each of these films was made once and plays for everybody, so watching costs nothing and starts at once. There are 71. The voices in them are by ElevenLabs.
 
+[How the toys were made](/made) shows the cast and the bill.
+
 When Dad answers what you just said, nobody has filmed that. His films are joined into one reel, and for every moment of his voice the page picks a picture with the right mouth. `scripts/reel.py` makes the reel, and `src/pages/weekend/mouth.ts` picks.
 
 On a day of your own, a toy can ask for you. Under a message press "Let a toy ask by video" and pick one of the two toys. Hedra reads the message out loud and moves the toy's mouth to it, in about half a minute, and the film waits behind the link, above the same words. One Convex action does it: it asks for the voice, then for the film, and puts the film into Convex storage, so the page fills in by itself. The film goes when the day goes, and there is a cap on films a day. `convex/agents/film.ts` is all of it.

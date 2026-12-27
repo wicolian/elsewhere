@@ -22,6 +22,15 @@ export const DOES = [
 const SHORTEST = 5,
   AN_ERRAND = 30;
 
+/** "A taxi fetches your brother at 9 and brings him to the hotel": he sits in it, and you are at work. */
+function isSentFor(day: Day, thing: Thing, { says = "" }: Step): Person | undefined {
+  const isSent = /^(?:(?:send|book|order|get|have) )?(?:a|the) (?:taxi|cab)\b/i.test(says),
+    isYours = /\b(?:(?:takes?|brings?|drives?|collects?|fetch(?:es)?|picks?) you|with you)\b/i.test(says);
+  if (!isSent || isYours || thing.firm.includes("who")) return undefined;
+  const isNamed = ({ name }: Person) => says.toLowerCase().includes(name.toLowerCase());
+  return day.people.find((one) => one.role === "adult" && one.key !== thing.doer && isNamed(one));
+}
+
 /** The day with this step in it, or a sentence that says why not. */
 export function stepped(day: Day, step: Step): Day | string {
   const { start, end } = step;
@@ -77,6 +86,8 @@ export function stepped(day: Day, step: Step): Day | string {
   const isMore =
     who !== undefined && who.key !== thing.doer && who.key !== thing.ride && !thing.with.includes(who.key);
   if (who && isMore && saidNo(day, who)) return tooMuch(who);
+  const sent = !who && (what === "ride" || what === "give") ? isSentFor(day, thing, step) : undefined;
+  if (sent) now = handed(now, sent.key);
   if (what === "ride") {
     if (who?.role === "child" || who?.key === thing.doer) return `${whoIn(day, who!.key)} can't drive there.`;
     const isSeenHome = thing.doer === null && who?.role === "adult";

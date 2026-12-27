@@ -320,3 +320,12 @@ test("two ways that only differ in words are one, and it is never the one with a
   const written = JSON.stringify({ best: [2, 3, 1, 4], same: [[1, 3, 4], [2]], bad: [] });
   expect(chosenOrder(written, ways).same).toEqual([[2, 0]]);
 });
+
+test("whoever a taxi fetches sits in it alone, and you can be at work", () => {
+  const fetch = stop("fetch", "Fetch Sipho from the airport", 9 * 60, "you", { stuck: "You are at work" }),
+    shift = stop("shift", "Work at the warehouse", 9 * 60, "you", { firm: ["time", "who"] });
+  const doers = (says: string) =>
+    wayOf(day([fetch, shift]), plan([{ n: 1, do: "ride", says }]))?.wrong.length;
+  expect(doers("A taxi fetches Sipho at 9 am and brings him to a hotel near you.")).toBe(0);
+  expect(doers("A taxi takes you to fetch Sipho at 9 am.")).toBe(1);
+});

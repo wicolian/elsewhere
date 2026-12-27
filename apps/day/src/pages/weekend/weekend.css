@@ -119,6 +119,9 @@
   font-size: 15px;
   color: var(--ink-3);
 }
+.made-of {
+  display: none;
+}
 /* Why the phone that rings is yours, over the button that answers it. */
 .weekend-does:has(> .calls) {
   flex-wrap: wrap;
@@ -931,6 +934,19 @@ button.dad-sound:hover::before {
   /* The first screen of a phone belongs to the two of them. The foot says it too. */
   .weekend-page .made {
     display: none;
+  }
+  .weekend-does .made-of {
+    display: flex;
+    justify-content: center;
+    gap: 16px;
+    margin-bottom: -10px;
+    font-size: 14px;
+  }
+  .weekend-does .made-of a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+    text-decoration: none;
   }
   .weekend-page .top {
     padding-block: 8px 4px;

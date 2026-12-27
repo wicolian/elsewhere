@@ -40,7 +40,7 @@ import type { Began, Did, Job } from "./job";
 import { chatIn, chatted, inOwnWords } from "./own";
 import type { Own } from "./own";
 import { cantGo, partsOf, thingsWith } from "./parts";
-import { hourIn, isKept, plainly, split, thingsIn, whoHas } from "./plain";
+import { hourIn, isKept, isTaken, plainly, split, thingsIn, whoHas } from "./plain";
 import { after, asksTrust, missing, offersAbout, offersFor, whyNot, worst } from "./rules";
 import type { Offer } from "./rules";
 import { jobOf, neither, several } from "./several";
@@ -135,7 +135,7 @@ async function one(job: Job, bill: Bill): Promise<Did> {
   const wish = isPlain ? plainly(now, wants) : null;
   if (wish) return byRules(job, wish);
   if (
-    (!whom && (isNeverSo(now, wants) || isKept(now, wants))) ||
+    (!whom && (isNeverSo(now, wants) || isKept(now, wants) || isTaken(now, wants))) ||
     (wishes.length && !rest.trim() && !missing(job, now).length && !extra(job, now))
   )
     return { ...nothing(job), says: SO };

@@ -18,6 +18,7 @@ import { useShow } from "./Show";
 import { overThere, sceneOf, useDad, useNews, useSource, useTrying, type Scene } from "./look";
 import { MORE } from "../../../convex/weekend/lines";
 import { sayLine, usePress, type Side, type Thing, type ThingId } from "./side";
+import { Untouched } from "./Untouched";
 import { brings, settled, whatIf, yours } from "./words";
 
 /** As long as his answer can take from the server to the page. */
@@ -260,8 +261,10 @@ export function Alone({ mia, dad, isReady, isSmall, isForFriend, tell }: Props) 
                   </button>
                 )}
               </>
+            ) : mine.isIf ? (
+              <p>Let go, and Dad sees it.</p>
             ) : (
-              <p>{mine.isIf ? "Let go, and Dad sees it." : "A made-up weekend. Nothing is sent."}</p>
+              <Untouched />
             )}
           </div>
           {isSmall && say}

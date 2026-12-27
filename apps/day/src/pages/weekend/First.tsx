@@ -5,6 +5,7 @@ import { LINES } from "../../../convex/weekend/lines";
 import { GAME } from "../home/pitch";
 import { Board } from "./Board";
 import { Sign } from "./Sign";
+import { Untouched } from "./Untouched";
 import type { ThingId } from "./side";
 
 const Weekend = ({ of }: { of: Person }) => (
@@ -60,7 +61,7 @@ export const First = () => (
         </div>
         <Weekend of="mia" />
         <div className="weekend-does">
-          <p>A made-up weekend. Nothing is sent.</p>
+          <Untouched />
         </div>
         <Say />
       </section>

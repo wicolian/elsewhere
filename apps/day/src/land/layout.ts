@@ -83,7 +83,21 @@ const widths: Record<string, number> = {
 };
 const byTime = (a: Thing, b: Thing) => a.start - b.start;
 const kindOf = (t: Thing) =>
-  t.place === "work" ? "office" : t.place === "food" && /birthday/i.test(t.title) ? "party" : t.place;
+  t.place === "work"
+    ? "office"
+    : t.place === "food" && /birthday/i.test(t.title)
+      ? "party"
+      : t.place === "other"
+        ? (NAMED.find(([said]) => said.test(t.title))?.[1] ?? "other")
+        : t.place;
+/** A place that is none of the kinds is drawn as what goes on there. No plan reads this. */
+const NAMED: [RegExp, string][] = [
+  [
+    /\b(?:music|violin|piano|guitar|drums?|cello|flute|singing|choir|band|orchestra|concert|recital|theatre|theater)\b/i,
+    "stage",
+  ],
+  [/\b(?:lesson|class|course|tutor|tutoring|exam|lecture|library)\b/i, "school"],
+];
 export function arrange(
   land: Land,
   day: Day,

@@ -112,6 +112,14 @@ export function isKept(day: Day, text: string): boolean {
   return wish?.how === "at" && wish.thing.state === "on" && wish.thing.start === wish.at;
 }
 
+const TAKES_ONE =
+  /^(?:(?:i|we)(?:'ll| will| can| could)? )?(?:just )?(?:take|get|book|order) (?:a |an |the )?(?:taxi|cab|uber|ola)s?\W*$/;
+/** "I will take a taxi", and in this plan they do, wherever they need one. */
+export const isTaken = ({ things }: Day, text: string) =>
+  TAKES_ONE.test(flat(text).trim()) &&
+  things.some(({ state, ride }) => state === "on" && ride === "taxi") &&
+  !things.some(({ state, stuck }) => state === "on" && stuck);
+
 /** "Move it to 3" is about when it starts, and a quarter to 3 and 1 to 3 are not. */
 const MOVED_TO =
   /(?<!\b(?:quarter|half|past|\d+|[ap]\.?m\.?|noon|minutes) )\bto (?=(?:\d[\d:.]*(?:[ap]m)?|noon|half|quarter|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b)/gi;

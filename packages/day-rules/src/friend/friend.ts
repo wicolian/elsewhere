@@ -444,6 +444,15 @@ function between(things: readonly Thing[], who: string, usual: number): number {
   return Math.min(usual, ...gaps);
 }
 
+/** "You have no gift": that is "Buy a gift", and not the gym before it. */
+function meantBy(problem: string, things: readonly Thing[]): string | undefined {
+  const wordsOf = (text: string) => new Set(text.toLowerCase().match(/\p{L}{4,}/gu) ?? []),
+    said = wordsOf(problem);
+  const [most] = things
+    .map(({ key, title }) => ({ key, many: [...wordsOf(title)].filter((word) => said.has(word)).length }))
+    .sort((a, b) => b.many - a.many);
+  return most?.many ? most.key : undefined;
+}
 /** A day with a trouble that shows nowhere on it: then it is about whatever the first way out changes. */
 function asTheySaid(day: Day): Day {
   const { problem, plans } = day.friend!;
@@ -466,7 +475,7 @@ function asTheySaid(day: Day): Day {
     };
   if (problems(day).length) return day;
   const steps = plans[0]?.steps ?? [],
-    first = steps.find((step) => step.thing)?.thing,
+    first = meantBy(problem, day.things) ?? steps.find((step) => step.thing && step.do !== "keep")?.thing,
     extra = first ? undefined : steps.find((step) => step.do === "new" && step.who === undefined);
   // "Go to the bank at 11 with your passport." That is on the day now, and not done yet.
   if (extra) {

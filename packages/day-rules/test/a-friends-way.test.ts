@@ -206,3 +206,21 @@ test("a short way between two stops is said and does not throw the plan away, an
   expect(left(eased(today, both, true))).toEqual([]);
   expect(eased(today, both, true).open).toContain("at the same time");
 });
+
+test("a trouble that is on no stop goes to the stop that it is about, and not to the first one", () => {
+  const read = asFriend(
+    JSON.stringify({
+      ...{ now: null, people: [], facts: [], away: [], problem: "You have no gift for your anniversary." },
+      stops: [
+        { title: "Work", start: "8:00", end: "14:00", who: "you" },
+        { title: "Buy a gift", start: "14:30", end: "15:00", who: "you" },
+        { title: "Gym", start: "16:00", end: "17:00", who: "you" },
+      ],
+      plans: [
+        { says: "Shop, then the gym.", steps: [{ n: 3, do: "move", start: "17:00", says: "Gym at 5." }] },
+      ],
+    }),
+  )!;
+  const stuck = befriended(day([]), read).things.flatMap(({ title, stuck }) => (stuck ? [title] : []));
+  expect(stuck).toEqual(["Buy a gift"]);
+});

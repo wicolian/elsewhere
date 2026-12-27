@@ -21,7 +21,7 @@ import type { Pull } from "../crew";
 import { CHOOSE_MS, SPEND_PER_RUN, TOKENS_PER_WAY, WAY_MS } from "../limits";
 import type { Model } from "../think";
 import type { Piece } from "../trace";
-import { askAFriend } from "../words/friend";
+import { askAFriend, wiseModel } from "../words/friend";
 import type { Brief, Job } from "./planner";
 
 type Thought = { job: Job; way: WayOut | null; spent: number };
@@ -74,7 +74,7 @@ export async function askTheFriends(
   );
   const made = all.flatMap(({ job, way }) => (way ? [{ job, way }] : []));
   const chosen = await its.piece({ name: "which would you tell a friend?", op: "gen_ai.invoke_agent" }, () =>
-    choose(model, told, made),
+    wiseModel().then((wise) => choose(wise ?? model, told, made)),
   );
   const [first] = chosen.best;
   if (first !== undefined) {

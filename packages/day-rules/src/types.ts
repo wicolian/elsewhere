@@ -42,6 +42,8 @@ export type Person = {
   met?: boolean;
   /** Ill, frail, the boss, or not on speaking terms: they are part of the day, and nobody asks them to do anything in it. */
   helps?: false;
+  /** What they said about this person, in a few words: "can hold a dog, isn't a groomer". */
+  note?: string;
 };
 
 /**
@@ -102,6 +104,16 @@ export type Thing = {
   far?: { town: string; minutes: Minute };
   /** Who offered to drive them there. Then nobody else is asked for a lift. */
   lifts?: string[];
+  /** What has to be over before it can begin: the flat is empty before the keys go back. */
+  after?: string[];
+  /** It can be at any time while the office is open. */
+  within?: { from: Minute; until: Minute };
+  /** What this plan does about it, in the words of whoever thought of it. */
+  told?: string;
+  /** What this plan says to people about it, in the words of whoever thought of it. */
+  tells?: Tell[];
+  /** On the first thing a plan changes: the whole plan, in the words of whoever thought of it. */
+  way?: Way;
   /** The hours in which nobody at all can do it: no power until one, a cake that is ready at eleven. */
   off?: { from: Minute; until: Minute; why: string };
 };
@@ -159,7 +171,37 @@ export type Day = {
   several?: true;
   /** Everything they said went wrong, one by one. Left out when nobody typed it. */
   troubles?: Trouble[];
+  /** Somebody who understands people read it, see `friend/`. Left out when only the rules did. */
+  friend?: {
+    problem: string;
+    /** What else they said that a plan has to know: until when the office is open, how long the way takes. */
+    facts?: string[];
+    plans: Suggestion[];
+    /** What looks wrong to a clock and to nobody who knows them: no way out changes anything about it. */
+    fine?: string[];
+  };
 };
+/** A message. `to`: null for somebody who is not in the day, like the garage. `asks`: they have to say yes to it. */
+export type Tell = { to: string | null; name: string; asks: boolean; text: string };
+/** `open`: what stays unsolved. */
+export type Way = { says: string; open: string | null };
+/** One change of a plan. `thing` is left out for something new, which has a `title` then. */
+export type Step = {
+  do: "move" | "give" | "place" | "online" | "ride" | "skip" | "later" | "shorter" | "new" | "keep";
+  says: string;
+  thing?: string;
+  title?: string;
+  start?: Minute;
+  end?: Minute;
+  who?: string;
+  /** Everybody else who is in it then, one key after the other with a comma in between. */
+  with?: string;
+  place?: string;
+  tells?: Tell[];
+  way?: Way;
+};
+/** A way out, as a friend would tell it. `open`: what it leaves unsolved. */
+export type Suggestion = Way & { steps: Step[] };
 /** `says` in their own words. `acts`: false when it changes nothing in the day, so no plan can solve it. */
 export type Trouble = { says: string; acts: boolean };
 

@@ -15,6 +15,7 @@ import { byTitle, childIn, isAction, isErrand, isLift, personOf } from "./words.
  * Whoever wrote the day down may have forgotten that Dad can't sit in the dentist's chair for you.
  */
 export function isFixed(day: Day, thing: Thing, what: Firm): boolean {
+  if (day.friend) return thing.firm.includes(what);
   // They said themselves that it can wait, and they know best.
   if (what === "today" && mayWait(day, thing)) return false;
   // Somebody has read the whole day and knows who could do it. That is more than its name tells.
@@ -157,6 +158,7 @@ export function canTake(day: Day, thing: Thing, who: string): boolean {
   if ((person?.role !== "adult" && person?.role !== "you") || isCrowd(person)) return false;
   if (person.helps === false || isCaredFor(day, person)) return false;
   if (thing.cannot?.includes(who)) return false;
+  if (day.friend) return !isFixed(day, thing, "who") || thing.can?.includes(who) === true;
   if (thing.can?.includes(who)) return isThere(day, thing, who) && !isOnTheirWay(day, thing, who);
   return (
     !isFixed(day, thing, "who") &&

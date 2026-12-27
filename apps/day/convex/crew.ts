@@ -204,8 +204,8 @@ export const tryLevers = internalMutation({
 
 /** The model has said what it had to say. If the day does not work yet, the rules finish it in the same copy. */
 export const thought = internalMutation({
-  args: { ...lease, spent: v.number(), by: v.optional(v.string()) },
-  handler: async (ctx, { spent, by, ...given }) => {
+  args: { ...lease, spent: v.number(), by: v.optional(v.string()), asIs: v.optional(v.boolean()) },
+  handler: async (ctx, { spent, by, asIs, ...given }) => {
     // Scheduled, so that it is tried again when all eight do this at the same moment.
     await ctx.scheduler.runAfter(0, internal.purse.giveBack, {
       purse: "modelSpend",
@@ -214,7 +214,9 @@ export const thought = internalMutation({
     const agent = await atWork(ctx, given);
     if (!agent) return;
     if (by) await ctx.db.patch("agents", agent._id, { by });
-    if (agent.outcome && !agent.outcome.problems.length && !missesAWish(agent)) await finishAgent(ctx, agent);
+    // A friend has said what they leave open, and no rule knows better.
+    if (agent.outcome && (asIs || (!agent.outcome.problems.length && !missesAWish(agent))))
+      await finishAgent(ctx, agent);
     else await handToRules(ctx, agent);
   },
 });

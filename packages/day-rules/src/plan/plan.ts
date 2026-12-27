@@ -1,3 +1,4 @@
+import { followed } from "../friend/change.ts";
 import { measure } from "../measure.ts";
 import { isAhead, troubles } from "../problems.ts";
 import { TEMPERS } from "../tempers.ts";
@@ -40,9 +41,23 @@ const made = new WeakMap<Day, Map<TemperKey, Plan>>();
 
 /** Fix the day the way this temper would, and as they wished, as far as that goes. No model, no luck: the same day always gives the same plan. */
 export function plan(day: Day, temper: TemperKey): Plan {
+  if (day.friend) return asSuggested(day, temper);
   let plans = made.get(day);
   if (!plans) made.set(day, (plans = day.wishes ? asTheyWish(day) : eight(day)));
   return plans.get(temper)!;
+}
+
+/** Somebody who understood the day has said what they would do. No rule knows better, so the eight share those ways out. */
+function asSuggested(day: Day, temper: TemperKey): Plan {
+  const plans = day.friend!.plans;
+  if (!plans.length) return eight(day).get(temper)!;
+  const way = plans[TEMPERS.findIndex(({ key }) => key === temper) % Math.max(plans.length, 1)];
+  const { day: after, done } = followed(day, way?.steps ?? []);
+  const pulls = done.map((step, i) => ({
+    name: "change" as const,
+    args: i || !way ? step : { ...step, way: { says: way.says, open: way.open } },
+  }));
+  return { day: after, pulls };
 }
 
 /** The eight plans for the day in which their wishes have come true, as levers for the day as it is. */

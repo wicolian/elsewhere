@@ -3,11 +3,14 @@
 // elsewhere-ignore-file: the plans of a day are closed first, and people's words must not live on in one
 import {
   answersTo,
+  asFriend,
   askAgain,
   asksWhen,
   asOneVisit,
+  befriended,
   canItMove,
   isAbout,
+  isAnotherDay,
   isOnlyHours,
   isWhenever,
   loose,
@@ -277,7 +280,8 @@ export const told = internalQuery({
     const row = await ctx.db.get("readings", reading);
     const day = row && (await ctx.db.get("days", row.day));
     if (!day || row.text === null) return null;
-    return { what: row.what, text: row.text, day: await load(ctx, day), asked: row._creationTime };
+    const isSample = !!day.sample;
+    return { what: row.what, text: row.text, day: await load(ctx, day), asked: row._creationTime, isSample };
   },
 });
 
@@ -310,6 +314,27 @@ export const carefully = internalMutation({
         taken.unsure.push("I could not read this as carefully as I wanted to. Check that the day is right.");
       await close(ctx, reading, row, before, taken, []);
     }
+  },
+});
+
+const A_DAY = 24 * 3_600_000;
+/** Somebody who understands people has read it, see `careful.ts`. Their words become the day as they are, and only the hours are ours. */
+export const befriend = internalMutation({
+  args: { reading: v.id("readings"), written: v.string() },
+  returns: v.boolean(),
+  handler: async (ctx, { reading: id, written }) => {
+    const { reading, row } = await stillOpen(ctx, id),
+      friend = asFriend(written);
+    if (!reading || !friend) return !reading;
+    let before = await load(ctx, row);
+    if (reading.what === "day" && isAnotherDay(before, friend)) {
+      await ctx.db.patch("days", row._id, { midnight: row.midnight + A_DAY });
+      before = { ...before, minute: before.minute - 24 * 60 };
+    }
+    await save(ctx, row, before, befriended(before, friend));
+    await ctx.db.delete("readings", id);
+    await tellPhone(ctx, row._id, "reading");
+    return true;
   },
 });
 

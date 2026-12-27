@@ -101,6 +101,11 @@ const thing = v.object({
   far: v.optional(v.object({ town: v.string(), minutes: v.number() })),
   lifts: v.optional(v.array(v.string())),
   off: v.optional(v.object({ from: v.number(), until: v.number(), why: v.string() })),
+  after: v.optional(v.array(v.string())),
+  within: v.optional(v.object({ from: v.number(), until: v.number() })),
+  told: v.optional(v.string()),
+  way: v.optional(v.object({ says: v.string(), open: maybe })),
+  tells: v.optional(v.array(v.object({ to: maybe, name: v.string(), asks: v.boolean(), text: v.string() }))),
 });
 const person = v.object({
   key: v.string(),
@@ -110,6 +115,7 @@ const person = v.object({
   ink: v.number(),
   met: v.optional(v.boolean()),
   helps: v.optional(v.literal(false)),
+  note: v.optional(v.string()),
 });
 const block = v.object({
   key: v.string(),
@@ -123,6 +129,31 @@ const block = v.object({
   /** The thing they said no to, when it is a no. */
   about: v.optional(v.string()),
   only: v.optional(v.literal(true)),
+});
+/** What somebody who understands people made of a day, see `day-rules/src/friend`. */
+const friend = v.object({
+  problem: v.string(),
+  facts: v.optional(v.array(v.string())),
+  plans: v.array(
+    v.object({
+      says: v.string(),
+      open: maybe,
+      steps: v.array(
+        v.object({
+          do: v.string(),
+          says: v.string(),
+          thing: v.optional(v.string()),
+          title: v.optional(v.string()),
+          who: v.optional(v.string()),
+          with: v.optional(v.string()),
+          place: v.optional(v.string()),
+          start: v.optional(v.number()),
+          end: v.optional(v.number()),
+        }),
+      ),
+    }),
+  ),
+  fine: v.optional(v.array(v.string())),
 });
 const shock = v.object({
   says: v.string(),
@@ -237,6 +268,8 @@ export default defineSchema({
     wishes: v.optional(v.array(wish)),
     /** Everything they typed that went wrong, one by one, and whether it changes anything in the day. */
     troubles: v.optional(v.array(v.object({ says: v.string(), acts: v.boolean() }))),
+    /** How a friend understood it, and their first ideas. Not there when only the rules have read it. */
+    friend: v.optional(friend),
     /** Whether the letters of a kept plan leave by themselves, through the owner's own mail. */
     byMail: v.optional(v.boolean()),
     /** The name its owner signs the messages with. */

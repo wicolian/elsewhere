@@ -1,6 +1,6 @@
 // What a person gets from a letter: a page about their part of the day, and a way to say yes or no. The link is all they
 // need, and all it opens.
-import { answersFirst } from "day-rules";
+import { answersFirst, clock } from "day-rules";
 import { v } from "convex/values";
 import { onlyForReal, refuse } from "./access";
 import { internal } from "./_generated/api";
@@ -122,7 +122,13 @@ async function take(
     rowsOf(ctx, "blocks", letter.day),
   ]);
   // Only what is still theirs: you may have changed your mind while they were thinking.
-  const asked = things.filter((thing) => letter.about.includes(thing.key) && needs(thing, letter.to));
+  const isTyped = (await ctx.db.get("days", letter.day))?.friend !== undefined,
+    isDriver = (thing: Doc<"things">) => isTyped && thing.ride === letter.to && !needs(thing, letter.to),
+    about = things.filter(({ key }) => letter.about.includes(key)),
+    theirs = about.filter((thing) => needs(thing, letter.to) || isDriver(thing));
+  // The owner of the dog is asked for another hour, and is not at the bath.
+  const isBeside = isTyped && !theirs.length,
+    asked = isBeside ? about : theirs;
   const refused =
     answer === "no" && letter.asks ? asked.filter(({ key }) => !cant || cant.includes(key)) : [];
   const isPart = refused.length > 0 && refused.length < asked.length;
@@ -140,7 +146,14 @@ async function take(
     const why = `${name} said no.`;
     // A business has no day of its own to block. It just does not work out.
     if (role === "desk") await ctx.db.patch("things", thing._id, { stuck: why });
+    else if (isBeside)
+      await ctx.db.patch("things", thing._id, {
+        state: "on",
+        stuck: `${name} said no to ${thing.state === "on" ? clock(thing.start) : "that"}.`,
+      });
     else {
+      if (isDriver(thing))
+        await ctx.db.patch("things", thing._id, { ride: undefined, stuck: `${name} can't drive you there.` });
       const key = `no-${letter.to}-${thing.key}-${blocks.length}`;
       await ctx.db.insert("blocks", {
         day: letter.day,

@@ -118,6 +118,7 @@ function brief(day: Day, kind: Plan["changes"][number]["kind"], t: Thing): strin
 
 /** So many fit in two lines on a phone. */
 const FEW = 3;
+const STEPS = 2;
 /** In the middle of a line "You" is not the start of anything. */
 const inLine = (says: string[]) => says.map((one, i) => (i ? inside(one).replace(/^You\b/, "you") : one));
 const some = (words: string[], most: number) =>
@@ -164,9 +165,21 @@ export function reasons(real: Day, day: Day, plan: Plan, isWhole: boolean, said:
     const more = all.length - most;
     return { label, says: more ? all.slice(0, most).join(", ") : list(all), more };
   };
+  // On a day of your own whoever thought of the plan has said every step of it in a sentence.
+  const steps = real.friend ? plan.changes.filter(({ thing }) => !isLost.has(thing)) : [],
+    most = isWhole || steps.length <= STEPS + 1 ? steps.length : STEPS;
   return [
     few("Stays", inLine(stays)),
-    few("Changes", inLine([...care.slice(0, 1), ...gives, ...care.slice(1)])),
+    real.friend
+      ? {
+          label: "Changes",
+          says: steps
+            .slice(0, most)
+            .map(({ says }) => says)
+            .join(" "),
+          more: steps.length - most,
+        }
+      : few("Changes", inLine([...care.slice(0, 1), ...gives, ...care.slice(1)])),
     { label: "Not today", says: list(lost.map(title)) },
     asks.length
       ? { label: "Works if", says: `${upper(list(asks))} ${asks.length > 1 ? "say" : "says"} yes` }

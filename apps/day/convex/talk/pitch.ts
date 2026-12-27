@@ -16,6 +16,7 @@ import {
   promiseBeside,
   TEMPERS,
   upper,
+  wayIn,
 } from "day-rules";
 import type { Day, Measure, TemperKey, Thing } from "day-rules";
 import { decision, itStays } from "../../src/pages/day/trade";
@@ -236,6 +237,9 @@ const SAYS: Record<TemperKey, Says> = {
 
 /** The whole of it, about seven seconds. */
 export function pitch(key: string, real: Day, day: Day, made: Made): string {
+  // On a day of your own each planner has thought of its plan itself, and says so.
+  const theirs = wayIn(real, day);
+  if (theirs) return ended(theirs.says);
   const temper = key as TemperKey,
     says = SAYS[temper],
     facts = factsOf(temper, real, day, made);
@@ -260,8 +264,12 @@ export function pitch(key: string, real: Day, day: Day, made: Made): string {
     .join(" ");
 }
 
+const ended = (says: string) => (/[.!?]$/.test(says) ? says : `${says}.`);
+
 /** The same in a few words, for a line in a list: what makes this plan its own. */
 export function inShort(key: string, real: Day, day: Day, made: Made): string {
+  const theirs = wayIn(real, day);
+  if (theirs) return theirs.says.replace(/[.]$/, "");
   const temper = key as TemperKey,
     f = factsOf(temper, real, day, made);
   const { m, knows } = f,

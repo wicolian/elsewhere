@@ -1,4 +1,4 @@
-import { answersFirst, inside, type Day, doThis, openingOf, problems } from "day-rules";
+import { answersFirst, inside, type Day, doThis, openingOf, problems, wayIn } from "day-rules";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { once } from "../../../convex/same";
 import { inShort, isSad, pitch, stands } from "../../../convex/talk/pitch";
@@ -417,6 +417,7 @@ function Best(props: BestProps) {
   const model = useMemo(() => arrange(land, day, { real: then, span }), [day, then, span, w]);
   const ref = useTrack({ model, id: plan.key, view: "row" });
   const missed = plan.unkept.find(canBeKept);
+  const leaves = wayIn(then, day)?.open;
   /** All eight came to it, so it is no longer one of eight ideas. It is what you do. */
   const isOnlyWay = same.length + 1 === props.all;
   const only = isOnlyWay && isHere && !pending ? doThis(then, day) : null;
@@ -496,6 +497,7 @@ function Best(props: BestProps) {
           ))}
         </dl>
         {missed && !pending && <p className="warning">{missed.says}</p>}
+        {leaves && !pending && <p className="warning">{leaves}</p>}
         {!!plan.unsolved.length && !pending && (
           <p className="warning">You still have to solve this: {plan.unsolved.join(", ")}.</p>
         )}

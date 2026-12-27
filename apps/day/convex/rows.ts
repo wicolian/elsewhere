@@ -39,6 +39,7 @@ export async function load(ctx: Reader, row: Doc<"days">): Promise<Day> {
     blocks: blocks.map(bare),
     ...(row.shocks.length + typed > 1 ? { several: true as const } : {}),
     ...(row.troubles?.length ? { troubles: row.troubles } : {}),
+    ...(row.friend ? { friend: row.friend as Day["friend"] } : {}),
   };
   const isGone = (one: Wish) => "thing" in one && !day.things.some(({ key }) => key === one.thing);
   // A thing that stays is said with its hour, and that is the hour it has now.
@@ -59,6 +60,7 @@ export async function save(ctx: Pick<MutationCtx, "db">, row: Doc<"days">, befor
     await ctx.db.patch("days", row._id, { wrong: after.wrong, wrongBy: undefined });
   if (before.wishes !== after.wishes) await ctx.db.patch("days", row._id, { wishes: after.wishes });
   if (before.troubles !== after.troubles) await ctx.db.patch("days", row._id, { troubles: after.troubles });
+  if (before.friend !== after.friend) await ctx.db.patch("days", row._id, { friend: after.friend });
   const fresh = changedRows(before, after);
   for (const part of PARTS) {
     const changed = fresh[part];
@@ -111,6 +113,12 @@ const EXTRAS = [
   "off",
   "lifts",
   "far",
+  "after",
+  "within",
+  "told",
+  "tells",
+  "way",
+  "note",
 ] as const;
 const withoutExtras = (row: object) =>
   Object.fromEntries(EXTRAS.filter((field) => field in row).map((field) => [field, undefined]));

@@ -56,7 +56,13 @@ export function known(): Known {
   };
 }
 
-export async function compareThem(ctx: ActionCtx, ask: Id<"asks">, same: Known = known()): Promise<void> {
+/** `order`: how somebody who has looked at all of them would tell them, on a day that no rule understands. */
+export async function compareThem(
+  ctx: ActionCtx,
+  ask: Id<"asks">,
+  same: Known = known(),
+  order?: Id<"agents">[],
+): Promise<void> {
   const seen: ToCompare = await ctx.runQuery(internal.crew.toCompare, { ask });
   if (!seen) return void (await compared(ctx, { ask, marks: [], ways: [], best: [] }));
   const { first, isSample, startedAt } = seen,
@@ -71,6 +77,7 @@ export async function compareThem(ctx: ActionCtx, ask: Id<"asks">, same: Known =
       ),
     );
     const { ways, best } = its.piece({ name: "is any of them the same?", op: "day.rules" }, () => {
+      if (real.friend) return { ways: [], best: asTold(real, made, order) };
       const ways = waysOn(real, made, first);
       return { ways, best: ways.length ? early(real, made, ways) : lookAt(real, made) };
     });
@@ -152,6 +159,18 @@ function lookAt(real: Day, made: Made[]): Looked[] {
     best.map(({ day, problems }) => ({ day, works: !problems })),
   );
   return best.map(({ agent, day, untrue }, i) => ({ agent, shape: shapeOf(day), like: likes[i]!, untrue }));
+}
+
+/** On a day that a friend has read no name of a plan is held against it, and what they said is the order. */
+function asTold(real: Day, made: Made[], order: Id<"agents">[] = []): Looked[] {
+  const place = ({ agent }: Made) => (order.includes(agent) ? order.indexOf(agent) : order.length);
+  const best = bestFirst(made, () => true).map((id) => made.find(({ agent }) => agent === id)!);
+  if (order.length) best.sort((a, b) => place(a) - place(b));
+  const likes = shapesOf(
+    real,
+    best.map(({ day }) => ({ day, works: true })),
+  );
+  return best.map(({ agent, day }, i) => ({ agent, shape: shapeOf(day), like: likes[i]!, untrue: null }));
 }
 
 /** So many more things that do not happen today */

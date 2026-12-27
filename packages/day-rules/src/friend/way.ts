@@ -1,0 +1,118 @@
+// One way out, from what a model wrote to steps for the copy of the day, and what a clock has to say about it.
+import { problems } from "../problems.ts";
+import type { Day, Step, Suggestion, Tell, Thing } from "../types.ts";
+import { clock } from "../words.ts";
+import { followed } from "./change.ts";
+import { asPlans, hasRefused, jsonIn, suggested, whoIs } from "./friend.ts";
+
+/** `wrong`: what could not be done, and what does not work in the hours. */
+export type WayOut = Suggestion & { wrong: string[] };
+
+export function wayOf(day: Day, written: string): WayOut | null {
+  const [plan] = asPlans([jsonIn(written)]);
+  if (!plan?.steps.length) return null;
+  const way = suggested(day, plan),
+    { day: after, done, refused } = followed(day, withFreed(day, way.steps));
+  const [first, ...rest] = withMessages(day, done, plan.messages);
+  return {
+    ...way,
+    // The whole of it goes with its first step, so that whoever sees the day can say what it is about.
+    steps: first ? [{ ...first, way: { says: way.says, open: way.open } }, ...rest] : [],
+    wrong: [...refused, ...problems(after, day).map(({ says }) => says)],
+  };
+}
+
+/**
+ * The school meeting could not happen because the job in Douglas is at the same hour. Now that the job is moved it can, also
+ * when the planner forgot to say so.
+ */
+function withFreed(day: Day, steps: Step[]): Step[] {
+  const touched = new Set(steps.map(({ thing }) => thing)),
+    { day: after } = followed(day, steps);
+  const beside = (one: Thing, all: readonly Thing[]) =>
+    all.some(
+      (other) =>
+        other.key !== one.key &&
+        other.state === "on" &&
+        (other.doer === one.doer || other.with.includes(one.doer!)) &&
+        other.start < one.end &&
+        other.end > one.start,
+    );
+  const freed = day.things.filter(
+    (one) =>
+      one.stuck !== null &&
+      one.state === "on" &&
+      !touched.has(one.key) &&
+      beside(one, day.things) &&
+      !beside(one, after.things),
+  );
+  // Sipho has said no, and with the scan on another day they are free to do it themselves.
+  const [you] = day.people.filter(({ role }) => role === "you"),
+    left = day.things.filter(
+      (one) =>
+        one.state === "on" &&
+        one.stuck === null &&
+        !touched.has(one.key) &&
+        hasRefused(day, one) &&
+        !beside({ ...one, doer: you!.key }, after.things),
+    );
+  return [
+    ...steps,
+    ...left.map(({ key, title }): Step => {
+      return { do: "give", thing: key, who: you!.key, says: `${title} yourself.` };
+    }),
+    ...freed.map(({ key, title, start }): Step => {
+      return { do: "keep", thing: key, says: `“${title}” goes ahead at ${clock(start)}.` };
+    }),
+  ];
+}
+
+/** Each message goes with the step it is about: what that person does, or is in, and else the first one. */
+function withMessages(
+  day: Day,
+  steps: Step[],
+  messages: { to: string; asks: boolean; text: string }[],
+): Step[] {
+  const tells = steps.map((): Tell[] => []);
+  if (!steps.length) return steps;
+  const touched = new Set(steps.map(({ thing }) => thing)),
+    saidNo = new Set(day.blocks.filter(({ about }) => about !== undefined).map(({ who }) => who));
+  for (const { to: name, asks, text } of messages) {
+    const to = whoIs(day, name);
+    // Whoever has said no is left in peace today, and nobody hears twice that all is as it was.
+    if (to !== null && saidNo.has(to)) continue;
+    const theirs = day.things.filter((one) => to !== null && (one.doer === to || one.with.includes(to)));
+    const isNamed = steps.some(
+      ({ who, with: others, says }) =>
+        who === to || others?.split(",").includes(to!) || (asks && says?.includes(name)),
+    );
+    if (!isNamed && theirs.length && !theirs.some(({ key }) => touched.has(key))) continue;
+    const isIn = ({ thing, with: others }: Step) =>
+        others?.split(",").includes(to!) === true ||
+        day.things.some((one) => one.key === thing && (one.doer === to || one.with.includes(to!))),
+      at = to === null ? -1 : steps.findIndex(({ who }) => who === to),
+      about = at >= 0 ? at : to === null ? 0 : Math.max(0, steps.findIndex(isIn));
+    if (!tells.flat().some((one) => one.name === name)) tells[about]!.push({ to, name, asks, text });
+  }
+  return steps.map((step, i) => (tells[i]!.length ? { ...step, tells: tells[i]! } : step));
+}
+
+/** The ways next to each other, for whoever chooses. */
+export const sideBySide = (ways: readonly WayOut[]): object[] =>
+  ways.map(({ says, steps, open, wrong }, i) => ({
+    ...{ n: i + 1, says, steps: steps.map((one) => one.says) },
+    ...(open ? { open } : {}),
+    ...(wrong.length ? { wrong } : {}),
+  }));
+
+/** Which are worth telling, the best first, and which nobody should be told. The places in the list, from 0. */
+export function chosenFrom(written: string, many: number): { best: number[]; bad: number[] } | null {
+  const all = jsonIn(written);
+  if (!all) return null;
+  const places = (given: unknown): number[] =>
+    (Array.isArray(given) ? given : [])
+      .map((one: unknown) => Number(typeof one === "object" && one !== null && "n" in one ? one.n : one) - 1)
+      .filter((at, i, them) => Number.isInteger(at) && at >= 0 && at < many && them.indexOf(at) === i);
+  const best = places(all.best);
+  return best.length ? { best, bad: places(all.bad).filter((at) => !best.includes(at)) } : null;
+}

@@ -1,3 +1,4 @@
+import { callsSaid, isTold } from "./friend/tells.ts";
 import { expectedBy, isStartAgreed, needsMoreTime, readyAt } from "./due.ts";
 import { isNamedIn } from "./fixed.ts";
 import { cameFrom, originOf } from "./parts.ts";
@@ -162,12 +163,16 @@ function changesIn(after: Day, was: Thing, now: Thing, isPart: boolean): Matters
 }
 
 /** Whom you still have to tell yourself, and about what: one sentence for a person and a thing. Together with the letters that is everybody who has to hear of a plan. */
-export const toTell = (before: Day, after: Day): ToTell[] =>
-  unheard(before, after).map((one) => ({
-    who: one.who,
-    thing: one.news[0]!.now.key,
-    says: one.news[0]!.what === "find" ? lookFor(one) : tell(before, after, one),
-  }));
+export const toTell = (before: Day, after: Day): ToTell[] => [
+  ...callsSaid(before, after),
+  ...unheard(before, after)
+    .filter(({ was, news }) => !news.some(({ now }) => isTold(after, was, now)))
+    .map((one) => ({
+      who: one.who,
+      thing: one.news[0]!.now.key,
+      says: one.news[0]!.what === "find" ? lookFor(one) : tell(before, after, one),
+    })),
+];
 
 /** Nobody knows yet whether there is one at that time. */
 const lookFor = ({ was, news }: Unheard) =>

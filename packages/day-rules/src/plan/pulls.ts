@@ -7,7 +7,7 @@ import type { Day, Thing } from "../types.ts";
 import { personOf } from "../words.ts";
 
 /** What a plan may do: what a planner may, and borrowing what broke. */
-export type Pull = { name: LeverName | "borrow"; args: Record<string, string | number> };
+export type Pull = { name: LeverName | "borrow" | "change"; args: Record<string, unknown> };
 export type Plan = { pulls: Pull[]; day: Day };
 
 /**

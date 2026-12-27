@@ -49,6 +49,12 @@ export const ROUNDS = 4,
   TOKENS_PER_REPLY = 2_000;
 /** A whole day written down at once. */
 export const TOKENS_PER_READING = 2_000;
+/** A friend writes the whole day down, and what they would do. */
+export const TOKENS_PER_FRIEND = 4_000;
+/** One way out of it, as steps, and then one look at all eight. */
+export const TOKENS_PER_WAY = 1_600,
+  WAY_MS = 14_000,
+  CHOOSE_MS = 6_000;
 /** What one look at that day says about each part of it. */
 export const TOKENS_PER_SENSE = 3_000;
 /** Money is counted in millionths of a dollar. The gateway says what a call cost. These prices are for a model that does not, and deliberately high. */

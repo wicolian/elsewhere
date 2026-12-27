@@ -43,7 +43,7 @@ export async function startAsk(
   const now = await load(ctx, day);
   if (!needsPlan(now)) refuse("Nothing is wrong with this day. Say what happened first.");
   // Nobody can plan you into two places at once. First you choose, and then the rest can be planned.
-  const choice = choiceIn(now);
+  const choice = now.friend ? null : choiceIn(now);
   if (choice && choice.things.length > 1) refuse(choice.says);
   await atMostForAll(ctx, "ask", day.account ?? day.visitor ?? day._id, {
     visitor: "That is all the plans for this hour.",
@@ -237,7 +237,7 @@ export async function keepPlan(
   if (!merged.ok) return { ok: false as const, clashes: await tell(ctx, merged.clashes) };
   // The day may have moved on since the copy was made. Refusing here undoes the merge, letters and all.
   const after = await load(ctx, day);
-  await save(ctx, day, after, forTheDay(before, after, agent.heard));
+  await save(ctx, day, after, settled(forTheDay(before, after, agent.heard)));
   const wrong = problems(after)
     .map(({ says }) => says)
     .filter((says) => !agent.outcome!.problems.includes(says));
@@ -258,6 +258,10 @@ export async function keepPlan(
     yours: yours.map(({ says }) => says),
   };
 }
+
+/** What a friend thought of before is done or no longer wanted. What they know about the day still counts. */
+const settled = (day: Day): Day =>
+  day.friend ? { ...day, friend: { ...day.friend, problem: "", plans: [] } } : day;
 
 /**
  * Whoever is still thinking has had its time. The rules finish the job. Looks again until the ask is ready, so a step that

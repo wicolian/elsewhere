@@ -21,6 +21,7 @@ import {
 } from "../limits";
 import { report, watched } from "../report";
 import { costOf, howWeAsk, theModel } from "../think";
+import { asAFriend } from "./friend";
 import { withChange, withSense } from "./sense";
 
 export const words = internalAction({
@@ -35,6 +36,15 @@ export const words = internalAction({
         // After this the rules read it, see `askTheReader`. Two seconds to write it down.
         latest: told.asked + WAKE_MS + READ_MS - 2_000,
       };
+      const friend = await asAFriend(job, told.isSample);
+      if (
+        friend &&
+        (await ctx.runMutation(internal.words.read.befriend, { reading, written: friend.written }))
+      )
+        return void (await ctx.runMutation(internal.purse.giveBack, {
+          purse: "modelSpend",
+          unused: Math.max(0, SPEND_PER_READING - friend.spent),
+        }));
       const model = await theModel(process.env.READER_MODEL);
       let spent = model ? SPEND_PER_READING : 0,
         problem: unknown = null;

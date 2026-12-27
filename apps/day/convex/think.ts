@@ -9,6 +9,7 @@ import { internal } from "./_generated/api";
 import { internalAction } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 import type { ActionCtx } from "./_generated/server";
+import { askTheFriends } from "./agents/friends";
 import { onHedra } from "./agents/hedra";
 import { plan as letPlan } from "./agents/planner";
 import type { Brief, Job } from "./agents/planner";
@@ -19,6 +20,7 @@ import { DOLLAR, PRICE_PER_TOKEN, SPEND_PER_RUN } from "./limits";
 import { report, watched } from "./report";
 import { traced } from "./trace";
 import type { Piece } from "./trace";
+import { friendModel } from "./words/friend";
 
 const loadedAt = Date.now();
 /**
@@ -42,12 +44,13 @@ export const work = internalAction({
 /** Everybody who has to think does, and then all eight are compared. False when that was the last time. */
 async function round(ctx: ActionCtx, ask: Id<"asks">, same: Known, began: number | null): Promise<boolean> {
   const from = new Date(began ?? Date.now());
+  let order: Id<"agents">[] | undefined;
   const [found, model] = await Promise.all([ctx.runQuery(internal.crew.briefs, { ask }), theModel()]);
   if (found) {
     const { takenIn, ...rest } = found;
     const taken = await Promise.all(takenIn.map((at) => ctx.runQuery(internal.crew.dayIn, at)));
     const brief: Brief = { ...rest, day: same(rest.day), taken };
-    const hedra = await onHedra(ctx, brief);
+    const hedra = brief.day.friend ? new Map<Id<"agents">, Model>() : await onHedra(ctx, brief);
     const { isSample, startedAt, jobs, day } = brief;
     await traced(
       {
@@ -63,6 +66,8 @@ async function round(ctx: ActionCtx, ask: Id<"asks">, same: Known, began: number
             facts: { "server.cold": loadedAt > startedAt },
           });
         its.told({ name: "read the day", op: "day.copy", from, to: new Date() });
+        const friend = day.friend ? await friendModel() : null;
+        if (friend) return void (order = await askTheFriends(ctx, brief, friend, its));
         const thinking = Promise.all(
           jobs.map((job) => {
             const own = hedra.get(job.agent);
@@ -75,7 +80,7 @@ async function round(ctx: ActionCtx, ask: Id<"asks">, same: Known, began: number
     );
   }
   const isMine = await whenAllAreDone(ctx, ask);
-  if (isMine) await compareThem(ctx, ask, same);
+  if (isMine) await compareThem(ctx, ask, same, order);
   return isMine;
 }
 

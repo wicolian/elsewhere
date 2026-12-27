@@ -47,13 +47,15 @@ export function ifNo(before: Day, after: Day, to: string, about: string[]): IfNo
       // A business is asked about a time or a place, and it has only the one thing with you.
       if (person?.role === "desk")
         return { thing: now.key, says: `${name} ${spot ? `can't do it ${spot}` : "said no"}.` };
-      const act = doThing(thing);
+      if (after.friend && now.ride === to && now.doer !== to)
+        return { thing: now.key, says: `${name} can't drive you.` };
+      const act = doThing(thing),
+        // Their own words may be a whole sentence: "Tyler telephones you".
+        called = after.friend ? `“${thing.title}”` : nameThing(thing);
       if (act) return { thing: now.key, says: `${name} can't ${[act, spot].filter(Boolean).join(" ")}.` };
       return {
         thing: now.key,
-        says: spot
-          ? `${name} can't do ${nameThing(thing)} ${spot}.`
-          : `${name} said no to ${nameThing(thing)}.`,
+        says: spot ? `${name} can't do ${called} ${spot}.` : `${name} said no to ${called}.`,
       };
     });
 }

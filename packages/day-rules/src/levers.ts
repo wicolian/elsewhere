@@ -4,6 +4,7 @@ import { changes } from "./changes.ts";
 import { isCrowd } from "./crowd.ts";
 import { holds, isPromised, latestStart } from "./due.ts";
 import { handed } from "./favours.ts";
+import { DOES, stepped } from "./friend/change.ts";
 import { aboutChild, canTake, goesOnWithoutYou, isFixed, isOnTheirSide, isByHand } from "./fixed.ts";
 import { missing, withBorrowed } from "./gear.ts";
 import { isRide, isThere } from "./journey.ts";
@@ -15,7 +16,7 @@ import { canRebook, isNoneToday, nextOne } from "./rebook.ts";
 import { forChild } from "./school-run.ts";
 import { fitsBlock, inThing, isAhead } from "./problems.ts";
 import { HOME, PLACE_KINDS } from "./types.ts";
-import type { Day, Person, PlaceKind, Thing } from "./types.ts";
+import type { Day, Person, PlaceKind, Step, Thing } from "./types.ts";
 import { needsDriving } from "./wishes/wished.ts";
 import {
   agree,
@@ -682,6 +683,39 @@ const borrow = lever({
   },
 });
 
+const text = (most: number) => z.optional(z.string().check(z.trim(), z.maxLength(most)));
+const minute = () => z.optional(z.int().check(z.gte(0), z.lte(LATEST)));
+/** One step of whoever read the whole day and thought about it, see `friend/`. The planners of such a day know no other. */
+const change = lever({
+  name: "change",
+  title: "Change",
+  says: "One step of a plan, said in one sentence.",
+  args: z.strictObject({
+    do: z.enum(DOES),
+    says: z.string().check(z.maxLength(200)),
+    thing: text(80),
+    title: text(80),
+    who: text(80),
+    with: text(500),
+    place: text(60),
+    start: minute(),
+    end: minute(),
+    way: z.optional(z.strictObject({ says: z.string(), open: z.nullable(z.string()) })),
+    tells: z.optional(
+      z.array(
+        z.strictObject({
+          ...{ to: z.nullable(z.string()), name: z.string(), asks: z.boolean() },
+          text: z.string().check(z.maxLength(500)),
+        }),
+      ),
+    ),
+  }),
+  act(day, step) {
+    const after = stepped(day, step as Step);
+    return typeof after === "string" ? refuse(after) : after;
+  },
+});
+
 /** What a model reads when it got the arguments wrong. */
 function fixFor({ name, args }: Lever, issue: z.core.$ZodIssue): string {
   if (issue.code === "unrecognized_keys")
@@ -702,7 +736,9 @@ function fixFor({ name, args }: Lever, issue: z.core.$ZodIssue): string {
 /** Change the day in one way. Says what changed, or throws a LeverError that says why not and what to try. */
 export function pull(day: Day, name: string, args: unknown): { day: Day; says: string } {
   const found =
-    [...LEVERS, ...[trust, borrow].map((one) => one as unknown as Lever)].find((l) => l.name === name) ??
+    [...LEVERS, ...[trust, borrow, change].map((one) => one as unknown as Lever)].find(
+      (l) => l.name === name,
+    ) ??
     refuse(`There is no lever called "${name}". Use one of these: ${LEVERS.map((l) => l.name).join(", ")}.`);
   const given = found.args.safeParse(args);
   if (!given.success) return refuse(given.error.issues.map((issue) => fixFor(found, issue)).join(" "));

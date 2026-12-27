@@ -1,0 +1,97 @@
+// A day in somebody's own words, read and planned by somebody who understands people. What they think of is theirs. What is
+// checked here is what no plan may do to the people in it, whatever was thought of.
+import { expect, test } from "vitest";
+import { asFriend, befriended, isAnotherDay, wayOf } from "../src/index.ts";
+import type { Block, Day, Person, Thing } from "../src/index.ts";
+
+const person = (key: string, name: string, role: Person["role"] = "adult"): Person => ({
+  ...{ key, name, role, side: "home", ink: 0 },
+});
+const stop = (key: string, title: string, start: number, doer: string, more: Partial<Thing> = {}): Thing => ({
+  ...{ key, title, start, end: start + 60, doer, with: [], place: "work", where: "Office", weight: 2 },
+  ...{ firm: [], light: false, state: "on", stuck: null },
+  ...more,
+});
+const no = (who: string, about: Thing): Block => ({
+  ...{ key: `no-${who}`, who, from: about.start, until: about.end, where: null, about: about.key },
+  why: "They said no.",
+});
+const day = (things: Thing[], blocks: Block[] = []): Day => ({
+  ...{ minute: 6 * 60, travel: 20, wrong: "The scan was moved.", things, blocks },
+  friend: { problem: "The scan was moved.", plans: [], facts: [] },
+  people: [person("you", "You", "you"), person("sipho", "Sipho"), person("orla", "Orla")],
+});
+const plan = (steps: object[], messages: object[] = []) =>
+  JSON.stringify({ says: "A way out.", steps, open: null, messages });
+
+const talk = stop("talk", "Present the budget", 11 * 60, "sipho", { firm: ["time", "who", "place"] }),
+  scan = stop("scan", "Scan", 11 * 60 + 30, "you", { where: "Clinic" });
+
+test("what somebody said no to comes back to you, once you are free then", () => {
+  const way = wayOf(
+    day([talk, scan], [no("sipho", talk)]),
+    plan([{ n: 2, do: "later", says: "Move the scan" }]),
+  );
+  expect(way?.steps.map(({ thing, who }) => [thing, who])).toEqual([
+    ["scan", undefined],
+    ["talk", "you"],
+  ]);
+  expect(way?.wrong).toEqual([]);
+});
+
+test("whoever said no is asked for nothing else, and gets no message either", () => {
+  const cake = stop("cake", "Collect the cake", 15 * 60, "you"),
+    post = stop("post", "Take the parcel to the post", 11 * 60, "sipho");
+  const way = wayOf(
+    day([post, cake], [no("sipho", post)]),
+    plan(
+      [
+        { n: 1, do: "give", who: "Orla", says: "Orla takes the parcel" },
+        { n: 2, do: "give", who: "Sipho", says: "Sipho collects the cake" },
+      ],
+      [
+        { to: "Sipho", asks: true, text: "Could you collect the cake?" },
+        { to: "Orla", asks: true, text: "Could you take the parcel?" },
+      ],
+    ),
+  );
+  expect(way?.steps.map(({ thing }) => thing)).toEqual(["post"]);
+  expect(way?.wrong.join()).toContain("Sipho said no today");
+  expect(way?.steps.flatMap(({ tells = [] }) => tells.map(({ name }) => name))).toEqual(["Orla"]);
+});
+
+test("nobody is asked to move something that stays where it is", () => {
+  const lunch = stop("lunch", "Lunch with Orla", 13 * 60, "you", { with: ["orla"] });
+  const way = wayOf(
+    day([scan, lunch]),
+    plan(
+      [{ n: 1, do: "later", says: "Move the scan" }],
+      [{ to: "Orla", asks: true, text: "Can we move lunch?" }],
+    ),
+  );
+  expect(way?.steps.flatMap(({ tells = [] }) => tells)).toEqual([]);
+});
+
+const morning = (now: string) =>
+  asFriend(
+    JSON.stringify({
+      ...{ now, people: [], facts: [], away: [], problem: "The car won't start.", plans: [] },
+      stops: [{ title: "Exam", start: "9:00", end: "11:00", who: "you", wrong: "The car won't start." }],
+    }),
+  )!;
+
+test("a morning told in the afternoon is tomorrow's, and one told that morning is not", () => {
+  const empty = day([]);
+  delete empty.friend;
+  expect(isAnotherDay({ ...empty, minute: 13 * 60 }, morning("7:20"))).toBe(true);
+  expect(isAnotherDay({ ...empty, minute: 7 * 60 + 30 }, morning("7:20"))).toBe(false);
+  expect(isAnotherDay({ ...empty, minute: 13 * 60 }, morning(""))).toBe(true);
+});
+
+test("a stop with a wrong turn in it is still there, with the reason, in the day that was read", () => {
+  const { minute, ...rest } = day([]);
+  const read = befriended({ ...rest, minute: Math.min(minute, 0) }, morning("7:20"));
+  expect(read.things.map(({ title, start, stuck }) => [title, start, stuck])).toEqual([
+    ["Exam", 9 * 60, "The car won't start."],
+  ]);
+});

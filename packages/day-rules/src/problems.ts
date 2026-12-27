@@ -1,5 +1,6 @@
 import { isLate, isWaitingFor } from "./due.ts";
 import { canTake, isFixed } from "./fixed.ts";
+import { hoursOf, sayHours } from "./friend/troubles.ts";
 import { isHere, soonest, whereYouAre } from "./here.ts";
 import { strays } from "./journey.ts";
 import type { Stray } from "./journey.ts";
@@ -76,6 +77,7 @@ export const isAhead = (day: Day, thing: Thing) => thing.end > day.minute;
 
 /** Everything wrong with a day, earliest first. `before` is the day it was made from. */
 export function troubles(day: Day, before?: Day): Trouble[] {
+  if (day.friend) return hoursOf(day, before);
   const found: Trouble[] = [];
   const people = new Map(day.people.map((p) => [p.key, p]));
   const add = (
@@ -172,7 +174,7 @@ export function troubles(day: Day, before?: Day): Trouble[] {
 }
 
 /** What they had already, or a part of it: nobody asks them for more. */
-const isLeft = (was: Thing | undefined, now: Thing, who: string) =>
+export const isLeft = (was: Thing | undefined, now: Thing, who: string) =>
   was?.state === "on" &&
   (inThing(was, who) || was.ride === who) &&
   was.where === now.where &&
@@ -233,7 +235,7 @@ export const problems = (day: Day, before?: Day): Problem[] =>
     things: t.things.map((x) => x.key),
     who: t.who,
     at: t.at,
-    says: upper(say(day, t)),
+    says: upper(day.friend ? sayHours(day, t) : say(day, t)),
   }));
 
 function say(day: Day, { kind, things, who, block, whose, stray }: Trouble): string {

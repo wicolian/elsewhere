@@ -29,6 +29,16 @@ import { stopAsk } from "./agents/copies";
 import { decided } from "./words/read";
 import { drop } from "./sweep";
 
+/** What somebody told us about others, and what a plan wants to write to them, is for whoever owns the day. */
+const withoutNotes = ({ friend, ...day }: Day): Day => ({
+  ...day,
+  ...(friend
+    ? { friend: { problem: friend.problem, plans: [], ...(friend.fine ? { fine: friend.fine } : {}) } }
+    : {}),
+  people: day.people.map(({ note: _, ...one }) => one),
+  things: day.things.map(({ tells: _, way: __, ...one }) => one),
+});
+
 const HOUR = 3_600_000;
 /** A visit is written down once in a while, not with every ping. */
 const VISIT_MS = HOUR / 4;
@@ -113,7 +123,7 @@ export const view = query({
     );
     const day = await load(ctx, row);
     const { wishes: _, troubles: __, ...rest } = day,
-      forGuests: Day = rest;
+      forGuests: Day = withoutNotes(rest);
     return {
       /** With `wishes`, what they ask of every plan. Not for guests: "Not Dad" may be read by Dad. Nor is `troubles`, in their own words. */
       day: owner ? day : forGuests,
@@ -136,7 +146,7 @@ export const view = query({
         answers: answers.map(({ says }) => says),
       })),
       /** Why no plan can save this day, and the things to choose between. Null when it is worth looking for one. */
-      choice: choiceIn(day),
+      choice: day.friend ? null : choiceIn(day),
       /** Whether the messages of a plan you keep leave by themselves. */
       byMail: owner && row.byMail === true,
       from: owner ? (row.from ?? null) : null,

@@ -1,3 +1,4 @@
+import { isTold, lettersSaid } from "./friend/tells.ts";
 import { causeOf, FELL_APART } from "./cause.ts";
 import { expectedBy, isStartAgreed, isWaitingFor, readyAt } from "./due.ts";
 import { kindOf } from "./kinds.ts";
@@ -35,9 +36,14 @@ export type Said = { why?: string | null; noes?: readonly string[] };
 
 /** What you would text everybody the change touches. One letter a person, never two. */
 export function letters(before: Day, after: Day, { why, noes = [] }: Said = {}): Letter[] {
-  const byPerson = new Map<string, News[]>();
-  for (const item of news(before, after)) byPerson.set(item.who, [...(byPerson.get(item.who) ?? []), item]);
-  return [...byPerson].map(([to, items]) => ({
+  const byPerson = new Map<string, News[]>(),
+    said = lettersSaid(before, after),
+    old = new Map(before.things.map((one) => [one.key, one]));
+  for (const item of news(before, after))
+    // Whoever thought of the plan has said to whom it matters.
+    if (!isTold(after, old.get(item.now.key), item.now) && !said.some(({ to }) => to === item.who))
+      byPerson.set(item.who, [...(byPerson.get(item.who) ?? []), item]);
+  const byRules = [...byPerson].map(([to, items]) => ({
     to,
     asks: items.some((n) => needsYes(n, personOf(after, to)!)),
     about: [...new Set(items.map((n) => n.now.key))],
@@ -55,6 +61,7 @@ export function letters(before: Day, after: Day, { why, noes = [] }: Said = {}):
           ),
     ),
   }));
+  return [...said, ...byRules];
 }
 
 /** Whoever has just said that they can't is not asked whether you may leave something for another day. They only hear it. */

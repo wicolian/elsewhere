@@ -48,11 +48,18 @@ export function changes(before: Day, after: Day): Change[] {
   return things.flatMap((now) => {
     const was = old.get(now.key);
     if (was === now) return [];
+    if (now.told && now.told !== was?.told) return [asTold(after, was, now)];
     // Thought of and called off again: it was never in their day.
     if (!was && now.state !== "on") return [];
     if (!was) return [fresh(after, now, cameFrom(before, now) !== undefined)];
     return [...(lent.get(now) ?? []), ...differences({ ...after, things }, was, now, cut.has(now.key))];
   });
+}
+
+/** Whoever thought of it said it in a sentence of their own, and that is better than one made of hours. */
+function asTold(day: Day, was: Thing | undefined, now: Thing): Change {
+  const kind = was ? (differences(day, was, now, false)[0]?.kind ?? "changed") : "added";
+  return { kind, thing: now.key, says: now.told! };
 }
 
 /** You borrow a laptop once, for all there is to do on it. Said with the first of those. */

@@ -146,4 +146,4 @@ Your own day is read from plain words: shifts, "until 6", "two hours late". Conv
 
 ### 2026-12-27 - 633277a
 
-Dad's lips follow what he says live. When no plan saves a day, a planner asks for the one thing that opens it. Convex features: mutations, realtime queries (`apps/day/src/pages/day/Stuck.tsx`, `apps/day/convex/talk/stuck.ts`).
+Dad's lips follow what he says live. When no plan saves a day, a planner asks for what opens it. Convex features: mutations, realtime queries (`apps/day/src/pages/day/Stuck.tsx`, `apps/day/convex/talk/stuck.ts`).

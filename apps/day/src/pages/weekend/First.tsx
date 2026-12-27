@@ -52,7 +52,7 @@ export const First = () => (
         <Dad />
         <div className="weekend-says">
           <h2>Drag dinner to Sunday.</h2>
-          <p>You are Mia. See what Dad says.</p>
+          <p>You are Mia. Dad has a secret about Sunday.</p>
         </div>
         <Weekend of="mia" />
         <div className="weekend-does">

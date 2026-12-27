@@ -1,6 +1,7 @@
 // Your own weekend: you are Mia, and Dad answers, or you are both of them. It stands there from the first frame, and can be
 // touched as soon as the server has it.
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Link } from "wouter";
 import { DAY, START } from "../../../convex/weekend/fit";
 import { orTell } from "../../live/problem";
 import { visitor } from "../../live/visitor";
@@ -187,8 +188,8 @@ export function Own({ shut, onReady }: { shut?: ReactNode; onReady?(): void }) {
         )}
         <p>
           {hasOther && "This weekend is open in another tab, too. Both show the same. "}
-          Everybody here is made up. Dad was filmed once, with Hedra. What he answers you live has an
-          ElevenLabs voice.
+          Everybody here is made up. Dad was filmed once, <Link href="/made">with Hedra</Link>. What he
+          answers you live has an ElevenLabs voice.
         </p>
       </section>
       <CutOff is={isCutOff} />

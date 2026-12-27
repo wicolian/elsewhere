@@ -10,7 +10,11 @@ import { isCalm } from "../day/films";
 
 const LONGEST = 200;
 const FIELD = "to-dad";
+const SING = "You can sing for us!";
+const CHIP = "to-dad-sing";
 export const goTalk = () => document.getElementById(FIELD)?.focus();
+/** The same as a tap on it, from where Dad is. */
+export const goSing = () => document.getElementById(CHIP)?.click();
 
 type Props = {
   voice: Voice;
@@ -21,9 +25,11 @@ type Props = {
   hasChoir: boolean;
   /** It is settled. */
   isOver: boolean;
+  /** Dad has just put dinner at five, and there is something to say to that. */
+  isTheirTurn: boolean;
   send(text: string): Promise<unknown>;
 };
-export function Say({ voice, ask, isReady, hasChoir, isOver, send }: Props) {
+export function Say({ voice, ask, isReady, hasChoir, isOver, isTheirTurn, send }: Props) {
   const hasMic = useQuery(api.voice.on);
   const [text, write] = useState("");
   const [isOut, set] = useState(false);
@@ -52,9 +58,11 @@ export function Say({ voice, ask, isReady, hasChoir, isOver, send }: Props) {
   };
   const ideas = isOver
     ? ["What are you cooking?"]
-    : hasChoir
-      ? ["Skip choir, just once?", "You can sing for us!"]
-      : ["What suits you?", "Lunch after football?"];
+    : isTheirTurn
+      ? [SING, "Skip choir, just once?"]
+      : hasChoir
+        ? ["Skip choir, just once?", SING]
+        : ["What suits you?", "Lunch after football?"];
   return (
     <form
       className="weekend-say"
@@ -97,6 +105,8 @@ export function Say({ voice, ask, isReady, hasChoir, isOver, send }: Props) {
           <button
             key={one}
             type="button"
+            id={one === SING ? CHIP : undefined}
+            className={isTheirTurn && one === SING ? "next" : undefined}
             disabled={isOut || !isReady}
             onClick={() => {
               voice.ready();

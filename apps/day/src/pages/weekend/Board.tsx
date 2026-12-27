@@ -19,6 +19,7 @@ import {
   xOf,
   yOf,
 } from "./places";
+import { carry, Hand as ShowingHand } from "./Show";
 import type { Hand, ThingId } from "./side";
 
 export type Toy = {
@@ -53,7 +54,10 @@ type Props = {
   hand: Hand | null;
   /** The face of whoever carries a toy that moves by itself. */
   carrier?: string | undefined;
-  wag?: ThingId | null;
+  /** It hops, so that you see what can be moved. `isOnce`: something else is about to show it. */
+  wag?: { thing: ThingId; isOnce: boolean } | null;
+  /** The page moves this by itself, the way a finger would. */
+  shows?: { thing: ThingId; at: number; onDone(): void } | null;
   holding: Holding | null;
   label: string;
 };
@@ -76,7 +80,7 @@ const CARRY_MS = 950;
 const SLIP = 5;
 const PAUSE_MS = 700;
 
-export function Board({ toys, isIf, ghosts, source, hand, carrier, wag, holding, label }: Props) {
+export function Board({ toys, isIf, ghosts, source, hand, carrier, wag, shows, holding, label }: Props) {
   const board = useRef<HTMLDivElement>(null);
   const nodes = useRef(new Map<ThingId, HTMLButtonElement>());
   const [width, measure] = useState(340);
@@ -181,6 +185,26 @@ export function Board({ toys, isIf, ghosts, source, hand, carrier, wag, holding,
     };
     event.currentTarget.setPointerCapture(event.pointerId);
   };
+  const lift = () => {
+    const now = drag.current!;
+    now.isOn = true;
+    nodes.current.get(now.id)?.classList.add("held");
+    holdId(now.id);
+    holding?.onTry(now.id, now.at);
+  };
+  const follow = (x: number, y: number) => {
+    const now = drag.current!,
+      node = nodes.current.get(now.id);
+    if (!node) return;
+    moveTo(node, x, y);
+    keepIn(node, x, width);
+    const at = atOf(x, y, width);
+    if (at !== now.at) {
+      now.at = at;
+      holding?.onTry(now.id, at);
+    }
+    holding?.onHold({ thing: now.id, x: shareOf(x, width), y: y / HEIGHT });
+  };
   const move = (one: Toy) => (event: PointerEvent<HTMLButtonElement>) => {
     const now = drag.current;
     if (!now || now.id !== one.id || !holding) return;
@@ -191,22 +215,13 @@ export function Board({ toys, isIf, ghosts, source, hand, carrier, wag, holding,
         shake(event.currentTarget);
         return holding.onFixed(one.name);
       }
-      now.isOn = true;
-      event.currentTarget.classList.add("held");
-      holdId(one.id);
-      holding.onTry(one.id, now.at);
+      lift();
     }
     const x = Math.min(width - 24, Math.max(24, event.clientX - now.dx)),
       y = Math.min(HEIGHT - 26, Math.max(44, event.clientY - now.dy));
-    moveTo(event.currentTarget, x, y);
-    keepIn(event.currentTarget, x, width);
-    const at = atOf(x, y, width);
-    if (at !== now.at) {
-      now.at = at;
-      navigator.vibrate?.(6);
-      holding.onTry(one.id, at);
-    }
-    holding.onHold({ thing: one.id, x: shareOf(x, width), y: y / HEIGHT });
+    const was = now.at;
+    follow(x, y);
+    if (now.at !== was) navigator.vibrate?.(6);
   };
   const letGo = (isDrop: boolean) => {
     const now = drag.current;
@@ -222,6 +237,36 @@ export function Board({ toys, isIf, ghosts, source, hand, carrier, wag, holding,
       holding.onCancel();
     }
   };
+  // The page's own hand does what a finger does, with the same three steps. When it is stopped, dinner goes back.
+  const showing = useRef<HTMLSpanElement>(null);
+  const steps = useRef({ lift, follow, letGo });
+  useEffect(() => void (steps.current = { lift, follow, letGo }));
+  const shown = shows?.thing;
+  useEffect(() => {
+    const from = shown && placed.get(shown),
+      one = toys.find(({ id }) => id === shown);
+    if (!shows || !from || !one || !showing.current || drag.current) return;
+    const stop = carry(
+      showing.current,
+      from,
+      { x: xOf(shows.at, width), y: yOf(shows.at) },
+      {
+        lift() {
+          drag.current = { ...{ id: one.id, dx: 0, dy: 0, x: 0, y: 0 }, at: one.at, isOn: true };
+          steps.current.lift();
+        },
+        follow: ({ x, y }) => steps.current.follow(x, y),
+        drop() {
+          steps.current.letGo(true);
+          shows.onDone();
+        },
+      },
+    );
+    return () => {
+      stop();
+      steps.current.letGo(false);
+    };
+  }, [shown]);
   // With the arrow keys it lands when they pause, so nobody answers to every step on the way.
   const keys = useRef<{ id: ThingId; at: number; timer: ReturnType<typeof setTimeout> } | null>(null);
   const latest = useRef(holding);
@@ -280,7 +325,7 @@ export function Board({ toys, isIf, ghosts, source, hand, carrier, wag, holding,
             "weekend-toy",
             one.id === theirs && "held theirs",
             one.id === heldId && "held",
-            one.id === wag && "wag",
+            one.id === wag?.thing && (wag.isOnce ? "wag once" : "wag"),
             canMove(one) && "moves",
             one.isHidden && "hidden",
             one.off && "off",
@@ -324,6 +369,7 @@ export function Board({ toys, isIf, ghosts, source, hand, carrier, wag, holding,
           </span>
         </button>
       ))}
+      {holding && <ShowingHand ref={showing} />}
     </div>
   );
 }

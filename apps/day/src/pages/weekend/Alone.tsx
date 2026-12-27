@@ -4,7 +4,7 @@ import { useQuery } from "convex/react";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "wouter";
 import { api } from "../../../convex/_generated/api";
-import { DAY } from "../../../convex/weekend/fit";
+import { at, DAY, FIVE } from "../../../convex/weekend/fit";
 import type { Tell } from "../../live/problem";
 import { useVoice } from "../../live/speech/useVoice";
 import { visitor } from "../../live/visitor";
@@ -12,7 +12,8 @@ import { isCalm } from "../day/films";
 import { NEXT } from "../home/pitch";
 import { Board, type Toy } from "./Board";
 import { Dad, DADS_FACE, lineOf } from "./Dad";
-import { goTalk, Say } from "./Say";
+import { goSing, goTalk, Say } from "./Say";
+import { useShow } from "./Show";
 import { overThere, sceneOf, useDad, useNews, useSource, useTrying, type Scene } from "./look";
 import { MORE } from "../../../convex/weekend/lines";
 import { sayLine, usePress, type Side, type Thing, type ThingId } from "./side";
@@ -20,6 +21,8 @@ import { brings, settled, whatIf, yours } from "./words";
 
 /** As long as his answer can take from the server to the page. */
 const ANSWER_MS = 1500;
+/** Where everybody has the idea to put dinner first. */
+const CHOIR = at(1, 19);
 
 export function Alone({ mia, dad, isReady, isSmall, tell }: Props) {
   const seen = mia.seen!,
@@ -66,6 +69,13 @@ export function Alone({ mia, dad, isReady, isSmall, tell }: Props) {
   const isTaking = mine.isIf && !isHeld && (line === "choir" || line === "again") && !isYes;
   const dinner = seen.now.find(({ toy }) => toy === "food");
   const isUntouched = !mine.isIf && !seen.last && dinner && dinner.at < DAY;
+  const { step, finish } = useShow({
+    isRipe: isReady && !!isUntouched && !his.said && Math.max(seen.phones, his.phones) < 2,
+    isIf: mine.isIf,
+    canSee: () => isInSight(".weekend-toy.wag"),
+  });
+  // It was shown to them, and this is how it came out. As soon as they do something with it, it is theirs.
+  const isShown = step === "done" && line === "moved" && words === null && isYes && dinnerIsAtFive(mine);
 
   const board = {
     isIf: mine.isIf,
@@ -73,7 +83,8 @@ export function Alone({ mia, dad, isReady, isSmall, tell }: Props) {
     source,
     carrier: line === "choir" || line === "again" || line === "moved" ? DADS_FACE : undefined,
     holding,
-    wag: isUntouched ? dinner.id : null,
+    wag: isUntouched && step !== "plays" ? { thing: dinner.id, isOnce: step === "waits" } : null,
+    shows: step === "plays" && dinner ? { thing: dinner.id, at: CHOIR, onDone: finish } : null,
   };
   const voice = useVoice(),
     canTalk = useQuery(api.weekend.chat.on);
@@ -105,6 +116,7 @@ export function Alone({ mia, dad, isReady, isSmall, tell }: Props) {
       lean={trying ? atOfDay(trying.at) : 0}
       aloud={(n) => (isRinging ? sayLine("phone", visitor()) : dad.act.aloud(n))}
       talk={canTalk === false ? undefined : goTalk}
+      sing={isShown && canTalk !== false && isReady ? goSing : undefined}
     />
   );
   const say = canTalk !== false && (
@@ -112,6 +124,7 @@ export function Alone({ mia, dad, isReady, isSmall, tell }: Props) {
       {...{ voice, ask, isReady }}
       hasChoir={hasTold && !hasGiven}
       isOver={isReal}
+      isTheirTurn={isShown}
       send={(text) => mia.act.tell(text)}
     />
   );
@@ -121,13 +134,15 @@ export function Alone({ mia, dad, isReady, isSmall, tell }: Props) {
         {isSmall && film}
         <div className="weekend-says" aria-live="polite">
           <h2>
-            {mine.isIf
-              ? whatIf(mine.moved, seen.now)
-              : seen.last?.moved.length
-                ? settled(seen.last)
-                : dinner && dinner.at < DAY
-                  ? "Drag dinner to Sunday."
-                  : "Drag anything somewhere else."}
+            {isShown
+              ? "Dad moved it to five."
+              : mine.isIf
+                ? whatIf(mine.moved, seen.now)
+                : seen.last?.moved.length
+                  ? settled(seen.last)
+                  : dinner && dinner.at < DAY
+                    ? "Drag dinner to Sunday."
+                    : "Drag anything somewhere else."}
           </h2>
           <Under
             scene={mine}
@@ -137,6 +152,8 @@ export function Alone({ mia, dad, isReady, isSmall, tell }: Props) {
             isReal={isReal}
             isHis={isWithHisEyes}
             isFine={isFine}
+            isShown={isShown}
+            hasSecret={!hasTold && !!dinner && dinner.at < DAY}
             skipped={(isReal && seen.last?.skipped[0]) || null}
           />
         </div>
@@ -227,6 +244,7 @@ export function Alone({ mia, dad, isReady, isSmall, tell }: Props) {
             ghosts={theirs.ghosts}
             hand={dad.hand}
             wag={null}
+            shows={null}
           />
           {say}
           <div className="weekend-does">
@@ -253,10 +271,14 @@ type About = {
   isHis: boolean;
   /** Dad can. */
   isFine: boolean;
+  /** The page has shown it, and Dad has answered. */
+  isShown: boolean;
+  /** Dad has not told her of his choir. */
+  hasSecret: boolean;
   /** What she gave up for it. */
   skipped: string | null;
 };
-function Under({ scene, own, news, cake, isReal, isHis, isFine, skipped }: About) {
+function Under({ scene, own, news, cake, isReal, isHis, isFine, isShown, hasSecret, skipped }: About) {
   if (isHis) return <p className="news">You see Dad’s weekend now.</p>;
   // Before any news: it is what stands in her way.
   if (own)
@@ -265,11 +287,13 @@ function Under({ scene, own, news, cake, isReal, isHis, isFine, skipped }: About
         {isFine ? "Dad can, but you" : "You"} have {yours(own)} then.
       </p>
     );
+  if (isShown && !news) return <p className="news">His secret is choir at seven. Your turn.</p>;
   if (cake) return <p className="news">{brings(cake, "mia")}</p>;
   if (news) return <p className="news">{brings(news, "mia")}</p>;
   if (isReal)
     return <p>{skipped ? `Your ${skipped.toLowerCase()} is off.` : "It is on Dad’s weekend, too."}</p>;
-  return <p>{scene.isIf ? "Nothing has changed yet." : "You are Mia. See what Dad says."}</p>;
+  if (scene.isIf) return <p>Nothing has changed yet.</p>;
+  return <p>You are Mia. {hasSecret ? "Dad has a secret about Sunday." : "See what Dad says."}</p>;
 }
 
 /** Long enough for "See you at dinner!". */
@@ -303,5 +327,13 @@ function throughOneOf(mine: Scene, theirs: Scene, isTheirs: boolean): Toy[] {
     ...back.toys.filter(({ id }) => !shown.has(id)).map((one) => ({ ...one, isHidden: true })),
   ].sort((a, b) => (a.id < b.id ? -1 : 1));
 }
+
+const dinnerIsAtFive = ({ moved: [one, ...more] }: Scene) =>
+  one?.toy === "food" && one.at === FIVE && !more.length;
+
+const isInSight = (what: string) => {
+  const rect = document.querySelector(what)?.getBoundingClientRect();
+  return !!rect && rect.top > 60 && rect.top < innerHeight;
+};
 
 const atOfDay = (at: number) => ((at % DAY) / 60 - 15) / 6;

@@ -59,11 +59,26 @@ type Props = {
   isAsked: boolean;
   /** Goes to the line where you talk to him. Missing where he can't answer. */
   talk?: () => void;
+  /** Says the one thing to him that changes his mind, where the line below is out of sight. */
+  sing?: (() => void) | undefined;
 };
 /** How long he needs for one letter, when nobody hears him. */
 const LETTER_MS = 58;
 export function Dad(props: Props) {
-  const { line, n, next, lean, words: own, voice, aloud, isAsked, isUnasked = false, rings, talk } = props;
+  const {
+    line,
+    n,
+    next,
+    lean,
+    words: own,
+    voice,
+    aloud,
+    isAsked,
+    isUnasked = false,
+    rings,
+    talk,
+    sing,
+  } = props;
   const { isLoud, setLoud } = props;
   const films = useRef<(HTMLVideoElement | null)[]>([null, null]);
   /** Which of the two is on top. The other one gets ready behind it, so he never blinks out between two lines. */
@@ -257,6 +272,11 @@ export function Dad(props: Props) {
             <Speaker isLoud={!isLoud} />
             {isLoud ? "Mute him" : "Hear him"}
           </button>
+          {sing && (
+            <button type="button" className="dad-sound sing" onClick={sing}>
+              Sing for us!
+            </button>
+          )}
           {talk && (
             <button type="button" className="dad-sound" onClick={talk}>
               Talk to him

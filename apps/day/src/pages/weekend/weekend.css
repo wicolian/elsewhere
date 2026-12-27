@@ -90,6 +90,11 @@
     padding-inline: 9px;
   }
 }
+@media (max-width: 359px) {
+  .weekend-does {
+    flex-wrap: wrap;
+  }
+}
 .weekend-does p {
   flex: 1;
   text-align: center;

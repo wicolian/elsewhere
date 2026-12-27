@@ -48,6 +48,7 @@ export function Alone({ mia, dad, isReady, isSmall, tell }: Props) {
 
   const own = mine.inWay.find((one) => one.isPrivate) ?? null;
   const isYes = !!idea?.yes.other && !trying;
+  const isFine = isYes || (line === "works" && mine.isIf && !isHeld);
   // He says yes a moment before the server knows it. A tap in between waits for that moment, and is not lost.
   const [tapped, tap] = useState<"real" | "end" | null>(null);
   useEffect(() => {
@@ -123,6 +124,8 @@ export function Alone({ mia, dad, isReady, isSmall, tell }: Props) {
             cake={cake}
             isReal={isReal}
             isHis={isWithHisEyes}
+            isFine={isFine}
+            skipped={(isReal && seen.last?.skipped[0]) || null}
           />
         </div>
         <Board
@@ -132,7 +135,25 @@ export function Alone({ mia, dad, isReady, isSmall, tell }: Props) {
           hand={mia.hand}
         />
         <div className="weekend-does">
-          {isYes || (line === "works" && mine.isIf && !isHeld) ? (
+          {isFine && own ? (
+            // Dad can, and she can't. He does not know of that, so it is up to her.
+            <>
+              <button
+                type="button"
+                className="go"
+                disabled={isBusy || !idea}
+                onClick={() => idea && press(() => mia.act.way(idea))}
+              >
+                Find me a way
+              </button>
+              <button type="button" className="quiet" disabled={isBusy} onClick={() => tap("real")}>
+                Skip it
+              </button>
+              <button type="button" className="quiet" disabled={isBusy} onClick={() => tap("end")}>
+                Never mind
+              </button>
+            </>
+          ) : isFine ? (
             <>
               <button type="button" className="go" disabled={isBusy} onClick={() => tap("real")}>
                 Make it real
@@ -218,13 +239,24 @@ type About = {
   cake: Thing | null;
   isReal: boolean;
   isHis: boolean;
+  /** Dad can. */
+  isFine: boolean;
+  /** What she gave up for it. */
+  skipped: string | null;
 };
-function Under({ scene, own, news, cake, isReal, isHis }: About) {
+function Under({ scene, own, news, cake, isReal, isHis, isFine, skipped }: About) {
   if (isHis) return <p className="news">You see Dad’s weekend now.</p>;
+  // Before any news: it is what stands in her way.
+  if (own)
+    return (
+      <p className="bad">
+        {isFine ? "Dad can, but you" : "You"} have {yours(own)} then.
+      </p>
+    );
   if (cake) return <p className="news">{brings(cake, "mia")}</p>;
   if (news) return <p className="news">{brings(news, "mia")}</p>;
-  if (own) return <p className="bad">You have {yours(own)} then. It would be off.</p>;
-  if (isReal) return <p>It is on Dad’s weekend, too.</p>;
+  if (isReal)
+    return <p>{skipped ? `Your ${skipped.toLowerCase()} is off.` : "It is on Dad’s weekend, too."}</p>;
   return <p>{scene.isIf ? "Nothing has changed yet." : "You are Mia. See what Dad says."}</p>;
 }
 

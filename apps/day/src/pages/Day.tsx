@@ -17,7 +17,7 @@ import { Owned } from "./day/Owned";
 import { TextThis } from "./day/TextIt";
 import { hasNews } from "./day/Calendar";
 import { EIGHT, useSee } from "./day/see";
-import { refusal } from "./day/words";
+import { refusal, type Refusal } from "./day/words";
 
 /** `call`: the sample still has to begin, with the phone. Ends the call for good. */
 type Props = { app: DayApp; other?(sample: string): void; call?: Calling };
@@ -48,7 +48,7 @@ export function DayPage({ app, other, call }: Props) {
   const [sided, side] = useState<string>();
   const [spoken, speak] = useState<Spoken | null>(null);
   /** Who could not help, and that in a sentence, so that the next eight begin with that. */
-  const [without, blame] = useState<{ who: string; says: string } | null>(null);
+  const [without, blame] = useState<Refusal | null>(null);
   const day = state?.day;
   const found = useMemo(() => (day ? problems(day) : []), [day]);
   // Something is broken, or the day is not yet what you asked for.
@@ -92,7 +92,10 @@ export function DayPage({ app, other, call }: Props) {
       () => {
         history.current.delete(no.id ?? no.to);
         listen(hears.current);
-        blame({ who: no.to, says: refusal(nameOf(state.day, no.to), no.refused) });
+        blame({
+          ...{ who: no.to, says: refusal(nameOf(state.day, no.to), no.refused) },
+          isAll: !no.refused.length,
+        });
         solve();
       },
       spoken ? 500 : 1900,

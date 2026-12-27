@@ -56,7 +56,8 @@ export function Bill() {
       <h2>What it cost</h2>
       <p>
         Hedra charged {money(kept.usd)} for the {kept.jobs} films we kept. Playing them again is free. The{" "}
-        {cut.jobs} takes we cut cost another {money(cut.usd)}.
+        {cut.jobs} takes we cut cost another {money(cut.usd)}, and {messages.length} films of typed messages{" "}
+        {money(models["hedra-avatar"].usd - kept.usd - cut.usd)}.
       </p>
       <Totals
         rows={{

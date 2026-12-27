@@ -61,7 +61,7 @@ export type Placed = {
   /** the name, from the middle of the toy */ tagX: number;
   row: 0 | 1;
 };
-type Standing = { id: string; name: string; at: number; isMoved: boolean };
+type Standing = { id: string; name: string; at: number; isMoved: boolean; off: boolean };
 
 /** A name is about this wide. It is a little generous, so that two never touch. */
 const halfOf = ({ name }: Standing) => Math.max(name.length * 7.6, 44) / 2 + 3;
@@ -71,7 +71,13 @@ export function place(things: readonly Standing[], width: number): Map<string, P
   for (const day of [0, 1]) {
     const all = things
       .filter(({ at }) => dayOf(at) === day)
-      .sort((a, b) => a.at - b.at || Number(b.isMoved) - Number(a.isMoved) || (a.id < b.id ? -1 : 1));
+      .sort(
+        (a, b) =>
+          a.at - b.at ||
+          Number(a.off) - Number(b.off) ||
+          Number(b.isMoved) - Number(a.isMoved) ||
+          (a.id < b.id ? -1 : 1),
+      );
     const xs = apart(
       all.map(({ at }) => ({ x: xOf(at, width), half: APART / 2 })),
       EDGE - APART / 2,

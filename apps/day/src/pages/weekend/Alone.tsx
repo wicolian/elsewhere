@@ -166,7 +166,7 @@ export function Alone({ mia, dad, isReady, isSmall, tell }: Props) {
             <button
               type="button"
               className={isBargain ? "go" : "secondary"}
-              disabled={isAsked || !isReady}
+              disabled={isAsked}
               onClick={() => saying.current?.say(SING)}
             >
               {SING}

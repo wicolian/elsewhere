@@ -1,4 +1,14 @@
-import { answersFirst, inside, letters, type Day, doThis, openingOf, problems, wayIn } from "day-rules";
+import {
+  answersFirst,
+  inside,
+  letters,
+  nameOf,
+  type Day,
+  doThis,
+  openingOf,
+  problems,
+  wayIn,
+} from "day-rules";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { once } from "../../../convex/same";
 import { inShort, isSad, pitch, stands } from "../../../convex/talk/pitch";
@@ -19,14 +29,14 @@ import { Stuck } from "./Stuck";
 import { differing, insteadOf, trade, type Trade } from "./trade";
 import { Versus, type Speaker } from "./Versus";
 import { Words, type Saying } from "./Words";
-import { bestOf, count, headline, isCompared, madeBy } from "./words";
+import { bestOf, count, doingWithout, headline, isCompared, madeBy, type Refusal } from "./words";
 
 type Props = {
   app: DayApp;
   real: Day;
   plans: Plan[];
   /** who just said that they can't, in a sentence, and their key */
-  without: { who: string; says: string } | null;
+  without: Refusal | null;
   /** `isSure`: on to the messages */
   open(key: string, isSure?: boolean): void;
   back(): void;
@@ -53,7 +63,14 @@ type Days = Record<string, Day>;
 type Had = { plan: Plan; day: Day; real: Day };
 
 export function Eight(props: Props) {
-  const { plans, app, real, without, back, said, help, takeBack } = props;
+  const { app, real, without, back, said, help, takeBack } = props;
+  const plans = useMemo(
+    () =>
+      without?.isAll
+        ? props.plans.map((plan) => ({ ...plan, doing: doingWithout(plan.doing, nameOf(real, without.who)) }))
+        : props.plans,
+    [props.plans, real, without],
+  );
   const ready = plans.filter((p) => p.doing === null).length;
   const done = isCompared(plans);
   // It stays on top while the eight work on something you asked, so the page does not jump under your finger.
@@ -593,8 +610,9 @@ function Row(props: RowProps) {
     ? "The rest of your day works"
     : isBack
       ? plan.name
-      : // On a typed day the plan has a sentence of its own, and it is better than one made from titles.
-        (real.friend && mark) || (trade?.gives ?? plan.name);
+      : // On a typed day the plan has a sentence of its own, and it is better than one made from titles. Before our pick is
+        // there no plan can be held against it, and then what it does says more than its name, which stands above.
+        (real.friend && mark) || (trade?.gives ?? mark ?? plan.name);
   const own = props.isBack && !isBack ? askedIn(real, day, plan) : mark === gives ? plan.name : mark;
   const look = (pending ? " working" : "") + (isBack ? " back" : "");
   if (mobile) {

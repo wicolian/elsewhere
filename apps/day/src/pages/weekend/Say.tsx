@@ -1,6 +1,6 @@
 // Say something to Dad, in your own words, typed or spoken. He answers, and does what he says.
 import { useQuery } from "convex/react";
-import { useImperativeHandle, useRef, useState, type Ref } from "react";
+import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { api } from "../../../convex/_generated/api";
 import { sentence } from "../../live/problem";
 import type { Voice } from "../../live/speech/useVoice";
@@ -36,10 +36,16 @@ export function Say({ ref, voice, ask, isReady, hasChoir, isOver, isSingAbove, s
   const [isOut, set] = useState(false);
   const [problem, tell] = useState<string | null>(null);
   const field = useRef<HTMLInputElement>(null);
+  const waiting = useRef<() => void>(undefined);
+  const latest = useRef(send);
+  latest.current = send;
+  useEffect(() => {
+    if (isReady) waiting.current?.();
+  }, [isReady]);
 
   const say = async (words: string) => {
     const said = words.trim();
-    if (!said || isOut || !isReady) return;
+    if (!said || isOut) return;
     write(said);
     set(true);
     ask(true);
@@ -48,7 +54,9 @@ export function Say({ ref, voice, ask, isReady, hasChoir, isOver, isSingAbove, s
       .querySelector(".dad-face")
       ?.scrollIntoView({ block: "nearest", behavior: isCalm() ? "auto" : "smooth" });
     try {
-      await send(said);
+      // Somebody is faster than their weekend. He hears it as soon as he is there.
+      if (!isReady) await new Promise<void>((there) => (waiting.current = there));
+      await latest.current(said);
       write("");
     } catch (error) {
       tell(sentence(error));
@@ -95,18 +103,18 @@ export function Say({ ref, voice, ask, isReady, hasChoir, isOver, isSingAbove, s
             said={(words) => void say(words)}
             begin={() => voice.ready()}
             tell={tell}
-            disabled={isOut || !isReady}
+            disabled={isOut}
           />
         )}
         {text && (
-          <button type="submit" className="go small" disabled={isOut || !isReady}>
+          <button type="submit" className="go small" disabled={isOut}>
             Say it
           </button>
         )}
       </div>
       <div className="weekend-ideas">
         {ideas.map((one) => (
-          <button key={one} type="button" disabled={isOut || !isReady} onClick={() => tap(one)}>
+          <button key={one} type="button" disabled={isOut} onClick={() => tap(one)}>
             {one}
           </button>
         ))}

@@ -9,7 +9,7 @@ import { count } from "./words";
 import { pickedUp, putDown } from "../home/pitch";
 
 /** Whoever has heard why sees the button count down. Any touch stops it. Everybody else goes on when they want to. */
-const LOOK_S = 14,
+const LOOK_S = 8,
   LINGERS_MS = 1500;
 
 /** Where the call is. The page keeps it, so that it goes on when the browser takes over from a server that has no day. */

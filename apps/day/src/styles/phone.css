@@ -192,10 +192,18 @@
     margin: 0;
     gap: 6px;
   }
+  /* "See your day" stands to the left of the face. */
+  .identity:has(.filmed) {
+    gap: 10px;
+    padding-left: 48px;
+  }
+  /* They look over the edge of their own phone, so that a person asks to be answered, and not a list. */
   .identity .filmed {
-    width: 56px;
-    height: 56px;
-    border-radius: 17px;
+    width: 96px;
+    height: 96px;
+    margin-top: -46px;
+    border-radius: 28px;
+    box-shadow: 0 0 0 4px white;
   }
   .day .bubble {
     margin: 16px 0 24px;

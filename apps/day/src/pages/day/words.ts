@@ -84,3 +84,17 @@ export function madeBy({ by, earlier, mind }: Pick<Plan, "by" | "earlier" | "min
 /** "2026-12-26" as "26 December". */
 const dateOf = (on: string) =>
   new Date(`${on}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" });
+
+/** `isAll`: a no to everything, and not only to one thing. */
+export type Refusal = { who: string; says: string; isAll: boolean };
+/**
+ * What a planner is doing, after somebody said that they can't. It goes one step at a time, and until the last one the old hours
+ * of whoever said no are still in its copy. Nobody reads that they do it after all.
+ */
+export function doingWithout(doing: string | null, name: string): string | null {
+  if (!doing) return doing;
+  const rest = doing
+    .split(/(?<=\.) /)
+    .filter((one) => !new RegExp(`^${name} (?!waits|happens)\\w+s\\b`).test(one));
+  return rest.join(" ") || `Looking for somebody instead of ${name}`;
+}

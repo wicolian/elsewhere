@@ -69,13 +69,19 @@
   scale: 1.08;
 }
 /* On a small face it sits in the corner, so that you still see who it is. */
-.friend:not(.first) .portrait svg,
-.missed.for-leo .who svg {
+.friend:not(.first) .portrait svg {
   inset: auto 4px 4px auto;
   margin: 0;
   width: 24px;
   height: 24px;
   padding: 5px;
+}
+.missed.for-leo .who svg {
+  inset: auto 6px 6px auto;
+  margin: 0;
+  width: 36px;
+  height: 36px;
+  padding: 8px;
 }
 .portrait .face {
   width: 82%;
@@ -103,6 +109,19 @@
   margin: 0;
   width: 100%;
   align-self: center;
+}
+/* The best is not one of the small ones. */
+.for-leo .who {
+  width: 104px;
+  height: 104px;
+}
+.for-leo .who img {
+  border-radius: 22px;
+}
+.for-leo b {
+  font-size: 19px;
+  line-height: 1.2;
+  letter-spacing: -0.03em;
 }
 .song {
   display: flex;
@@ -177,6 +196,13 @@
     grid-template-columns: minmax(0, 1fr);
     gap: 16px;
     margin: 8px auto 12px;
+  }
+  /* Whoever helps, then the song, then the others. */
+  .friends {
+    display: contents;
+  }
+  .friend:not(.first) {
+    order: 1;
   }
   .friend.first {
     gap: 16px;

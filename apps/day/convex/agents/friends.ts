@@ -18,7 +18,7 @@ import { internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 import type { ActionCtx } from "../_generated/server";
 import type { Pull } from "../crew";
-import { CHOOSE_MS, SPEND_PER_RUN, TOKENS_PER_WAY, WAY_MS } from "../limits";
+import { CHOOSE_MS, DOLLAR, SPEND_PER_RUN, TOKENS_PER_WAY, WAY_MS } from "../limits";
 import type { Model } from "../think";
 import type { Piece } from "../trace";
 import { askAFriend } from "../words/friend";
@@ -69,12 +69,24 @@ export async function askTheFriends(
     if (way) await pullIn(job, (way = eased(day, way)));
     return { job, way, spent };
   };
-  const all = await its.piece({ name: "eight friends think", op: "gen_ai.invoke_agent" }, () =>
-    Promise.all(jobs.map(think)),
+  const facts = { "gen_ai.request.model": model.modelId };
+  const all = await its.piece(
+    { name: "eight friends think", op: "gen_ai.invoke_agent", facts },
+    async (piece) => {
+      const thoughts = await Promise.all(jobs.map(think));
+      // How many, and what it cost. What they thought of stays here.
+      piece.note({
+        "day.friends": thoughts.length,
+        "day.friends.with_a_way": thoughts.filter(({ way }) => way).length,
+        "day.friends.dollars": thoughts.reduce((sum, { spent }) => sum + spent, 0) / DOLLAR,
+      });
+      return thoughts;
+    },
   );
   const made = all.flatMap(({ job, way }) => (way ? [{ job, way }] : []));
-  const chosen = await its.piece({ name: "which would you tell a friend?", op: "gen_ai.invoke_agent" }, () =>
-    choose(model, told, made),
+  const chosen = await its.piece(
+    { name: "which would you tell a friend?", op: "gen_ai.invoke_agent", facts },
+    () => choose(model, told, made),
   );
   const [first] = chosen.best;
   if (first !== undefined) {

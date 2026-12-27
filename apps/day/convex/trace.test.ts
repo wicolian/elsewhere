@@ -162,6 +162,10 @@ test("nor a word of a day that is told, read and planned by a friend, when one o
   const ask = await solved(day);
   await vi.waitFor(() => expect(of("day.ask")).toHaveLength(1), { timeout: 5_000 });
   expect(planned).toBeGreaterThanOrEqual(8);
+  // How many of the eight had an answer is told, and only that.
+  expect(spans().find(({ name }) => name === "eight friends think")?.attributes["day.friends"]?.value).toBe(
+    8,
+  );
   expect(sent.join()).not.toMatch(/fertility|maria|bank/i);
   for (const id of [day, ask, ME]) expect(sent.join()).not.toContain(id);
 });

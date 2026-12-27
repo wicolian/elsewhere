@@ -1,9 +1,11 @@
 // "Mum can get him, but she has to leave by four." The day is planned already, and now somebody answered. Whoever reads it says
 // who does what from now on, what is possible again, and which of the things a machine made of the words were never meant.
 import { handed } from "../favours.ts";
+import { literal } from "../literal.ts";
 import { HOME } from "../types.ts";
 import type { Block, Day, Firm, Minute, Person, Shock, Thing, Wanted } from "../types.ts";
 import { clock, nameOf } from "../words.ts";
+import { sharesAWord } from "./amiss.ts";
 import { minuteIn, written } from "./told.ts";
 import { Words } from "./words.ts";
 
@@ -192,6 +194,19 @@ export function tellChange(day: Day, read: Read, text: string): string {
   ].join("\n\n");
 }
 
+/** "Tess just wants me there for the dancing" lets you off what is Tess's. Nan's funeral is none of her business. */
+function mayLetOff(day: Day, one: Thing, text: string): boolean {
+  const said = day.people.filter(({ role, name }) => role !== "you" && isIn(text, name)),
+    others = day.people.filter(({ role, name }) => role !== "you" && isIn(one.title, name));
+  if (sharesAWord(one.title, text)) return true;
+  if (said.length) return said.some(({ key, name }) => isIn(one.title, name) || one.with.includes(key));
+  // "She only needs me for the dancing": whoever it is, nobody lets you off a funeral, or what is about two different people.
+  return others.length < 2 && !FAREWELL.test(one.title);
+}
+const isIn = (text: string, name: string) =>
+  new RegExp(`(?<!\\p{L})${literal(name)}(?!\\p{L})`, "iu").test(text);
+const FAREWELL = /\b(?:funeral|burial|cremation|wake|memorial)\b/i;
+
 /**
  * The reading with only what was meant, and with what nobody but a person would hear in the words. Hours count when they were
  * written, and names when somebody has them. Null when it knows no better than the machine did.
@@ -236,7 +251,10 @@ export function changedBy<Of extends Read>(
         ? [{ thing: one.key, start: begins, end: ends }]
         : [];
     }),
-    drops = sensed.drops.filter(isThere).map((n) => all[n - 1]!.key),
+    drops = sensed.drops
+      .flatMap((n) => all[n - 1] ?? [])
+      .filter((one) => mayLetOff(day, one, text))
+      .map(({ key }) => key),
     opens = sensed.opens.flatMap(({ n, from, until }) => {
       const one = all[n - 1],
         [first, last] = [at(from), at(until)];

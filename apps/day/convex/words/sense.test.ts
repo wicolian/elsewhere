@@ -177,6 +177,45 @@ test("a funeral and a wedding in two towns are a choice between the two, and wha
   ]);
 });
 
+test("a bride who lets you off her wedding does not let you off your Nan's funeral", async () => {
+  const thing = (key: string, title: string, start: string, said: string) => ({
+    ...{ key, title, start, said, place: "other", fixed: true },
+  });
+  const { id } = await typed(
+    TWO_TOWNS,
+    {
+      people: [{ name: "Tess", role: "adult", side: "home", helps: false }],
+      things: [
+        thing("funeral", "Nan's funeral", "13:00", "Nan's funeral is 1pm in Whangarei"),
+        thing("wedding", "Tess's wedding", "14:00", "Tess is getting married at 2pm in Hamilton"),
+        thing("tea", "Cup of tea at the hall", "15:00", "There's a cup of tea at the hall at 3"),
+        thing("reception", "Tess's reception", "17:30", "The reception starts at 5.30"),
+      ],
+    },
+    [{ minutes: 60 }, { minutes: 60 }, { minutes: 60 }, { minutes: 180 }],
+  );
+  answers = {
+    write: { people: [], things: [], questions: [], news: [] },
+    // Whoever answered took everything before the party off the day.
+    tell: { ...{ right: [], helps: [], hours: [], works: [], times: [], opens: [] }, drops: [1, 2, 3] },
+  };
+  const text = "Tess says she understands and just wants me there for the dancing";
+  await a.t.mutation(api.shocks.tell, { day: id, visitor: ME, text });
+  const { day } = await vi.waitFor(
+    async () => {
+      const now = await a.view(id);
+      expect(now.reading).toBe(false);
+      return now;
+    },
+    { timeout: 10_000, interval: 50 },
+  );
+  expect(day.things.filter(({ state }) => state === "on").map(({ title }) => title)).toEqual([
+    "Nan's funeral",
+    "Cup of tea at the hall",
+    "Tess's reception",
+  ]);
+});
+
 test("somebody says yes until half past twelve: they do it now, and what a machine made of that hour is not on the day", async () => {
   const { id, seen } = await typed(NIGHT, NIGHT_READ, [
     { minutes: 360 },

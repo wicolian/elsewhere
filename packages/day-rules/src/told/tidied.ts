@@ -178,6 +178,16 @@ const isOnlyTill = ({ said, from, until }: ToldNews) =>
   !new Words(said).hours().has(minuteIn(from)! % HALF_DAY);
 const kids = (name: string) => (MY_TWO.test(name) ? "kids" : name);
 
+/** "6:00 I finish the night shift": that is when it is over, and not when it begins. */
+function comesOff(one: ToldThing): Partial<ToldThing> {
+  const what = COMES_OFF.exec(one.title)?.groups?.what;
+  if (!what) return {};
+  const title = what[0]!.toUpperCase() + what.slice(1);
+  return one.start && !one.end ? { title, start: null, end: one.start } : one.end || one.by ? { title } : {};
+}
+const COMES_OFF =
+  /^(?:finish(?:ing)?|end|come off|get off|getting off) (?:the |my |a )?(?<what>(?:(?:first|second|last|night|day|early|late|morning|evening) )*(?:shift|nights)\b.*)$/i;
+
 /**
  * A reader writes down everything as something to do. "Head chef." is who is talking, the taxi to the hospital is the way there,
  * and while Dad is at his dialysis nobody sits next to him who only drives him. None of that is lost: it stays as words that
@@ -197,10 +207,11 @@ export function tidied(text: string, said: Told): Told {
       ...one,
       ...(one.with ? { with: one.with.map(kids) } : {}),
       ...(SEVEN_TILL_ELEVEN.test(one.said) ? { end: sameHalf(one) } : {}),
+      ...comesOff(one),
       // "Barber. booked 10 to 6." is not in the chair.
       ...(isTheirJob(one, text)
         ? { title: `${one.title} work`, place: "work" as const }
-        : { title: inFewer(one) }),
+        : { title: inFewer({ ...one, ...comesOff(one) }) }),
     })),
   };
   const hours = new Words(text).hours();

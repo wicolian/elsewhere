@@ -199,6 +199,21 @@ it("knows that whoever gets off nights at six worked last night, and is back in 
     });
 });
 
+it("knows that a shift you finish at six is over then, and that you sleep after it", () => {
+  const day = dayOf("06:00 I finish night shift at the laundry. 08:00-14:00 sleep. 22:00 night shift again", {
+    people: [],
+    things: [
+      thing("06:00 I finish night shift at the laundry", "Finish night shift at the laundry", {
+        ...{ place: "work", start: "06:00" },
+      }),
+      thing("08:00-14:00 sleep", "Sleep", { place: "home", start: "08:00", end: "14:00" }),
+      thing("22:00 night shift again", "Night shift at the laundry", { place: "work", start: "22:00" }),
+    ],
+  });
+  expect(day.things.map(({ end }) => end).sort((a, b) => a - b)[0]).toBe(6 * 60);
+  expect(problems(day)).toEqual([]);
+});
+
 it("makes the cupcakes in time for the bake sale, in as long as they take", () => {
   const text =
     "Theo has dentist at 3:40, Inez gets out of band at 4. Connie could get one of them, she needs her prescription before 6. 24 cupcakes for the bake sale, drop off is 5 to 6 at the gym. havent made any";

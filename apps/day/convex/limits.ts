@@ -65,8 +65,9 @@ export const PRICE_PER_TOKEN = { input: 3, output: 15 };
 /** The most one agent may spend, about ten times what it does. The ask sets this aside for all eight at once, and they give back what is left. */
 export const SPEND_PER_RUN = 0.004 * DOLLAR;
 export const SPEND_PER_DAY = DOLLAR;
-/** The purse holds that much for a busy day, and fills up again this slowly. So a month of models costs three and a half dollars at most. */
-const REFILL_PER_DAY = 0.08 * DOLLAR;
+/** The purse holds that much for a busy day, and fills up again this slowly. So a month of models costs a little over two dollars at
+ * most: at ten Convex would close the whole site, and not only the models. */
+const REFILL_PER_DAY = 0.04 * DOLLAR;
 /** Somebody says something to one planner, and it answers. */
 export const TALK_ROUNDS = 6,
   TALK_MS = 20_000,
@@ -89,7 +90,7 @@ export const SHOP_THINK_MS = 45_000,
   SHOP_CALLS = 40;
 export const SPEND_PER_JOB = 0.01 * DOLLAR,
   SHOP_SPEND_PER_DAY = 0.4 * DOLLAR,
-  SHOP_REFILL_PER_DAY = 0.03 * DOLLAR;
+  SHOP_REFILL_PER_DAY = 0.01 * DOLLAR;
 
 /** An agent from outside (`shop/guest.ts`) is let in for this long, and says so much in one request at most. */
 export const GUEST_LIFE_MS = 30 * MINUTE,

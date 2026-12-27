@@ -326,8 +326,16 @@ export function sensibly<Of extends Read>(
       isOnlyBeingThere(all, one) ||
       [...waits.values()].some(({ by }) => by === one.key) ||
       lost.has(one.key) ||
+      isTwice(all, one) ||
       (about.get(one.key)?.none === true && isNothing(all, one)),
     gone = new Set(all.filter(isGone).map(({ key }) => key));
+
+  /** You are in your shop without any power as well. It is the soldering that has to wait. */
+  const staysOpen = (key: string, why: string) =>
+    /\b(?:electric\w*|power|water|internet|wi-?fi)\b/i.test(why) &&
+    all.some(
+      (one) => one.key === key && one.place === "work" && one.doer === "you" && AT_WORK.test(one.title),
+    );
 
   // "No power from nine to one": after one it can be done, and nobody has to find another day for it.
   const hours = new Words(text).hours();
@@ -340,6 +348,7 @@ export function sensibly<Of extends Read>(
         from !== null &&
         until !== null &&
         from < until &&
+        !staysOpen(thing, why) &&
         [from, until].every((at) => hours.has(at % HALF_DAY)) &&
         !shock!.rides?.includes(thing) &&
         missing({ stuck: why, state: "on" }) === null
@@ -522,7 +531,12 @@ export function sensibly<Of extends Read>(
         travel,
       ),
       (all) => all.every(({ can }) => can?.length) && all.some(({ key }) => about.get(key)?.hit),
-      (key) => !!shock && JSON.stringify(shock).includes(`"${key}"`),
+      (key) =>
+        !!shock &&
+        JSON.stringify({
+          ...shock,
+          stuck: shock.stuck.filter(({ thing, why }) => !staysOpen(thing, why)),
+        }).includes(`"${key}"`),
     );
   // Whoever begins at one can be asked to come sooner. They are no less asked than for any other favour.
   const starts = (one: Person) =>
@@ -583,7 +597,9 @@ export function sensibly<Of extends Read>(
             : one;
         }),
       stuck: [
-        ...shock.stuck.filter(({ thing }) => isStuck(thing) && !offs.has(thing)),
+        ...shock.stuck.filter(
+          ({ thing, why }) => isStuck(thing) && !offs.has(thing) && !staysOpen(thing, why),
+        ),
         ...lost.values(),
         ...without,
       ],
@@ -636,7 +652,7 @@ const RIDE =
   CANCELLED = /\b(?:cancel\w*|no driver|(?:not|n['’]t|never) (?:coming|come|turn(?:ing)? up))\b/i,
   RIGHT_AFTER = 60;
 
-const MINDS = /^(?:look after|mind|watch|stay (?:home )?with|be (?:at )?home with)\b/i;
+const MINDS = /^(?:look after|care for|take care of|mind|watch|stay (?:home )?with|be (?:at )?home with)\b/i;
 /** Nobody looks after Bo at home while he still waits at the nursery. It begins when he has been fetched and is there. */
 function onceFetched(
   one: Thing,
@@ -763,6 +779,15 @@ const inTime = (all: Thing[], isGuessed: (one: Thing) => boolean, travel: Minute
     return there > one.start && one.end - there >= 10 ? { ...one, start: there } : one;
   });
 
+/** Written down once by whoever read it, and once more by whoever looked it over. */
+const isTwice = (all: readonly Thing[], one: Thing) =>
+  all.some(
+    (other, i) =>
+      i < all.indexOf(one) &&
+      same(other.title, one.title) &&
+      other.start === one.start &&
+      other.doer === one.doer,
+  );
 /** You are in your own shop from eight, and the repair is one of the things that you do there. */
 const yourPlace = (all: Thing[], isGuessed: (one: Thing) => boolean): Thing[] => {
   const isYours = ({ place, doer }: Thing) => place === "work" && doer === "you",

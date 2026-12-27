@@ -226,6 +226,10 @@ function whatTheyDo(
       { who: first!, n: lost + 1, how: "drives" },
       ...meant.filter(({ who, n }) => n !== lost + 1 && !same(who, first!)),
     ];
+  // "Mum can get him": she fetches him, also when whoever read it only thought of the hours after that.
+  const [fetch, ...more] = all.flatMap((one, i) => (needs(one) && FETCHES.test(one.title) ? [i + 1] : []));
+  if (fetch && !more.length && GETS.test(text) && meant.length && !meant.some(({ n }) => n === fetch))
+    return [{ who: meant[0]!.who, n: fetch, how: "does" }, ...meant];
   if (helps.some(isMeant) || !YES.test(text)) return meant;
   const open = all.flatMap((one, i) =>
       needs(one) && one.doer === "you" && !one.firm.includes("who") ? [i + 1] : [],
@@ -234,6 +238,8 @@ function whatTheyDo(
     [who, ...others] = [...new Set([...hours, ...helps.map((one) => one.who)])];
   return who && !others.length && open.length === 1 ? [{ who, n: open[0]!, how: "does" }] : meant;
 }
+const FETCHES = /^(?:pick up|collect|fetch|get)\b/i,
+  GETS = /\bcan (?:get|fetch|collect|pick up|pick) (?:him|her|them|it)\b/i;
 const LENDS = /\b(?:lends?|lending|borrow|loan(?:s|ing)?)\b/i,
   DOES_IT = /\b(?:does it|do it|do that|for me|instead of me|take over|takes over)\b/i;
 
@@ -292,7 +298,7 @@ const DANCING = /\b(?:just|only)\b[^.]*\b(?:dancing|the dance|the disco)\b/i,
 /** It may go on for longer than we thought. */
 const isPartOf = (one: Thing, part: Minute) =>
   part > one.start && part < Math.max(one.end, PARTY.test(one.title) ? one.start + 4 * 60 : 0);
-const LOOKS_AFTER = /^(?:look after|mind|watch|stay with|sit with|be with)\b/i;
+const LOOKS_AFTER = /^(?:look after|care for|take care of|mind|watch|stay with|sit with|be with)\b/i;
 
 /** "Tess just wants me there for the dancing" lets you off what is Tess's. Nan's funeral is none of her business. */
 function mayLetOff(day: Day, one: Thing, text: string): boolean {

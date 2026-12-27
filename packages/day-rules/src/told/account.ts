@@ -67,6 +67,8 @@ const CAN_DRIVE = /\bcan (?:drive|take|bring|give)\b/i,
   NOT = /\b(?:not|no(?![ -]one)|never|without)\b|n['’]?t\b/i,
   ONLY_ME =
     /\b(?:only (?:one|person) (?:who|that)|(?:nobody|no one|no-one) else|(?:has|have|needs?) to be (?:me\b|the one\b)|only (?:i|me)\b)/i;
+const IS_AT_IT =
+  /\b(?:i['’]?m|i am|we['’]?re|we are)\b(?: \S+){0,2} (?:on (?:shift|duty|call)|at work|working|in work)\b|^(?:on shift|on duty|at work)\b/i;
 const HAS_TO_BE_ME = /\b(?:has|have|needs?|got|gotta) (?:to )?be (?:me\b|the one\b)/i;
 const CAR = /\b(?:car|van|bike|motorbike)\b/i;
 const SITTER = /^(?:the |our |my )?(?:baby.?sitter|sitter|nanny|au pair|child.?minder|carer)$/i;
@@ -109,6 +111,9 @@ const titleOf = (given: string) => {
 const HOW_FAR =
     /\b\d+ ?(?:min(?:ute)?s?|hours?|hrs?)(?:['’]s?)? (?:drive|walk|ride|away|by (?:car|bus|train|bike))\b/i,
   LONGER = /\b(?:now|today|longer|instead|traffic|jam|snow|ice|strike|closed|slow\w*)\b/i;
+/** Somebody else who never drives. "I can't drive" is another matter, and so is "my husband has the car". */
+const THEY_DO_NOT_DRIVE =
+  /^(?!.*\b(?:i|i['’]?m|we|my car|the car|our car|van)\b).*\b(?:(?:does ?n['’]?t|does not)|\b(?:she|he|they|mum|mom|dad|gran\w*|nan) (?:can ?n?['’]?t|cannot)) drive\b/i;
 /** The car can't. You can, on foot. */
 const CAR_IS_AWAY =
   /\b(?:my|the|our) (?:car|van|truck)(?:['’]s| is| will be)? (?:still )?(?:at|in|with) the (?:shop|garage|mechanic\w*|dealer\w*)\b/i;
@@ -526,6 +531,10 @@ class Accountant {
         guessed: { start: false, end: end === null && !isFirm && said_ === null && !isDrive },
       };
     }
+    const now = nowIn(this.#before);
+    // "It is half past nine and I'm on shift till three": they are there now, and nobody has to guess when that began.
+    if (by !== null && now >= DAWN && by - now >= HOUR && IS_AT_IT.test(told.said) && !told.start)
+      return { thing: { ...thing, start: now, end: by }, guessed: { start: false, end: false } };
     if (by !== null) {
       // "On shift til 12.30": nobody said that it began in the middle of the night.
       const begins =
@@ -925,6 +934,8 @@ class Accountant {
       }
       case "noRide": {
         if (CAN_DRIVE.test(news.said) && !NOT.test(news.said)) return;
+        // "Mum can get him but she doesn't drive": that says nothing about your own car.
+        if (THEY_DO_NOT_DRIVE.test(news.said)) return;
         // Whoever has no money for a taxi takes the bus, as every day.
         if (NO_MONEY.test(news.said)) return;
         // They bring it there themselves today, so the rest of the day was planned without it.

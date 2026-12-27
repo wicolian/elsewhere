@@ -23,3 +23,21 @@ export function judge(his: readonly His[], moved: string, refused: number): Line
   if (inWay.length) return "clash";
   return isDinner && thing.at % DAY >= NIGHT ? "late" : "works";
 }
+
+/**
+ * All that was moved, and `last` first of it. When that one is fine, he still minds what does not fit from before: a yes is to
+ * the whole weekend. `about` is the one he speaks of.
+ */
+export function judgeAll(
+  his: readonly His[],
+  was: ReadonlyMap<string, number>,
+  last: string,
+  refused: number,
+): { line: Line; about: string } {
+  const moved = his.filter(({ id, at }) => id !== last && was.has(id) && was.get(id) !== at);
+  for (const about of [last, ...moved.map(({ id }) => id)]) {
+    const line = judge(his, about, refused);
+    if (line !== "works") return { line, about };
+  }
+  return { line: "works", about: last };
+}

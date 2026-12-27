@@ -122,7 +122,7 @@ function Missed() {
     <button
       type="button"
       className="missed"
-      aria-label="Play the missed call from Leo’s school"
+      aria-label="Play the call from Leo’s school"
       onClick={() => open(true)}
     >
       <span className="who">
@@ -132,7 +132,7 @@ function Missed() {
         </svg>
       </span>
       <span>
-        <b>Missed call from Leo’s school</b>
+        <b>Leo’s school called</b>
         <span>“{wordsOf("school")}”</span>
       </span>
     </button>

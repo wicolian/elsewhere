@@ -133,7 +133,8 @@ export function decision(real: Day, day: Day): string | null {
 /** Who does now what somebody said no to: "You have Leo now, not Dad". */
 export function insteadOf(real: Day, day: Day, who: string): string | null {
   const gone = shifts(real).filter(({ doer }) => doer === who);
-  if (!gone.length) return null;
+  // Whoever said no to a part of it and still helps with the rest has not been replaced.
+  if (!gone.length || shifts(day).some(({ doer }) => doer === who)) return null;
   const now = shifts(day).filter(
     ({ doer, from, until }) => doer !== who && gone.some((g) => from < g.until && until > g.from),
   );

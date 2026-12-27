@@ -191,6 +191,36 @@ test("our Dad says why it does not work and takes it to five, and only Mia makes
   expect(await hourOf(DAD, "Dinner")).toBe(FIVE);
 });
 
+test("our Dad says yes to all that was moved, and not only to what was moved last", async () => {
+  await drag(MIA, "Dinner", at(0, 10));
+  expect((await see(DAD)).said!.line).toBe("football");
+  // The swim is fine there, and dinner is still in the middle of football.
+  await drag(MIA, "Swim", at(1, 14), "open");
+  expect((await see(DAD)).said!.line).toBe("football");
+  expect((await see(MIA)).ifs[0]!.yes.other).toBe(false);
+  // While he explains that it is choir, something else moves. He still takes dinner to five, and not what moved last.
+  await drag(MIA, "Dinner", SUNDAY_7, "open");
+  await drag(MIA, "Football", at(0, 12), "open");
+  expect((await see(MIA)).ifs[0]!.yes.other).toBe(false);
+  await a.pass(8_000);
+  const [open] = (await see(MIA)).ifs;
+  expect(open!.yes.other).toBe(true);
+  expect(open!.things.find(({ name }) => name === "Dinner")!.at).toBe(FIVE);
+});
+
+test("an idea that ends where it began takes nothing from what is real", async () => {
+  await drag(MIA, "Dinner", FIVE);
+  await answer(MIA, "yes");
+  await drag(MIA, "Swim", at(1, 9));
+  await press(MIA, a.t.mutation(ifs.end, { seat: MIA, on: (await see(MIA)).ifs[0]!.id }));
+  expect((await see(MIA)).last).toMatchObject({ state: "real", canUndo: true });
+  // Dad takes it from his choir to five, where it is already.
+  await drag(MIA, "Dinner", SUNDAY_7);
+  await a.pass(6_000);
+  expect((await see(MIA)).ifs).toEqual([]);
+  expect((await see(MIA)).last).toMatchObject({ state: "real", canUndo: true });
+});
+
 test("Dad is whose phone is here, and never somebody's who has left", async () => {
   const isWith = async () => {
     const { dad, isDadHere, phones } = await see(DAD);

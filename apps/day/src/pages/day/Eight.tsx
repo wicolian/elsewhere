@@ -1,4 +1,4 @@
-import { answersFirst, inside, type Day, doThis, openingOf, problems, wayIn } from "day-rules";
+import { answersFirst, inside, letters, type Day, doThis, openingOf, problems, wayIn } from "day-rules";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { once } from "../../../convex/same";
 import { inShort, isSad, pitch, stands } from "../../../convex/talk/pitch";
@@ -443,7 +443,7 @@ function Best(props: BestProps) {
   const swap = without && !pending ? insteadOf(then, day, without.who) : null;
   const because = swap ?? only;
   /** On a sample day the best part comes after the button: they may say no. */
-  const next = app.state!.sample && answersFirst(day, plan.letters)?.to;
+  const next = app.state!.sample && answersFirst(day, letters(then, day))?.to;
   const asks = day.people.find(({ key }) => key === next);
   /** What its planner is telling you right now */
   const [own, point] = useState<Saying>(null);

@@ -8,6 +8,10 @@
   --grass: #b9d58c;
   --paint: 900ms;
 }
+/* A toy at nine in the evening reaches over the edge of a phone. */
+.weekend-page {
+  overflow-x: clip;
+}
 .weekend-page main {
   padding: 4px 0 64px;
 }
@@ -104,6 +108,7 @@
 
 /* Dad */
 .dad {
+  scroll-margin-top: 12px;
   display: grid;
   grid-template-columns: 196px minmax(0, 1fr);
   align-items: center;

@@ -44,6 +44,11 @@ export function After({ app, spoken, speak }: Props) {
   }, [letters]);
   const person = day.people.find((p) => p.key === answered);
   const phone = wait && (!isAway || spoken);
+  // The phone is long, and what comes after it begins at the top.
+  const isPhone = !!phone;
+  useEffect(() => {
+    if (!isPhone) window.scrollTo(0, 0);
+  }, [isPhone]);
   const isOver =
     !!sample &&
     !!letters.length &&

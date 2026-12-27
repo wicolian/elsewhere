@@ -5,10 +5,11 @@ import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import { internalMutation } from "../_generated/server";
+import { worlds } from "../elsewhere";
 import { isOpen, isPrivate, movedIn, pictureOf, thingsIn } from "./door";
-import type { If } from "./door";
+import type { If, Thing } from "./door";
 import { FIVE } from "./fit";
-import { judge } from "./judge";
+import { judgeAll } from "./judge";
 import { LINES } from "./lines";
 import type { Line } from "./lines";
 
@@ -27,18 +28,13 @@ export async function answer(ctx: MutationCtx, one: If, weekend: Doc<"weekends">
   const [real, things] = [await thingsIn(ctx, weekend._id), await thingsIn(ctx, weekend._id, one.world)];
   const thing = things.find(({ _id }) => _id === one.last);
   if (!thing) return;
-  const line = judge(
-      things
-        .filter(({ who }) => who.includes("dad"))
-        .map((one) => ({ ...one, id: one._id, isPrivate: isPrivate(one) })),
-      thing._id,
-      weekend.refused,
-    ),
+  const { line, about } = askHim(real, things, thing._id, weekend.refused),
     picture = pictureOf(movedIn(real, things));
   const isYes = line === "works";
   const others = one.yes.filter(({ who }) => who !== "dad");
   await ctx.db.patch("weekendIfs", one._id, {
     opened: true,
+    last: about,
     yes: isYes ? [...others, { who: "dad" as const, picture, skip: false }] : others,
   });
   if (line === "choir" || line === "again") {
@@ -46,6 +42,14 @@ export async function answer(ctx: MutationCtx, one: If, weekend: Doc<"weekends">
     await ctx.scheduler.runAfter(LINES[line].until, internal.weekend.dad.take, { on: one._id, picture });
   }
   await say(ctx, weekend._id, line);
+}
+
+function askHim(real: Thing[], things: Thing[], last: Thing["_id"], refused: number) {
+  const his = things
+    .filter(({ who }) => who.includes("dad"))
+    .map((one) => ({ ...one, id: one._id, isPrivate: isPrivate(one) }));
+  const { line, about } = judgeAll(his, new Map(real.map(({ _id, at }) => [_id, at])), last, refused);
+  return { line, about: about as Thing["_id"] };
 }
 
 /** He drags it to five himself, unless something has moved since he said so. */
@@ -57,9 +61,24 @@ export const take = internalMutation({
     if (!now) return;
     const { one, weekend } = now;
     await ctx.runMutation(internal.weekend.things.put, { thing: one.last, at: FIVE, world: one.world });
-    const picture = pictureOf(
-      movedIn(await thingsIn(ctx, weekend._id), await thingsIn(ctx, weekend._id, one.world)),
-    );
+    const real = await thingsIn(ctx, weekend._id),
+      things = await thingsIn(ctx, weekend._id, one.world),
+      moved = movedIn(real, things);
+    // It is at five for real already, so there is nothing left to say yes to.
+    if (!moved.length) {
+      await worlds.discard(ctx, one.world);
+      await ctx.db.patch("weekendIfs", one._id, {
+        ...{ state: "back", closed: { at: Date.now(), by: "dad", moved: [], skipped: [] } },
+      });
+      return await say(ctx, weekend._id, "back");
+    }
+    // Something else was moved, too, and that does not fit yet.
+    const { line, about } = askHim(real, things, one.last, weekend.refused);
+    if (line !== "works") {
+      await ctx.db.patch("weekendIfs", one._id, { last: about });
+      return await say(ctx, weekend._id, line);
+    }
+    const picture = pictureOf(moved);
     await ctx.db.patch("weekendIfs", one._id, {
       yes: [...one.yes.filter(({ who }) => who !== "dad"), { who: "dad", picture, skip: false }],
     });

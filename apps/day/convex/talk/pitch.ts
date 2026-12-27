@@ -255,7 +255,12 @@ export function pitch(key: string, real: Day, day: Day, made: Made): string {
     const own = says.couldnt(facts);
     return big && !own.includes(big) && own.length < LONG ? `${own} ${big}` : own;
   }
-  const no = saidNo(real),
+  const said = saidNo(real),
+    // "Dad is out" is not true of somebody who said no to lunch and has Leo all the same.
+    no =
+      said && day.things.some(({ state, doer }) => state === "on" && nameOf(day, doer) === said)
+        ? null
+        : said,
     own = says.did(facts);
   const isSaid =
     facts.online && own.includes("sofa") && facts.decision?.startsWith(upper(nameThing(facts.online)));

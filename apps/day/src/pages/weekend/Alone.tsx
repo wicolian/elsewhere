@@ -8,6 +8,7 @@ import { DAY } from "../../../convex/weekend/fit";
 import type { Tell } from "../../live/problem";
 import { useVoice } from "../../live/speech/useVoice";
 import { visitor } from "../../live/visitor";
+import { isCalm } from "../day/films";
 import { NEXT } from "../home/pitch";
 import { Board, type Toy } from "./Board";
 import { Dad, DADS_FACE, lineOf } from "./Dad";
@@ -44,7 +45,10 @@ export function Alone({ mia, dad, isReady, isSmall, tell }: Props) {
   const isWithHisEyes = isSmall && (isHis || hasGiven) && mine.isIf;
   // Next to yours stands his weekend, without what he has not told you.
   const hasTold = his.refused > 0 || hasGiven || isAboutChoir;
-  const cake = useMeanwhile(news, mine.isIf);
+  // Once the cake itself is in your hand, where Jo has put it is old news.
+  const isCakeMoved = mine.moved.some(({ by }) => by);
+  const came = useMeanwhile(news, mine.isIf),
+    cake = isCakeMoved ? null : came;
 
   const own = mine.inWay.find((one) => one.isPrivate) ?? null;
   const isYes = !!idea?.yes.other && !trying;
@@ -85,6 +89,14 @@ export function Alone({ mia, dad, isReady, isSmall, tell }: Props) {
   const [isLoud, setLoud] = useState(false);
   // He says goodbye first, and then the story goes on: his phone rings. Whoever talks to him has him back.
   const isRinging = useAfter(isReal && words === null, GOODBYE_MS);
+  // What he answers stands above what you typed, on a small phone perhaps out of sight.
+  const isAnswer = words !== null && isSmall;
+  useEffect(() => {
+    if (isAnswer)
+      document
+        .querySelector(".dad")
+        ?.scrollIntoView({ block: "nearest", behavior: isCalm() ? "auto" : "smooth" });
+  }, [isAnswer, turn]);
   const film = (
     <Dad
       {...(isRinging ? { ...lineOf("phone"), rings: true, isUnasked: true } : said)}
@@ -120,7 +132,7 @@ export function Alone({ mia, dad, isReady, isSmall, tell }: Props) {
           <Under
             scene={mine}
             own={own?.name ?? null}
-            news={news}
+            news={isCakeMoved ? null : news}
             cake={cake}
             isReal={isReal}
             isHis={isWithHisEyes}

@@ -34,8 +34,10 @@ export const see = query({
       phones: phones.filter(({ person, away }) => person === me && !away).length,
       now: real.filter(({ who }) => who.includes(me)).map(told),
       ifs: await Promise.all(ifs.filter(isOpen).map((one) => tellIf(ctx, found, one, real))),
+      // With our own Dad an idea that was put away takes nothing from what is real: how to undo it, and how the story goes on.
       last: tellLast(
-        ifs.find(({ closed }) => closed),
+        (weekend.dad === "played" && ifs.find(({ state }) => state === "real" || state === "undone")) ||
+          ifs.find(({ closed }) => closed),
         real,
         me,
       ),

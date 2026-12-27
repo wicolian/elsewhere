@@ -1,7 +1,7 @@
 // From what the server says to what stands on the board, with whatever is under the finger on top.
 import { useEffect, useRef, useState } from "react";
 import { meet } from "../../../convex/weekend/fit";
-import { judge } from "../../../convex/weekend/judge";
+import { judgeAll } from "../../../convex/weekend/judge";
 import type { Line } from "../../../convex/weekend/lines";
 import type { Toy } from "./Board";
 import { atOf, xAt, HEIGHT } from "./places";
@@ -77,7 +77,13 @@ export function sceneOf(seen: Seen, idea: Idea | null, trying: Trying | null, fr
     one.id === trying?.thing ? { ...one, at: trying.at } : one,
   );
   const moved = all.filter(({ id, at }) => was.has(id) && was.get(id) !== at);
-  const inWay = all.filter((one) => !moved.includes(one) && moved.some((other) => meet(one, other)));
+  // Of two that were both moved the one that came first is in the way.
+  const last = trying?.thing ?? idea?.last;
+  const inWay = all.filter(
+    (one) =>
+      (!moved.includes(one) || one.id !== last) &&
+      moved.some((other) => other !== one && (!moved.includes(one) || other.id === last) && meet(one, other)),
+  );
   const toys = all.map((one): Toy => {
     const isMoved = moved.includes(one) || one.id === trying?.thing;
     const look = inWay.includes(one)
@@ -100,11 +106,12 @@ export function useDad(his: Seen, idea: Idea | null, trying: Trying | null, isHe
   const [ahead, guess] = useState<{ line: Line; n: number } | null>(null);
   const under =
     trying && his.now.find(({ id }) => id === trying.thing)?.at !== trying.at
-      ? judge(
+      ? judgeAll(
           (idea?.things ?? his.now).map((one) => (one.id === trying.thing ? { ...one, at: trying.at } : one)),
+          new Map(his.now.map(({ id, at }) => [id, at])),
           trying.thing,
           his.refused,
-        )
+        ).line
       : null;
   const wasHeld = useRef(false);
   useEffect(() => {

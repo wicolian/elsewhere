@@ -124,7 +124,7 @@ export const canGoOnline = (day: Day, thing: Thing) =>
   CAN_GO_ONLINE.has(kindOf(thing.title)?.place ?? thing.place);
 /** Nobody has the whole team over for lunch because the plumber is late. */
 const WITH_A_CROWD =
-  /\b(?:team|staff|office|company|client|customer|rehearsal|wedding|charity|class|leaving|networking)\b/i;
+  /\b(?:team|staff|office|company|client|customer|rehearsal|wedding|charity|class|leaving|networking|whole family|\d0th)\b/i;
 export const canBeAtHome = (day: Day, thing: Thing) =>
   !isFixed(day, thing, "place") &&
   !awayAt(day, thing) &&

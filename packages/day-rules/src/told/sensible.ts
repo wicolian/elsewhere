@@ -434,7 +434,10 @@ export function sensibly<Of extends Read>(
       ...one,
       firm: [...firm],
       ...(isWindow
-        ? { end: one.start + (lasts ?? A_WHILE), due: { by: now.end, to: null, shuts: true as const } }
+        ? {
+            end: one.start + (lasts ?? A_WHILE),
+            due: { by: shutsAt(text, now), to: null, shuts: true as const },
+          }
         : lasts !== null && isOpenEnded(told, one)
           ? {
               end: isMoved ? one.start + lasts : one.start + lengthOf(one, lasts),
@@ -565,6 +568,18 @@ const NOT_BEFORE =
 /** "Look after Bo" has Bo in it, however short a name is. */
 const isNamed = (name: string, title: string) =>
   sharesAWord(name, title) || new RegExp(`\\b${literal(name)}\\b`, "i").test(title);
+/** The bakery shuts at four, also when lunch at one is all that we had room for. An hour that they gave stays. */
+function shutsAt(text: string, { start, end }: Thing): Minute {
+  const words = new Words(text);
+  if (words.hours().has(end % HALF_DAY)) return end;
+  const shuts = words
+    .clocks()
+    .filter(({ from }) => /\b(?:shuts?|clos(?:es?|ing))\b[^.,;\d]*$/i.test(text.slice(0, from)))
+    .map(({ at }) => (at <= start ? at + HALF_DAY : at));
+  return new Set(shuts).size === 1 && shuts[0]! > end && shuts[0]! <= DAY_LASTS ? shuts[0]! : end;
+}
+const DAY_LASTS = 24 * 60;
+
 const MINDS = /^(?:look after|mind|watch|stay (?:home )?with|be (?:at )?home with)\b/i;
 /** Nobody looks after Bo at home while he still waits at the nursery. It begins when he has been fetched and is there. */
 function onceFetched(

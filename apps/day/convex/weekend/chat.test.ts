@@ -92,6 +92,16 @@ test("the hour he says for something is the hour it moves to", async () => {
   expect(await dad("Lunch after football?", "Football ends at twelve, so lunch at noon.", lunch)).toBe(null);
 });
 
+test("he names no half hours, and does not speak of dinner after the choir that he gives up for it", async () => {
+  const asked = "What if we all come to your choir, then eat at 8:30?",
+    skip = { hour: 20, skipChoirFor: "we all come" };
+  expect(await dad(asked, "Sunday at eight thirty, then.", skip)).toMatch(/no half past/);
+  expect(await dad(asked, "Sunday at eight, after my choir.", skip)).toMatch(/Keep choir/);
+  expect(await see(DAD)).toMatchObject({ said: null, ifs: [] });
+  expect(await dad(asked, "You’d come? Then dinner at five, and choir after it.", { hour: 17 })).toBe(null);
+  expect((await see(DAD)).ifs[0]!.things.find(({ name }) => name === "Choir")!.off).toBe(false);
+});
+
 test("his yes was for the hour they talked about, and is gone when she names another one", async () => {
   expect(await dad("Sunday at five?", "Five it is.", { hour: 17 })).toBe(null);
   expect(await dad("Lovely, one more thing: bring the bread", "With butter.")).toBe(null);

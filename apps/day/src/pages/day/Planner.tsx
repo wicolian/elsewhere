@@ -11,9 +11,19 @@ import { OnFilm } from "./Crew";
 import { filmOf } from "./pitches";
 import { timeFor, Words } from "./Words";
 
-type Props = { app: DayApp; plan: Plan; real: Day; day: Day; tell(problem: string): void };
+type Props = {
+  app: DayApp;
+  plan: Plan;
+  real: Day;
+  day: Day;
+  /** What does not work in it since they changed something. Then the plan can't be kept, and it says so itself. */
+  why?: string;
+  tell(problem: string): void;
+};
+/** Whether anybody says a word here. */
+export const speaks = ({ talk, state }: DayApp) => !!talk && (state!.mine || !!talk.aloud);
 /** Whoever made this plan. Say what should be different, and it changes its plan and answers. */
-export function Planner({ app, plan, real, day, tell }: Props) {
+export function Planner({ app, plan, real, day, why, tell }: Props) {
   const { hears, talk } = app;
   const [text, write] = useState("");
   const [isThinking, think] = useState(false);
@@ -27,10 +37,11 @@ export function Planner({ app, plan, real, day, tell }: Props) {
   );
   // It only knows that the hours would fit. "Can the work meeting be later?" is no question on the day a dog dies.
   const hint = useMemo(() => (real.friend ? null : worthSaying(real, day)), [real, day]);
-  if (!talk) return null;
+  if (!talk || !speaks(app)) return null;
   const canTalk = app.state!.mine;
   const { aloud } = talk;
-  if (!canTalk && !aloud) return null;
+  /** Its cheerful line is not true any more. What it has just said about the trouble still is. */
+  const trouble = answer && !answer.changed ? undefined : why;
 
   const speak = (what: "pitch" | "own") =>
     voice.say(() => aloud!(plan.key, what)).catch((error) => tell(sentence(error)));
@@ -69,7 +80,7 @@ export function Planner({ app, plan, real, day, tell }: Props) {
           },
     );
   };
-  const hear = aloud && !answer?.isMute && !isThinking && (
+  const hear = aloud && !trouble && !answer?.isMute && !isThinking && (
     <button
       type="button"
       className="quiet"
@@ -84,7 +95,7 @@ export function Planner({ app, plan, real, day, tell }: Props) {
   );
 
   const isSaying = voice.state === "saying";
-  const own = answer?.own ?? words ?? plan.says;
+  const own = trouble ?? answer?.own ?? words ?? plan.says;
   /** Of what it says out loud its own line is only the beginning. */
   const share = answer?.aloud ? own.length / answer.aloud.length : 1;
   // Nobody hears an answer to what was typed. It comes up all the same, as fast as you read.
@@ -100,7 +111,7 @@ export function Planner({ app, plan, real, day, tell }: Props) {
           does={isSaying ? "talk" : isMoving ? "nod" : null}
           ended={() => move(false)}
           voice={voice}
-          filmed={answer ? null : words && filmOf(plan.key, words)}
+          filmed={answer || trouble ? null : words && filmOf(plan.key, words)}
         />
         <div className="says" role="status">
           {isThinking ? (
@@ -111,11 +122,11 @@ export function Planner({ app, plan, real, day, tell }: Props) {
             </span>
           ) : (
             <>
-              <p className="own">
+              <p className={trouble ? "own wrong" : "own"}>
                 <Words says={own} lasts={lasts} />
               </p>
-              {answer?.facts && <p className="facts">{answer.facts}</p>}
-              {answer?.changed && <p className="facts">{answer.follows}</p>}
+              {!trouble && answer?.facts && <p className="facts">{answer.facts}</p>}
+              {!trouble && answer?.changed && <p className="facts">{answer.follows}</p>}
             </>
           )}
         </div>
@@ -126,7 +137,7 @@ export function Planner({ app, plan, real, day, tell }: Props) {
               Undo
             </button>
           )}
-          {!answer && !isThinking && !voice.state && canTalk && hint && (
+          {!answer && !trouble && !isThinking && !voice.state && canTalk && hint && (
             <button type="button" className="chip" onClick={() => void ask(hint, false)}>
               {hint}
             </button>

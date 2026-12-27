@@ -63,6 +63,18 @@ const CAN_BE_AT_HOME: ReadonlySet<PlaceKind> = new Set(["food", "cafe", "party"]
 export const canHelp = (person: Person | undefined) => person?.role === "you" || person?.role === "adult";
 /** Whoever does it cannot get there any more. Another time does not help: they need a taxi, or somebody who drives them. */
 export const hasNoRide = (thing: Thing) => thing.ride === "lost" && thing.stuck !== null;
+/** On a day in your own words the trouble is told in words, too: "You have no car to get there." */
+const NO_WHEELS = /\b(?:car|van|truck|bike|bicycle|motorbike|scooter|get there|way there)\b/i;
+const lacksWheels = (day: Day, thing: Thing) =>
+  day.friend !== undefined &&
+  thing.ride === undefined &&
+  thing.stuck !== null &&
+  thing.where !== HOME &&
+  thing.place !== "online" &&
+  !isRide(thing) &&
+  NO_WHEELS.test(thing.stuck) &&
+  // "Collect the car": a taxi there does not make it ready.
+  !NO_WHEELS.test(thing.title);
 /** Without a car, and still on the way there: slower than a taxi, or somebody who drives them. */
 export const takesTheBus = (thing: Thing) =>
   thing.ride === "bus" && thing.whose === undefined && thing.place !== "online" && thing.where !== HOME;
@@ -544,7 +556,17 @@ const ride = lever({
     const thing = open(day, key);
     const isAsked = day.wishes?.some(({ kind }) => kind === "drive") && needsDriving(day, thing);
     const isTheirs = thing.ride === "bus" && !takesTheBus(thing);
-    if (!isAsked && (thing.ride === undefined || (thing.ride === "lost" && thing.stuck === null) || isTheirs))
+    // Whoever told their day in their own words may take a taxi to whatever they like.
+    const isOwn = day.friend !== undefined && thing.ride === undefined;
+    if (isOwn && (thing.where === HOME || thing.place === "online"))
+      refuse(
+        `${nameThing(thing)} ${agree(thing, "is")} ${thing.where === HOME ? "at home" : "online"}, so nobody has to go there.`,
+      );
+    if (
+      !isOwn &&
+      !isAsked &&
+      (thing.ride === undefined || (thing.ride === "lost" && thing.stuck === null) || isTheirs)
+    )
       refuse(`${whoIn(day, thing.doer)} can still get to ${nameThing(thing)}.`);
     if (to === thing.ride) refuse(`${nameThing(thing)} ${agree(thing, "has")} that already.`);
     if (to !== "taxi" && !canDrive(thing, grownUp(day, thing, to)))
@@ -636,7 +658,9 @@ const restore = lever({
     if (thing.state === "on") refuse(`${nameThing(thing)} ${agree(thing, "is")} on today already.`);
     if (thing.start < day.minute)
       refuse(`${nameThing(thing)} was at ${clock(thing.start)}, and it is already ${clock(day.minute)}.`);
-    return replace(day, thing, { ...thing, state: "on" });
+    // It comes back without the trouble it had: there is still no car, and there are taxis.
+    const byTaxi = lacksWheels(day, thing) ? { ride: "taxi", stuck: null } : {};
+    return replace(day, thing, { ...thing, state: "on", ...byTaxi });
   },
 });
 

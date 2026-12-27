@@ -341,3 +341,27 @@ test("the cake waits for your train only while you are the one who collects it",
   expect(wrong([{ n: 2, do: "give", who: "Orla", says: "Orla collects the cake" }])).toBe("");
   expect(wrong([{ n: 2, do: "keep", says: "Collect the cake" }])).toContain("Collect the cake");
 });
+
+test("a stop that comes back without a car goes by taxi, at its own hour", () => {
+  const stuck = "You have no car to get there.",
+    haircut = stop("haircut", "Haircut", 11 * 60, "you", {
+      place: "salon",
+      where: "Salon",
+      state: "later",
+      stuck,
+    }),
+    plumber = stop("plumber", "Plumber", 15 * 60, "you", { place: "home", where: "Home" }),
+    garage = stop("garage", "Collect the car", 17 * 60, "you", {
+      state: "later",
+      stuck: "The car is not ready.",
+    });
+  const before = day([haircut, plumber, garage]);
+  const { day: after } = pull(before, "restore", { thing: "haircut" });
+  expect(after.things[0]).toMatchObject({ state: "on", start: 11 * 60, ride: "taxi", stuck: null });
+  expect(problems(after, before)).toEqual([]);
+  expect(() => pull(before, "ride", { thing: "plumber", to: "taxi" })).toThrow(/at home/);
+  // A taxi to the garage does not repair it.
+  expect(pull(before, "restore", { thing: "garage" }).day.things[2]).toMatchObject({
+    stuck: "The car is not ready.",
+  });
+});

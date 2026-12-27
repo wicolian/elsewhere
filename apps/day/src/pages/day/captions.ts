@@ -14,6 +14,7 @@ import {
   type Unkept,
 } from "day-rules";
 import type { Plan } from "../../live/types";
+import { count } from "../../../convex/phone/wording";
 import { goneBefore, itStays, shifts } from "./trade";
 import { clamp, type Model, place } from "../../land/layout";
 
@@ -70,9 +71,10 @@ function tellsOf(real: Day, day: Day): string | null {
 function briefly(day: Day, changes: Plan["changes"]): string[] {
   const says = new Map<string, string>(),
     rides = new Map<string, string[]>();
-  for (const { kind, thing, says: full } of changes) {
+  for (const change of changes) {
+    const { kind, thing } = change;
     // "You take a taxi to the gym and to Leo’s school" is one thing to know, and not two.
-    const [, way, goal] = (kind === "ride" && /^(.+?) to (.+)\.$/.exec(full)) || [];
+    const [way, goal] = rideIn(change) ?? [];
     if (way && goal) {
       rides.set(way, [...(rides.get(way) ?? []), goal]);
       continue;
@@ -91,6 +93,29 @@ function briefly(day: Day, changes: Plan["changes"]): string[] {
     );
   }
   return [...says.values(), ...[...rides].map(([way, goals]) => `${way} to ${goals.join(" and to ")}`)];
+}
+type Step = Pick<Plan["changes"][number], "kind" | "says">;
+/** "You take a taxi" and "the gym". */
+function rideIn({ kind, says }: Step): [string, string] | null {
+  const [, way, goal] = (kind === "ride" && /^(.+?)(?: from .+?)? to (.+)\.$/.exec(says)) || [];
+  return way && goal ? [way, goal] : null;
+}
+/** Every step in a sentence. Whoever takes four taxis reads that once. */
+export function told(steps: Step[]): string[] {
+  const all: { says: string; way?: string; goals: string[] }[] = [];
+  for (const step of steps) {
+    const [way, goal] = rideIn(step) ?? [],
+      same = way && all.find((one) => one.way === way);
+    if (same) same.goals.push(...(same.goals.includes(goal!) ? [] : [goal!]));
+    else all.push({ says: step.says, way, goals: goal ? [goal] : [] });
+  }
+  return all.map(({ says, way, goals }) =>
+    goals.length < 2
+      ? says
+      : goals.length === 2
+        ? `${way} to ${goals.join(" and to ")}.`
+        : `${way} to all ${count(goals.length).toLowerCase()} places.`,
+  );
 }
 function brief(day: Day, kind: Plan["changes"][number]["kind"], t: Thing): string | null {
   const label = title(t);
@@ -167,17 +192,14 @@ export function reasons(real: Day, day: Day, plan: Plan, isWhole: boolean, said:
     return { label, says: more ? all.slice(0, most).join(", ") : list(all), more };
   };
   // On a day of your own whoever thought of the plan has said every step of it in a sentence.
-  const steps = real.friend ? plan.changes.filter(({ thing }) => !isLost.has(thing)) : [],
+  const steps = real.friend ? told(plan.changes.filter(({ thing }) => !isLost.has(thing))) : [],
     most = isWhole || steps.length <= STEPS + 1 ? steps.length : STEPS;
   return [
     few("Stays", inLine(stays)),
     real.friend
       ? {
           label: "Changes",
-          says: steps
-            .slice(0, most)
-            .map(({ says }) => says)
-            .join(" "),
+          says: steps.slice(0, most).join(" "),
           more: steps.length - most,
         }
       : few("Changes", inLine([...care.slice(0, 1), ...gives, ...care.slice(1)])),

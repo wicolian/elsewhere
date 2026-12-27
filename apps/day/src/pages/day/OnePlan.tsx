@@ -4,7 +4,7 @@ import type { DayApp, Plan } from "../../live/types";
 import { Notice } from "../../ui/Notice";
 import { Change } from "./Change";
 import { Landscape, Where } from "./Landscape";
-import { Planner } from "./Planner";
+import { Planner, speaks } from "./Planner";
 import { Review } from "./Review";
 import type { Move } from "./Signs";
 import { madeBy } from "./words";
@@ -35,6 +35,8 @@ export function OnePlan({ app, real, plan, straight = false, back }: Props) {
     );
   const found = problems(day, real);
   const why = found[0]?.says ?? plan.problems[0];
+  /** While it still thinks its day is half done, and nobody needs to read what is wrong with that. */
+  const wrong = plan.doing === null ? why : undefined;
   const change = (name: string, args: Record<string, unknown>) => app.pull(plan.key, name, args);
   if (review && mine && !why)
     return <Review app={app} real={real} day={day} plan={plan} clashes={clashes} back={() => show(false)} />;
@@ -80,9 +82,9 @@ export function OnePlan({ app, real, plan, straight = false, back }: Props) {
         move={mine ? move : undefined}
       />
       <Where day={day} minute={minute} />
-      {why && (
+      {wrong && !speaks(app) && (
         <p className="warning" role="status">
-          {why}
+          {wrong}
         </p>
       )}
       {!why && plan.unkept.map(({ wish, says }) => <p key={wish}>{says}</p>)}
@@ -108,7 +110,7 @@ export function OnePlan({ app, real, plan, straight = false, back }: Props) {
             </button>
           )}
         </div>
-        <Planner app={app} plan={plan} real={real} day={day} tell={warn} />
+        <Planner app={app} plan={plan} real={real} day={day} why={wrong} tell={warn} />
       </div>
       {picked && mine && (
         <Change

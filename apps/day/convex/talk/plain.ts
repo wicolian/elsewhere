@@ -104,6 +104,14 @@ export function plainly(day: Day, text: string): Wish | null {
   return { thing, how: how[0]![0], ...(parts.length ? { parts } : {}) };
 }
 
+const KEEPS = /\b(?:keep|leave)\b/;
+/** "Keep the haircut at 11", and it is at 11. */
+export function isKept(day: Day, text: string): boolean {
+  if (!KEEPS.test(flat(text))) return false;
+  const wish = plainly(day, flat(text).replace(KEEPS, " "));
+  return wish?.how === "at" && wish.thing.state === "on" && wish.thing.start === wish.at;
+}
+
 /** "Move it to 3" is about when it starts, and a quarter to 3 and 1 to 3 are not. */
 const MOVED_TO =
   /(?<!\b(?:quarter|half|past|\d+|[ap]\.?m\.?|noon|minutes) )\bto (?=(?:\d[\d:.]*(?:[ap]m)?|noon|half|quarter|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b)/gi;

@@ -541,6 +541,9 @@
   text-wrap: pretty;
 }
 /* Its own line first, and what is true about it in small print. */
+.day .speech .own.wrong {
+  color: var(--danger);
+}
 .day .speech .own {
   font-size: 18px;
   font-weight: 540;
@@ -688,6 +691,18 @@
   .day .planner:has(.offers) .speech .acts {
     flex: none;
     padding: 0;
+  }
+}
+/* On a low screen the talk would cut the line about who stays with whom in two. */
+@media (min-width: 760px) and (max-height: 860px) {
+  .day .open-plan .day-heading {
+    padding: 4px 0 0;
+  }
+  .day .open-plan .day-heading .return {
+    top: 4px;
+  }
+  .day .open-plan .care {
+    margin-top: -14px;
   }
 }
 @media (max-width: 759px) {

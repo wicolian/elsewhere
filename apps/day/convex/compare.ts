@@ -23,6 +23,7 @@ export type Marked = {
   /** What they asked of every plan and this one does not do. */
   unkept: number;
   measure: Outcome["measure"];
+  shape: Outcome["shape"];
 };
 /** `mark` changes when the plan does. */
 export type Made = Marked & { day: Day; mark: string };
@@ -142,7 +143,8 @@ function early(real: Day, made: Made[], ways: Again[]): Looked[] {
       !isOutdone(real, one, made) &&
       // On top nobody says "I couldn't".
       stands(one.key, real, one.day, { untrue: missedBeside(real, one, made) }) &&
-      (isOne || !canBeOutdone(real, one)),
+      (isOne || !canBeOutdone(real, one)) &&
+      !made.some((other) => losesLess(other, one)),
   );
   const isOpen = new Set(settled.filter((one) => isOne && canBeOutdone(real, one)).map(({ agent }) => agent));
   return lookAt(real, settled).sort((a, b) => +isOpen.has(a.agent) - +isOpen.has(b.agent));
@@ -164,13 +166,43 @@ function lookAt(real: Day, made: Made[]): Looked[] {
 /** On a day that a friend has read no name of a plan is held against it, and what they said is the order. */
 function asTold(real: Day, made: Made[], order: Id<"agents">[] = []): Looked[] {
   const place = ({ agent }: Made) => (order.includes(agent) ? order.indexOf(agent) : order.length);
-  const best = bestFirst(made, () => true).map((id) => made.find(({ agent }) => agent === id)!);
-  if (order.length) best.sort((a, b) => place(a) - place(b));
+  const told = bestFirst(made, () => true).map((id) => made.find(({ agent }) => agent === id)!);
+  if (order.length) told.sort((a, b) => place(a) - place(b));
+  const best = leastLost(told);
   const likes = shapesOf(
     real,
     best.map(({ day }) => ({ day, works: true })),
   );
   return best.map(({ agent, day }, i) => ({ agent, shape: shapeOf(day), like: likes[i]!, untrue: null }));
+}
+
+/** What does not happen today, no part of it either. */
+function gone(shape: string): string[] {
+  const lines = shape.split("\n").map((line) => line.split(" ")),
+    isOff = ([, state]: string[]) => state === "off" || state === "later",
+    whole = ([key]: string[]) => key!.split("~")[0]!;
+  const on = new Set(lines.filter((line) => !isOff(line)).map(whole));
+  return [...new Set(lines.filter(isOff).map(whole))].filter((key) => !on.has(key));
+}
+
+/** Whether `mine` keeps all that `other` keeps and something else too, and is no worse in what counts more. */
+function losesLess(mine: Marked, other: Marked): boolean {
+  if (mine.problems > other.problems || mine.unkept > other.unkept) return false;
+  if (other.measure.keptBig && !mine.measure.keptBig) return false;
+  const less = gone(mine.shape),
+    more = gone(other.shape);
+  return less.length < more.length && less.every((key) => more.includes(key));
+}
+
+/** The same order, but nobody reads first about a plan that cancels swimming and the party when another cancels only swimming. */
+export function leastLost<One extends Marked>(made: One[]): One[] {
+  const left = [...made],
+    best: One[] = [];
+  while (left.length) {
+    const next = left.findIndex((one) => !left.some((other) => losesLess(other, one)));
+    best.push(...left.splice(next, 1));
+  }
+  return best;
 }
 
 /** So many more things that do not happen today */
@@ -258,7 +290,7 @@ function waysBack(real: Day, all: Made[], first: Id<"agents"> | null): Again[] {
 
 /** A day that works comes before one that does not, then what does as they asked, then what keeps the big thing, then what is worth most. */
 export function bestFirst<One extends Marked>(made: One[], isTrue: (one: One) => boolean): Id<"agents">[] {
-  return made
+  const best = made
     .map((one, index) => ({ one, worth: worth(one.measure) - (isTrue(one) ? 0 : NOT_AS_IT_SAYS), index }))
     .sort(
       (a, b) =>
@@ -268,7 +300,8 @@ export function bestFirst<One extends Marked>(made: One[], isTrue: (one: One) =>
         b.worth - a.worth ||
         a.index - b.index,
     )
-    .map(({ one }) => one.agent);
+    .map(({ one }) => one);
+  return leastLost(best).map(({ agent }) => agent);
 }
 
 /** Whoever could not keep their word steps back. But nobody gives up a birthday only because the other plan has the wrong name. */

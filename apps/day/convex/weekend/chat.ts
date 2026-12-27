@@ -164,6 +164,13 @@ function isFromMia(reason: string, chat: NonNullable<Doc<"weekends">["chat"]>): 
   return words(reason).some((word) => !ASKING.has(word) && !/^\d+$/.test(word) && hers.has(word));
 }
 const HOURS = "twelve one two three four five six seven eight nine ten eleven".split(" ");
+/** The board knows whole hours. "Eight thirty" would stand there as eight. */
+const HALF = new RegExp(
+  `\\bhalf past\\b|\\b(?:${HOURS.join("|")})[ -](?:thirty|fifteen|forty[ -]five)\\b|\\b\\d{1,2}[:.](?:15|30|45)\\b`,
+  "i",
+);
+/** "Dinner after my choir", and choir is what he has just given up for it. */
+const AFTER_CHOIR = /\b(?:after|once|when)\b[^.!?]{0,12}\b(?:choir|singing)\b/i;
 /** He says what he does and does what he says. Not for the last word on it, only so that he looks twice. */
 function untrue(says: string, puts: Put[], asked: string): string | null {
   const has = (text: string, word: string) => new RegExp(`\\b${word}\\b`, "i").test(text);
@@ -171,6 +178,10 @@ function untrue(says: string, puts: Put[], asked: string): string | null {
     return /\b(I(’ve| have) (moved|shifted|put)|I’ll (move|shift|put))\b/i.test(says)
       ? "You say that you move something, and moves is empty. Do it, or say something else."
       : null;
+  if (HALF.test(says))
+    return "Hours are whole here, and there is no half past. Name whole hours only, and move it to the hour you name.";
+  if (puts.some(({ skipChoirFor }) => skipChoirFor.trim()) && AFTER_CHOIR.test(says))
+    return "You give up choir and speak of what comes after it. You sing until late, and dinner after that puts you to sleep. Keep choir and offer dinner at five, before it. Or give it up, and do not say that it happens.";
   for (const { name, hour } of puts)
     if (
       ![HOURS[hour % 12]!, `${hour % 12 || 12}`, ...(hour === 12 ? ["noon"] : [])].some((one) =>

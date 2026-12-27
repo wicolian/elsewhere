@@ -374,6 +374,7 @@ const toRank = (agent: Done): Marked => ({
   problems: agent.outcome.problems.length,
   unkept: agent.outcome.unkept?.length ?? 0,
   measure: agent.outcome.measure,
+  shape: agent.outcome.shape,
 });
 
 /**

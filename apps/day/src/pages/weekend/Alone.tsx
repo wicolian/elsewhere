@@ -199,7 +199,7 @@ export function Alone({ mia, dad, isReady, isSmall, tell }: Props) {
           <div className="weekend-does">
             <p>
               {hasTold
-                ? "Dad’s weekend. You still can’t see it on yours."
+                ? "Dad’s weekend. Your own side never shows his choir."
                 : "Dad’s weekend, as far as you know it."}
             </p>
           </div>

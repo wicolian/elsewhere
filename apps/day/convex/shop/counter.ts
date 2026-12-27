@@ -111,7 +111,7 @@ export const changeCustomer = mutation({
     if (news.some(([, value]) => value.length > LONGEST)) refuse(`Keep it under ${LONGEST} letters.`);
     if (given.name !== undefined && !given.name.trim()) refuse("A customer needs a name.");
     const changed = news.filter(([field, value]) => value !== (before[field as keyof typeof given] ?? ""));
-    if (!changed.length) return "It says that already.";
+    if (!changed.length) return `Nothing to change for ${before.name}.`;
     const patch = changed.map(([field, value]) => [field, value || (field === "town" ? "" : null)]);
     await ctx.db.patch("shopCustomers", before._id, Object.fromEntries(patch));
     return `Changed the ${list(changed.map(([field]) => field))} of ${given.name?.trim() ?? before.name}.`;

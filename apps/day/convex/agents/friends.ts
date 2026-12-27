@@ -3,11 +3,12 @@
 // wrong with it. Their steps go into their own copy as levers, like everybody's. Then somebody who made none of the eight looks
 // at all of them, and whoever has a way that nobody should be told takes the best one instead.
 import {
-  chosenFrom,
+  chosenOrder,
   eased,
   HOW_TO_CHOOSE,
   howToPlan,
   ONCE_MORE,
+  orderOf,
   sideBySide,
   TEMPERS,
   toldAgain,
@@ -107,37 +108,17 @@ export async function askTheFriends(
   return [...chosen.best, ...chosen.bad].map((at) => made[at]!.job.agent);
 }
 
-/** Without an answer the clock says who is first: whoever leaves the least wrong. */
+/** Without an answer the clock says who is first. */
 async function choose(model: Model, told: string, made: { way: WayOut }[]) {
-  const plainly = {
-    best: made
-      .map(({ way }, at) => ({ at, wrong: way.wrong.length + (way.open ? 1 : 0) }))
-      .sort((a, b) => a.wrong - b.wrong)
-      .map(({ at }) => at),
-    bad: [] as number[],
-  };
-  if (made.length < 2) return plainly;
+  const ways = made.map(({ way }) => way);
+  if (ways.length < 2) return orderOf(ways);
   try {
     const { written } = await askAFriend(model, {
       ...{ id: "choose", instructions: HOW_TO_CHOOSE, tokens: TOKENS_PER_WAY, until: Date.now() + CHOOSE_MS },
-      told: `${told}\n\nThe ways out:\n${JSON.stringify(sideBySide(made.map(({ way }) => way)))}`,
+      told: `${told}\n\nThe ways out:\n${JSON.stringify(sideBySide(ways))}`,
     });
-    const chosen = chosenFrom(written, made.length);
-    // They would tell one that a clock finds fault with, although there is one without a fault.
-    if (
-      !chosen ||
-      chosen.best.every((at) => made[at]!.way.wrong.length) !== made.every(({ way }) => way.wrong.length)
-    )
-      return plainly;
-    const rest = plainly.best.filter((at) => !chosen.best.includes(at) && !chosen.bad.includes(at)),
-      // Between two that they would tell, one that the clock finds a fault with goes last. What a way admits itself is no fault: the
-      // honest one said what it costs, and the one that leaves a dying father at 9:40 did not.
-      leaves = (at: number) => +!!made[at]!.way.wrong.length;
-    return {
-      best: [...chosen.best, ...rest].toSorted((a, b) => leaves(a) - leaves(b)),
-      bad: chosen.bad,
-    };
+    return chosenOrder(written, ways);
   } catch {
-    return plainly;
+    return orderOf(ways);
   }
 }

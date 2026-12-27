@@ -4,6 +4,7 @@ import { expect, test } from "vitest";
 import {
   asFriend,
   befriended,
+  chosenOrder,
   eased,
   followed,
   ideasOf,
@@ -291,4 +292,19 @@ test("what whoever read the day thought of is a whole plan, and a guessed way is
   const ideas = ideasOf(read);
   expect(ideas).toHaveLength(1);
   expect(problems(followed(read, ideas[0]!).day, read)).toEqual([]);
+});
+
+test("a way that says what it costs is not put behind one that keeps quiet about it", () => {
+  const way = (says: string, open: string | null, wrong: string[] = []) => ({ says, open, wrong, steps: [] });
+  const ways = [
+    way("Leave the hospice at 9:40 and sign the lease.", null),
+    way("Stay with your dad.", "The landlord may not wait."),
+    way("Sign it at the hospice.", null, ["Nobody knows if the landlord can come."]),
+  ];
+  // Whoever looked at all three would tell the second. The third has a fault that the clock found, so it goes last.
+  expect(chosenOrder(JSON.stringify({ best: [3, 2, 1], bad: [] }), ways).best).toEqual([1, 0, 2]);
+  expect(chosenOrder(JSON.stringify({ best: [2], bad: [{ n: 1 }] }), ways)).toEqual({
+    best: [1, 2],
+    bad: [0],
+  });
 });

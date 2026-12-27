@@ -181,7 +181,7 @@ export const sideBySide = (ways: readonly WayOut[]): object[] =>
   }));
 
 /** Which are worth telling, the best first, and which nobody should be told. The places in the list, from 0. */
-export function chosenFrom(written: string, many: number): { best: number[]; bad: number[] } | null {
+function chosenFrom(written: string, many: number): { best: number[]; bad: number[] } | null {
   const all = jsonIn(written);
   if (!all) return null;
   const places = (given: unknown): number[] =>
@@ -190,4 +190,31 @@ export function chosenFrom(written: string, many: number): { best: number[]; bad
       .filter((at, i, them) => Number.isInteger(at) && at >= 0 && at < many && them.indexOf(at) === i);
   const best = places(all.best);
   return best.length ? { best, bad: places(all.bad).filter((at) => !best.includes(at)) } : null;
+}
+
+type Order = { best: number[]; bad: number[] };
+/** Without somebody who chose, the clock says who is first: whoever leaves the least wrong. */
+export const orderOf = (ways: readonly WayOut[]): Order => ({
+  best: ways
+    .map(({ wrong, open }, at) => ({ at, left: wrong.length + (open ? 1 : 0) }))
+    .toSorted((a, b) => a.left - b.left)
+    .map(({ at }) => at),
+  bad: [],
+});
+
+/**
+ * In the order of whoever looked at all of them. Of those, one that the clock finds a fault with goes last. What a way admits
+ * itself is no fault: the honest one said what it costs, and the one that leaves a dying father at 9:40 did not.
+ */
+export function chosenOrder(written: string, ways: readonly WayOut[]): Order {
+  const chosen = chosenFrom(written, ways.length),
+    plainly = orderOf(ways),
+    isWrong = (at: number) => ways[at]!.wrong.length > 0;
+  // They would tell one that a clock finds fault with, although there is one without a fault.
+  if (!chosen || chosen.best.every(isWrong) !== ways.every(({ wrong }) => wrong.length)) return plainly;
+  const rest = plainly.best.filter((at) => !chosen.best.includes(at) && !chosen.bad.includes(at));
+  return {
+    best: [...chosen.best, ...rest].toSorted((a, b) => +isWrong(a) - +isWrong(b)),
+    bad: chosen.bad,
+  };
 }

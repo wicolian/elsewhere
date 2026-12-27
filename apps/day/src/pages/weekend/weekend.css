@@ -1040,6 +1040,10 @@ button.dad-sound:hover::before {
     grid-template-columns: 100px minmax(0, 1fr);
     min-height: 116px;
   }
+  /* Its second sentence takes two lines here. */
+  .weekend-phone:not(.apart) > .weekend-says:not(:has(> button)) {
+    height: 76px;
+  }
 }
 
 /* A laptop shows 640 to 800 px of a page. The button that makes it real belongs on it, and so does the line to Dad. */

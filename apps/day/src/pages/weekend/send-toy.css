@@ -126,6 +126,11 @@
 .send-words .toy-out p.toy-news {
   margin: 12px 0 0;
 }
+.toy-ways {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
 /* What opens for the other person. */
 .toy-page main {
   display: grid;

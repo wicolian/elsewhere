@@ -41,7 +41,8 @@ export function Answered({ sent, voice, isNews }: Props) {
   useEffect(() => {
     if (!isNews || said.current) return;
     said.current = true;
-    hear();
+    // Answered in another tab of theirs: it speaks over there.
+    if (!document.hidden) hear();
   }, [isNews]);
   return <Talker toy={otherToy(sent.toy)} voice={voice} play={isMute ? undefined : "Hear it"} hear={hear} />;
 }
@@ -67,9 +68,16 @@ export function Waiting({ sent }: { sent: SentToy }) {
       )}
       <div>
         <p>{canShare ? "Send it to anybody." : "Scan it with your phone, or send the link to anybody."}</p>
-        <button type="button" className="go" onClick={send}>
-          {canShare ? "Send the link" : isCopied ? "Copied" : "Copy the link"}
-        </button>
+        <div className="toy-ways">
+          <button type="button" className="go" onClick={send}>
+            {canShare ? "Send the link" : isCopied ? "Copied" : "Copy the link"}
+          </button>
+          {!canShare && (
+            <a className="quiet" href={link} target="_blank" rel="noreferrer">
+              Open it here
+            </a>
+          )}
+        </div>
         <p className="toy-news" role="status">
           <i className={sent.isOpened ? "is-here" : undefined} aria-hidden="true" />
           {sent.isOpened ? "They have it open." : "Their answer shows up here."}

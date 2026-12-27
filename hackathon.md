@@ -12,11 +12,11 @@
 - **Partner stack:** convex, workos, composio, mastra, assemblyai, hedra, photon, sentry
 - **Convex features:** schema, indexes, queries, mutations, actions, internal functions, realtime queries, scheduled functions, HTTP actions, crons, static hosting, the AI gateway, a component of our own
 - **Auth:** WorkOS
-- **AI models:** openai/gpt-6-luna, through Convex's AI gateway; deepseek-v4.1-flash-1017-fast and hedra-avatar, at Hedra
+- **AI models:** openai/gpt-6-luna and meta/muse-ember-1.1 (a day in your own words), through Convex's AI gateway; deepseek-v4.1-flash-1017-fast and hedra-avatar, at Hedra
 - **Started:** 2026-12-25T15:05:24Z
-- **Last updated:** 2026-12-27T01:45:00Z
+- **Last updated:** 2026-12-27T09:40:00Z
 
-## The part to look at first: live copies of a running database
+## Look here first: live copies of a running database
 
 An AI agent has good ideas and is careless with real things. So before the day planner we built a Convex component that gives
 a running app live copies of itself. We call a copy a world.
@@ -32,7 +32,7 @@ await worlds.merge(ctx, world); // keep it, in one transaction
   `packages/elsewhere/src/client/timeline.ts`).
 - **The app's own functions run in it.** One import changes, and queries, mutations, actions, files, text search and vector
   search work in a world (`packages/elsewhere/src/client/builders.ts`, `apps/day/convex/elsewhere.ts`).
-- **It is live.** A screen that shows a world updates like any other screen on Convex.
+- **It is live**, like any other screen on Convex.
 - **Nothing gets out.** Messages and scheduled jobs wait in the world, and go when it is merged
   (`packages/elsewhere/src/component/held.ts`).
 - **A merge is one transaction** that compares three ways, row by row and field by field. What both sides changed is a

@@ -1,7 +1,7 @@
 // A day in somebody's own words, read and planned by somebody who understands people. What they think of is theirs. What is
 // checked here is what no plan may do to the people in it, whatever was thought of.
 import { expect, test } from "vitest";
-import { asFriend, befriended, eased, followed, isAnotherDay, problems, wayOf } from "../src/index.ts";
+import { asFriend, befriended, eased, followed, isAnotherDay, problems, pull, wayOf } from "../src/index.ts";
 import type { Block, Day, Person, Thing } from "../src/index.ts";
 
 const person = (key: string, name: string, role: Person["role"] = "adult"): Person => ({
@@ -223,4 +223,14 @@ test("a trouble that is on no stop goes to the stop that it is about, and not to
   )!;
   const stuck = befriended(day([]), read).things.flatMap(({ title, stuck }) => (stuck ? [title] : []));
   expect(stuck).toEqual(["Buy a gift"]);
+});
+
+test("you may skip a stop on a day of your own, but not the one that the day is about", () => {
+  const lesson = stop("lesson", "English class", 18 * 60, "you", { firm: ["time", "today"] }),
+    court = stop("court", "Court hearing", 10 * 60, "you", { firm: ["time", "today"], weight: 3 });
+  const today = day([court, lesson]);
+  const { day: skipped } = pull(today, "drop", { thing: "lesson" });
+  expect(skipped.things.map(({ state }) => state)).toEqual(["on", "off"]);
+  expect(problems(skipped, today)).toEqual([]);
+  expect(() => pull(today, "drop", { thing: "court" })).toThrow(/today/);
 });

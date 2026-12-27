@@ -329,7 +329,8 @@ function letGo(day: Day, key: string): Thing {
   const thing = open(day, key);
   if (holds(day, thing) && !thing.due!.shuts)
     refuse(`${sayDue(thing)}. Do it before that, or hand it to somebody.`);
-  if (isFixed(day, thing, "today"))
+  // On a day in their own words only the one that it is all about is held against them: "Skip the class" is up to them.
+  if (isFixed(day, thing, "today") && !(day.friend && thing.weight < 3))
     refuse(
       `${doThing(thing) ? `Somebody has to ${doThing(thing)}` : `${nameThing(thing)} ${agree(thing, "has")} to happen`} today. Hand it to somebody instead.`,
     );

@@ -1,9 +1,11 @@
+import { useEffect, useState } from "react";
 import { asksWhen, byBus, type Problem } from "day-rules";
 import { redIn, Strip } from "../../land";
 import { Link } from "wouter";
 import type { DayApp, OwnPhone } from "../../live/types";
 import { FEW } from "../../live/understand";
 import { count, notAgreed } from "./words";
+import { ANY_TIME, TOOK_TOO_LONG } from "../../../convex/words/late";
 import { Choose, Questions, Steer } from "./Asked";
 import { ReadDay } from "./ReadDay";
 import { TextThis } from "./TextIt";
@@ -39,22 +41,33 @@ export function Original({ app, found, wants, solve, asking, phone, onward }: Pr
   const broken = !!found.length;
   const buses = byBus(day).length;
   const isSmall = !sample && day.things.length <= FEW;
+  const isLate = unsure.includes(TOOK_TOO_LONG),
+    readAgain = isLate ? app.owning?.readAgain : null;
   if (!day.things.length && !reading)
     return (
       <main className="empty-day">
         <h1>
-          {app.owning?.calendar?.brought
-            ? "Your calendar is empty."
-            : day.troubles?.length
-              ? "What else is on that day?"
-              : "No times found."}
+          {isLate
+            ? TOOK_TOO_LONG
+            : app.owning?.calendar?.brought
+              ? "Your calendar is empty."
+              : day.troubles?.length
+                ? "What else is on that day?"
+                : "No times found."}
         </h1>
         <Strip day={day} className="empty-strip" />
-        <p>Try “Dentist at 10, lunch at 1”.</p>
-        {unsure.map((one) => (
-          <p key={one}>{one}</p>
-        ))}
-        {mine && (
+        {!isLate && <p>Try “Dentist at 10, lunch at 1”.</p>}
+        {unsure
+          .filter((one) => one !== TOOK_TOO_LONG)
+          .map((one) => (
+            <p key={one}>{one}</p>
+          ))}
+        {mine && readAgain && (
+          <button className="go" onClick={readAgain}>
+            Try again
+          </button>
+        )}
+        {mine && !readAgain && (
           <button className="go" onClick={app.owning?.rephrase ?? app.restart}>
             Describe the day
           </button>
@@ -100,6 +113,9 @@ export function Original({ app, found, wants, solve, asking, phone, onward }: Pr
           <section key={one} className="dock when-is">
             <h2>{one}</h2>
             <Tell app={app} tell={(text) => app.tell(text, one)} act="Answer" label={one} hint="10:30 to 2" />
+            <button type="button" className="quiet" onClick={() => app.tell(ANY_TIME, one)}>
+              You pick
+            </button>
           </section>
         ) : (
           <p key={one}>{one}</p>
@@ -109,7 +125,7 @@ export function Original({ app, found, wants, solve, asking, phone, onward }: Pr
       <Steer app={app} />
       {app.owning?.calendar?.brought && <CameAlong brought={app.owning.calendar.brought} />}
       {reading || asking ? (
-        <p role="status">{reading ? "Reading your day" : "Opening eight copies"}</p>
+        <p role="status">{reading ? <Reading /> : "Opening eight copies"}</p>
       ) : !mine ? (
         <p>
           You can follow this day. <Link href="/new">Try your own</Link>
@@ -135,4 +151,15 @@ export function Original({ app, found, wants, solve, asking, phone, onward }: Pr
       )}
     </main>
   );
+}
+
+/** Most days take a few seconds. When one takes longer, silence looks broken. */
+const LONG_MS = 8_000;
+function Reading() {
+  const [isLong, tell] = useState(false);
+  useEffect(() => {
+    const long = setTimeout(() => tell(true), LONG_MS);
+    return () => clearTimeout(long);
+  }, []);
+  return isLong ? "Still reading. A full day can take half a minute." : "Reading your day";
 }

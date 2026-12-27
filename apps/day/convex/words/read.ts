@@ -9,12 +9,14 @@ import {
   canItMove,
   isAbout,
   isOnlyHours,
+  isWhenever,
   loose,
+  problems,
   QUESTIONS,
   whatForIn,
   wishesIn,
 } from "day-rules";
-import type { Day, Does, Question, Shock } from "day-rules";
+import type { Day, Does, Question, Shock, Thing } from "day-rules";
 import type { MutationCtx } from "../_generated/server";
 import { v } from "convex/values";
 import { enter, key, refuse } from "../access";
@@ -39,6 +41,7 @@ import {
   understood,
 } from "./check";
 import type { Found, Read } from "./check";
+import { TOOK_TOO_LONG } from "./late";
 import { load, save } from "../rows";
 import { found } from "../schema";
 import { TEXT_CHARS } from "../sizes";
@@ -125,7 +128,12 @@ async function answerWhen(ctx: MutationCtx, row: Doc<"days">, text: string, to: 
     others.unsure = [`What happens then? Say it in one go, like "the plumber comes 10:30 to 2".`];
   } else {
     const before = await load(ctx, row),
-      after = filledIn(before, question, text);
+      given = questions.find(({ says }) => says === question)?.answers[0]?.does,
+      after = isWhenever(text)
+        ? given
+          ? answered(before, given)
+          : anyTime(before, question)
+        : filledIn(before, question, text, given);
     others.questions = questions.filter(({ says }) => says !== question);
     if (after) {
       const ask = await openAsk(ctx, row._id);
@@ -143,7 +151,7 @@ async function answerWhen(ctx: MutationCtx, row: Doc<"days">, text: string, to: 
 }
 
 /** The day with the one thing in it that they were asked about. Null when the answer gives it no hours, or would do more. */
-function filledIn(before: Day, question: string, text: string): Day | null {
+function filledIn(before: Day, question: string, text: string, given?: Does): Day | null {
   for (const said of answersTo(question, text)) {
     const { found } = byRulesOf(before, said),
       { shock } = found;
@@ -152,12 +160,44 @@ function filledIn(before: Day, question: string, text: string): Day | null {
       found.busy.length || found.travel !== null || found.wishes || (shock && othersIn(shock) > 0);
     if (added !== 1 || isMore || found.unsure.length) continue;
     const { day } = takeIn(before, found, said);
+    // The buttons knew more about it than its name: where it is, and with whom. Only the hour is another one.
+    const known = given?.shock?.add[0],
+      now = known && newIn(before, day);
+    if (given?.shock && known && now) {
+      const long = known.end - known.start,
+        end = ENDS.test(text) ? now.end : now.start + long;
+      return answered(before, {
+        ...given,
+        shock: { ...given.shock, add: [{ ...known, start: now.start, end }] },
+      });
+    }
     // "The plumber is coming" was open for as long as nobody knew when.
     const troubles = day.troubles?.filter(({ says, acts }) => acts || !isAbout(said, says));
     return troubles?.length === day.troubles?.length ? day : { ...day, troubles };
   }
   return null;
 }
+const ENDS = /\d\s?(?:[ap]\.?m\.?)?\s?(?:to|until|till?|and|[-–])\s?\d/i;
+const newIn = (before: Day, after: Day): Thing | undefined =>
+  after.things.find(({ key }) => !before.things.some((one) => one.key === key));
+
+/** "Whenever": the first hour of a decent day at which it is in nobody's way. */
+function anyTime(before: Day, question: string): Day | null {
+  const day = filledIn(before, question, "10:00"),
+    thing = day && newIn(before, day);
+  if (!thing) return day;
+  const at = (start: number) => {
+    const moved = loose({ ...thing, start, end: start + thing.end - thing.start });
+    return { ...day, things: day.things.map((one) => (one === thing ? moved : one)) };
+  };
+  const troubles = problems(before).length;
+  for (let start = FIRST_HOUR; start <= LAST_HOUR; start += 30)
+    if (start > before.minute && problems(at(start)).length <= troubles) return at(start);
+  return day;
+}
+const FIRST_HOUR = 9 * 60,
+  LAST_HOUR = 20.5 * 60;
+
 const othersIn = ({ move, stuck, blocks, gone = [], rides = [] }: Shock) =>
   move.length + stuck.length + blocks.length + gone.length + rides.length;
 
@@ -169,8 +209,24 @@ async function askTheReader(ctx: MutationCtx, reading: Id<"readings">): Promise<
     reading,
     read: null,
   });
+  await ctx.scheduler.runAfter((ok ? WAKE_MS + READ_MS : 0) + PATIENCE_MS, internal.words.read.unread, {
+    reading,
+  });
   return null;
 }
+/** When even the rules have not read it so long after their turn, the server was too busy to. */
+const PATIENCE_MS = 5_000;
+
+/** Nobody waits for a reading that does not come. The day stays as it was, and the screen offers to read it once more. */
+export const unread = internalMutation({
+  args: { reading: v.id("readings") },
+  handler: async (ctx, { reading: id }) => {
+    const { reading, row } = await stillOpen(ctx, id);
+    if (!reading) return;
+    await ctx.db.patch("readings", id, { text: null, unsure: [TOOK_TOO_LONG], questions: [] });
+    await tellPhone(ctx, row._id, "reading");
+  },
+});
 
 /** A day and what went wrong with it, and the rules know what every word of it does. A model would only make them wait. */
 function isNoRiddle(day: Day, text: string): boolean {

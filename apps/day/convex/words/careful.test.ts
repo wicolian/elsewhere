@@ -1,12 +1,13 @@
 // @vitest-environment node
 // Every word somebody types is read by a model, and code holds what it wrote against the words. Mastra and the app are the
 // real ones. Only the model at the other end of the line is not.
-import { plan, TEMPERS } from "day-rules";
+import { plan, problems, TEMPERS } from "day-rules";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { api } from "../_generated/api";
+import { api, internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 // Loaded before the model is switched on, as on a server that has been up for a while.
 import "./careful";
+import { ANY_TIME, TOOK_TOO_LONG } from "./late";
 import type { Body } from "../../scripts/fake-model";
 import { answer } from "../../scripts/fake-model";
 import { app, HOUR, ME, MODEL_URL, refusal, STRANGER, switchOnModel } from "../test.setup";
@@ -386,4 +387,50 @@ test("the day you get is the day you saw while you typed, whatever the model mak
     17 * 60,
   );
   expect(choice).toBeNull();
+});
+
+test("an errand without an hour gets the one you say, or any that is free, and stays what it was", async () => {
+  const text = "standup 9 to 10, take the parcel to the post office";
+  const read = {
+    things: [
+      {
+        ...{ key: "standup", said: "standup 9 to 10", title: "Standup", place: "work" },
+        start: "09:00",
+        end: "10:00",
+      },
+      {
+        key: "parcel",
+        said: "take the parcel to the post office",
+        title: "Take the parcel to the post office",
+        place: "shop",
+      },
+    ],
+  };
+  for (const [says, hours] of [
+    ["4 to 5 pm", [16, 17]],
+    [ANY_TIME, null],
+    ["I don't mind", null],
+  ] as const) {
+    const day = await blank();
+    const { questions } = await tell(day, "day", text, read);
+    expect(questions).toHaveLength(1);
+    await a.t.mutation(api.shocks.tell, { day, visitor: ME, text: says, answers: questions[0]!.says });
+    const seen = await whenRead(day),
+      parcel = seen.day.things.find(({ title }) => /parcel/.test(title))!;
+    expect(seen.questions, says).toEqual([]);
+    expect(seen.unsure, says).toEqual([]);
+    expect(parcel.place, says).toBe("shop");
+    if (hours) expect([parcel.start / 60, parcel.end / 60]).toEqual(hours);
+    else expect(problems({ ...seen.day, minute: -1 }), says).toEqual([]);
+  }
+});
+
+test("a reading that never ends is given up, and the day says so", async () => {
+  const day = await blank();
+  vi.stubGlobal("fetch", () => new Promise(() => {}));
+  await a.t.mutation(api.words.read.intoDay, { day, visitor: ME, text: COURT });
+  expect((await a.view(day)).reading).toBe(true);
+  const reading = await a.t.run(async (ctx) => (await ctx.db.query("readings").first())!._id);
+  await a.t.mutation(internal.words.read.unread, { reading });
+  expect(await a.view(day)).toMatchObject({ reading: false, unsure: [TOOK_TOO_LONG], questions: [] });
 });

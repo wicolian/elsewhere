@@ -24,6 +24,8 @@ type Options = {
   restart(): void;
   /** back to the words this day was made of */
   rephrase: (() => void) | null;
+  /** the words it was made of */
+  said?: string | null;
   /** what came along, when this day has just come out of a calendar */
   brought: Brought | null;
   /** something the person asked for was refused */
@@ -31,7 +33,16 @@ type Options = {
 };
 
 /** The same app as `useLocalDay`, on Convex: shared, live, with agents at work in eight copies. */
-export function useLiveDay({ id, meanwhile, share, restart, rephrase, brought, tell }: Options): DayApp {
+export function useLiveDay({
+  id,
+  meanwhile,
+  share,
+  restart,
+  rephrase,
+  said = null,
+  brought,
+  tell,
+}: Options): DayApp {
   const convex = useConvex();
   const who = useMemo(() => ({ visitor: visitor(), ...(share ? { share } : {}) }), [share]);
   const mine = id ? { day: id, ...who } : "skip";
@@ -44,7 +55,7 @@ export function useLiveDay({ id, meanwhile, share, restart, rephrase, brought, t
   const owning = useOwning({
     day: id && seen?.owner && !seen.sample ? id : null,
     byMail: seen?.byMail ?? false,
-    ...{ rephrase, restart, brought, tell },
+    ...{ rephrase, said, restart, brought, tell },
   });
   const { ask, plans, worldOf } = usePlans(mine, who);
   const talk = useTalk(worldOf, who);

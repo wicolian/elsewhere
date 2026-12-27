@@ -75,6 +75,8 @@ export type Yours = ToTell & { done: boolean };
 export type Owning = {
   /** say it again, starting from the words it was made of. null when this tab does not have them any more */
   rephrase: (() => void) | null;
+  /** reads the same words once more. null when this tab does not have them any more */
+  readAgain: (() => void) | null;
   /** a link for somebody who may look at it, or nobody any more */
   share(on: boolean): Promise<string | null>;
   forget(): Promise<void>;

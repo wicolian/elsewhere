@@ -14,12 +14,14 @@ type Options = {
   byMail: boolean;
   /** Both are about where this tab goes, so the page knows them. */
   rephrase: Owning["rephrase"];
+  /** The words the day was made of. */
+  said: string | null;
   restart(): void;
   brought: Brought | null;
   tell: Tell;
 };
 
-export function useOwning({ day, byMail, rephrase, restart, brought, tell }: Options): Owning | null {
+export function useOwning({ day, byMail, rephrase, said, restart, brought, tell }: Options): Owning | null {
   const convex = useConvex();
   const calendar = useOwnCalendar(day, brought, tell);
   const mail = useOwnMail(day, byMail, tell);
@@ -29,6 +31,9 @@ export function useOwning({ day, byMail, rephrase, restart, brought, tell }: Opt
   const mine = { day, visitor: visitor() };
   return {
     ...{ rephrase, calendar, mail, phone },
+    readAgain: said
+      ? () => void orTell(tell, () => convex.mutation(api.words.read.intoDay, { ...mine, text: said }))
+      : null,
     async share(on) {
       let link: string | null = null;
       await orTell(tell, async () => {

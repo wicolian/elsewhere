@@ -132,6 +132,7 @@ function OnServer({ id, share, ...first }: Wanted & { id: string | undefined; sh
     share,
     tell: setProblem,
     restart: () => go(app.state?.sample ? "/demo" : "/new"),
+    said: built?.said ?? null,
     rephrase: built?.said
       ? () => go("/new", { state: { said: built.said!, instead: id! } satisfies Given })
       : null,

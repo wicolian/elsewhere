@@ -95,5 +95,9 @@ const BARE = new RegExp(
   String.raw`^\s*(?:it['’]?s |it is |at |around |about |by |from |between )*(?:${SPAN}|${TIME})(?: today)?[\s.!]*$`,
   "i",
 );
+const WHENEVER =
+  /^\s*(?:(?:it )?(?:does\s?n['’]?t|don['’]?t) (?:really )?(?:matter|mind|care)|(?:i )?(?:do\s?n['’]?t|don['’]?t) (?:really )?(?:know|mind|care)|(?:at )?any ?time(?: (?:is fine|works|today|will do))?|when ?ever(?: (?:you (?:like|want)|it fits|works|is fine|suits))?|you (?:pick|choose|decide)|up to you|no idea|not sure|flexible|(?:some ?time )?today|idk)[\s.!]*$/i;
+/** They leave the hour to us. */
+export const isWhenever = (text: string): boolean => WHENEVER.test(text);
 /** Hours, and not a word about what they are for. */
 export const isOnlyHours = (text: string): boolean => BARE.test(text);

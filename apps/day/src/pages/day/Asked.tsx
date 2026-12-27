@@ -1,5 +1,6 @@
 import {
   arriveLate,
+  asksWhen,
   clock,
   inside,
   isCrowd,
@@ -14,20 +15,44 @@ import type { DayApp } from "../../live/types";
 import { Mic } from "../../ui/Mic";
 import { Notice } from "../../ui/Notice";
 import { ALONE } from "../../../convex/talk/stuck";
+import { Tell } from "./Dock";
 import { Asks } from "./Stuck";
 
 /** What we have to know before the day can be right. One tap answers it. */
 export const Questions = ({ app }: { app: DayApp }) =>
   app.state!.questions.map(({ key, says, answers }) => (
-    <fieldset key={key} className="question" disabled={!app.state!.mine}>
+    <Question key={key} app={app} says={says} answers={answers} pick={(i) => app.answer(key, i)} />
+  ));
+
+type QuestionProps = { app: DayApp; says: string; answers: string[]; pick(answer: number): void };
+/** Hours are only a guess, so next to them you can say your own, or leave it to us. */
+function Question({ app, says, answers, pick }: QuestionProps) {
+  const [isOwn, ask] = useState(false);
+  const isWhen = asksWhen(says);
+  return (
+    <fieldset className="question" disabled={!app.state!.mine}>
       <legend>{says}</legend>
       {answers.map((answer, i) => (
-        <button key={answer} type="button" onClick={() => app.answer(key, i)}>
+        <button key={answer} type="button" onClick={() => pick(i)}>
           {answer}
         </button>
       ))}
+      {isWhen && !isOwn && (
+        <>
+          <button type="button" onClick={() => ask(true)}>
+            Another time
+          </button>
+          <button type="button" onClick={() => pick(0)}>
+            You pick
+          </button>
+        </>
+      )}
+      {isWhen && isOwn && (
+        <Tell app={app} tell={(text) => app.tell(text, says)} act="Answer" label={says} hint="3 to 4 pm" />
+      )}
     </fieldset>
-  ));
+  );
+}
 
 type SteerProps = {
   app: DayApp;

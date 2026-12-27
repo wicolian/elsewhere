@@ -65,7 +65,7 @@ export { byBus, wayThere } from "./way-there.ts";
 export { headline, isSameNews } from "./read/same-news.ts";
 export { isOnlyThen } from "./read/sounds.ts";
 export { answersFirst, waitsFor } from "./waits.ts";
-export { answersTo, askAgain, asksWhen, asOneVisit, isOnlyHours } from "./read/visit.ts";
+export { answersTo, askAgain, asksWhen, asOneVisit, isOnlyHours, isWhenever } from "./read/visit.ts";
 export { hasActed, isAbout, isToldAgain, unsolved } from "./unsolved.ts";
 export { isCrowd } from "./crowd.ts";
 export { account, canItMove, loose } from "./told/account.ts";

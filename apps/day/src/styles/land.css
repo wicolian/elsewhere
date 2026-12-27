@@ -140,6 +140,15 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* Two lines, where a street has room above it. They grow upwards. */
+.day .landscape:not(.upright) .tag strong {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  text-wrap: balance;
+  line-height: 1.2;
+}
 .day .tag em {
   font-style: normal;
   font-size: 14px;

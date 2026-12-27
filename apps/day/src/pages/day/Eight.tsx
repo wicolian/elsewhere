@@ -305,7 +305,12 @@ export function Eight(props: Props) {
           />
         </InCopy>
       )}
-      <Steer app={app} takeBack={takeBack} tell={done && first ? help : undefined} said={said} />
+      <Steer
+        app={app}
+        takeBack={takeBack}
+        tell={done && first ? help : undefined}
+        said={done ? undefined : said}
+      />
       {!!shown.length && (
         <section aria-label="Plans" className={"rows" + (top ? " next" : "")} {...list}>
           {top && (
@@ -439,6 +444,8 @@ function Best(props: BestProps) {
   const asks = day.people.find(({ key }) => key === next);
   /** What its planner is telling you right now */
   const [own, point] = useState<Saying>(null);
+  /** No cheerful face next to a grave. */
+  const sad = isSad(then);
   const told = argued ? props.told : own;
   const words = useMemo(
     () => (isHere && !pending ? pitch(plan.key, then, day, plan) : null),
@@ -449,11 +456,14 @@ function Best(props: BestProps) {
   return (
     <article
       className={
-        "best" + (pending ? " working" : "") + (day !== live ? " before" : "") + (argued ? " argued" : "")
+        "best" +
+        (pending ? " working" : "") +
+        (day !== live ? " before" : "") +
+        (argued || sad ? " argued" : "")
       }
       data-plan={plan.key}
     >
-      {!argued && (
+      {!argued && !sad && (
         <Pitch
           key={plan.key}
           app={app}

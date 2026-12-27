@@ -61,7 +61,9 @@ export function Where({ day, minute }: { day: Day; minute: number }) {
     );
     const block = day.blocks.find((b) => b.who === p.key && b.from <= minute && minute < b.until);
     const place =
-      (things.find((t) => !t.light) ?? things[0])?.where ?? block?.where ?? (block ? "Busy" : null);
+      (things.find((t) => !t.light) ?? things[0])?.where ??
+      block?.where ??
+      (block && !day.friend ? "Busy" : null);
     if (place) places.set(place, [...(places.get(place) ?? []), p.name]);
     else if (p.role === "you") free = between(day, p.key, minute);
   }

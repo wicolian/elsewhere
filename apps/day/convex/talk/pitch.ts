@@ -289,17 +289,17 @@ export function inShort(key: string, real: Day, day: Day, made: Made): string {
     case "quiet":
       return !knows.length
         ? "Nobody has to know"
-        : `${isKept ? "" : "Couldn’t: "}${isKept ? count(knows.length) : count(knows.length).toLowerCase()} ${knows.length > 1 ? "people have" : "person has"} to know`;
+        : `${isKept ? "" : "Still, "}${isKept ? count(knows.length) : count(knows.length).toLowerCase()} ${knows.length > 1 ? "people have" : "person has"} to know`;
     case "home":
-      return isKept ? "You stay in" : `Couldn’t: you go out ${times(m.trips)}`;
+      return isKept ? "You stay in" : `You still go out ${times(m.trips)}`;
     case "room":
       return isKept
         ? `${m.slack >= 60 ? "An hour" : "Half an hour"} around everything`
         : m.slack
-          ? `Couldn’t: ${m.slack} minutes of air`
-          : "Couldn’t: no air at all";
+          ? `Only ${m.slack} minutes of air`
+          : "No air at all this time";
     case "evening":
-      return isKept ? `Done by ${clock(m.endsAt)}` : `Couldn’t: it goes on until ${clock(m.endsAt)}`;
+      return isKept ? `Done by ${clock(m.endsAt)}` : `Still busy until ${clock(m.endsAt)}`;
     case "people":
       return isKept
         ? f.together

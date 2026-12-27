@@ -174,8 +174,10 @@ export function Eight(props: Props) {
   const FEW = 3,
     isShort = box.mobile && !!first && !all && shown.length > FEW;
   const kept = shown.filter(({ plan }) => isGood(plan) && isTrue(plan)).length;
-  const works = (first ? 1 : 0) + kept,
-    broke = shown.length - kept;
+  const works = (first ? 1 : 0) + shown.filter(({ plan }) => isGood(plan)).length,
+    broke = shown.length - kept,
+    // It saves the day all the same. Only what its planner believes in did not quite work out.
+    bent = works - (first ? 1 : 0) - kept;
   const never = new Set(
     plans.flatMap(({ unkept }) => unkept.filter((one) => !canBeKept(one)).map(({ wish }) => wish)),
   );
@@ -229,7 +231,7 @@ export function Eight(props: Props) {
               : opening
                 ? `Eight AI planners looked for a way around ${opening.things.length > 1 ? "them" : "it"}`
                 : done && works > 1 && isCounted
-                  ? `${whoPlanned(plans).replace(/,$/, "")}, ${count(works).toLowerCase()} ways out${broke ? `. ${count(broke)} could not keep ${broke > 1 ? "their" : "its"} word` : ""}`
+                  ? `${whoPlanned(plans).replace(/,$/, "")}, ${count(works).toLowerCase()} ways out${bent ? `. ${count(bent)} had to bend ${bent > 1 ? "their" : "its"} own rule` : ""}`
                   : done
                     ? whoPlanned(plans).replace(/,$/, "")
                     : "Each one in a copy of your day. Nothing changes yet"}
@@ -297,7 +299,7 @@ export function Eight(props: Props) {
         <section aria-label="Plans" className={"rows" + (top ? " next" : "")} {...list}>
           {top && (
             <div className="rows-head">
-              <h2>{done ? otherWays(shown.length) : "The others"}</h2>
+              <h2>{done && !broke ? otherWays(shown.length) : "The others"}</h2>
               {!box.mobile && (
                 <p>Colour shows what is different from {theirs ? "the plan above" : "our pick"}.</p>
               )}

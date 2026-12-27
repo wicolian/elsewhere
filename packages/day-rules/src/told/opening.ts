@@ -34,13 +34,15 @@ export function openingOf(day: Day): Opening | null {
   if (!things.length) return null;
   const why = problems(day).find((one) => one.things.some((key) => keys.has(key)))?.says ?? "";
   const friend = !!rescue(withFriend(day), undefined, FEW_STEPS);
-  const must = keys.size !== leaveOut(day, [...keys]).things.filter(({ key }) => keys.has(key)).length;
+  const must =
+    things.some(isCare) ||
+    keys.size !== leaveOut(day, [...keys]).things.filter(({ key }) => keys.has(key)).length;
   return {
     must,
     things: things.map(({ key }) => key),
     why,
     friend,
-    asks: friend ? whoCould(day, things) : planWithout(things),
+    asks: friend ? whoCould(day, things) : things.some(isCare) ? whatAbout(things) : planWithout(things),
   };
 }
 
@@ -58,7 +60,10 @@ export function leaveOut(day: Day, keys: readonly string[]): Day {
   return { ...day, things: things.filter(({ key }) => !(keys.includes(key) && open.has(key))) };
 }
 
-function whoCould(day: Day, things: Thing[]): string {
+function whoCould(day: Day, given: Thing[]): string {
+  // Nobody tunes the piano for you. Somebody else can be with the baby meanwhile.
+  const others = given.filter((one) => !isFixed(day, one, "who")),
+    things = others.length ? others : given;
   if (things.length > 2) return "Who could help you today?";
   const all = things.map((one) => {
     const does = doThing(one) ?? `take over ${nameThing(one)}`;
@@ -67,4 +72,8 @@ function whoCould(day: Day, things: Thing[]): string {
   });
   return `Who could ${list(all)}?`;
 }
+/** Nobody leaves out the dialysis. */
+const isCare = ({ place, title }: Thing) =>
+  place === "clinic" || /\b(?:pills?|medicines?|medication|insulin|injections?|feed)\b/i.test(title);
+const whatAbout = (things: Thing[]) => `What do you want to do about ${list(things.map(nameThing))}?`;
 const planWithout = (things: Thing[]) => `Shall I plan the day without ${list(things.map(nameThing))}?`;

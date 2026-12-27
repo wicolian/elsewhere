@@ -29,7 +29,7 @@ export type Stray = {
   why: "gone" | "late" | "side" | "pointless" | "empty";
 };
 
-const RIDE = /\b(?:flight|fly|flying|plane|train|ferry|coach|eurostar)\b/i,
+const RIDE = /\b(?:flight|fly|flying|plane|train|ferry|boat|coach|eurostar)\b/i,
   BACK = /\b(?:back|home|return)\b/i;
 export const isRide = (t: Thing) =>
   (t.place === "airport" || t.place === "station") && RIDE.test(t.title) && !isLift(t.title);

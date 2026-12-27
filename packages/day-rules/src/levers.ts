@@ -146,6 +146,8 @@ export const canShorten = (day: Day, thing: Thing) =>
   !(thing.whole && thing.due) &&
   !TAKES_WHAT_IT_TAKES.has(thing.place) &&
   !/^sleep\b/i.test(thing.title) &&
+  // Two dozen cupcakes take as long as they take.
+  !/^(?:bake|ice|decorate|make (?:\d+|a dozen|(?:the|a) \S*cake))\b/i.test(thing.title) &&
   !isWaitedFor(day, thing);
 /** The plumber comes when they come, in the hours they gave. Whoever is home for them stays for all of it. */
 const isWaitedFor = (day: Day, thing: Thing) => {

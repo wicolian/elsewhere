@@ -46,6 +46,27 @@ const WHEN = [
 /** They were asked for the hours of something, and what they type next can be the answer. */
 export const asksWhen = (question: string): boolean => WHEN.some((one) => one.test(question));
 
+/** "3 to 8 pm" is all in the afternoon, and "11 to 2 pm" begins before noon. */
+const inFull = (hours: string) =>
+  hours.replace(
+    /^((?:from |between )?)(\d{1,2})((?:[:.]\d{2})?)(\s?(?:to|until|till?|and|[-–])\s?)(\d{1,2})((?:[:.]\d{2})?)\s?([ap])\.?m\b\.?$/i,
+    (
+      all,
+      says: string,
+      from: string,
+      past: string,
+      to: string,
+      until: string,
+      minutes: string,
+      half: string,
+    ) => {
+      if (+from > 12 || +until > 12) return all;
+      const isSame = +from % 12 < +until % 12 || (+from % 12 === +until % 12 && past < minutes);
+      const other = /p/i.test(half) ? "am" : "pm",
+        same = `${half.toLowerCase()}m`;
+      return `${says}${from}${past} ${isSame ? same : other}${to}${until}${minutes} ${same}`;
+    },
+  );
 const span = (hours: string) => (/^(?:from|between)/i.test(hours) ? hours.toLowerCase() : `from ${hours}`);
 const found = (text: string) =>
   (new RegExp(SPAN, "i").exec(text) ??
@@ -59,7 +80,7 @@ export function answersTo(question: string, text: string): string[] {
     hours = found(text);
   if (!what || !hours) return [];
   const isSpan = new RegExp(`^${SPAN}$`, "i").test(hours),
-    at = isSpan ? span(hours) : `at ${hours}`,
+    at = isSpan ? span(inFull(hours)) : `at ${hours}`,
     name = what.replace(/^["“](.+)["”]$/, "$1");
   const both = [`${name} is coming ${at}`, `${name} ${at}`];
   return comes ? both : both.reverse();

@@ -89,7 +89,8 @@ export const KINDS: readonly Kind[] = [
   ),
   kind("flight, plane, fly", "airport", 180, 5, 22, { weight: 3, ...TICKET }),
   kind("train, coach to, ferry", "station", 120, 5, 22, { weight: 2, ...TICKET }),
-  kind("exam, finals, driving test", "school", 120, 8, 17, { weight: 3, ...TICKET }),
+  kind("driving test, drivers test, driver's test, road test", "school", 45, 8, 17, { weight: 3, ...TICKET }),
+  kind("exam, finals", "school", 120, 8, 17, { weight: 3, ...TICKET }),
   // Whether these can move is asked: it is not for us to know.
   kind(
     "court date, court hearing, court case, in court, at court, jury duty, jury service, tribunal, visa appointment, citizenship test",
@@ -126,7 +127,7 @@ export const KINDS: readonly Kind[] = [
   kind("dentist, orthodontist, hygienist", "clinic", 40, 8, 17, YOUR_BODY),
   kind("surgery, operation, mri, scan, chemo, dialysis", "clinic", 120, 7, 18, { weight: 3, ...YOUR_BODY }),
   kind(
-    "doctor, gp, pediatrician, paediatrician, physio, therapy, therapist, optician, blood test, check-up, checkup, midwife, vaccination, jab, clinic, hospital, dermatologist",
+    "doctor, gp, cardiologist, neurologist, oncologist, gynaecologist, gynecologist, podiatrist, pediatrician, paediatrician, physio, therapy, therapist, optician, blood test, check-up, checkup, midwife, vaccination, jab, clinic, hospital, dermatologist",
     "clinic",
     40,
     8,
@@ -144,6 +145,20 @@ export const KINDS: readonly Kind[] = [
       weight: 2,
       firm: ["place", "today"],
     },
+  ),
+  kind("feed the dog, feed the cat, feed the cats, feed the dogs", "home", 15, 6, 21, {
+    firm: ["place", "today"],
+  }),
+  kind("his pill, her pill, a pill, their pills, his pills, her pills", "home", 10, 6, 23, {
+    weight: 2,
+    firm: ["place", "today"],
+  }),
+  kind(
+    "wrap the present, wrap the presents, wrap the gift, wrap the gifts, wrap presents, wrap a present, wrap up the present, wrap his present, wrap her present",
+    "home",
+    15,
+    7,
+    22,
   ),
   kind("kennel, cattery, dog sitter, cat sitter", "other", 30, 7, 19, { firm: ["place", "today"] }),
   kind("vet", "clinic", 40, 8, 17, { weight: 2, firm: ["place"] }),

@@ -50,7 +50,7 @@ const VERBS = new Set(
   (
     "pick drop look watch call phone buy take walk meet finish get collect fetch bring send write visit return clean cook make " +
     "teach open close repair feed wait pack fix water ring see do go help prepare post pay mind babysit book order wash plan read study bake tidy hand " +
-    "prep print sign give grab run renew file submit practise revise drive move set hang mow build change shop work paint hoover vacuum wrap invoice iron deliver interview let be email publish upload forward reply respond ship restock stock test debug update install charge load unload sell measure plant weed trim pump refill replace unpack sew knit draft edit translate record rehearse apply register host"
+    "prep print sign give grab run renew file submit practise revise drive fit move set hang mow build change shop work paint hoover vacuum wrap invoice iron deliver interview let be email publish upload forward reply respond ship restock stock test debug update install charge load unload sell measure plant weed trim pump refill replace unpack sew knit draft edit translate record rehearse apply register host"
   ).split(" "),
 );
 const VERB_NEXT = /^(with|from|for|about|and|at|on|in|of|through)$/;
@@ -59,7 +59,7 @@ const NEEDS_NOTHING =
   /^(be|wait|look|pack|cook|bake|clean|tidy|shop|study|revise|prepare|practise|work|meet)$/;
 /** A book club books nothing, and a post office posts nothing. */
 const NOT_DOING =
-  /^(be(?! with)|interview (?!an? |the |my )|work (?!with|from|for|on|at|in)|study (group|session|hall|leave)|book (club|group|fair|launch|signing)|post office|run club|return (flight|train|trip)|phone (?:calls?|shop|bill|repairs?|interview|screen|upgrade|contract|meeting)|watch party|call cent|set design|paint (job|shop|party|class|night)|invoice (review|run|meeting|check)|iron man|feed (?:delivery|order|store|merchant)|(?:email|publish|upload|forward) (?!(?:the|a|an|my|our|your) ))/i;
+  /^(be(?! with)|interview (?!an? |the |my )|work (?!with|from|for|on|at|in)|study (group|session|hall|leave)|book (club|group|fair|launch|signing)|post office|run club|return (flight|train|trip)|phone (?:calls?|shop|bill|repairs?|interview|screen|upgrade|contract|meeting)|watch party|call cent|set design|paint (job|shop|party|class|night)|grab (?:rails?|bars?|handles?)|fit (?:note|test|club|session|check|out)|invoice (review|run|meeting|check)|iron man|feed (?:delivery|order|store|merchant)|(?:email|publish|upload|forward) (?!(?:the|a|an|my|our|your) ))/i;
 
 const BASE: Record<string, string> = {
   taking: "take",
@@ -96,6 +96,14 @@ export const isAction = byTitle((given) => {
   if (/^(?:repair|delivery|clean|fix) ?(?:man|guy|men|people|person|woman|lady)\b/i.test(title)) return false;
   const [first = "", second] = title.toLowerCase().split(/\s+/);
   if (NOT_DOING.test(title)) return false;
+  // "Deliver and fit the wardrobe"
+  if (
+    second === "and" &&
+    VERBS.has(first) &&
+    VERBS.has(title.toLowerCase().split(/\s+/)[2] ?? "") &&
+    /^\S+ and \S+ \S/.test(title)
+  )
+    return true;
   if (/^(?:hand in|sign for|put (?:out|away|up|on)|groom(?!['’]s)|milk (?:the|cows?)) \S/i.test(title))
     return true;
   if (second === undefined) return NEEDS_NOTHING.test(first) && first !== "look" && first !== "work";
@@ -139,7 +147,7 @@ const COMMON = new Set([
     "knee hip shoulder ankle hand heart parent-teacher parents hospital client candidate exam " +
     "deep focus faculty site library museum gallery zoo aquarium beach theme shops bakery uni university college campus chem court jury embassy estate broadband removal chimney " +
     "tapas soup takeaway barbecue bbq bowls bridge bingo matinee orchestra brass carol nativity soundcheck crew speech wrap table five six escape allotment buggy toddler brownies cubs scouts " +
-    "doctor smear x-ray flu ultrasound antenatal vaccine bloods tattoo manicure lashes brows personal oil tyre tire van taxi cab checkout keys results survey stock stocktake ward portfolio thesis viva crit critique " +
+    "grab rail doctor smear x-ray flu ultrasound antenatal vaccine bloods tattoo manicure lashes brows personal oil tyre tire van taxi cab checkout keys results survey stock stocktake ward portfolio thesis viva crit critique " +
     "desk sleep rest respite teacher parent parents mother father neighbour neighbor " +
     "repairman engineer technician locksmith plumber electrician glazier roofer handyman courier installer fitter surveyor mechanic man guy recovery repair camera cable sofa washing gas alarm carpet " +
     "user users class classes lecture lectures lab labs seminar essay deadline deploy release handball basketball netball baseball softball squash athletics fencing ballet bed nap injection insulin buns loaves dough oven kiln stove shed roof fence loft attic cellar pantry deal swap talk speech visit visits visitor check checks round rounds order orders pickup dropoff load loading stall fair fete meal snacks picnic barbecue grave cemetery mass vigil choir band gig opening closing opera play pantomime puppet magic face hearing scan physio podiatrist orthodontist hygienist chiropractor osteopath acupuncture swim meet race marathon relay regatta tournament final semi trial trials audition casting fitting tasting viewing valuation tenancy lease keys deposit council planning permit licence pension benefits job jobcentre shiftwork overtime rota roster training induction onboarding appraisal deploy release standup stand-up retro demo interview interviews rent landing page wireframe wireframes slides report invoice invoices emails email parcel package recital meds prescription market stall shop supervisor manager footy bins laundry pediatrician paediatrician flour fish feed milk doors critic farm barn cattle horse pony hen hens hay rubbish recycling restock deck sketch sketches studio cafe café fun local swim bath burnt"
@@ -172,7 +180,9 @@ const withArticle = (title: string) => {
     .replace(/\b(drop) (off)$/i, "$1-$2");
   const first = soft.split(/\s+/)[0]!.toLowerCase();
   const head = soft.split(/ (?:with|at|for|to|of) /)[0]!.toLowerCase();
-  const own = /^(the|a|an|my|our|your|his|her|their|next|some)$/.test(first);
+  const own =
+    /^(the|a|an|my|our|your|his|her|their|next|some)$/.test(first) ||
+    /^(?:last night|tonight)['’]s /i.test(soft);
   // Ella's party, but the doctor's appointment. Lunch, but the lunch rush.
   const isBare =
     BARE_FIRST.test(first) && !(ofWhom(first) !== first && isCommon(ofWhom(first))) && !EVENT_LAST.test(head);
@@ -227,6 +237,8 @@ function withTheirThe(title: string): string {
 const said = (title: string) => withTheirThe(title).replace(NO_ARTICLE_THERE, " the ");
 const onVerb = (title: string, change: (verb: string) => string) => {
   const [first = "", ...rest] = said(asVerb(title)).split(/\s+/);
+  // "Delivering and fitting the wardrobe"
+  if (rest[0] === "and" && VERBS.has(rest[1] ?? "")) rest[1] = change(rest[1]!);
   return [change(first.toLowerCase()), ...rest].join(" ");
 };
 

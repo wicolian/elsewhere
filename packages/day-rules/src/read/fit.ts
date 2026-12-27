@@ -23,6 +23,7 @@ const SHORTEST = 5,
   MORNING = 8 * 60,
   STEP = 15,
   EVENING = 17 * 60;
+const MADE = /^(?:make|bake|cook|ice|decorate)\b/i;
 const ALL_DAY =
   /\b(?:work|office|shift|school|uni|college|service|conference|offsite|studio|study|revision|training day)\b/i;
 
@@ -58,8 +59,19 @@ export function fitted(
   for (const row of all) {
     if (!row.guessed.start) continue;
     const later = beginsLater(row.thing, others(row), day.travel),
-      isSaid = row.guessed.length === false,
-      isSqueezed = length(later) < (isSaid ? length(row.thing) : Math.min(STEP, length(row.thing)));
+      // Nobody bakes two dozen cupcakes in five minutes.
+      isSaid = row.guessed.length === false || MADE.test(row.thing.title),
+      isSqueezed =
+        length(later) < (isSaid ? length(row.thing) : Math.min(STEP, length(row.thing))) ||
+        // "The hinges before one", and the ferry goes at noon.
+        others(row).some(
+          (t) =>
+            t.doer === later.doer &&
+            t.firm.includes("time") &&
+            !fitTogether(later, t) &&
+            t.start < later.end &&
+            t.end > later.start,
+        );
     row.thing =
       (isSqueezed && !isTrouble && !row.isNew && row.thing.due
         ? inAGap(row.thing, others(row), day.travel)

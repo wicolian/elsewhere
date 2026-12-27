@@ -1,7 +1,19 @@
 // Whole days the way people type them, with what a model wrote down of them. It is right word for word and still not how a day works:
 // a sick childminder is not who needs looking after, and a cafe does not move to the evening.
 import { expect, it } from "vitest";
-import { amiss, applyShock, asPlanned, nameOf, plan, problems, read, settle, TEMPERS } from "../src/index.ts";
+import {
+  amiss,
+  answersTo,
+  applyShock,
+  asPlanned,
+  nameOf,
+  openingOf,
+  plan,
+  problems,
+  read,
+  settle,
+  TEMPERS,
+} from "../src/index.ts";
 import type { Day, Told, ToldNews, ToldThing } from "../src/index.ts";
 
 const EMPTY = { ...read("", { minute: 8 * 60 }).day, minute: -1 };
@@ -162,4 +174,188 @@ it("does not put 'anytime' or 'across town' in the name of a thing", () => {
     "Collect Mum from hospital",
     "Lunch with Sarah",
   ]);
+});
+
+const eightDays = (day: Day) => TEMPERS.map(({ key }) => plan(day, key).day);
+
+it("knows that whoever gets off nights at six worked last night, and is back in tonight", () => {
+  const day = dayOf("I get off nights at 6 am, plumber 9 to 11, lunch with Bev at 10, back in at 10 pm", {
+    people: [{ name: "Bev", role: "adult", side: "home" }],
+    things: [
+      thing("I get off nights at 6 am", "Nights shift", { place: "work", end: "06:00" }),
+      thing("plumber 9 to 11", "Plumber", { place: "home", start: "09:00", end: "11:00" }),
+      thing("lunch with Bev at 10", "Lunch with Bev", { place: "food", start: "10:00", with: ["Bev"] }),
+      thing("back in at 10 pm", "Back in for nights", { place: "work", start: "22:00" }),
+    ],
+  });
+  expect(find(day, /last night/i)!.end).toBe(6 * 60);
+  expect(problems(day)).toHaveLength(1);
+  for (const { things } of eightDays(day))
+    expect(things.find(({ title }) => /tonight/i.test(title))).toMatchObject({
+      ...{ start: 22 * 60, state: "on", place: "work" },
+    });
+});
+
+it("makes the cupcakes in time for the bake sale, in as long as they take", () => {
+  const text =
+    "Theo has dentist at 3:40, Inez gets out of band at 4. Connie could get one of them, she needs her prescription before 6. 24 cupcakes for the bake sale, drop off is 5 to 6 at the gym. havent made any";
+  const day = dayOf(text, {
+    people: [
+      { name: "Connie", role: "adult", side: "home", helps: true },
+      { name: "Theo", role: "child", side: "home" },
+      { name: "Inez", role: "child", side: "home" },
+    ],
+    things: [
+      thing("Theo has dentist at 3:40", "Theo's dentist", { start: "15:40", with: ["Theo"], fixed: true }),
+      thing("Inez gets out of band at 4", "Pick up Inez from band", {
+        ...{ place: "school", start: "16:00", with: ["Inez"], fixed: true },
+      }),
+      thing("she needs her prescription before 6", "Pick up Connie's prescription", {
+        ...{ place: "shop", by: "18:00", with: ["Connie"] },
+      }),
+      thing("24 cupcakes for the bake sale", "Make 24 cupcakes", { place: "home", by: "17:00" }),
+      thing("drop off is 5 to 6 at the gym", "Drop off 24 cupcakes at the bake sale", {
+        ...{ place: "gym", where: "the gym", start: "17:00", end: "18:00" },
+      }),
+    ],
+  });
+  for (const after of eightDays(day)) {
+    expect(problems(after)).toEqual([]);
+    const made = find(after, /make 24/i)!,
+      handed = find(after, /drop off/i)!;
+    expect(made.end - made.start).toBeGreaterThanOrEqual(45);
+    expect(handed).toMatchObject({ state: "on" });
+    expect(handed.start).toBeGreaterThanOrEqual(Math.max(made.end, 17 * 60));
+    expect(handed.end).toBeLessThanOrEqual(18 * 60);
+  }
+});
+
+it("does not send you to somebody else's rehearsal, and asks who can be with the baby", () => {
+  const day = dayOf(
+    "Tuning at the concert hall 9 till 11.30, soloist rehearses at 12 so no delay possible. creche is closed, strike",
+    {
+      people: [
+        { name: "Imke", role: "child", side: "home" },
+        { name: "Soloist", role: "adult", side: "work" },
+      ],
+      things: [
+        thing("Tuning at the concert hall 9 till 11.30", "Tuning at the concert hall", {
+          ...{ where: "concert hall", start: "09:00", end: "11:30" },
+        }),
+        thing("soloist rehearses at 12 so no delay possible", "Soloist rehearsal", {
+          ...{ where: "concert hall", start: "12:00", with: ["Soloist"], fixed: true },
+        }),
+      ],
+      news: [news("minding", "creche is closed, strike", { with: ["Imke"] })],
+    },
+  );
+  expect(find(day, /rehearsal/i)).toBeUndefined();
+  expect(openingOf(day)!.asks).toMatch(/^Who could look after Imke/);
+});
+
+it("gives the dog his morning pill in the morning, and Mum's broken car stops nobody else", () => {
+  const day = dayOf(
+    "shift at the clinic 7 to 3 cant move it. my mom was gonna take nico to the dentist 3:45 but her car wont start. the dog needs his pill at 8am",
+    {
+      people: [
+        { name: "Nico", role: "child", side: "home" },
+        { name: "Mom", role: "adult", side: "home", helps: false },
+        { name: "Brother", role: "adult", side: "home", helps: true },
+      ],
+      things: [
+        thing("shift at the clinic 7 to 3 cant move it", "Shift at the clinic", {
+          ...{ place: "work", where: "clinic", start: "07:00", end: "15:00", fixed: true },
+        }),
+        thing("nico to the dentist 3:45", "Nico's dentist appointment", { start: "15:45", with: ["Nico"] }),
+        thing("the dog needs his pill at 8am", "Give the dog his pill", { place: "home", start: "08:00" }),
+      ],
+      news: [news("noRide", "her car wont start", { things: ["Nico's dentist appointment"] })],
+    },
+  );
+  expect(problems(day)).toHaveLength(1);
+  for (const after of eightDays(day)) {
+    const pill = find(after, /pill/i)!;
+    expect(pill.state).toBe("on");
+    expect(Math.abs(pill.start - 8 * 60)).toBeLessThanOrEqual(120);
+  }
+});
+
+it("keeps you in the car when it has to be you, and finds the clinic another day", () => {
+  const day = dayOf(
+    "beto has his drivers test at 11:15 and i have to be the one in the car w him. moms cardiologist moved her to 11:30 today. ana can help",
+    {
+      people: [
+        { name: "Beto", role: "child", side: "home" },
+        { name: "Mum", role: "adult", side: "home", helps: false },
+        { name: "Ana", role: "adult", side: "home", helps: true },
+      ],
+      things: [
+        thing(
+          "beto has his drivers test at 11:15 and i have to be the one in the car w him",
+          "Beto's driving test",
+          { start: "11:15", with: ["Beto"], fixed: true },
+        ),
+        thing("moms cardiologist moved her to 11:30 today", "Take Mum to the cardiologist", {
+          ...{ place: "clinic", start: "11:30", with: ["Mum"], fixed: true },
+        }),
+      ],
+      news: [
+        news("newTime", "moms cardiologist moved her to 11:30 today", {
+          ...{ things: ["Take Mum to the cardiologist"], from: "11:30" },
+        }),
+      ],
+    },
+  );
+  expect(problems(day)).toHaveLength(1);
+  for (const after of eightDays(day)) {
+    expect(find(after, /driving test/i)).toMatchObject({ doer: "you", state: "on" });
+    expect(find(after, /cardiologist/i)!.state).not.toBe("off");
+  }
+});
+
+it("never puts a wardrobe in a taxi", () => {
+  const day = dayOf(
+    "Van's failed its MOT so no van till 4. wardrobe to be delivered at 1pm. Pick Fen up 3.30",
+    {
+      people: [{ name: "Fen", role: "child", side: "home" }],
+      things: [
+        thing("wardrobe to be delivered at 1pm", "Deliver Mrs Okafor's wardrobe", { start: "13:00" }),
+        thing("Pick Fen up 3.30", "Pick up Fen", { place: "school", start: "15:30", with: ["Fen"] }),
+      ],
+      news: [
+        news("noRide", "Van's failed its MOT so no van till 4", {
+          ...{ who: "you", until: "16:00", things: ["Deliver Mrs Okafor's wardrobe", "Pick up Fen"] },
+        }),
+      ],
+    },
+  );
+  expect(problems(day).length).toBeGreaterThan(0);
+  for (const after of eightDays(day)) {
+    const wardrobe = find(after, /wardrobe/i)!;
+    expect(wardrobe.ride).not.toBe("taxi");
+    if (wardrobe.state === "on") expect(wardrobe.start).toBeGreaterThanOrEqual(16 * 60);
+  }
+});
+
+it("asks what to do about the dialysis, and never offers a day without it", () => {
+  const day = dayOf("Gord has dialysis at 11:15 and I have to take him. court at 11, both can't move", {
+    people: [{ name: "Gord", role: "adult", side: "home", helps: false }],
+    things: [
+      thing("Gord has dialysis at 11:15 and I have to take him", "Take Gord to dialysis", {
+        ...{ place: "clinic", start: "11:15", with: ["Gord"], fixed: true },
+      }),
+      thing("court at 11", "Court hearing", { start: "11:00", fixed: true }),
+    ],
+  });
+  const { asks, must } = openingOf(day)!;
+  expect(asks).not.toMatch(/without/i);
+  expect(must).toBe(true);
+});
+
+it.each([
+  ["3 to 8 pm", "sleep from 3 pm to 8 pm"],
+  ["11 to 2 pm", "sleep from 11 am to 2 pm"],
+  ["from 9:30 to 11 am", "sleep from 9:30 am to 11 am"],
+])("takes %s for an answer", (hours, sentence) => {
+  expect(answersTo("When is sleep?", hours)[0]).toBe(sentence);
 });

@@ -80,7 +80,11 @@ function changes(day: Day, thing: Thing, was: Thing): Outcome[] {
     // And a plumber comes back.
     const pointless = isRoutine(thing) || goesOnWithoutYou(thing) || comesFirst(day, thing) !== undefined;
     const missed = pointless || isFixed(day, thing, "time");
-    const canWait = isFixed(day, thing, "who") || (thing.light && has(day, thing, "desk"));
+    const canWait =
+      isFixed(day, thing, "who") ||
+      // A clinic finds you another day, also for your mother.
+      thing.place === "clinic" ||
+      (thing.light && has(day, thing, "desk"));
     if (!isAsking && (!missed || (!pointless && canWait))) found.push([{ ...thing, state: "later" }]);
     if ((missed || isAsking) && !isPromised(day, thing)) found.push([{ ...thing, state: "off" }]);
   }
@@ -101,8 +105,16 @@ function changes(day: Day, thing: Thing, was: Thing): Outcome[] {
 }
 
 /** They wait for the cake at the other end, so it comes a little sooner or later and not at any hour. */
-const isStillInTime = (moved: Thing, was: Thing) =>
-  !isTheirsToBring(was) || was.where === HOME || Math.abs(moved.start - was.start) <= 2 * HOUR;
+const isStillInTime = (moved: Thing, was: Thing) => {
+  const isNear = Math.abs(moved.start - was.start) <= 2 * HOUR;
+  // The morning pill is for the morning.
+  if (PILL.test(was.title) && !was.ours) return isNear;
+  // Nobody takes their father to the hospital four hours before they expect him.
+  if (was.due && was.with.length && DRIVES_THEM.test(was.title)) return moved.end >= was.due.by - HOUR;
+  return !isTheirsToBring(was) || was.where === HOME || isNear;
+};
+const PILL = /\b(?:his|her|a|their) pills?\b/i,
+  DRIVES_THEM = /^(?:take|drive|bring)\b.* to\b/i;
 
 /** A taxi always comes. Somebody you know only drives when nothing is in their way. */
 export const rides = (day: Day, thing: Thing): Outcome[] =>

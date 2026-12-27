@@ -52,6 +52,7 @@ const CLOSES_AT = /\b(?:clos\w+|shut\w*|finish\w*|end\w*)\b[^.,]*\b(?:at|from)\b
 const WAS = /\b(?:over)?slept\b|\b(?:was|were|had|woke|got up)\b/i;
 const OVERSLEPT = /\b(?:overslept|slept in|still asleep|not up yet)\b/i;
 const DEADLINE = /\b(?:deadline|due|hand(?:ed)? in|submit\w*)\b/i;
+const BRINGS = /^(?:take|drive|bring|drop)\b.* to\b/i;
 const BRING = /\b(?:to (?:the )?(?:school|nursery|daycare|kindergarten)|drop|take|school run)\b/i;
 const FETCH = /\b(?:pick.?up|pick|collect|fetch|get|bring)\b/i;
 const isAtTheVet = (day: Day, { key }: Person) =>
@@ -63,11 +64,13 @@ const DRIVE = /\b(?:drive|take|bring|drop|give (?:him|her|them|\w+) a (?:lift|ri
 const CAN_DRIVE = /\bcan (?:drive|take|bring|give)\b/i,
   NOT = /\b(?:not|no(?![ -]one)|never|without)\b|n['’]?t\b/i,
   ONLY_ME =
-    /\b(?:only (?:one|person) (?:who|that)|(?:nobody|no one|no-one) else|has to be me|only (?:i|me)\b)/i;
+    /\b(?:only (?:one|person) (?:who|that)|(?:nobody|no one|no-one) else|(?:has|have|needs?) to be (?:me\b|the one\b)|only (?:i|me)\b)/i;
+const HAS_TO_BE_ME = /\b(?:has|have|needs?|got|gotta) (?:to )?be (?:me\b|the one\b)/i;
 const CAR = /\b(?:car|van|bike|motorbike)\b/i;
 const SITTER = /^(?:the |our |my )?(?:baby.?sitter|sitter|nanny|au pair|child.?minder|carer)$/i;
 const BE_THERE = /\b(?:has|have|needs?|must|got)(?: to)? be (?:at|in|on|there)\b/i;
 const FOR_WORK = /\b(?:van|truck|lorry|trailer)\b/i;
+const A_LOAD = /^(?:deliver|move|haul|transport|load|unload|install|fit)\b/i;
 const STILL_ENDS = /\b(?:still (?:end|finish|over|done|until|till)|same end|longer|extra)/i;
 /** They have told us that it can't, in so many words. */
 const MISSED_IT =
@@ -412,7 +415,9 @@ class Accountant {
       minutes =
         said_ ??
         (isDrive ? QUARTER + Number(drive) : null) ??
-        (isBrought || isFetchedAgain(told, this.#told) ? SOME_TIME : (kind?.minutes ?? SOME_TIME));
+        (isBrought || isFetchedAgain(told, this.#told) || (!told.start && !!told.by && BRINGS.test(title))
+          ? Math.min(SOME_TIME, kind?.minutes ?? SOME_TIME)
+          : (kind?.minutes ?? SOME_TIME));
     const key = keyOf(title, others);
     this.#keys.set(told.key, key);
     const plain: Thing = {
@@ -425,11 +430,21 @@ class Accountant {
       doer: doer?.key ?? null,
       with: others_.map((one) => one.key),
       weight: isFirm ? 3 : (kind?.weight ?? (child ? 2 : 1)),
-      firm: [...new Set([...firm, ...(this.#isTrouble && others_.length ? this.#onlyMe() : [])])],
-      light: kind?.light ?? false,
+      firm: [
+        ...new Set([
+          ...firm,
+          ...(this.#isTrouble && others_.length ? this.#onlyMe() : []),
+          // "I have to be the one in the car with him"
+          ...(HAS_TO_BE_ME.test(told.said) ? ["who" as const] : []),
+          ...(isAnyMinute(told) || isHandedIn(told) ? ["time" as const] : []),
+          ...(isAnyMinute(told) || isHandedIn(told) ? ["today" as const] : []),
+        ]),
+      ],
+      light: (kind?.light ?? false) || isAnyMinute(told) || /['’]s visit$/i.test(title),
       state: "on",
       stuck: null,
       ...(place === "airport" && kind?.place === "airport" ? { early: BOARDING } : {}),
+      ...(isThereBefore(told) ? { early: minuteIn(told.start)! - minuteIn(told.by)! } : {}),
       ...(isFirm && CANT_MOVE.test(this.#text) ? { sure: true } : {}),
     };
     const thing = (this.#remarks.get(told) ?? [])
@@ -441,7 +456,10 @@ class Accountant {
       // "Asleep by 9 until at least 2" begins at nine.
       isBegun = (minuteIn(told.by) ?? MIDNIGHT) < (minuteIn(told.end) ?? 0),
       start = isArrival ? null : minuteIn(told.start ?? (isBegun ? told.by : null)),
-      by = minuteIn(told.by) ?? (start === null ? minuteIn(isArrival ? told.start : told.end) : null);
+      by =
+        this.#readyToHandIn(told) ??
+        minuteIn(told.by) ??
+        (start === null ? minuteIn(isArrival ? told.start : told.end) : null);
     // "The car won't be ready until 6": a short errand, and not before six.
     if (start !== null && !told.end && this.#isTrouble && isFetched(title) && IS_DONE.test(told.said)) {
       const errand: Thing = {
@@ -457,11 +475,12 @@ class Accountant {
       };
     }
     if (start !== null) {
+      // "Drop off is 5 to 6": a few minutes, and the last ones will do.
       const end = minuteIn(told.end);
       return {
         thing: {
           ...thing,
-          start,
+          start: isHandedIn(told) ? end! - QUARTER : start,
           end: end === null ? start + minutes : end > start ? end : end + nextTurn(start, end),
           ...(end !== null && others_.some(({ role }) => role !== "child") ? { whole: true as const } : {}),
         },
@@ -578,7 +597,7 @@ class Accountant {
           ];
     });
   }
-  /** The thing at every half hour at which it breaks nothing. */
+  /** The thing at every half hour at which it breaks nothing. What takes a few minutes fits in between. */
   #free(day: Day, thing: Thing, minutes: Minute, taken: readonly Thing[]): Thing[] {
     const hours = kindOf(thing.title)?.hours;
     const usual = this.#freeIn(day, thing, minutes, taken, hours ?? [9 * HOUR, 19 * HOUR]);
@@ -592,18 +611,43 @@ class Accountant {
     taken: readonly Thing[],
     [from, to]: readonly [Minute, Minute],
   ): Thing[] {
-    const others = [...day.things, ...taken],
-      before = new Set(saysOf({ ...day, things: others }));
+    // What only has a deadline makes room for sleep, or somebody else does it.
+    const others = [...day.things, ...taken].filter((one) => !(isSleep(thing) && isDoneBy(one))),
+      before = new Set(saysOf({ ...day, things: others })),
+      last = this.#readyFor(thing, others);
     const free: Thing[] = [];
-    for (let at = Math.max(from, Math.ceil(this.#now / HOUR) * HOUR); at <= to; at += 30) {
+    for (
+      let at = Math.max(from, Math.ceil(this.#now / HOUR) * HOUR);
+      at <= to;
+      at += minutes <= 20 ? QUARTER : 30
+    ) {
       const one = { ...thing, start: at, end: at + minutes };
       if (
+        one.end <= last &&
+        isInThatTown(one, others) &&
         others.every((other) => other.end <= at || other.start >= one.end) &&
         saysOf({ ...day, things: [...others, one] }).every((says) => before.has(says))
       )
         free.push(one);
     }
     return free;
+  }
+
+  /** "24 cupcakes, drop off is 5 to 6": they are made in time for the drop off, and that is over at six. */
+  #readyToHandIn({ title, by, start }: ToldThing): Minute | null {
+    const what = MADE_FOR_IT.exec(title)?.[1];
+    if (!what || !by || start) return null;
+    const next = this.#told.find(
+      (one) => one.start === by && isHandedIn(one) && one.title.toLowerCase().includes(what.toLowerCase()),
+    );
+    return next ? minuteIn(next.end)! - QUARTER - this.#before.travel : null;
+  }
+
+  /** Nobody wraps the present when the birthday dinner is over. */
+  #readyFor(thing: Thing, others: readonly Thing[]): Minute {
+    if (!FOR_A_PARTY.test(thing.title)) return Infinity;
+    const party = others.find(({ title, place }) => A_PARTY.test(title) || place === "party");
+    return party ? party.start - this.#before.travel : Infinity;
   }
 
   /** When those who can help are not free. */
@@ -846,7 +890,17 @@ class Accountant {
         )
           return;
         // Whoever comes to you, and whatever is on a screen, needs no car.
-        const away = this.#wayLost(news, things, day);
+        const lost = this.#wayLost(news, things, day),
+          loads = FOR_WORK.test(news.said) ? lost.filter(({ title }) => A_LOAD.test(title)) : [],
+          away = lost.filter((one) => !loads.includes(one)),
+          back = until ?? tillIn(news.said);
+        // Nobody brings a wardrobe in a taxi. It goes when the van is back, or on another day.
+        for (const { where } of back === null ? [] : loads)
+          shock.blocks.push({
+            key: `cannot-${shock.blocks.length + 1}`,
+            ...{ who: "you", from: this.#now, until: back!, where: null, not: where, why },
+          });
+        if (back === null) shock.stuck.push(...loads.map(({ key }) => ({ thing: key, why })));
         shock.stuck.push(...away.map(({ key }) => ({ thing: key, why })));
         shock.rides = [...(shock.rides ?? []), ...away.map(({ key }) => key)];
         return;
@@ -971,7 +1025,9 @@ class Accountant {
     );
     if (isThere) return;
     shock.add.push(thing);
-    if (until === null && !this.#questions.some(({ kind }) => kind === "howLong"))
+    // The creche is shut all day, and everybody knows how long that is.
+    const isAllDay = isMinding && SCHOOL.test(news.said) && /\b(?:clos\w+|shut|strike)\b/i.test(news.said);
+    if (until === null && !isAllDay && !this.#questions.some(({ kind }) => kind === "howLong"))
       this.#askHowLong(thing, day);
   }
 
@@ -1113,7 +1169,9 @@ class Accountant {
         where !== HOME &&
         end > Math.max(this.#now, from) &&
         start < until &&
-        !(FETCH.test(title) && CAR.test(title)),
+        !(FETCH.test(title) && CAR.test(title)) &&
+        // Out of the clamps, out of the oven: that is no way to go.
+        !/^take\b.*\bout of\b/i.test(title),
     );
     // The bus that just drove past was the one to the lecture. There is another one long before the evening.
     return MISSED_IT.test(news.said) ? left.sort((a, b) => a.start - b.start).slice(0, 1) : left;
@@ -1214,6 +1272,41 @@ export const loose = (thing: Thing): Thing => ({
   ...thing,
   firm: thing.firm.filter((what) => what !== "time" && what !== "today"),
 });
+
+/** "They'll let him go some time between 11 and 3": you wait there, and it is never sooner. */
+const isAnyMinute = ({ title, said, start, end }: ToldThing) =>
+  /^(?:pick up|collect|fetch|meet)\b/i.test(title) &&
+  (minuteIn(end) ?? 0) - (minuteIn(start) ?? DAY) >= 90 &&
+  /\b(?:some ?time|any ?time|between|(?:won|don)['’]?t (?:say|know) when)\b/i.test(said);
+/** "Drop off is 5 to 6" is an hour to choose from. */
+const isHandedIn = ({ title, start, end, minutes }: ToldThing) => {
+  const lasts = (minuteIn(end) ?? 0) - (minuteIn(start) ?? DAY);
+  return (
+    !minutes && /^(?:drop|hand|leave|deliver)\b(?! and\b)/i.test(title) && lasts >= 30 && lasts <= 3 * HOUR
+  );
+};
+/** The ferry at 11:55, and "at the pier for half past 11". */
+const isThereBefore = ({ start, by }: ToldThing) => {
+  const wait = (minuteIn(start) ?? 0) - (minuteIn(by) ?? DAY);
+  return wait > 0 && wait <= 2 * HOUR;
+};
+
+const isSleep = ({ title }: Thing) => /^(?:sleep|nap|get some sleep|go to bed)\b/i.test(title);
+const MADE_FOR_IT = /^(?:make|bake|cook|ice|write|print) (.+)$/i;
+const FOR_A_PARTY =
+    /^(?:wrap|ice|decorate|bake|make|buy|get|pick up)\b.*\b(?:presents?|gifts?|cake|cupcakes|birthday card)\b/i,
+  A_PARTY = /\b(?:party|birthday|dinner|wedding|shower|christening|anniversary)\b/i;
+/** After the ferry to Mull they are on Mull, until the boat back. The dog is at home, and the door that needs fitting is not. */
+function isInThatTown(thing: Thing, others: readonly Thing[]): boolean {
+  const rides = others
+    .filter((one) => one.state === "on" && one.doer === "you" && isRide(one))
+    .sort((a, b) => a.start - b.start);
+  const [out] = rides;
+  if (!out || thing.place === "online" || /\b(?:back|home|return)\b/i.test(out.title)) return true;
+  const isAway = rides.filter(({ start }) => start <= thing.start).length % 2 === 1,
+    isOverThere = thing.where !== HOME && isIn(out.title, thing.where);
+  return isOverThere ? isAway : !(isAway && thing.where === HOME);
+}
 
 export const whenIs = (thing: Pick<Thing, "title">) => `When ${agree(thing, "is")} ${nameThing(thing)}?`;
 

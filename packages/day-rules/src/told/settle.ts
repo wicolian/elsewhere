@@ -62,10 +62,23 @@ export function settle(
       (HOW_MANY.test(said) || (WHO_I_AM.test(said) && !CHANGES.test(said)))) ||
     // "Physio clinic." and then the patients: that is where they are all day.
     (!isTrouble && told.things.length > 2 && isOpening(text, said) && !CHANGES.test(said)) ||
-    (!isTrouble && told.things.length > 1 && !/\d/.test(said) && !CHANGES.test(said) && !kindOf(said));
+    (!isTrouble &&
+      told.things.length > 1 &&
+      !/\d(?!\d*(?:st|nd|rd|th)\b)/.test(said) &&
+      !CHANGES.test(said) &&
+      !kindOf(said));
+  /** "She lives next door but works until noon": from when she can help stands with her. */
+  const isHerHours = (said: string) => {
+    const hours = new Words(said).hours();
+    return told.people.some(
+      ({ name, from, until }) =>
+        isNamedIn(said, name) && [from, until].some((at) => hours.has((minuteIn(at) ?? -1) % HALF_DAY)),
+    );
+  };
   const lost = (said: string) =>
     void (
       isMore(said) ||
+      (!isTrouble && isHerHours(said)) ||
       isAsked(said) ||
       isTalk(said) ||
       (!isTrouble && isOffer(told, said)) ||

@@ -2,6 +2,7 @@ import { kindOf } from "../kinds.ts";
 import { literal } from "../literal.ts";
 import { isAction } from "../words.ts";
 import { bareName } from "./amiss.ts";
+import { meant } from "./meant.ts";
 import { isOffer } from "./offer.ts";
 import { minuteIn } from "./told.ts";
 import { Words } from "./words.ts";
@@ -161,7 +162,8 @@ const kids = (name: string) => (MY_TWO.test(name) ? "kids" : name);
  * and while Dad is at his dialysis nobody sits next to him who only drives him. None of that is lost: it stays as words that
  * change nothing.
  */
-export function tidied(text: string, read: Told): Told {
+export function tidied(text: string, said: Told): Told {
+  const read = meant(text, said);
   const given: Told = {
     ...read,
     people: read.people.map((one) => (MY_TWO.test(one.name) ? { ...one, name: "kids", role: "child" } : one)),

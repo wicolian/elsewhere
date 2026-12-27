@@ -62,12 +62,15 @@ export const TOKENS_PER_SENSE = 3_000;
 /** Money is counted in millionths of a dollar. The gateway says what a call cost. These prices are for a model that does not, and deliberately high. */
 export const DOLLAR = 1_000_000;
 export const PRICE_PER_TOKEN = { input: 3, output: 15 };
-/** The most one agent may spend, about ten times what it does. The ask sets this aside for all eight at once, and they give back what is left. */
-export const SPEND_PER_RUN = 0.004 * DOLLAR;
+/** The most one agent may spend, a few times what it does. While it is set aside nobody else has it, so it is no more than that. The ask sets this aside for all eight at once, and they give back what is left. */
+export const SPEND_PER_RUN = 0.0015 * DOLLAR;
 export const SPEND_PER_DAY = DOLLAR;
 /** The purse holds that much for a busy day, and fills up again this slowly. So a month of models costs a little over two dollars at
  * most: at ten Convex would close the whole site, and not only the models. */
 const REFILL_PER_DAY = 0.04 * DOLLAR;
+/** The purse was nearly empty when the judges came. So it is filled up once more, in parts, because it is kept in parts. */
+const TOP_UPS = 8;
+export const TOP_UP = 0.1 * DOLLAR;
 /** Somebody says something to one planner, and it answers. */
 export const TALK_ROUNDS = 6,
   TALK_MS = 20_000,
@@ -90,7 +93,7 @@ export const SHOP_THINK_MS = 45_000,
   SHOP_CALLS = 40;
 export const SPEND_PER_JOB = 0.01 * DOLLAR,
   SHOP_SPEND_PER_DAY = 0.4 * DOLLAR,
-  SHOP_REFILL_PER_DAY = 0.01 * DOLLAR;
+  SHOP_REFILL_PER_DAY = 0.005 * DOLLAR;
 
 /** An agent from outside (`shop/guest.ts`) is let in for this long, and says so much in one request at most. */
 export const GUEST_LIFE_MS = 30 * MINUTE,
@@ -190,6 +193,7 @@ const LIMITS = {
   copyPerGuest: { kind: "fixed window", rate: 10, period: HOUR },
   shopSpend: aPurse(SHOP_SPEND_PER_DAY, SHOP_REFILL_PER_DAY, 2),
   modelSpend: aPurse(SPEND_PER_DAY, REFILL_PER_DAY, 4),
+  topUp: { kind: "fixed window", rate: TOP_UPS, period: 60 * DAY, start: FROM_CHRISTMAS },
   // A run there costs a third of a cent.
   hedraPerDay: forAll(HEDRA_RUNS_PER_DAY, 1),
   filmPerVisitor: { kind: "fixed window", rate: 2, period: DAY },

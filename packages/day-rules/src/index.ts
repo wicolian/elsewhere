@@ -95,5 +95,5 @@ export type { Friend } from "./friend/friend.ts";
 export { followed } from "./friend/change.ts";
 export { wayIn } from "./friend/tells.ts";
 export { HOW_TO_CHOOSE, HOW_TO_READ, howToPlan, ONCE_MORE, TOLD_MORE } from "./friend/prompt.ts";
-export { chosenFrom, eased, sideBySide, wayOf } from "./friend/way.ts";
+export { chosenFrom, eased, ideasOf, sideBySide, wayOf } from "./friend/way.ts";
 export type { WayOut } from "./friend/way.ts";

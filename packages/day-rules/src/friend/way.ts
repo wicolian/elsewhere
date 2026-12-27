@@ -27,6 +27,17 @@ export function wayOf(day: Day, written: string): WayOut | null {
   };
 }
 
+/** What whoever read the day thought of right away, as steps that can be done, for when there is nobody to think about it longer. */
+export function ideasOf(day: Day): Step[][] {
+  return (day.friend?.plans ?? []).flatMap(({ says, open, steps: given }) => {
+    const { done } = followed(day, withFreed(day, given)),
+      [first, ...rest] = done;
+    if (!first) return [];
+    const steps = [{ ...first, way: { says, open } }, ...rest];
+    return [eased(day, { says, open, steps, wrong: [] }, true).steps];
+  });
+}
+
 /**
  * Twenty minutes for a way are a guess, and no reason to throw a plan away: that goes into what it leaves open. `isBest`: nobody
  * has one without a fault. Then the best of them is still told, and says everything that is left.

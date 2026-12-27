@@ -4,7 +4,7 @@
 // elsewhere-ignore-file: money is spent for real, also in a copy
 import { v } from "convex/values";
 import { internalMutation } from "./_generated/server";
-import { limiter } from "./limits";
+import { limiter, TOP_UP } from "./limits";
 import { purse } from "./schema";
 
 const AT_ONCE = 1_000;
@@ -28,6 +28,7 @@ export const count = internalMutation({
       const amounts = waiting.flatMap((one) => (one.purse === purse ? [one.amount] : []));
       await limiter.credit(ctx, purse, { count: amounts.reduce((sum, amount) => sum + amount, 0) });
     }
+    if ((await limiter.limit(ctx, "topUp")).ok) await limiter.credit(ctx, "modelSpend", { count: TOP_UP });
     for (const { _id } of waiting) await ctx.db.delete("change", _id);
     return null;
   },

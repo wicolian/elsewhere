@@ -7,6 +7,7 @@ import {
   originOf,
   toTell,
   upper,
+  wayIn,
   wayThere,
   type Day,
   type Thing,
@@ -189,11 +190,29 @@ export function reasons(real: Day, day: Day, plan: Plan, isWhole: boolean, said:
           label: "Works if",
           says: `${upper(list(asks))} ${asks.length > 1 || areMany(asks[0]!) ? "say" : "says"} yes`,
         }
-      : {
-          label: "Asks",
-          says: ["Nobody", ...(tells ? [`tells ${tells}`] : []), ...(yours ? [yours] : [])].join(", "),
-        },
+      : real.friend
+        ? whoHears(real, day, plan)
+        : {
+            label: "Asks",
+            says: ["Nobody", ...(tells ? [`tells ${tells}`] : []), ...(yours ? [yours] : [])].join(", "),
+          },
   ].filter(({ says }) => says);
+}
+
+/** On a day of your own, when no message asks anybody: "nobody" is only said when it is true. */
+function whoHears(real: Day, day: Day, { letters }: Plan): Reason {
+  const was = new Map(real.things.map((one) => [one.key, one.doer]));
+  const helps = day.things
+    .filter(
+      ({ key, doer, state }) => state === "on" && doer !== null && doer !== "you" && was.get(key) !== doer,
+    )
+    .map(({ doer }) => ({ to: doer! }));
+  if (helps.length)
+    return { label: "Works if", says: `${upper(list([...new Set(named(day, helps))]))} can do it` };
+  const yours = tellsOf(real, day);
+  if (yours) return { label: "First", says: yours };
+  if (letters.length) return { label: "Tells", says: upper(list(named(day, letters))) };
+  return { label: "Asks", says: wayIn(real, day)?.open ? "" : "Nobody" };
 }
 
 /** "Get the keys and take the delivery": what they typed begins with a big letter, and only a name keeps it. */

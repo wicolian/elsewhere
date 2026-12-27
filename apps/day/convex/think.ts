@@ -204,7 +204,11 @@ async function think(ctx: ActionCtx, brief: Brief, job: Job, models: Model[], it
       };
       spent = await its.piece(
         { name: `invoke_agent ${job.temper}`, op: "gen_ai.invoke_agent", facts },
-        (its) => letPlan(ctx, brief, job, model, so, its),
+        async (its) => {
+          const cost = await letPlan(ctx, brief, job, model, so, its);
+          its.note({ "day.planner.dollars": cost / DOLLAR });
+          return cost;
+        },
       );
       [by, problem] = [model.name, null];
       break;

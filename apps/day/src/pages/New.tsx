@@ -136,7 +136,7 @@ export function New() {
       <Header />
       <main>
         <div className="compose-when">
-          <h1>What’s on {later ? "tomorrow" : "today"}?</h1>
+          <h1>What’s on {later > 1 ? weekday(midnight) : later ? "tomorrow" : "today"}?</h1>
           <button
             type="button"
             className="quiet"
@@ -203,7 +203,7 @@ export function New() {
                   {speech.on ? "Stop listening" : "Say it instead"}
                 </button>
               )}
-              {calendar && !building && (
+              {calendar && !building && later < 2 && (
                 <Link href={`/calendar?for=${later ? "tomorrow" : "today"}`} className="quiet calendar">
                   Bring in my calendar
                 </Link>
@@ -251,10 +251,17 @@ export function New() {
 }
 
 /** Which day somebody is talking about, when they say so. */
-function dayIn(text: string): 0 | 1 | null {
-  if (/\btomorrow\b/i.test(text)) return 1;
-  return isSoon(text) || /\b(today|tonight|this (morning|afternoon|evening))\b/i.test(text) ? 0 : null;
+function dayIn(text: string): number | null {
+  if (/\b(?:tomorrow|tmrr?w|tmr)\b/i.test(text)) return 1;
+  if (isSoon(text) || /\b(today|tonight|this (morning|afternoon|evening))\b/i.test(text)) return 0;
+  // "Saturday I cook for ninety people" is about Saturday. "Not until Saturday", further on, is not.
+  const [, before = "", name] =
+    /^(.{0,24}?)\b((?:sun|mon|tues|wednes|thurs|fri|satur)day)\b/i.exec(text.trim()) ?? [];
+  if (!name || /\b(?:until|till?|by|before|after|since|from|last|next|every)\s*$/i.test(before)) return null;
+  return (WEEKDAYS.indexOf(name.toLowerCase()) - new Date().getDay() + 7) % 7;
 }
+const WEEKDAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
+const weekday = (midnight: number) => new Intl.DateTimeFormat("en", { weekday: "long" }).format(midnight);
 
 /** Which day they mean when they don't say. */
 function guess(text: string): 0 | 1 {

@@ -109,21 +109,24 @@ export function understand(text: string, before: Day, isReadAgain = false): Unde
  * What to show of it while somebody still types and a model reads it properly later: only what is certain. Half a sentence in red
  * looks like a mistake of theirs, and it is none.
  */
-export function certain({ marks, notes, troubles, open, ...rest }: Understood) {
+export function certain({ marks, notes, troubles, open, ask: _, ...rest }: Understood) {
   // A question about half a sentence is not worth an answer: "What time is the Both?"
   const isLater = ({ says }: { says: string }) => says.endsWith("?") || says.toLowerCase().includes(LATER),
     sure = troubles.filter(({ acts }) => acts);
   const isSure = ({ is, from, to }: Mark) =>
     is === "thing" ||
     (is === "wrong" && !troubles.some((one) => !one.acts && one.from < to && one.to > from));
+  /** Whether anything of it is left for later. */
+  const isLeft = open > 0 || sure.length < troubles.length || notes.some(isLater);
   return {
     ...rest,
     marks: marks.filter(isSure),
-    notes: notes.filter((one) => !isLater(one)),
+    // "You gave no time for the Discovered": whoever reads it properly knows that it is no thing at all.
+    notes: isLeft ? [] : notes,
     troubles: sure,
     open: 0,
-    /** Whether anything of it is left for later. */
-    isLater: open > 0 || sure.length < troubles.length || notes.some(isLater),
+    ask: null,
+    isLater: isLeft,
   };
 }
 

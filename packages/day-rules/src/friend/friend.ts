@@ -136,7 +136,8 @@ export function asFriend(written: string): Friend | null {
     since: minuteOf(line(all.since, 5)),
     facts: (Array.isArray(all.facts) ? all.facts : [])
       .map((one) => line(one, SAYS))
-      .filter(Boolean)
+      // Our own guess about every way, which they never said.
+      .filter((one) => one && !/\bbetween (?:two|any two) places\b/i.test(one))
       .slice(0, MOST_FACTS),
     people: rows(all.people)
       .slice(0, MOST_PEOPLE)
@@ -353,7 +354,7 @@ export function befriended(before: Day, friend: Friend): Day {
       ),
   );
   const hour = friend.now ?? friend.since ?? before.friend?.hour;
-  const day: Day = {
+  const dayAt = (hour: Minute | undefined): Day => ({
     ...before,
     travel: between(things, here, before.travel || TRAVEL),
     wrong: friend.problem || null,
@@ -367,7 +368,10 @@ export function befriended(before: Day, friend: Friend): Day {
         ? { solved: true as const }
         : {}),
     },
-  };
+  });
+  // "It is 9 pm now", and the shift that nobody can drive begins at 5:30: then that is the evening before.
+  const isEvening = !problems(dayAt(hour)).length && problems(dayAt(undefined)).length > 0,
+    day = dayAt(isEvening ? undefined : hour);
   delete day.troubles;
   const told = {
     ...day,
@@ -383,8 +387,10 @@ export function befriended(before: Day, friend: Friend): Day {
 export function isAnotherDay(before: Day, friend: Friend): boolean {
   const { minute } = before;
   if (minute <= 0) return false;
-  if (friend.now !== null) return Math.abs(friend.now - minute) > AN_HOUR_OR_SO;
-  const day = befriended({ ...before, minute: 0 }, friend);
+  if (friend.now !== null && Math.abs(friend.now - minute) > AN_HOUR_OR_SO) return true;
+  const day = befriended({ ...before, minute: 0 }, { ...friend, now: null, since: null });
+  // They wrote down when it is, and that is about now. Then it is today, unless all that worries them would be over.
+  if (friend.now !== null) return problems(day).length > 0 && !problems({ ...day, minute }).length;
   return problems(day).length
     ? !problems({ ...day, minute }).length
     : day.things.filter(({ end }) => end <= minute).length * 2 >= day.things.length;
@@ -403,12 +409,13 @@ function withFine(day: Day): Day {
   // Eirik signs with you at the bank, and he "is on the mainland". Whoever read it saw nothing wrong with that.
   const there = now.filter(
     ({ kind, things, block }) =>
-      things.every(({ stuck }) => !stuck) &&
-      ((block && !block.key.startsWith("first-")) ||
-        kind === "travel" ||
-        (kind === "clash" && isMeanwhile(day, things[0]!, things[1]!))),
+      // The way from one thing to the next is a guess of ours. When it is what worries them, they said so: see `asTheySaid`.
+      kind === "travel" ||
+      (things.every(({ stuck }) => !stuck) &&
+        ((block && !block.key.startsWith("first-")) ||
+          (kind === "clash" && isMeanwhile(day, things[0]!, things[1]!)))),
   );
-  if (there.length && there.length < found.length) {
+  if (there.length && (there.length < found.length || there.every(({ kind }) => kind === "travel"))) {
     const fine = [...(day.friend!.fine ?? []), ...there.map(nameOfTrouble)];
     return withFine({ ...day, friend: { ...day.friend!, fine } });
   }
@@ -572,7 +579,9 @@ export function toldAgain(day: Day): object {
   const refusing = (thing: Thing) =>
     day.blocks.filter((block) => saidNoTo(block, thing)).map(({ who }) => who);
   return {
-    ...(hourOf(day) < 0 ? {} : { now: asTime(hourOf(day)) }),
+    ...(hourOf(day) < 0
+      ? { day: 'It has not begun yet. When they say "tomorrow" they mean this very day.' }
+      : { now: asTime(hourOf(day)) }),
     travel: `${day.travel} minutes between two places`,
     problem: day.wrong ?? "",
     ...(day.friend?.facts?.length ? { facts: day.friend.facts } : {}),

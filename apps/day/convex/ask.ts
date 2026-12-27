@@ -1,6 +1,16 @@
 // "Give me eight days that still work." An ask opens a copy of the day for each agent and merges the one you keep.
 // elsewhere-ignore-file: this is about plans, so none of it is ever inside one
-import { applyShock, choiceIn, needsPlan, plan, problems, SAMPLES, TEMPERS, toTell } from "day-rules";
+import {
+  applyShock,
+  choiceIn,
+  ideasOf,
+  needsPlan,
+  plan,
+  problems,
+  SAMPLES,
+  TEMPERS,
+  toTell,
+} from "day-rules";
 import type { Day } from "day-rules";
 import { v } from "convex/values";
 import { enter, key, newToken, refuse } from "./access";
@@ -66,10 +76,15 @@ export async function startAsk(
     ...(model ? { watched: true } : {}),
     ...(life === ASK_LIFE_MS ? {} : { life }),
   });
-  const recorded = model ? undefined : recordingOf(day, now);
+  const recorded = model ? undefined : recordingOf(day, now),
+    ideas = model ? [] : ideasOf(now);
   for (const [index, temper] of TEMPERS.slice(0, AGENTS).entries()) {
     const lease = newToken(),
-      run = recorded?.[temper.key];
+      run = recorded?.[temper.key],
+      // No money for the eight: then they take turns with what whoever read the day thought of at once.
+      idea = ideas.length
+        ? ideas[index % ideas.length]!.map((args): Pull => ({ name: "change", args }))
+        : undefined;
     const agent = await ctx.db.insert("agents", {
       day: day._id,
       ask,
@@ -82,7 +97,7 @@ export async function startAsk(
       doing: "Reading your day",
       // The rules make all eight in one go, so it is done here once and not by every agent. With wishes to keep that can
       // take too long for a mutation, and then each of them looks for itself.
-      todo: model || now.wishes ? null : (run ?? (plan(seen, temper.key).pulls as Pull[])),
+      todo: idea ?? (model || now.wishes ? null : (run ?? (plan(seen, temper.key).pulls as Pull[]))),
       plans: 0,
       again: 0,
       outcome: null,

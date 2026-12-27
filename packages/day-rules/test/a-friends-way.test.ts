@@ -1,7 +1,17 @@
 // A day in somebody's own words, read and planned by somebody who understands people. What they think of is theirs. What is
 // checked here is what no plan may do to the people in it, whatever was thought of.
 import { expect, test } from "vitest";
-import { asFriend, befriended, eased, followed, isAnotherDay, problems, pull, wayOf } from "../src/index.ts";
+import {
+  asFriend,
+  befriended,
+  eased,
+  followed,
+  ideasOf,
+  isAnotherDay,
+  problems,
+  pull,
+  wayOf,
+} from "../src/index.ts";
 import type { Block, Day, Person, Thing } from "../src/index.ts";
 
 const person = (key: string, name: string, role: Person["role"] = "adult"): Person => ({
@@ -233,4 +243,52 @@ test("you may skip a stop on a day of your own, but not the one that the day is 
   expect(skipped.things.map(({ state }) => state)).toEqual(["on", "off"]);
   expect(problems(skipped, today)).toEqual([]);
   expect(() => pull(today, "drop", { thing: "court" })).toThrow(/today/);
+});
+
+test("the evening before is not the hour of the day they plan", () => {
+  const { minute: _, ...rest } = day([]);
+  delete (rest as Partial<Day>).friend;
+  const read = befriended({ ...rest, minute: -3 * 60 }, morning("21:00"));
+  expect(read.friend?.hour).toBeUndefined();
+  expect(problems(read).map(({ kind }) => kind)).toEqual(["stuck"]);
+});
+
+test("a day told at nine in the evening, all of it early, is tomorrow's", () => {
+  const empty = day([]);
+  delete empty.friend;
+  expect(isAnotherDay({ ...empty, minute: 21 * 60 + 5 }, morning("21:00"))).toBe(true);
+});
+
+test("what whoever read the day thought of is a whole plan, and a guessed way is no trouble in it", () => {
+  const { minute: _, ...rest } = day([]);
+  delete (rest as Partial<Day>).friend;
+  const read = befriended(
+    { ...rest, minute: 0 },
+    asFriend(
+      JSON.stringify({
+        ...{ now: null, people: [], facts: [], away: [], problem: "Your brother has no bed." },
+        stops: [
+          { n: 1, title: "Work", start: "13:00", end: "16:00", place: "Warehouse", who: "you", fixed: true },
+          {
+            n: 2,
+            title: "Find a bed",
+            start: "16:00",
+            end: "17:00",
+            place: "Hotel",
+            who: "you",
+            wrong: "There is none.",
+          },
+        ],
+        plans: [
+          { says: "Book a room.", steps: [{ n: 2, do: "keep", says: "Book a room" }], open: null },
+          { says: "Do nothing.", steps: [], open: null },
+        ],
+      }),
+    )!,
+  );
+  // Nobody said that the hotel is twenty minutes away.
+  expect(problems(read).map(({ kind }) => kind)).toEqual(["stuck"]);
+  const ideas = ideasOf(read);
+  expect(ideas).toHaveLength(1);
+  expect(problems(followed(read, ideas[0]!).day, read)).toEqual([]);
 });

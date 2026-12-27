@@ -48,7 +48,8 @@ export function Preview({ day, open, isLater = false, lengths = {}, disabled, pi
       <span role="status" className="unseen">
         {n ? `${events}${open || isLater ? "" : " so far"}.` : "Your day will appear here as you type."}
       </span>
-      {n > 0 && (
+      {/* A list that is half wrong is worse than none: the town above still grows with what they type. */}
+      {n > 0 && !isLater && (
         <details open>
           <summary>
             {events}
@@ -108,7 +109,7 @@ export function Preview({ day, open, isLater = false, lengths = {}, disabled, pi
           ))}
         </details>
       )}
-      {isLater && <p className="later">The rest is read when you build your day.</p>}
+      {isLater && <p className="later">Your words are read properly when you build your day.</p>}
     </div>
   );
 }

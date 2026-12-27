@@ -94,6 +94,7 @@ export function Care({ model, row = false, than, open, names = false }: Props) {
       if (fits) words = p.pos;
       return fits;
     });
+    const helped = stops.filter((p) => p.t.state === "on" && p.paint && p.t.doer && p.t.doer !== "you");
     return (
       <>
         {shifts
@@ -126,8 +127,9 @@ export function Care({ model, row = false, than, open, names = false }: Props) {
             {p.t.state === "off" ? "Off" : "Another day"}
           </span>
         ))}
-        {stops
-          .filter((p) => p.t.state === "on" && p.paint && p.t.doer && p.t.doer !== "you")
+        {helped
+          // The same person twice in a row, close by: their name once.
+          .filter((p, i) => p.t.doer !== helped[i - 1]?.t.doer || p.pos - helped[i - 1]!.pos >= APART)
           .map((p) => (
             <span
               key={p.t.key}

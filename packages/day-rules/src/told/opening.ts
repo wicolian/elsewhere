@@ -5,7 +5,7 @@ import { problems } from "../problems.ts";
 import { read } from "../read/read.ts";
 import type { Day, Thing } from "../types.ts";
 import { loose } from "./account.ts";
-import { clock, doThing, list, nameThing } from "../words.ts";
+import { clock, doThing, inside, list, nameThing } from "../words.ts";
 
 /** What stands between this day and a plan, and what would open it. */
 export type Opening = {
@@ -75,7 +75,10 @@ function whoCould(day: Day, given: Thing[]): string {
     things = others.length ? others : given;
   if (things.length > 2) return "Who could help you today?";
   const all = things.map((one) => {
-    const does = doThing(one) ?? `take over ${nameThing(one)}`;
+    const patient =
+      one.place === "clinic" && day.people.find((who) => who.helps === false && one.with.includes(who.key));
+    const does =
+      doThing(one) ?? (patient ? `go with ${inside(patient.name)}` : `take over ${nameThing(one)}`);
     if (isDoneBy(one)) return `${does} by ${clock(one.due!.by)}`;
     return isFixed(day, one, "time") ? `${does} at ${clock(one.start)}` : does;
   });

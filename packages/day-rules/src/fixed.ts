@@ -101,8 +101,16 @@ const isBrought = (day: Day, { title, place, doer, with: along }: Thing) =>
   BRINGS.test(title) &&
   day.people.some(({ key, role }) => role === "adult" && along.includes(key));
 
+/** "Mum's cardiologist": she needs somebody with her, and that can be your brother. */
+const isTheirClinic = (day: Day, thing: Thing) =>
+  thing.place === "clinic" &&
+  day.people.some(
+    (p) => p.role === "adult" && p.helps === false && thing.with.includes(p.key) && isNamedIn(thing, p),
+  );
+
 /** Your haircut is yours alone, and so is a coffee with a friend. But any grown-up can take Leo to the dentist. */
 const isYours = (day: Day, thing: Thing) =>
+  !isTheirClinic(day, thing) &&
   !childIn(day, thing) &&
   !isBrought(day, thing) &&
   !forChild(day, thing) &&

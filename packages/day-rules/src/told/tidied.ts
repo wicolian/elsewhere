@@ -44,6 +44,23 @@ const NO_LIFT =
 /** Dave hurt his ankle, and he has the other team. */
 const THEIR_OWN_THING =
   /\b(?:the other|another|(?:his|her|their)(?: own)?) (?:team|class|group|shift|table|half|lot)\b/i;
+const OFFERS =
+  /\b(?:helps?|helping|free|around|offered|happy to|willing|can|could|might|will|would|says? (?:she|he|they))\b/i;
+/** They said of this person that they could do something. */
+const offers = (text: string, name: string) =>
+  text
+    .split(/[.;!?\n]+/)
+    .some((one) => new RegExp(`\\b${literal(bareName(name))}\\b`, "i").test(one) && OFFERS.test(one));
+/** The Harris table is a table, and nobody called Harris comes to help. */
+function isOnlyAThing(text: string, name: string): boolean {
+  const said = `(?<![\\p{L}])${literal(name)}(?![\\p{L}'’])`,
+    all = text.match(new RegExp(said, "gu")) ?? [];
+  return (
+    /^\p{Lu}\p{Ll}+$/u.test(name) &&
+    all.length > 0 &&
+    all.length === (text.match(new RegExp(`\\bthe ${said}(?= \\p{Ll})`, "giu")) ?? []).length
+  );
+}
 const A_CUSTOMER = /^(?:old |young )?(?:mr|mrs|ms|miss)\.? /i;
 const ONLY_WHILE =
   /\b(?:has|have|is (?:home|around|free|there|back))\b.*\b(?:but )?(?:only )?(?:until|till?|from|after) \d/i;
@@ -195,6 +212,7 @@ export function tidied(text: string, said: Told): Told {
         ({ name }) =>
           !ANIMAL.test(name) &&
           !COMES_ALONE.test(name) &&
+          !isOnlyAThing(text, name) &&
           // "Vet nurse." is who is talking.
           HEADING.exec(text)
             ?.groups?.said?.toLowerCase()
@@ -493,6 +511,8 @@ export function tidied(text: string, said: Told): Told {
       new RegExp(`\\b${literal(bareName(one.name))}\\b (?:can|could|will|might|offered)\\b`, "i").test(text)
     )
       return { ...one, role: "adult" as const };
+    // Mrs Okafor waits for her wardrobe. She fetches nobody from school, unless they said that she could.
+    if (A_CUSTOMER.test(one.name) && !offers(text, one.name)) return { ...one, helps: false };
     // Mr Reid has a leaking tap. He does not fix the boiler of Mrs Patel.
     if (one.helps !== true && STRANGER.test(one.name)) return { ...one, helps: false };
     if (one.side === "work" && one.helps === undefined && A_CUSTOMER.test(one.name))

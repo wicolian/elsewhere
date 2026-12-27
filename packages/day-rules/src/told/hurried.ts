@@ -58,7 +58,7 @@ const quiet = (said: string, one?: Partial<ToldThing>): ToldNews => ({
   from: one?.start ?? null,
   until: one?.end ?? one?.by ?? null,
 });
-const isNamedIn = (title: string, name: string) =>
+export const isNamedIn = (title: string, name: string) =>
   new RegExp(`(?<![\\p{L}])${literal(bareName(name))}(?![\\p{L}])`, "iu").test(title);
 
 /** What was meant, where a reader in a hurry wrote down something else. */

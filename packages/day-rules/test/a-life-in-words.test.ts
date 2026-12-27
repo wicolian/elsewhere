@@ -494,3 +494,55 @@ it.each([
 ])("speaks of %s as %s", (title, name) => {
   expect(nameThing({ title })).toBe(name);
 });
+
+it("never puts off Mum's heart, and asks who could go with her", () => {
+  const moved = "moms cardiologist moved her to 11:30 today!! across town and she wont go alone";
+  const day = dayOf(
+    `beto has his drivers test at 11:15 and i have to be the one in the car w him. ${moved}`,
+    {
+      people: [
+        { name: "Beto", role: "child", side: "home" },
+        { name: "Mom", role: "adult", side: "home", helps: false },
+      ],
+      things: [
+        thing(
+          "beto has his drivers test at 11:15 and i have to be the one in the car w him",
+          "Beto's driving test",
+          { start: "11:15", with: ["Beto"], fixed: true },
+        ),
+        thing(moved, "Mom's cardiologist", { place: "clinic", start: "11:30", with: ["Mom"] }),
+      ],
+    },
+  );
+  for (const { key } of TEMPERS)
+    expect(find(plan(day, key).day, /cardio/i), key).toMatchObject({ state: "on", start: 11 * 60 + 30 });
+  expect(openingOf(day)).toMatchObject({ friend: true, asks: "Who could go with Mom at 11:30 am?" });
+});
+
+it("has a birthday dinner tonight, whatever a planner likes", () => {
+  const day = dayOf("shift 7 to 3, dentist at 2, dads 70th dinner at 6:30", {
+    things: [
+      thing("shift 7 to 3", "Shift", { place: "work", start: "07:00", end: "15:00" }),
+      thing("dentist at 2", "Dentist", { place: "clinic", start: "14:00" }),
+      thing("dads 70th dinner at 6:30", "Dad's 70th dinner", { start: "18:30" }),
+    ],
+  });
+  expect(problems(day)).toHaveLength(1);
+  for (const { key } of TEMPERS)
+    expect(find(plan(day, key).day, /70th/i), key).toMatchObject({ state: "on" });
+});
+
+it("asks no customer for a favour, and nobody who is only the name of a table", () => {
+  const day = dayOf("Mrs Okafor's wardrobe at 1pm. the Harris table has to come out of clamps by 10", {
+    people: ["Mrs Okafor", "Harris"].map((name) => ({ name, role: "adult", side: "home", helps: true })),
+    things: [
+      thing("Mrs Okafor's wardrobe at 1pm", "Fit Mrs Okafor's wardrobe", {
+        ...{ start: "13:00", with: ["Mrs Okafor"] },
+      }),
+      thing("the Harris table has to come out of clamps by 10", "Take the Harris table out of clamps", {
+        by: "10:00",
+      }),
+    ],
+  });
+  expect(day.people.filter(({ role, helps }) => role === "adult" && helps !== false)).toEqual([]);
+});

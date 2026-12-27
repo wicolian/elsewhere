@@ -20,7 +20,7 @@ import { FIRM, HOME } from "../types.ts";
 import type { Block, Day, Firm, Minute, Person, Shock, Thing, Wanted } from "../types.ts";
 import { MIDNIGHT } from "../wishes/join.ts";
 import { agree, clock, inside, list, nameThing, upper, isLift } from "../words.ts";
-import { aloneUntil, comesBy } from "./hurried.ts";
+import { aloneUntil, comesBy, isNamedIn } from "./hurried.ts";
 import { firmly, nobodyMoves } from "./nobody-moves.ts";
 import { NOT_OVER } from "./amiss.ts";
 import { isDropped, isFetchedAgain } from "./tidied.ts";
@@ -85,6 +85,9 @@ const CANT_MOVE =
 const isTheJob = ({ name }: Person) => /^(?:the |your )?(?:work|job|office|boss|manager)$/i.test(name);
 const NO_MONEY =
   /\b(?:no (?:money|cash|budget)|can['’]?t afford|too (?:expensive|dear))\b.*\b(?:taxis?|cabs?|ubers?)\b/i;
+/** Dad turns seventy once. The dinner can start later, and it can't be next week. */
+const BIG_BIRTHDAY =
+  /^(?!(?:buy|order|bake|ice|wrap|pick up|collect|get|make|send|post|call|ring|book)\b).*\b(?:birthday|anniversary|\d0th|\d[1-9]?(?:st|nd|rd|th) birthday)\b(?! (?:cake|present|gift|card|flowers|call))/i;
 const NIGHTS = /\b(?:over)?night(?:s|shift)?\b/i;
 /** "Lunch 12–4" is "lunch 12 to 4". */
 const plainly = (says: string) => says.replace(/(?<=\d) ?[–—-] ?(?=\d)/g, " to ").replace(/ ?[–—] ?/g, ", ");
@@ -404,7 +407,11 @@ class Accountant {
       isFirm =
         (told.fixed === true && !comes && (this.#isTrouble || !this.#broken.has(told.key))) ||
         nobodyMoves(title);
-    const usual = firmOf(title, place, others_),
+    // "Mom's cardiologist": she is the one who can't be somebody else. Whoever goes with her can.
+    const isTheirs =
+      place === "clinic" &&
+      others_.some(({ role, helps, name }) => role === "adult" && helps === false && isNamedIn(title, name));
+    const usual = firmOf(title, place, others_).filter((what) => what !== "who" || !isTheirs),
       // A promise to a child can still be broken when nothing else works. Then the plan says so.
       isPromise = isFirm && child !== undefined && !nobodyMoves(title) && PROMISED.test(told.said),
       // Swimming club and football practice begin when they begin.
@@ -452,7 +459,9 @@ class Accountant {
           // "I have to be the one in the car with him"
           ...(HAS_TO_BE_ME.test(told.said) ? ["who" as const] : []),
           ...(isAnyMinute(told) || isHandedIn(told) ? ["time" as const] : []),
-          ...(isAnyMinute(told) || isHandedIn(told) || isForAnimal(title) ? ["today" as const] : []),
+          ...(isAnyMinute(told) || isHandedIn(told) || isForAnimal(title) || BIG_BIRTHDAY.test(title)
+            ? ["today" as const]
+            : []),
           ...(breakAt === null ? [] : ["time" as const]),
           // Nobody skips a whole shift to let the dog out. Somebody else does that.
           ...(this.#told.some((one) => aloneUntil(one.said, this.#told)?.while === told)

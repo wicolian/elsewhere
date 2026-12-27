@@ -18,7 +18,7 @@ export const HOW_TO_READ = `${WHO} They wrote about one day in their own words. 
 
 Answer with one JSON object and nothing else.
 
-{"now":null,"people":[{"name":"","is":"adult|child|colleague|business","can":""}],
+{"now":null,"since":null,"people":[{"name":"","is":"adult|child|colleague|business","can":""}],
 "facts":[""],
 "stops":[{"n":1,"title":"","start":"HH:MM","end":"HH:MM","place":"","kind":"home|work|school|clinic|food|cafe|shop|gym|pool|park|party|airport|station|online|salon|garage|stage|hotel|worship|other","who":"you","with":[],"big":false,"fixed":true,"earliest":null,"latest":null,"today":true,"person":true,"light":false,"wrong":null,"after":[],"can":[],"cannot":[]}],
 "away":[{"who":"","from":"HH:MM","until":"HH:MM","why":""}],
@@ -26,6 +26,8 @@ Answer with one JSON object and nothing else.
 "plans":[{"says":"","steps":[{"n":1,"do":"move|give|place|online|ride|skip|later|shorter|keep|new","says":"","title":null,"start":null,"end":null,"who":null,"with":null,"place":null}],"open":null}]}
 
 now: the time it is now, "HH:MM", only when they say so ("it is 7:20 and"). Else null.
+
+since: "HH:MM", the hour of the last thing they tell as over or already happened today ("at 7:00 the power went out", "when I opened at 9 the fridge had stopped"). No plan can do anything before it. Null when all of the day is still ahead.
 
 people: everybody they name or speak of ("my husband", "the vet"), not the writer. The writer is always "you". "name": their first name, or who they are the way it goes into a sentence: "Your boss", "The vet", "Your neighbour". "can": all they said this person can or cannot do today, and when, in a few words.
 

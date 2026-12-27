@@ -3,7 +3,7 @@
 // else's: whoever reads well can still count badly.
 import { HOME, PLACE_KINDS } from "../types.ts";
 import type { Block, Day, Firm, Minute, Person, PlaceKind, Step, Suggestion, Thing } from "../types.ts";
-import { problems, saidNoTo } from "../problems.ts";
+import { hourOf, problems, saidNoTo } from "../problems.ts";
 import { list, upper } from "../words.ts";
 import { DOES, followed } from "./change.ts";
 import { hoursOf, nameOfTrouble } from "./troubles.ts";
@@ -11,6 +11,8 @@ import { hoursOf, nameOfTrouble } from "./troubles.ts";
 export type Friend = {
   /** What time it is where they are, when they said so. */
   now: Minute | null;
+  /** The last thing that has happened already. */
+  since?: Minute | null;
   facts: string[];
   people: { name: string; is: string; can: string }[];
   stops: Stop[];
@@ -117,6 +119,7 @@ export function asFriend(written: string): Friend | null {
   if (!stops.length) return null;
   return {
     now: minuteOf(line(all.now, 5)),
+    since: minuteOf(line(all.since, 5)),
     facts: (Array.isArray(all.facts) ? all.facts : [])
       .map((one) => line(one, SAYS))
       .filter(Boolean)
@@ -334,12 +337,18 @@ export function befriended(before: Day, friend: Friend): Day {
         (thing) => thing.doer === who && thing.start >= from && thing.end <= until && !thing.stuck,
       ),
   );
+  const hour = friend.now ?? friend.since ?? before.friend?.hour;
   const day: Day = {
     ...before,
     travel: between(things, here, before.travel || TRAVEL),
     wrong: friend.problem || null,
     ...{ people, things, blocks: kept },
-    friend: { problem: friend.problem, facts: friend.facts, plans: [] },
+    friend: {
+      problem: friend.problem,
+      facts: friend.facts,
+      plans: [],
+      ...(hour === undefined ? {} : { hour }),
+    },
   };
   delete day.troubles;
   const told = {
@@ -462,8 +471,8 @@ function asTheySaid(day: Day): Day {
         },
       };
   }
-  const since = steps[0]?.start ?? day.minute,
-    ahead = day.things.filter((one) => one.end > day.minute);
+  const since = steps[0]?.start ?? hourOf(day),
+    ahead = day.things.filter((one) => one.end > hourOf(day));
   // "Take a taxi at 8:10" is about whatever comes after it.
   const about = first ?? (ahead.find((one) => one.start >= since) ?? ahead.at(-1))?.key;
   return {
@@ -536,7 +545,7 @@ export function toldAgain(day: Day): object {
   const refusing = (thing: Thing) =>
     day.blocks.filter((block) => saidNoTo(block, thing)).map(({ who }) => who);
   return {
-    ...(day.minute < 0 ? {} : { now: asTime(day.minute) }),
+    ...(hourOf(day) < 0 ? {} : { now: asTime(hourOf(day)) }),
     travel: `${day.travel} minutes between two places`,
     problem: day.wrong ?? "",
     ...(day.friend?.facts?.length ? { facts: day.friend.facts } : {}),

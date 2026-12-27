@@ -2,6 +2,7 @@
 // of it knows what is sensible. What can be known without a model is checked here: what is fixed stays, and nobody who can't
 // is sent.
 import { handed } from "../favours.ts";
+import { hourOf } from "../problems.ts";
 import { HOME } from "../types.ts";
 import type { Day, Person, Step, Thing } from "../types.ts";
 import { agree, clock, inside, nameThing, personOf, upper, whoIn } from "../words.ts";
@@ -31,7 +32,7 @@ export function stepped(day: Day, step: Step): Day | string {
   if (step.thing === undefined) return withNew(day, step, who);
   const thing = day.things.find(({ key }) => key === step.thing);
   if (!thing) return `There is no thing called "${step.thing}".`;
-  if (thing.end <= day.minute) return `${upper(nameThing(thing))} ${agree(thing, "is")} already over.`;
+  if (thing.end <= hourOf(day)) return `${upper(nameThing(thing))} ${agree(thing, "is")} already over.`;
   const told = {
     ...(step.says ? { told: step.says } : {}),
     ...(step.tells ? { tells: step.tells } : {}),
@@ -57,8 +58,8 @@ export function stepped(day: Day, step: Step): Day | string {
     let until = end ?? (isLate ? thing.end : from + thing.end - thing.start);
     if (until <= from) until = from + thing.end - thing.start;
     if (until - from < SHORTEST) return `${upper(nameThing(thing))} can't be over that soon.`;
-    if (from < day.minute && from !== thing.start)
-      return `It is already ${clock(day.minute)}. Pick a later time for ${nameThing(thing)}.`;
+    if (from < hourOf(day) && from !== thing.start)
+      return `It is already ${clock(hourOf(day))}. Pick a later time for ${nameThing(thing)}.`;
     // Whoever comes late or leaves early is still there in the hours it has.
     const isWithin = from >= (within?.from ?? thing.start) && until <= (within?.until ?? thing.end);
     if (within && !isWithin && from >= within.from && from < within.until && end === undefined)
@@ -120,7 +121,7 @@ function withNew(
   who?: Person,
 ): Day | string {
   if (!title.trim() || start === undefined) return "Something new needs a name and an hour.";
-  if (start < day.minute) return `It is already ${clock(day.minute)}. Pick a later time.`;
+  if (start < hourOf(day)) return `It is already ${clock(hourOf(day))}. Pick a later time.`;
   if (who && saidNo(day, who)) return tooMuch(who);
   const base =
     title

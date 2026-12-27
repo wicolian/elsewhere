@@ -4,6 +4,7 @@ import {
   driverOf,
   fitsBlock,
   fitTogether,
+  hourOf,
   isAhead,
   isAtIt,
   isBusiness,
@@ -39,7 +40,7 @@ export function hoursOf(day: Day, before?: Day): Trouble[] {
     old = new Map(before?.things.map((one) => [one.key, one]));
   const add = (kind: Trouble["kind"], things: Thing[], who: string | null, block?: Block) =>
     found.push({
-      ...{ kind, things, who, at: Math.max(things[0]!.start, day.minute) },
+      ...{ kind, things, who, at: Math.max(things[0]!.start, hourOf(day)) },
       ...(block ? { block } : {}),
     });
   const ahead = day.things.filter((one) => isAhead(day, one) && one.state === "on");
@@ -50,7 +51,7 @@ export function hoursOf(day: Day, before?: Day): Trouble[] {
 
   for (const thing of ahead) {
     const was = old.get(thing.key);
-    if (was !== thing && before && thing.start < day.minute && was?.start !== thing.start)
+    if (was !== thing && before && thing.start < hourOf(day) && was?.start !== thing.start)
       add("past", [thing], thing.doer);
     if (thing.stuck !== null) add("stuck", [thing], null);
     else if (thing.doer === null || !people.has(thing.doer)) add("nobody", [thing], null);
@@ -66,7 +67,7 @@ export function hoursOf(day: Day, before?: Day): Trouble[] {
   }
 
   for (const block of day.blocks) {
-    if (block.until <= day.minute || !people.has(block.who)) continue;
+    if (block.until <= hourOf(day) || !people.has(block.who)) continue;
     for (const thing of ahead) {
       const was = old.get(thing.key);
       if (saidNoTo(block, thing)) {
@@ -138,7 +139,7 @@ export function sayHours(day: Day, { kind, things, who, block }: Trouble): strin
     case "stuck":
       return `${noStop(a.stuck!)}.`;
     case "past":
-      return `${named(a)} can't start at ${clock(a.start)}, because it is already ${clock(day.minute)}.`;
+      return `${named(a)} can't start at ${clock(a.start)}, because it is already ${clock(hourOf(day))}.`;
     case "nobody":
       return a.state === "on"
         ? `Nobody is there for ${named(a)} yet.`

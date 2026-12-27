@@ -104,3 +104,19 @@ test("later today is not another day, and tomorrow is", () => {
     "later",
   );
 });
+
+test("nothing is planned before the hour they told, whatever our clock says", () => {
+  const cook = stop("cook", "Cook the stew", 9 * 60, "you", { end: 14 * 60, stuck: "The gas has run out." }),
+    noon = { ...day([cook]), minute: 6 * 60 };
+  noon.friend = { ...noon.friend!, hour: 11 * 60 };
+  const fetched = (start: string) =>
+    wayOf(
+      noon,
+      plan([
+        { do: "new", title: "Fetch the gas", start, who: "Sipho", says: "Sipho fetches the gas" },
+        { n: 1, do: "move", start: "12:00", end: "14:00", says: "Cook from noon" },
+      ]),
+    )?.wrong;
+  expect(fetched("9:00")?.join()).toContain("It is already 11 am");
+  expect(fetched("11:15")).toEqual([]);
+});

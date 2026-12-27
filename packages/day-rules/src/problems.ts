@@ -73,7 +73,9 @@ export const saidNoTo = ({ about, who }: Block, thing: Thing) =>
   originOf(about) === originOf(thing.key) &&
   (isWaitingFor(thing, who) ? isLate(thing) : inThing(thing, who) || thing.ride === who);
 /** Still to come, or happening now. */
-export const isAhead = (day: Day, thing: Thing) => thing.end > day.minute;
+export const isAhead = (day: Day, thing: Thing) => thing.end > hourOf(day);
+/** The hour it is on this day. "It is 11 now and my gas has run out", typed at noon or the evening before: then it is 11. */
+export const hourOf = ({ minute, friend }: Day) => Math.max(minute, friend?.hour ?? minute);
 
 /** Everything wrong with a day, earliest first. `before` is the day it was made from. */
 export function troubles(day: Day, before?: Day): Trouble[] {

@@ -179,6 +179,8 @@ export type Day = {
     plans: Suggestion[];
     /** What looks wrong to a clock and to nobody who knows them: no way out changes anything about it. */
     fine?: string[];
+    /** The hour it was when they wrote, or the hour of the last thing that had happened. No plan can do anything before it. */
+    hour?: Minute;
   };
 };
 /** A message. `to`: null for somebody who is not in the day, like the garage. `asks`: they have to say yes to it. */

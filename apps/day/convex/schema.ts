@@ -154,6 +154,7 @@ const friend = v.object({
     }),
   ),
   fine: v.optional(v.array(v.string())),
+  hour: v.optional(v.number()),
 });
 const shock = v.object({
   says: v.string(),

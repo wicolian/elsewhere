@@ -176,3 +176,84 @@ test("a funeral and a wedding in two towns are a choice between the two, and wha
     "Cup of tea at the hall",
   ]);
 });
+
+test("somebody says yes until half past twelve: they do it now, and what a machine made of that hour is not on the day", async () => {
+  const { id, seen } = await typed(NIGHT, NIGHT_READ, [
+    { minutes: 360 },
+    { minutes: 15, can: ["Mrs Halina"], window: true },
+    { minutes: 30, wait: "yes" },
+  ]);
+  const gas = find(seen.day, /gas/i)!,
+    halina = seen.day.people.find(({ name }) => name === "Mrs Halina")!.key;
+  const text = "Mrs Halina says yes but she has to leave at 12:30";
+  answers = {
+    write: {
+      ...{ people: [], things: [], questions: [] },
+      news: [
+        {
+          ...{ said: "she has to leave at 12:30", why: "The gas inspector comes at 12:30 now." },
+          ...{ what: "moved", things: [gas.key], from: "12:30" },
+        },
+      ],
+    },
+    tell: {
+      ...{ right: [], works: [], times: [], opens: [], drops: [] },
+      helps: [{ who: "Mrs Halina", n: 2, how: "does" }],
+      hours: [{ who: "Mrs Halina", until: "12:30" }],
+    },
+  };
+  await a.t.mutation(api.shocks.tell, { day: id, visitor: ME, text });
+  const { day, unsure, questions } = await vi.waitFor(
+    async () => {
+      const now = await a.view(id);
+      expect(now.reading).toBe(false);
+      return now;
+    },
+    { timeout: 10_000, interval: 50 },
+  );
+  expect(find(day, /gas/i)).toMatchObject({ doer: halina, start: gas.start, end: gas.end });
+  expect([problems(day), unsure, questions]).toEqual([[], [], []]);
+  // Nobody asks her for anything after that.
+  expect(day.blocks).toContainEqual(expect.objectContaining({ who: halina, from: 12 * 60 + 30 }));
+});
+
+test("an ill child is fetched and then looked after, and the grandmother who is free can do both", async () => {
+  const { seen } = await typed(
+    "I work at the cafe 9 to 3. The nursery rang, Bo has a temperature and somebody has to collect him at 10:45. My mum is free all day.",
+    {
+      people: [
+        { name: "Bo", role: "child", side: "home" },
+        { name: "Mum", role: "adult", side: "home" },
+      ],
+      things: [
+        {
+          ...{ key: "cafe", said: "I work at the cafe 9 to 3", title: "Work at the cafe", place: "work" },
+          ...{ start: "9:00", end: "15:00", fixed: true },
+        },
+        {
+          ...{ key: "fetch", said: "somebody has to collect him at 10:45", title: "Collect Bo from nursery" },
+          ...{ place: "school", start: "10:45", with: ["Bo"], fixed: true },
+        },
+        {
+          ...{ key: "mind", said: "Bo has a temperature", title: "Look after Bo", place: "home" },
+          ...{ start: "10:45", end: "15:00" },
+        },
+      ],
+    },
+    [
+      { minutes: 360 },
+      { minutes: 15, can: ["Mum"], hit: true },
+      // Whoever answered did not think of her here.
+      { minutes: 240, hit: true },
+    ],
+  );
+  expect(find(seen.day, /look after/i)!.start).toBeGreaterThan(find(seen.day, /collect/i)!.end);
+  const days = eight(seen.day);
+  for (const day of days) expect(problems(day)).toEqual([]);
+  // With her there, most of them leave your work as it was.
+  const kept = days.filter((day) => {
+    const cafe = find(day, /cafe/i)!;
+    return cafe.doer === "you" && cafe.start === 9 * 60 && cafe.end === 15 * 60;
+  });
+  expect(kept.length).toBeGreaterThan(days.length / 2);
+});

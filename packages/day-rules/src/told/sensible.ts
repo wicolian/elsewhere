@@ -285,7 +285,7 @@ export function sensibly<Of extends Read>(
       const yours =
         one.doer !== null &&
         one.doer !== "you" &&
-        read.people.some(({ key, name }) => key === one.doer && sharesAWord(name, one.title)) &&
+        read.people.some(({ key, name }) => key === one.doer && isNamed(name, one.title)) &&
         all.find(
           (other) =>
             other.doer === "you" &&
@@ -365,7 +365,7 @@ export function sensibly<Of extends Read>(
           ...new Set([
             ...along,
             ...read.people.flatMap(({ key, role, name }) =>
-              role === "child" && key !== doer && sharesAWord(name, title) ? [key] : [],
+              role === "child" && key !== doer && isNamed(name, title) ? [key] : [],
             ),
           ]),
         ]
@@ -462,7 +462,7 @@ export function sensibly<Of extends Read>(
   const left = (some: Thing[]) =>
       some
         .filter(({ key }) => !gone.has(key))
-        .map((one) => onceFetched({ ...better(one), with: minded(one) }, all.map(nowAt), travel))
+        .map((one) => onceFetched({ ...better(one), with: minded(one) }, all.map(nowAt), better, travel))
         .map(awaited),
     // The buses are on strike, and it does nothing to anybody? Then the rules were right about it.
     isNoneHit = !!shock?.rides?.length && !sensed.things.some(({ hit }) => hit),
@@ -472,7 +472,11 @@ export function sensibly<Of extends Read>(
       if (named.includes(one)) return helps === false ? able : one;
       return isOut(one) && one.role === "adult" ? { ...one, helps: false as const } : one;
     }),
-    things = left(read.things);
+    things = inOnePiece(
+      left(read.things),
+      ({ key, can }) => !!about.get(key)?.hit && !!can?.length,
+      (key) => !!shock && JSON.stringify(shock).includes(`"${key}"`),
+    );
   // Whoever begins at one can be asked to come sooner. They are no less asked than for any other favour.
   const starts = (one: Person) =>
     new RegExp(
@@ -558,9 +562,17 @@ const NOT_BEFORE =
     /\b(?:not|never|won['’]?t|isn['’]?t|can['’]?t|only|earliest)\b.*\b(?:ready|done|finished|open)\b|\b(?:ready|done|finished|open)\b.*\bearliest\b/i,
   OPENS_AT = /\b(?:opens?|open|ready) (?:only )?(?:at|from)\b/i;
 
+/** "Look after Bo" has Bo in it, however short a name is. */
+const isNamed = (name: string, title: string) =>
+  sharesAWord(name, title) || new RegExp(`\\b${literal(name)}\\b`, "i").test(title);
 const MINDS = /^(?:look after|mind|watch|stay (?:home )?with|be (?:at )?home with)\b/i;
 /** Nobody looks after Bo at home while he still waits at the nursery. It begins when he has been fetched and is there. */
-function onceFetched(one: Thing, all: readonly Thing[], travel: Minute): Thing {
+function onceFetched(
+  one: Thing,
+  all: readonly Thing[],
+  better: (fetch: Thing) => Thing,
+  travel: Minute,
+): Thing {
   if (!MINDS.test(one.title)) return one;
   const begins = (fetch: Thing) => fetch.end + (same(fetch.where, one.where) ? 0 : travel);
   const fetch = all.find(
@@ -569,10 +581,45 @@ function onceFetched(one: Thing, all: readonly Thing[], travel: Minute): Thing {
       isFetched(other.title) &&
       other.with.some((who) => one.with.includes(who)) &&
       other.start < one.end &&
-      begins(other) > one.start,
+      begins(other) >= one.start,
   );
-  return fetch ? { ...one, start: begins(fetch), end: Math.max(one.end, begins(fetch) + A_WHILE) } : one;
+  if (!fetch) return one;
+  const start = begins(better(fetch));
+  return { ...one, start, end: Math.max(one.end, start + A_WHILE) };
 }
+
+/**
+ * "I work nine to three, and somebody has to collect him at a quarter to eleven." Work was planned around it, as if it had to
+ * be you. When somebody else can go, that is for them to sort out, and work is one piece again.
+ */
+function inOnePiece(
+  things: Thing[],
+  isForOthers: (one: Thing) => boolean,
+  isSpokenOf: (key: string) => boolean,
+): Thing[] {
+  const gone = new Set<string>();
+  const whole = things.map((one) => {
+    if (gone.has(one.key)) return one;
+    let { end } = one;
+    for (const next of things) {
+      if (next.start <= end || !isPartOf(next, one) || isSpokenOf(next.key)) continue;
+      const between = things.filter(
+        (other) => other.doer === one.doer && other.start >= end && other.end <= next.start,
+      );
+      if (!between.length || !between.every(isForOthers)) break;
+      gone.add(next.key);
+      ({ end } = next);
+    }
+    return end === one.end ? one : { ...one, end };
+  });
+  return whole.filter(({ key }) => !gone.has(key));
+}
+const isPartOf = (next: Thing, one: Thing) =>
+  next.key !== one.key &&
+  next.key.startsWith(`${one.key}-`) &&
+  next.title === one.title &&
+  next.doer === one.doer &&
+  same(next.where, one.where);
 
 /** "It was supposed to be 2 pm but they moved it to 11 am till 12:30", and there it is, from 11 till 12:30. */
 const isOnTheDay = (all: readonly Thing[], said: string | null) => {

@@ -106,12 +106,6 @@ const ON_YOU =
 /** What went wrong took the screen with it. */
 const NO_SCREEN =
   /\b(?:laptop|computer|internet|wi-?fi|broadband|router|no power|power(?:['’]s| is| has)? (?:gone|out|cut)|power cut|blackout|docker|database|db|servers?)\b/i;
-/** The laptop that died is no help at eight either. */
-export const isDead = ({ stuck }: Thing) =>
-  stuck !== null &&
-  /\b(?:laptop|computer|phone|screen|internet|wi-?fi|broadband|oven|cooker|stove|hob)\b.*\b(?:died|dead|down|broken?|gone|stolen|smashed|won['\u2019]t)\b/i.test(
-    stuck,
-  );
 /** The place and the name both count: a "dentist" at a place we know nothing about still needs your teeth there. */
 export const canGoOnline = (day: Day, thing: Thing) =>
   !isFixed(day, thing, "place") &&

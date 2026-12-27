@@ -78,6 +78,8 @@ export { arriveLate, choiceIn } from "./told/choice.ts";
 export type { Choice } from "./told/choice.ts";
 export { nobodyMoves } from "./told/nobody-moves.ts";
 export { leaveOut, openingOf, withFriend } from "./told/opening.ts";
+export { changedBy, easedInto, tellChange } from "./told/changed.ts";
+export type { Eased, SensedChange } from "./told/changed.ts";
 export { MAY, sensibly, tellRead, withMissing } from "./told/sensible.ts";
 export type { Sensed } from "./told/sensible.ts";
 export type { Opening } from "./told/opening.ts";

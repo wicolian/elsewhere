@@ -1,3 +1,4 @@
+import { isDead } from "../gear.ts";
 import { canTake, isFixed } from "../fixed.ts";
 import { isPromised, latestStart } from "../due.ts";
 import { soonest } from "../here.ts";
@@ -7,7 +8,6 @@ import {
   canShorten,
   canSplit,
   comesFirst,
-  isDead,
   readyBefore,
   hasNoRide,
   takesTheBus,

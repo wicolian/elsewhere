@@ -185,6 +185,20 @@ export const found = v.object({
   questions: v.optional(v.array(question)),
   /** What the rules took for a trouble, and whoever read all of it did not. `acts`: the news did something about it. */
   noTrouble: v.optional(v.array(v.object({ says: v.string(), acts: v.boolean() }))),
+  /** What somebody who knows the day heard in the words: who does it now, and what is possible again. */
+  eased: v.optional(
+    v.array(
+      v.object({
+        thing: v.string(),
+        does: v.optional(v.string()),
+        drives: v.optional(v.string()),
+        works: v.optional(v.literal(true)),
+        off: v.optional(v.object({ from: v.number(), until: v.number(), why: v.string() })),
+        by: v.optional(v.number()),
+        ends: v.optional(v.number()),
+      }),
+    ),
+  ),
 });
 /** What a calendar says about an event, as far as we care. Google's own words for the times, so they can go back unchanged. */
 const when = v.object({ dateTime: v.string(), timeZone: maybe });

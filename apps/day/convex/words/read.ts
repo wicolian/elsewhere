@@ -298,7 +298,7 @@ export const carefully = internalMutation({
       const { text, what } = reading,
         // What the rules know of a day they have just been told is in there already, see `asShown`.
         all =
-          what === "day"
+          what === "day" || read.eased
             ? read
             : mildest(before, hearMissed(before, stillKept(before, read, text), text), text);
       await close(ctx, reading, row, before, takeIn(before, all, reading.text), read.questions ?? []);

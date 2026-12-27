@@ -196,8 +196,9 @@ export function measure(real: Day, made: Day, found: Trouble[] = troubles(made, 
       m.takenOver++;
       gives.set(driver, (gives.get(driver) ?? 0) + before.travel);
     }
-    if (now.length === 1 && isBorrowed(was, now[0]!)) lent.add(missing(was)!);
-    else if (now.some((t) => t !== was)) m.changed++;
+    const isLent = now.length === 1 && isBorrowed(was, now[0]!);
+    if (isLent) lent.add(missing(was)!);
+    if (isLent ? now[0]!.start !== was.start : now.some((t) => t !== was)) m.changed++;
     if (now.some((t) => t !== was) && !broken(before).has(was.key)) {
       m.extra++;
       if (!on.length) m.spoiled++;

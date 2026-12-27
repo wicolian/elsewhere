@@ -20,7 +20,7 @@ import {
 } from "../limits";
 import { report, watched } from "../report";
 import { costOf, howWeAsk, theModel } from "../think";
-import { withSense } from "./sense";
+import { withChange, withSense } from "./sense";
 
 export const words = internalAction({
   args: { reading: v.id("readings") },
@@ -44,12 +44,13 @@ export const words = internalAction({
         problem = error;
       }
       const { last } = answer;
-      const looked = last && job.what === "day" ? await withSense(job, last) : null;
+      const looked =
+        job.what === "trouble" ? await withChange(job, last) : last && (await withSense(job, last));
       spent += looked?.spent ?? 0;
       const read = looked?.found ?? (last && settle(job.day, job.text, last.told, last.wrong, true));
       const write = () => ctx.runMutation(internal.words.read.carefully, { reading, read });
-      // A busy server stops a mutation half way, and nothing of it is kept. What was read is worth a second try.
-      await write().catch(write);
+      // A busy server stops a mutation half way, and nothing of it is kept. What was read is worth two more tries.
+      await write().catch(write).catch(write);
       await ctx.runMutation(internal.purse.giveBack, {
         purse: "modelSpend",
         unused: Math.max(0, SPEND_PER_READING - spent),

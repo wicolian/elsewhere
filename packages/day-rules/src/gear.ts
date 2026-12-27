@@ -22,12 +22,18 @@ export function borrowing(what: string, isYou: boolean): string {
   if (IS_MANY.test(what)) return `borrow${s} ${what}`;
   return `borrow${s} ${/^[aeiou]/i.test(what) ? "an" : "a"} ${what}`;
 }
-/** With a borrowed one everything goes on as it was. */
+/** The laptop that died is no help at eight either. */
+export const isDead = ({ stuck }: Thing) =>
+  stuck !== null &&
+  /\b(?:laptop|computer|phone|screen|internet|wi-?fi|broadband|oven|cooker|stove|hob)\b.*\b(?:died|dead|down|broken?|gone|stolen|smashed|won['\u2019]t)\b/i.test(
+    stuck,
+  );
+/** With a borrowed one everything goes on as it was. At another hour as well, when the old one is no help then either. */
 export const isBorrowed = (was: Thing, now: Thing): boolean =>
   missing(was) !== null &&
   now.stuck === null &&
   now.state === "on" &&
-  now.start === was.start &&
+  (now.start === was.start || isDead(was)) &&
   now.where === was.where &&
   now.doer === was.doer;
 /** Once you have it, you have it for all of the day. */

@@ -6,6 +6,7 @@ import { literal } from "../literal.ts";
 import { isFetched } from "../read/collect.ts";
 import type { Block, Firm, Minute, Person, Shock, Thing } from "../types.ts";
 import { sharesAWord } from "./amiss.ts";
+import { missedIn } from "./settle.ts";
 import { minuteIn, written } from "./told.ts";
 import type { Told, ToldThing } from "./told.ts";
 import { Words } from "./words.ts";
@@ -150,6 +151,10 @@ const HOUR = 60,
   MORNING = 6 * HOUR;
 const isAllDay = ({ from, until, where, about }: Block) =>
   where === null && about === undefined && until - from >= ALL_DAY;
+const isAboutAThing = ({ why }: Block) =>
+  /^(?:your|the|my) (?:\p{L}+ )?(?:laptop|computer|phone|tablet|car|van|bike|charger|boiler|oven)\b/iu.test(
+    why,
+  );
 const isAwayAllDay = (blocks: readonly Block[], who: string) =>
   blocks.some((one) => one.who === who && isAllDay(one));
 const isLength = (minutes: number) => minutes >= SHORTEST && minutes <= LONGEST;
@@ -229,9 +234,11 @@ export function sensibly<Of extends Read>(
       }),
     );
   const asked = askedIn(first),
-    isWorth = (says: string) => !asked.includes(says) || sensed.worth.some((n) => asked[n - 1] === says),
+    isWorth = (says: string) =>
+      (!asked.includes(says) || sensed.worth.some((n) => asked[n - 1] === says)) &&
+      !isOnTheDay(listed(given), missedIn(says)),
     read: Of = {
-      ...righted(given, about, new Words(text).hours()),
+      ...righted(given, about, text),
       ...(given.unsure ? { unsure: given.unsure.filter(isWorth) } : {}),
       ...(given.questions ? { questions: given.questions.filter(({ says }) => isWorth(says)) } : {}),
     },
@@ -291,6 +298,8 @@ export function sensibly<Of extends Read>(
   );
   const isGone = (one: Thing) =>
       standsIn.has(one.key) ||
+      isOnlyTheEnd(all, one) ||
+      isOnlyBeingThere(all, one) ||
       [...waits.values()].some(({ by }) => by === one.key) ||
       lost.has(one.key) ||
       (about.get(one.key)?.none === true && isNothing(all, one)),
@@ -349,6 +358,19 @@ export function sensibly<Of extends Read>(
           key !== one.key && doer === one.doer && start === off?.from && end === off.until,
       );
   /** Its hour is not the one they planned around: it was put there by what went wrong, or it only says from when. */
+  /** "Look after Bo at home" has Bo in it, also when nobody wrote him down. */
+  const minded = ({ title, with: along, doer }: Thing): string[] =>
+    MINDS.test(title)
+      ? [
+          ...new Set([
+            ...along,
+            ...read.people.flatMap(({ key, role, name }) =>
+              role === "child" && key !== doer && sharesAWord(name, title) ? [key] : [],
+            ),
+          ]),
+        ]
+      : along;
+  const sideOf = (who: string) => read.people.find(({ key }) => key === who)?.side;
   const isElsewhen = ({ key }: Thing) =>
     !!about.get(key)?.window || !!shock?.move.some(({ thing }) => thing === key);
   /** They planned around it, so it was over by then. Where that leaves next to nothing of it, they never saw that the two clash. */
@@ -367,7 +389,17 @@ export function sensibly<Of extends Read>(
     if (!sense) return one;
     const others = helpers.filter(({ key }) => key !== one.doer),
       offered = [...standsIn.values()].flatMap(({ who, thing }) => (thing === one.key ? [who] : [])),
-      can = others.filter((who) => isAble(who, sense.can) || offered.includes(who.key)).map(({ key }) => key),
+      // Whoever could fetch him could stay with him as well.
+      fetches = MINDS.test(one.title)
+        ? all.flatMap((other) =>
+            isFetched(other.title) && other.with.some((who) => minded(one).includes(who))
+              ? (senseOf(other)?.can ?? [])
+              : [],
+          )
+        : [],
+      can = others
+        .filter((who) => isAble(who, [...sense.can, ...fetches]) || offered.includes(who.key))
+        .map(({ key }) => key),
       whole = all.find(({ key }) => key === keyOf(sense.partOf) && key !== one.key),
       now = nowAt(one),
       isMoved = now !== one,
@@ -375,6 +407,7 @@ export function sensibly<Of extends Read>(
       // The plumber comes between one and five. That is his choice, and somebody has to be in for all of it.
       isWindow =
         !!sense.window && one.place !== "home" && !one.due && now.end - now.start >= 2 * (lasts ?? A_WHILE),
+      isLater = isFrom(text, now, isMoved),
       off =
         isWindow || sense.opens
           ? {
@@ -382,14 +415,20 @@ export function sensibly<Of extends Read>(
               until: now.start,
               why: (isMoved && shock?.says) || `${one.title} is possible from ${clock(now.start)}`,
             }
-          : isClash(offs.get(one.key), one)
-            ? undefined
-            : offs.get(one.key);
+          : isLater
+            ? { from: 0, until: now.start, why: `${one.title} is possible from ${clock(now.start)}` }
+            : isClash(offs.get(one.key), one)
+              ? undefined
+              : offs.get(one.key);
     const firm = new Set<Firm>(one.firm),
-      lifts = liftsTo(one.key);
+      // Whoever could bring the cat there could drive you as well. Nobody else is asked for a lift, and least of all the cat.
+      lifts = shock?.rides?.includes(one.key)
+        ? [...new Set([...liftsTo(one.key), ...can.filter((key) => sideOf(key) === "home")])]
+        : liftsTo(one.key),
+      isRideLost = !!shock?.rides?.includes(one.key);
     if (sense.wait === "no") firm.add("today");
     // Whatever only has to be over by then has no hour that anybody could insist on.
-    if (isWindow || sense.opens) firm.delete("time");
+    if (isWindow || sense.opens || isLater) firm.delete("time");
     else if (sense.move === "no" && !one.due && !one.ours) firm.add("time");
     return {
       ...one,
@@ -404,7 +443,7 @@ export function sensibly<Of extends Read>(
             ? { start: one.end - lasts }
             : {}),
       ...(off ? { off } : {}),
-      ...(lifts.length ? { lifts } : {}),
+      ...(lifts.length || isRideLost ? { lifts } : {}),
       ...(farOf(one) ? { far: farOf(one)! } : {}),
       // What happens in the middle of something else takes nobody away from it.
       ...(whole && whole.start <= one.start && whole.end >= one.start
@@ -423,7 +462,7 @@ export function sensibly<Of extends Read>(
   const left = (some: Thing[]) =>
       some
         .filter(({ key }) => !gone.has(key))
-        .map(better)
+        .map((one) => onceFetched({ ...better(one), with: minded(one) }, all.map(nowAt), travel))
         .map(awaited),
     // The buses are on strike, and it does nothing to anybody? Then the rules were right about it.
     isNoneHit = !!shock?.rides?.length && !sensed.things.some(({ hit }) => hit),
@@ -440,13 +479,26 @@ export function sensibly<Of extends Read>(
       `\\b${literal(one.name)}\\b (?:only )?(?:starts?|begins?|comes in|is in|clocks in)\\b`,
       "i",
     ).test(text);
-  const busy = read.busy?.map(({ who, blocks }) => {
+  const busy = read.busy?.map(({ who, blocks: all }) => {
+    const blocks = who === "you" ? all.filter((one) => !isAboutAThing(one)) : all;
     const one = named.find(({ key }) => key === who);
     return one?.side === "work" && starts(one)
       ? { who, blocks: blocks.filter(({ from }) => from > MORNING) }
       : { who, blocks };
   });
   if (!shock) return { ...read, people, things, ...(busy ? { busy } : {}) };
+
+  const isAwaited = (who: string) =>
+    things.some((one) => isFetched(one.title) && one.with.includes(who) && one.firm.includes("today"));
+  // It is what they need the laptop for that can't happen, and not all of their day.
+  const without = [...shock.blocks, ...(read.busy ?? []).flatMap(({ blocks }) => blocks)]
+    .filter((one) => one.who === "you" && isAboutAThing(one))
+    .slice(0, 1)
+    .flatMap(({ why }) =>
+      all.flatMap(({ key }) =>
+        about.get(key)?.hit && !whyOf(key) && !gone.has(key) ? [{ thing: key, why }] : [],
+      ),
+    );
 
   const lengthIn = (some: Thing[], thing: string) => {
     const one = some.find(({ key }) => key === thing);
@@ -465,6 +517,10 @@ export function sensibly<Of extends Read>(
         const who = read.people.find(({ key }) => key === one.who);
         // "Until six" is what they wrote, and it holds.
         const isTold = hours.has(one.until % HALF_DAY);
+        // It is the laptop that is at the shop until five, and not you.
+        if (who?.role === "you" && isAboutAThing(one)) return false;
+        // Bo is ill, and that is why he has to be fetched.
+        if (who?.role === "child" && isAwaited(who.key)) return false;
         return !who || who.role === "you" || !isAllDay(one) || isTold || isOut(who);
       }),
       move: shock.move
@@ -475,7 +531,11 @@ export function sensibly<Of extends Read>(
             ? { ...one, end: one.start + lasts }
             : one;
         }),
-      stuck: [...shock.stuck.filter(({ thing }) => isStuck(thing) && !offs.has(thing)), ...lost.values()],
+      stuck: [
+        ...shock.stuck.filter(({ thing }) => isStuck(thing) && !offs.has(thing)),
+        ...lost.values(),
+        ...without,
+      ],
       ...(shock.rides || lost.size
         ? { rides: [...(shock.rides ?? []).filter(isStuck), ...[...lost.values()].map(({ thing }) => thing)] }
         : {}),
@@ -484,12 +544,50 @@ export function sensibly<Of extends Read>(
   };
 }
 
+/** "It won't be ready till 11", "he opens at ten": before that nobody can do it, and after it anybody can. */
+const isFrom = (text: string, { title, start }: Pick<Thing, "title" | "start">, isMoved: boolean) =>
+  text
+    .split(/[.;!?\n](?!\d)/)
+    .some(
+      (said) =>
+        (NOT_BEFORE.test(said) || OPENS_AT.test(said)) &&
+        (isMoved || sharesAWord(said, title)) &&
+        new Words(said).hours().has(start % HALF_DAY),
+    );
+const NOT_BEFORE =
+    /\b(?:not|never|won['’]?t|isn['’]?t|can['’]?t|only|earliest)\b.*\b(?:ready|done|finished|open)\b|\b(?:ready|done|finished|open)\b.*\bearliest\b/i,
+  OPENS_AT = /\b(?:opens?|open|ready) (?:only )?(?:at|from)\b/i;
+
+const MINDS = /^(?:look after|mind|watch|stay (?:home )?with|be (?:at )?home with)\b/i;
+/** Nobody looks after Bo at home while he still waits at the nursery. It begins when he has been fetched and is there. */
+function onceFetched(one: Thing, all: readonly Thing[], travel: Minute): Thing {
+  if (!MINDS.test(one.title)) return one;
+  const begins = (fetch: Thing) => fetch.end + (same(fetch.where, one.where) ? 0 : travel);
+  const fetch = all.find(
+    (other) =>
+      other.key !== one.key &&
+      isFetched(other.title) &&
+      other.with.some((who) => one.with.includes(who)) &&
+      other.start < one.end &&
+      begins(other) > one.start,
+  );
+  return fetch ? { ...one, start: begins(fetch), end: Math.max(one.end, begins(fetch) + A_WHILE) } : one;
+}
+
+/** "It was supposed to be 2 pm but they moved it to 11 am till 12:30", and there it is, from 11 till 12:30. */
+const isOnTheDay = (all: readonly Thing[], said: string | null) => {
+  const hours = said === null ? new Set<Minute>() : new Words(said).hours();
+  return (
+    hours.size >= 2 &&
+    all.some(({ start, end }) => hours.has(start % HALF_DAY) && hours.has(end % HALF_DAY)) &&
+    MOVED.test(said!)
+  );
+};
+const MOVED = /\b(?:mov(?:ed|d|e)|chang(?:ed|e)|instead|now)\b/i;
+
 /** The train that arrives at one does not leave then. Whatever hour they put instead has to be one that was written. */
-function righted<Of extends Read>(
-  read: Of,
-  about: ReadonlyMap<string, SensedThing>,
-  hours: ReadonlySet<Minute>,
-): Of {
+function righted<Of extends Read>(read: Of, about: ReadonlyMap<string, SensedThing>, text: string): Of {
+  const hours = new Words(text).hours();
   const at = <Row extends { start: Minute; end: Minute }>(key: string, row: Row): Row => {
     const sense = about.get(key),
       start = minuteIn(sense?.start),
@@ -505,7 +603,24 @@ function righted<Of extends Read>(
     return from >= 0 && from < until ? { ...row, start: from, end: until } : row;
   };
   const moved = new Set(read.shock?.move.map(({ thing }) => thing)),
-    put = (some: Thing[]) => some.map((one) => (moved.has(one.key) || one.due ? one : at(one.key, one)));
+    put = (some: Thing[]) =>
+      some.map((one) =>
+        one.due ? notYet(one, about.get(one.key)) : moved.has(one.key) ? one : at(one.key, one),
+      );
+  // "It won't be ready till 11" is from when, and not by when.
+  const notYet = (one: Thing, sense: SensedThing | undefined): Thing => {
+    const { due, ...rest } = one,
+      start = due!.by,
+      shuts = minuteIn(sense?.end);
+    if (due!.begins || !isFrom(text, { title: one.title, start }, false)) return one;
+    return {
+      ...rest,
+      ...{ start, end: start + one.end - one.start },
+      ...(shuts !== null && shuts > start && hours.has(shuts % HALF_DAY)
+        ? { due: { by: shuts, to: null, shuts: true } }
+        : {}),
+    };
+  };
   return {
     ...read,
     things: put(read.things),
@@ -552,6 +667,18 @@ function nextAfter(all: readonly Thing[], one: Thing, travel: Minute): Minute {
   const isNear = next.where === one.where || next.place === "online" || one.place === "online";
   return next.start - (isNear ? 0 : travel);
 }
+
+/** "The application closes at six" is by when you have to be done with it, and that is on the list already. */
+const isOnlyTheEnd = (all: readonly Thing[], { key, title, due }: Thing) =>
+  /\b(?:closes?|closing|shuts?|deadline|(?:is )?due)$/i.test(title) &&
+  all.some(
+    (other) => other.key !== key && !!due && other.due?.by === due.by && sharesAWord(other.title, title),
+  );
+
+/** "Be there from 11 to 12" next to "Gas inspector, 11 to 12": that is what being there is for. */
+const isOnlyBeingThere = (all: readonly Thing[], { key, title, start, end, doer }: Thing) =>
+  /^(?:be|stay) (?:there|here|in|home|at home|at the (?:flat|house))$/i.test(title) &&
+  all.some((other) => other.key !== key && other.doer === doer && other.start < end && other.end > start);
 
 /** Only what is on the list a second time goes, or what never had an hour of its own. A visit that they wrote down stays. */
 const isNothing = (all: readonly Thing[], one: Thing) =>

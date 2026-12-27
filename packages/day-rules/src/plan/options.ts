@@ -3,7 +3,7 @@ import { earliestIn, latestIn } from "../now.ts";
 import { newPartKey } from "../parts.ts";
 import { isPromised, isWaitingFor, latestStart } from "../due.ts";
 import { canTake, goesOnWithoutYou, isFixed, isWork } from "../fixed.ts";
-import { isBorrowed, missing, withBorrowed } from "../gear.ts";
+import { isBorrowed, isDead, missing, withBorrowed } from "../gear.ts";
 import { kindOf } from "../kinds.ts";
 import {
   canBeAtHome,
@@ -13,11 +13,11 @@ import {
   canSplit,
   comesFirst,
   hasNoRide,
-  isDead,
   takesTheBus,
   isOffToday,
   otherSide,
   readyBefore,
+  SHORTEST_PART,
   theirOwnWay,
 } from "../levers.ts";
 import { canRebook, nextOne } from "../rebook.ts";
@@ -141,7 +141,8 @@ function hands(day: Day, thing: Thing, was: Thing): Outcome[] {
   if (thing.doer !== was.doer && was.with.includes(thing.doer ?? "")) return [];
   const found: Outcome[] = [];
   const team = helpers(day, thing, was),
-    long = length(thing) >= 90 && canSplit(day, thing);
+    // "Yes, but only until half past": then the rest of it is somebody else's, however short it is.
+    long = (length(thing) >= 90 || hasPartOf(day, thing)) && canSplit(day, thing);
   const later = rigid(day);
   for (const who of team) {
     const given = giveTo(thing, who);
@@ -165,6 +166,19 @@ function hands(day: Day, thing: Thing, was: Thing): Outcome[] {
     for (const who of team.filter((p) => !thing.with.includes(p))) found.push(...covered(day, thing, who));
   return found;
 }
+
+const hasPartOf = (day: Day, thing: Thing) =>
+  length(thing) >= 2 * SHORTEST_PART &&
+  !!thing.can?.some((who) =>
+    day.blocks.some(
+      (b) =>
+        b.who === who &&
+        canDoNothing(b) &&
+        b.from < thing.end &&
+        b.until > thing.start &&
+        (b.from >= thing.start + SHORTEST_PART || b.until <= thing.end - SHORTEST_PART),
+    ),
+  );
 
 /** The same for everybody who may take it, also when something of theirs is in the way that would have to go first. */
 export const takenOver = (day: Day, thing: Thing, was: Thing): Outcome[] =>
@@ -426,7 +440,8 @@ function cut(day: Day, thing: Thing, who: string, span: Span, theirs: Span): Out
 
 /** The day with one thing turned into an outcome. The first part keeps the key. */
 export function put(day: Day, old: Thing, rows: Outcome): Day {
-  if (rows.length === 1 && isBorrowed(old, rows[0]!)) return withBorrowed(day, old);
+  if (rows.length === 1 && rows[0]!.start === old.start && isBorrowed(old, rows[0]!))
+    return withBorrowed(day, old);
   const things: Thing[] = [];
   let next = { ...day, things: day.things };
   for (const [i, row] of rows.entries()) {

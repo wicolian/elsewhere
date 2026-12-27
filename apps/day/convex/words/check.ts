@@ -6,6 +6,7 @@ import {
   applyShock,
   besideRules,
   choiceIn,
+  easedInto,
   hasActed,
   hasDied,
   headline,
@@ -221,7 +222,7 @@ export function takeIn(before: Day, found: Found, text = ""): Read {
   const isNews = shock !== null || before.things.length > 0;
   const trouble =
     shock && whatIsLeft(day, { ...shock, add: accept(shock.add) }, who, (key) => names.get(key) ?? null);
-  const shocked = trouble ? applyShock(day, trouble) : day,
+  const shocked = easedInto(trouble ? applyShock(day, trouble) : day, found.eased ?? [], who),
     after = heeded(shocked, trouble, isNews ? text : ""),
     // "It moved to 1 pm and I can't miss it" holds the thing itself, so a wish for the same would only repeat it.
     isHeld = (one: Wanted) => {
@@ -231,7 +232,7 @@ export function takeIn(before: Day, found: Found, text = ""): Read {
     },
     helps = hours.flatMap((one) => who(one.who) ?? []),
     now = { ...after, people: whoIsOnlyMet(before, after, text, helps) },
-    told = withTroubles(before, now, trouble, text, found.noTrouble),
+    told = onlyWhatActs(before, withTroubles(before, now, trouble, text, found.noTrouble), found),
     asked = withWishes(
       told,
       wishesOf(found, who, (key) => names.get(key) ?? null).filter((one) => !isHeld(one)),
@@ -248,6 +249,7 @@ export function takeIn(before: Day, found: Found, text = ""): Read {
       all.length > before.people.length ||
       busy.length > 0 ||
       trouble !== null ||
+      !!found.eased?.length ||
       asked !== told,
   };
 }
@@ -322,6 +324,12 @@ function withTroubles(
     added = fresh.filter(({ says }) => !kept.some((one) => isSameNews(one.says, says)));
   return added.length ? { ...now, troubles: [...kept, ...added].slice(-TROUBLES) } : now;
 }
+
+/** Somebody who knows life has read all of it, so whatever changes nothing now is no trouble either. */
+const onlyWhatActs = (before: Day, now: Day, { eased }: Found): Day =>
+  eased && now.troubles
+    ? { ...now, troubles: now.troubles.filter((one) => one.acts || before.troubles?.includes(one)) }
+    : now;
 
 /** What the rules were sure of stays as it is. A model adds what they left out, and settles the times they had to guess. */
 export function mergeReadings({ found: sure, guessed }: ReturnType<typeof byRules>, more: Found): Found {

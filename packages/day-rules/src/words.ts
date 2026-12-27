@@ -210,7 +210,7 @@ const gerund = (verb: string) =>
     ? `${verb.slice(0, -2)}ying`
     : /[^be]e$/.test(verb)
       ? `${verb.slice(0, -1)}ing`
-      : /^(?:[^aeiou]*[aeiou][bdgmnprt]|babysit)$/.test(verb)
+      : /^(?:[^aeiou]*[aeiou][bdgmnprt]|babysit|submit|begin|forget|commit)$/.test(verb)
         ? `${verb}${verb.slice(-1)}ing`
         : `${verb}ing`;
 /** People write "drop car at garage" and "pick up birthday cake", and say it with every "the". */

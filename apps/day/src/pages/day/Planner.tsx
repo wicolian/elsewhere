@@ -25,7 +25,8 @@ export function Planner({ app, plan, real, day, tell }: Props) {
     () => (plan.doing === null ? pitch(plan.key, real, day, plan) : null),
     [plan, real, day],
   );
-  const hint = useMemo(() => worthSaying(real, day), [real, day]);
+  // It only knows that the hours would fit. "Can the work meeting be later?" is no question on the day a dog dies.
+  const hint = useMemo(() => (real.friend ? null : worthSaying(real, day)), [real, day]);
   if (!talk) return null;
   const canTalk = app.state!.mine;
   const { aloud } = talk;

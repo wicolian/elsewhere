@@ -637,6 +637,14 @@ function Row(props: RowProps) {
                 .
               </p>
             )}
+            {/* A map alone does not say what you would do. */}
+            {!wrong && real.friend && (
+              <ul className="does">
+                {plan.changes.map(({ says }) => (
+                  <li key={says}>{says}</li>
+                ))}
+              </ul>
+            )}
             <div className="mini" ref={ref} style={{ width: w, height: line }}>
               <Care row model={model} than={top} />
             </div>

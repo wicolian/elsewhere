@@ -136,9 +136,10 @@ function hintFor(app: DayApp): string {
   const helper = day.people.find(
     (one) => one.role === "adult" && !isCrowd(one) && plans.includes(`"${one.key}"`),
   );
-  return helper
-    ? `Not ${inside(nameOf(day, helper.key))}. Home by ${clock(17 * 60).split(" ")[0]}.`
-    : "Home by 5. No driving.";
+  if (!helper) return "Home by 5. No driving.";
+  const without = `Not ${inside(nameOf(day, helper.key))}.`;
+  // On a phone there is room for about this much, and half a hint is none.
+  return without.length > 10 ? without : `${without} Home by ${clock(17 * 60).split(" ")[0]}.`;
 }
 
 /** Two things that nobody can move, and only one of you. No plan solves that, so we don't look for one. */

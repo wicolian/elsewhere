@@ -222,6 +222,15 @@
   margin: 0 0 4px;
   font-size: 15px;
 }
+.day .plan-row .opened .does {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 15px;
+  line-height: 1.4;
+}
 .day .plan-row .opened .mini {
   position: relative;
   height: auto;

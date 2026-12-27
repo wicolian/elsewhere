@@ -500,7 +500,8 @@ describe("words of people on a bad morning", () => {
       {
         people: [{ name: "Bo", role: "child", side: "home" }],
         things: [
-          thing("I'm on shift at the cafe til 3", "Shift at the cafe", { place: "work", by: "15:00" }),
+          // They copied the wrong words for it, and the day says it all the same.
+          thing("the cafe", "Work at the cafe", { place: "work", end: "15:00" }),
           thing("I have to collect Bo by 11", "Pick up Bo from nursery", {
             ...{ place: "school", with: ["Bo"], by: "11:00" },
           }),
@@ -508,7 +509,7 @@ describe("words of people on a bad morning", () => {
       },
       false,
     );
-    const shift = day.things.find(({ title }) => /shift/i.test(title)),
+    const shift = day.things.find(({ title }) => /cafe/i.test(title)),
       bo = day.things.find(({ title }) => /Bo/.test(title))!;
     expect(shift).toMatchObject({ start: at(9, 30), end: at(15) });
     expect(bo.start).toBeGreaterThanOrEqual(at(9, 30));

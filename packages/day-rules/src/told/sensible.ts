@@ -531,7 +531,10 @@ export function sensibly<Of extends Read>(
     }),
     things = inOnePiece(
       inTime(
-        yourPlace(left(read.things), (one) => isOpenEnded(told, one)),
+        // Whoever is on a shift can't walk out of it, and it is somebody else's shop.
+        ON_A_SHIFT.test(text)
+          ? left(read.things)
+          : yourPlace(left(read.things), (one) => isOpenEnded(told, one)),
         (one) => isOnlyDue(told, one),
         travel,
         now,
@@ -824,6 +827,7 @@ const isTwice = (all: readonly Thing[], one: Thing) =>
       other.start === one.start &&
       other.doer === one.doer,
   );
+const ON_A_SHIFT = /\b(?:on (?:an? |my )?|my |a )(?:\p{L}+ )?shift\b|\bmy (?:boss|manager)\b/iu;
 /** You are in your own shop from eight, and the repair is one of the things that you do there. */
 const yourPlace = (all: Thing[], isGuessed: (one: Thing) => boolean): Thing[] => {
   const isYours = ({ place, doer }: Thing) => place === "work" && doer === "you",
@@ -915,7 +919,15 @@ const isOnlyTheEnd = (all: readonly Thing[], { key, title, due }: Thing) =>
 /** "Be there from 11 to 12" next to "Gas inspector, 11 to 12": that is what being there is for. */
 const isOnlyBeingThere = (all: readonly Thing[], { key, title, start, end, doer }: Thing) =>
   /^(?:be|stay) (?:there|here|in|home|at home|at the (?:flat|house))$/i.test(title) &&
-  all.some((other) => other.key !== key && other.doer === doer && other.start < end && other.end > start);
+  all.some(
+    (other) =>
+      other.key !== key &&
+      other.doer === doer &&
+      other.start < end &&
+      other.end > start &&
+      // The shift at the library is no reason to be at the house.
+      (other.where === HOME || other.place === "home"),
+  );
 
 /** Only what is on the list a second time goes, or what never had an hour of its own. A visit that they wrote down stays. */
 const isNothing = (all: readonly Thing[], one: Thing) =>

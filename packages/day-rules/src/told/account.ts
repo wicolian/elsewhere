@@ -69,6 +69,8 @@ const CAN_DRIVE = /\bcan (?:drive|take|bring|give)\b/i,
     /\b(?:only (?:one|person) (?:who|that)|(?:nobody|no one|no-one) else|(?:has|have|needs?) to be (?:me\b|the one\b)|only (?:i|me)\b)/i;
 const IS_AT_IT =
   /\b(?:i['’]?m|i am|we['’]?re|we are)\b(?: \S+){0,2} (?:on (?:shift|duty|call)|at work|working|in work)\b|^(?:on shift|on duty|at work)\b|^shift (?:at|in) .* (?:til|till|until)\b/i;
+const AT_IT_UNTIL =
+  /\b(?:i['’]?m|i am|we['’]?re|we are) (?:\S+ ){0,2}?(?:on (?:shift|duty|call)|at work|working|in work)\b[^.,;\n]*? (?:til|till|until) (?<till>\S+(?: ?[ap]m)?)/gi;
 const HAS_TO_BE_ME = /\b(?:has|have|needs?|got|gotta) (?:to )?be (?:me\b|the one\b)/i;
 const CAR = /\b(?:car|van|bike|motorbike)\b/i;
 const SITTER = /^(?:the |our |my )?(?:baby.?sitter|sitter|nanny|au pair|child.?minder|carer)$/i;
@@ -550,8 +552,23 @@ class Accountant {
     }
     const now = nowIn(this.#before);
     // "It is half past nine and I'm on shift till three": they are there now, and nobody has to guess when that began.
-    if (by !== null && now >= DAWN && by - now >= HOUR && IS_AT_IT.test(told.said) && !told.start)
-      return { thing: { ...thing, start: now, end: by }, guessed: { start: false, end: false } };
+    const isThere =
+      IS_AT_IT.test(told.said) ||
+      // The reader may have copied who else is there, and not until when.
+      (thing.place === "work" &&
+        [...this.#text.matchAll(AT_IT_UNTIL)].some(({ groups }) =>
+          new Words(groups!.till!).hours().has((by ?? -1) % HALF_DAY),
+        ));
+    if (by !== null && now >= DAWN && by - now >= HOUR && isThere && !told.start)
+      return {
+        thing: {
+          ...thing,
+          // Their word for it, and the one that says that nobody walks out of it.
+          title: /\bshift\b/i.test(this.#text) ? thing.title.replace(/^work\b/i, "Shift") : thing.title,
+          ...{ start: now, end: by },
+        },
+        guessed: { start: false, end: false },
+      };
     if (by !== null) {
       // "On shift til 12.30": nobody said that it began in the middle of the night.
       const begins =

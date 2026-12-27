@@ -2,6 +2,7 @@ import { inside } from "day-rules";
 import { useEffect, useRef, useState } from "react";
 import type { Letter, Toy } from "../../live/types";
 import { faceOf } from "../weekend/faces";
+import { isCalm } from "./films";
 import "./film.css";
 
 const TOYS: { key: Toy; name: string }[] = [
@@ -15,6 +16,7 @@ export function Film({
   url,
   play: label = "Play the message",
   isDue = false,
+  isAlive = false,
   onEnd,
 }: {
   face: string;
@@ -22,6 +24,8 @@ export function Film({
   play?: string;
   /** They have just had it made, with a tap. So it starts by itself, where the browser lets it. */
   isDue?: boolean;
+  /** It moves without a sound until they tap, so that nobody takes it for a picture. */
+  isAlive?: boolean;
   onEnd?(): void;
 }) {
   const film = useRef<HTMLVideoElement>(null);
@@ -46,14 +50,31 @@ export function Film({
       if (made) URL.revokeObjectURL(made);
     };
   }, [url]);
-  const start = () =>
-    void film.current?.play().then(
-      () => want(false),
-      // Too long after the tap for a browser that wants one. The button is there again.
+  const [isIdle, idle] = useState(isAlive && !isDue && !isCalm());
+  const start = () => {
+    const node = film.current;
+    if (!node) return;
+    if (isIdle) {
+      idle(false);
+      node.pause();
+      node.currentTime = 0;
+      node.loop = false;
+      node.muted = false;
+    }
+    // Too long after the tap for a browser that wants one, it does not play. The button is there again.
+    void node.play().then(
+      () => (play(true), want(false)),
       () => want(false),
     );
+  };
   useEffect(() => {
-    if (src && isWanted) start();
+    const node = film.current;
+    if (!src || !node) return;
+    if (isWanted) return start();
+    if (!isIdle) return;
+    node.muted = true;
+    node.loop = true;
+    node.play().catch(() => {});
   }, [src]);
   // It could not be fetched. Whoever waits for its end does not wait for ever.
   const ended = useRef(onEnd);
@@ -71,7 +92,7 @@ export function Film({
         poster={face}
         playsInline
         onLoadedMetadata={(event) => hold(event.currentTarget.videoWidth === 0)}
-        onPlay={() => play(true)}
+        onPlay={(event) => event.currentTarget.muted || play(true)}
         onPause={() => play(false)}
         onEnded={() => {
           play(false);

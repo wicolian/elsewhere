@@ -9,7 +9,7 @@ const loadRest = () => import("./home/Rest");
 const Rest = lazy(loadRest);
 
 /** For whoever would rather look first. The game stays the first thing on the page. */
-const FILM = "https://youtu.be/5FaOpGr8-a4";
+const FILM = "https://youtu.be/g2OKwJmLfkc";
 
 /** Everything the first screen needs goes first. A page that is slow to get there still brings the rest by itself. */
 const LATEST_MS = 4000;
@@ -39,7 +39,7 @@ export function Home() {
       <main>
         {server && <Own shut={<h1 className="unseen">Elsewhere</h1>} onReady={() => ready(true)} />}
         <a className="to-film" href={FILM} target="_blank" rel="noreferrer">
-          Watch the film, 1:35
+          Watch the film, 1:38
         </a>
         {isTime ? (
           <Suspense fallback={room}>

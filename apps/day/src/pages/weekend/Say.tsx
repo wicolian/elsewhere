@@ -13,8 +13,11 @@ const FIELD = "to-dad";
 /** What changes his mind about choir. */
 export const SING = "You can sing for us!";
 export const goTalk = () => document.getElementById(FIELD)?.focus();
-/** Says it from somewhere else on the page. It belongs in a tap, because he answers out loud. */
-export type Saying = { say(words: string): void };
+/**
+ * Says it from somewhere else on the page. It belongs in a tap, because he answers out loud. `isAfar`: whoever says it stays
+ * where they are, and reads his answer there.
+ */
+export type Saying = { say(words: string, isAfar?: boolean): void };
 
 type Props = {
   ref?: Ref<Saying>;
@@ -28,7 +31,7 @@ type Props = {
   isOver: boolean;
   /** `SING` stands above the weekend already. */
   isSingAbove: boolean;
-  send(text: string): Promise<unknown>;
+  send(text: string, isAfar: boolean): Promise<unknown>;
 };
 export function Say({ ref, voice, ask, isReady, hasChoir, isOver, isSingAbove, send }: Props) {
   const hasMic = useQuery(api.voice.on);
@@ -38,29 +41,31 @@ export function Say({ ref, voice, ask, isReady, hasChoir, isOver, isSingAbove, s
   const field = useRef<HTMLInputElement>(null);
   const waiting = useRef<() => void>(undefined);
   /** Said from somewhere else while he was still thinking. He hears it next. */
-  const [after, keep] = useState<string | null>(null);
+  const [after, keep] = useState<{ words: string; isAfar: boolean } | null>(null);
   const latest = useRef(send);
   latest.current = send;
   useEffect(() => {
     if (isReady) waiting.current?.();
   }, [isReady]);
 
-  const say = async (words: string) => {
+  const say = async (words: string, isAfar = false) => {
     const said = words.trim();
     if (!said) return;
-    if (isOut) return keep(said);
-    write(said);
+    if (isOut) return keep({ words: said, isAfar });
+    if (!isAfar) write(said);
     set(true);
     ask(true);
-    field.current?.blur();
-    document
-      .querySelector(".dad-face")
-      ?.scrollIntoView({ block: "nearest", behavior: isCalm() ? "auto" : "smooth" });
+    if (!isAfar) {
+      field.current?.blur();
+      document
+        .querySelector(".dad-face")
+        ?.scrollIntoView({ block: "nearest", behavior: isCalm() ? "auto" : "smooth" });
+    }
     try {
       // Somebody is faster than their weekend. He hears it as soon as he is there.
       if (!isReady) await new Promise<void>((there) => (waiting.current = there));
-      await latest.current(said);
-      write("");
+      await latest.current(said, isAfar);
+      if (!isAfar) write("");
     } catch (error) {
       tell(sentence(error));
     } finally {
@@ -71,16 +76,16 @@ export function Say({ ref, voice, ask, isReady, hasChoir, isOver, isSingAbove, s
   useEffect(() => {
     if (isOut || !after) return;
     keep(null);
-    void say(after);
+    void say(after.words, after.isAfar);
   }, [isOut, after]);
   const ideas = isOver
     ? ["What are you cooking?"]
     : hasChoir
       ? ["Skip choir, just once?", ...(isSingAbove ? [] : [SING])]
       : ["What suits you?", "Lunch after football?"];
-  const tap = (words: string) => {
+  const tap = (words: string, isAfar?: boolean) => {
     voice.ready();
-    void say(words);
+    void say(words, isAfar);
   };
   useImperativeHandle(ref, () => ({ say: tap }));
   return (

@@ -101,13 +101,18 @@ export function Own({ shut, onReady }: { shut?: ReactNode; onReady?(): void }) {
   const hasOther = useOtherTab();
   const { isMiaNext, showDad, wait } = useMiaShowsDad(mia, dad);
   const isReady = !!mia.seen && !!dad.seen;
+  const [isForFriend, setFriend] = useState(false);
+  const toFriend = () => {
+    setFriend(true);
+    goSend();
+  };
   const first = useEarly(mia, isReady);
   useEffect(() => {
     if (isReady || problem) onReady?.();
   }, [isReady, problem]);
   // Whoever got a toy and sends one back comes here for that alone.
   useEffect(() => {
-    if (isReady && canFilm && location.hash === "#toy") goSend();
+    if (isReady && canFilm && location.hash === "#toy") toFriend();
   }, [isReady, canFilm]);
   // Whoever lent a side is down at the code. The moment it is taken, the weekend is what matters.
   const phones = isReady ? dad.seen!.phones : 0;
@@ -159,11 +164,11 @@ export function Own({ shut, onReady }: { shut?: ReactNode; onReady?(): void }) {
               ? "The other phone is Dad’s now. Show him something."
               : "You are Dad now. Mia can’t see your choir."}
         </p>
-        {isPlayed && canFilm !== false && <Sign press={goSend} />}
+        {isPlayed && canFilm !== false && <Sign press={toFriend} />}
       </div>
       {isPlayed ? (
         <Alone
-          {...{ isSmall, tell }}
+          {...{ isSmall, isForFriend, tell }}
           mia={first.mia}
           dad={first.isIn ? dad : EARLY_DAD}
           isReady={first.isIn}

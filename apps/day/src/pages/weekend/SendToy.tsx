@@ -11,6 +11,7 @@ import type { Toy as Name } from "../../live/types";
 import { visitor } from "../../live/visitor";
 import { Film } from "../day/Film";
 import { isCalm } from "../day/films";
+import { DADS_FACE } from "./Dad";
 import { faceOf } from "./faces";
 import { Answered, useSent, Waiting } from "./Sent";
 import { soundAt, Talker } from "./Talker";
@@ -20,7 +21,13 @@ const TOYS: { key: Name; name: string }[] = [
   { key: "pink", name: "The toy in the pink shirt" },
   { key: "blue", name: "The toy with the blue cap" },
 ];
-const EXAMPLE = "Dad, can you cook on Sunday instead?";
+const TO_DAD = "Dad, can you cook on Sunday instead?",
+  TO_A_FRIEND = "Can you feed my cat on Friday?";
+/** Our Dad only answers what is for him: his name, or something that the two of them share. The rest is for a real person. */
+const isForDad = (words: string) =>
+  /\bdad\b|\b(?:dinner|supper|lunch|cook(?:ing)?|football|swim(?:ming)?|choir|sing(?:ing)?|cake)\b/i.test(
+    words,
+  );
 
 const FIELD = "toy-says";
 /** From somewhere else on the page to here. */
@@ -42,13 +49,19 @@ type Props = {
   isHeld: boolean;
   /** Dad hears it. */
   tell(words: string): void;
+  /** What he has said last, and the how manieth it is. */
+  dad: { words: string | null; turn: number };
+  /** They came for this alone, and so it is not about Dad. */
+  isForFriend: boolean;
 };
-export function SendToy({ seat, ready, isHeld, tell }: Props) {
+export function SendToy({ seat, ready, isHeld, tell, dad, isForFriend }: Props) {
   const isOn = useQuery(api.agents.film.on);
   const film = useQuery(api.weekend.film.last, seat ? { seat } : "skip");
   const make = useMutation(api.weekend.film.make);
   const [toy, pick] = useState<Name>("pink");
-  const [text, write] = useState(EXAMPLE);
+  const [typed, write] = useState<string | null>(null);
+  const example = isForFriend ? TO_A_FRIEND : TO_DAD,
+    text = typed ?? example;
   const [problem, warn] = useState<string | null>(null);
   const [isSending, send] = useState(false);
   /** The one they asked for just now. One from before does not start by itself. */
@@ -56,11 +69,16 @@ export function SendToy({ seat, ready, isHeld, tell }: Props) {
   const [isAgain, again] = useState(false);
   /** Dad hears every film once. */
   const heard = useRef<string | null>(null);
-  const [isHeard, hear] = useState(false);
+  /** What he had said until then. The next is his answer to this. */
+  const [until, hear] = useState<number | null>(null);
+  const isHeard = until !== null,
+    dadSays = isHeard && dad.turn !== until ? dad.words : null;
+  const isHis = (words: string) => !isForFriend && isForDad(words);
   const pass = (id: string, words: string) => {
     if (heard.current === id) return;
     heard.current = id;
-    hear(true);
+    if (!isHis(words)) return;
+    hear(dad.turn);
     tell(words);
   };
   const isMine = !!film && film.id === mine;
@@ -102,6 +120,12 @@ export function SendToy({ seat, ready, isHeld, tell }: Props) {
       place.current?.scrollIntoView({ block: "nearest", behavior: isCalm() ? "auto" : "smooth" });
     if (isUnseen) see();
   }, [isThere, isUnseen]);
+  // The code makes the card higher, and it is the next thing they need.
+  const [isOut, bring] = useState(false);
+  useEffect(() => {
+    if (isOut && sent)
+      place.current?.scrollIntoView({ block: "nearest", behavior: isCalm() ? "auto" : "smooth" });
+  }, [isOut, !sent]);
   if (isOn === false) return null;
 
   async function go() {
@@ -115,10 +139,10 @@ export function SendToy({ seat, ready, isHeld, tell }: Props) {
     try {
       own(await make({ seat: seat!, visitor: visitor(), toy, says }));
       again(false);
-      hear(false);
+      hear(null);
     } catch (error) {
       warn(sentence(error));
-      tell(says);
+      if (isHis(says)) tell(says);
     } finally {
       send(false);
     }
@@ -127,6 +151,7 @@ export function SendToy({ seat, ready, isHeld, tell }: Props) {
     voice.ready();
     try {
       keep(await link({ seat: seat!, film: film!.id }));
+      bring(true);
     } catch (error) {
       warn(sentence(error));
     }
@@ -135,6 +160,7 @@ export function SendToy({ seat, ready, isHeld, tell }: Props) {
   const shown = sent ?? (film && !isAgain && (film.state !== "failed" || film.voice) ? film : null);
   const startOver = () => {
     again(true);
+    bring(false);
     forget();
   };
   const another = (
@@ -184,8 +210,13 @@ export function SendToy({ seat, ready, isHeld, tell }: Props) {
                     : shown.url
                       ? "Hedra has made a film of it."
                       : "There is no film this time, but it can talk."}
-                  {isMine && isHeard && " Dad is answering above."}
                 </p>
+                {isMine && isHeard && (
+                  <p className="dad-says" role="status">
+                    <img src={DADS_FACE} alt="Dad" />
+                    <span>{dadSays ? `“${dadSays}”` : "Dad is thinking."}</span>
+                  </p>
+                )}
                 <button type="button" className="go" onClick={() => void out()}>
                   Send it to somebody real
                 </button>
@@ -232,17 +263,21 @@ export function SendToy({ seat, ready, isHeld, tell }: Props) {
             <p>
               {problem ??
                 (isFailed
-                  ? "There was no film this time. Dad heard you anyway."
-                  : "Dad answers it. Then send it to somebody real.")}
+                  ? isHeard
+                    ? "There was no film this time. Dad heard you anyway."
+                    : "There was no film this time. Try it again."
+                  : isForFriend
+                    ? "Then you send it, and their answer shows up here."
+                    : "Dad answers it. Then send it to somebody real.")}
             </p>
             <input
               id={FIELD}
               value={text}
               onChange={(event) => write(event.target.value)}
-              onFocus={(event) => text === EXAMPLE && event.target.select()}
+              onFocus={(event) => typed === null && event.target.select()}
               maxLength={ASK_CHARS}
               aria-label="What the toy should ask"
-              placeholder={EXAMPLE}
+              placeholder={example}
               enterKeyHint="send"
             />
             <button type="submit" className="go" disabled={!seat || isSending || !text.trim()}>

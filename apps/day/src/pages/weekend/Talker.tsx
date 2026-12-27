@@ -2,6 +2,7 @@
 import { useEffect, useRef } from "react";
 import type { Toy } from "../../live/types";
 import type { Voice } from "../../live/speech/useVoice";
+import { isCalm } from "../day/films";
 import { moveLips } from "../day/lips";
 import { faceOf } from "./faces";
 import "../day/film.css";
@@ -12,8 +13,10 @@ type Props = {
   /** What the button says while it is quiet. Without it there is no button. */
   play?: string | undefined;
   hear?(): void;
+  /** It talks without a sound until somebody wants to hear it. */
+  isAlive?: boolean;
 };
-export function Talker({ toy, voice, play, hear }: Props) {
+export function Talker({ toy, voice, play, hear, isAlive = false }: Props) {
   const film = useRef<HTMLVideoElement>(null);
   const isSaying = voice.state === "saying";
   const its = useRef(voice);
@@ -34,6 +37,14 @@ export function Talker({ toy, voice, play, hear }: Props) {
       node.currentTime = 0;
     };
   }, [isSaying]);
+  const isIdle = isAlive && !voice.state && !isCalm();
+  useEffect(() => {
+    const node = film.current;
+    if (!node || !isIdle) return;
+    node.muted = true;
+    node.play().catch(() => {});
+    return () => node.pause();
+  }, [isIdle]);
   return (
     <div className="toy-film">
       <video

@@ -10,9 +10,9 @@ Then ask somebody real. Type a line, and two seconds later a toy says it. Send t
 
 School calls: Leo has a fever. The dentist, the pitch, lunch with Dad and the birthday dinner no longer fit. Eight AI planners each try to fix the whole day, each in its own live copy of the database. Open one, change it, and keep it. Then each person sees their own day, with only their part in colour. Whoever is asked for help can say no, and the eight start again around them.
 
-**[Break a day now](https://elsewhere.kelashik.in/demo?broke=fever&see=eight)**. No account, nothing to install. Or [watch the film](https://youtu.be/5FaOpGr8-a4), a minute and a half ([download it](https://github.com/wicolian/elsewhere/raw/main/film/elsewhere.mp4)).
+**[Break a day now](https://elsewhere.kelashik.in/demo?broke=fever&see=eight)**. No account, nothing to install. Or [watch the film](https://youtu.be/g2OKwJmLfkc), a minute and a half ([download it](https://github.com/wicolian/elsewhere/raw/main/film/elsewhere.mp4)).
 
-[![You drag dinner to Sunday. Dad sees it land next to his choir, answers out loud and puts it at five. You tell him that he can sing for you all at the table, and he moves it to seven himself.](film/preview.webp)](https://youtu.be/5FaOpGr8-a4)
+[![You drag dinner to Sunday. Dad sees it land next to his choir, answers out loud and puts it at five. You tell him that he can sing for you all at the table, and he moves it to seven himself.](film/preview.webp)](https://youtu.be/g2OKwJmLfkc)
 
 ## Built on Convex, and for Convex
 
@@ -53,7 +53,7 @@ await worlds.merge(ctx, world); // keep it, in one transaction
 
 ## Where the film came from
 
-Six films in two days, oldest first. Each one stays up, so you can see how the idea moved.
+Seven films in three days, oldest first. Each one stays up, so you can see how the idea moved.
 
 | When          | Film                                           | Length | What changed                                             |
 | ------------- | ---------------------------------------------- | ------ | -------------------------------------------------------- |
@@ -62,7 +62,8 @@ Six films in two days, oldest first. Each one stays up, so you can see how the i
 | 26 Dec, 21:47 | [Dad first](https://youtu.be/QK6-AczsRRk)      | 2:03   | It starts with one dinner and Dad, then the whole day    |
 | 27 Dec, 01:07 | [Talk Dad round](https://youtu.be/G-lAXI0rcPE) | 2:11   | You talk to Dad out loud, and he moves dinner himself    |
 | 27 Dec, 20:35 | [Dad says no](https://youtu.be/0-w1D9NDMyc)    | 1:35   | Shorter, and Dad says no in the first three seconds      |
-| 27 Dec, 21:40 | [Dad sings](https://youtu.be/5FaOpGr8-a4)      | 1:35   | The one we show now, with Dad’s song for Leo             |
+| 27 Dec, 21:40 | [Dad sings](https://youtu.be/5FaOpGr8-a4)      | 1:35   | It ends with Dad’s song for Leo                          |
+| 28 Dec, 03:10 | [A toy asks](https://youtu.be/g2OKwJmLfkc)     | 1:38   | The one we show now: a toy asks a real person            |
 
 Times are Indian time. How the toys were made, and what they cost, is on [its own page](https://elsewhere.kelashik.in/made).
 

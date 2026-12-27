@@ -25,7 +25,7 @@ const ANSWER_MS = 1500;
 /** Where everybody has the idea to put dinner first. */
 const CHOIR = at(1, 19);
 
-export function Alone({ mia, dad, isReady, isSmall, tell }: Props) {
+export function Alone({ mia, dad, isReady, isSmall, isForFriend, tell }: Props) {
   const seen = mia.seen!,
     his = dad.seen!;
   const idea = seen.ifs.find(({ by }) => by === "mia") ?? null,
@@ -109,8 +109,9 @@ export function Alone({ mia, dad, isReady, isSmall, tell }: Props) {
   const isRinging = useAfter(isReal && words === null && !isAsked, GOODBYE_MS);
   // What he answers stands above what you typed, on a small phone perhaps out of sight.
   const isAnswer = words !== null && isSmall;
+  const isAfar = useRef(false);
   useEffect(() => {
-    if (isAnswer)
+    if (isAnswer && !isAfar.current)
       document
         .querySelector(".dad")
         ?.scrollIntoView({ block: "nearest", behavior: isCalm() ? "auto" : "smooth" });
@@ -132,7 +133,10 @@ export function Alone({ mia, dad, isReady, isSmall, tell }: Props) {
       hasChoir={hasTold && !hasGiven}
       isOver={isReal}
       isSingAbove={canBargain}
-      send={(text) => mia.act.tell(text)}
+      send={(text, from) => {
+        isAfar.current = from;
+        return mia.act.tell(text);
+      }}
     />
   );
   return (
@@ -291,13 +295,23 @@ export function Alone({ mia, dad, isReady, isSmall, tell }: Props) {
           seat={mia.seat}
           isHeld={isHeld}
           ready={() => voice.ready()}
-          tell={(words) => saying.current?.say(words)}
+          tell={(words) => saying.current?.say(words, true)}
+          dad={{ words, turn }}
+          isForFriend={isForFriend}
         />
       )}
     </>
   );
 }
-type Props = { mia: Side; dad: Side; isReady: boolean; isSmall: boolean; tell: Tell };
+type Props = {
+  mia: Side;
+  dad: Side;
+  isReady: boolean;
+  isSmall: boolean;
+  /** They pressed "Send a toy to a friend". */
+  isForFriend: boolean;
+  tell: Tell;
+};
 
 /** One line under the question. What Dad thinks is his to say, so it is only about you. */
 type About = {

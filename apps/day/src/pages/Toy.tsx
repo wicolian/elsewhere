@@ -72,17 +72,19 @@ export function Toy() {
           </>
         ) : (
           <>
+            {!toy.answer && <p>A friend made this toy ask you something.</p>}
             {/* The voice is enough. When the film comes while they listen, it waits. */}
             {toy.answer ? (
               <Answered sent={{ toy: toy.toy, token }} voice={voice} isNews={isJust} />
             ) : toy.url && !voice.state ? (
-              <Film face={faceOf(toy.toy)} url={toy.url} play="Hear it" />
+              <Film face={faceOf(toy.toy)} url={toy.url} play="Hear it" isAlive />
             ) : (
               <Talker
                 toy={toy.toy}
                 voice={voice}
                 play={toy.voice ? "Hear it" : undefined}
                 hear={() => void voice.say(soundAt(toy.voice!)).catch(() => {})}
+                isAlive
               />
             )}
             <h1>“{toy.answer?.aloud ?? toy.says}”</h1>

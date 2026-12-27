@@ -306,7 +306,8 @@ button.dad-sound:hover::before {
 }
 .dads > .weekend-say {
   margin-top: auto;
-  padding-top: 14px;
+  /* Two things at the same hour have their names one above the other, and the lower one ends here. */
+  padding-top: 30px;
 }
 .dads > .weekend-say + .weekend-does {
   min-height: 0;

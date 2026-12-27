@@ -63,6 +63,21 @@
   font-size: 16px;
   color: var(--ink-3);
 }
+.send-words .dad-says {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  color: var(--ink);
+  text-wrap: pretty;
+}
+.dad-says img {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  object-fit: cover;
+}
 .send-words input {
   min-width: 0;
   height: 56px;

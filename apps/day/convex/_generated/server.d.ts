@@ -50,6 +50,7 @@ type Env = {
   readonly PHOTON_PROJECT_ID: string | undefined;
   readonly PHOTON_WEBHOOK_SECRET: string | undefined;
   readonly READER_MODEL: string | undefined;
+  readonly SENSE_MODEL: string | undefined;
   readonly SENTRY_DSN: string | undefined;
   readonly SENTRY_ENVIRONMENT: string | undefined;
   readonly SENTRY_RELEASE: string | undefined;

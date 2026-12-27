@@ -48,8 +48,45 @@ function isTooLongFor(day: Day, long: Thing, form: Thing): boolean {
   );
 }
 
+/**
+ * A funeral in one town and a wedding in another, too far apart for both. It is the two of them that you choose between, and
+ * not the hair and the cup of tea that go with them. Null when you can be at both.
+ */
+export function townsIn(day: Day): [Thing, Thing] | null {
+  const pairs = troubles(day, day).flatMap(({ kind, who, things: [a, b] }) =>
+    (kind === "clash" || kind === "travel") &&
+    who === "you" &&
+    a?.far &&
+    b?.far &&
+    a.far.town !== b.far.town &&
+    isRock(day, a) &&
+    isRock(day, b)
+      ? [[a, b] as [Thing, Thing]]
+      : [],
+  );
+  const weight = (pair: Thing[]) => pair.filter(({ title }) => nobodyMoves(title)).length;
+  return pairs.toSorted((a, b) => weight(b) - weight(a))[0] ?? null;
+}
+/** Whoever does not go to the wedding is not there for the hair and the dinner either. */
+export function goesWith(day: Day, key: string): string[] {
+  const one = townsIn(day)?.find((thing) => thing.key === key);
+  return one
+    ? day.things
+        .filter(({ doer, far, state }) => doer === "you" && state === "on" && far?.town === one.far!.town)
+        .map((other) => other.key)
+    : [key];
+}
+
 /** The first thing about this day that nobody can solve for you. Null when there is a way, or when it is worth looking for one. */
 export function choiceIn(day: Day): Choice | null {
+  const towns = townsIn(day);
+  if (towns) {
+    const [a, b] = towns;
+    return {
+      says: `Nobody can be at both today. ${inTown(a)}, and ${inTown(b)}. That is ${howFar(a.far!.minutes)} apart. You have to choose.`,
+      things: [a.key, b.key],
+    };
+  }
   for (const { kind, things, who, block } of troubles(day, day)) {
     const [a, b] = things;
     if (kind === "blocked" && block && a?.doer === who && isTooLate(day, a))
@@ -78,6 +115,12 @@ export function choiceIn(day: Day): Choice | null {
   }
   return null;
 }
+const inTown = (thing: Thing) =>
+  `${upper(nameThing(thing))} ${agree(thing, "is")} in ${thing.far!.town} at ${clock(thing.start)}`;
+const howFar = (minutes: number) => {
+  const hours = Math.round(minutes / 30) / 2;
+  return hours < 2 ? `${minutes} minutes` : `${hours} hours`;
+};
 const told = (thing: Thing) =>
   doThing(thing)
     ? `you have to ${doThing(thing)} at ${clock(thing.start)}`

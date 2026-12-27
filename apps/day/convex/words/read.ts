@@ -240,8 +240,12 @@ export const unread = internalMutation({
   },
 });
 
-/** A day and what went wrong with it, and the rules know what every word of it does. A model would only make them wait. */
+/**
+ * A day and what went wrong with it, and the rules know what every word of it does. A model would only make them wait, unless
+ * there is one that knows more than the words.
+ */
 function isNoRiddle(day: Day, text: string): boolean {
+  if (env.SENSE_MODEL) return false;
   const heard = hear(day, text);
   return heard.troubles.length > 0 && understood(heard) === "all" && !mayBeTwo(byRules(day, heard).found);
 }

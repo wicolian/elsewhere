@@ -25,8 +25,9 @@ const same = (a: string, b: string) => a === b || a.trim().toLowerCase() === b.t
 /** The internet is down: everything goes on, and nothing over a screen. */
 export const ONLINE = "Online";
 export const online = (thing: Thing) => thing.place === "online";
+const isTwoTowns = (a: Thing, b: Thing) => !!a.far && !!b.far && a.far.town !== b.far.town;
 const samePlace = (a: Thing, b: Thing) =>
-  same(a.where, b.where) && (a.place === b.place || same(a.where, HOME));
+  !isTwoTowns(a, b) && same(a.where, b.where) && (a.place === b.place || same(a.where, HOME));
 const overlap = (a: { start: Minute; end: Minute }, b: { start: Minute; end: Minute }) =>
   Math.max(a.start, b.start) < Math.min(a.end, b.end);
 
@@ -42,7 +43,11 @@ export const lengthOfWay = (day: Ways, thing: Pick<Thing, "ride" | "whose">) =>
   isDriven(thing) ? (day.usual ?? day.travel) : day.travel;
 /** From one thing to the next. Whoever took a taxi there takes one home. */
 export const travelBetween = (day: Ways, a: Thing, b: Thing) =>
-  online(a) || online(b) || samePlace(a, b) ? 0 : lengthOfWay(day, same(b.where, HOME) ? a : b);
+  online(a) || online(b) || samePlace(a, b)
+    ? 0
+    : isTwoTowns(a, b)
+      ? Math.max(a.far!.minutes, b.far!.minutes)
+      : lengthOfWay(day, same(b.where, HOME) ? a : b);
 /** What has to lie between two things: the way, and at an airport the time you have to be there before it leaves. */
 export const wayBetween = (day: Ways, first: Thing, next: Thing) => {
   const travel = travelBetween(day, first, next);

@@ -193,6 +193,9 @@ export function takeIn(before: Day, found: Found, text = ""): Read {
         ...(thing.ours ? { ours: true } : {}),
         ...(thing.can ? { can: thing.can.flatMap((one) => who(one) ?? []) } : {}),
         ...(thing.cannot ? { cannot: thing.cannot.flatMap((one) => who(one) ?? []) } : {}),
+        ...(thing.far && isMinute(thing.far.minutes)
+          ? { far: { town: line(thing.far.town, NAME_CHARS), minutes: thing.far.minutes } }
+          : {}),
         ...(thing.lifts ? { lifts: thing.lifts.flatMap((one) => who(one) ?? []) } : {}),
         ...(thing.off && isSpan(thing.off.from, thing.off.until)
           ? { off: { ...thing.off, why: line(thing.off.why, WHY_CHARS) } }

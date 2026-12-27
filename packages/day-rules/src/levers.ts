@@ -303,7 +303,9 @@ function helper(day: Day, thing: Thing, to: string): string {
     refuse(`${whoIn(day, to)} already ${to === "you" ? "have" : "has"} ${nameThing(thing)}.`);
   if (thing.can?.includes(to) && canTake(day, thing, to)) return to;
   if (thing.cannot?.includes(to))
-    refuse(`That is nothing ${inside(person.name)} could do for ${whoIn(day, thing.doer)}. Ask somebody else.`);
+    refuse(
+      `That is nothing ${inside(person.name)} could do for ${whoIn(day, thing.doer)}. Ask somebody else.`,
+    );
   if (person.role === "adult" && !isOnTheirSide(day, thing, person))
     refuse(
       person.side === "work"

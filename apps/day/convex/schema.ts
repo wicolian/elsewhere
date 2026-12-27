@@ -98,6 +98,7 @@ const thing = v.object({
   ours: v.optional(v.literal(true)),
   can: v.optional(v.array(v.string())),
   cannot: v.optional(v.array(v.string())),
+  far: v.optional(v.object({ town: v.string(), minutes: v.number() })),
   lifts: v.optional(v.array(v.string())),
   off: v.optional(v.object({ from: v.number(), until: v.number(), why: v.string() })),
 });

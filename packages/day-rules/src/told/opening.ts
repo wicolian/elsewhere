@@ -5,6 +5,7 @@ import { problems } from "../problems.ts";
 import { read } from "../read/read.ts";
 import type { Day, Thing } from "../types.ts";
 import { loose } from "./account.ts";
+import { goesWith } from "./choice.ts";
 import { clock, doThing, inside, list, nameThing } from "../words.ts";
 
 /** What stands between this day and a plan, and what would open it. */
@@ -59,7 +60,8 @@ export function openingOf(day: Day): Opening | null {
  * The day without these. What may stay undone stays undone. What somebody has to do all the same is no part of the plan any
  * more: they said that they see to it themselves.
  */
-export function leaveOut(day: Day, keys: readonly string[]): Day {
+export function leaveOut(day: Day, given: readonly string[]): Day {
+  const keys = given.flatMap((key) => goesWith(day, key));
   const things = day.things.map((one) =>
     keys.includes(one.key) && one.state === "on" ? { ...loose(one), state: "off" as const } : one,
   );

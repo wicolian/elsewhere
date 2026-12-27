@@ -32,6 +32,8 @@ export type SensedThing = {
   partOf?: number | null;
   /** What it is only the way to. */
   bringsTo?: number | null;
+  /** The town it is in, when the day has two of them. */
+  town?: string | null;
   /** Who offered to drive them there. */
   lifts?: string[] | null;
   /** There is nothing to do here. */
@@ -42,12 +44,15 @@ export type SensedThing = {
 };
 export type Sensed = {
   things: SensedThing[];
+  /** Minutes from one of the two towns to the other. */
+  apart?: number | null;
   /** Names of whoever can do nothing for anybody today. */
   out: string[];
   /** Which of the questions only they can answer, counted from 1. */
   worth: number[];
   /** What they have to do and the list does not have. */
-  missing: (Pick<ToldThing, "said" | "title" | "place" | "start" | "end"> & Pick<SensedThing, "can">)[];
+  missing: (Pick<ToldThing, "said" | "title" | "place" | "start" | "end"> &
+    Pick<SensedThing, "can" | "town">)[];
 };
 /** The part of a reading that this is about. */
 type Read = {
@@ -141,6 +146,7 @@ const HOUR = 60,
   LONGEST = 10 * HOUR,
   HALF_DAY = 12 * HOUR,
   A_WHILE = 30,
+  A_MOMENT = 15,
   MORNING = 6 * HOUR;
 const isAllDay = ({ from, until, where, about }: Block) =>
   where === null && about === undefined && until - from >= ALL_DAY;
@@ -180,8 +186,10 @@ function leftOut(read: Read, told: Told, { missing: left }: Sensed, text: string
   return left
     .map((one) => ({
       ...one,
+      title: one.title.replace(SAYS_OPEN, "") || one.title,
       was: told.things.find(
-        ({ title, start, end, by }) => !start && !end && !by && sharesAWord(title, one.title),
+        ({ title, start, end, by }) =>
+          (!start || minuteIn(start) === minuteIn(one.start)) && !end && !by && sharesAWord(title, one.title),
       ),
     }))
     .filter(({ said, title, start, was }) => {
@@ -200,6 +208,10 @@ function leftOut(read: Read, told: Told, { missing: left }: Sensed, text: string
     })
     .slice(0, MOST_MISSING);
 }
+const A_JOURNEY = /\b(?:trains?|flights?|eurostar|ferry|coach|fly|drive|journey)\b/i;
+/** "When he opens at ten" is from when it can be done, and not an hour that he set. */
+const WHEN_OPEN = /\b(?:when|once|as soon as|after) .*\bopens?\b|\bopens? (?:only )?(?:at|from)\b/i,
+  SAYS_OPEN = /,? (?:when|once|as soon as|after) (?:he|she|they|it|the [\p{L} ]+) opens?\b.*$/iu;
 const COLLECTS = "(?:collects?|picks? up|fetch(?:es)?|comes? (?:for|to (?:collect|pick|fetch|get)))\\b";
 export function sensibly<Of extends Read>(
   given: Of,
@@ -229,7 +241,11 @@ export function sensibly<Of extends Read>(
   const isAble = (one: Person, can: readonly string[]) =>
     !isOut(one) && can.some((name) => same(name, one.name));
   const helpers = read.people.filter(({ role }) => role === "adult"),
-    named = helpers.filter((one) => sensed.things.some(({ can }) => isAble(one, can)));
+    named = helpers.filter(
+      (one) =>
+        sensed.things.some(({ can }) => isAble(one, can)) ||
+        sensed.missing.some(({ can }) => isAble(one, can)),
+    );
   const whyOf = (thing: string) => shock?.stuck.find((one) => one.thing === thing)?.why;
 
   // "He collects it at noon" is by when it has to be ready, and he can be asked for more time.
@@ -256,7 +272,25 @@ export function sensibly<Of extends Read>(
       return to && why && to !== key && keys.has(to) ? [[key, { thing: to, why }] as const] : [];
     }),
   );
+  /** "Mrs Halina opens the door for the gas inspector" is no stop of its own. It says who could be there for yours. */
+  const standsIn = new Map(
+    all.flatMap((one) => {
+      const yours =
+        one.doer !== null &&
+        one.doer !== "you" &&
+        read.people.some(({ key, name }) => key === one.doer && sharesAWord(name, one.title)) &&
+        all.find(
+          (other) =>
+            other.doer === "you" &&
+            other.start === one.start &&
+            same(other.where, one.where) &&
+            sharesAWord(other.title, one.title),
+        );
+      return yours ? [[one.key, { who: one.doer!, thing: yours.key }] as const] : [];
+    }),
+  );
   const isGone = (one: Thing) =>
+      standsIn.has(one.key) ||
       [...waits.values()].some(({ by }) => by === one.key) ||
       lost.has(one.key) ||
       (about.get(one.key)?.none === true && isNothing(all, one)),
@@ -281,6 +315,25 @@ export function sensibly<Of extends Read>(
     }),
   );
   const nowAt = movedIn(read);
+  const towns = new Set(sensed.things.flatMap(({ town }) => town?.toLowerCase() ?? []));
+  const added = leftOut(first, told, sensed, text);
+  const senseOf = (one: Thing) => about.get(one.key) ?? senseOfAdded(one, list, added);
+  const farOf = (one: Thing): Thing["far"] => {
+    const { title, place } = one;
+    // A train is in neither of them. It is the way.
+    if (place === "station" || place === "airport" || A_JOURNEY.test(title)) return undefined;
+    const sense = senseOf(one),
+      // "Straight after the service" is where the service is.
+      before =
+        sense?.n === 0 && !sense.town
+          ? all
+              .filter(({ key, start }) => start < one.start && about.get(key)?.town)
+              .toSorted((a, b) => b.start - a.start)[0]
+          : undefined,
+      town = sense?.town ?? about.get(before?.key ?? "")?.town,
+      minutes = sensed.apart ?? 0;
+    return town && towns.size > 1 && minutes > travel && minutes <= LONGEST ? { town, minutes } : undefined;
+  };
   const liftsTo = (key: string) => {
     const ways = [key, ...[...lost].flatMap(([way, { thing }]) => (thing === key ? [way] : []))];
     return helpers
@@ -295,31 +348,48 @@ export function sensibly<Of extends Read>(
         ({ key, start, end, doer }) =>
           key !== one.key && doer === one.doer && start === off?.from && end === off.until,
       );
-  const added = leftOut(first, told, sensed, text);
+  /** Its hour is not the one they planned around: it was put there by what went wrong, or it only says from when. */
+  const isElsewhen = ({ key }: Thing) =>
+    !!about.get(key)?.window || !!shock?.move.some(({ thing }) => thing === key);
+  /** They planned around it, so it was over by then. Where that leaves next to nothing of it, they never saw that the two clash. */
+  const lengthOf = (one: Thing, lasts: number): Minute => {
+    const others = all.filter(
+        (other) =>
+          farOf(other)?.town === farOf(one)?.town &&
+          !isElsewhen(other) &&
+          keyOf(about.get(other.key)?.partOf) !== one.key,
+      ),
+      left = nextAfter(others, one, travel) - one.start;
+    return left >= lasts / 2 ? Math.min(lasts, left) : Math.min(lasts, one.end - one.start);
+  };
   const better = (one: Thing): Thing => {
-    const sense = about.get(one.key) ?? senseOfAdded(one, list, added);
+    const sense: (SensedThing & { opens?: boolean }) | undefined = senseOf(one);
     if (!sense) return one;
     const others = helpers.filter(({ key }) => key !== one.doer),
-      can = others.filter((who) => isAble(who, sense.can)).map(({ key }) => key),
+      offered = [...standsIn.values()].flatMap(({ who, thing }) => (thing === one.key ? [who] : [])),
+      can = others.filter((who) => isAble(who, sense.can) || offered.includes(who.key)).map(({ key }) => key),
       whole = all.find(({ key }) => key === keyOf(sense.partOf) && key !== one.key),
       now = nowAt(one),
       isMoved = now !== one,
       lasts = isLength(sense.minutes) ? evenly(sense.minutes) : null,
-      isWindow = !!sense.window && !one.due && now.end - now.start >= 2 * (lasts ?? A_WHILE),
-      off = isWindow
-        ? {
-            from: 0,
-            until: now.start,
-            why: (isMoved && shock?.says) || `${one.title} is possible from ${clock(now.start)}`,
-          }
-        : isClash(offs.get(one.key), one)
-          ? undefined
-          : offs.get(one.key);
+      // The plumber comes between one and five. That is his choice, and somebody has to be in for all of it.
+      isWindow =
+        !!sense.window && one.place !== "home" && !one.due && now.end - now.start >= 2 * (lasts ?? A_WHILE),
+      off =
+        isWindow || sense.opens
+          ? {
+              from: 0,
+              until: now.start,
+              why: (isMoved && shock?.says) || `${one.title} is possible from ${clock(now.start)}`,
+            }
+          : isClash(offs.get(one.key), one)
+            ? undefined
+            : offs.get(one.key);
     const firm = new Set<Firm>(one.firm),
       lifts = liftsTo(one.key);
     if (sense.wait === "no") firm.add("today");
     // Whatever only has to be over by then has no hour that anybody could insist on.
-    if (isWindow) firm.delete("time");
+    if (isWindow || sense.opens) firm.delete("time");
     else if (sense.move === "no" && !one.due && !one.ours) firm.add("time");
     return {
       ...one,
@@ -328,15 +398,14 @@ export function sensibly<Of extends Read>(
         ? { end: one.start + (lasts ?? A_WHILE), due: { by: now.end, to: null, shuts: true as const } }
         : lasts !== null && isOpenEnded(told, one)
           ? {
-              end: isMoved
-                ? one.start + lasts
-                : Math.max(one.start + SHORTEST, Math.min(one.start + lasts, nextAfter(all, one, travel))),
+              end: isMoved ? one.start + lasts : one.start + lengthOf(one, lasts),
             }
           : lasts !== null && one.due && isOnlyDue(told, one)
             ? { start: one.end - lasts }
             : {}),
       ...(off ? { off } : {}),
       ...(lifts.length ? { lifts } : {}),
+      ...(farOf(one) ? { far: farOf(one)! } : {}),
       // What happens in the middle of something else takes nobody away from it.
       ...(whole && whole.start <= one.start && whole.end >= one.start
         ? { light: true, place: whole.place, where: whole.where }
@@ -356,7 +425,9 @@ export function sensibly<Of extends Read>(
         .filter(({ key }) => !gone.has(key))
         .map(better)
         .map(awaited),
-    isStuck = (key: string) => !gone.has(key) && about.get(key)?.hit !== false,
+    // The buses are on strike, and it does nothing to anybody? Then the rules were right about it.
+    isNoneHit = !!shock?.rides?.length && !sensed.things.some(({ hit }) => hit),
+    isStuck = (key: string) => !gone.has(key) && (isNoneHit || about.get(key)?.hit !== false),
     people = read.people.map((one) => {
       const { helps, ...able } = one;
       if (named.includes(one)) return helps === false ? able : one;
@@ -392,7 +463,9 @@ export function sensibly<Of extends Read>(
       // Somebody who is looked after, and is not ill, is not away.
       blocks: shock.blocks.filter((one) => {
         const who = read.people.find(({ key }) => key === one.who);
-        return !who || who.role === "you" || !isAllDay(one) || isOut(who);
+        // "Until six" is what they wrote, and it holds.
+        const isTold = hours.has(one.until % HALF_DAY);
+        return !who || who.role === "you" || !isAllDay(one) || isTold || isOut(who);
       }),
       move: shock.move
         .filter(({ thing }) => !gone.has(thing))
@@ -449,11 +522,22 @@ function senseOfAdded(
   one: Thing,
   list: readonly string[],
   added: Sensed["missing"],
-): SensedThing | undefined {
+): (SensedThing & { opens?: boolean }) | undefined {
   const of = list.includes(one.key)
     ? undefined
     : added.find(({ title, start }) => minuteIn(start) === one.start && sharesAWord(title, one.title));
-  return of && { n: 0, can: of.can, wait: "no", move: "no", minutes: 0, hit: true };
+  if (!of) return undefined;
+  const opens = WHEN_OPEN.test(of.said) || WHEN_OPEN.test(of.title);
+  return {
+    n: 0,
+    can: of.can,
+    town: of.town,
+    wait: "no",
+    move: opens ? "yes" : "no",
+    minutes: opens ? A_MOMENT : 0,
+    hit: true,
+    opens,
+  };
 }
 
 /** They planned the day themselves, and it worked. So what we only guess the length of is over when the next one begins. */
@@ -477,6 +561,8 @@ const isNothing = (all: readonly Thing[], one: Thing) =>
     (other) =>
       other.key !== one.key &&
       (same(other.title, one.title) ||
+        // "Grab the cake" at nine, and "Pick up the cake" when it is ready.
+        (same(other.where, one.where) && sharesAWord(one.title, other.title)) ||
         (isFetched(one.title) &&
           isFetched(other.title) &&
           other.start < one.start &&

@@ -133,6 +133,7 @@ import type * as words_check from "../words/check.js";
 import type * as words_late from "../words/late.js";
 import type * as words_model from "../words/model.js";
 import type * as words_read from "../words/read.js";
+import type * as words_sense from "../words/sense.js";
 
 import type {
   ApiFromModules,
@@ -266,6 +267,7 @@ declare const fullApi: ApiFromModules<{
   "words/late": typeof words_late;
   "words/model": typeof words_model;
   "words/read": typeof words_read;
+  "words/sense": typeof words_sense;
 }>;
 
 /**

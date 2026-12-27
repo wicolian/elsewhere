@@ -45,6 +45,8 @@ export const ROUNDS = 4,
   TOKENS_PER_REPLY = 2_000;
 /** A whole day written down at once. */
 export const TOKENS_PER_READING = 2_000;
+/** What one look at that day says about each part of it. */
+export const TOKENS_PER_SENSE = 3_000;
 /** Money is counted in millionths of a dollar. The gateway says what a call cost. These prices are for a model that does not, and deliberately high. */
 export const DOLLAR = 1_000_000;
 export const PRICE_PER_TOKEN = { input: 3, output: 15 };

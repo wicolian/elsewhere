@@ -79,7 +79,10 @@ function hoursNow(day: Day, was: Thing, to: { start: number; end: number }): Pic
   const by = was.due?.begins ? to.start : to.end,
     // When it only takes longer, nobody waits any longer for it.
     // A shop that shuts at four does so whenever the cake is ready.
-    due = was.due && !was.due.shuts && to.end !== was.end && to.start !== was.start ? { due: { ...was.due, by } } : {};
+    due =
+      was.due && !was.due.shuts && to.end !== was.end && to.start !== was.start
+        ? { due: { ...was.due, by } }
+        : {};
   return isDoneBy(was)
     ? { firm: was.firm, ...due }
     : isInExam(day, was, to)

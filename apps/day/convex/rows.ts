@@ -110,6 +110,7 @@ const EXTRAS = [
   "cannot",
   "off",
   "lifts",
+  "far",
 ] as const;
 const withoutExtras = (row: object) =>
   Object.fromEntries(EXTRAS.filter((field) => field in row).map((field) => [field, undefined]));

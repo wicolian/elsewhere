@@ -98,6 +98,8 @@ export type Thing = {
   /** Who could do it instead and who could not, from somebody who read the whole day. About everybody else the rules decide. */
   can?: string[];
   cannot?: string[];
+  /** Another town, and how long it takes from there to the other one of this day. */
+  far?: { town: string; minutes: Minute };
   /** Who offered to drive them there. Then nobody else is asked for a lift. */
   lifts?: string[];
   /** The hours in which nobody at all can do it: no power until one, a cake that is ready at eleven. */

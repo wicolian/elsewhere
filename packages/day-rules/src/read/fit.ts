@@ -74,7 +74,7 @@ export function fitted(
         );
     row.thing =
       (isSqueezed && !isTrouble && !row.isNew && row.thing.due
-        ? inAGap(row.thing, others(row), day.travel)
+        ? inAGap(row.thing, others(row), day.travel, day.minute)
         : null) ?? (isSqueezed && isSaid ? row.thing : later);
   }
   // The shorter things first: a meeting ends in time for the next one, and only then work goes around it.
@@ -108,8 +108,9 @@ export function fitted(
 const length = (thing: Thing) => thing.end - thing.start;
 
 /** "Phone the repair man before 5" with the bank at half past four: they do it before, where there is room for all of it. */
-function inAGap(thing: Thing, others: readonly Thing[], travel: Minute): Thing | null {
-  const earliest = kindOf(thing.title)?.hours[0] ?? MORNING,
+function inAGap(thing: Thing, others: readonly Thing[], travel: Minute, now: Minute): Thing | null {
+  // It is half past nine and he has to be fetched by eleven: nobody did that at a quarter past eight.
+  const earliest = Math.max(kindOf(thing.title)?.hours[0] ?? MORNING, now),
     minutes = length(thing);
   const hers = others.filter((t) => t.doer === thing.doer && !t.light);
   for (let end = thing.end; end - minutes >= earliest; end -= STEP) {

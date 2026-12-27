@@ -258,7 +258,9 @@ export function amiss(day: Day, text: string, told: Told, isTrouble: boolean): A
     !told.news.some(({ what }) => what !== "nothing") &&
     !told.things.length &&
     !told.wishes?.length &&
-    !told.questions.length
+    !told.questions.length &&
+    // "Our neighbour Beryl can sit with her from 11 until 1": now there is Beryl, and that changes a lot.
+    !told.people.some(({ from, until }) => from || until)
   )
     add(
       "still",

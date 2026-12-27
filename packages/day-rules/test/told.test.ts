@@ -488,3 +488,64 @@ it("does not keep you from driving when it is somebody else who must not", () =>
   expect(his.unsure.join(" ")).toMatch(/Dad from driving/);
   expect(wish("I would rather not drive to Dad").wishes).toEqual([{ kind: "drive" }]);
 });
+
+describe("words of people on a bad morning", () => {
+  it("fetches nobody at a quarter past eight when it is half past nine", () => {
+    const text = "I'm on shift at the cafe til 3, nursery rang and I have to collect Bo by 11";
+    const now = { ...dayOf(""), minute: at(9, 30) };
+    const day = hear(
+      now,
+      text,
+      {
+        people: [{ name: "Bo", role: "child", side: "home" }],
+        things: [
+          thing("I'm on shift at the cafe til 3", "Shift at the cafe", { place: "work", by: "15:00" }),
+          thing("I have to collect Bo by 11", "Pick up Bo from nursery", {
+            ...{ place: "school", with: ["Bo"], by: "11:00" },
+          }),
+        ],
+      },
+      false,
+    );
+    const shift = day.things.find(({ title }) => /shift/i.test(title)),
+      bo = day.things.find(({ title }) => /Bo/.test(title))!;
+    expect(shift).toMatchObject({ start: at(9, 30), end: at(15) });
+    expect(bo.start).toBeGreaterThanOrEqual(at(9, 30));
+    expect(bo.end).toBeLessThanOrEqual(at(11));
+  });
+
+  const words = "Pharmacy shift 8 to 1, chem exam 11 to 12:30 and I can't miss it, the boss hates changes",
+    things = [
+      thing("Pharmacy shift 8 to 1", "Pharmacy shift", { place: "work", start: "8:00", end: "13:00" }),
+      thing("chem exam 11 to 12:30", "Chem exam", { place: "school", start: "11:00", end: "12:30" }),
+    ];
+  it("an exam in the middle of a shift is one clash, and no time in which the exam can't be", () => {
+    const cannot = news("cannot", "chem exam 11 to 12:30", { who: "you", from: "11:00", until: "12:30" });
+    const { shock } = hear(dayOf(""), words, { things, news: [cannot] }, false);
+    expect(shock?.blocks ?? []).toEqual([]);
+  });
+
+  it("asks who else could sit with her, and does not say that the day is lost", () => {
+    const text = "Look after Nan from 11 to 1:30, heart clinic at 11:40 and it can't be moved";
+    const day = after(
+      dayOf(""),
+      hear(
+        dayOf(""),
+        text,
+        {
+          people: [{ name: "Nan", role: "adult", side: "home", helps: false }],
+          things: [
+            thing("Look after Nan from 11 to 1:30", "Look after Nan", {
+              ...{ place: "home", start: "11:00", end: "13:30", with: ["Nan"], firm: true },
+            }),
+            thing("heart clinic at 11:40 and it can't be moved", "Heart clinic", {
+              ...{ place: "clinic", start: "11:40", firm: true },
+            }),
+          ],
+        },
+        false,
+      ),
+    );
+    expect(choiceIn(day)?.says).toMatch(/Who else could look after Nan from 11 am to 1:30 pm\?/);
+  });
+});

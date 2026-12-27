@@ -111,6 +111,15 @@ const titleOf = (given: string) => {
 const HOW_FAR =
     /\b\d+ ?(?:min(?:ute)?s?|hours?|hrs?)(?:['’]s?)? (?:drive|walk|ride|away|by (?:car|bus|train|bike))\b/i,
   LONGER = /\b(?:now|today|longer|instead|traffic|jam|snow|ice|strike|closed|slow\w*)\b/i;
+/**
+ * "They moved the exam to eleven and I'm on shift then": the exam is on the day, and the shift too. That you can't from eleven
+ * says it once more, and would leave no time for the exam.
+ */
+const isTheThingItself = (all: readonly Thing[], { from, until }: { from: Minute; until: Minute }) => {
+  const yours = all.filter(({ doer, state }) => doer === "you" && state === "on"),
+    one = yours.find(({ start, end }) => start === from && end === until);
+  return !!one && yours.some((it) => it !== one && it.start < until && it.end > from);
+};
 /** Somebody else who never drives. "I can't drive" is another matter, and so is "my husband has the car". */
 const THEY_DO_NOT_DRIVE =
   /^(?!.*\b(?:i|i['’]?m|we|my car|the car|our car|van)\b).*\b(?:(?:does ?n['’]?t|does not)|\b(?:she|he|they|mum|mom|dad|gran\w*|nan) (?:can ?n?['’]?t|cannot)) drive\b/i;
@@ -814,6 +823,7 @@ class Accountant {
         // "Woke up late, and I had a nine o'clock" is one thing that went wrong, told twice.
         if (shock.blocks.some((one) => one.who === who.key && one.from === begins && one.until === lasts))
           return;
+        if (who.role === "you" && isTheThingItself(day.things, { from: begins, until: lasts })) return;
         shock.blocks.push({
           key: `cannot-${shock.blocks.length + 1}`,
           who: who.key,

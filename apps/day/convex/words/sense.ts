@@ -54,7 +54,12 @@ export async function withSense(
     const more = withMissing(found, told, sensed, text),
       now = more ? asShown(day, text, more, amiss(day, text, more, false)) : found;
     return {
-      found: sensibly(now, more ?? told, sensed, { text, travel: found.travel ?? day.travel, first: found }),
+      found: sensibly(now, more ?? told, sensed, {
+        text,
+        travel: found.travel ?? day.travel,
+        now: day.minute,
+        first: found,
+      }),
       spent,
     };
   } catch (error) {

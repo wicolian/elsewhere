@@ -22,6 +22,9 @@ const isRock = (day: Day, thing: Thing) =>
 /** Nobody moves a surgery, but they have not said so themselves. We ask, and do not claim to know. */
 const mayMove = (thing: Thing) => nobodyMoves(thing.title) && !thing.sure;
 
+/** Nobody says that a day is lost when all it needs is a neighbour. */
+const SOMEBODY = /^(?:look after|sit with|stay with|be with|mind|watch|babysit)\b/i;
+
 /** Whoever had it can't, and it is minutes from now: the only one who could step in is you, and you are too far away. */
 const isTooLate = (day: Day, thing: Thing) =>
   thing.doer !== "you" &&
@@ -102,6 +105,12 @@ export function choiceIn(day: Day): Choice | null {
         things: [long.key, form.key],
       };
     if (who !== "you" || !a || !things.every((one) => isRock(day, one))) continue;
+    const care = b && [a, b].find((one) => SOMEBODY.test(one.title) && !isFixed(day, one, "who"));
+    if (care && (kind === "clash" || kind === "travel"))
+      return {
+        says: `You can't be in two places at once: ${told(a)}, and ${told(b!)}. Who else could ${doThing(care)} from ${clock(care.start)} to ${clock(care.end)}?`,
+        things: [a.key, b!.key],
+      };
     if (b && (kind === "clash" || kind === "travel"))
       return {
         says: `This day can't be saved as it is. You can't be in two places at once: ${told(a)}, and ${told(b)}. Neither of them ${things.some(mayMove) ? "usually moves" : "can move"}, and nobody can go for you.`,

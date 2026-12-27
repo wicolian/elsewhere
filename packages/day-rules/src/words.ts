@@ -314,7 +314,7 @@ function howTheyDoIt(day: Day, thing: Thing): string {
 }
 /** Nobody does the gas inspector. */
 const AT_THE_DOOR =
-  /\b(?:inspector|plumber|electrician|engineer|technician|locksmith|(?:repair|gas|boiler|broadband|internet|tv|washing machine) ?(?:man|men|guy|woman))$/i;
+  /\b(?:inspector|plumber|electrician|engineer|technician|locksmith|tow truck|(?:repair|gas|boiler|broadband|internet|tv|washing machine) ?(?:man|men|guy|woman))$/i;
 /** A colleague does your pitch. Your mum goes to the parents evening, and is home for the plumber. */
 export function actingVerb(day: Day, thing: Thing): "do" | "be" | "go to" {
   if (thing.place === "home") return thing.light || AT_THE_DOOR.test(thing.title) ? "be" : "do";

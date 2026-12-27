@@ -223,7 +223,7 @@ export function sensibly<Of extends Read>(
   given: Of,
   told: Told,
   sensed: Sensed,
-  { text, travel, first = given }: { text: string; travel: Minute; first?: Read },
+  { text, travel, now = 0, first = given }: { text: string; travel: Minute; now?: Minute; first?: Read },
 ): Of {
   const keys = new Set(allOf(given).map(({ key }) => key)),
     list = listed(first).map(({ key }) => key),
@@ -518,17 +518,23 @@ export function sensibly<Of extends Read>(
     isOtherRide = (key: string) =>
       isOneRide && !!shock?.rides?.includes(key) && ![...lost.values()].some(({ thing }) => thing === key),
     isStuck = (key: string) =>
-      !gone.has(key) && !isOtherRide(key) && (isNoneHit || about.get(key)?.hit !== false),
+      !gone.has(key) &&
+      !isOtherRide(key) &&
+      !(shock?.rides?.includes(key) && !lost.has(key) && isOnFoot(all, key, text)) &&
+      (isNoneHit || about.get(key)?.hit !== false),
     people = read.people.map((one) => {
       const { helps, ...able } = one;
       if (named.includes(one)) return helps === false ? able : one;
-      return isOut(one) && one.role === "adult" ? { ...one, helps: false as const } : one;
+      return one.role === "adult" && (isOut(one) || isOnlyOnTheLine(all, one, text))
+        ? { ...one, helps: false as const }
+        : one;
     }),
     things = inOnePiece(
       inTime(
         yourPlace(left(read.things), (one) => isOpenEnded(told, one)),
         (one) => isOnlyDue(told, one),
         travel,
+        now,
       ),
       (all) => all.every(({ can }) => can?.length) && all.some(({ key }) => about.get(key)?.hit),
       (key) =>
@@ -767,9 +773,15 @@ function righted<Of extends Read>(read: Of, about: ReadonlyMap<string, SensedThi
 }
 
 /** "Then I must reach the bank before four": how long that takes is our guess, and the way there comes first. */
-const inTime = (all: Thing[], isGuessed: (one: Thing) => boolean, travel: Minute): Thing[] =>
+const inTime = (all: Thing[], isGuessed: (one: Thing) => boolean, travel: Minute, now: Minute): Thing[] =>
   all.map((one) => {
-    if (!one.due || one.doer !== "you" || one.place === "online" || !isGuessed(one)) return one;
+    if (!one.due || one.doer !== "you" || !isGuessed(one)) return one;
+    // It is half past nine, and by eleven he has to be fetched. Nobody did that at a quarter to nine.
+    if (one.start < now && one.due.by - (one.end - one.start) >= now) {
+      const start = Math.min(one.due.by - (one.end - one.start), evenly(now) + travel);
+      return { ...one, start, end: start + one.end - one.start };
+    }
+    if (one.place === "online") return one;
     const there = Math.max(
       ...all
         .filter((it) => it.doer === "you" && it.place !== "online" && it.where !== one.where)
@@ -778,6 +790,30 @@ const inTime = (all: Thing[], isGuessed: (one: Thing) => boolean, travel: Minute
     );
     return there > one.start && one.end - there >= 10 ? { ...one, start: there } : one;
   });
+
+/** The daughter who rings at seven may live anywhere. Only their own words put her at the door. */
+const isOnlyOnTheLine = (all: readonly Thing[], { key, name }: Person, text: string) => {
+  const theirs = all.filter((one) => one.doer === key || one.with.includes(key)),
+    rings = new RegExp(`\\b${literal(name.replace(/^your /i, ""))} (?:rings|calls|phones|skypes)\\b`, "i");
+  return (
+    theirs.length > 0 &&
+    theirs.every(
+      ({ place, doer, title }) =>
+        place === "online" && (doer === key || /\bvideo\b/i.test(title) || rings.test(text)),
+    ) &&
+    !new RegExp(
+      `\\b${literal(name.replace(/^your /i, ""))}\\b[^.!?\\n]*\\b(?:can|could|might|will|free|offer\\w*|help\\w*|lives?|nearby|round the corner|home|around)\\b`,
+      "i",
+    ).test(text)
+  );
+};
+/** "My shift at the library, I walk there", and the car won't start. */
+const WALKS =
+  /\b(?:(?:i|we) (?:can |could |just |always |usually )?walk (?:there|over|it|to)|walking there|on foot|(?:a)?round the corner|next door)\b/i;
+const isOnFoot = (all: readonly Thing[], key: string, text: string) => {
+  const title = all.find((one) => one.key === key)?.title;
+  return !!title && text.split(/[.;!?\n](?!\d)/).some((said) => WALKS.test(said) && sharesAWord(title, said));
+};
 
 /** Written down once by whoever read it, and once more by whoever looked it over. */
 const isTwice = (all: readonly Thing[], one: Thing) =>

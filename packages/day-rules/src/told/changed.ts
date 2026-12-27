@@ -502,7 +502,9 @@ export function changedBy<Of extends Read>(
     people,
     busy: [...kept.busy.filter(({ who }) => !busy.some((one) => one.who === who)), ...busy],
     shock: doesAnything(change) ? change : null,
-    unsure: isNothing ? [NOT_CLEAR] : kept.unsure.filter((says) => !told.some(({ who }) => isIn(says, who))),
+    unsure: isNothing
+      ? [NOT_CLEAR]
+      : kept.unsure.filter((says) => says !== NOT_CLEAR && !told.some(({ who }) => isIn(says, who))),
     // Nobody has to be asked what their hours change.
     ...(told.length && kept.questions
       ? { questions: kept.questions.filter(({ says }) => !told.some(({ who }) => isIn(says, who))) }

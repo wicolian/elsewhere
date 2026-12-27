@@ -158,10 +158,17 @@ const sameHalf = ({ said, start, end }: ToldThing) => {
 /** "She has my two from three" */
 const MY_TWO =
   /^(?:my |the |our |your )?(?:two|three|four|[234]|both|little ones?|lot)(?: kids| children)?$/i;
+const TO_THE_VET =
+    /^(?!(?:drive|walk|trip|ride|way|back|bus|train|taxi|go|run|cab|off)\b)((?:the )?\p{L}+)(?: \([^)]*\))? to (?:the )?(vets?|groomers?|kennels?|cattery)\b.*$/iu,
+  A_TOW =
+    /^(?:(?:the )?(?:garage|breakdown|recovery|tow)\b.*\btow(?:s|ing|ed)?\b.*|tow(?:ing)?(?: (?:the|my|your))? (?:car|van)(?: (?:pick ?up|to the garage))?|car (?:is )?tow(?:ed|ing)?|(?:car )?tow)$/i;
 /** "Collect Mum from hospital anytime", "Lunch with Sarah across town" and "Van at 8": where and when stand next to it. */
 const inFewer = (one: ToldThing) => {
   const title = one.title
       .replace(/ [\u2013\u2014] /g, ", ")
+      // "Biscuit (cat) to the vet" is something that somebody does, and so is handing over the car.
+      .replace(TO_THE_VET, "Take $1 to the $2")
+      .replace(A_TOW, "Tow truck")
       .replace(/ (?:anytime|any time|across town|at mine|at some point)(?: today)?$/i, ""),
     timed = isTimed(one) ? title.replace(AT_TEN, "") : title;
   return PLAYS_AT.exec(title)?.groups?.what ?? (isAction(title) ? title : timed.replace(COMES, ""));

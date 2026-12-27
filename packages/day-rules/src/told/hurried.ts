@@ -37,6 +37,20 @@ const NUMBERS = ["", "one", "two", "three", "four", "five", "six"];
 /** A day has no such thing in it. It is a slip of the pen. */
 const TOO_LONG = 16 * HOUR;
 
+/** "The pup can't be alone more than 4 hours", and you are at work from eight: somebody is there by noon. */
+export function aloneUntil(
+  said: string,
+  things: readonly ToldThing[],
+): { at: number; while: ToldThing } | null {
+  const hours = ALONE.exec(said)?.groups?.hours?.toLowerCase();
+  if (!hours) return null;
+  const most = (NUMBERS.indexOf(hours) > 0 ? NUMBERS.indexOf(hours) : Number(hours)) * HOUR;
+  const long = things
+    .filter(({ who, place }) => (!who || YOU.test(who)) && place !== "home")
+    .toSorted((a, b) => lasts(b) - lasts(a))[0];
+  return long && lasts(long) > most ? { at: minuteIn(long.start)! + most, while: long } : null;
+}
+
 const quiet = (said: string, one?: Partial<ToldThing>): ToldNews => ({
   what: "nothing",
   said,
@@ -118,13 +132,9 @@ export function hurried(told: Told): Told {
     }
     // Somebody lets the dog out at noon. Nobody sits with it from eight to ten.
     if (one.what === "minding" && !one.from) {
-      const hours = ALONE.exec(one.said)?.groups?.hours?.toLowerCase(),
-        long = things
-          .filter(({ who, place }) => (!who || YOU.test(who)) && place !== "home")
-          .toSorted((a, b) => lasts(b) - lasts(a))[0];
-      const most = hours ? (NUMBERS.indexOf(hours) > 0 ? NUMBERS.indexOf(hours) : Number(hours)) : 0;
-      if (most && long && lasts(long) > most * HOUR && one.with?.[0]) {
-        extra.push(letOut(one.with[0], one.said, minuteIn(long.start)! + most * HOUR));
+      const alone = aloneUntil(one.said, things);
+      if (alone && one.with?.[0]) {
+        extra.push(letOut(one.with[0], one.said, alone.at));
         return still;
       }
     }

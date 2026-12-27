@@ -451,3 +451,33 @@ it.each([
 ])("takes %s for an answer", (hours, sentence) => {
   expect(answersTo("When is sleep?", hours)[0]).toBe(sentence);
 });
+
+it("has somebody let the pup out by noon, and nobody skips the shift for it", () => {
+  const said = "my dog sitter bailed, the pup can't be alone more than 4 hours.";
+  const day = dayOf(`Vet nurse. shift 8-6. ${said} date at 8`, {
+    people: [{ name: "the pup", role: "adult", side: "home", helps: false }],
+    things: [
+      thing("Vet nurse. shift 8-6.", "Work shift", { place: "work", start: "08:00", end: "18:00" }),
+      thing("date at 8", "Date", { start: "20:00" }),
+    ],
+    news: [news("minding", said, { with: ["the pup"] })],
+  });
+  expect(find(day, /pup/i)).toMatchObject({ start: 12 * 60, state: "on" });
+  expect(openingOf(day)).toMatchObject({ asks: "Who could let the pup out at noon?", friend: true });
+});
+
+it("never leaves a cat to be fed tomorrow", () => {
+  const day = dayOf("teaching lab 1-4. forgot i said id feed my flatmates cat at 3", {
+    things: [
+      thing("teaching lab 1-4", "Teaching lab", { place: "work", start: "13:00", end: "16:00" }),
+      thing("forgot i said id feed my flatmates cat at 3", "Feed flatmate's cat", { start: "15:00" }),
+    ],
+  });
+  for (const { key } of TEMPERS) expect(find(plan(day, key).day, /cat/i), key).toMatchObject({ state: "on" });
+});
+
+it("reads 3,000 words as one number", () => {
+  const { day } = read("finish the 3,000 word contract due at 5pm, dentist at 3", { minute: 8 * 60 });
+  expect(find(day, /contract/i)!.end).toBe(17 * 60);
+  expect(problems(day)).toEqual([]);
+});

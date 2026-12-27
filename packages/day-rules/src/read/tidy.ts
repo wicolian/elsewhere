@@ -230,6 +230,8 @@ const FIXES: readonly Fix[] = [
     /\b((?:cover|covering|do|doing|work|working|swap|swapped|on) (?:a|the|his|her|their|my|\p{L}+'s) )(late|early|night)(?=\s*(?:[,.!?;\n]|$)| (?:so|and|for|today|tonight|now|instead)\b)/giu,
     (m) => `${m[1]}${m[2]} shift`,
   ],
+  // "A 3,000 word contract"
+  [/(?<![\d.:,])([1-9]\d{0,2}),(?=\d{3}(?![\d.:,]))/g, (m) => m[1]!],
   [/\b(\d{1,2}) o clock\b/gi, (m) => `${m[1]} o'clock`],
   // "3p", "0900 hrs", "17h"
   [/\b(\d{1,2}(?:[:.]\d\d)?)([ap])(?=[\s,.;]|$)/gi, (m) => `${m[1]}${m[2]}m`],

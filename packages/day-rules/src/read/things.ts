@@ -1,3 +1,4 @@
+import { isForAnimal } from "../animals.ts";
 import { errandIn, kindOf } from "../kinds.ts";
 import { HOME } from "../types.ts";
 import { firmly, nobodyMoves } from "../told/nobody-moves.ts";
@@ -149,6 +150,7 @@ function usualFirm(title: string, place: PlaceKind, others: readonly Person[]): 
   const isPhone = kind?.place === "online" && !kind.job;
   const forAnybody =
     isErrand(title) ||
+    isForAnimal(title) ||
     (has("child") &&
       !has("adult") &&
       !(firm.includes("who") && firm.includes("time") && kind?.place !== "school")) ||

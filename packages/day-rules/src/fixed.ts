@@ -1,3 +1,4 @@
+import { isForAnimal } from "./animals.ts";
 import { isCrowd } from "./crowd.ts";
 import { holds } from "./due.ts";
 import { isThere } from "./journey.ts";
@@ -106,6 +107,7 @@ const isYours = (day: Day, thing: Thing) =>
   !isBrought(day, thing) &&
   !forChild(day, thing) &&
   !isErrand(thing.title) &&
+  !isForAnimal(thing.title) &&
   ((kindOf(thing.title)?.firm.includes("who") ?? false) ||
     day.people.some((p) => p.role === "adult" && thing.with.includes(p.key) && isNamedIn(thing, p)));
 

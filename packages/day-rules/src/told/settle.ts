@@ -239,6 +239,8 @@ export function settle(
   for (const { title, start, by, end } of things) {
     if (minuteIn(start) ?? minuteIn(by) ?? minuteIn(end) ?? null) continue;
     if (isTheWay(title)) continue;
+    // It has an hour by now: the pup is let out before it was alone for too long.
+    if (all.things.some((one) => one.title.toLowerCase() === title.toLowerCase())) continue;
     if (
       !all.questions.some(({ kind, about }) => kind === "when" && about.toLowerCase() === title.toLowerCase())
     )

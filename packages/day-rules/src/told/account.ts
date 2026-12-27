@@ -1,3 +1,4 @@
+import { isForAnimal } from "../animals.ts";
 import { isDoneBy } from "../due.ts";
 import { isFixed } from "../fixed.ts";
 import { isRide } from "../journey.ts";
@@ -19,7 +20,7 @@ import { FIRM, HOME } from "../types.ts";
 import type { Block, Day, Firm, Minute, Person, Shock, Thing, Wanted } from "../types.ts";
 import { MIDNIGHT } from "../wishes/join.ts";
 import { agree, clock, inside, list, nameThing, upper, isLift } from "../words.ts";
-import { comesBy } from "./hurried.ts";
+import { aloneUntil, comesBy } from "./hurried.ts";
 import { firmly, nobodyMoves } from "./nobody-moves.ts";
 import { NOT_OVER } from "./amiss.ts";
 import { isDropped, isFetchedAgain } from "./tidied.ts";
@@ -429,6 +430,9 @@ class Accountant {
         (isBrought || isFetchedAgain(told, this.#told) || (!told.start && !!told.by && BRINGS.test(title))
           ? Math.min(SOME_TIME, kind?.minutes ?? SOME_TIME)
           : (kind?.minutes ?? (/^let\b.* (?:in|out)$/i.test(title) ? QUARTER : SOME_TIME)));
+    // Four hours alone is the most, and that is up at noon.
+    const breakAt =
+      told.start || told.by || !isForAnimal(title) ? null : (aloneUntil(told.said, this.#told)?.at ?? null);
     const key = keyOf(title, others);
     this.#keys.set(told.key, key);
     const plain: Thing = {
@@ -448,7 +452,12 @@ class Accountant {
           // "I have to be the one in the car with him"
           ...(HAS_TO_BE_ME.test(told.said) ? ["who" as const] : []),
           ...(isAnyMinute(told) || isHandedIn(told) ? ["time" as const] : []),
-          ...(isAnyMinute(told) || isHandedIn(told) ? ["today" as const] : []),
+          ...(isAnyMinute(told) || isHandedIn(told) || isForAnimal(title) ? ["today" as const] : []),
+          ...(breakAt === null ? [] : ["time" as const]),
+          // Nobody skips a whole shift to let the dog out. Somebody else does that.
+          ...(this.#told.some((one) => aloneUntil(one.said, this.#told)?.while === told)
+            ? ["today" as const]
+            : []),
         ]),
       ],
       light: (kind?.light ?? false) || isAnyMinute(told) || comesBy(told) || /['’]s visit$/i.test(title),
@@ -466,7 +475,7 @@ class Accountant {
         (!told.end && others_.length > 0 && DRIVE.test(title) && BE_THERE.test(told.said)) || isBrought,
       // "Asleep by 9 until at least 2" begins at nine.
       isBegun = (minuteIn(told.by) ?? MIDNIGHT) < (minuteIn(told.end) ?? 0),
-      start = isArrival ? null : minuteIn(told.start ?? (isBegun ? told.by : null)),
+      start = isArrival ? null : (minuteIn(told.start ?? (isBegun ? told.by : null)) ?? breakAt),
       by =
         this.#readyToHandIn(told) ??
         minuteIn(told.by) ??

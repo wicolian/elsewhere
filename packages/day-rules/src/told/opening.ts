@@ -33,7 +33,12 @@ export function openingOf(day: Day): Opening | null {
   const things = day.things.filter(({ key }) => keys.has(key));
   if (!things.length) return null;
   const why = problems(day).find((one) => one.things.some((key) => keys.has(key)))?.says ?? "";
-  const friend = !!rescue(withFriend(day), undefined, FEW_STEPS);
+  const helped = rescue(withFriend(day), undefined, FEW_STEPS),
+    friend = !!helped;
+  // You stay at work, and the friend lets the dog out.
+  const isTheirs = ({ key }: Thing) =>
+    helped?.things.some((one) => one.key === key && !day.people.some((who) => who.key === one.doer));
+  const theirs = things.filter(isTheirs);
   const must =
     things.some(isCare) ||
     keys.size !== leaveOut(day, [...keys]).things.filter(({ key }) => keys.has(key)).length;
@@ -43,7 +48,7 @@ export function openingOf(day: Day): Opening | null {
     why,
     friend,
     asks: friend
-      ? whoCould(day, things)
+      ? whoCould(day, theirs.length ? theirs : things)
       : must || things.some(({ stuck }) => stuck)
         ? whatAbout(things)
         : planWithout(things),

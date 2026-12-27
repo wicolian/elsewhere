@@ -474,7 +474,7 @@ export function sensibly<Of extends Read>(
     }),
     things = inOnePiece(
       left(read.things),
-      ({ key, can }) => !!about.get(key)?.hit && !!can?.length,
+      (all) => all.every(({ can }) => can?.length) && all.some(({ key }) => about.get(key)?.hit),
       (key) => !!shock && JSON.stringify(shock).includes(`"${key}"`),
     );
   // Whoever begins at one can be asked to come sooner. They are no less asked than for any other favour.
@@ -594,7 +594,7 @@ function onceFetched(
  */
 function inOnePiece(
   things: Thing[],
-  isForOthers: (one: Thing) => boolean,
+  isForOthers: (all: Thing[]) => boolean,
   isSpokenOf: (key: string) => boolean,
 ): Thing[] {
   const gone = new Set<string>();
@@ -606,7 +606,7 @@ function inOnePiece(
       const between = things.filter(
         (other) => other.doer === one.doer && other.start >= end && other.end <= next.start,
       );
-      if (!between.length || !between.every(isForOthers)) break;
+      if (!between.length || !isForOthers(between)) break;
       gone.add(next.key);
       ({ end } = next);
     }

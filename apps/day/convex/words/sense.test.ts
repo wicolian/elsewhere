@@ -244,7 +244,7 @@ test("an ill child is fetched and then looked after, and the grandmother who is 
       { minutes: 360 },
       { minutes: 15, can: ["Mum"], hit: true },
       // Whoever answered did not think of her here.
-      { minutes: 240, hit: true },
+      { minutes: 240 },
     ],
   );
   expect(find(seen.day, /look after/i)!.start).toBeGreaterThan(find(seen.day, /collect/i)!.end);

@@ -83,6 +83,9 @@ function hoursNow(day: Day, was: Thing, to: { start: number; end: number }): Pic
       was.due && !was.due.shuts && to.end !== was.end && to.start !== was.start
         ? { due: { ...was.due, by } }
         : {};
+  // "Not ready till eleven": after eleven any hour will do.
+  if (was.off && was.off.until === to.start)
+    return { firm: was.firm.filter((what) => what !== "time"), ...due };
   return isDoneBy(was)
     ? { firm: was.firm, ...due }
     : isInExam(day, was, to)

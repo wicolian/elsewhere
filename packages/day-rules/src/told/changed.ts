@@ -221,7 +221,11 @@ function whatTheyDo(
         lifts?.some((key) => day.people.some((one) => one.key === key && same(one.name, first ?? ""))),
     );
   // Whoever could drive you says from when: that is a yes.
-  if (!meant.length && lost >= 0) return [{ who: first!, n: lost + 1, how: "drives" }];
+  if (lost >= 0)
+    return [
+      { who: first!, n: lost + 1, how: "drives" },
+      ...meant.filter(({ who, n }) => n !== lost + 1 && !same(who, first!)),
+    ];
   if (meant.length || !YES.test(text)) return meant;
   const open = all.flatMap((one, i) =>
       needs(one) && one.doer === "you" && !one.firm.includes("who") ? [i + 1] : [],

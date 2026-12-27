@@ -4,6 +4,7 @@
 import { missing } from "../gear.ts";
 import { literal } from "../literal.ts";
 import { isFetched } from "../read/collect.ts";
+import { HOME } from "../types.ts";
 import type { Block, Firm, Minute, Person, Shock, Thing } from "../types.ts";
 import { sharesAWord } from "./amiss.ts";
 import { missedIn } from "./settle.ts";
@@ -258,7 +259,7 @@ export function sensibly<Of extends Read>(
         about.get(key)?.hit &&
         RIDE.test(title) &&
         CANCELLED.test(text) &&
-        !read.shock?.stuck.length &&
+        (read.shock?.stuck ?? []).every(({ thing }) => read.shock!.rides?.includes(thing)) &&
         !read.shock?.gone?.length,
     ),
     isRide = (says: string) => !!ride && CANCELLED.test(says);
@@ -394,8 +395,9 @@ export function sensibly<Of extends Read>(
         ]
       : along;
   const sideOf = (who: string) => read.people.find(({ key }) => key === who)?.side;
-  const isElsewhen = ({ key }: Thing) =>
-    !!about.get(key)?.window || !!shock?.move.some(({ thing }) => thing === key);
+  const isElsewhen = ({ key, start, end }: Thing) =>
+    // Nobody waits for a quarter of an hour.
+    (!!about.get(key)?.window && end - start >= 60) || !!shock?.move.some(({ thing }) => thing === key);
   /** They planned around it, so it was over by then. Where that leaves next to nothing of it, they never saw that the two clash. */
   const lengthOf = (one: Thing, lasts: number): Minute => {
     const others = all.filter(
@@ -448,7 +450,7 @@ export function sensibly<Of extends Read>(
       lifts = shock?.rides?.includes(one.key)
         ? [...new Set([...liftsTo(one.key), ...can.filter((key) => sideOf(key) === "home")])]
         : liftsTo(one.key),
-      isRideLost = !!shock?.rides?.includes(one.key);
+      isRideLost = !!shock?.rides?.includes(one.key) && !isOtherRide(one.key);
     if (sense.wait === "no") firm.add("today");
     // Whatever only has to be over by then has no hour that anybody could insist on.
     if (isWindow || sense.opens || isLater) firm.delete("time");
@@ -469,6 +471,10 @@ export function sensibly<Of extends Read>(
             ? { start: one.end - lasts }
             : {}),
       ...(off ? { off } : {}),
+      // They shut at four, and that is the latest they can collect it.
+      ...(isLater && !one.due && shutsAt(text, now) > now.end
+        ? { due: { by: shutsAt(text, now), to: null, shuts: true as const } }
+        : {}),
       ...(lifts.length || isRideLost ? { lifts } : {}),
       ...(farOf(one) ? { far: farOf(one)! } : {}),
       // What happens in the middle of something else takes nobody away from it.
@@ -492,7 +498,12 @@ export function sensibly<Of extends Read>(
         .map(awaited),
     // The buses are on strike, and it does nothing to anybody? Then the rules were right about it.
     isNoneHit = !!shock?.rides?.length && !sensed.things.some(({ hit }) => hit),
-    isStuck = (key: string) => !gone.has(key) && (isNoneHit || about.get(key)?.hit !== false),
+    // One van that they booked is one ride. Whatever comes after that they get to as they had planned.
+    isOneRide = all.some(({ key, title }) => lost.has(key) && RIDE.test(title)),
+    isOtherRide = (key: string) =>
+      isOneRide && !!shock?.rides?.includes(key) && ![...lost.values()].some(({ thing }) => thing === key),
+    isStuck = (key: string) =>
+      !gone.has(key) && !isOtherRide(key) && (isNoneHit || about.get(key)?.hit !== false),
     people = read.people.map((one) => {
       const { helps, ...able } = one;
       if (named.includes(one)) return helps === false ? able : one;
@@ -718,7 +729,7 @@ function righted<Of extends Read>(read: Of, about: ReadonlyMap<string, SensedThi
   };
   return {
     ...read,
-    things: put(read.things),
+    things: sameStreet(put(read.things)),
     shock: read.shock && {
       ...read.shock,
       add: put(read.shock.add),
@@ -726,6 +737,16 @@ function righted<Of extends Read>(read: Of, about: ReadonlyMap<string, SensedThi
     },
   };
 }
+
+/** "Pick up my meds at two, same street" is where they are already. */
+const sameStreet = (all: Thing[]): Thing[] =>
+  all.map((one) => {
+    if (!/^(?:the |on the |in the )?(?:same|next door)\b/i.test(one.where)) return one;
+    const before = all
+      .filter(({ start, place }) => start < one.start && place !== "online" && place !== "home")
+      .toSorted((a, b) => b.start - a.start)[0];
+    return before ? { ...one, where: before.where } : one;
+  });
 
 /** Nobody was asked about what was not on the list. They wrote an hour for it, so that is when it is. */
 function senseOfAdded(
@@ -759,7 +780,10 @@ function nextAfter(all: readonly Thing[], one: Thing, travel: Minute): Minute {
     )
     .toSorted((a, b) => a.start - b.start)[0];
   if (!next) return Infinity;
-  const isNear = next.where === one.where || next.place === "online" || one.place === "online";
+  const isNear =
+    (next.where === one.where && (next.place === one.place || next.where === HOME)) ||
+    next.place === "online" ||
+    one.place === "online";
   return next.start - (isNear ? 0 : travel);
 }
 

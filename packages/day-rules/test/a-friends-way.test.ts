@@ -329,3 +329,15 @@ test("whoever a taxi fetches sits in it alone, and you can be at work", () => {
   expect(doers("A taxi fetches Sipho at 9 am and brings him to a hotel near you.")).toBe(0);
   expect(doers("A taxi takes you to fetch Sipho at 9 am.")).toBe(1);
 });
+
+test("the cake waits for your train only while you are the one who collects it", () => {
+  const train = stop("train", "Train to Salzburg", 16 * 60, "you", { stuck: "It is late" }),
+    cake = stop("cake", "Collect the cake", 17 * 60, "you", { after: ["train"], where: "Bakery" });
+  const wrong = (more: object[]) =>
+    wayOf(
+      day([train, cake]),
+      plan([{ n: 1, do: "move", start: "17:00", end: "18:00", says: "Take the 5 pm train" }, ...more]),
+    )?.wrong.join();
+  expect(wrong([{ n: 2, do: "give", who: "Orla", says: "Orla collects the cake" }])).toBe("");
+  expect(wrong([{ n: 2, do: "keep", says: "Collect the cake" }])).toContain("Collect the cake");
+});

@@ -32,6 +32,9 @@ const isWay = ({ title, place }: Thing) =>
     title,
   );
 
+const isTrip = ({ title }: Thing) =>
+  /\b(?:train|connection|flight|ferry|bus|arrive|drive|travel)\b/i.test(title);
+
 /** "Take the food to the hall", after cooking it at home: they leave at that hour, and the way is in it. */
 const isFromHere = (first: Thing, { title }: Thing) =>
   first.where === HOME && /^(?:take|bring|deliver|drive|carry|walk)\b.*\bto\b/i.test(title);
@@ -63,6 +66,9 @@ export function hoursOf(day: Day, before?: Day): Trouble[] {
     for (const key of thing.after ?? []) {
       const first = day.things.find((one) => one.key === key);
       if (first?.state !== "on" || first.end <= thing.start) continue;
+      // The cake waited for your train. It does not when your sister collects it.
+      if (first.doer !== thing.doer && old.get(key)?.doer === old.get(thing.key)?.doer && isTrip(first))
+        continue;
       const why = `${named(first)} is only over at ${clock(first.end)}`;
       add("blocked", [thing, first], thing.doer, {
         ...{ key: `first-${first.key}`, who: thing.doer ?? "you", from: first.start, until: first.end },

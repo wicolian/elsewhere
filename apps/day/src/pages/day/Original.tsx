@@ -4,7 +4,6 @@ import { redIn, Strip } from "../../land";
 import { Link } from "wouter";
 import type { DayApp, OwnPhone } from "../../live/types";
 import { FEW } from "../../live/understand";
-import { isSad } from "../../../convex/talk/pitch";
 import { count, notAgreed } from "./words";
 import { ANY_TIME, TOOK_TOO_LONG } from "../../../convex/words/late";
 import { Choose, Questions, Steer } from "./Asked";
@@ -86,9 +85,8 @@ export function Original({ app, found, wants, solve, asking, phone, onward }: Pr
                 ? "Quick question"
                 : "This is what I have so far."
               : isClear && day.friend?.solved
-                ? isSad(day)
-                  ? "Now it can work."
-                  : "That solves it."
+                ? // It may be the day a dog dies, or one with a gap nobody saw.
+                  "Now it can work."
                 : day.wrong
                   ? isClear
                     ? wants

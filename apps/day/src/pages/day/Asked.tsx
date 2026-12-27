@@ -132,14 +132,14 @@ export function Steer({ app, takeBack = app.takeBack, tell, said }: SteerProps) 
 /** With a name and an hour of this very day, so that what we suggest is worth saying. */
 function hintFor(app: DayApp): string {
   const { day } = app.state!;
+  // "Not Callum." next to somebody's own wedding reads like a remark about him.
+  if (day.friend) return "Say what to change";
   const plans = JSON.stringify((app.plans ?? []).map(({ letters }) => letters.map(({ to }) => to)));
   const helper = day.people.find(
     (one) => one.role === "adult" && !isCrowd(one) && plans.includes(`"${one.key}"`),
   );
   if (!helper) return "Home by 5. No driving.";
-  const without = `Not ${inside(nameOf(day, helper.key))}.`;
-  // On a phone there is room for about this much, and half a hint is none.
-  return without.length > 10 ? without : `${without} Home by ${clock(17 * 60).split(" ")[0]}.`;
+  return `Not ${inside(nameOf(day, helper.key))}. Home by ${clock(17 * 60).split(" ")[0]}.`;
 }
 
 /** Two things that nobody can move, and only one of you. No plan solves that, so we don't look for one. */

@@ -59,8 +59,9 @@ export function stepped(day: Day, step: Step): Day | string {
 
   let now: Thing = { ...thing, state: "on" };
   // "A taxi at 8:10" to an interview at 8:30 does not move the interview.
+  // "A taxi, so Cerys is home before 10": when she arrives is all that this stop is.
   const isAboutWay =
-    what === "ride" ||
+    (what === "ride" && !/\barriv/i.test(thing.title)) ||
     (step.who !== undefined && what === "give" && thing.firm.includes("time") && !thing.taken);
   if ((start !== undefined || end !== undefined) && !isAboutWay) {
     const from = start ?? thing.start;

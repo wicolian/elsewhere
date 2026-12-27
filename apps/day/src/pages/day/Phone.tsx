@@ -105,6 +105,11 @@ export function Phone({ app, letter, spoken, answer, heard, close }: Props) {
                   <Changes shows={letter.shows} />
                   {isRead && <p className="bubble">{letter.text}</p>}
                   <div className="decide">
+                    {left !== null && (
+                      <small aria-hidden="true">
+                        {`If you wait, ${person.name} says ${isFirst ? "no" : "yes"} in ${left} seconds`}
+                      </small>
+                    )}
                     <button className="go" onClick={() => answer(true)}>
                       {parts.length > 1 ? "Yes to all" : "Yes, that works"}
                     </button>
@@ -134,11 +139,6 @@ export function Phone({ app, letter, spoken, answer, heard, close }: Props) {
                         {isRead ? "Hide the message" : "Read the message"}
                       </button>
                     </div>
-                    {left !== null && (
-                      <small aria-hidden="true">
-                        {`Or wait: ${person.name} says ${isFirst ? "no" : "yes"} in ${left} seconds`}
-                      </small>
-                    )}
                   </div>
                 </>
               )}

@@ -131,7 +131,10 @@ export function Eight(props: Props) {
       : null;
   const speaker = (plan: Plan): Speaker => {
     const day = plan.doing === null && days[plan.key];
-    return { plan, words: day ? pitch(plan.key, real, day, plan) : null };
+    return {
+      ...{ plan, words: day ? pitch(plan.key, real, day, plan) : null },
+      gist: day ? inShort(plan.key, real, day, plan) : null,
+    };
   };
   const other = plans.find(({ key }) => key === rival);
   const { argue } = props,

@@ -9,7 +9,12 @@ import { timeFor, Words, type Saying } from "./Words";
 import "./versus.css";
 
 /** `words`: what it says for its plan. null: it is still at work. */
-export type Speaker = { plan: Plan; words: string | null };
+export type Speaker = {
+  plan: Plan;
+  words: string | null;
+  /** What you get when you side with this one, in a few words. */
+  gist: string | null;
+};
 type Props = {
   app: DayApp;
   /** our pick, and whoever believes the opposite */
@@ -167,7 +172,7 @@ export function Versus({ app, pair, sided, side, begins, heard, tells }: Props) 
           </button>
         )}
       </header>
-      {pair.map(({ plan, words }) => {
+      {pair.map(({ plan, words, gist }) => {
         const isMine = isOn && turn.key === plan.key;
         const isNod = isMine && !isLoud && !isPlan;
         const self = selfOf(plan.key)!;
@@ -181,7 +186,7 @@ export function Versus({ app, pair, sided, side, begins, heard, tells }: Props) 
             type="button"
             className={"side" + (isMine ? " speaks" : "") + (words === null ? " working" : "")}
             aria-pressed={plan.key === sided}
-            aria-label={`Side with ${plan.name}: ${says}`}
+            aria-label={`Side with ${plan.name}: ${[says, gist].filter(Boolean).join(" ")}`}
             disabled={words === null}
             onClick={() => {
               if (isLoud) heard(true);
@@ -203,6 +208,7 @@ export function Versus({ app, pair, sided, side, begins, heard, tells }: Props) 
                   <Words says={says} lasts={isMine && !isPlan ? lasts : null} />
                 )}
               </span>
+              {words !== null && gist && <small>{gist}</small>}
             </span>
           </button>
         );

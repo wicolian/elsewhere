@@ -37,11 +37,16 @@ export function answersFirst<One extends { to: string; asks: boolean; about: rea
   const open = letters.filter(
     ({ to, asks }) => asks && people.some(({ key, role }) => key === to && role === "adult"),
   );
-  const helps = ({ to, about }: One) =>
-    things.some(({ key, doer, state }) => state === "on" && doer === to && about.includes(key));
-  return open.find(helps) ?? open[0];
+  const does = ({ to, about }: One, isCare: boolean) =>
+    things.some(
+      ({ key, doer, state, whose }) =>
+        state === "on" && doer === to && about.includes(key) && (!isCare || !!whose),
+    );
+  // The letters come in another order in a second round, where somebody has had one before. Whoever looks after a child is
+  // first in both, so that the plan can say whom you answer for before it is kept.
+  return open.find((one) => does(one, true)) ?? open.find((one) => does(one, false)) ?? open[0];
 }
-type Thinglike = Pick<Thing, "key" | "doer" | "state">;
+type Thinglike = Pick<Thing, "key" | "doer" | "state" | "whose">;
 
 const isDesk = (day: Day, who: string | null) =>
   day.people.some(({ key, role }) => key === who && role === "desk");

@@ -76,6 +76,16 @@
     background-color 0.16s var(--ease),
     color 0.16s var(--ease);
 }
+.versus .claim small {
+  font-size: 15px;
+  line-height: 1.3;
+  color: var(--ink-3);
+  text-wrap: balance;
+}
+.versus .side[aria-pressed="true"] .claim small {
+  color: inherit;
+  opacity: 0.75;
+}
 /* Whoever does not speak listens. */
 .versus.talking .side:not(.speaks) video {
   opacity: 0.6;
@@ -158,6 +168,9 @@
   }
   .versus .claim span {
     font-size: 15px;
+  }
+  .versus .claim small {
+    font-size: 13px;
   }
   .day .best.argued {
     grid-template-columns: 1fr;

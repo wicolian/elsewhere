@@ -83,7 +83,7 @@ export function choiceIn(day: Day): Choice | null {
   if (towns) {
     const [a, b] = towns;
     return {
-      says: `Nobody can be at both today. ${inTown(a)}, and ${inTown(b)}. That is ${howFar(a.far!.minutes)} apart. You have to choose.`,
+      says: `Nobody can be at both today. ${upper(inTown(a))}, and ${inTown(b)}. That is ${howFar(a.far!.minutes)} apart. You have to choose.`,
       things: [a.key, b.key],
     };
   }
@@ -116,7 +116,7 @@ export function choiceIn(day: Day): Choice | null {
   return null;
 }
 const inTown = (thing: Thing) =>
-  `${upper(nameThing(thing))} ${agree(thing, "is")} in ${thing.far!.town} at ${clock(thing.start)}`;
+  `${nameThing(thing)} ${agree(thing, "is")} in ${thing.far!.town} at ${clock(thing.start)}`;
 const howFar = (minutes: number) => {
   const hours = Math.round(minutes / 30) / 2;
   return hours < 2 ? `${minutes} minutes` : `${hours} hours`;

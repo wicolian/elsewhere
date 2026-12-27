@@ -214,6 +214,8 @@ test("a bride who lets you off her wedding does not let you off your Nan's funer
     "Cup of tea at the hall",
     "Tess's reception",
   ]);
+  // Nobody dances before dinner.
+  expect(find(day, /reception/i)!.start).toBe(20 * 60);
 });
 
 test("somebody says yes until half past twelve: they do it now, and what a machine made of that hour is not on the day", async () => {

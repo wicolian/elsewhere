@@ -220,6 +220,11 @@ function whatTheyDo(
 }
 const YES =
   /\b(?:say?(?:s|id) (?:yes|ok(?:ay)?|sure)|can (?:do|come|get|help|take|cover|sit|mind|fetch)|will do)\b/i;
+const DANCING = /\b(?:just|only)\b[^.]*\b(?:dancing|the dance|the disco)\b/i,
+  PARTY = /\b(?:reception|party|wedding|ball|gala)\b/i;
+/** It may go on for longer than we thought. */
+const isPartOf = (one: Thing, part: Minute) =>
+  part > one.start && part < Math.max(one.end, PARTY.test(one.title) ? one.start + 4 * 60 : 0);
 const LOOKS_AFTER = /^(?:look after|mind|watch|stay with|sit with|be with)\b/i;
 
 /** "Tess just wants me there for the dancing" lets you off what is Tess's. Nan's funeral is none of her business. */
@@ -277,16 +282,22 @@ export function changedBy<Of extends Read>(
         by = at(start);
       return one?.due && !one.due.begins && by !== null && !end && by > one.due.by ? [{ one, by }] : [];
     }),
-    times = sensed.times.flatMap(({ n, start, end, minutes }) => {
+    // Whoever answered knew no hour for the dancing. It never begins with the soup.
+    dance = all.findIndex((one) => DANCING.test(text) && PARTY.test(one.title) && one.start >= 16 * 60) + 1,
+    hasPart = sensed.times.some(({ n, start }) => n === dance && minuteIn(start) !== null),
+    given = dance && !hasPart ? [...sensed.times, { n: dance, start: written(20 * 60) }] : sensed.times,
+    times = given.flatMap(({ n, start, end, minutes }: SensedChange["times"][number]) => {
       const one = later.some((other) => other.one === all[n - 1]) ? undefined : all[n - 1],
         // "Only for the dancing" is the end of the party, whoever knows when that begins.
         part = minuteIn(start),
-        from = at(start) ?? (one && part !== null && part > one.start && part < one.end ? part : null),
+        from = at(start) ?? (one && part !== null && isPartOf(one, part) ? part : null),
         until = at(end);
       if (!one || (from === null && until === null)) return [];
       const lasts = minutes && minutes >= SHORTEST ? minutes : one.end - one.start,
         begins = from ?? (until === null ? one.start : until - lasts),
-        ends = until ?? (at(start) === null && from !== null ? one.end : begins + lasts);
+        ends =
+          until ??
+          (at(start) === null && from !== null ? Math.max(one.end, begins + 2 * 60) : begins + lasts);
       return begins >= 0 && begins < ends && (begins !== one.start || ends !== one.end)
         ? [{ thing: one.key, start: begins, end: ends }]
         : [];

@@ -14,6 +14,7 @@ import { DAD_MS, DAD_ROUNDS, DAD_SAYS, SPEND_PER_TALK } from "../limits";
 import { report, watched } from "../report";
 import { costOf, howWeAsk, theModel } from "../think";
 import { seat } from "./door";
+import { byHeart } from "./sense";
 
 const does = z.object({
   says: z.string().describe("What you say out loud. One or two short sentences, twenty words at most."),
@@ -33,6 +34,9 @@ const does = z.object({
     .max(2)
     .describe("Every hour you name for something, or say yes to. Empty when you only talk."),
 });
+
+/** What he knows by heart does not wait for a slow model. */
+const KNOWN_MS = 6000;
 
 /** Does nothing but load this file, see `awake.ts`. */
 export const warmUp = internalAction({ args: {}, handler: async () => {} });
@@ -58,6 +62,7 @@ export const tell = action({
         await ctx.runMutation(internal.purse.giveBack, { purse: "modelSpend", unused: SPEND_PER_TALK });
         return null;
       }
+      const known = byHeart(args.text);
       const answer = createTool({
         id: "answer",
         description:
@@ -83,7 +88,7 @@ export const tell = action({
           stopWhen: () => isSaid,
           toolChoice: "required",
           modelSettings: { maxOutputTokens: 300 },
-          abortSignal: AbortSignal.timeout(DAD_MS),
+          abortSignal: AbortSignal.timeout(known ? KNOWN_MS : DAD_MS),
           ...howWeAsk(model),
         });
         spent = costOf(await totalUsage);
@@ -93,6 +98,11 @@ export const tell = action({
           `Dad lost his thread: ${error instanceof Error ? error.name : "unknown error"}, round ${rounds}`,
         );
       }
+      if (!isSaid && known && model)
+        isSaid =
+          (await ctx.runMutation(internal.weekend.chat.answer, {
+            ...{ weekend: scene.weekend, ...known, isAgain: true },
+          })) === null;
       // Whatever happened, he is not left with his mouth open.
       if (!isSaid)
         await ctx.runMutation(internal.weekend.chat.answer, {

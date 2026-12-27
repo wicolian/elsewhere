@@ -12,7 +12,7 @@ import { isCalm } from "../day/films";
 import { NEXT } from "../home/pitch";
 import { Board, type Toy } from "./Board";
 import { Dad, DADS_FACE, lineOf } from "./Dad";
-import { goSing, goTalk, Say } from "./Say";
+import { goTalk, Say, SING, type Saying } from "./Say";
 import { useShow } from "./Show";
 import { overThere, sceneOf, useDad, useNews, useSource, useTrying, type Scene } from "./look";
 import { MORE } from "../../../convex/weekend/lines";
@@ -69,13 +69,10 @@ export function Alone({ mia, dad, isReady, isSmall, tell }: Props) {
   const isTaking = mine.isIf && !isHeld && (line === "choir" || line === "again") && !isYes;
   const dinner = seen.now.find(({ toy }) => toy === "food");
   const isUntouched = !mine.isIf && !seen.last && dinner && dinner.at < DAY;
-  const { step, finish } = useShow({
+  const { step, stop } = useShow({
     isRipe: isReady && !!isUntouched && !his.said && Math.max(seen.phones, his.phones) < 2,
-    isIf: mine.isIf,
     canSee: () => isInSight(".weekend-toy.wag"),
   });
-  // It was shown to them, and this is how it came out. As soon as they do something with it, it is theirs.
-  const isShown = step === "done" && line === "moved" && words === null && isYes && dinnerIsAtFive(mine);
 
   const board = {
     isIf: mine.isIf,
@@ -84,7 +81,7 @@ export function Alone({ mia, dad, isReady, isSmall, tell }: Props) {
     carrier: line === "choir" || line === "again" || line === "moved" ? DADS_FACE : undefined,
     holding,
     wag: isUntouched && step !== "plays" ? { thing: dinner.id, isOnce: step === "waits" } : null,
-    shows: step === "plays" && dinner ? { thing: dinner.id, at: CHOIR, onDone: finish } : null,
+    shows: step === "plays" && dinner ? { thing: dinner.id, at: CHOIR, onDone: stop } : null,
   };
   const voice = useVoice(),
     canTalk = useQuery(api.weekend.chat.on);
@@ -97,9 +94,18 @@ export function Alone({ mia, dad, isReady, isSmall, tell }: Props) {
     else late.current = setTimeout(() => wait(null), ANSWER_MS);
   };
   const isAsked = asked === turn;
+  // He has put it at five himself, for choir. That is when they can talk him out of it, and for as long as it stands there.
+  const isAtFive = isYes && dinnerIsAtFive(mine);
+  const isHisOffer =
+    useSince(isAtFive && words === null && ["choir", "again", "moved"].includes(line), isAtFive) && isAtFive;
+  const canBargain = isHisOffer && canTalk !== false;
+  // The first time that comes before anything else. Whoever has talked to him, or has shown him the same again, knows.
+  const hasTalked = useHasTalked(his);
+  const isBargain = canBargain && !hasTalked && his.refused < 2;
+  const saying = useRef<Saying>(null);
   const [isLoud, setLoud] = useState(false);
   // He says goodbye first, and then the story goes on: his phone rings. Whoever talks to him has him back.
-  const isRinging = useAfter(isReal && words === null, GOODBYE_MS);
+  const isRinging = useAfter(isReal && words === null && !isAsked, GOODBYE_MS);
   // What he answers stands above what you typed, on a small phone perhaps out of sight.
   const isAnswer = words !== null && isSmall;
   useEffect(() => {
@@ -115,26 +121,26 @@ export function Alone({ mia, dad, isReady, isSmall, tell }: Props) {
       n={isRinging ? turn + 0.5 : turn}
       lean={trying ? atOfDay(trying.at) : 0}
       aloud={(n) => (isRinging ? sayLine("phone", visitor()) : dad.act.aloud(n))}
-      talk={canTalk === false ? undefined : goTalk}
-      sing={isShown && canTalk !== false && isReady ? goSing : undefined}
+      talk={canTalk === false || isRinging ? undefined : goTalk}
     />
   );
   const say = canTalk !== false && (
     <Say
+      ref={saying}
       {...{ voice, ask, isReady }}
       hasChoir={hasTold && !hasGiven}
       isOver={isReal}
-      isTheirTurn={isShown}
+      isSingAbove={canBargain}
       send={(text) => mia.act.tell(text)}
     />
   );
   return (
-    <div className="weekend-pair">
+    <div className={"weekend-pair" + (isRinging ? " rings" : "")}>
       <section className="weekend-phone" aria-label="Your weekend">
         {isSmall && film}
         <div className="weekend-says" aria-live="polite">
           <h2>
-            {isShown
+            {isHisOffer
               ? "Dad moved it to five."
               : mine.isIf
                 ? whatIf(mine.moved, seen.now)
@@ -152,10 +158,20 @@ export function Alone({ mia, dad, isReady, isSmall, tell }: Props) {
             isReal={isReal}
             isHis={isWithHisEyes}
             isFine={isFine}
-            isShown={isShown}
+            offer={isHisOffer ? (canBargain ? "open" : "said") : null}
             hasSecret={!hasTold && !!dinner && dinner.at < DAY}
             skipped={(isReal && seen.last?.skipped[0]) || null}
           />
+          {canBargain && (
+            <button
+              type="button"
+              className={isBargain ? "go" : "secondary"}
+              disabled={isAsked || !isReady}
+              onClick={() => saying.current?.say(SING)}
+            >
+              {SING}
+            </button>
+          )}
         </div>
         <Board
           {...board}
@@ -184,7 +200,12 @@ export function Alone({ mia, dad, isReady, isSmall, tell }: Props) {
             </>
           ) : isFine ? (
             <>
-              <button type="button" className="go" disabled={isBusy} onClick={() => tap("real")}>
+              <button
+                type="button"
+                className={isBargain ? "secondary wide" : "go"}
+                disabled={isBusy}
+                onClick={() => tap("real")}
+              >
                 Make it real
               </button>
               <button type="button" className="quiet" disabled={isBusy} onClick={() => tap("end")}>
@@ -209,6 +230,12 @@ export function Alone({ mia, dad, isReady, isSmall, tell }: Props) {
             </>
           ) : isReal ? (
             <>
+              {/* Whoever picks up is in the middle of a workday next, as his mother. */}
+              {isRinging && (
+                <p className="calls" role="status">
+                  They want you, Mia. Leo is your son.
+                </p>
+              )}
               {isRinging || words !== null ? (
                 <Link className="go" href={NEXT.href} onClick={NEXT.onClick}>
                   {NEXT.says}
@@ -271,14 +298,16 @@ type About = {
   isHis: boolean;
   /** Dad can. */
   isFine: boolean;
-  /** The page has shown it, and Dad has answered. */
-  isShown: boolean;
+  /** Dad has put it at five for his choir. `open`: they can talk to him about it. */
+  offer: "open" | "said" | null;
   /** Dad has not told her of his choir. */
   hasSecret: boolean;
   /** What she gave up for it. */
   skipped: string | null;
 };
-function Under({ scene, own, news, cake, isReal, isHis, isFine, isShown, hasSecret, skipped }: About) {
+function Under({ scene, own, news, cake, isReal, isHis, isFine, offer, hasSecret, skipped }: About) {
+  if (offer && !news)
+    return <p className="news">His secret is choir at seven.{offer === "open" && " Talk him out of it."}</p>;
   if (isHis) return <p className="news">You see Dad’s weekend now.</p>;
   // Before any news: it is what stands in her way.
   if (own)
@@ -287,7 +316,6 @@ function Under({ scene, own, news, cake, isReal, isHis, isFine, isShown, hasSecr
         {isFine ? "Dad can, but you" : "You"} have {yours(own)} then.
       </p>
     );
-  if (isShown && !news) return <p className="news">His secret is choir at seven. Your turn.</p>;
   if (cake) return <p className="news">{brings(cake, "mia")}</p>;
   if (news) return <p className="news">{brings(news, "mia")}</p>;
   if (isReal)
@@ -306,6 +334,23 @@ function useAfter(is: boolean, ms: number): boolean {
     return () => clearTimeout(timer);
   }, [is, ms]);
   return is && isDue;
+}
+
+/** Once it was so, it is so until `lasts` ends. */
+function useSince(is: boolean, lasts: boolean): boolean {
+  const [was, set] = useState(false);
+  useEffect(() => set((was) => is || (was && lasts)), [is, lasts]);
+  return is || was;
+}
+
+/** Whether they have said anything to him in this weekend. A new one begins without a word from him. */
+function useHasTalked({ said }: Side["seen"] & object): boolean {
+  const [has, set] = useState(false);
+  useEffect(() => {
+    if (!said) set(false);
+    else if (said.words) set(true);
+  }, [said]);
+  return has;
 }
 
 /** What came while you were still thinking. It is said until that is over, because it is easy to miss. */

@@ -16,17 +16,17 @@ const COME_MS = 420,
 let isOver = false;
 const TOUCHES = ["pointerdown", "keydown", "focusin", "wheel"] as const;
 
-/** `waits`: nobody has touched anything yet. `done`: it was shown, and what if it is still open. */
-export type Step = "no" | "waits" | "plays" | "done";
-export function useShow({ isRipe, isIf, canSee }: { isRipe: boolean; isIf: boolean; canSee(): boolean }) {
+/** `waits`: nobody has touched anything yet. */
+export type Step = "no" | "waits" | "plays";
+export function useShow({ isRipe, canSee }: { isRipe: boolean; canSee(): boolean }) {
   const [step, go] = useState<Step>(() => (isOver || isCalm() ? "no" : "waits"));
-  const isDue = step === "waits" || step === "plays";
+  const isDue = step !== "no";
+  const stop = () => {
+    isOver = true;
+    go("no");
+  };
   useEffect(() => {
     if (!isDue) return;
-    const stop = () => {
-      isOver = true;
-      go("no");
-    };
     const how = { capture: true, passive: true };
     for (const touch of TOUCHES) addEventListener(touch, stop, how);
     // Only the page itself: something on it may scroll without anybody.
@@ -66,14 +66,7 @@ export function useShow({ isRipe, isIf, canSee }: { isRipe: boolean; isIf: boole
     document.addEventListener("visibilitychange", look);
     return () => document.removeEventListener("visibilitychange", look);
   }, [step]);
-  useEffect(() => {
-    if (step === "done" && !isIf) go("no");
-  }, [step, isIf]);
-  const finish = () => {
-    isOver = true;
-    go("done");
-  };
-  return { step, finish };
+  return { step, stop };
 }
 
 type Point = { x: number; y: number };

@@ -148,7 +148,7 @@ function Dad({ player }: { player: Player }) {
           </small>
         </div>
       </div>
-      <div className="toy-step">
+      <div className="toy-step" id="new-lines">
         <div className="toy-frame">
           <img src="/talk/show-early.webp" alt="" width="480" height="480" loading="lazy" />
           {([0, 1] as const).map((i) => (
@@ -191,6 +191,10 @@ function Dad({ player }: { player: Player }) {
 export default function Made() {
   useTitle("How the toys were made");
   const player = usePlayer();
+  // The page comes after its address, so nobody has gone to the part that the address names.
+  useEffect(() => {
+    if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+  }, []);
   return (
     <>
       <Header />

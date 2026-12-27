@@ -5,6 +5,7 @@ import { api, internal } from "../_generated/api";
 import { app, ME, MORNING, refusal } from "../test.setup";
 import type { App } from "../test.setup";
 import { at } from "./fit";
+import { byHeart } from "./sense";
 
 const MIA = "the-phone-of-mia-0123456789",
   DAD = "the-phone-of-dad-0123456789";
@@ -126,4 +127,20 @@ test("he never says that dinner is off while it is still there, and his yes is g
   expect(await dad("Let’s cancel dinner", "Shame, but it’s off.")).toMatch(/never say that it is off/);
   expect(await dad("Let’s cancel dinner", "Oh, what a pity. Which day suits you?")).toBe(null);
   expect((await see(MIA)).ifs[0]!.yes.other).toBe(false);
+});
+
+test("when the model fails him he still sings for them, from any point of the talk", async () => {
+  const sings = async (text: string) => {
+    const { weekend } = await say(text);
+    return await a.t.mutation(chat.answer, { weekend, ...byHeart(text)!, isAgain: true });
+  };
+  // Nothing was moved yet, and then with dinner where he has put it himself.
+  expect(await sings("You can sing for us!")).toBe(null);
+  expect(await dad("Better at five?", "Sunday at five.", { hour: 17 })).toBe(null);
+  expect(await sings("You can sing for us at the table!")).toBe(null);
+  const his = (await see(DAD)).ifs[0]!;
+  expect(his.things.find(({ name }) => name === "Dinner")!.at).toBe(at(1, 19));
+  expect(his.things.find(({ name }) => name === "Choir")!.off).toBe(true);
+  // Talk about singing is no offer.
+  expect([byHeart("What do you sing there?"), byHeart("Do they sing well?")]).toEqual([null, null]);
 });

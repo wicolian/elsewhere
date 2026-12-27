@@ -188,8 +188,9 @@ export function Own({ shut, onReady }: { shut?: ReactNode; onReady?(): void }) {
         )}
         <p>
           {hasOther && "This weekend is open in another tab, too. Both show the same. "}
-          Everybody here is made up. Dad was filmed once, <Link href="/made">with Hedra</Link>. What he
-          answers you live has an ElevenLabs voice.
+          Everybody here is made up.{" "}
+          <Link href="/made#new-lines">Seventeen Hedra films of Dad let him say something new</Link>, in an
+          ElevenLabs voice.
         </p>
       </section>
       <CutOff is={isCutOff} />

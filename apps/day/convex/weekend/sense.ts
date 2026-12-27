@@ -59,3 +59,12 @@ export const wantsItOff = (text: string) =>
   /\b(?:cancel|scrap|(?:call|calling|called) (?:it|dinner|the \w+) off|forget (?:it|about it|(?:about )?dinner)|(?:no|skip) dinner)\b/i.test(
     text,
   );
+
+/** She offers that he sings for them, and he never can resist. When the model fails him he still knows this by heart. */
+export const byHeart = (text: string) =>
+  /\bsing\b.*\b(for (us|me|leo|everyone|everybody|the family)|at (the table|dinner))\b/i.test(text)
+    ? {
+        says: "Ha! I never could resist that. Sunday at seven, then, and I’ll sing for you.",
+        puts: [{ name: "Dinner", day: "sunday" as const, hour: 19, skipChoirFor: "sing" }],
+      }
+    : null;

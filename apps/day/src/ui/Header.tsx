@@ -20,7 +20,12 @@ export function Header({ children, home = false }: { children?: ReactNode; home?
         <Mark />
         Elsewhere
       </Link>
-      {home && <span className="made">Made with Convex</span>}
+      {home && (
+        <span className="made">
+          <Link href="/docs/engine">Made with Convex</Link>
+          <Link href="/made">Filmed with Hedra</Link>
+        </span>
+      )}
       <nav aria-label="Site">
         {children}
         <Link href="/docs">How it works</Link>

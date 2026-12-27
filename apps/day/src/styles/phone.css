@@ -598,3 +598,9 @@
     width: 100%;
   }
 }
+/* The first name on the road starts a little above it. */
+@media (max-width: 759px) {
+  .day .missed:not(.open) {
+    margin-bottom: 34px;
+  }
+}

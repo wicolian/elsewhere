@@ -988,3 +988,79 @@ button.dad-sound:hover::before {
     min-height: 116px;
   }
 }
+
+/* A laptop shows 640 to 800 px of a page. The button that makes it real belongs on it, and so does the line to Dad. */
+@media (min-width: 860px) and (max-height: 860px) {
+  .weekend-page .top {
+    padding-block: 8px 0;
+  }
+  .weekend-page main {
+    padding-top: 0;
+  }
+  .weekend-page h1 {
+    font-size: clamp(33px, 3.6vw, 50px);
+  }
+  .weekend-lead {
+    margin-top: 4px;
+  }
+  .weekend-pair {
+    padding-top: 16px;
+  }
+  .weekend-phone {
+    padding: 16px 20px 14px;
+  }
+  .dad,
+  .weekend-says {
+    height: 152px;
+    margin-bottom: 10px;
+  }
+  .dad {
+    grid-template-columns: 152px minmax(0, 1fr);
+  }
+  .dad-says.long {
+    font-size: 17px;
+  }
+  .weekend-says h2 {
+    font-size: 31px;
+  }
+  .weekend-says > button {
+    margin-top: 10px;
+  }
+  .weekend-board {
+    margin-bottom: -22px;
+  }
+}
+@media (min-width: 860px) and (max-height: 700px) {
+  .weekend-page h1 {
+    font-size: 36px;
+  }
+  .weekend-lead {
+    font-size: 16px;
+  }
+  .weekend-pair {
+    padding-top: 10px;
+  }
+  .weekend-phone {
+    padding: 10px 20px 8px;
+  }
+  .dad,
+  .weekend-says {
+    height: 132px;
+    margin-bottom: 4px;
+  }
+  .dad {
+    grid-template-columns: 132px minmax(0, 1fr);
+  }
+  .dad-says {
+    font-size: 21px;
+  }
+  .dad-says.long {
+    font-size: 16px;
+  }
+  .weekend-says h2 {
+    font-size: 27px;
+  }
+  .weekend-says p {
+    margin-top: 2px;
+  }
+}

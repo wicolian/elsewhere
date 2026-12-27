@@ -151,6 +151,14 @@ h1[tabindex]:focus {
   font-size: 15px;
   font-weight: 540;
 }
+.top .made {
+  display: flex;
+  gap: 18px;
+}
+.top .made a:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
 .top nav {
   margin-left: auto;
   color: var(--ink-2);

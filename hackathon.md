@@ -77,11 +77,11 @@ the way takes. Before each turn it lists what can be done, and after each turn i
 - **Convex:** the whole backend, the site itself, the AI gateway, and our own component (`packages/elsewhere/src`, `apps/day/convex/agents/copies.ts`, `apps/day/convex/ask.ts`, `apps/day/convex/convex.config.ts`)
 - **WorkOS:** sign-in with AuthKit, checked by Convex. Nobody needs it to try the site; with it your days are kept (`apps/day/convex/auth.config.ts`)
 - **Composio:** your own Google Calendar comes in, and the new day goes back out (`apps/day/convex/google/composio.ts`, `apps/day/convex/google/sync.ts`)
-- **Mastra:** each of the eight is a Mastra agent with eleven tools, and every tool works inside that agent's copy (`apps/day/convex/agents/planner.ts`). So are Dad (`apps/day/convex/weekend/mouth.ts`), the dry run and the reader of a typed day (`apps/day/convex/shop/think.ts`, `apps/day/convex/words/friend.ts`). On your own day each of the eight writes one plan, and a clock checks it (`apps/day/convex/agents/friends.ts`)
+- **Mastra:** each of the eight is a Mastra agent with eleven tools, all inside its copy (`apps/day/convex/agents/planner.ts`). So are Dad (`apps/day/convex/weekend/mouth.ts`), the dry run and the reader of a typed day (`apps/day/convex/shop/think.ts`, `apps/day/convex/words/friend.ts`). On your own day each writes one plan, and a clock checks it (`apps/day/convex/agents/friends.ts`)
 - **AssemblyAI:** say your day out loud, or talk to Dad or a planner, streamed from the browser with a token that lasts a minute (`apps/day/convex/voice.ts`)
 - **Hedra:** the characters are the product. Dad, the eight planners and the school that calls are toys that talk, 72 films made with Hedra (`apps/day/public/pitch`, `apps/day/public/crew`, `apps/day/public/talk`, `apps/day/src/pages/day/Crew.tsx`). When he talks live, his lips are cut from his own films (`apps/day/src/pages/weekend/mouth.ts`). On your own day Hedra makes a new film on the spot: a toy reads your message out loud (`apps/day/convex/agents/film.ts`). If a film fails, the voice still plays. On ten sample days a day, two planners also think at Hedra (`apps/day/convex/agents/hedra.ts`)
 - **Photon:** text what went wrong, get the ways out back, answer with a number to keep one. Tried on a real phone over WhatsApp (`apps/day/convex/phone/inbox.ts`)
-- **Sentry:** each ask is one trace: eight planners, their models and tools, and our own code (`apps/day/convex/trace.ts`)
+- **Sentry:** each ask is one trace: eight planners, their models and tools, our code (`apps/day/convex/trace.ts`). Bug found: mastra-ai/mastra#34625
 
 All of these run on the live site. Voices you hear live are by ElevenLabs (`apps/day/convex/talk/sound.ts`).
 

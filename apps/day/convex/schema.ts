@@ -102,6 +102,7 @@ const thing = v.object({
   lifts: v.optional(v.array(v.string())),
   off: v.optional(v.object({ from: v.number(), until: v.number(), why: v.string() })),
   after: v.optional(v.array(v.string())),
+  taken: v.optional(v.literal(true)),
   within: v.optional(v.object({ from: v.number(), until: v.number() })),
   told: v.optional(v.string()),
   way: v.optional(v.object({ says: v.string(), open: maybe })),

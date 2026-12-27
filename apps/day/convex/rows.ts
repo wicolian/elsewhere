@@ -114,6 +114,7 @@ const EXTRAS = [
   "lifts",
   "far",
   "after",
+  "taken",
   "within",
   "told",
   "tells",

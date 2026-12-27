@@ -43,13 +43,16 @@ export function stepped(day: Day, step: Step): Day | string {
     things: day.things.map((one) => (one === thing ? { ...now, ...told } : one)),
   });
   // "The spare bus has air con, so the afternoon run goes ahead."
-  if (what === "keep") return thing.stuck === null ? day : put({ ...thing, stuck: null });
+  // "Start cooking at 7:10 on her cylinder" is another hour, whatever it is called.
+  const isAsItWas = start === undefined || start === thing.start || thing.end <= start;
+  if (what === "keep" && isAsItWas) return thing.stuck === null ? day : put({ ...thing, stuck: null });
   if (what === "skip" || what === "later") return put({ ...thing, state: what === "skip" ? "off" : "later" });
 
   let now: Thing = { ...thing, state: "on" };
   // "A taxi at 8:10" to an interview at 8:30 does not move the interview.
   const isAboutWay =
-    what === "ride" || (step.who !== undefined && what === "give" && thing.firm.includes("time"));
+    what === "ride" ||
+    (step.who !== undefined && what === "give" && thing.firm.includes("time") && !thing.taken);
   if ((start !== undefined || end !== undefined) && !isAboutWay) {
     const from = start ?? thing.start;
     const { within } = thing,
@@ -76,7 +79,11 @@ export function stepped(day: Day, step: Step): Day | string {
   if (who && isMore && saidNo(day, who)) return tooMuch(who);
   if (what === "ride") {
     if (who?.role === "child" || who?.key === thing.doer) return `${whoIn(day, who!.key)} can't drive there.`;
-    now = { ...now, ride: who && who.role === "adult" ? who.key : "taxi" };
+    const isSeenHome = thing.doer === null && who?.role === "adult";
+    // "Dale rides home with you": nobody was there for it, and now Dale is.
+    now = isSeenHome
+      ? handed(now, who.key)
+      : { ...now, ride: who && who.role === "adult" ? who.key : "taxi" };
   } else if (who && who.key !== thing.doer && (what === "give" || who.role !== "desk")) {
     const isNamed = thing.can?.includes(who.key) === true;
     if (thing.cannot?.includes(who.key)) return `${inside(who.name)} can't do that.`;

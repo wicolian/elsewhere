@@ -37,6 +37,7 @@ type Stop = {
   person: boolean;
   light: boolean;
   wrong: string;
+  taken: boolean;
   after: number[];
   can: string[];
   cannot: string[];
@@ -98,6 +99,9 @@ export function jsonIn(written: string): Record<string, unknown> | null {
   }
 }
 
+/** Said in so many words, and not ticked. */
+const IS_TAKEN = /\b(?:double[- ]?booked|both need|at once|already taken|is taken)\b/i;
+
 /** What a model wrote, as far as it can be used. Null when there is no day in it. */
 export function asFriend(written: string): Friend | null {
   const all = jsonIn(written);
@@ -112,7 +116,8 @@ export function asFriend(written: string): Friend | null {
       ...{ who: line(one.who, NAME), with: names(one.with) },
       ...{ big: one.big === true, fixed: one.fixed === true, today: one.today !== false },
       ...{ earliest: line(one.earliest, 5), latest: line(one.latest, 5) },
-      ...{ person: one.person === true, light: one.light === true, wrong: line(one.wrong, SAYS) },
+      ...{ person: one.person === true, light: one.light === true },
+      ...{ wrong: line(one.wrong, SAYS), taken: one.taken === true || IS_TAKEN.test(line(one.wrong, SAYS)) },
       ...{ after: numbers(one.after), can: names(one.can), cannot: names(one.cannot) },
     }))
     .filter(({ title, start }) => title && minuteOf(start) !== null);
@@ -299,6 +304,7 @@ export function befriended(before: Day, friend: Friend): Day {
       ...(was?.whose === undefined ? {} : { whose: was.whose }),
       ...(was?.ride === undefined ? {} : { ride: was.ride }),
       ...(after.length ? { after } : {}),
+      ...(stop.taken && stop.wrong ? { taken: true as const } : {}),
       ...within,
       can: can.filter((one) => one !== doer && !cannot.includes(one)),
       ...(cannot.length ? { cannot } : {}),
@@ -577,7 +583,7 @@ export function toldAgain(day: Day): object {
       ...(one.within && one.within.until < LATEST ? { latest: asTime(one.within.until) } : {}),
       ...(one.ride && one.ride !== "lost" ? { ride: name(one.ride) ?? one.ride } : {}),
       ...(one.stuck
-        ? { wrong: one.stuck }
+        ? { wrong: one.stuck, ...(one.taken ? { taken: true } : {}) }
         : refusing(one).length
           ? {
               wrong: `${list(all(refusing(one)))} said no to this. Somebody else does it, or they do it themselves.`,

@@ -16,6 +16,7 @@ import {
 } from "../problems.ts";
 import type { Trouble } from "../problems.ts";
 import { clock, noStop, whoIn } from "../words.ts";
+import { HOME } from "../types.ts";
 import type { Block, Day, Thing } from "../types.ts";
 
 /** Two people read a clock differently by this much, and nobody calls that a problem. */
@@ -30,6 +31,10 @@ const isWay = ({ title, place }: Thing) =>
   /\b(?:train|ferry|bus|tram|metro|taxi|flight|fly|drive|boat|walk|travel|ride|line)\b.*\b(?:to|home|back)\b/i.test(
     title,
   );
+
+/** "Take the food to the hall", after cooking it at home: they leave at that hour, and the way is in it. */
+const isFromHere = (first: Thing, { title }: Thing) =>
+  first.where === HOME && /^(?:take|bring|deliver|drive|carry|walk)\b.*\bto\b/i.test(title);
 
 export const nameOfTrouble = ({ kind, things }: Pick<Trouble, "kind" | "things">) =>
   [kind, ...things.map(({ key }) => key)].join(" ");
@@ -114,7 +119,8 @@ export function hoursOf(day: Day, before?: Day): Trouble[] {
       const between = room(a, b);
       if (between < -A_MOMENT) {
         if (!fitTogether(a, b)) add("clash", [a, b], who);
-      } else if (!isWay(a) && between + A_MOMENT < wayBetween(day, a, b)) add("travel", [a, b], who);
+      } else if (!isWay(a) && !isFromHere(a, b) && between + A_MOMENT < wayBetween(day, a, b))
+        add("travel", [a, b], who);
     }
   const fine = new Set(day.friend?.fine);
   return found.filter((one) => !fine.has(nameOfTrouble(one))).sort((x, y) => x.at - y.at);
@@ -130,7 +136,7 @@ export function sayHours(day: Day, { kind, things, who, block }: Trouble): strin
       return `${named(a)} and ${named(b!)} are at the same time for ${whoIn(day, who)}.`;
     case "travel": {
       const minutes = Math.max(0, room(a, b!));
-      return `${minutes ? `Only ${minutes} minutes` : "No time"} between ${named(a)} and ${named(b!)} for ${whoIn(day, who)}, and the way takes about ${wayBetween(day, a, b!)}.`;
+      return `${minutes ? `Only ${minutes} minutes` : "No time"} between ${named(a)} and ${named(b!)} for ${whoIn(day, who)}, and the way takes about ${wayBetween(day, a, b!)} minutes.`;
     }
     case "blocked":
       return block!.key.startsWith("first-")

@@ -18,8 +18,55 @@ export function wayOf(day: Day, written: string): WayOut | null {
     ...way,
     // The whole of it goes with its first step, so that whoever sees the day can say what it is about.
     steps: first ? [{ ...first, way: { says: way.says, open: way.open } }, ...rest] : [],
-    wrong: [...refused, ...problems(after, day).map(({ says }) => says)],
+    wrong: [
+      ...refused,
+      ...problems(after, day).map(({ says }) => says),
+      ...moved(day, after),
+      ...taken(day, after),
+    ],
   };
+}
+
+/** The viva is at 11, and without the kit it can't be: then somebody brings the kit. It may still move, when nothing else helps. */
+const moved = (day: Day, after: Day): string[] =>
+  after.things.flatMap((now) => {
+    const was = day.things.find(({ key }) => key === now.key);
+    const isInside = was?.within && now.start >= was.within.from && now.end <= was.within.until;
+    return was?.stuck &&
+      was.firm.includes("time") &&
+      now.state === "on" &&
+      now.start !== was.start &&
+      !isInside
+      ? [
+          `“${was.title}” is at ${clock(was.start)}, and that hour is set by others. Look for what it needs at that hour first.`,
+        ]
+      : [];
+  });
+
+/** "The other yards", when there is one: nobody said that there are more. */
+const isMadeUp = (where: string) => /\b(?:other|another|second)\b/i.test(where);
+
+/** HR has the big room until 11, and somebody else presents in it at 9:15: that is the same room at the same hour. */
+function taken(day: Day, after: Day): string[] {
+  const waits = day.things.filter((one) => one.taken && one.stuck),
+    now = new Map(after.things.map((one) => [one.key, one])),
+    isStill = (was: Thing) => {
+      const one = now.get(was.key);
+      return (
+        one?.state === "on" && one.start === was.start && (one.where === was.where || isMadeUp(one.where))
+      );
+    };
+  return waits
+    .filter(
+      (was) =>
+        isStill(was) &&
+        // The vet and the shearers both need the yards: once one of them comes later, the other one has them.
+        !waits.some((one) => one !== was && one.start < was.end && one.end > was.start && !isStill(one)),
+    )
+    .map(
+      ({ title, start }) =>
+        `“${title}” is still in the same place at ${clock(start)}, and somebody else has it then. Another person there does not help. It needs another hour or another place, or whoever has it makes room.`,
+    );
 }
 
 /**

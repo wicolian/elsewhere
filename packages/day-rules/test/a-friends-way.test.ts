@@ -120,3 +120,48 @@ test("nothing is planned before the hour they told, whatever our clock says", ()
   expect(fetched("9:00")?.join()).toContain("It is already 11 am");
   expect(fetched("11:15")).toEqual([]);
 });
+
+test("whoever moves what others have set is asked to look again, and not when it is inside its hours", () => {
+  const viva = (more: Partial<Thing> = {}) =>
+    stop("viva", "Viva", 11 * 60, "you", { firm: ["time"], stuck: "You have no kit.", ...more });
+  const later = plan([{ n: 1, do: "move", start: "13:15", says: "Do the viva at 1:15 pm" }]);
+  expect(wayOf(day([viva()]), later)?.wrong.join()).toContain("“Viva” is at 11 am");
+  expect(wayOf(day([viva({ within: { from: 9 * 60, until: 16 * 60 } })]), later)?.wrong).toEqual([]);
+});
+
+test("another person in a room that somebody else has is no way out, and another hour is one", () => {
+  const talk = stop("talk", "Present the budget", 9 * 60, "you", { stuck: "HR has the room.", taken: true });
+  const wrong = (step: object) =>
+    wayOf(day([talk]), plan([{ n: 1, says: "This is what we do", ...step }]))?.wrong;
+  expect(wrong({ do: "give", who: "Orla" })?.join()).toContain("somebody else has it then");
+  expect(wrong({ do: "move", start: "14:00", end: "15:00" })).toEqual([]);
+  expect(wrong({ do: "place", place: "The canteen" })).toEqual([]);
+  expect(wrong({ do: "place", place: "The other room" })?.length).toBe(1);
+});
+
+test("two who need the same yards: once one of them comes later, the other one has them", () => {
+  const vet = stop("vet", "Test the heifers", 7 * 60, "you", { stuck: "Both need the yards.", taken: true }),
+    shearers = stop("shearers", "Shear the sheep", 7 * 60, "orla", { ...vet, key: "shearers", doer: "orla" });
+  const wrong = (step: object) =>
+    wayOf(
+      day([vet, shearers]),
+      plan([
+        { n: 1, do: "keep", says: "The vet comes at 7" },
+        { n: 2, ...step },
+      ]),
+    )?.wrong;
+  expect(wrong({ do: "give", who: "Sipho", says: "Sipho helps" })?.length).toBe(2);
+  expect(wrong({ do: "move", start: "8:30", end: "9:30", says: "The shearers begin later" })).toEqual([]);
+});
+
+test("a plan that says another hour gets it, also when it calls that keeping it", () => {
+  const cook = stop("cook", "Cook", 7 * 60, "you", { stuck: "The gas is empty." });
+  const way = wayOf(
+    day([cook]),
+    plan([
+      { n: 1, do: "keep", start: "7:10", end: "8:10", says: "Cook on her cylinder" },
+      { do: "new", title: "Fetch her cylinder", start: "6:50", end: "7:10", says: "Fetch it first" },
+    ]),
+  );
+  expect(way?.wrong.filter((says) => says.includes("at the same time"))).toEqual([]);
+});

@@ -106,6 +106,8 @@ export type Thing = {
   lifts?: string[];
   /** What has to be over before it can begin: the flat is empty before the keys go back. */
   after?: string[];
+  /** Somebody else has the room or the yard at that hour: whoever goes there, it does not work. */
+  taken?: true;
   /** It can be at any time while the office is open. */
   within?: { from: Minute; until: Minute };
   /** What this plan does about it, in the words of whoever thought of it. */

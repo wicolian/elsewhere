@@ -1,0 +1,143 @@
+.send-toy {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  align-items: center;
+  gap: 28px;
+  width: min(100% - 2 * var(--edge), 888px);
+  margin: 28px auto 0;
+  padding: 24px;
+  border-radius: 32px;
+  background: var(--paper-lit);
+  box-shadow: var(--float);
+}
+.send-toy .toy-film,
+.send-face {
+  width: 220px;
+  aspect-ratio: 1;
+  border-radius: 28px;
+}
+.send-toys {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.send-toys button {
+  padding: 0;
+  border-radius: 26px;
+  opacity: 0.55;
+  transition:
+    opacity 0.16s,
+    scale 0.16s var(--ease);
+}
+.send-toys button:hover {
+  opacity: 0.8;
+}
+.send-toys button[aria-checked="true"] {
+  opacity: 1;
+  box-shadow: 0 0 0 3px var(--ink);
+}
+.send-toys button:active {
+  scale: 0.97;
+}
+.send-toys img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 26px;
+}
+.send-words {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 10px;
+}
+.send-words > :is(h2, p, .send-bar) {
+  grid-column: 1 / -1;
+}
+.send-words h2 {
+  font-size: 30px;
+  overflow-wrap: anywhere;
+}
+.send-words p {
+  margin-bottom: 12px;
+  font-size: 16px;
+  color: var(--ink-3);
+}
+.send-words input {
+  min-width: 0;
+  height: 56px;
+  padding: 0 18px;
+  border: 1px solid var(--field);
+  border-radius: 28px;
+  background: #fff;
+  font: inherit;
+  font-size: 17px;
+  color: var(--ink);
+}
+.send-words .go {
+  min-height: 56px;
+}
+.send-words .quiet {
+  justify-self: start;
+  min-height: 44px;
+}
+.send-face.works {
+  animation: filming 1.6s ease-in-out infinite alternate;
+}
+.send-bar {
+  height: 6px;
+  border-radius: 3px;
+  background: #e8e8e2;
+  overflow: hidden;
+}
+/* It never says that it is done before it is. */
+.send-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--ink);
+  transform-origin: 0 50%;
+  animation: send-bar 60s cubic-bezier(0.1, 0.6, 0.3, 1) both;
+}
+@keyframes send-bar {
+  from {
+    transform: scaleX(0.03);
+  }
+  to {
+    transform: scaleX(0.95);
+  }
+}
+@media (max-width: 859px) {
+  .send-toy {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    width: calc(100% - 16px);
+    margin-top: 16px;
+    padding: 18px 14px 14px;
+    border-radius: 28px;
+  }
+  .send-toys {
+    grid-template-columns: repeat(2, 112px);
+    justify-content: center;
+  }
+  .send-toy .toy-film,
+  .send-face {
+    width: min(100%, 300px);
+    margin-inline: auto;
+  }
+  .send-words {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 10px;
+  }
+  .send-words h2 {
+    font-size: 25px;
+  }
+  .send-words p {
+    margin: -6px 0 2px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .send-face.works {
+    animation: none;
+  }
+}

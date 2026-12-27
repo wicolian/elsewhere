@@ -28,15 +28,19 @@ type Props = {
   isOver: boolean;
   /** `SING` stands above the weekend already. */
   isSingAbove: boolean;
+  /** To the toys, where they are out of sight. */
+  goSend?: () => void;
   send(text: string): Promise<unknown>;
 };
-export function Say({ ref, voice, ask, isReady, hasChoir, isOver, isSingAbove, send }: Props) {
+export function Say({ ref, voice, ask, isReady, hasChoir, isOver, isSingAbove, goSend, send }: Props) {
   const hasMic = useQuery(api.voice.on);
   const [text, write] = useState("");
   const [isOut, set] = useState(false);
   const [problem, tell] = useState<string | null>(null);
   const field = useRef<HTMLInputElement>(null);
   const waiting = useRef<() => void>(undefined);
+  /** Said from somewhere else while he was still thinking. He hears it next. */
+  const [after, keep] = useState<string | null>(null);
   const latest = useRef(send);
   latest.current = send;
   useEffect(() => {
@@ -45,7 +49,8 @@ export function Say({ ref, voice, ask, isReady, hasChoir, isOver, isSingAbove, s
 
   const say = async (words: string) => {
     const said = words.trim();
-    if (!said || isOut) return;
+    if (!said) return;
+    if (isOut) return keep(said);
     write(said);
     set(true);
     ask(true);
@@ -65,6 +70,11 @@ export function Say({ ref, voice, ask, isReady, hasChoir, isOver, isSingAbove, s
       ask(false);
     }
   };
+  useEffect(() => {
+    if (isOut || !after) return;
+    keep(null);
+    void say(after);
+  }, [isOut, after]);
   const ideas = isOver
     ? ["What are you cooking?"]
     : hasChoir
@@ -118,6 +128,11 @@ export function Say({ ref, voice, ask, isReady, hasChoir, isOver, isSingAbove, s
             {one}
           </button>
         ))}
+        {goSend && !isOver && !hasChoir && (
+          <button type="button" onClick={goSend}>
+            Send a toy
+          </button>
+        )}
       </div>
       <Notice says={problem} close={() => tell(null)} />
     </form>

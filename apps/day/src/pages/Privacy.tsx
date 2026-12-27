@@ -58,6 +58,10 @@ export function Privacy() {
               Only when you press the button. Hedra then gets the words of that one message, reads them out
               loud and makes the video. The video is kept with your day and deleted with it.
             </p>
+            <p>
+              On the front page it is the same with what you type for Dad. That video goes with the weekend,
+              two days after you last played.
+            </p>
           </details>
           <details>
             <summary>Speaking and listening</summary>

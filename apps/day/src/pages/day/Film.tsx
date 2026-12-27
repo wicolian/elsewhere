@@ -14,17 +14,22 @@ export function Film({
   face,
   url,
   play: label = "Play the message",
+  isDue = false,
+  onEnd,
 }: {
   face: string;
   url: string;
   play?: string;
+  /** They have just had it made, with a tap. So it starts by itself, where the browser lets it. */
+  isDue?: boolean;
+  onEnd?(): void;
 }) {
   const film = useRef<HTMLVideoElement>(null);
   const [src, load] = useState<string>();
   const [isPlaying, play] = useState(false);
   const [isLost, lose] = useState(false);
   // Tapped before it was here: then it starts as soon as it is.
-  const [isWanted, want] = useState(false);
+  const [isWanted, want] = useState(isDue);
   const [wasSeen, see] = useState(false);
   // When the film did not work out there is only the voice, and the toy nods along.
   const [isStill, hold] = useState(false);
@@ -50,6 +55,12 @@ export function Film({
   useEffect(() => {
     if (src && isWanted) start();
   }, [src]);
+  // It could not be fetched. Whoever waits for its end does not wait for ever.
+  const ended = useRef(onEnd);
+  ended.current = onEnd;
+  useEffect(() => {
+    if (isLost) ended.current?.();
+  }, [isLost]);
   // The message says the same, and stands under it.
   if (isLost) return null;
   return (
@@ -65,6 +76,7 @@ export function Film({
         onEnded={() => {
           play(false);
           see(true);
+          onEnd?.();
         }}
         onError={() => src && lose(true)}
       />

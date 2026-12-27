@@ -223,7 +223,7 @@ export function useSide(client: ConvexReactClient, seat: string | null) {
       },
     };
   }, [client, seat, tab]);
-  return { seen, hand, act };
+  return { seen, hand, act, seat };
 }
 
 /** One of the lines he always says the same way. */

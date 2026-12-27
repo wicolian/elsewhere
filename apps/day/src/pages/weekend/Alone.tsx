@@ -13,6 +13,7 @@ import { NEXT } from "../home/pitch";
 import { Board, type Toy } from "./Board";
 import { Dad, DADS_FACE, lineOf } from "./Dad";
 import { goTalk, Say, SING, type Saying } from "./Say";
+import { goSend, SendToy } from "./SendToy";
 import { useShow } from "./Show";
 import { overThere, sceneOf, useDad, useNews, useSource, useTrying, type Scene } from "./look";
 import { MORE } from "../../../convex/weekend/lines";
@@ -84,7 +85,8 @@ export function Alone({ mia, dad, isReady, isSmall, tell }: Props) {
     shows: step === "plays" && dinner ? { thing: dinner.id, at: CHOIR, onDone: stop } : null,
   };
   const voice = useVoice(),
-    canTalk = useQuery(api.weekend.chat.on);
+    canTalk = useQuery(api.weekend.chat.on),
+    canFilm = useQuery(api.agents.film.on);
   // The server is done a moment before his answer is on the page. He thinks until it is, so what he said before never comes back.
   const [asked, wait] = useState<number | null>(null);
   const late = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -131,159 +133,170 @@ export function Alone({ mia, dad, isReady, isSmall, tell }: Props) {
       hasChoir={hasTold && !hasGiven}
       isOver={isReal}
       isSingAbove={canBargain}
+      goSend={canFilm && !isSmall ? goSend : undefined}
       send={(text) => mia.act.tell(text)}
     />
   );
   return (
-    <div className={"weekend-pair" + (isRinging ? " rings" : "")}>
-      <section className="weekend-phone" aria-label="Your weekend">
-        {isSmall && film}
-        <div className="weekend-says" aria-live="polite">
-          <h2>
-            {isHisOffer
-              ? "Dad moved it to five."
-              : mine.isIf
-                ? whatIf(mine.moved, seen.now)
-                : seen.last?.moved.length
-                  ? settled(seen.last)
-                  : dinner && dinner.at < DAY
-                    ? "Drag dinner to Sunday."
-                    : "Drag anything somewhere else."}
-          </h2>
-          <Under
-            scene={mine}
-            own={own?.name ?? null}
-            news={isCakeMoved ? null : news}
-            cake={cake}
-            isReal={isReal}
-            isHis={isWithHisEyes}
-            isFine={isFine}
-            offer={isHisOffer ? (canBargain ? "open" : "said") : null}
-            hasSecret={!hasTold && !!dinner && dinner.at < DAY}
-            skipped={(isReal && seen.last?.skipped[0]) || null}
+    <>
+      <div className={"weekend-pair" + (isRinging ? " rings" : "")}>
+        <section className="weekend-phone" aria-label="Your weekend">
+          {isSmall && film}
+          <div className="weekend-says" aria-live="polite">
+            <h2>
+              {isHisOffer
+                ? "Dad moved it to five."
+                : mine.isIf
+                  ? whatIf(mine.moved, seen.now)
+                  : seen.last?.moved.length
+                    ? settled(seen.last)
+                    : dinner && dinner.at < DAY
+                      ? "Drag dinner to Sunday."
+                      : "Drag anything somewhere else."}
+            </h2>
+            <Under
+              scene={mine}
+              own={own?.name ?? null}
+              news={isCakeMoved ? null : news}
+              cake={cake}
+              isReal={isReal}
+              isHis={isWithHisEyes}
+              isFine={isFine}
+              offer={isHisOffer ? (canBargain ? "open" : "said") : null}
+              hasSecret={!hasTold && !!dinner && dinner.at < DAY}
+              skipped={(isReal && seen.last?.skipped[0]) || null}
+            />
+            {canBargain && (
+              <button
+                type="button"
+                className={isBargain ? "go" : "secondary"}
+                disabled={isAsked}
+                onClick={() => saying.current?.say(SING)}
+              >
+                {SING}
+              </button>
+            )}
+          </div>
+          <Board
+            {...board}
+            label={isWithHisEyes ? "Dad’s weekend" : "Your weekend"}
+            toys={isSmall ? throughOneOf(mine, theirs, isWithHisEyes) : mine.toys}
+            hand={mia.hand}
           />
-          {canBargain && (
-            <button
-              type="button"
-              className={isBargain ? "go" : "secondary"}
-              disabled={isAsked}
-              onClick={() => saying.current?.say(SING)}
-            >
-              {SING}
-            </button>
-          )}
-        </div>
-        <Board
-          {...board}
-          label={isWithHisEyes ? "Dad’s weekend" : "Your weekend"}
-          toys={isSmall ? throughOneOf(mine, theirs, isWithHisEyes) : mine.toys}
-          hand={mia.hand}
-        />
-        <div className="weekend-does">
-          {isFine && own ? (
-            // Dad can, and she can't. He does not know of that, so it is up to her.
-            <>
-              <button
-                type="button"
-                className="go"
-                disabled={isBusy || !idea}
-                onClick={() => idea && press(() => mia.act.way(idea))}
-              >
-                Find me a way
-              </button>
-              <button type="button" className="quiet" disabled={isBusy} onClick={() => tap("real")}>
-                Skip it
-              </button>
-              <button type="button" className="quiet" disabled={isBusy} onClick={() => tap("end")}>
-                Never mind
-              </button>
-            </>
-          ) : isFine ? (
-            <>
-              <button
-                type="button"
-                className={isBargain ? "secondary wide" : "go"}
-                disabled={isBusy}
-                onClick={() => tap("real")}
-              >
-                Make it real
-              </button>
-              <button type="button" className="quiet" disabled={isBusy} onClick={() => tap("end")}>
-                Never mind
-              </button>
-            </>
-          ) : mine.isIf && !isHeld ? (
-            <>
-              <button
-                type="button"
-                className={isTaking ? "secondary wide" : "go"}
-                disabled={isBusy || isTaking || !idea}
-                onClick={() => idea && press(() => mia.act.way(idea))}
-              >
-                {isTaking ? "Dad has an idea" : "Find me a way"}
-              </button>
-              {!isTaking && (
+          <div className="weekend-does">
+            {isFine && own ? (
+              // Dad can, and she can't. He does not know of that, so it is up to her.
+              <>
+                <button
+                  type="button"
+                  className="go"
+                  disabled={isBusy || !idea}
+                  onClick={() => idea && press(() => mia.act.way(idea))}
+                >
+                  Find me a way
+                </button>
+                <button type="button" className="quiet" disabled={isBusy} onClick={() => tap("real")}>
+                  Skip it
+                </button>
                 <button type="button" className="quiet" disabled={isBusy} onClick={() => tap("end")}>
                   Never mind
                 </button>
-              )}
-            </>
-          ) : isReal ? (
-            <>
-              {/* Whoever picks up is in the middle of a workday next, as his mother. */}
-              {isRinging && (
-                <p className="calls" role="status">
-                  They want you, Mia. Leo is your son.
-                </p>
-              )}
-              {isRinging || words !== null ? (
-                <Link className="go" href={NEXT.href} onClick={NEXT.onClick}>
-                  {NEXT.says}
-                </Link>
-              ) : (
-                <p />
-              )}
-              {seen.last!.canUndo && (
+              </>
+            ) : isFine ? (
+              <>
                 <button
                   type="button"
-                  className="quiet"
+                  className={isBargain ? "secondary wide" : "go"}
                   disabled={isBusy}
-                  onClick={() => press(() => mia.act.undo(seen.last!.id))}
+                  onClick={() => tap("real")}
                 >
-                  Undo
+                  Make it real
                 </button>
-              )}
-            </>
-          ) : (
-            <p>{mine.isIf ? "Let go, and Dad sees it." : "A made-up weekend. Nothing is sent."}</p>
-          )}
-        </div>
-        {isSmall && say}
-      </section>
-      {!isSmall && (
-        <section className="weekend-phone dads" aria-label="Dad’s weekend">
-          {film}
-          <Board
-            {...board}
-            label="Dad’s weekend"
-            toys={theirs.toys.map((one) => (one.isPrivate && !hasTold ? { ...one, isHidden: true } : one))}
-            isIf={theirs.isIf}
-            ghosts={theirs.ghosts}
-            hand={dad.hand}
-            wag={null}
-            shows={null}
-          />
-          {say}
-          <div className="weekend-does">
-            <p>
-              {hasTold
-                ? "Dad’s weekend. Your own side never shows his choir."
-                : "Dad’s weekend, as far as you know it."}
-            </p>
+                <button type="button" className="quiet" disabled={isBusy} onClick={() => tap("end")}>
+                  Never mind
+                </button>
+              </>
+            ) : mine.isIf && !isHeld ? (
+              <>
+                <button
+                  type="button"
+                  className={isTaking ? "secondary wide" : "go"}
+                  disabled={isBusy || isTaking || !idea}
+                  onClick={() => idea && press(() => mia.act.way(idea))}
+                >
+                  {isTaking ? "Dad has an idea" : "Find me a way"}
+                </button>
+                {!isTaking && (
+                  <button type="button" className="quiet" disabled={isBusy} onClick={() => tap("end")}>
+                    Never mind
+                  </button>
+                )}
+              </>
+            ) : isReal ? (
+              <>
+                {/* Whoever picks up is in the middle of a workday next, as his mother. */}
+                {isRinging && (
+                  <p className="calls" role="status">
+                    They want you, Mia. Leo is your son.
+                  </p>
+                )}
+                {isRinging || words !== null ? (
+                  <Link className="go" href={NEXT.href} onClick={NEXT.onClick}>
+                    {NEXT.says}
+                  </Link>
+                ) : (
+                  <p />
+                )}
+                {seen.last!.canUndo && (
+                  <button
+                    type="button"
+                    className="quiet"
+                    disabled={isBusy}
+                    onClick={() => press(() => mia.act.undo(seen.last!.id))}
+                  >
+                    Undo
+                  </button>
+                )}
+              </>
+            ) : (
+              <p>{mine.isIf ? "Let go, and Dad sees it." : "A made-up weekend. Nothing is sent."}</p>
+            )}
           </div>
+          {isSmall && say}
         </section>
+        {!isSmall && (
+          <section className="weekend-phone dads" aria-label="Dad’s weekend">
+            {film}
+            <Board
+              {...board}
+              label="Dad’s weekend"
+              toys={theirs.toys.map((one) => (one.isPrivate && !hasTold ? { ...one, isHidden: true } : one))}
+              isIf={theirs.isIf}
+              ghosts={theirs.ghosts}
+              hand={dad.hand}
+              wag={null}
+              shows={null}
+            />
+            {say}
+            <div className="weekend-does">
+              <p>
+                {hasTold
+                  ? "Dad’s weekend. Your own side never shows his choir."
+                  : "Dad’s weekend, as far as you know it."}
+              </p>
+            </div>
+          </section>
+        )}
+      </div>
+      {canTalk && (
+        <SendToy
+          seat={mia.seat}
+          isHeld={isHeld}
+          ready={() => voice.ready()}
+          tell={(words) => saying.current?.say(words)}
+        />
       )}
-    </div>
+    </>
   );
 }
 type Props = { mia: Side; dad: Side; isReady: boolean; isSmall: boolean; tell: Tell };

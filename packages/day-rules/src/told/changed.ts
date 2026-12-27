@@ -226,11 +226,12 @@ function whatTheyDo(
       { who: first!, n: lost + 1, how: "drives" },
       ...meant.filter(({ who, n }) => n !== lost + 1 && !same(who, first!)),
     ];
-  if (meant.length || !YES.test(text)) return meant;
+  if (helps.some(isMeant) || !YES.test(text)) return meant;
   const open = all.flatMap((one, i) =>
       needs(one) && one.doer === "you" && !one.firm.includes("who") ? [i + 1] : [],
     ),
-    [who, ...others] = hours;
+    // "Harjit can do it" is about the cake that nobody can fetch, and not about the party.
+    [who, ...others] = [...new Set([...hours, ...helps.map((one) => one.who)])];
   return who && !others.length && open.length === 1 ? [{ who, n: open[0]!, how: "does" }] : meant;
 }
 const LENDS = /\b(?:lends?|lending|borrow|loan(?:s|ing)?)\b/i,

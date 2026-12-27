@@ -444,7 +444,13 @@ export function sensibly<Of extends Read>(
             ? { from: 0, until: now.start, why: `${one.title} is possible from ${clock(now.start)}` }
             : isClash(offs.get(one.key), one)
               ? undefined
-              : offs.get(one.key);
+              : (offs.get(one.key) ??
+                (OFFICE.test(`${one.title} ${one.where}`) && now.start >= OFFICE_OPENS
+                  ? {
+                      ...{ from: 0, until: OFFICE_OPENS },
+                      why: `Nobody is there before ${clock(OFFICE_OPENS)}`,
+                    }
+                  : undefined));
     const firm = new Set<Firm>(one.firm),
       // Whoever could bring the cat there could drive you as well. Nobody else is asked for a lift, and least of all the cat.
       lifts = shock?.rides?.includes(one.key)
@@ -510,7 +516,11 @@ export function sensibly<Of extends Read>(
       return isOut(one) && one.role === "adult" ? { ...one, helps: false as const } : one;
     }),
     things = inOnePiece(
-      left(read.things),
+      inTime(
+        yourPlace(left(read.things), (one) => isOpenEnded(told, one)),
+        (one) => isOnlyDue(told, one),
+        travel,
+      ),
       (all) => all.every(({ can }) => can?.length) && all.some(({ key }) => about.get(key)?.hit),
       (key) => !!shock && JSON.stringify(shock).includes(`"${key}"`),
     );
@@ -619,6 +629,8 @@ function shutsAt(text: string, { start, end }: Thing): Minute {
   return new Set(shuts).size === 1 && shuts[0]! > end && shuts[0]! <= DAY_LASTS ? shuts[0]! : end;
 }
 const DAY_LASTS = 24 * 60;
+const OFFICE = /\b(?:bank|post office|town hall|embassy|consulate|registry|council office)\b(?! holiday)/i,
+  OFFICE_OPENS = 9 * 60;
 const RIDE =
     /^(?:(?:take|get|ride|catch|book|board) (?:the |a |an |my )?)?(?:[\p{L}-]+ ){0,2}(?:van|taxi|cab|uber|minibus|shuttle|lift|ride)\b/iu,
   CANCELLED = /\b(?:cancel\w*|no driver|(?:not|n['’]t|never) (?:coming|come|turn(?:ing)? up))\b/i,
@@ -737,6 +749,49 @@ function righted<Of extends Read>(read: Of, about: ReadonlyMap<string, SensedThi
     },
   };
 }
+
+/** "Then I must reach the bank before four": how long that takes is our guess, and the way there comes first. */
+const inTime = (all: Thing[], isGuessed: (one: Thing) => boolean, travel: Minute): Thing[] =>
+  all.map((one) => {
+    if (!one.due || one.doer !== "you" || one.place === "online" || !isGuessed(one)) return one;
+    const there = Math.max(
+      ...all
+        .filter((it) => it.doer === "you" && it.place !== "online" && it.where !== one.where)
+        .filter((it) => it.start < one.start && it.end <= one.start)
+        .map(({ end }) => end + travel),
+    );
+    return there > one.start && one.end - there >= 10 ? { ...one, start: there } : one;
+  });
+
+/** You are in your own shop from eight, and the repair is one of the things that you do there. */
+const yourPlace = (all: Thing[], isGuessed: (one: Thing) => boolean): Thing[] => {
+  const isYours = ({ place, doer }: Thing) => place === "work" && doer === "you",
+    shop = all.find(
+      (one) =>
+        isYours(one) &&
+        AT_WORK.test(one.title) &&
+        isGuessed(one) &&
+        all.some((it) => it !== one && isYours(it) && it.start >= one.start && it.end <= one.end),
+    );
+  return shop
+    ? all.map((one) =>
+        one === shop
+          ? { ...one, light: true }
+          : isYours(one) && one.start >= shop.start
+            ? {
+                ...one,
+                where: shop.where,
+                // The power goes an hour after you open, and two hours of work do not fit in there.
+                ...(one.off && one.off.from - shop.start < one.end - one.start
+                  ? { off: { ...one.off, from: 0 } }
+                  : {}),
+              }
+            : one,
+      )
+    : all;
+};
+const AT_WORK =
+  /^(?:work|be|open|run|mind)\b.*\b(?:shop|store|stall|cafe|salon|studio|workshop|garage|office|market)\b/i;
 
 /** "Pick up my meds at two, same street" is where they are already. */
 const sameStreet = (all: Thing[]): Thing[] =>

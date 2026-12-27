@@ -553,6 +553,9 @@ const ride = lever({
   },
 });
 
+const NOBODY_IS_UP = 5 * 60,
+  // What a model writes when it has lost its way.
+  NOTHING_TO_DO = /^(?:please|sorry|none?|n\/a|test|new thing)\b|\bavailable (?:actions|tools|options)\b/i;
 const add = lever({
   name: "add",
   title: "Add",
@@ -585,6 +588,11 @@ const add = lever({
   }),
   act(day, { title, place, where, start, minutes, doer = "you", with: others = [] }) {
     if (start < day.minute) refuse(`It is already ${clock(day.minute)}. Pick a later time.`);
+    if (start < NOBODY_IS_UP && start > day.minute + 3 * 60)
+      refuse(`${clock(start)} is the middle of the night. Pick ${clock(NOBODY_IS_UP)} or later.`);
+    if (day.things.some((one) => one.state === "on" && one.title.toLowerCase() === title.toLowerCase()))
+      refuse(`"${title}" is on the day already. Change that one instead.`);
+    if (NOTHING_TO_DO.test(title)) refuse(`"${title}" is nothing that anybody does.`);
     for (const who of others)
       if (!personOf(day, who))
         refuse(

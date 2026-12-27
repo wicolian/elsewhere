@@ -60,7 +60,7 @@ type Knows = {
 /** `knows` is in the order of the day, as the list is that they are shown. */
 async function typed(
   text: string,
-  read: { people?: object[]; things: object[]; news?: object[] },
+  read: { people?: object[]; things: object[]; news?: object[]; questions?: object[] },
   knows: Knows[] | null,
   more = {},
 ) {

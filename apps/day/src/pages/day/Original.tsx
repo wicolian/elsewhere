@@ -85,7 +85,7 @@ export function Original({ app, found, wants, solve, asking, phone, onward }: Pr
                 ? "Quick question"
                 : "This is what I have so far."
               : isClear && day.friend?.solved
-                ? "That solves it. Your day works."
+                ? "That solves it."
                 : day.wrong
                   ? isClear
                     ? wants

@@ -110,7 +110,8 @@ export function understand(text: string, before: Day, isReadAgain = false): Unde
  * looks like a mistake of theirs, and it is none.
  */
 export function certain({ marks, notes, troubles, open, ...rest }: Understood) {
-  const isLater = ({ says }: { says: string }) => says.toLowerCase().includes(LATER),
+  // A question about half a sentence is not worth an answer: "What time is the Both?"
+  const isLater = ({ says }: { says: string }) => says.endsWith("?") || says.toLowerCase().includes(LATER),
     sure = troubles.filter(({ acts }) => acts);
   const isSure = ({ is, from, to }: Mark) =>
     is === "thing" ||

@@ -59,7 +59,7 @@ const NEEDS_NOTHING =
   /^(be|wait|look|pack|cook|bake|clean|tidy|shop|study|revise|prepare|practise|work|meet)$/;
 /** A book club books nothing, and a post office posts nothing. */
 const NOT_DOING =
-  /^(be(?! with)|interview (?!an? |the |my )|work (?!with|from|for|on|at|in)|study (group|session|hall|leave)|book (club|group|fair|launch|signing)|post office|run club|return (flight|train|trip)|phone (?:calls?|shop|bill|repairs?|interview|screen|upgrade|contract|meeting)|watch party|call cent|set design|paint (job|shop|party|class|night)|grab (?:rails?|bars?|handles?)|fit (?:note|test|club|session|check|out)|invoice (review|run|meeting|check)|iron man|feed (?:delivery|order|store|merchant)|(?:email|publish|upload|forward) (?!(?:the|a|an|my|our|your) ))/i;
+  /^(be(?! with| at )|interview (?!an? |the |my )|work (?!with|from|for|on|at|in)|study (group|session|hall|leave)|book (club|group|fair|launch|signing)|post office|run club|return (flight|train|trip)|phone (?:calls?|shop|bill|repairs?|interview|screen|upgrade|contract|meeting)|watch party|call cent|set design|paint (job|shop|party|class|night)|grab (?:rails?|bars?|handles?)|fit (?:note|test|club|session|check|out)|invoice (review|run|meeting|check)|iron man|feed (?:delivery|order|store|merchant)|(?:email|publish|upload|forward) (?!(?:the|a|an|my|our|your) ))/i;
 
 const BASE: Record<string, string> = {
   taking: "take",
@@ -97,14 +97,12 @@ export const isAction = byTitle((given) => {
   const [first = "", second] = title.toLowerCase().split(/\s+/);
   if (NOT_DOING.test(title)) return false;
   // "Deliver and fit the wardrobe"
+  if (VERBS.has(first) && andWhat(title)) return true;
   if (
-    second === "and" &&
-    VERBS.has(first) &&
-    VERBS.has(title.toLowerCase().split(/\s+/)[2] ?? "") &&
-    /^\S+ and \S+ \S/.test(title)
+    /^(?:hand in|sign for|sort out|sign up for|catch up with|rehearse with|practise with|practice with|be at|leave for|put (?:out|away|up|on)|groom(?!['’]s)|milk (?:the|cows?)) \S/i.test(
+      title,
+    )
   )
-    return true;
-  if (/^(?:hand in|sign for|put (?:out|away|up|on)|groom(?!['’]s)|milk (?:the|cows?)) \S/i.test(title))
     return true;
   if (second === undefined) return NEEDS_NOTHING.test(first) && first !== "look" && first !== "work";
   // "Ship the login fix": what is done to the, or to my, is done by somebody.
@@ -112,6 +110,15 @@ export const isAction = byTitle((given) => {
     return true;
   return VERBS.has(first) && (!VERB_NEXT.test(second) || NEEDS_NOTHING.test(first));
 });
+/** The second thing they do in "deliver and fit the wardrobe" and "bake and ice the cake". "Drop keys and parcel" has none. */
+const andWhat = (title: string) => {
+  const [, second = "", next = ""] =
+    /^\S+(?: (?:up|off|out|in|on|away))? and (\S+) (\S+)/.exec(title.toLowerCase()) ?? [];
+  return VERBS.has(second) ||
+    (/^[a-z]{3,}$/.test(second) && /^(?:the|an?|my|our|your|his|her|their)$/.test(next))
+    ? second
+    : null;
+};
 /** Bringing somebody or something from one place to another. */
 export const isLift = (title: string) =>
   /^(?:pick|collect|fetch|drop|take|get|bring|drive)\b/i.test(asVerb(title));
@@ -150,7 +157,7 @@ const COMMON = new Set([
     "grab rail doctor smear x-ray flu ultrasound antenatal vaccine bloods tattoo manicure lashes brows personal oil tyre tire van taxi cab checkout keys results survey stock stocktake ward portfolio thesis viva crit critique " +
     "desk sleep rest respite teacher parent parents mother father neighbour neighbor " +
     "repairman engineer technician locksmith plumber electrician glazier roofer handyman courier installer fitter surveyor mechanic man guy recovery repair camera cable sofa washing gas alarm carpet " +
-    "user users class classes lecture lectures lab labs seminar essay deadline deploy release handball basketball netball baseball softball squash athletics fencing ballet bed nap injection insulin buns loaves dough oven kiln stove shed roof fence loft attic cellar pantry deal swap talk speech visit visits visitor check checks round rounds order orders pickup dropoff load loading stall fair fete meal snacks picnic barbecue grave cemetery mass vigil choir band gig opening closing opera play pantomime puppet magic face hearing scan physio podiatrist orthodontist hygienist chiropractor osteopath acupuncture swim meet race marathon relay regatta tournament final semi trial trials audition casting fitting tasting viewing valuation tenancy lease keys deposit council planning permit licence pension benefits job jobcentre shiftwork overtime rota roster training induction onboarding appraisal deploy release standup stand-up retro demo interview interviews rent landing page wireframe wireframes slides report invoice invoices emails email parcel package recital meds prescription market stall shop supervisor manager footy bins laundry pediatrician paediatrician flour fish feed milk doors critic farm barn cattle horse pony hen hens hay rubbish recycling restock deck sketch sketches studio cafe café fun local swim bath burnt"
+    "user users class classes lecture lectures lab labs seminar essay deadline deploy release handball basketball netball baseball softball squash athletics fencing ballet bed nap injection insulin buns loaves dough oven kiln stove shed roof fence loft attic cellar pantry deal swap talk speech visit visits visitor check checks round rounds order orders pickup dropoff load loading stall fair fete meal snacks picnic barbecue grave cemetery mass vigil choir band gig opening closing opera play pantomime puppet magic face hearing scan physio podiatrist orthodontist hygienist chiropractor osteopath acupuncture swim meet race marathon relay regatta tournament final semi trial trials audition casting fitting tasting viewing valuation tenancy lease keys deposit council planning permit licence pension benefits job jobcentre shiftwork overtime rota roster training induction onboarding appraisal deploy release standup stand-up retro demo interview interviews rent landing page wireframe wireframes slides report invoice invoices emails email parcel package recital meds prescription market stall shop supervisor manager footy bins laundry pediatrician paediatrician flour fish feed milk doors critic farm barn cattle horse pony cleaner cleaners carer groom bride best guests wholesaler tablets patients deliveries skip airport logo assembly trailer stats in-laws leave lock daughter son wife husband friend student owner trailer hen hens hay rubbish recycling restock deck sketch sketches studio cafe café fun local swim bath burnt"
   ).split(" "),
 ]);
 /** Words end like this, and names hardly ever do: coaching, presentation, counsellor, mammogram. */
@@ -208,13 +215,13 @@ const gerund = (verb: string) =>
         : `${verb}ing`;
 /** People write "drop car at garage" and "pick up birthday cake", and say it with every "the". */
 const OWNED = new RegExp(
-    `^(?:${SMALL_THINGS}|car|van|bike|motorbike|dogs?|cats?|puppy|baby|twins|kids?|children|boys|girls|bins?|plants|buggy|kitchen|bathroom|bedroom|house|flat|garden|lawn|oven|fridge|boiler|sink|windows?|dishes|class|lesson|seminar|workshop|lecture|exam|test|school run|shopping|speech|landlord|landlady|bank|doctor|dentist|gp|vet|plumber|electrician|garage|client|accountant|lawyer|solicitor|agent|insurance|council|school|nursery|hairdresser|builder|caterer|florist|photographer|bride|venue|airline)$`,
+    `^(?:${SMALL_THINGS}|car|van|bike|motorbike|dogs?|cats?|puppy|baby|twins|kids?|children|boys|girls|bins?|plants|buggy|kitchen|bathroom|bedroom|house|flat|garden|lawn|oven|fridge|boiler|sink|windows?|dishes|class|lesson|seminar|workshop|lecture|exam|test|essay|report|thesis|dissertation|contract|invoices?|school run|shopping|speech|landlord|landlady|bank|doctor|dentist|gp|vet|plumber|electrician|garage|client|accountant|lawyer|solicitor|agent|insurance|council|school|nursery|hairdresser|builder|caterer|florist|photographer|bride|venue|airline)$`,
     "i",
   ),
   VISITED =
     "(?:garage|mechanic|vets?|dentist|doctor|hospital|clinic|airport|station|(?:dry )?cleaners?|tailor|bakery|baker|butcher|barber|hairdresser|optician|jeweller|florist|pharmacy|chemist|post office|bank|library|shops?|supermarket|gym|pool|park|office|party|hotel|restaurant|salon|venue|kennels?)";
 const DOES_TO =
-    /^((?:pick|collect|fetch|drop|take|get|bring|return|walk|feed|wash|water|clean|tidy|fix|repair|mow|deliver|post|wrap|watch|mind|teach|give|do|run|call|ring|visit|meet|look after)(?: (?:up|off|out|back|in|round))?) (.+)$/i,
+    /^((?:pick|collect|fetch|drop|take|get|bring|return|walk|feed|wash|water|clean|tidy|fix|repair|mow|deliver|post|wrap|watch|mind|teach|give|do|run|call|ring|visit|meet|look after|write|finish|send|print|submit)(?: (?:up|off|out|back|in|round))?) (.+)$/i,
   UNTIL_WHERE =
     / (?:up|off|over|round|back|home|at|from|to|for|with|in|into|on|by|of|about|before|after|and)\b/i,
   HAS_ONE =
@@ -236,20 +243,27 @@ function withTheirThe(title: string): string {
 }
 const said = (title: string) => withTheirThe(title).replace(NO_ARTICLE_THERE, " the ");
 const onVerb = (title: string, change: (verb: string) => string) => {
-  const [first = "", ...rest] = said(asVerb(title)).split(/\s+/);
+  const what = asVerb(title),
+    second = andWhat(what);
+  const [first = "", ...rest] = (second ? what : said(what)).split(/\s+/);
   // "Delivering and fitting the wardrobe"
-  if (rest[0] === "and" && VERBS.has(rest[1] ?? "")) rest[1] = change(rest[1]!);
+  if (second) rest[rest.indexOf("and") + 1] = change(second);
   return [change(first.toLowerCase()), ...rest].join(" ");
 };
 
 /** The thing as a noun: "the dentist", "lunch with Dad", "picking up Leo". The class you teach is a class. */
 export function nameThing(thing: Pick<Thing, "title">): string {
-  const title = thing.title.replace(NAMED_TWICE, "$<place>");
+  const title = thing.title
+    .replace(NAMED_TWICE, "$<place>")
+    .replace(FAMILY, (one) => `your ${one.toLowerCase()}`);
   // "Going for a run", "keeping the flat quiet"
   return isAction(title) || /^(?:go|keep|stay) \S/i.test(title)
     ? onVerb(title, gerund).replace(/^teaching (?=the )/, "")
     : withArticle(title);
 }
+/** "Daughter's recital", "pick up son from football": it is your daughter, and your son. */
+const FAMILY =
+  /(?<=^|^(?:pick up|drop off|drop|collect|fetch|take|bring|meet|call|ring|see) |(?:dinner|lunch|breakfast|brunch) with )(?:daughter|son|wife|husband|sister|brother)\b(?!-)/i;
 /** Dinner at Jo's school is with Jo. */
 const NAMED_TWICE = /(?<place>\b(?:at|to) (?<who>\p{L}+)['’]s\b.*) with \k<who>$/iu;
 

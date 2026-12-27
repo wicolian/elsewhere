@@ -49,3 +49,13 @@ export function somethingElse(text: string): string | null {
   const what = WHAT_MOVES.exec(text)?.[1];
   return what && !NOTHING.test(what) ? what.toLowerCase() : null;
 }
+
+/** Nobody can take a thing off the weekend here. "It is off", and there it still stands. */
+export const callsItOff = (says: string) =>
+  /\b(?:is|’s|'s|are|call(?:s|ed|ing)? (?:it|dinner|football|the swim)|consider (?:it|dinner)) (?:all )?(?:off(?! to)|cancell?ed)\b/i.test(
+    says,
+  );
+export const wantsItOff = (text: string) =>
+  /\b(?:cancel|scrap|(?:call|calling|called) (?:it|dinner|the \w+) off|forget (?:it|about it|(?:about )?dinner)|(?:no|skip) dinner)\b/i.test(
+    text,
+  );

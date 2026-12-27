@@ -85,3 +85,10 @@ test("he never says that he is no toy, and never moves dinner when it was about 
   expect(await see(DAD)).toMatchObject({ said: null, ifs: [] });
   expect(await dad("Move it to Sunday at five", "Sunday at five.", { hour: 17 })).toBe(null);
 });
+
+test("he never says that dinner is off while it is still there, and his yes is gone when she calls it off", async () => {
+  expect(await dad("Sunday at five?", "Five it is.", { hour: 17 })).toBe(null);
+  expect(await dad("Let’s cancel dinner", "Shame, but it’s off.")).toMatch(/never say that it is off/);
+  expect(await dad("Let’s cancel dinner", "Oh, what a pity. Which day suits you?")).toBe(null);
+  expect((await see(MIA)).ifs[0]!.yes.other).toBe(false);
+});

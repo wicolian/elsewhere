@@ -175,7 +175,10 @@ const SAYS: Record<TemperKey, Says> = {
     did: (f) =>
       [
         f.bigStays ? `${f.bigStays}.` : "No big match today, so I kept the rest in shape.",
-        f.bigStays && f.lost[0] && !f.given && `${upper(nameThing(f.lost[0]))} sits this one out.`,
+        f.bigStays &&
+          f.lost[0] &&
+          !f.given &&
+          `${upper(nameThing(f.lost[0]))} ${f.lost[0].place === "clinic" && !/\bdentist\b/i.test(f.lost[0].title) ? "gets a new date" : agree(f.lost[0], "sits") + " this one out"}.`,
       ]
         .filter(Boolean)
         .join(" "),

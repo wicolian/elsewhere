@@ -8,6 +8,7 @@ import {
   asPlanned,
   changes,
   nameOf,
+  nameThing,
   openingOf,
   plan,
   problems,
@@ -480,4 +481,16 @@ it("reads 3,000 words as one number", () => {
   const { day } = read("finish the 3,000 word contract due at 5pm, dentist at 3", { minute: 8 * 60 });
   expect(find(day, /contract/i)!.end).toBe(17 * 60);
   expect(problems(day)).toEqual([]);
+});
+
+it.each([
+  ["Bake and ice the cake", "baking and icing the cake"],
+  ["Wash and iron the shirts", "washing and ironing the shirts"],
+  ["Sort out the boiler", "sorting out the boiler"],
+  ["Be at the pier with the van", "being at the pier with the van"],
+  ["Pick up Husband", "picking up your husband"],
+  ["Daughter's recital", "your daughter's recital"],
+  ["Cleaner", "the cleaner"],
+])("speaks of %s as %s", (title, name) => {
+  expect(nameThing({ title })).toBe(name);
 });

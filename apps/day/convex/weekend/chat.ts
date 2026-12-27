@@ -14,7 +14,16 @@ import { at, dayOf, hourOf, isHour, meet } from "./fit";
 import { begin, ownIf } from "./ifs";
 import { judge } from "./judge";
 import type { Line } from "./lines";
-import { asksForHerOwn, asksWhatHeIs, denies, itIsYours, somethingElse, whatHeIs } from "./sense";
+import {
+  asksForHerOwn,
+  asksWhatHeIs,
+  callsItOff,
+  denies,
+  itIsYours,
+  somethingElse,
+  wantsItOff,
+  whatHeIs,
+} from "./sense";
 
 const DRAG = "Drag it to where you want it.";
 /** How much of the talk he remembers. */
@@ -104,6 +113,8 @@ export const answer = internalMutation({
     const asked = weekend.chat?.at(-1)?.says ?? "";
     if (denies(says))
       return "You are a toy with an AI in it, and you never say that you are not. Say so with a smile, or do not speak of it.";
+    if (callsItOff(says))
+      return "Nothing comes off your weekend here, so never say that it is off. Be sorry about it, and ask which day suits her better. Move nothing.";
     // He may move what she named, whoever brought it: "Move Jo’s cake to Saturday".
     const isNamed = puts.every(({ name }) => asked.toLowerCase().includes(name.toLowerCase()));
     const other = isNamed ? null : somethingElse(asked);
@@ -169,12 +180,12 @@ function untrue(says: string, puts: Put[], asked: string): string | null {
 
 /**
  * She names another hour, and he moves nothing there. What he said yes to before is not what they talk about any more, unless
- * he says that hour again himself: "Saturday is football. Sunday at five still suits me."
+ * he says that hour again himself: "Saturday is football. Sunday at five still suits me." Nor is it when she calls it off.
  */
 async function takeBack(ctx: MutationCtx, weekend: Doc<"weekends">, asked: string, says: string) {
   const one = await ownIf(ctx, { weekend, me: "mia" });
   const hours = hoursIn(asked);
-  if (!one || !hours.length) return;
+  if (!one || !(hours.length || wantsItOff(asked))) return;
   const moved = movedIn(await thingsIn(ctx, weekend._id), await thingsIn(ctx, weekend._id, one.world));
   const named = [...hours, ...hoursIn(says)];
   if (moved.some(({ now }) => named.includes(hourOf(now) % 12))) return;

@@ -5,7 +5,7 @@
 - **What it does:** Show people a change to your plans instead of asking about it. Move dinner, and Dad answers with his face and voice; until you both agree it is a live copy of the database. When a whole day breaks, eight planners each try to mend it in a copy of their own. You keep one, and a no sets them to work again.
 - **Live app:** https://elsewhere.kelashik.in
 - **Repo:** https://github.com/wicolian/elsewhere
-- **Film:** https://youtu.be/0-w1D9NDMyc
+- **Film:** https://youtu.be/5FaOpGr8-a4
 - **Frontend:** Convex static hosting
 - **Convex deployment:** https://mellow-iguana-961.convex.cloud
 - **Components:** convex-elsewhere (ours, written for this event), @convex-dev/rate-limiter, @photon-ai/convex, @convex-dev/static-hosting
@@ -83,7 +83,7 @@ That measures the rules, not how a model reads your words: https://elsewhere.kel
 - **Composio:** your own Google Calendar comes in, and the new day goes back out (`apps/day/convex/google/composio.ts`, `apps/day/convex/google/sync.ts`)
 - **Mastra:** on the sample days each of the eight is a Mastra agent with eleven tools, all inside its copy (`apps/day/convex/agents/planner.ts` imports `@mastra/core`). So are Dad (`apps/day/convex/weekend/mouth.ts`), the dry run and the reader of a typed day (`apps/day/convex/shop/think.ts`, `apps/day/convex/words/friend.ts`). On your own day each writes one plan, and a clock checks it (`apps/day/convex/agents/friends.ts`)
 - **AssemblyAI:** say your day out loud, or talk to Dad or a planner, streamed from the browser with a token that lasts a minute (`apps/day/convex/voice.ts`)
-- **Hedra:** the toys are the product: Dad, eight planners and a school that calls, in 71 films. [How they were made and what each cost](https://elsewhere.kelashik.in/made) (`apps/day/public/pitch`, `apps/day/public/crew`, `apps/day/public/talk`, `apps/day/src/pages/day/Crew.tsx`). When Dad talks live, his lips come from a reel of those films (`apps/day/src/pages/weekend/mouth.ts`). On your own day Hedra makes a new film on the spot: a toy reads your message out loud (`apps/day/convex/agents/film.ts`). If a film fails, the voice still plays. On ten sample days a day, two planners also think at Hedra (`apps/day/convex/agents/hedra.ts`)
+- **Hedra:** the toys are the product: Dad, eight planners and a school that calls, in 71 films. [How they were made and what each cost](https://elsewhere.kelashik.in/made) (`apps/day/public/pitch`, `apps/day/public/crew`, `apps/day/public/talk`, `apps/day/src/pages/day/Crew.tsx`). When Dad talks live or sings, his lips come from a reel of those films (`apps/day/src/pages/weekend/mouth.ts`). On your own day Hedra makes a new film on the spot: a toy reads your message out loud (`apps/day/convex/agents/film.ts`). If a film fails, the voice still plays. On ten sample days a day, two planners also think at Hedra (`apps/day/convex/agents/hedra.ts`)
 - **Photon:** text what went wrong, get the ways out back, answer with a number to keep one. Tried on a real phone over WhatsApp (`apps/day/convex/phone/photon.ts` imports `@photon-ai/convex`, `apps/day/convex/phone/inbox.ts`)
 - **Sentry:** each ask is one trace: eight planners, their models and tools, our code (`apps/day/convex/trace.ts`). Bug found: mastra-ai/mastra#34625
 

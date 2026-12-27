@@ -6,7 +6,7 @@ You want to move Saturday’s dinner. Drag it to Sunday, and Dad sees it move in
 
 ## Now a whole day falls apart
 
-School calls: Leo has a fever. The dentist, the pitch, lunch with Dad and the birthday dinner no longer fit. Eight AI planners each fix the whole day, each in its own live copy of the database. Open one, change it, and keep it. Then show everybody the way you showed Dad: each person sees their own day, with only their part in colour, and says yes or no.
+School calls: Leo has a fever. The dentist, the pitch, lunch with Dad and the birthday dinner no longer fit. Eight AI planners each try to fix the whole day, each in its own live copy of the database. Open one, change it, and keep it. Then each person sees their own day, with only their part in colour. Whoever is asked for help can say no, and the eight start again around them.
 
 **[Break a day now](https://elsewhere.kelashik.in/demo?broke=fever&see=eight)**. No account, nothing to install. Or [watch the film](https://youtu.be/G-lAXI0rcPE), two minutes ([download it](https://github.com/wicolian/elsewhere/raw/main/film/elsewhere.mp4)).
 
@@ -24,11 +24,11 @@ await worlds.merge(ctx, world); // keep it, in one transaction
 ```
 
 - No rows are copied, however big the database is.
-- Your own queries and mutations run in a world. You change one import.
+- Your own queries and mutations run in a world. In each file you change one import.
 - Screens show a world live, like anything else on Convex.
 - Texts, mails and scheduled jobs wait inside it until you merge.
 
-[Put it into your own app](https://elsewhere.kelashik.in/docs/engine) with one install line. [`examples/convex-tour-chat`](examples/convex-tour-chat) is Convex's own demo app with that import changed. We also put it into [three bigger apps](https://elsewhere.kelashik.in/docs/engine/three-apps) that other people wrote: a team chat, a task board and a small town.
+[Put it into your own app](https://elsewhere.kelashik.in/docs/engine) with one install line. [`examples/convex-tour-chat`](examples/convex-tour-chat) is Convex's own demo app with worlds in it: nine lines added, in five files. We also put it into [three bigger apps](https://elsewhere.kelashik.in/docs/engine/three-apps) that other people wrote: a team chat, a task board and a small town.
 
 ## Try it in three minutes
 
@@ -72,6 +72,6 @@ pnpm dev:convex
 
 Leave that running. When it says "Convex functions ready", run `pnpm dev` in the same folder in another terminal. The site is at http://127.0.0.1:5273.
 
-Without keys the eight plans come from the rules, and signing in, speaking, texting and your own calendar are off. [`convex.config.ts`](apps/day/convex/convex.config.ts) lists each key and what it switches on.
+Without keys the sample days play plans that a model made earlier or that the rules make, and the page says which. Signing in, speaking, texting and your own calendar are off. [`convex.config.ts`](apps/day/convex/convex.config.ts) lists each key and what it switches on. Which models read a day of your own is set in [`words/friend.ts`](apps/day/convex/words/friend.ts).
 
 `pnpm test` in the root folder tests the engine, the day rules and the app. The build log is in [`hackathon.md`](hackathon.md).

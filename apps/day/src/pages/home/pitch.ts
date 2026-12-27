@@ -21,5 +21,5 @@ export const GAME = {
 /** The same family again, on another day. It has to make sense to somebody who has not played, too. */
 export const DAY = {
   title: "Now a whole day falls apart.",
-  lead: "Eight planners each fix a copy of it. You show Dad the best one. Nothing is real until he says yes.",
+  lead: "Eight planners each try to fix a copy of it. Keep the best one, and ask Dad. If he can’t, they go again.",
 } as const;

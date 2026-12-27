@@ -2,7 +2,7 @@
 
 - **Project:** Elsewhere
 - **Event:** Build Break
-- **What it does:** Show people a change to your plans instead of asking about it. It is a live copy of the database until everybody says yes. When a whole day breaks, eight planners each mend it in a copy of their own, and you keep one.
+- **What it does:** Show people a change to your plans instead of asking about it. Move dinner, and Dad answers with his face and voice; until you both agree it is a live copy of the database. When a whole day breaks, eight planners each try to mend it in a copy of their own. You keep one, and a no sets them to work again.
 - **Live app:** https://elsewhere.kelashik.in
 - **Repo:** https://github.com/wicolian/elsewhere
 - **Film:** https://youtu.be/G-lAXI0rcPE
@@ -14,7 +14,10 @@
 - **Auth:** WorkOS
 - **AI models:** openai/gpt-6-luna and meta/muse-ember-1.1 (a day in your own words), through Convex's AI gateway; deepseek-v4.1-flash-1017-fast and hedra-avatar, at Hedra
 - **Started:** 2026-12-25T15:05:24Z
-- **Last updated:** 2026-12-27T09:40:00Z
+- **Last updated:** 2026-12-27T14:30:00Z
+
+**Try this first.** Drag dinner straight down to Sunday. Dad has choir then, says so, and puts it at five. Tell him "You can sing
+for us!". Then answer the school's call, keep a plan and say no on Dad's phone: the eight start again around him.
 
 ## Look here first: live copies of a running database
 
@@ -30,10 +33,10 @@ await worlds.merge(ctx, world); // keep it, in one transaction
 - **No row is copied.** A world remembers when it began and what it changed. A read joins the rows of the real table with
   those, in the order of the index, and puts back what reality changed since (`packages/elsewhere/src/client/query.ts`,
   `packages/elsewhere/src/client/timeline.ts`).
-- **The app's own functions run in it.** One import changes, and queries, mutations, actions, files, text search and vector
+- **The app's own functions run in it.** In each file one import changes, and queries, mutations, actions, files, text search and vector
   search work in a world (`packages/elsewhere/src/client/builders.ts`, `apps/day/convex/elsewhere.ts`).
 - **It is live**, like any other screen on Convex.
-- **Nothing gets out.** Messages and scheduled jobs wait in the world, and go when it is merged
+- **What it wants to send waits.** Messages and scheduled jobs go when the world is merged. A `fetch` stops unless you allow it
   (`packages/elsewhere/src/component/held.ts`).
 - **A merge is one transaction** that compares three ways, row by row and field by field. What both sides changed is a
   question for a person, and nothing is written before the answer (`packages/elsewhere/src/client/merge.ts`,
@@ -53,7 +56,7 @@ await worlds.merge(ctx, world); // keep it, in one transaction
   (`apps/day/convex/agents/copies.ts`, `apps/day/convex/agents/planner.ts`, `apps/day/convex/crew.ts`). Walk
   into one, keep it, and each person is shown their own day with only their part in colour. A no sets the eight to work again.
 - **The planners are people you meet.** Each of the eight is a toy with a face, a voice and a temper: a
-  station master who keeps every promise, a coach who guards the big pitch. Two who disagree argue on film, and you say who is right
+  station master who keeps every promise, a coach who guards the big pitch. Two who disagree argue on film, and you choose
   (`apps/day/convex/talk/cast.ts`, `apps/day/src/pages/day/Versus.tsx`). On a day of your own a toy can ask a person
   for you, by video, in the words of your message.
 - **And when nothing works, a planner asks.** It says what is in the way, and asks for the one thing that opens the day: "Who
@@ -70,17 +73,18 @@ await worlds.merge(ctx, world); // keep it, in one transaction
 
 **Code decides what works, not the model.** `packages/day-rules` knows who is where, who may look after a child and how long
 the way takes. Before each turn it lists what can be done, and after each turn it says what is still broken. On
-1,000 made-up days, all eight plans worked on every day that can be saved: 917. The other 83 are proven impossible. How: https://elsewhere.kelashik.in/docs/numbers
+1,000 made-up days, the rules alone found eight working plans on every day that can be saved: 917. The other 83 are proven impossible.
+That measures the rules, not how a model reads your words: https://elsewhere.kelashik.in/docs/numbers
 
 ## Partner evidence
 
 - **Convex:** the whole backend, the site itself, the AI gateway, and our own component (`packages/elsewhere/src`, `apps/day/convex/agents/copies.ts`, `apps/day/convex/ask.ts`, `apps/day/convex/convex.config.ts`)
 - **WorkOS:** sign-in with AuthKit, checked by Convex. Nobody needs it to try the site; with it your days are kept (`apps/day/convex/auth.config.ts`)
 - **Composio:** your own Google Calendar comes in, and the new day goes back out (`apps/day/convex/google/composio.ts`, `apps/day/convex/google/sync.ts`)
-- **Mastra:** each of the eight is a Mastra agent with eleven tools, all inside its copy (`apps/day/convex/agents/planner.ts`). So are Dad (`apps/day/convex/weekend/mouth.ts`), the dry run and the reader of a typed day (`apps/day/convex/shop/think.ts`, `apps/day/convex/words/friend.ts`). On your own day each writes one plan, and a clock checks it (`apps/day/convex/agents/friends.ts`)
+- **Mastra:** on the sample days each of the eight is a Mastra agent with eleven tools, all inside its copy (`apps/day/convex/agents/planner.ts` imports `@mastra/core`). So are Dad (`apps/day/convex/weekend/mouth.ts`), the dry run and the reader of a typed day (`apps/day/convex/shop/think.ts`, `apps/day/convex/words/friend.ts`). On your own day each writes one plan, and a clock checks it (`apps/day/convex/agents/friends.ts`)
 - **AssemblyAI:** say your day out loud, or talk to Dad or a planner, streamed from the browser with a token that lasts a minute (`apps/day/convex/voice.ts`)
-- **Hedra:** the characters are the product. Dad, the eight planners and the school that calls are toys that talk, 72 films made with Hedra (`apps/day/public/pitch`, `apps/day/public/crew`, `apps/day/public/talk`, `apps/day/src/pages/day/Crew.tsx`). When he talks live, his lips are cut from his own films (`apps/day/src/pages/weekend/mouth.ts`). On your own day Hedra makes a new film on the spot: a toy reads your message out loud (`apps/day/convex/agents/film.ts`). If a film fails, the voice still plays. On ten sample days a day, two planners also think at Hedra (`apps/day/convex/agents/hedra.ts`)
-- **Photon:** text what went wrong, get the ways out back, answer with a number to keep one. Tried on a real phone over WhatsApp (`apps/day/convex/phone/inbox.ts`)
+- **Hedra:** the characters are the product. Dad, the eight planners and the school that calls are toys that talk, in 71 films made with Hedra (`apps/day/public/pitch`, `apps/day/public/crew`, `apps/day/public/talk`, `apps/day/src/pages/day/Crew.tsx`). When he talks live, his lips come from a reel of those films (`apps/day/src/pages/weekend/mouth.ts`). On your own day Hedra makes a new film on the spot: a toy reads your message out loud (`apps/day/convex/agents/film.ts`). If a film fails, the voice still plays. On ten sample days a day, two planners also think at Hedra (`apps/day/convex/agents/hedra.ts`)
+- **Photon:** text what went wrong, get the ways out back, answer with a number to keep one. Tried on a real phone over WhatsApp (`apps/day/convex/phone/photon.ts` imports `@photon-ai/convex`, `apps/day/convex/phone/inbox.ts`)
 - **Sentry:** each ask is one trace: eight planners, their models and tools, our code (`apps/day/convex/trace.ts`). Bug found: mastra-ai/mastra#34625
 
 All of these run on the live site. Voices you hear live are by ElevenLabs (`apps/day/convex/talk/sound.ts`).
@@ -89,21 +93,17 @@ All of these run on the live site. Voices you hear live are by ElevenLabs (`apps
 
 ### 2026-12-25 - 64ab6f2
 
-Built the engine first: a Convex component that gives a running app live copies of itself, called worlds. A world
-opens with at most two small writes and copies no rows. Your own functions run in it unchanged, what it wants to send is held
-back, and one transaction merges it. Convex features: components, schema, indexes, mutations, scheduled
+Built the engine first: worlds, their reads, and the merge. Convex features: components, schema, indexes, mutations, scheduled
 functions (`packages/elsewhere/src`).
 
 ### 2026-12-25 - ff8a7aa
 
-The day planner. Eight Mastra agents each mend the day in a world of their own, side by side in one
-action, and the screen fills in while they work. Keeping a plan merges its world. People answer from a link without an account. WorkOS sign-in, speech with AssemblyAI, a town in three.js. Convex features: realtime queries, actions, crons, scheduled functions, custom JWT auth
+The day planner: eight Mastra agents side by side in one action. People answer from a link without an account. WorkOS sign-in, speech with AssemblyAI, a town in three.js. Convex features: realtime queries, actions, crons, scheduled functions, custom JWT auth
 (`apps/day/convex/ask.ts`, `apps/day/convex/crew.ts`, `apps/day/convex/letters.ts`, `packages/day-rules/src`).
 
 ### 2026-12-25 - 38d608b
 
-Type or say your own day and watch the town being built. Your own Google Calendar
-comes in and your own Gmail can send the messages, through Composio. Convex features: static hosting, internal
+Type or say your own day. Google Calendar comes in and Gmail sends, through Composio. Convex features: static hosting, internal
 functions (`apps/day/convex/google/calendar.ts`, `apps/day/convex/google/mail.ts`, `apps/day/src/docs`).
 
 ### 2026-12-26 - ecb4423
@@ -113,14 +113,12 @@ actions, the AI gateway (`packages/elsewhere/src/client`, `apps/day/convex/shop`
 
 ### 2026-12-26 - 5e26c44
 
-The toys got voices and faces with Hedra: the call from the school, Dad's no, and a film made on the spot for your own
-message. Your own AI can take part in the dry run over MCP. A team can share one town. Convex features: HTTP actions, crons, scheduled functions, actions
+Voices and faces with Hedra, also for a message of your own. MCP for the dry run. A team in one town. Convex features: HTTP actions, crons, scheduled functions, actions
 (`apps/day/convex/agents/film.ts`, `apps/day/convex/shop/guest.ts`, `apps/day/convex/google/sync.ts`, `apps/day/convex/team`).
 
 ### 2026-12-26 - 88cda98
 
-The eight became characters: a face, a voice and a belief each, on film with Hedra. Answer the school's call, and the
-best one tells you its plan. Convex features: realtime queries,
+The eight became characters, on film with Hedra. Convex features: realtime queries,
 actions, file storage (`apps/day/src/pages/day/Crew.tsx`, `apps/day/convex/talk/plain.ts`,
 `packages/day-rules/src/unsolved.ts`).
 
@@ -135,8 +133,7 @@ The game with Dad opens the front page. Lend his side to a second phone, or talk
 
 ### 2026-12-26 - 01cdcc5
 
-One story on the front page: move dinner, talk Dad round, then his phone rings and a whole day falls apart. The eight planners
-got lines of their own, 28 of them on film, and stay who they are when you talk to them. Convex features: realtime queries, actions, file storage (`apps/day/convex/talk/cast.ts`,
+One story on the front page: dinner, then Dad's phone rings. The eight got 28 lines on film. Convex features: realtime queries, actions, file storage (`apps/day/convex/talk/cast.ts`,
 `apps/day/convex/weekend/open.ts`, `apps/day/convex/agents/film.test.ts`).
 
 ### 2026-12-26 - 852e643
@@ -146,4 +143,5 @@ Your own day is read from plain words: shifts, "until 6", "two hours late". Conv
 
 ### 2026-12-27 - 633277a
 
-Dad's lips follow what he says live. When no plan saves a day, a planner asks for what opens it. Convex features: mutations, realtime queries (`apps/day/src/pages/day/Stuck.tsx`, `apps/day/convex/talk/stuck.ts`).
+Dad's lips follow what he says live. When no plan saves a day, a planner asks for what opens it. Before Dad says yes he now
+minds everything that was moved, not only the last thing (`apps/day/convex/weekend/judge.ts`). Convex features: mutations, realtime queries (`apps/day/src/pages/day/Stuck.tsx`, `apps/day/convex/talk/stuck.ts`).

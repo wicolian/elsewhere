@@ -23,7 +23,7 @@ It is a Convex app. The eight copies are worlds of [our own component](/docs/eng
 
 ## Mastra
 
-Each of the eight planners is a [Mastra](https://mastra.ai) agent with a character of its own and the same eleven tools. A tool pulls a lever in the agent's world, and the answer is what happened, or why it could not. When the model cannot be reached, plain rules pull the same levers. Every plan says which one made it. A ninth agent helps to read what you typed, when the rules were not sure. [A world for an agent](/docs/engine/agents) shows the code.
+Each of the eight planners is a [Mastra](https://mastra.ai) agent with a character of its own and the same eleven tools. On a sample day a tool pulls a lever in the agent's world, and the answer is what happened, or why it could not. When the model cannot be reached, plain rules pull the same levers. Every plan says which one made it. On a day of your own each of the eight writes down one whole plan instead, and a clock checks it (`convex/agents/friends.ts`). A ninth agent helps to read what you typed, when the rules were not sure. [A world for an agent](/docs/engine/agents) shows the code.
 
 Which model the agents think with is a setting. With only a name, the request goes through Convex's AI gateway.
 
@@ -35,7 +35,9 @@ Everybody who talks here is a toy, and every one of them moves its mouth because
 - **The call from the school**, which starts the sample day.
 - **The people you ask.** Press yes or no on Dad's phone and Dad says it.
 
-Each of these films was made once and plays for everybody, so watching costs nothing and starts at once. The voices in them are by ElevenLabs.
+Each of these films was made once and plays for everybody, so watching costs nothing and starts at once. There are 71. The voices in them are by ElevenLabs.
+
+When Dad answers what you just said, nobody has filmed that. His films are joined into one reel, and for every moment of his voice the page picks a picture with the right mouth. `scripts/reel.py` makes the reel, and `src/pages/weekend/mouth.ts` picks.
 
 On a day of your own, a toy can ask for you. Under a message press "Let a toy ask by video" and pick one of the two toys. Hedra reads the message out loud and moves the toy's mouth to it, in about half a minute, and the film waits behind the link, above the same words. One Convex action does it: it asks for the voice, then for the film, and puts the film into Convex storage, so the page fills in by itself. The film goes when the day goes, and there is a cap on films a day. `convex/agents/film.ts` is all of it.
 

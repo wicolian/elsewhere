@@ -344,3 +344,36 @@ test("a plan may begin again after a taxi was called in it, and the taxi is gone
     expect(things.find(({ key }) => key === "pitch")!.ride === "taxi").toBe(isTold(/pitch/));
   }
 }, 30_000);
+
+test("a retry that copies the repair but forgets to take Leo back must hear how long Dad is on duty", async () => {
+  const day = await a.brokenDay();
+  model = ({ messages }) => {
+    const text = JSON.stringify(messages);
+    if (text.includes("care~2") && text.includes("at=780") && text.includes("Other plans for this day")) {
+      if (messages.some(({ role }) => role === "tool"))
+        return pulls(["split", { thing: "care~2", at: 780, to: "you" }]);
+      // The same five moves in another order. The day already works, but Dad has Leo until six.
+      return pulls(
+        ["atHome", { thing: "dinner" }],
+        ["later", { thing: "lunch" }],
+        ["later", { thing: "dentist" }],
+        ["drop", { thing: "swim" }],
+        ["split", { thing: "care", at: 660, to: "dad" }],
+      );
+    }
+    return pulls(
+      ["later", { thing: "dentist" }],
+      ["drop", { thing: "swim" }],
+      ["later", { thing: "lunch" }],
+      ["goOnline", { thing: "pitch" }],
+      ["later", { thing: "dinner" }],
+    );
+  };
+  const { agents } = await done(await ask(day));
+  const feedback = heard.flatMap(({ messages }) => messages.filter(({ role }) => role === "tool"));
+  expect(feedback.some(({ content }) => /split\(.*care~2.*Dad.*6 pm.*1 pm/.test(String(content)))).toBe(true);
+  expect(feedback.some(({ content }) => /The day works.*?left out/s.test(String(content)))).toBe(false);
+  const { world } = agents.find(({ key }) => key === "big")!;
+  const { things } = (await a.view(day, { world, visitor: ME })).day;
+  expect(things).toContainEqual(expect.objectContaining({ key: "care~2", doer: "dad", end: 780 }));
+}, 30_000);

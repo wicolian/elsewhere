@@ -1,6 +1,6 @@
 // What a model gets to read about a day: names and things, never a phone number, an address or a token.
-import { clock, problems, unkept } from "day-rules";
-import type { Day, Temper, Ways } from "day-rules";
+import { clock, nameOf, problems, unkept } from "day-rules";
+import type { Day, Pull, Temper, Ways } from "day-rules";
 
 /** Who one of the eight is, and how it works. */
 export const instructions = (
@@ -111,12 +111,33 @@ export const tellMissed = ({ name }: Temper, missed: string, help: Way["pulls"] 
   }`;
 
 /** For an agent whose plan came out the same as somebody else's. `help` is one way that is different and has been tried. */
-export const tellOthers = (plans: string[][], help: Way["pulls"] | null) =>
-  `Other plans for this day exist already. Make one that is clearly different from all of them:\n${plans.map((says) => `- ${says.map(quote).join(" ")}`).join("\n")}${
+export const tellOthers = (plans: string[][], help: Way["pulls"] | null) => ({
+  help,
+  text: `Other plans for this day exist already. Make one that is clearly different from all of them:\n${plans.map((says) => `- ${says.map(quote).join(" ")}`).join("\n")}${
     help?.length
       ? `\nThis one is different, does what your plan is called, and works, all in one turn: ${help.map(call()).join(" + ")}. Pull these, or better ones.`
       : ""
-  }`;
+  }`,
+});
+
+/** Only warn about help actually running longer in the copy. The suggested step may no longer apply. */
+export function tellLeftOut(day: Day, step: Pull): string[] {
+  const { name, args } = step;
+  const thing = day.things.find((one) => one.key === args.thing && one.state === "on");
+  if (!thing?.doer || thing.doer === "you" || thing.whose === undefined) return [];
+  const who = quote(nameOf(day, thing.doer));
+  const missing = `You left out ${call()(step)}. ${who} now covers ${quote(thing.title)} until ${clock(thing.end)}`;
+  if (name === "hand" && args.to === "you") return [`${missing} instead of giving it back to you.`];
+  const end =
+    name === "split" && args.to !== thing.doer
+      ? args.at
+      : name === "shorten" && typeof args.minutes === "number"
+        ? thing.start + args.minutes
+        : null;
+  return typeof end === "number" && thing.start < end && end < thing.end
+    ? [`${missing} instead of ${clock(end)}.`]
+    : [];
+}
 
 /** A plan that works, and does something they asked every plan not to do. */
 export const tellUnkept = (says: string[]) =>

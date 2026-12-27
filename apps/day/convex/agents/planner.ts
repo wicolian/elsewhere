@@ -1,15 +1,16 @@
 "use node";
 // One of the eight planners: a Mastra agent whose tools are the levers of `day-rules`. It never sees a world or an id. Every
 // tool goes through its own row in `agents`, so whatever it says, it changes its own copy of the day and nothing else.
+import { isDeepStrictEqual } from "node:util";
 import { Mastra } from "@mastra/core";
 import { Agent } from "@mastra/core/agent";
 import { createTool } from "@mastra/core/tools";
 import type { FunctionReturnType } from "convex/server";
 import { LEVERS, TEMPERS, tidied, truer, unkept, untrue, ways } from "day-rules";
-import type { Day, Temper } from "day-rules";
+import type { Day, Pull as Suggestion, Temper } from "day-rules";
 import { internal } from "../_generated/api";
 import type { ActionCtx } from "../_generated/server";
-import { instructions, tellDay, tellMissed, tellUnkept, tellWays } from "../brief";
+import { instructions, tellDay, tellLeftOut, tellMissed, tellUnkept, tellWays } from "../brief";
 import type { Pull } from "../crew";
 import { DOLLAR, ROUNDS, THINK_MS, TOKENS_PER_REPLY } from "../limits";
 import { costOf, howWeAsk } from "../think";
@@ -48,18 +49,21 @@ export async function plan(
       return says;
     }
     at.now = day;
-    // Once is enough. Whoever is here a second time was sent back already, to be different.
+    // A copied plan can still work after losing the step that lets a helper go home.
+    const lost = so.turns === 1 && others?.help ? omissions(others.help, pulls, day) : [];
+    if (so.turns === 1 && others)
+      its.note({ "planner.left_out": lost.length, "planner.asked_again": !!lost.length });
     const missed =
       works && !at.works && !others && so.turns < ROUNDS
         ? look("does it keep its word?", () => missing(temper, before, day))
         : null;
     if (works) at.works = day;
-    at.isDone = works && !missed;
+    at.isDone = works && !missed && !lost.length;
     if (at.isDone) return says;
-    const more = [
-      ...(missed ? [missed] : []),
-      tellWays(look("what can be done now?", () => ways(before, day, temper))),
-    ];
+    const more = missed ? [missed] : [];
+    if (!works || missed) more.push(tellWays(look("what can be done now?", () => ways(before, day, temper))));
+    if (lost.length)
+      more.push("Unresolved hand-back:", ...lost, "Pull what you left out now, or do something better.");
     return says.map((one, i) => (i === says.length - 1 ? [one, ...more].join("\n") : one));
   });
   const planner = new Agent({
@@ -75,7 +79,7 @@ export async function plan(
     "planner",
   );
   const first = look("what can be done?", () => ways(before, before, temper));
-  const told = [tellDay(before), tellWays(first), ...(others ? [others] : [])];
+  const told = [tellDay(before), tellWays(first), ...(others ? [others.text] : [])];
   const { totalUsage } = await mind.generate(told.join("\n\n"), {
     maxSteps: ROUNDS,
     stopWhen: () => at.isDone,
@@ -96,6 +100,17 @@ export async function plan(
     "planner.cost_usd": cost / DOLLAR,
   });
   return cost;
+}
+
+/** Order does not matter. An extra or repeated call means the planner chose its own solution. */
+function omissions(suggested: Suggestion[], pulls: Pull[], day: Day) {
+  const left = [...suggested];
+  for (const pull of pulls) {
+    const index = left.findIndex((one) => isDeepStrictEqual(one, pull));
+    if (index < 0) return [];
+    left.splice(index, 1);
+  }
+  return left.flatMap((step) => tellLeftOut(day, step));
 }
 
 /** The levers of the rules, as tools. None of them takes a world: which copy they work on was decided before the model spoke. */

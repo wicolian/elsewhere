@@ -191,12 +191,12 @@ export const tryLevers = internalMutation({
     });
     await ctx.db.patch("agents", agent._id, { outcome, doing });
     const left = outcome && outcome.problems;
+    const works = left?.length === 0;
+    const says = told.map(({ says }) => says);
     return {
-      says: tellPulled(
-        told.map(({ says }) => says),
-        left,
-      ),
-      works: left?.length === 0,
+      // On a retry, the planner still has to check for a missing hand-back before it can say the day works.
+      says: agent.again && works ? says : tellPulled(says, left),
+      works,
       day: now,
     };
   },

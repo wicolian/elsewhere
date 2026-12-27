@@ -76,7 +76,8 @@ export function Song({ isOn, begin, end, says }: Props) {
     const gone = () => mine !== turn.current;
     voice.ready();
     sung(true);
-    const song = await fetch("/talk/dad-song.mp3")
+    // The number is new with every deploy that changes it: a missing file is remembered for hours in front of us.
+    const song = await fetch("/talk/dad-song.mp3?v=1")
       .then((got) => (got.ok ? got.arrayBuffer() : null))
       .catch(() => null);
     const pictures = song && !isCalm() ? Promise.all([piecesFor(song.slice(0)), loadReel()]) : null;

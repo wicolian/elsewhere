@@ -5,13 +5,14 @@ import { Agent } from "@mastra/core/agent";
 import { noopLogger } from "@mastra/core/logger";
 import { createTool } from "@mastra/core/tools";
 import { v } from "convex/values";
-import { amiss, asPlanned, HOLDS, NEWS, PLACE_KINDS, settle, WISHES, written } from "day-rules";
+import { amiss, asPlanned, fullerOf, HOLDS, NEWS, PLACE_KINDS, settle, WISHES, written } from "day-rules";
 import type { Amiss, Day, Told } from "day-rules";
 import { z } from "zod";
 import { internal } from "../_generated/api";
 import { internalAction } from "../_generated/server";
 import {
   ASK_TWICE_MS,
+  BOTH_MS,
   LOOK_AGAIN_MS,
   READ_MS,
   SPEND_PER_READING,
@@ -40,7 +41,9 @@ export const words = internalAction({
       const answer: Answer = { last: null };
       try {
         if (!model) throw new Error("There is no model to ask");
-        spent = await askTwice(model, job, answer);
+        const second = job.what === "day" ? process.env.SECOND_READER : undefined,
+          other = second ? await theModel(second) : null;
+        spent = await (other ? askBoth([model, other], job, answer) : askTwice(model, job, answer));
       } catch (error) {
         // The kind of error and nothing else: the message may quote what they said.
         console.warn(
@@ -110,6 +113,39 @@ async function askTwice(model: Parameters<typeof ask>[0], job: Job, answer: Answ
     again.abort();
     over.abort();
   }
+}
+
+/**
+ * A whole day is read by two at once, and whoever left less of it out counts. They miss different things: one of them drops the
+ * tow truck, and the other one the bank. Nobody waits long for the second.
+ */
+async function askBoth(models: Parameters<typeof ask>[0][], job: Job, answer: Answer): Promise<number> {
+  const over = new AbortController(),
+    found = models.map((): Answer => ({ last: null })),
+    asked = models.map((one, i) => ask(one, job, found[i]!, undefined, over.signal));
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.any(asked);
+    await Promise.race([Promise.allSettled(asked), new Promise((go) => (timer = setTimeout(go, BOTH_MS)))]);
+  } catch (error) {
+    // What somebody wrote down before their time was over still counts.
+    if (!found.some(({ last }) => last)) throw error instanceof AggregateError ? error.errors[0] : error;
+  } finally {
+    clearTimeout(timer);
+    over.abort();
+  }
+  const [one, two] = found.flatMap(({ last }) => (last ? [last] : []));
+  answer.last = one && two ? fullerOf(job.text, one, two) : (one ?? null);
+  // Whoever was told to stop has cost something too, and never says how much.
+  const spent = await Promise.all(
+    asked.map((one) =>
+      Promise.race([
+        one.catch(() => SPEND_PER_READING / 4),
+        new Promise<number>((go) => setTimeout(go, 200, SPEND_PER_READING / 4)),
+      ]),
+    ),
+  );
+  return spent.reduce((sum, one) => sum + one, 0);
 }
 
 export async function ask(

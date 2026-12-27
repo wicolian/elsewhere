@@ -7,6 +7,7 @@ import {
   asPlanned,
   canItMove,
   choiceIn,
+  fullerOf,
   LeverError,
   loose,
   problems,
@@ -512,6 +513,57 @@ describe("words of people on a bad morning", () => {
     expect(shift).toMatchObject({ start: at(9, 30), end: at(15) });
     expect(bo.start).toBeGreaterThanOrEqual(at(9, 30));
     expect(bo.end).toBeLessThanOrEqual(at(11));
+  });
+
+  it("does not fetch an ill child a second time, and knows what the clock says", () => {
+    const text =
+      "ok its 9.30 and today went wrong. i get bo from nursery by 5.30. nursery rang, bo has a temperature, i have to collect him by 11";
+    const now = { ...dayOf(""), minute: at(9, 30) },
+      bo = (said: string, title: string, by: string) =>
+        thing(said, title, { place: "school", with: ["Bo"], by });
+    const told: Told = {
+      people: [{ name: "Bo", role: "child", side: "home" }],
+      things: [
+        bo("i get bo from nursery by 5.30", "Pick up Bo from nursery", "17:30"),
+        bo("i have to collect him by 11", "Collect Bo from nursery", "11:00"),
+      ],
+      news: [news("nothing", "bo has a temperature")],
+      questions: [],
+    };
+    const planned = asPlanned(now, text, told, false);
+    expect(planned.things.map(({ by }) => by)).toEqual(["11:00"]);
+    expect(hear(now, text, planned, false).unsure.join(" ")).not.toMatch(/9[.:]30/);
+  });
+
+  it("asks again when you have to be at the house at eleven and that is nowhere on the day", () => {
+    const text =
+      "Shift at the library 10:30 to 12:30. The garage tows my car at 11 and I have to be at the house";
+    const shift = thing("Shift at the library 10:30 to 12:30", "Shift", { start: "10:30", end: "12:30" }),
+      tow = thing("The garage tows my car at 11", "Tow truck", { place: "home", start: "11:00" }),
+      gone = news("noRide", "The garage tows my car at 11 and I have to be at the house", {
+        ...{ from: "11:00", things: ["shift"] },
+      });
+    const wrong = (things: ToldThing[]) =>
+      amiss(dayOf(""), text, { people: [], things, news: [gone], questions: [] }, false).map(
+        ({ says }) => says,
+      );
+    expect(wrong([shift]).join(" ")).toMatch(/at home for this at 11/);
+    expect(wrong([shift, tow]).join(" ")).not.toMatch(/at home for this/);
+  });
+
+  it("of two who wrote it down, the one who left less of it out counts", () => {
+    const text = "Volunteer shift 10:30 to 12:30, the garage tows the car at 11 and I hand over the key",
+      shift = thing("Volunteer shift 10:30 to 12:30", "Volunteer shift", { start: "10:30", end: "12:30" }),
+      tow = thing("the garage tows the car at 11", "Tow truck", { place: "home", start: "11:00" });
+    const written = (things: ToldThing[], more: ToldNews[] = []) => {
+      const told: Told = { people: [], things, news: more, questions: [] };
+      return { told, wrong: amiss(dayOf(""), text, told, false) };
+    };
+    const full = written([shift, tow]),
+      // To write that it changes nothing is no way of hearing it.
+      less = written([shift], [news("nothing", "the garage tows the car at 11 and I hand over the key")]);
+    expect(fullerOf(text, less, full)).toBe(full);
+    expect(fullerOf(text, full, less)).toBe(full);
   });
 
   const words = "Pharmacy shift 8 to 1, chem exam 11 to 12:30 and I can't miss it, the boss hates changes",

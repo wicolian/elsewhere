@@ -158,6 +158,8 @@ const sameHalf = ({ said, start, end }: ToldThing) => {
 /** "She has my two from three" */
 const MY_TWO =
   /^(?:my |the |our |your )?(?:two|three|four|[234]|both|little ones?|lot)(?: kids| children)?$/i;
+const SENT_HOME =
+  /\b(?:temperature|fever|sick|ill|poorly|unwell|throwing up|vomit\w*|(?:can['’]?t|cannot) (?:go back|stay)|sent home)\b/i;
 const TO_THE_VET =
     /^(?!(?:drive|walk|trip|ride|way|back|bus|train|taxi|go|run|cab|off)\b)((?:the )?\p{L}+)(?: \([^)]*\))? to (?:the )?(vets?|groomers?|kennels?|cattery)\b.*$/iu,
   A_TOW =
@@ -366,6 +368,24 @@ export function tidied(text: string, said: Told): Told {
       hour = one.start ?? one.by;
     return !!at && !!hour && !one.end && isSameHour(at, hour) && !sharesAWord(one.title, one.said);
   };
+  /** Bo is ill and has to be fetched by eleven. Then nobody fetches him again at half past five. */
+  const isFetchedAlready = (one: ToldThing) => {
+    const fetches = /^(?:pick up|fetch|collect|get) (?<who>.+)$/i,
+      whom = fetches.exec(one.title)?.groups?.who?.toLowerCase(),
+      at = ({ start, by }: ToldThing) => minuteIn(start ?? by);
+    return (
+      !!whom &&
+      SENT_HOME.test(text) &&
+      all.some(
+        (two) =>
+          two !== one &&
+          fetches.exec(two.title)?.groups?.who?.toLowerCase() === whom &&
+          at(two) !== null &&
+          at(one) !== null &&
+          at(two)! < at(one)!,
+      )
+    );
+  };
   const isNotIn = (one: ToldThing) =>
     NOT_IN.test(one.said) &&
     !one.end &&
@@ -519,6 +539,7 @@ export function tidied(text: string, said: Told): Told {
       isOnlyThem(one) ||
       isPartOf(one) ||
       isTheirArrival(one) ||
+      isFetchedAlready(one) ||
       isTheNews(one) ||
       isNotIn(one) ||
       isTheClock(one) ||

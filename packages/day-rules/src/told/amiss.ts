@@ -279,9 +279,24 @@ export function amiss(day: Day, text: string, told: Told, isTrouble: boolean): A
   );
   for (const one of day.things) for (const at of [one.start, one.end]) taken.add(at % HALF_DAY);
   const titles = [...told.things, ...day.things].map(({ title }) => title).join(" ");
+  // "Ok it's 9:30 and today has already gone wrong"
+  const isTheClockNow = ({ from, to }: { from: number; to: number }) => {
+    const hour = minuteIn(
+      text
+        .slice(from, to)
+        .replace(".", ":")
+        .replace(/^(\d+)$/, "$1:00"),
+    );
+    return (
+      hour !== null &&
+      Math.abs((hour % HALF_DAY) - (((day.minute % HALF_DAY) + HALF_DAY) % HALF_DAY)) <= 10 &&
+      /\bit(?:['’]?s| is) (?:now |already |only )?$/i.test(text.slice(0, from))
+    );
+  };
   for (const { at, from, to } of words.clocks()) {
     const quote = text.slice(from, to);
     if (taken.has(at % HALF_DAY) || titles.includes(quote) || /^(?:the )?half to\b/i.test(quote)) continue;
+    if (isTheClockNow({ from, to })) continue;
     const lengths = words.lengths();
     if (lengths.some((length) => taken.has((at + length) % HALF_DAY))) continue;
     const said = around(text, { from, to });
@@ -290,6 +305,25 @@ export function amiss(day: Day, text: string, told: Told, isTrouble: boolean): A
       said,
       `The ${quote} in "${said}" is in none of your times. Put it in as when something starts, or as when it ends.`,
     );
+  }
+
+  // "The garage tows it at eleven and I have to be at the house": that is somewhere to be, and not only news of a car.
+  for (const said of text.split(/[.;!?\n](?!\d)/)) {
+    if (!HAS_TO_BE_HOME.test(said)) continue;
+    const hour = new Words(said).clocks()[0];
+    if (!hour) continue;
+    const isThere = [
+      ...told.things,
+      ...day.things.map(({ start, end }) => ({ start: written(start), end: written(end) })),
+    ]
+      .flatMap(({ start, end }) => [start, end])
+      .some((at) => (minuteIn(at) ?? -1) % HALF_DAY === hour.at % HALF_DAY);
+    if (!isThere && !told.questions.some(({ about }) => said.includes(about)))
+      add(
+        "hour",
+        said.trim(),
+        `They have to be at home for this at ${said.slice(hour.from, hour.to)}: "${said.trim()}". Write it down as a thing of its own, at home, with that start.`,
+      );
   }
 
   const used = [
@@ -317,7 +351,7 @@ export function amiss(day: Day, text: string, told: Told, isTrouble: boolean): A
   const isRemark = ({ from, to }: { from: number; to: number }) => !unremarked.slice(from, to).trim();
   const left = new Map<string, string>();
   for (const span of [...words.numbers(), ...namesIn(text, told)])
-    if (!isUsed(span) && !isRemark(span) && !isAbout(partAt(text, span), true))
+    if (!isUsed(span) && !isRemark(span) && !isTheClockNow(span) && !isAbout(partAt(text, span), true))
       left.set(around(text, span), text.slice(span.from, span.to));
   for (const { said, ...span } of partsOf(text))
     if (
@@ -425,6 +459,8 @@ export const sharesAWord = (title: string, said: string) =>
 /** Whether they name it, or where it is, or who is there. */
 const isSpokenOf = ({ title, where, with: others }: Thing | ToldThing, said: string) =>
   sharesAWord([title, where ?? "", ...(others ?? [])].join(" "), said);
+const HAS_TO_BE_HOME =
+  /\b(?:(?:i|we) (?:have|need|got|['’]ve got|will have) to|(?:i|we)(?:['’]ll| will| must)|(?:i|we) gotta) be (?:at (?:the house|the flat|home)\b|home\b|in(?= (?:for|when|to let|between|at)\b| ?$))/i;
 /** "Can you start at five" is about your shift, and "it starts at five now" about what they said before. */
 const ABOUT_WORK =
     /\b(?:work|shift|start|stay|boss|manager|control|cover|finish|overrun\w*|out|done|get away|job|late)\b/i,

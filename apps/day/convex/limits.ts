@@ -16,6 +16,8 @@ export const LOOK_AGAIN_MS = 8_000;
 export const LOOK_OVER_MS = 9_000;
 /** No answer after this long, and another model is asked the same next to it. */
 export const ASK_TWICE_MS = 5_000;
+/** Two read a whole day at once. When one of them is done, the other one gets this long. */
+export const BOTH_MS = 3_500;
 /** The most one reading may cost. Set aside before, and what is left comes back after. */
 export const SPEND_PER_READING = 0.01 * 1_000_000;
 /** A day without an account is deleted this long after the last visit. */

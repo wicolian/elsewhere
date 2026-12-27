@@ -68,7 +68,7 @@ const CAN_DRIVE = /\bcan (?:drive|take|bring|give)\b/i,
   ONLY_ME =
     /\b(?:only (?:one|person) (?:who|that)|(?:nobody|no one|no-one) else|(?:has|have|needs?) to be (?:me\b|the one\b)|only (?:i|me)\b)/i;
 const IS_AT_IT =
-  /\b(?:i['’]?m|i am|we['’]?re|we are)\b(?: \S+){0,2} (?:on (?:shift|duty|call)|at work|working|in work)\b|^(?:on shift|on duty|at work)\b/i;
+  /\b(?:i['’]?m|i am|we['’]?re|we are)\b(?: \S+){0,2} (?:on (?:shift|duty|call)|at work|working|in work)\b|^(?:on shift|on duty|at work)\b|^shift (?:at|in) .* (?:til|till|until)\b/i;
 const HAS_TO_BE_ME = /\b(?:has|have|needs?|got|gotta) (?:to )?be (?:me\b|the one\b)/i;
 const CAR = /\b(?:car|van|bike|motorbike)\b/i;
 const SITTER = /^(?:the |our |my )?(?:baby.?sitter|sitter|nanny|au pair|child.?minder|carer)$/i;

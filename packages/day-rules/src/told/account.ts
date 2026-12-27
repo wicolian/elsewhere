@@ -120,6 +120,8 @@ const isTheThingItself = (all: readonly Thing[], { from, until }: { from: Minute
     one = yours.find(({ start, end }) => start === from && end === until);
   return !!one && yours.some((it) => it !== one && it.start < until && it.end > from);
 };
+const OPENS_UP =
+  /^open (?:up )?(?:the|your|my|our) (?:[\p{L}]+ )?(?:shop|store|stall|cafe|café|salon|studio|workshop|garage|office|bakery)$/iu;
 /** Somebody else who never drives. "I can't drive" is another matter, and so is "my husband has the car". */
 const THEY_DO_NOT_DRIVE =
   /^(?!.*\b(?:i|i['’]?m|we|my car|the car|our car|van)\b).*\b(?:(?:does ?n['’]?t|does not)|\b(?:she|he|they|mum|mom|dad|gran\w*|nan) (?:can ?n?['’]?t|cannot)) drive\b/i;
@@ -483,7 +485,13 @@ class Accountant {
             : []),
         ]),
       ],
-      light: (kind?.light ?? false) || isAnyMinute(told) || comesBy(told) || /['’]s visit$/i.test(title),
+      light:
+        (kind?.light ?? false) ||
+        isAnyMinute(told) ||
+        comesBy(told) ||
+        /['’]s visit$/i.test(title) ||
+        // You turn the key, and are at work there from then on.
+        (doer?.role === "you" && !told.end && OPENS_UP.test(title)),
       state: "on",
       stuck: null,
       ...(place === "airport" && kind?.place === "airport" ? { early: BOARDING } : {}),

@@ -98,3 +98,26 @@ export function besideRules(text: string, told: Told, wrong: readonly Amiss[], r
     read: open.filter((one) => said.some((span) => meet(one, span))),
   };
 }
+
+/** Something broke, somebody is ill, or it does not come. What nobody can plan away is still said, when it is one of these. */
+const MISHAP =
+    /\b(?:broken?|broke|ill|sick|fever|temperature|chicken ?pox|cancel\w*|(?:won|doesn|didn|can|couldn)['’]?t|cannot|lost|locked|stolen|strike|flat|dead|died|down|leak\w*|flood\w*|closed|late|delayed|overslept|stuck|hurt|injured|ankle|no.?show|let (?:me|us) down|bailed|quit)\b/i,
+  ABOUT_ME = /^\s*(?:i|i['’]?m|im|we)\b/i;
+/**
+ * Which of the open parts are no trouble any more once somebody has read the whole day: an errand that is on it now, or how
+ * things are. "Works till 4" is nothing to solve. `acts`: the news did something about it.
+ */
+export function noTrouble(
+  text: string,
+  told: Told,
+  { troubles }: Reading,
+): { says: string; acts: boolean }[] {
+  const words = new Words(text);
+  const isIn = (one: Span, said: string) => words.spansOf(said).some((span) => meet(span, one) > 0);
+  return troubles.flatMap((one) => {
+    const says = text.slice(one.from, one.to),
+      acts = told.news.some(({ what, said }) => what !== "nothing" && isIn(one, said));
+    const isPlanned = told.things.some(({ said }) => isIn(one, said));
+    return acts || isPlanned || !MISHAP.test(says) || ABOUT_ME.test(says) ? [{ says, acts }] : [];
+  });
+}

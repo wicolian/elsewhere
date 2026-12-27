@@ -20,6 +20,7 @@ import {
   missedIn,
   nameOf,
   nameThing,
+  noTrouble,
   originOf,
   read,
   settle,
@@ -221,7 +222,7 @@ export function takeIn(before: Day, found: Found, text = ""): Read {
     },
     helps = hours.flatMap((one) => who(one.who) ?? []),
     now = { ...after, people: whoIsOnlyMet(before, after, text, helps) },
-    told = withTroubles(before, now, trouble, text),
+    told = withTroubles(before, now, trouble, text, found.noTrouble),
     asked = withWishes(
       told,
       wishesOf(found, who, (key) => names.get(key) ?? null).filter((one) => !isHeld(one)),
@@ -278,8 +279,16 @@ const isHowTheyAre = (says: string) =>
  * whoever read the rest, and it counts as acted on only when it is in what the day makes of the news. What they had to say
  * twice stays once.
  */
-function withTroubles(before: Day, now: Day, shock: Shock | null, text: string): Day {
+function withTroubles(
+  before: Day,
+  now: Day,
+  shock: Shock | null,
+  text: string,
+  settled: Found["noTrouble"] = [],
+): Day {
   if (!text) return now;
+  const isSettled = (says: string, acts: boolean) =>
+    settled.some((one) => one.acts === acts && line(one.says, WHY_CHARS) === says);
   const isFirst = !before.things.length;
   const fresh = hear(before, text)
     .troubles.map((one) => ({
@@ -291,12 +300,13 @@ function withTroubles(before: Day, now: Day, shock: Shock | null, text: string):
     .filter(
       ({ says, isIn }, i, all) =>
         says &&
+        (isIn || !isSettled(says, false)) &&
         (isIn || !(isAsking(says) || isHowTheyAre(says) || (isFirst && SMALL_TALK.test(says)))) &&
         all.findIndex((one) => isSameNews(one.says, says)) === i,
     )
     .map(({ says, acts, isIn }, _, all) => {
       const others = all.filter((one) => !acts && one.acts).map((one) => one.says);
-      return { says, acts: isIn || hasActed(says, shock, others) };
+      return { says, acts: isIn || isSettled(says, true) || hasActed(says, shock, others) };
     });
   const had = before.troubles ?? [],
     kept = had.filter((old) => !fresh.some((one) => isToldAgain(before, old, one))),
@@ -347,8 +357,17 @@ export function stillKept(before: Day, read: Found, text: string): Found {
  * could, it stays open: a wrong guess must not cost them the day.
  */
 export function asShown(before: Day, text: string, told: Told, wrong: readonly Amiss[]): Found {
-  const heard = hear(before, text),
-    { found: rules } = byRules(before, heard);
+  const heard = hear(before, text);
+  return { ...asBoth(before, text, told, wrong, heard), noTrouble: noTrouble(text, told, heard) };
+}
+function asBoth(
+  before: Day,
+  text: string,
+  told: Told,
+  wrong: readonly Amiss[],
+  heard: ReturnType<typeof hear>,
+): Found {
+  const { found: rules } = byRules(before, heard);
   const { told: more, wrong: amiss, read: answered } = besideRules(text, told, wrong, heard);
   const { day } = takeIn(before, { ...rules, shock: null, wishes: [] }, text),
     extra = settle(day, text, more, amiss);

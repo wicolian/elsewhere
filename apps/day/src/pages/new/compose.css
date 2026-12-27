@@ -272,6 +272,9 @@
 .compose-preview p {
   padding-top: 8px;
 }
+.compose-preview .later {
+  color: var(--ink-2);
+}
 .compose-preview ol {
   font-variant-numeric: tabular-nums;
 }

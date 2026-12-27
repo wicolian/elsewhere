@@ -29,7 +29,7 @@ export const FEW = 2;
 /** "Dentist is moved to 1" is a dentist at 1, and still news. */
 const MOVED = /\b(?:moved|rescheduled|pushed|postponed|shifted|brought forward)\b/i;
 
-const LATER = "read properly when you build your day",
+export const LATER = "read properly when you build your day",
   NOT_READ = /^What (?:should I do with|does) /;
 
 /** A day with nothing in it but you. */
@@ -102,6 +102,27 @@ export function understand(text: string, before: Day, isReadAgain = false): Unde
           : [];
       }),
     ),
+  };
+}
+
+/**
+ * What to show of it while somebody still types and a model reads it properly later: only what is certain. Half a sentence in red
+ * looks like a mistake of theirs, and it is none.
+ */
+export function certain({ marks, notes, troubles, open, ...rest }: Understood) {
+  const isLater = ({ says }: { says: string }) => says.toLowerCase().includes(LATER),
+    sure = troubles.filter(({ acts }) => acts);
+  const isSure = ({ is, from, to }: Mark) =>
+    is === "thing" ||
+    (is === "wrong" && !troubles.some((one) => !one.acts && one.from < to && one.to > from));
+  return {
+    ...rest,
+    marks: marks.filter(isSure),
+    notes: notes.filter((one) => !isLater(one)),
+    troubles: sure,
+    open: 0,
+    /** Whether anything of it is left for later. */
+    isLater: open > 0 || sure.length < troubles.length || notes.some(isLater),
   };
 }
 

@@ -178,6 +178,8 @@ export const found = v.object({
   wishes: v.optional(v.array(wanted)),
   unsure: v.array(v.string()),
   questions: v.optional(v.array(question)),
+  /** What the rules took for a trouble, and whoever read all of it did not. `acts`: the news did something about it. */
+  noTrouble: v.optional(v.array(v.object({ says: v.string(), acts: v.boolean() }))),
 });
 /** What a calendar says about an event, as far as we care. Google's own words for the times, so they can go back unchanged. */
 const when = v.object({ dateTime: v.string(), timeZone: maybe });

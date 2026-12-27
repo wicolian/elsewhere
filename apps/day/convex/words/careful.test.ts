@@ -434,3 +434,42 @@ test("a reading that never ends is given up, and the day says so", async () => {
   await a.t.mutation(internal.words.read.unread, { reading });
   expect(await a.view(day)).toMatchObject({ reading: false, unsure: [TOOK_TOO_LONG], questions: [] });
 });
+
+test("two errands left to us never land on the same hour", async () => {
+  const text = "shift till 12:30, swim meet at 2, buy groceries, walk the dog";
+  const day = await blank();
+  await tell(day, "day", text, {
+    things: [
+      { key: "shift", said: "shift till 12:30", title: "Shift", place: "work", end: "12:30" },
+      { key: "swim", said: "swim meet at 2", title: "Swim meet", place: "pool", start: "14:00" },
+      { key: "shop", said: "buy groceries", title: "Buy groceries", place: "shop" },
+      { key: "dog", said: "walk the dog", title: "Walk the dog", place: "park" },
+    ],
+  });
+  for (let left = (await a.view(day)).questions; left.length; left = (await whenRead(day)).questions)
+    await a.t.mutation(api.shocks.tell, { day, visitor: ME, text: ANY_TIME, answers: left[0]!.says });
+  const { day: made } = await a.view(day);
+  expect(made.things).toHaveLength(4);
+  expect(problems({ ...made, minute: -1 })).toEqual([]);
+});
+
+test("an errand on the day and the hours of a helper are no trouble that is still to solve, and a lost voice is", async () => {
+  const text =
+    "recital at 3:30, my ex works till 4, the lead has lost her voice, call the pharmacy before they shut at 5";
+  const { day } = await tell(await blank(), "day", text, {
+    people: [{ name: "ex", role: "adult", side: "home" }],
+    things: [
+      { key: "recital", said: "recital at 3:30", title: "Recital", place: "stage", start: "15:30" },
+      {
+        ...{ key: "call", said: "call the pharmacy before they shut at 5", title: "Call the pharmacy" },
+        ...{ place: "online", by: "17:00" },
+      },
+    ],
+    news: ["my ex works till 4", "the lead has lost her voice"].map((said) => ({
+      ...{ what: "nothing", said, why: said },
+    })),
+  });
+  expect(day.troubles?.filter(({ acts }) => !acts).map(({ says }) => says)).toEqual([
+    "the lead has lost her voice",
+  ]);
+});

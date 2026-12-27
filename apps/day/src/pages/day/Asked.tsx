@@ -14,6 +14,7 @@ import { useMemo, useState } from "react";
 import type { DayApp } from "../../live/types";
 import { Mic } from "../../ui/Mic";
 import { Notice } from "../../ui/Notice";
+import { ANY_TIME } from "../../../convex/words/late";
 import { ALONE } from "../../../convex/talk/stuck";
 import { Tell } from "./Dock";
 import { Asks } from "./Stuck";
@@ -42,7 +43,7 @@ function Question({ app, says, answers, pick }: QuestionProps) {
           <button type="button" onClick={() => ask(true)}>
             Another time
           </button>
-          <button type="button" onClick={() => pick(0)}>
+          <button type="button" onClick={() => app.tell(ANY_TIME, says)}>
             You pick
           </button>
         </>

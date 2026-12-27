@@ -28,23 +28,25 @@ export function Town({ day }: { day: Day }) {
 type Props = {
   day: Day;
   open: number;
+  /** the rest of the words is read when the day is built */
+  isLater?: boolean;
   lengths?: Record<string, Length>;
   disabled?: boolean;
   pick?(length: Length, says: string): void;
 };
 
 /** What the words became, one row for each thing. A length that is only a guess says so, and a tap changes it. */
-export function Preview({ day, open, lengths = {}, disabled, pick }: Props) {
+export function Preview({ day, open, isLater = false, lengths = {}, disabled, pick }: Props) {
   // What a trouble does stands on its tag.
   const found = useProblems(day).filter(({ kind }) => kind !== "blocked" && kind !== "stuck");
   const [asked, setAsked] = useState<string | null>(null);
   const n = day.things.length,
     // While a part of the words is not understood, nobody can say how many there are.
-    events = `${n === 1 ? "1 event" : `${n} events`}${open ? ` so far, ${open} more to sort out` : ""}`;
+    events = `${n === 1 ? "1 event" : `${n} events`}${open ? ` so far, ${open} more to sort out` : isLater ? " so far" : ""}`;
   return (
     <div className="compose-preview">
       <span role="status" className="unseen">
-        {n ? `${events}${open ? "" : " so far"}.` : "Your day will appear here as you type."}
+        {n ? `${events}${open || isLater ? "" : " so far"}.` : "Your day will appear here as you type."}
       </span>
       {n > 0 && (
         <details open>
@@ -106,6 +108,7 @@ export function Preview({ day, open, lengths = {}, disabled, pick }: Props) {
           ))}
         </details>
       )}
+      {isLater && <p className="later">The rest is read when you build your day.</p>}
     </div>
   );
 }

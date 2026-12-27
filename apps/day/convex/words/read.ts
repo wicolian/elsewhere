@@ -128,14 +128,18 @@ async function answerWhen(ctx: MutationCtx, row: Doc<"days">, text: string, to: 
     others.unsure = [`What happens then? Say it in one go, like "the plumber comes 10:30 to 2".`];
   } else {
     const before = await load(ctx, row),
-      given = questions.find(({ says }) => says === question)?.answers[0]?.does,
+      answers = questions.find(({ says }) => says === question)?.answers.map(({ does }) => does) ?? [],
       after = isWhenever(text)
-        ? given
-          ? answered(before, given)
-          : anyTime(before, question)
-        : filledIn(before, question, text, given);
+        ? anyTime(
+            before,
+            answers.length
+              ? answers.map((does) => answered(before, does))
+              : [filledIn(before, question, "10:00")],
+          )
+        : filledIn(before, question, text, answers[0]);
     others.questions = questions.filter(({ says }) => says !== question);
     if (after) {
+      others.questions = others.questions.map((one) => stillFree(after, one));
       const ask = await openAsk(ctx, row._id);
       if (ask) await stopAsk(ctx, ask);
       await save(ctx, row, before, after);
@@ -181,19 +185,27 @@ const ENDS = /\d\s?(?:[ap]\.?m\.?)?\s?(?:to|until|till?|and|[-–])\s?\d/i;
 const newIn = (before: Day, after: Day): Thing | undefined =>
   after.things.find(({ key }) => !before.things.some((one) => one.key === key));
 
-/** "Whenever": the first hour of a decent day at which it is in nobody's way. */
-function anyTime(before: Day, question: string): Day | null {
-  const day = filledIn(before, question, "10:00"),
+/** "Whenever": the first of these days on which it is in nobody's way, or else the first such hour of a decent day. */
+function anyTime(before: Day, days: (Day | null)[]): Day | null {
+  const most = problems(before).length,
+    isFine = (day: Day) => problems(day).length <= most;
+  const all = days.filter((day) => day !== null),
+    day = all.find(isFine) ?? all[0],
     thing = day && newIn(before, day);
-  if (!thing) return day;
-  const at = (start: number) => {
-    const moved = loose({ ...thing, start, end: start + thing.end - thing.start });
-    return { ...day, things: day.things.map((one) => (one === thing ? moved : one)) };
-  };
-  const troubles = problems(before).length;
-  for (let start = FIRST_HOUR; start <= LAST_HOUR; start += 30)
-    if (start > before.minute && problems(at(start)).length <= troubles) return at(start);
+  if (!thing || isFine(day)) return day ?? null;
+  for (let start = FIRST_HOUR; start <= LAST_HOUR; start += 30) {
+    const moved = { ...thing, start, end: start + thing.end - thing.start },
+      other = { ...day, things: day.things.map((one) => (one === thing ? moved : one)) };
+    if (start > before.minute && isFine(other)) return other;
+  }
   return day;
+}
+/** The hours to choose from were free when they were asked. What has been put there since is not offered again. */
+function stillFree(day: Day, question: Question): Question {
+  if (question.kind !== "when" || question.thing !== null) return question;
+  const most = problems(day).length,
+    free = question.answers.filter(({ does }) => problems(answered(day, does)).length <= most);
+  return free.length ? { ...question, answers: free } : question;
 }
 const FIRST_HOUR = 9 * 60,
   LAST_HOUR = 20.5 * 60;
@@ -377,7 +389,10 @@ export const answer = mutation({
       const before = await load(ctx, row);
       await save(ctx, row, before, answered(before, does));
     }
-    const questions = reading.questions!.filter((one) => one.key !== question);
+    const now = await load(ctx, row);
+    const questions = reading.questions!.flatMap((one) =>
+      one.key === question ? [] : [stillFree(now, one)],
+    );
     if (questions.length || reading.unsure.length) await ctx.db.patch("readings", reading._id, { questions });
     else await ctx.db.delete("readings", reading._id);
     await tellPhone(ctx, row._id, "reading");

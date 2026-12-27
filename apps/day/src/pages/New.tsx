@@ -7,7 +7,7 @@ import { api } from "../../convex/_generated/api";
 import { sentence } from "../live/problem";
 import { useSpeech } from "../live/speech/useSpeech";
 import { useService } from "../live/calendar";
-import { blank, understand } from "../live/understand";
+import { blank, certain, understand } from "../live/understand";
 import { visitor } from "../live/visitor";
 import { reached } from "../site/count";
 import { useTitle } from "../site/title";
@@ -53,14 +53,14 @@ export function New() {
   const later = useMemo(() => picked ?? dayIn(text) ?? guess(text), [picked, text]);
   const midnight = midnightOf(later);
   const helped = useQuery(api.words.read.helped);
-  const { day, shown, marks, notes, open, troubles, lengths, needsMore, ask } = useMemo(
-    () => understand(text, blank(midnight), helped),
-    [text, midnight, helped],
-  );
+  const { day, shown, marks, notes, open, troubles, lengths, needsMore, ask, isLater } = useMemo(() => {
+    const all = understand(text, blank(midnight), helped);
+    return helped && !all.needsMore ? certain(all) : { ...all, isLater: false };
+  }, [text, midnight, helped]);
   const calm = useCalm(
     useMemo(
-      () => ({ text, day: shown, notes, open, troubles, lengths, needsMore, ask }),
-      [text, shown, notes, open, troubles, lengths, needsMore, ask],
+      () => ({ text, day: shown, notes, open, troubles, lengths, needsMore, ask, isLater }),
+      [text, shown, notes, open, troubles, lengths, needsMore, ask, isLater],
     ),
     PART.test(text) ? 0 : PAUSE_MS,
   );
@@ -216,6 +216,7 @@ export function New() {
           <Preview
             day={calm.day}
             open={calm.open}
+            isLater={calm.isLater}
             lengths={calm.lengths}
             disabled={building}
             pick={(length, says) => change(() => withLength(text, length, says))}

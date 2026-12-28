@@ -472,3 +472,18 @@ test("whoever sits with the children stays until they are back from the theatre"
   expect(until()?.join()).toContain("“Babysitter” ends at 7:30 pm, and they are out until 10 pm.");
   expect(until("22:30")).toEqual([]);
 });
+
+test("a taxi to another town is not quicker than the train that it stands for", () => {
+  const before = day([
+    stop("train", "Train to Leeds", 10 * 60, "you", {
+      ...{ place: "station", where: "Station", firm: ["time"], stuck: "The train is cancelled." },
+    }),
+    stop("wedding", "Wedding", 14 * 60, "you", { firm: ["time"], where: "Leeds" }),
+  ]);
+  const taxi = (says: string) => wayOf(before, plan([{ n: 1, do: "ride", says }]))?.wrong;
+  expect(taxi("Take a taxi at 1:15 pm, about 20 minutes.")?.join()).toContain(
+    "“Train to Leeds” takes 60 minutes, and by road it is never 20.",
+  );
+  expect(taxi("Take a taxi to Leeds right away.")).toEqual([]);
+  expect(taxi("Take a taxi at 10 am, about 90 minutes.")).toEqual([]);
+});

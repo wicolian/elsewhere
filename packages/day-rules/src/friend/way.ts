@@ -25,6 +25,7 @@ export function wayOf(day: Day, written: string, isSpare = false): WayOut | null
       ...(isSpare ? [] : moved(day, after)),
       ...taken(day, after),
       ...leftAlone(day, after),
+      ...tooQuick(day, way.steps),
     ],
   };
 }
@@ -102,6 +103,28 @@ function taken(day: Day, after: Day): string[] {
       ({ title, start }) =>
         `“${title}” is still in the same place at ${clock(start)}, and somebody else has it then. Another person there does not help. It needs another hour or another place, or whoever has it makes room.`,
     );
+}
+
+const BY_ROAD = /\b(?:taxi|cab|car|van|drives?|driving|lift|ride)\b/i;
+/** Minutes of a way as somebody says them: "about 20 minutes", "an hour and a half" is left alone. */
+const minutesIn = (says: string): number | null => {
+  const told = /\b(\d+) ?(min(?:ute)?s?|h(?:ou)?rs?)\b/i.exec(says);
+  return told ? Number(told[1]) * (/^h/i.test(told[2]!) ? 60 : 1) : null;
+};
+/** The train to Leeds is cancelled and takes an hour. Twenty minutes for a taxi are what a way in town takes. */
+function tooQuick(day: Day, steps: readonly Step[]): string[] {
+  const [gone] = day.things.filter((one) => isCancelled(one) && one.place === "station");
+  if (!gone) return [];
+  const its = gone.end - gone.start;
+  return steps.flatMap(({ thing, says = "", start, end }) => {
+    if ((thing !== undefined && thing !== gone.key) || !BY_ROAD.test(says)) return [];
+    const took = minutesIn(says) ?? (start !== undefined && end !== undefined ? end - start : null);
+    return took !== null && took < its
+      ? [
+          `“${gone.title}” takes ${its} minutes, and by road it is never ${took}. Nobody said how long it takes by road: leave right away, give no minutes and no hour of arrival, and say in "open" that they look it up first.`,
+        ]
+      : [];
+  });
 }
 
 const IS_CARE = /\b(?:babysit\w*|(?:baby ?)?sitter|child ?minder|nanny|child ?care)\b/i;

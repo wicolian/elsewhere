@@ -207,6 +207,18 @@ async function planOf(ctx: QueryCtx, world: string, who: Who, to: "see" | "chang
   return { agent, ask, day, owner };
 }
 
+/** They have opened a plan. It stays as it is while the others go on. False when its planner has just begun another one. */
+export const open = mutation({
+  args: { world: v.string(), ...key },
+  returns: v.boolean(),
+  handler: async (ctx, { world, ...who }) => {
+    const { agent } = await planOf(ctx, world, who, "change");
+    if (agent.state !== "done") return false;
+    if (!agent.opened) await ctx.db.patch("agents", agent._id, { opened: true });
+    return true;
+  },
+});
+
 /** What keeping this plan would do, and what stands in the way right now. */
 export const review = query({
   args: { world: v.string(), ...key },

@@ -391,6 +391,8 @@ export default defineSchema({
     /** How often it planned, and how often it was asked for a different day. */
     plans: v.number(),
     again: v.number(),
+    /** Somebody has opened it to keep it or to change it. From then on it stays the plan they read, and nobody makes it another one. */
+    opened: v.optional(v.boolean()),
     outcome: v.union(outcome, v.null()),
     rank: v.union(v.number(), v.null()),
     /** What it looked like next to the other seven. Only true as long as the plan still has this shape. */

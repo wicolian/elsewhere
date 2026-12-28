@@ -138,6 +138,16 @@ export function DayPage({ app, other, call }: Props) {
   const [inside, enter] = useState<string>();
   const chosen = plans?.find((p) => p.key === at && !p.failed && (p.doing === null || p.key === inside));
   if (chosen?.key !== inside) enter(chosen?.key);
+  // Others may still be sent back to make theirs different. Not this one: you are reading it.
+  const holds = chosen && state?.mine ? chosen : undefined,
+    now = useRef({ see, look });
+  now.current = { see, look };
+  useEffect(() => {
+    if (!holds) return;
+    void app.open(holds.key).then((stays) => {
+      if (!stays && now.current.see === holds.key) now.current.look(EIGHT);
+    });
+  }, [holds?.key, holds?.world]);
   // They start the moment you ask, and not when the server has closed the plans you had.
   const isOver = !!asked?.world && plans?.[0]?.world === asked.world;
   const eight = (isOver ? null : plans) ?? (see === EIGHT && asked ? asked.plans : null);

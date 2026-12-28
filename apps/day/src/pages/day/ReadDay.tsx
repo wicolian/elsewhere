@@ -1,5 +1,6 @@
 import { clock, list, nameOf, upper, wayThere, type Day, type Problem } from "day-rules";
 import { useState } from "react";
+import { Notice } from "../../ui/Notice";
 import { outside } from "../../ui/outside";
 import { Landscape, locationLabel } from "./Landscape";
 
@@ -14,6 +15,7 @@ type Props = {
 /** The same inspection on the real day before and after a repair. Editing belongs to the copy. */
 export function ReadDay({ day, found = [], visitor, open, view }: Props) {
   const [key, inspect] = useState("");
+  const [note, say] = useState<string | null>(null);
   const picked = day.things.find((t) => t.key === key);
   const people = picked
     ? picked.with
@@ -23,7 +25,16 @@ export function ReadDay({ day, found = [], visitor, open, view }: Props) {
   const way = picked && wayThere(day, picked);
   return (
     <>
-      <Landscape id="real" day={day} view={view} visitor={visitor} open={open} pick={(t) => inspect(t.key)} />
+      <Landscape
+        id="real"
+        day={day}
+        view={view}
+        visitor={visitor}
+        open={open}
+        pick={(t) => inspect(t.key)}
+        stays={() => say("This is your real day. You can drag things inside a plan.")}
+      />
+      <Notice says={note} close={() => say(null)} />
       {picked && (
         <dialog
           className="details sheet"

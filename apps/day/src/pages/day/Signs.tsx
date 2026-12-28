@@ -12,16 +12,22 @@ type Props = {
   setDrag(next?: Move): void;
   pick(t: Thing): void;
   move?(next: Move): void;
+  /** Somebody drags where nothing can be dragged. */
+  stays?(): void;
 };
 
-export function Signs({ model, drag, open, setDrag, pick, move }: Props) {
+export function Signs({ model, drag, open, setDrag, pick, move, stays }: Props) {
   const { land, day, real, span } = model;
   const vertical = !!land.angle;
   const { gap, labels } = captions(model);
   const pointer = useRef<{ start: number; key: string; at: number; last?: Move }>(undefined);
   const moved = useRef(false);
   const axis = (e: PointerEvent) => (vertical ? e.clientY : e.clientX);
+  /** Where a mouse went down on a building that stays. A finger there is scrolling. */
+  const pulled = useRef<{ x: number; y: number }>(undefined);
   function slide(e: PointerEvent) {
+    const from = pulled.current;
+    if (from && Math.hypot(e.clientX - from.x, e.clientY - from.y) > 12) moved.current = true;
     const held = pointer.current;
     if (!held) return;
     const delta = axis(e) - held.start;
@@ -105,6 +111,10 @@ export function Signs({ model, drag, open, setDrag, pick, move }: Props) {
               }}
               onPointerDown={(e) => {
                 moved.current = false;
+                if (stays && e.pointerType === "mouse") {
+                  pulled.current = { x: e.clientX, y: e.clientY };
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                }
                 if (canMove) {
                   pointer.current = { start: axis(e), key: t.key, at: t.start };
                   e.currentTarget.setPointerCapture(e.pointerId);
@@ -113,10 +123,13 @@ export function Signs({ model, drag, open, setDrag, pick, move }: Props) {
               onPointerMove={slide}
               onPointerUp={() => {
                 if (pointer.current?.last) move?.(pointer.current.last);
+                if (pulled.current && moved.current) stays?.();
+                pulled.current = undefined;
                 pointer.current = undefined;
                 setDrag();
               }}
               onPointerCancel={() => {
+                pulled.current = undefined;
                 pointer.current = undefined;
                 setDrag();
               }}

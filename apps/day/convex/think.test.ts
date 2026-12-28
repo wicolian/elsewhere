@@ -150,6 +150,35 @@ test("our pick is there before the last ones have made theirs different, and it 
   expect(best).toMatchObject({ world: early.world, changes: early.changes });
 }, 30_000);
 
+test("a plan that somebody has opened stays the plan they read, while the others are still made different", async () => {
+  model = () =>
+    pulls(
+      ["later", { thing: "dentist" }],
+      ["drop", { thing: "swim" }],
+      ["later", { thing: "lunch" }],
+      ["goOnline", { thing: "pitch" }],
+      ["later", { thing: "dinner" }],
+    );
+  const id = await ask(await a.brokenDay());
+  // Without this it is one of the seven that are sent back.
+  const opened = await vi.waitFor(
+    async () => {
+      const one = (await see(id)).agents.find(({ key }) => key === "keep")!;
+      expect(one.state).toBe("done");
+      expect(await a.t.mutation(api.ask.open, { world: one.world, visitor: ME })).toBe(true);
+      return one;
+    },
+    { timeout: 20_000, interval: 5 },
+  );
+  const { agents } = await done(id);
+  expect(agents.find(({ key }) => key === "keep")).toMatchObject({
+    world: opened.world,
+    changes: opened.changes,
+  });
+  expect(agents.filter(({ world }) => world === opened.world)).toHaveLength(1);
+  expect(new Set(agents.map(({ changes }) => JSON.stringify(changes))).size).toBeGreaterThan(5);
+}, 30_000);
+
 test("after a no there is little left to repair, and whoever has the same plan as somebody else goes further instead", async () => {
   const day = await a.brokenDay();
   model = () =>

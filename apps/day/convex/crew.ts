@@ -364,13 +364,16 @@ async function mayCompare(ctx: MutationCtx, { _id, state, comparing }: Doc<"asks
 const isWorking = ({ state }: Doc<"agents">) => state === "working";
 
 /** Says whether a plan is still the one that was looked at. */
-const markOf = ({ lease, outcome }: Doc<"agents">) => `${lease} ${outcome?.shape}`;
+const markOf = ({ lease, outcome, opened }: Doc<"agents">) =>
+  `${lease} ${outcome?.shape}${opened ? " opened" : ""}`;
 type Done = Doc<"agents"> & { outcome: NonNullable<Doc<"agents">["outcome"]> };
 const isDone = (agent: Doc<"agents">): agent is Done => agent.state === "done" && agent.outcome !== null;
+/** Nobody goes back to work this often. */
+const ENOUGH = 99;
 const toRank = (agent: Done): Marked => ({
   agent: agent._id,
   key: temperOf(agent).key,
-  again: agent.again,
+  again: agent.opened ? ENOUGH : agent.again,
   problems: agent.outcome.problems.length,
   unkept: agent.outcome.unkept?.length ?? 0,
   measure: agent.outcome.measure,

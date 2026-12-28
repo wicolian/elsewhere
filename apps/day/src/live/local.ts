@@ -133,6 +133,7 @@ export function useLocalDay({ sample = SAMPLES[0]!, broke = null, solved = false
         );
       });
     },
+    open: async () => true,
     async keep(key) {
       const copy = room.copies?.[key];
       if (!copy) return false;

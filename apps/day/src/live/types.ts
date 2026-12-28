@@ -196,6 +196,8 @@ export type DayApp = {
   bringFriend(): void | Promise<unknown>;
   /** False when the eight can't begin. Why is said already. */
   solve(): void | Promise<boolean>;
+  /** You have opened a plan, so it stays the one you read. False when it has just become another one. */
+  open(plan: string): Promise<boolean>;
   /** make a plan the real day. Says whether it happened */
   keep(plan: string, settled?: Settled): Promise<boolean>;
   /** pull one lever, in reality or in a plan's copy. Says why not when it cannot be done */

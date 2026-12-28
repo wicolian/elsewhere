@@ -103,6 +103,11 @@ export function useLiveDay({
       }
       return act((day) => convex.mutation(api.ask.start, day));
     },
+    async open(plan) {
+      const world = worldOf(plan);
+      // Its copy is gone as soon as its planner begins another one.
+      return !!world && (await convex.mutation(api.ask.open, { world, ...who }).catch(() => false));
+    },
     async keep(plan, settle) {
       const world = worldOf(plan);
       if (!world) return false;

@@ -1,5 +1,6 @@
 // One way out, from what a model wrote to steps for the copy of the day, and what a clock has to say about it.
 import { problems } from "../problems.ts";
+import { atRoundHours, midSentence } from "./plainly.ts";
 import type { Day, Step, Suggestion, Tell, Thing } from "../types.ts";
 import { clock, noStop } from "../words.ts";
 import { followed } from "./change.ts";
@@ -10,18 +11,25 @@ export type WayOut = Suggestion & { wrong: string[] };
 
 /** `isSpare`: for when the first way falls through. Then an hour that others set may be asked for as well. */
 export function wayOf(day: Day, written: string, isSpare = false): WayOut | null {
-  const [plan] = asPlans([jsonIn(written)]);
-  if (!plan?.steps.length) return null;
-  const way = suggested(day, plan),
+  const [given] = asPlans([jsonIn(written)]);
+  if (!given?.steps.length) return null;
+  const plan = atRoundHours(day, given),
+    way = suggested(day, plan),
     { day: after, done, refused } = followed(day, withFreed(day, way.steps));
-  const told = withMessages(day, done, plan.messages),
+  const told = withMessages(day, done, plan.messages).map((step) => ({
+      ...step,
+      says: midSentence(day, step.says),
+    })),
+    says = midSentence(day, way.says),
     [first, ...rest] = told;
   const open =
-    [way.open && `${noStop(way.open)}.`, unasked(day, after, told, way)].filter(Boolean).join(" ") || null;
+    [way.open && `${noStop(midSentence(day, way.open))}.`, unasked(day, after, told, way)]
+      .filter(Boolean)
+      .join(" ") || null;
   return {
-    ...{ ...way, open },
+    ...{ ...way, says, open },
     // The whole of it goes with its first step, so that whoever sees the day can say what it is about.
-    steps: first ? [{ ...first, way: { says: way.says, open } }, ...rest] : [],
+    steps: first ? [{ ...first, way: { says, open } }, ...rest] : [],
     wrong: [
       ...refused,
       ...problems(after, day).map(({ says }) => says),

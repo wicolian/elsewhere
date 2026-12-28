@@ -441,7 +441,7 @@ const agree = (same: Plan[], all?: number) =>
   same.length + 1 === all
     ? "All eight agree"
     : same.length
-      ? `${count(same.length + 1)} planners chose this`
+      ? `${count(same.length + 1)} of the eight agree on this`
       : null;
 
 type OneProps = Props & { plan: Plan; same: Plan[]; span: Span; seen(key: string, day: Day): void };
@@ -643,6 +643,7 @@ function Row(props: RowProps) {
         (real.friend && mark) || (trade?.gives ?? mark ?? name);
   const check = there && !pending && !wrong ? checkFirst(real, there) : null;
   const own = props.isBack && !isBack ? askedIn(real, day, plan) : mark === gives ? name : mark;
+  const asked = there && !pending && !wrong && real.friend ? askedIn(real, there, plan) : null;
   const look = (pending ? " working" : "") + (isBack ? " back" : "");
   if (mobile) {
     return (
@@ -677,7 +678,10 @@ function Row(props: RowProps) {
                 {[
                   isBack && trade?.gives,
                   !real.friend && trade?.gets,
-                  agree(same) ?? askedIn(real, day, plan),
+                  // On a day of your own nobody keeps a plan without knowing who has to say yes.
+                  ...(real.friend
+                    ? [askedIn(real, day, plan), agree(same)]
+                    : [agree(same) ?? askedIn(real, day, plan)]),
                 ]
                   .filter(Boolean)
                   .join(". ")}
@@ -738,6 +742,7 @@ function Row(props: RowProps) {
               ) : (
                 !wrong && own !== name && <span>{own}</span>
               )}
+              {asked && <span>{asked}</span>}
               {check && <span className="check">{check}</span>}
               {!wrong && same.length > 0 && <small>{agree(same)}</small>}
             </>

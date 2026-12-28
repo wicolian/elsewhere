@@ -573,3 +573,31 @@ test("whoever moves lunch too has another way out, and half an hour on either si
   // Those are two ways and not three, so somebody looks again.
   expect(spares(before, [alone, sooner, withLunch, alone]).length).toBeGreaterThan(0);
 });
+
+test("nobody asks for an interview at 10:18, unless that is the hour they wrote themselves", () => {
+  const before = day([
+      stop("talk", "Interview", 15 * 60, "you"),
+      stop("train", "Train", 17 * 60 + 18, "you"),
+    ]),
+    at = (n: number, start: string, end: string, says: string) =>
+      wayOf(
+        before,
+        JSON.stringify({ says, open: null, messages: [], steps: [{ n, do: "move", start, end, says }] }),
+        true,
+      )!;
+  const [step] = at(1, "10:18", "11:18", "Do the interview at 10:18 am instead of 3 pm").steps;
+  expect([step!.start, step!.end, step!.says]).toEqual([
+    620,
+    680,
+    "Do the interview at 10:20 am instead of 3 pm.",
+  ]);
+  expect(at(1, "10:58", "11:58", "Do it at 10:58 am").says).toBe("Do it at 11 am");
+  expect(at(1, "17:18", "18:18", "Do it at 5:18 pm").steps[0]!.start).toBe(17 * 60 + 18);
+});
+
+test("your boss is written small in the middle of a sentence", () => {
+  const before = { ...day([talk, scan]), people: [person("you", "You", "you"), person("boss", "Your boss")] };
+  const says = "Your boss hears it from you, so ask Your boss first";
+  const way = wayOf(before, plan([{ n: 2, do: "later", says }]), true)!;
+  expect(way.steps[0]!.says).toBe("Your boss hears it from you, so ask your boss first.");
+});

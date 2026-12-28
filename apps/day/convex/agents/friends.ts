@@ -29,6 +29,19 @@ import type { Brief, Job } from "./planner";
 
 type Thought = { job: Job; way: WayOut | null; spent: number };
 
+/** One write that a busy server turns away is tried once more, and does not take the other seven with it. */
+async function isWritten(write: () => Promise<unknown>): Promise<boolean> {
+  for (let go = 1; go <= 2; go++)
+    try {
+      await write();
+      return true;
+    } catch (error) {
+      // The kind of error and nothing else: the message may quote the day.
+      console.warn(`Not written: ${error instanceof Error ? error.name : "unknown error"}`);
+    }
+  return false;
+}
+
 /** The agents in the order in which somebody sensible would tell their ways, the best first. */
 export async function askTheFriends(
   ctx: ActionCtx,
@@ -40,11 +53,14 @@ export async function askTheFriends(
     // Whoever has a way of their own does not hear of the others'.
     alone = JSON.stringify({ ...toldAgain(day), ideas: undefined }),
     ideas = day.friend?.plans ?? [];
+  /** False when it is not in the copy: then the copy has what it had. */
   const pullIn = ({ agent, lease }: Job, { steps }: WayOut, isAfresh = false) =>
-    ctx.runMutation(internal.crew.tryLevers, {
-      ...{ agent, lease, isAfresh },
-      pulls: steps.map((args): Pull => ({ name: "change", args })),
-    });
+    isWritten(() =>
+      ctx.runMutation(internal.crew.tryLevers, {
+        ...{ agent, lease, isAfresh },
+        pulls: steps.map((args): Pull => ({ name: "change", args })),
+      }),
+    );
   const think = async (job: Job): Promise<Thought> => {
     const temper = TEMPERS.find(({ key }) => key === job.temper)!,
       until = Date.now() + WAY_MS;
@@ -73,7 +89,7 @@ export async function askTheFriends(
       // The kind of error and nothing else: the message may quote the day.
       console.warn(`A friend has no idea: ${error instanceof Error ? error.name : "unknown error"}`);
     }
-    if (way) await pullIn(job, (way = eased(day, way)));
+    if (way && !(await pullIn(job, (way = eased(day, way))))) way = null;
     return { job, way, spent };
   };
   /** One that the clock finds fault with is no help, also not the second time. Then what they had stays. */
@@ -128,10 +144,11 @@ export async function askTheFriends(
     const isLast = made.every(({ way }) => way.wrong.length),
       best = isLast ? eased(day, made[first]!.way, true) : made[first]!.way,
       nobodys = chosen.bad.map((at) => made[at]!.way.says);
-    const take = async (at: number, way: WayOut) => {
-      const { thought } = made[at]!;
-      thought.way = way;
-      await pullIn(thought.job, way, true);
+    const take = async (at: number, way: WayOut): Promise<boolean> => {
+      const { thought } = made[at]!,
+        isIn = await pullIn(thought.job, way, true);
+      if (isIn) thought.way = way;
+      return isIn;
     };
     await Promise.all([
       ...(isLast ? [first, ...chosen.bad] : chosen.bad).map((at) => take(at, best)),
@@ -157,8 +174,7 @@ export async function askTheFriends(
             again.map(async ({ at, told: more }) => {
               const { thought } = made[at]!,
                 way = await lookAgain(thought, more);
-              if (!way) return false;
-              await take(at, way);
+              if (!way || !(await take(at, way))) return false;
               later.add(thought);
               return true;
             }),
@@ -172,11 +188,13 @@ export async function askTheFriends(
   }
   await Promise.all(
     all.map(({ job: { agent, lease }, spent }, at) =>
-      ctx.runMutation(internal.crew.thought, {
-        ...{ agent, lease, by: model.name, asIs: true },
-        // What the choosing cost is put on the first one's bill. It was put aside for them all.
-        spent: Math.min(spent + (at ? 0 : choosing), SPEND_PER_RUN),
-      }),
+      isWritten(() =>
+        ctx.runMutation(internal.crew.thought, {
+          ...{ agent, lease, by: model.name, asIs: true },
+          // What the choosing cost is put on the first one's bill. It was put aside for them all.
+          spent: Math.min(spent + (at ? 0 : choosing), SPEND_PER_RUN),
+        }),
+      ),
     ),
   );
   const order = [...chosen.best, ...chosen.bad].map((at) => made[at]!.thought);

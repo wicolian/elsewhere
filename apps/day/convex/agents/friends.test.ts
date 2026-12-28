@@ -1,0 +1,103 @@
+// @vitest-environment node
+// Eight planners on a day that somebody typed. Only the model at the other end of the line is not the real one.
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { HOW_TO_CHOOSE, HOW_TO_READ, wayIn } from "day-rules";
+import { api } from "../_generated/api";
+import "../words/model";
+import { answer } from "../../scripts/fake-model";
+import type { Body } from "../../scripts/fake-model";
+import { app, HOUR, ME, MODEL_URL, switchOnModel } from "../test.setup";
+
+let switchOff: () => void;
+beforeEach(() => {
+  for (const its of ["READER_MODEL", "SENSE_MODEL", "FRIEND_MODEL"]) vi.stubEnv(its, "pretend");
+  switchOff = switchOnModel();
+});
+afterEach(() => {
+  switchOff();
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+});
+
+test("whoever chooses cannot take away the plan for when somebody says no, and that one never stands on top", async () => {
+  const TOP = "Orla lets the plumber in.",
+    IF = "If Orla can’t, the plumber comes at 6 pm.";
+  const day = {
+    ...{
+      now: "8:00",
+      people: [{ name: "Orla", is: "adult", can: "let the plumber in" }],
+      facts: [],
+      away: [],
+      plans: [],
+    },
+    problem: "The plumber comes during the interview.",
+    stops: [
+      { n: 1, title: "Interview", start: "14:00", end: "15:00", who: "you" },
+      {
+        n: 2,
+        title: "Plumber",
+        can: ["Orla"],
+        start: "14:00",
+        end: "15:00",
+        who: "you",
+        wrong: "You are in the interview.",
+      },
+    ],
+  };
+  const way = (says: string, step: object, to: string) => ({
+    ...{ says, steps: [{ n: 2, says, ...step }], open: null },
+    messages: [{ to, asks: true, text: "Is that all right?" }],
+  });
+  vi.stubGlobal("fetch", async (to: unknown, { body }: RequestInit) => {
+    if (!String(to).startsWith(MODEL_URL)) return new Response("{}");
+    const { messages } = JSON.parse(String(body)) as Body,
+      asked = messages[0]!.content,
+      all = JSON.stringify(messages);
+    const what =
+      asked === HOW_TO_READ
+        ? day
+        : asked === HOW_TO_CHOOSE
+          ? // Only the first one is any good to them.
+            {
+              looked: [],
+              best: [1],
+              same: [],
+              bad: [2, 3, 4, 5, 6, 7, 8].map((n) => ({ n, why: "Orla can" })),
+            }
+          : all.includes("If Orla can’t, ")
+            ? way(IF, { do: "move", start: "18:00", end: "19:00" }, "the plumber")
+            : all.includes("The others tell these ways already")
+              ? { says: "", steps: [] }
+              : way(TOP, { do: "give", who: "Orla" }, "Orla");
+    return Response.json({
+      ...answer({ messages: [] }),
+      choices: [
+        { index: 0, finish_reason: "stop", message: { role: "assistant", content: JSON.stringify(what) } },
+      ],
+    });
+  });
+  const a = app(),
+    id = await a.t.mutation(api.days.start, { visitor: ME, midnight: Date.now() - 8 * HOUR });
+  await a.t.mutation(api.words.read.intoDay, {
+    ...{ day: id, visitor: ME },
+    text: "Interview at 2 to 3, plumber at 2 to 3. Orla can let the plumber in.",
+  });
+  await vi.waitFor(async () => expect((await a.view(id)).reading).toBe(false), { timeout: 10_000 });
+  const real = (await a.view(id)).day;
+  const ask = await a.t.mutation(api.ask.start, { day: id, visitor: ME });
+  const seen = await vi.waitFor(
+    async () => {
+      const now = await a.t.query(api.ask.view, { ask, visitor: ME });
+      expect(now.state).toBe("ready");
+      return now;
+    },
+    { timeout: 20_000, interval: 100 },
+  );
+  const told = await Promise.all(
+    seen.agents
+      .toSorted((one, other) => one.rank! - other.rank!)
+      .map(async ({ world }) => wayIn(real, (await a.view(id, { world, visitor: ME })).day)?.says),
+  );
+  expect(told[0]).toBe(TOP);
+  expect(told.at(-1)).toBe(IF);
+});

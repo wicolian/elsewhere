@@ -2,7 +2,17 @@
 // The rules look at thousands of days for this. A mutation is stopped after a second, so it is an action.
 import type { FunctionArgs } from "convex/server";
 import { v } from "convex/values";
-import { canBeOutdone, further, isAlike, isOutdone, outdoing, promise, TEMPERS, trueWay } from "day-rules";
+import {
+  canBeOutdone,
+  further,
+  isAlike,
+  isOutdone,
+  outdoing,
+  promise,
+  TEMPERS,
+  trueWay,
+  wayIn,
+} from "day-rules";
 import type { Day, TemperKey } from "day-rules";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
@@ -177,7 +187,9 @@ function asTold(real: Day, made: Made[], order: Id<"agents">[] = []): Looked[] {
   const place = ({ agent }: Made) => (order.includes(agent) ? order.indexOf(agent) : order.length);
   const told = bestFirst(made, () => true).map((id) => made.find(({ agent }) => agent === id)!);
   if (order.length) told.sort((a, b) => place(a) - place(b));
-  const best = leastLost(told);
+  // "If your neighbour can't" keeps more than the best one at times, and is still only for when that one falls through.
+  const isIf = ({ day }: Made) => /^if /i.test(wayIn(real, day)?.says ?? "");
+  const best = leastLost(told).sort((a, b) => +isIf(a) - +isIf(b));
   const likes = shapesOf(
     real,
     best.map(({ day }) => ({ day, works: true })),

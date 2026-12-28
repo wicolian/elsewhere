@@ -77,8 +77,11 @@ function hoursThatFit(day: Day): string[] {
 /** `isIf`: this one is only for when somebody says no. It is never the one that is told first. */
 export type Spare = { at: number; told: string; isIf: boolean };
 
-/** Who of them looks again, by their places, and what each hears. Nobody, when there is enough to choose from. */
-export function spares(day: Day, ways: readonly (WayOut | null)[]): Spare[] {
+/**
+ * Who of them looks again, by their places, and what each hears. Nobody, when there is enough to choose from. `nobodys`: what
+ * somebody who looked at all the ways would tell nobody.
+ */
+export function spares(day: Day, ways: readonly (WayOut | null)[], nobodys: readonly string[] = []): Spare[] {
   const groups = new Map<string, number[]>();
   ways.forEach((way, at) => {
     if (!way || way.wrong.length) return;
@@ -93,6 +96,7 @@ export function spares(day: Day, ways: readonly (WayOut | null)[]): Spare[] {
     had = JSON.stringify(all.map(([first]) => ways[first!]!.says));
   const hours = hoursThatFit(day),
     fit = hours.length ? ` A clock says that these hours fit with everything else: ${hours.join("; ")}.` : "";
+  const not = nobodys.length ? ` Nobody should be told these: ${JSON.stringify([...new Set(nobodys)])}.` : "";
   const looks = [
     ...(name
       ? [
@@ -105,6 +109,6 @@ export function spares(day: Day, ways: readonly (WayOut | null)[]): Spare[] {
   return looks.slice(0, free.length).map((look, i) => ({
     at: free[i]!,
     isIf: name !== null && i === 0,
-    told: `There is no "yours" this time. The others tell these ways already: ${had} Find another one, that is still missing, so that there is something to fall back on. ${look} Whatever that leaves in trouble is solved too, and every hour fits with what comes before and after it, with twenty minutes for the way.${fit} What nobody would move for you, a school, a court, a train, stays. Only a way that somebody sensible would really follow: when there is none, "steps" is [].`,
+    told: `There is no "yours" this time. The others tell these ways already: ${had} Find another one, that is still missing, so that there is something to fall back on.${not} ${look} Whatever that leaves in trouble is solved too, and every hour fits with what comes before and after it, with twenty minutes for the way.${fit} What nobody would move for you, a school, a court, a train, stays. Only a way that somebody sensible would really follow: when there is none, "steps" is [].`,
   }));
 }

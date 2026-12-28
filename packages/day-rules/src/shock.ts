@@ -60,7 +60,7 @@ export function applyShock(day: Day, shock: Shock): Day {
           ...(rides.has(t.key) && why !== undefined ? { ride: "lost" } : {}),
         };
       }),
-      ...shock.add.map(shift),
+      ...shock.add.map(shift).map((t) => onceFetched(day, t)),
     ]
       .filter((t) => !isSwallowed(day, moves, t))
       .map((t) => (moves.has(t.key) ? t : withoutThem(day, shock, atHomeInstead(day, shock, t)))),
@@ -157,6 +157,17 @@ function tooLate(after: Day, moves: ReadonlyMap<string, unknown>, thing: Thing):
   return next && moves.has(next.key)
     ? { ...thing, stuck: `${upper(nameThing(next))} is before that.` }
     : thing;
+}
+
+/** "She is sick and I need to pick her up from school by 9:30": before that nobody looks after her at home. */
+function onceFetched(day: Day, care: Thing): Thing {
+  if (!care.key.startsWith("care-")) return care;
+  const lift = day.things.find(
+    ({ place, state, title }) =>
+      place === "school" && state === "on" && /^(?:pick|collect|fetch|get) (?:him|her|them)\b/i.test(title),
+  );
+  const from = lift && lift.end + day.travel;
+  return from && from > care.start && from < care.end ? { ...care, start: from } : care;
 }
 
 /** A child who is ill at home is not at school, so nobody brings or fetches them. */

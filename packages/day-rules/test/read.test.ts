@@ -232,3 +232,14 @@ it("'at 2 instead of 5' moves what was at five, and only when one thing was", ()
     starts("Exam at 10, shift from 5 to 9, call at 5 pm. My manager needs me at 2 instead of 5."),
   ).toEqual([10, 17, 17]);
 });
+
+it("somebody ill who still has to be fetched from school is looked after once they are home", () => {
+  const { day, shock } = read(
+    "My daughter is sick and I need to pick her up from school by 9:30. I have a team call at 10.",
+    { minute: 8 * 60 },
+  );
+  const today = applyShock(day, shock!).things.filter(({ state }) => state === "on");
+  const lift = today.find(({ place }) => place === "school")!;
+  expect(lift.end).toBe(9 * 60 + 30);
+  expect(today.find(({ key }) => key === "care-daughter")!.start).toBeGreaterThan(lift.end);
+});

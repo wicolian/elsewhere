@@ -101,7 +101,8 @@ Answer with one JSON object and nothing else.
 {"says":"","steps":[{"n":1,"do":"move|give|place|online|ride|skip|later|shorter|keep|new","says":"","title":null,"start":null,"end":null,"who":null,"with":null,"place":null}],"open":null,"messages":[{"to":"","asks":true,"text":""}]}
 
 ${STEPS}
-- How long a way takes is only a guess when they did not say it. Then it is "about": "Take a taxi at 8 am, about 20 minutes." When something is urgent, they leave right away and not half an hour later: no guess of yours may make them late.
+- How long a way takes is only a guess when they did not say it. Then it is "about": "Take a taxi at 8 am, about 20 minutes." When something is urgent, they leave right away and not half an hour later: no guess of yours may make them late. From one town to another you do not know it at all: give no hour of arrival, and say in "open" that they look up how long the way takes before they count on it.
+- Whoever sits with a child is there before they leave and stays until they are back, with the way there and back in it: for dinner at 7:30 and a film that ends at 11, that is about 7 to 11:30. The step has that "start" and that "end", and the message asks for the same hours.
 - "messages": what they send now, ready to send: one for everybody who has to do something, agree to something or know about it, and for no one else. "to": the name from people, or who it is ("the clinic") when that is nobody there. "asks": true when the plan needs a yes from them: whoever does something for them, comes at another hour, or has to allow it, and always the one who decides that. False when they have offered it themselves already. "text": from "I" to that person, warm and short, at most three sentences: hello with their name, why, and the exact thing you ask or tell, with the hour. Not to small children, and nothing they know already: whoever is only told that all stays as it was booked gets no message.
 
 ${PLAIN}`;

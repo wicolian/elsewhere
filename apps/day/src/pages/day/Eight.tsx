@@ -762,7 +762,7 @@ function Row(props: RowProps) {
             </>
           )}
           <span className="unseen">
-            {madeBy(plan)} {plan.changes.map((c) => c.says).join(" ")}
+            {!pending && [madeBy(plan), ...plan.changes.map((c) => c.says)].join(" ")}
           </span>
         </span>
       </button>

@@ -1,5 +1,5 @@
 // When two plans are the same day. The page and the phone show such a day once, and say who else came to it.
-import { isAlike } from "day-rules";
+import { isAlike, isSameWay } from "day-rules";
 import type { Day } from "day-rules";
 import type { Doc } from "./_generated/dataModel";
 
@@ -12,12 +12,16 @@ export const shapeOf = ({ things }: Day): string =>
     .sort()
     .join("\n");
 
-/** The shape each of these days goes by: its own, or that of the first one before it that a person would call the same day. */
+/**
+ * The shape each of these days goes by: its own, or that of the first one before it that a person would call the same day. On a day
+ * in somebody's own words that is one way out, made of the same changes.
+ */
 export function shapesOf(real: Day, made: { day: Day; works: boolean }[]): string[] {
-  const days: { day: Day; shape: string }[] = [];
+  const days: { day: Day; shape: string }[] = [],
+    isSame = real.friend ? isSameWay : isAlike;
   return made.map(({ day, works }) => {
     const shape = shapeOf(day);
-    const same = works && days.find((one) => isAlike(real, one.day, day));
+    const same = works && days.find((one) => isSame(real, one.day, day));
     if (same) return same.shape;
     if (works) days.push({ day, shape });
     return shape;

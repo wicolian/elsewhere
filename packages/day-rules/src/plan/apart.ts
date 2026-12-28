@@ -50,3 +50,29 @@ const isSamePart = (a: Thing, b: Thing) =>
         a.ride === b.ride &&
         Math.abs(a.start - b.start) < NOTICED &&
         Math.abs(a.end - b.end) < NOTICED)));
+
+/** Ten minutes more or less are no change to anybody. */
+const MOVED = 30;
+const isTouched = (was: Thing | undefined, now: Thing) =>
+  !was ||
+  was.state !== now.state ||
+  was.doer !== now.doer ||
+  was.where !== now.where ||
+  was.ride !== now.ride ||
+  Math.abs(was.start - now.start) >= MOVED ||
+  Math.abs(was.end - now.end) >= MOVED;
+const touched = (before: Day, after: Day): string =>
+  after.things
+    .filter((now) =>
+      isTouched(
+        before.things.find(({ key }) => key === now.key),
+        now,
+      ),
+    )
+    .map(({ key }) => key)
+    .sort()
+    .join("\n");
+
+/** One way out: the day looks alike, and it is made of the same changes. Whoever moves lunch too asks somebody else for something else. */
+export const isSameWay = (before: Day, a: Day, b: Day): boolean =>
+  isAlike(before, a, b) && touched(before, a) === touched(before, b);

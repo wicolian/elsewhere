@@ -3,13 +3,18 @@ import {
   doesThing,
   inside,
   list,
+  measure,
   nameOf,
   originOf,
+  TEMPERS,
   toTell,
+  unheard,
   upper,
   wayIn,
   wayThere,
   type Day,
+  type Measure,
+  type TemperKey,
   type Thing,
   type Unkept,
 } from "day-rules";
@@ -51,10 +56,13 @@ const named = (day: Day, letters: { to: string }[]) =>
 
 /** Who has to say yes, in a word or two. */
 export function askedIn(real: Day, day: Day, { letters }: Plan): string {
-  const names = named(
-    day,
-    letters.filter((l) => l.asks),
-  );
+  const names = [
+    ...named(
+      day,
+      letters.filter((l) => l.asks),
+    ),
+    ...agreeing(real, day, letters),
+  ];
   if (names.length) return "Asks " + list(names);
   const yours = tellsOf(real, day);
   return yours ? upper(yours) : "Asks nobody";
@@ -65,6 +73,34 @@ function tellsOf(real: Day, day: Day): string | null {
     .filter(({ says }) => says.startsWith("Tell "))
     .map(({ who }) => who);
   return who.length ? `you tell ${list(some([...new Set(who)], 2))}` : null;
+}
+
+/**
+ * On a day of your own: whoever has a part in something that gets another hour has to agree, also when the plan has no message for
+ * them. The dentist never gets one.
+ */
+function agreeing(real: Day, day: Day, letters: Plan["letters"]): string[] {
+  if (!real.friend) return [];
+  const isMoved = (key: string) => {
+    const was = real.things.find((one) => one.key === key),
+      now = day.things.find((one) => one.key === key);
+    return !!was && now?.state === "on" && (now.start !== was.start || now.place !== was.place);
+  };
+  const friends = day.things
+    .filter(({ key }) => isMoved(key))
+    .flatMap((one) => one.with)
+    .filter((who) => !letters.some(({ to }) => to === who))
+    .filter((who) => ["adult", "desk"].includes(day.people.find(({ key }) => key === who)?.role ?? ""));
+  const outside = new Map<string, string>();
+  for (const { who, news } of unheard(real, day)) outside.set(news[0]!.now.key, who);
+  for (const { who, thing, says } of toTell(real, day)) if (says.startsWith("Tell ")) outside.set(thing, who);
+  return [
+    ...named(
+      day,
+      [...new Set(friends)].map((to) => ({ to })),
+    ),
+    ...new Set([...outside].filter(([thing]) => isMoved(thing)).map(([, who]) => who)),
+  ];
 }
 
 /** Every thing that changes in a few words. What is too small to say is left out. */
@@ -199,11 +235,12 @@ export function reasons(real: Day, day: Day, plan: Plan, isWhole: boolean, said:
     care.length || short.length || lost.length
       ? short
       : plan.changes.slice(0, 2).map(({ says }) => says.replace(/\.$/, ""));
-  const asks = named(
-    day,
-    plan.letters.filter((l) => l.asks),
-  );
-  const tells = plan.letters.length - asks.length,
+  const asked = named(
+      day,
+      plan.letters.filter((l) => l.asks),
+    ),
+    asks = [...asked, ...agreeing(real, day, plan.letters)];
+  const tells = plan.letters.length - asked.length,
     yours = tellsOf(real, day);
   const few = (label: string, all: string[]): Reason => {
     const most = isWhole || all.length <= FEW + 1 ? all.length : FEW;
@@ -261,11 +298,37 @@ function helpersIn(real: Day, day: Day): { to: string }[] {
     .map(({ doer }) => ({ to: doer! }));
 }
 
-/** On a day of your own the best way out may need nobody, whoever thought of it. "Ask for help" would promise the opposite. */
-export const planName = (real: Day, day: Day, { key, name, letters }: Plan): string =>
-  key === "ask" && real.friend && !letters.some((l) => l.asks) && !helpersIn(real, day).length
-    ? "No help needed"
-    : name;
+/** What a planner did when its day is not what its name promises. */
+const INSTEAD: Partial<Record<TemperKey, (m: Measure) => string>> = {
+  ask: () => "No help needed",
+  keep: ({ later, dropped }) => {
+    const gone = later + dropped;
+    if (!gone) return "Hand over the big one";
+    const things = `${count(gone).toLowerCase()} ${gone > 1 ? "things" : "thing"}`;
+    return dropped ? `Let ${things} go` : `Let ${things} wait`;
+  },
+  big: () => "The big one gives way",
+  home: () => "You still go out",
+  room: () => "A tight fit",
+  evening: ({ endsAt }) => `Done by ${clock(endsAt)}`,
+  people: () => "Somebody has to wait",
+};
+
+/**
+ * On a day of your own nobody has to act a part, so the best way out of "Keep every promise" may put lunch off. Its name
+ * then says what the plan really does, counted in its day.
+ */
+export function planName(
+  real: Day,
+  day: Day,
+  { key, name, letters }: Pick<Plan, "key" | "name" | "letters">,
+) {
+  const temper = real.friend && TEMPERS.find((one) => one.key === key);
+  if (!temper) return name;
+  if (key === "ask" && (letters.some((l) => l.asks) || helpersIn(real, day).length)) return name;
+  const m = measure(real, day);
+  return key !== "ask" && temper.keeps(m) ? name : (INSTEAD[temper.key]?.(m) ?? name);
+}
 
 /** On a day of your own, when no message asks anybody: "nobody" is only said when it is true. */
 function whoHears(real: Day, day: Day, { letters }: Plan): Reason {

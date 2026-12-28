@@ -1,4 +1,5 @@
 // When most of the eight came to the same way out, some of them look once more: for the day on which that one falls through.
+import { isSameWay } from "../plan/apart.ts";
 import { hourOf, problems } from "../problems.ts";
 import type { Day, Step, Thing } from "../types.ts";
 import { clock, inside } from "../words.ts";
@@ -9,19 +10,6 @@ import type { WayOut } from "./way.ts";
 /** So many ways out to choose between are enough. */
 const ENOUGH = 3;
 const HALF_AN_HOUR = 30;
-
-/** What somebody sees of a way on the day. Ten minutes more or less are no other way. */
-function seen(day: Day, { steps }: WayOut): string {
-  const was = new Map(day.things.map((one) => [one.key, look(one)]));
-  return followed(day, steps)
-    .day.things.map((one) => [one.key, look(one)] as const)
-    .filter(([key, now]) => was.get(key) !== now)
-    .map((one) => one.join(" "))
-    .toSorted()
-    .join("\n");
-}
-const look = ({ state, doer, place, start }: Thing) =>
-  state === "on" ? [doer, place, Math.round(start / HALF_AN_HOUR)].join(" ") : state;
 
 /** Whose yes it hangs on, or who does it. */
 function hangsOn(day: Day, steps: readonly Step[]): string | null {
@@ -109,13 +97,16 @@ export function movedAnyway(day: Day, { stays }: Spare, way: WayOut): string[] {
  * somebody who looked at all the ways would tell nobody.
  */
 export function spares(day: Day, ways: readonly (WayOut | null)[], nobodys: readonly string[] = []): Spare[] {
-  const groups = new Map<string, number[]>();
+  // As the page counts them. Or nobody looks again, and there is less to choose from than anybody thought.
+  const groups: { after: Day; from: number[] }[] = [];
   ways.forEach((way, at) => {
     if (!way || way.wrong.length) return;
-    const is = seen(day, way);
-    groups.set(is, [...(groups.get(is) ?? []), at]);
+    const after = followed(day, way.steps).day,
+      same = groups.find((one) => isSameWay(day, one.after, after));
+    if (same) same.from.push(at);
+    else groups.push({ after, from: [at] });
   });
-  const all = [...groups.values()].toSorted((a, b) => b.length - a.length),
+  const all = groups.map(({ from }) => from).toSorted((a, b) => b.length - a.length),
     [most] = all;
   if (!most || all.length >= ENOUGH) return [];
   const free = [...ways.keys()].filter((at) => !all.some(([first]) => first === at)),

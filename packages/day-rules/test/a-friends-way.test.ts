@@ -11,6 +11,7 @@ import {
   followed,
   ideasOf,
   isAnotherDay,
+  isSameWay,
   movedAnyway,
   problems,
   pull,
@@ -554,4 +555,21 @@ test("when somebody says no to another hour, the plan for that does not move it 
   expect(movedAnyway(before, first!, earlier("16:30", false)).join()).toContain("stays at 6 pm");
   const later = wayOf(before, plan([{ n: 2, do: "later", says: "Parents evening waits." }]), true)!;
   expect(movedAnyway(before, first!, later)).toEqual([]);
+});
+
+test("whoever moves lunch too has another way out, and half an hour on either side has not", () => {
+  const talk = stop("talk", "Client presentation", 15 * 60, "you"),
+    errand = stop("errand", "Collect the suit", 15 * 60, "you", { where: "Shop" }),
+    lunch = stop("lunch", "Lunch with Orla", 12 * 60, "you", { with: ["orla"], where: "Cafe" });
+  const before = day([lunch, talk, errand]),
+    made = (...steps: [number, string][]) =>
+      wayOf(before, plan(steps.map(([n, start]) => ({ n, do: "move", start, says: `At ${start}.` }))), true)!,
+    after = (way: ReturnType<typeof made>) => followed(before, way.steps).day;
+  const alone = made([3, "17:00"]),
+    sooner = made([3, "16:40"]),
+    withLunch = made([3, "17:00"], [1, "11:00"]);
+  expect(isSameWay(before, after(alone), after(sooner))).toBe(true);
+  expect(isSameWay(before, after(alone), after(withLunch))).toBe(false);
+  // Those are two ways and not three, so somebody looks again.
+  expect(spares(before, [alone, sooner, withLunch, alone]).length).toBeGreaterThan(0);
 });

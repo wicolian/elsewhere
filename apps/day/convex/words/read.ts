@@ -18,6 +18,7 @@ import {
   QUESTIONS,
   whatForIn,
   wishesIn,
+  withEnds,
 } from "day-rules";
 import type { Day, Does, Question, Shock, Thing } from "day-rules";
 import type { MutationCtx } from "../_generated/server";
@@ -331,7 +332,7 @@ export const befriend = internalMutation({
       await ctx.db.patch("days", row._id, { midnight: row.midnight + A_DAY });
       before = { ...before, minute: before.minute - 24 * 60 };
     }
-    const after = befriended(before, friend);
+    const after = befriended(before, withEnds(before, friend, reading.text));
     await save(
       ctx,
       row,

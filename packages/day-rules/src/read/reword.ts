@@ -53,9 +53,34 @@ const wide = (said: string) =>
 export const narrow = (said: string) =>
   said.replace(/[０-９Ａ-Ｚａ-ｚ]/g, (one) => String.fromCodePoint(one.codePointAt(0)! - WIDE));
 
+const THE_HOUR = String.raw`\d{1,2}(?:[:.]\d{2})?(?: ?[ap]\.?m\b\.?)?`;
+/**
+ * "5 pm collect the dry cleaning before the shop closes at 6": it is at five, and that the shop closes later changes nothing. Read
+ * as an hour of its own, it is the same errand twice. Without an hour before it, the closing hour says until when it can be.
+ */
+const CLOSES_LATER = new RegExp(
+  String.raw`(?<=^|[.;!?\n] ?)(?<it>[^.;!?\n]*?\b(?<at>${THE_HOUR})(?![\d:])[^.;!?\n\d]*?)(?<why>,? (?:(?:because|as|since|and|but) )?(?<before>before )?(?:the |my |our |their )?(?:(?!before\b)[\p{L}'’]+ ){0,2}?(?:[\p{L}'’]+|they|it) (?:closes?|shuts?)(?: up)? (?:at |by )?(?<closes>${THE_HOUR}))(?=\s*(?:$|[.;!?\n]))`,
+  "giu",
+);
+const AN_ERRAND =
+  /\b(?:pick(?:ing)? up|collect(?:ing)?|get|getting|buy(?:ing)?|send(?:ing)?|post(?:ing)?|drop(?:ping)?|return(?:ing)?|fetch(?:ing)?|take|taking|bring(?:ing)?)\b/i;
+const HALF_A_DAY = 12 * 60;
+/** Minutes on the face of a clock: whether it is morning or evening is often not said. */
+const onTheClock = (hour: string): number => {
+  const [, h, m = "0"] = /^(\d+)(?:[:.](\d+))?/.exec(hour)!;
+  return (Number(h) * 60 + Number(m)) % HALF_A_DAY;
+};
+
 /** `titles`: what the day has already, when this is news about a day we know. */
 export const reworded = (text: string, titles: readonly string[] = []): string =>
   text
+    .replace(CLOSES_LATER, (all, ...found) => {
+      const { it, at, why, before, closes } = found.at(-1) as Record<string, string | undefined>;
+      const isLater = (onTheClock(closes!) - onTheClock(at!) + HALF_A_DAY) % HALF_A_DAY <= HALF_A_DAY / 2;
+      return isLater && at !== closes && (before || AN_ERRAND.test(it!))
+        ? it! + " ".repeat(why!.length)
+        : all;
+    })
     .replace(CAN_ONLY, (all, ...found) => {
       const { who, of, hour } = found.at(-1) as { who: string; of?: string; hour: string };
       const it = waitsFor(of ?? who, [...titles, text.slice(0, text.indexOf(all))].join(". "));

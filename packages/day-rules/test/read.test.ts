@@ -243,3 +243,19 @@ it("somebody ill who still has to be fetched from school is looked after once th
   expect(lift.end).toBe(9 * 60 + 30);
   expect(today.find(({ key }) => key === "care-daughter")!.start).toBeGreaterThan(lift.end);
 });
+
+it("the hour a shop closes is no second errand next to the hour they go there", () => {
+  const starts = (text: string) =>
+    read(text, { minute: 8 * 60 }).day.things.map(({ title, start }) => [title, start / 60]);
+  expect(starts("Client call at 3 pm. 5 pm collect dry cleaning before the shop closes at 6.")).toEqual([
+    ["Client call", 15],
+    ["Collect dry cleaning", 17],
+  ]);
+  expect(starts("5 pm pick up the parcel, the post office closes at 6")).toEqual([
+    ["Pick up the parcel", 17],
+  ]);
+  // With no hour of its own it still has to be done by then.
+  expect(
+    read("Collect the dry cleaning before the shop closes at 6 pm.", { minute: 480 }).day.things,
+  ).toEqual([expect.objectContaining({ end: 18 * 60 })]);
+});

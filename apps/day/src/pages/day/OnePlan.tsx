@@ -2,6 +2,7 @@ import { agree, clock, nameThing, problems, pull, upper, type Day, type Thing } 
 import { useEffect, useRef, useState } from "react";
 import type { DayApp, Plan } from "../../live/types";
 import { Notice } from "../../ui/Notice";
+import { planName } from "./captions";
 import { Change } from "./Change";
 import { Landscape, Where } from "./Landscape";
 import { Planner, speaks } from "./Planner";
@@ -66,7 +67,7 @@ export function OnePlan({ app, real, plan, straight = false, back }: Props) {
         <button className="quiet return" onClick={back}>
           All plans
         </button>
-        <h1>{plan.name}</h1>
+        <h1>{plan.doing === null ? planName(real, day, plan) : plan.name}</h1>
         <p role="status">
           {plan.doing ?? (mine ? "Drag a building to change its time." : "Walk through the plan.")}
         </p>

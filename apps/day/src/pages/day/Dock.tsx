@@ -201,7 +201,7 @@ export function Answers({ app }: { app: DayApp }) {
         ))}
         {calendar && <YourCalendar calendar={calendar} />}
       </ul>
-      {mine && <Tell app={app} act="Add change" hint="Something else went wrong?" />}
+      {mine && <Tell app={app} act="Add change" hint="What else went wrong?" />}
     </section>
   );
 }

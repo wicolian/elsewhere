@@ -242,14 +242,25 @@ export function reasons(real: Day, day: Day, plan: Plan, isWhole: boolean, said:
   ].filter(({ says }) => says);
 }
 
-/** On a day of your own, when no message asks anybody: "nobody" is only said when it is true. */
-function whoHears(real: Day, day: Day, { letters }: Plan): Reason {
+/** Who does something now that was not theirs before. */
+function helpersIn(real: Day, day: Day): { to: string }[] {
   const was = new Map(real.things.map((one) => [one.key, one.doer]));
-  const helps = day.things
+  return day.things
     .filter(
       ({ key, doer, state }) => state === "on" && doer !== null && doer !== "you" && was.get(key) !== doer,
     )
     .map(({ doer }) => ({ to: doer! }));
+}
+
+/** On a day of your own the best way out may need nobody, whoever thought of it. "Ask for help" would promise the opposite. */
+export const planName = (real: Day, day: Day, { key, name, letters }: Plan): string =>
+  key === "ask" && real.friend && !letters.some((l) => l.asks) && !helpersIn(real, day).length
+    ? "No help needed"
+    : name;
+
+/** On a day of your own, when no message asks anybody: "nobody" is only said when it is true. */
+function whoHears(real: Day, day: Day, { letters }: Plan): Reason {
+  const helps = helpersIn(real, day);
   if (helps.length)
     return { label: "Works if", says: `${upper(list([...new Set(named(day, helps))]))} can do it` };
   const yours = tellsOf(real, day);

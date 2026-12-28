@@ -22,7 +22,7 @@ import { rivalOf } from "./against";
 import { Mugshot, Pitch } from "./Crew";
 import { Tell } from "./Dock";
 import { Ruler } from "./Ruler";
-import { askedIn, canBeKept, reasons } from "./captions";
+import { askedIn, canBeKept, planName, reasons } from "./captions";
 import { rowBox, topBox, useSize } from "./measure";
 import { useStill } from "./still";
 import { Stuck } from "./Stuck";
@@ -473,6 +473,7 @@ function Best(props: BestProps) {
   // While it works you see the copy it works on, as in the rows. What it said before is no longer so.
   const { plan, day, real: then } = pending && had && !live ? had : { plan: fresh, day: live ?? real, real };
   const isHere = !!live || !!had;
+  const name = isHere && !pending ? planName(then, day, plan) : plan.name;
   const { width } = useSize();
   const box = topBox(width);
   const { land, w, line } = box;
@@ -523,7 +524,7 @@ function Best(props: BestProps) {
       <div className="why">
         <small>
           {argued && <Mugshot of={plan.key} />}
-          <b>{plan.name}</b>
+          <b>{name}</b>
         </small>
         <h2 className="own">
           {/* What it says first is shorter or longer than this. Nothing below may move for that. */}
@@ -531,7 +532,7 @@ function Best(props: BestProps) {
             {pending ? (
               "Finding a new way"
             ) : (
-              <Words says={words ?? plan.name} lasts={told && told.says === words ? told.lasts : null} />
+              <Words says={words ?? name} lasts={told && told.says === words ? told.lasts : null} />
             )}
           </span>
           {told && told.says !== words && (
@@ -616,7 +617,8 @@ function Row(props: RowProps) {
   const there = useSeen(props),
     day = there ?? real;
   const { land, line, names, w, mobile } = box;
-  const pending = plan.doing !== null;
+  const pending = plan.doing !== null,
+    name = there && !pending ? planName(real, there, plan) : plan.name;
   const model = useMemo(
     () =>
       arrange(land, day, { real, span, ...(top && !pending ? { changed: differing(real, top, day) } : {}) }),
@@ -635,11 +637,11 @@ function Row(props: RowProps) {
   const gives = props.isRest
     ? "The rest of your day works"
     : isBack
-      ? plan.name
+      ? name
       : // On a typed day the plan has a sentence of its own, and it is better than one made from titles. Before our pick is
         // there no plan can be held against it, and then what it does says more than its name, which stands above.
-        (real.friend && mark) || (trade?.gives ?? mark ?? plan.name);
-  const own = props.isBack && !isBack ? askedIn(real, day, plan) : mark === gives ? plan.name : mark;
+        (real.friend && mark) || (trade?.gives ?? mark ?? name);
+  const own = props.isBack && !isBack ? askedIn(real, day, plan) : mark === gives ? name : mark;
   const look = (pending ? " working" : "") + (isBack ? " back" : "");
   if (mobile) {
     return (
@@ -658,8 +660,8 @@ function Row(props: RowProps) {
         >
           <Mugshot of={plan.key} />
           <span>
-            <strong className={wrong ? "warning" : ""}>{pending ? plan.name : (wrong ?? gives)}</strong>
-            <small>{pending ? plan.doing : wrong ? plan.name : (missed ?? own)}</small>
+            <strong className={wrong ? "warning" : ""}>{pending ? name : (wrong ?? gives)}</strong>
+            <small>{pending ? plan.doing : wrong ? name : (missed ?? own)}</small>
           </span>
           {!pending && (
             <svg viewBox="0 0 20 20" aria-hidden="true">
@@ -723,7 +725,7 @@ function Row(props: RowProps) {
       >
         <span className="row-name" style={{ width: names }}>
           <Mugshot of={plan.key} />
-          <small>{plan.name}</small>
+          <small>{name}</small>
           {pending ? (
             <span>{plan.doing}</span>
           ) : (
@@ -732,7 +734,7 @@ function Row(props: RowProps) {
               {missed && !wrong ? (
                 <span className="warning">{missed}</span>
               ) : (
-                !wrong && own !== plan.name && <span>{own}</span>
+                !wrong && own !== name && <span>{own}</span>
               )}
               {!wrong && same.length > 0 && <small>{agree(same)}</small>}
             </>

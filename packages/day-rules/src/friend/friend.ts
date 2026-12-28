@@ -183,7 +183,7 @@ export function minuteOf(time: string): Minute | null {
   const at = Number(hour) * 60 + Number(minute);
   return at <= LATEST ? at : null;
 }
-const asTime = (at: Minute) =>
+export const asTime = (at: Minute) =>
   `${String(Math.floor(at / 60)).padStart(2, "0")}:${String(at % 60).padStart(2, "0")}`;
 const slug = (text: string) =>
   text

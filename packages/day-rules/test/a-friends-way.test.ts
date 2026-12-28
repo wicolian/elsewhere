@@ -17,6 +17,7 @@ import {
   TEMPERS,
   toTell,
   wayOf,
+  withEnds,
 } from "../src/index.ts";
 import type { Block, Day, Person, Thing } from "../src/index.ts";
 
@@ -486,4 +487,30 @@ test("a taxi to another town is not quicker than the train that it stands for", 
   );
   expect(taxi("Take a taxi to Leeds right away.")).toEqual([]);
   expect(taxi("Take a taxi at 10 am, about 90 minutes.")).toEqual([]);
+});
+
+test("an end that they say themselves is on the day, also when whoever read it forgot to write it down", () => {
+  const call = stop("client-call", "Client call", 15 * 60, "you", { place: "online", where: "Online" }),
+    lunch = stop("lunch", "Lunch with Nina", 13 * 60, "you");
+  const today = day([lunch, call]);
+  /** Read again, and the hours are the old ones. */
+  const endsAt = (said: string, end = "16:00") => {
+    const read = asFriend(
+      JSON.stringify({
+        ...{ now: null, people: [], facts: [], away: [], plans: [], problem: "The call runs until 6 pm." },
+        stops: [
+          { n: 1, title: "Lunch with Nina", start: "13:00", end: "14:00", who: "you" },
+          { n: 2, title: "Client call", start: "15:00", end, kind: "online", who: "you" },
+        ],
+      }),
+    )!;
+    return befriended(today, withEnds(today, read, said)).things.map((one) => one.end / 60);
+  };
+  expect(endsAt("The client call now runs from 3 pm until 6 pm. The shop closes at 6 pm.")).toEqual([14, 18]);
+  expect(endsAt("My client call has been extended to 5:30")).toEqual([14, 17.5]);
+  // Whoever read it thought of another end, or nobody said it for sure, or it is about something else.
+  expect(endsAt("The client call now runs from 3 pm until 6 pm.", "17:45")).toEqual([14, 17.75]);
+  expect(endsAt("If the client call runs until 6, I miss the shop.")).toEqual([14, 16]);
+  expect(endsAt("The client call might go on until 6.")).toEqual([14, 16]);
+  expect(endsAt("The match runs until 6 pm.")).toEqual([14, 16]);
 });

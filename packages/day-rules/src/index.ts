@@ -92,6 +92,7 @@ export type { Settled } from "./told/settle.ts";
 export * from "./team/index.ts";
 export { beginningOf, beginningsOf } from "./friend/begin.ts";
 export { asFriend, asPlans, befriended, isAnotherDay, suggested, toldAgain } from "./friend/friend.ts";
+export { withEnds } from "./friend/ends.ts";
 export type { Friend } from "./friend/friend.ts";
 export { followed } from "./friend/change.ts";
 export { wayIn } from "./friend/tells.ts";

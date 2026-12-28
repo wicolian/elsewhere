@@ -106,7 +106,8 @@ export function Broken({ app, solve }: { app: DayApp; solve(): void }) {
     <section className="dock" aria-label="What no longer works">
       <div className="acts">
         <button className="go" onClick={solve}>
-          {app.plans ? "See plans again" : "Find eight plans"}
+          {/* On a day of your own there may be fewer than eight good ways. Then nobody promises eight. */}
+          {app.plans ? "See plans again" : sample ? "Find eight plans" : "Ask eight planners"}
         </button>
         {sample && (
           <button className="quiet" onClick={app.restart}>

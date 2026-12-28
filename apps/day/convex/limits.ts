@@ -58,6 +58,8 @@ export const TOKENS_TO_THINK = 3_000;
 /** One way out of it, as steps, and then one look at all eight. */
 export const TOKENS_PER_WAY = 1_600,
   WAY_MS = 14_000,
+  /** Another one, for when the first falls through. Nobody waits long for that. */
+  SPARE_WAY_MS = 5_000,
   CHOOSE_MS = 11_000;
 /** What one look at that day says about each part of it. */
 export const TOKENS_PER_SENSE = 3_000;

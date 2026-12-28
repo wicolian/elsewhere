@@ -103,5 +103,6 @@ export {
   ONCE_MORE,
   TOLD_MORE,
 } from "./friend/prompt.ts";
+export { spares } from "./friend/spare.ts";
 export { chosenOrder, eased, ideasOf, orderOf, sideBySide, wayOf } from "./friend/way.ts";
 export type { WayOut } from "./friend/way.ts";

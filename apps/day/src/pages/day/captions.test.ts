@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { told } from "./captions";
+import { isSaid, told } from "./captions";
 
 const taxi = (goal: string) => ({ kind: "ride" as const, says: `You take a taxi to ${goal}.` });
 
@@ -14,4 +14,11 @@ test("whoever takes four taxis reads that once, and nothing else is lost", () =>
   expect(told([taxi("the gym"), back, taxi("lunch"), taxi("dinner")])).toEqual([
     "You take a taxi to all four places.",
   ]);
+});
+
+test("does not say below the headline what the headline has just said, unless there is an hour in it that is new", () => {
+  const headline = "Your neighbour lets the plumber in at 2 pm while you do the interview";
+  expect(isSaid("Your neighbour lets the plumber in at 2 pm.", headline)).toBe(true);
+  expect(isSaid("Your neighbour lets the plumber in at 3 pm.", headline)).toBe(false);
+  expect(isSaid("Pick up Sam from school by taxi.", headline)).toBe(false);
 });

@@ -117,6 +117,25 @@ export function told(steps: Step[]): string[] {
         : `${way} to all ${count(goals.length).toLowerCase()} places.`,
   );
 }
+/** So much of a sentence was in the headline already. */
+const MOST = 0.55;
+const wordsOf = (says: string) => says.toLowerCase().match(/[\p{L}]{4,}|\d[\d:]*/gu) ?? [];
+/** Whether the headline said it already. An hour that was not in it is always news. */
+export function isSaid(step: string, headline: string): boolean {
+  const had = new Set(wordsOf(headline)),
+    all = wordsOf(step);
+  const news = all.filter((one) => !had.has(one));
+  return all.length > 0 && !news.some((one) => /\d/.test(one)) && news.length <= all.length * (1 - MOST);
+}
+/** What goes on as it was. "Do the interview as planned" is no change. */
+const isAsBefore = (real: Day, day: Day, key: string): boolean => {
+  const was = real.things.find((one) => one.key === key),
+    now = day.things.find((one) => one.key === key);
+  const look = ({ state, start, end, doer, where, ride, with: others }: Thing) =>
+    [state, start, end, doer, where, ride, ...others].join("|");
+  return !!was && !!now && look(was) === look(now);
+};
+
 function brief(day: Day, kind: Plan["changes"][number]["kind"], t: Thing): string | null {
   const label = title(t);
   switch (kind) {
@@ -192,7 +211,8 @@ export function reasons(real: Day, day: Day, plan: Plan, isWhole: boolean, said:
     return { label, says: more ? all.slice(0, most).join(", ") : list(all), more };
   };
   // On a day of your own whoever thought of the plan has said every step of it in a sentence.
-  const steps = real.friend ? told(plan.changes.filter(({ thing }) => !isLost.has(thing))) : [],
+  const news = plan.changes.filter(({ thing }) => !isLost.has(thing) && !isAsBefore(real, day, thing)),
+    steps = real.friend ? told(news).filter((one) => !isSaid(one, said)) : [],
     most = isWhole || steps.length <= STEPS + 1 ? steps.length : STEPS;
   return [
     few("Stays", inLine(stays)),

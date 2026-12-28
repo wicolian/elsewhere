@@ -175,12 +175,15 @@ export function Eight(props: Props) {
   for (const way of rows) {
     const mine = trades.get(way.plan.key),
       its = idea(way.plan);
-    if (mine?.isSame || (its && its === idea(first))) {
+    // Whoever chose the best one has read them all, and put those that say the same behind one sentence. The plumber at five is
+    // another way than the neighbour at two, although nothing has to give for either.
+    const isHere = !!its && !!idea(first);
+    if (isHere ? its === idea(first) : mine?.isSame) {
       alike.push(way.plan, ...way.same);
       continue;
     }
     const like =
-      mine && shown.find(({ plan }) => isLike(mine, trades.get(plan.key)) || (its && its === idea(plan)));
+      mine && shown.find(({ plan }) => (isHere ? its === idea(plan) : isLike(mine, trades.get(plan.key))));
     if (like) like.same = [...like.same, way.plan, ...way.same];
     else shown.push({ ...way });
   }

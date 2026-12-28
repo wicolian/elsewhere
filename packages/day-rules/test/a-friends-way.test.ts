@@ -13,6 +13,7 @@ import {
   isAnotherDay,
   problems,
   pull,
+  spares,
   TEMPERS,
   toTell,
   wayOf,
@@ -409,4 +410,48 @@ test("taking the next flight is no fault of a plan when theirs was cancelled", (
   });
   const next = plan([{ n: 1, do: "move", start: "20:00", end: "21:30", says: "Take the flight at 8 pm" }]);
   expect(wayOf(day([flight]), next)?.wrong).toEqual([]);
+});
+
+const call = stop("call", "Interview on Zoom", 14 * 60, "you", { stuck: "The plumber comes then." }),
+  plumber = stop("plumber", "Plumber comes", 14 * 60, "you", {
+    firm: ["time"],
+    stuck: "You are in the interview.",
+  }),
+  school = stop("school", "Pick up Sam", 16 * 60, "you", { firm: ["time", "place"], where: "School" });
+
+test("when all of them count on the same person, some look again for the day on which that person says no", () => {
+  const before = day([call, plumber, school]);
+  const ask = [{ to: "Orla", asks: true, text: "Could you let the plumber in at 2?" }];
+  const theirs = wayOf(
+    before,
+    plan([{ n: 2, do: "give", who: "Orla", says: "Orla lets the plumber in." }], ask),
+  )!;
+  const again = spares(before, Array(8).fill(theirs));
+  expect(again.map(({ isIf }) => isIf)).toEqual([true, false, false]);
+  expect(again.every(({ at }) => at > 0)).toBe(true);
+  expect(again[0]!.told).toContain("If Orla can’t, ");
+  // At 3 the interview would end when Sam already waits, twenty minutes away.
+  expect(again[0]!.told).toContain(
+    "“Interview on Zoom” at 12:30 pm or at 5:30 pm; “Plumber comes” at 12:30 pm or at 5:30 pm",
+  );
+});
+
+test("nobody looks again while there is enough to choose from", () => {
+  const before = day([call, plumber, school]),
+    way = (step: object) => wayOf(before, plan([{ says: "It moves.", ...step }]), true);
+  const three = [
+    way({ n: 2, do: "give", who: "Orla" }),
+    way({ n: 1, do: "move", start: "12:00", end: "13:00" }),
+    way({ n: 2, do: "later" }),
+  ];
+  expect(three.map((one) => one?.wrong)).toEqual([[], [], []]);
+  expect(spares(before, [...three, ...three])).toEqual([]);
+  expect(spares(before, [three[0]!, three[0]!, three[1]!]).length).toBeGreaterThan(0);
+});
+
+test("a way for when somebody says no is never the one that is told first", () => {
+  const before = day([call, plumber, school]),
+    way = wayOf(before, plan([{ n: 2, do: "later", says: "The plumber waits." }]), true)!;
+  const written = JSON.stringify({ best: [2, 1, 3], same: [[2, 3]], bad: [] });
+  expect(chosenOrder(written, [way, way, way], [1])).toEqual({ best: [0, 2, 1], bad: [], same: [[2, 1]] });
 });

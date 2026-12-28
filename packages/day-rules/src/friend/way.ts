@@ -8,7 +8,8 @@ import { asPlans, hasRefused, jsonIn, suggested, whoIs } from "./friend.ts";
 /** `wrong`: what could not be done, and what does not work in the hours. */
 export type WayOut = Suggestion & { wrong: string[] };
 
-export function wayOf(day: Day, written: string): WayOut | null {
+/** `isSpare`: for when the first way falls through. Then an hour that others set may be asked for as well. */
+export function wayOf(day: Day, written: string, isSpare = false): WayOut | null {
   const [plan] = asPlans([jsonIn(written)]);
   if (!plan?.steps.length) return null;
   const way = suggested(day, plan),
@@ -21,7 +22,7 @@ export function wayOf(day: Day, written: string): WayOut | null {
     wrong: [
       ...refused,
       ...problems(after, day).map(({ says }) => says),
-      ...moved(day, after),
+      ...(isSpare ? [] : moved(day, after)),
       ...taken(day, after),
     ],
   };
@@ -102,22 +103,24 @@ function taken(day: Day, after: Day): string[] {
     );
 }
 
+/** Something else that the same person is in at that hour. */
+export const beside = (one: Thing, all: readonly Thing[]): boolean =>
+  all.some(
+    (other) =>
+      other.key !== one.key &&
+      other.state === "on" &&
+      (other.doer === one.doer || other.with.includes(one.doer!)) &&
+      other.start < one.end &&
+      other.end > one.start,
+  );
+
 /**
  * The school meeting could not happen because the job in Douglas is at the same hour. Now that the job is moved it can, also
  * when the planner forgot to say so.
  */
-function withFreed(day: Day, steps: Step[]): Step[] {
+export function withFreed(day: Day, steps: Step[]): Step[] {
   const touched = new Set(steps.map(({ thing }) => thing)),
     { day: after } = followed(day, steps);
-  const beside = (one: Thing, all: readonly Thing[]) =>
-    all.some(
-      (other) =>
-        other.key !== one.key &&
-        other.state === "on" &&
-        (other.doer === one.doer || other.with.includes(one.doer!)) &&
-        other.start < one.end &&
-        other.end > one.start,
-    );
   const freed = day.things.filter(
     (one) =>
       one.stuck !== null &&
@@ -201,26 +204,29 @@ function chosenFrom(written: string, many: number): Order | null {
 /** `same`: the ways that only use other words, in groups, with the one that is told first. */
 type Order = { best: number[]; bad: number[]; same?: number[][] };
 /** Without somebody who chose, the clock says who is first: whoever leaves the least wrong. */
-export const orderOf = (ways: readonly WayOut[]): Order => ({
+export const orderOf = (ways: readonly WayOut[], ifs: readonly number[] = []): Order => ({
   best: ways
     .map(({ wrong, open }, at) => ({ at, left: wrong.length + (open ? 1 : 0) }))
-    .toSorted((a, b) => a.left - b.left)
+    .toSorted((a, b) => +ifs.includes(a.at) - +ifs.includes(b.at) || a.left - b.left)
     .map(({ at }) => at),
   bad: [],
 });
 
 /**
  * In the order of whoever looked at all of them. Of those, one that the clock finds a fault with goes last. What a way admits
- * itself is no fault: the honest one said what it costs, and the one that leaves a dying father at 9:40 did not.
+ * itself is no fault: the honest one said what it costs, and the one that leaves a dying father at 9:40 did not. `ifs`: the
+ * ways that begin with somebody's no. They come after those that need no such thing.
  */
-export function chosenOrder(written: string, ways: readonly WayOut[]): Order {
+export function chosenOrder(written: string, ways: readonly WayOut[], ifs: readonly number[] = []): Order {
   const chosen = chosenFrom(written, ways.length),
-    plainly = orderOf(ways),
+    plainly = orderOf(ways, ifs),
     isWrong = (at: number) => ways[at]!.wrong.length > 0;
   // They would tell one that a clock finds fault with, although there is one without a fault.
   if (!chosen || chosen.best.every(isWrong) !== ways.every(({ wrong }) => wrong.length)) return plainly;
   const rest = plainly.best.filter((at) => !chosen.best.includes(at) && !chosen.bad.includes(at));
-  const best = [...chosen.best, ...rest].toSorted((a, b) => +isWrong(a) - +isWrong(b));
+  const best = [...chosen.best, ...rest].toSorted(
+    (a, b) => +isWrong(a) - +isWrong(b) || +ifs.includes(a) - +ifs.includes(b),
+  );
   // Whoever comes first of them is the one that is told, and never one that has a fault or that nobody should hear.
   const same = (chosen.same ?? [])
     .map((group) => best.filter((at) => group.includes(at) && !isWrong(at)))

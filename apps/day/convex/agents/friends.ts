@@ -11,6 +11,7 @@ import {
   ONCE_MORE,
   orderOf,
   sideBySide,
+  spares,
   TEMPERS,
   toldAgain,
   wayOf,
@@ -20,7 +21,7 @@ import { internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 import type { ActionCtx } from "../_generated/server";
 import type { Pull } from "../crew";
-import { CHOOSE_MS, DOLLAR, SPEND_PER_RUN, TOKENS_PER_WAY, WAY_MS } from "../limits";
+import { CHOOSE_MS, DOLLAR, SPARE_WAY_MS, SPEND_PER_RUN, TOKENS_PER_WAY, WAY_MS } from "../limits";
 import type { Model } from "../think";
 import type { Piece } from "../trace";
 import { askAFriend, thoughtful } from "../words/friend";
@@ -89,7 +90,56 @@ export async function askTheFriends(
       return thoughts;
     },
   );
-  const made = all.flatMap(({ job, way }) => (way ? [{ job, way }] : []));
+  // Most of them came to the same: then some look again, for the day on which that one falls through.
+  const again = spares(
+    day,
+    all.map(({ way }) => way),
+  );
+  const ifs = new Set<Thought>();
+  if (again.length)
+    await its.piece(
+      { name: "and if that falls through?", op: "gen_ai.invoke_agent", facts },
+      async (piece) => {
+        const found = await Promise.all(
+          again.map(async ({ at, told: more, isIf }) => {
+            const thought = all[at]!,
+              { job } = thought,
+              until = Date.now() + SPARE_WAY_MS;
+            try {
+              const { written, spent } = await askAFriend(model, {
+                ...{
+                  id: `day-${job.agent}`,
+                  instructions: howToPlan(
+                    TEMPERS.find(({ key }) => key === job.temper)!,
+                    true,
+                  ),
+                },
+                ...{ tokens: TOKENS_PER_WAY, until, told: [alone, more].join("\n\n") },
+              });
+              thought.spent += spent;
+              const way = wayOf(day, written, true);
+              // One that the clock finds fault with is no help. What it thought of before stays.
+              if (!way || way.wrong.length) return false;
+              const better = eased(day, way);
+              await pullIn(job, better, true);
+              thought.way = better;
+              if (isIf) ifs.add(thought);
+              return true;
+            } catch (error) {
+              console.warn(`No second idea: ${error instanceof Error ? error.name : "unknown error"}`);
+              return false;
+            }
+          }),
+        );
+        piece.note({
+          "day.friends.asked_again": found.length,
+          "day.friends.found": found.filter(Boolean).length,
+        });
+      },
+    );
+  const made = all.flatMap((thought) =>
+    thought.way ? [{ job: thought.job, way: thought.way, isIf: ifs.has(thought) }] : [],
+  );
   let choosing = 0;
   const chosen = await its.piece(
     { name: "which would you tell a friend?", op: "gen_ai.invoke_agent", facts },
@@ -100,12 +150,12 @@ export async function askTheFriends(
     // Nobody has one without a fault: the best one is told all the same, with what it leaves open.
     const isLast = made.every(({ way }) => way.wrong.length),
       best = isLast ? eased(day, made[first]!.way, true) : made[first]!.way;
-    const again = isLast ? [first, ...chosen.bad] : chosen.bad;
+    const others = isLast ? [first, ...chosen.bad] : chosen.bad;
     await Promise.all([
-      ...again.map((at) => pullIn(made[at]!.job, best, true)),
+      ...others.map((at) => pullIn(made[at]!.job, best, true)),
       // "Another way" in other words is no other way. They count as planners who chose the same.
-      ...(isLast ? [] : (chosen.same ?? [])).flatMap(([clearest, ...others]) =>
-        others.map((at) => pullIn(made[at]!.job, made[clearest!]!.way, true)),
+      ...(isLast ? [] : (chosen.same ?? [])).flatMap(([clearest, ...more]) =>
+        more.map((at) => pullIn(made[at]!.job, made[clearest!]!.way, true)),
       ),
     ]);
   }
@@ -122,8 +172,14 @@ export async function askTheFriends(
 }
 
 /** Without an answer the clock says who is first. */
-async function choose(model: Model, told: string, made: { way: WayOut }[], pay: (spent: number) => void) {
-  const ways = made.map(({ way }) => way);
+async function choose(
+  model: Model,
+  told: string,
+  made: { way: WayOut; isIf: boolean }[],
+  pay: (spent: number) => void,
+) {
+  const ways = made.map(({ way }) => way),
+    ifs = made.flatMap(({ isIf }, at) => (isIf ? [at] : []));
   if (ways.length < 2) return orderOf(ways);
   try {
     const { written, spent } = await askAFriend(model, {
@@ -131,8 +187,8 @@ async function choose(model: Model, told: string, made: { way: WayOut }[], pay: 
       told: `${told}\n\nThe ways out:\n${JSON.stringify(sideBySide(ways))}`,
     });
     pay(spent);
-    return chosenOrder(written, ways);
+    return chosenOrder(written, ways, ifs);
   } catch {
-    return orderOf(ways);
+    return orderOf(ways, ifs);
   }
 }

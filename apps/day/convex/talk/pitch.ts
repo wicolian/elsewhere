@@ -249,6 +249,8 @@ export function pitch(key: string, real: Day, day: Day, made: Made): string {
   // On a day of your own each planner has thought of its plan itself, and says so.
   const theirs = wayIn(real, day);
   if (theirs) return ended(theirs.says);
+  // You have changed it, so its words are about another plan. What a sample day jokes about means nothing here.
+  if (day.friend) return ended(plainly(real, day));
   const temper = key as TemperKey,
     says = SAYS[temper],
     facts = factsOf(temper, real, day, made);
@@ -279,12 +281,16 @@ export function pitch(key: string, real: Day, day: Day, made: Made): string {
     .join(" ");
 }
 
+/** What is different now, and nothing else. */
+const plainly = (real: Day, day: Day) => decision(real, day) ?? "The day works like this too";
+
 const ended = (says: string) => (/[.!?]$/.test(says) ? says : `${says}.`);
 
 /** The same in a few words, for a line in a list: what makes this plan its own. */
 export function inShort(key: string, real: Day, day: Day, made: Made): string {
   const theirs = wayIn(real, day);
   if (theirs) return theirs.says.replace(/[.]$/, "");
+  if (day.friend) return plainly(real, day);
   const temper = key as TemperKey,
     f = factsOf(temper, real, day, made);
   const { m, knows } = f,

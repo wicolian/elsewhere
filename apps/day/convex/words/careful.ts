@@ -40,7 +40,10 @@ export const words = internalAction({
       const friend = await asAFriend(job, told.isSample);
       if (
         friend &&
-        (await ctx.runMutation(internal.words.read.befriend, { reading, written: friend.written }))
+        (await ctx.runMutation(internal.words.read.befriend, {
+          ...{ reading, written: friend.written },
+          ...(friend.eight ? { eight: friend.eight } : {}),
+        }))
       )
         return void (await ctx.runMutation(internal.purse.giveBack, {
           purse: "modelSpend",

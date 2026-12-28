@@ -55,12 +55,17 @@ export function eased(day: Day, way: WayOut, isBest = false): WayOut {
   };
 }
 
+/** The flight at 5 does not go any more. Whoever takes the next one has moved nothing. */
+const isCancelled = ({ place, stuck }: Thing): boolean =>
+  (place === "airport" || place === "station") && /\bcancel/i.test(stuck ?? "");
+
 /** The viva is at 11, and without the kit it can't be: then somebody brings the kit. It may still move, when nothing else helps. */
 const moved = (day: Day, after: Day): string[] =>
   after.things.flatMap((now) => {
     const was = day.things.find(({ key }) => key === now.key);
     const isInside = was?.within && now.start >= was.within.from && now.end <= was.within.until;
     return was?.stuck &&
+      !isCancelled(was) &&
       was.firm.includes("time") &&
       now.state === "on" &&
       now.start !== was.start &&

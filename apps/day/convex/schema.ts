@@ -154,6 +154,7 @@ const friend = v.object({
       ),
     }),
   ),
+  eight: v.optional(v.array(v.string())),
   fine: v.optional(v.array(v.string())),
   hour: v.optional(v.number()),
   solved: v.optional(v.literal(true)),

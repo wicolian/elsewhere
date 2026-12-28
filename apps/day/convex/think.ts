@@ -164,7 +164,7 @@ export const howWeAsk = ({
     : providerId === "hedra"
       ? { providerOptions: { hedra: { reasoningEffort: "none" } } }
       : process.env.AGENT_REASONING === "none"
-        ? { providerOptions: { own: { reasoningEffort: "none" } } }
+        ? { providerOptions: { own: { reasoningEffort: effort ?? "none" } } }
         : {};
 
 type Usage = { inputTokens?: number; outputTokens?: number; raw?: unknown } | undefined;

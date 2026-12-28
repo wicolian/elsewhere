@@ -90,10 +90,18 @@ export { isOffer } from "./told/offer.ts";
 export { missedIn, settle } from "./told/settle.ts";
 export type { Settled } from "./told/settle.ts";
 export * from "./team/index.ts";
+export { beginningOf, beginningsOf } from "./friend/begin.ts";
 export { asFriend, asPlans, befriended, isAnotherDay, suggested, toldAgain } from "./friend/friend.ts";
 export type { Friend } from "./friend/friend.ts";
 export { followed } from "./friend/change.ts";
 export { wayIn } from "./friend/tells.ts";
-export { HOW_TO_CHOOSE, HOW_TO_READ, howToPlan, ONCE_MORE, TOLD_MORE } from "./friend/prompt.ts";
+export {
+  HOW_TO_BEGIN,
+  HOW_TO_CHOOSE,
+  HOW_TO_READ,
+  howToPlan,
+  ONCE_MORE,
+  TOLD_MORE,
+} from "./friend/prompt.ts";
 export { chosenOrder, eased, ideasOf, orderOf, sideBySide, wayOf } from "./friend/way.ts";
 export type { WayOut } from "./friend/way.ts";

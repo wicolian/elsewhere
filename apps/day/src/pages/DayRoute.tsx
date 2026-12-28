@@ -65,8 +65,7 @@ function InBrowser({ broke, see, sample, call, other }: AloneProps) {
 
 /** A sample that takes longer than this to come is not waited for. */
 const PATIENCE_MS = 8_000;
-const ALONE =
-  "Our server has no day for you right now, so your browser plays this one alone. It is gone when you leave.";
+const ALONE = "Our server is busy, so this day lives in your browser only.";
 
 function OnServer({ id, share, ...first }: Wanted & { id: string | undefined; share: string | null }) {
   const [, go] = useLocation();

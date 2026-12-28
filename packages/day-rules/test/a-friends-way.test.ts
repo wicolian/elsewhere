@@ -4,6 +4,8 @@ import { expect, test } from "vitest";
 import {
   asFriend,
   befriended,
+  beginningOf,
+  beginningsOf,
   chosenOrder,
   eased,
   followed,
@@ -11,6 +13,7 @@ import {
   isAnotherDay,
   problems,
   pull,
+  TEMPERS,
   toTell,
   wayOf,
 } from "../src/index.ts";
@@ -383,4 +386,27 @@ test("once you change what a planner did, nobody is told the planner's words abo
   // Back where it was, and the dentist moves: only the dentist hears of it.
   const own = start(start(planned, "call", 15 * 60), "dentist", 17 * 60 + 40);
   expect(toTell(before, own).map(({ who }) => who)).toEqual(["the dentist"]);
+});
+
+test("each of the eight begins with their own way, and nobody with one that rests on somebody who said no", () => {
+  const ways = [
+    { for: "ask", says: "Sipho presents the budget." },
+    { for: "home", says: "Orla sits with you at home." },
+    { for: "room", says: "Orla sits with you at home." },
+  ];
+  const eight = beginningsOf(JSON.stringify({ ways }))!,
+    begins = (now: Day) => {
+      const read = { ...now, friend: { ...now.friend!, eight } };
+      return TEMPERS.flatMap((one) => beginningOf(read, one) ?? []);
+    };
+  expect(begins(day([talk, scan]))).toEqual(["Sipho presents the budget.", "Orla sits with you at home."]);
+  expect(begins(day([talk, scan], [no("sipho", talk)]))).toEqual(["Orla sits with you at home."]);
+});
+
+test("taking the next flight is no fault of a plan when theirs was cancelled", () => {
+  const flight = stop("flight", "Flight to Berlin", 17 * 60, "you", {
+    ...{ place: "airport", where: "Airport", firm: ["time"], stuck: "Your flight was cancelled." },
+  });
+  const next = plan([{ n: 1, do: "move", start: "20:00", end: "21:30", says: "Take the flight at 8 pm" }]);
+  expect(wayOf(day([flight]), next)?.wrong).toEqual([]);
 });

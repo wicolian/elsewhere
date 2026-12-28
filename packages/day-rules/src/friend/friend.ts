@@ -69,7 +69,7 @@ const DAY = 24 * 60,
   A_WHILE = 45,
   TRAVEL = 20;
 
-const line = (given: unknown, most: number): string => {
+export const line = (given: unknown, most: number): string => {
   if (typeof given !== "string") return "";
   const text = given
     .replace(/\s+/g, " ")

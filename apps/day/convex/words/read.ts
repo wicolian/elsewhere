@@ -320,9 +320,9 @@ export const carefully = internalMutation({
 const A_DAY = 24 * 3_600_000;
 /** Somebody who understands people has read it, see `careful.ts`. Their words become the day as they are, and only the hours are ours. */
 export const befriend = internalMutation({
-  args: { reading: v.id("readings"), written: v.string() },
+  args: { reading: v.id("readings"), written: v.string(), eight: v.optional(v.array(v.string())) },
   returns: v.boolean(),
-  handler: async (ctx, { reading: id, written }) => {
+  handler: async (ctx, { reading: id, written, eight }) => {
     const { reading, row } = await stillOpen(ctx, id),
       friend = asFriend(written);
     if (!reading || !friend) return !reading;
@@ -331,7 +331,13 @@ export const befriend = internalMutation({
       await ctx.db.patch("days", row._id, { midnight: row.midnight + A_DAY });
       before = { ...before, minute: before.minute - 24 * 60 };
     }
-    await save(ctx, row, before, befriended(before, friend));
+    const after = befriended(before, friend);
+    await save(
+      ctx,
+      row,
+      before,
+      eight && after.friend?.problem ? { ...after, friend: { ...after.friend, eight } } : after,
+    );
     await ctx.db.delete("readings", id);
     await tellPhone(ctx, row._id, "reading");
     return true;

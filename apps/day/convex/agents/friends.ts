@@ -3,6 +3,7 @@
 // wrong with it. Their steps go into their own copy as levers, like everybody's. Then somebody who made none of the eight looks
 // at all of them, and whoever has a way that nobody should be told takes the best one instead.
 import {
+  beginningOf,
   chosenOrder,
   eased,
   HOW_TO_CHOOSE,
@@ -35,6 +36,8 @@ export async function askTheFriends(
   its: Piece,
 ): Promise<Id<"agents">[]> {
   const told = JSON.stringify(toldAgain(day)),
+    // Whoever has a way of their own does not hear of the others'.
+    alone = JSON.stringify({ ...toldAgain(day), ideas: undefined }),
     ideas = day.friend?.plans ?? [];
   const pullIn = ({ agent, lease }: Job, { steps }: WayOut, isAfresh = false) =>
     ctx.runMutation(internal.crew.tryLevers, {
@@ -44,13 +47,15 @@ export async function askTheFriends(
   const think = async (job: Job): Promise<Thought> => {
     const temper = TEMPERS.find(({ key }) => key === job.temper)!,
       until = Date.now() + WAY_MS;
-    const yours = ideas[TEMPERS.indexOf(temper) % Math.max(ideas.length, 1)];
+    const own = beginningOf(day, temper),
+      yours = own ?? ideas[TEMPERS.indexOf(temper) % Math.max(ideas.length, 1)]?.says;
     let spent = 0,
       way: WayOut | null = null;
     const ask = async (more: string[]) => {
       const answer = await askAFriend(model, {
-        ...{ id: `day-${job.agent}`, instructions: howToPlan(temper), tokens: TOKENS_PER_WAY, until },
-        told: [told, ...(yours ? [JSON.stringify({ yours: yours.says })] : []), ...more].join("\n\n"),
+        ...{ id: `day-${job.agent}`, instructions: howToPlan(temper, own !== null) },
+        ...{ tokens: TOKENS_PER_WAY, until },
+        told: [own ? alone : told, ...(yours ? [JSON.stringify({ yours })] : []), ...more].join("\n\n"),
       });
       spent += answer.spent;
       return { ...answer, way: wayOf(day, answer.written) };

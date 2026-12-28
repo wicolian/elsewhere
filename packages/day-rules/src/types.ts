@@ -179,6 +179,8 @@ export type Day = {
     /** What else they said that a plan has to know: until when the office is open, how long the way takes. */
     facts?: string[];
     plans: Suggestion[];
+    /** Where each of the eight begins, in the order of `TEMPERS`, so that they do not all say the same. */
+    eight?: string[];
     /** What looks wrong to a clock and to nobody who knows them: no way out changes anything about it. */
     fine?: string[];
     /** The hour it was when they wrote, or the hour of the last thing that had happened. No plan can do anything before it. */

@@ -75,7 +75,34 @@ function hoursThatFit(day: Day): string[] {
 }
 
 /** `isIf`: this one is only for when somebody says no. It is never the one that is told first. */
-export type Spare = { at: number; told: string; isIf: boolean };
+export type Spare = {
+  at: number;
+  told: string;
+  isIf: boolean;
+  /** what they said no to moving */ stays: string[];
+};
+
+/** What the way asks somebody to move. When they say no, it stays where it is, at any other hour too. */
+function movedIn(day: Day, { steps }: WayOut): Thing[] {
+  if (!steps.some(({ tells }) => tells?.some(({ asks }) => asks))) return [];
+  const after = new Map(followed(day, steps).day.things.map((one) => [one.key, one]));
+  return day.things.filter(({ key, start }) => {
+    const now = after.get(key);
+    return now?.state === "on" && now.start !== start;
+  });
+}
+/** "If your boss can’t, you present at 4:11": that is what the boss just said no to. */
+export function movedAnyway(day: Day, { stays }: Spare, way: WayOut): string[] {
+  const after = new Map(followed(day, way.steps).day.things.map((one) => [one.key, one]));
+  return day.things.flatMap(({ key, title, start }) => {
+    const now = after.get(key);
+    return stays.includes(key) && now?.state === "on" && now.start !== start
+      ? [
+          `“${title}” stays at ${clock(start)}: they have just said no to another hour. Something else gives way.`,
+        ]
+      : [];
+  });
+}
 
 /**
  * Who of them looks again, by their places, and what each hears. Nobody, when there is enough to choose from. `nobodys`: what
@@ -97,10 +124,12 @@ export function spares(day: Day, ways: readonly (WayOut | null)[], nobodys: read
   const hours = hoursThatFit(day),
     fit = hours.length ? ` A clock says that these hours fit with everything else: ${hours.join("; ")}.` : "";
   const not = nobodys.length ? ` Nobody should be told these: ${JSON.stringify([...new Set(nobodys)])}.` : "";
+  const stays = name ? movedIn(day, ways[most[0]!]!) : [],
+    still = stays.map(({ title, start }) => ` “${title}” stays at ${clock(start)} then.`).join("");
   const looks = [
     ...(name
       ? [
-          `${name} may say no, or not be there. What do they do then? Your way does not count on ${name} for it. "says" begins with "If ${inside(name)} can’t, ".`,
+          `${name} may say no, or not be there. What do they do then? Your way does not count on ${name} for it.${still} "says" begins with "If ${inside(name)} can’t, ".`,
         ]
       : []),
     `Whatever stays where it is in those ways gives way in yours: with two things at one hour, move the other one.`,
@@ -109,6 +138,7 @@ export function spares(day: Day, ways: readonly (WayOut | null)[], nobodys: read
   return looks.slice(0, free.length).map((look, i) => ({
     at: free[i]!,
     isIf: name !== null && i === 0,
+    stays: name !== null && i === 0 ? stays.map(({ key }) => key) : [],
     told: `There is no "yours" this time. The others tell these ways already: ${had} Find another one, that is still missing, so that there is something to fall back on.${not} ${look} Whatever that leaves in trouble is solved too, and every hour fits with what comes before and after it, with twenty minutes for the way.${fit} What nobody would move for you, a school, a court, a train, stays. Only a way that somebody sensible would really follow: when there is none, "steps" is [].`,
   }));
 }

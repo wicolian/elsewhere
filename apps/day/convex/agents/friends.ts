@@ -8,6 +8,7 @@ import {
   eased,
   HOW_TO_CHOOSE,
   howToPlan,
+  movedAnyway,
   ONCE_MORE,
   orderOf,
   sideBySide,
@@ -16,7 +17,7 @@ import {
   toldAgain,
   wayOf,
 } from "day-rules";
-import type { WayOut } from "day-rules";
+import type { Spare, WayOut } from "day-rules";
 import { internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 import type { ActionCtx } from "../_generated/server";
@@ -97,17 +98,18 @@ export async function askTheFriends(
     return { job, way, spent, isHeld };
   };
   /** One that the clock finds fault with is no help, also not the second time. Then what they had stays. */
-  const lookAgain = async (thought: Thought, more: string): Promise<WayOut | null> => {
+  const lookAgain = async (thought: Thought, spare: Spare): Promise<WayOut | null> => {
     const { job } = thought,
       temper = TEMPERS.find(({ key }) => key === job.temper)!,
       until = Date.now() + SPARE_WAY_MS;
     const ask = async (...about: string[]) => {
       const { written, spent } = await askAFriend(model, {
         ...{ id: `day-${job.agent}`, instructions: howToPlan(temper, true), tokens: TOKENS_PER_WAY, until },
-        told: [alone, more, ...about].join("\n\n"),
+        told: [alone, spare.told, ...about].join("\n\n"),
       });
       thought.spent += spent;
-      return { written, way: wayOf(day, written, true) };
+      const way = wayOf(day, written, true);
+      return { written, way: way && { ...way, wrong: [...way.wrong, ...movedAnyway(day, spare, way)] } };
     };
     try {
       const { written, way } = await ask();
@@ -183,10 +185,10 @@ export async function askTheFriends(
         { name: "and if that falls through?", op: "gen_ai.invoke_agent", facts },
         async (piece) => {
           const found = await Promise.all(
-            again.map(async ({ at, told: more }) => {
-              const { thought } = made[at]!,
-                way = await lookAgain(thought, more);
-              if (!way || !(await take(at, way))) return false;
+            again.map(async (spare) => {
+              const { thought } = made[spare.at]!,
+                way = await lookAgain(thought, spare);
+              if (!way || !(await take(spare.at, way))) return false;
               later.add(thought);
               return true;
             }),

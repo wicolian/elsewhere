@@ -266,3 +266,16 @@ it("the hour a shop closes is no second errand next to the hour they go there", 
     read("Collect the dry cleaning before the shop closes at 6 pm.", { minute: 480 }).day.things,
   ).toEqual([expect.objectContaining({ end: 18 * 60 })]);
 });
+
+it("what now runs until six is the same thing, longer, and nothing new", () => {
+  const day = (text: string) => {
+    const { day: before, shock } = read(text, { minute: 8 * 60 });
+    return applyShock(before, shock!).things.map(({ title, start, end }) => [title, start / 60, end / 60]);
+  };
+  expect(day("Client call at 3 pm. The client call now runs from 3 pm until 6 pm.")).toEqual([
+    ["Client call", 15, 18],
+  ]);
+  expect(day("Work from 9 to 5. Gym at 6:30 pm. My work now runs until 6.").slice(0, 1)).toEqual([
+    ["Work", 9, 18],
+  ]);
+});

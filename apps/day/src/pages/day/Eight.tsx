@@ -22,7 +22,7 @@ import { rivalOf } from "./against";
 import { Mugshot, Pitch } from "./Crew";
 import { Tell } from "./Dock";
 import { Ruler } from "./Ruler";
-import { askedIn, canBeKept, planName, reasons } from "./captions";
+import { askedIn, canBeKept, checkFirst, fallsShort, planName, reasons } from "./captions";
 import { rowBox, topBox, useSize } from "./measure";
 import { useStill } from "./still";
 import { Stuck } from "./Stuck";
@@ -272,7 +272,7 @@ export function Eight(props: Props) {
                       ? "This much can be saved."
                       : isTyped && top && wayIn(real, top)?.open
                         ? // The clock still finds something in the best of them, and that is written under it.
-                          wayIn(real, top)!.fine?.some((one) => !one.startsWith("travel"))
+                          fallsShort(real, top)
                           ? "This is as close as it gets."
                           : "This gets you through the day."
                         : headline(first, isTyped)
@@ -480,7 +480,7 @@ function Best(props: BestProps) {
   const model = useMemo(() => arrange(land, day, { real: then, span }), [day, then, span, w]);
   const ref = useTrack({ model, id: plan.key, view: "row" });
   const missed = plan.unkept.find(canBeKept);
-  const leaves = wayIn(then, day)?.open;
+  const leaves = fallsShort(then, day) && wayIn(then, day)?.open;
   /** All eight came to it, so it is no longer one of eight ideas. It is what you do. */
   const isOnlyWay = same.length + 1 === props.all;
   const only = isOnlyWay && isHere && !pending ? doThis(then, day) : null;
@@ -641,6 +641,7 @@ function Row(props: RowProps) {
       : // On a typed day the plan has a sentence of its own, and it is better than one made from titles. Before our pick is
         // there no plan can be held against it, and then what it does says more than its name, which stands above.
         (real.friend && mark) || (trade?.gives ?? mark ?? name);
+  const check = there && !pending && !wrong ? checkFirst(real, there) : null;
   const own = props.isBack && !isBack ? askedIn(real, day, plan) : mark === gives ? name : mark;
   const look = (pending ? " working" : "") + (isBack ? " back" : "");
   if (mobile) {
@@ -691,6 +692,7 @@ function Row(props: RowProps) {
                 ))}
               </ul>
             )}
+            {check && <p>{check}</p>}
             <div className="mini" ref={ref} style={{ width: w, height: line }}>
               <Care row model={model} than={top} />
             </div>
@@ -736,6 +738,7 @@ function Row(props: RowProps) {
               ) : (
                 !wrong && own !== name && <span>{own}</span>
               )}
+              {check && <span className="check">{check}</span>}
               {!wrong && same.length > 0 && <small>{agree(same)}</small>}
             </>
           )}

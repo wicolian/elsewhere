@@ -62,6 +62,12 @@ const CLOSES_LATER = new RegExp(
   String.raw`(?<=^|[.,;!?\n] ?)(?<it>[^.,;!?\n]*?\b(?<at>${THE_HOUR})(?![\d:])[^.,;!?\n\d]*?)(?<why>,? (?:(?:because|as|since|and|but) )?(?<before>before )?(?:the |my |our |their )?(?:(?!before\b)[\p{L}'’]+ ){0,2}?(?:[\p{L}'’]+|they|it) (?:closes?|shuts?)(?: up)? (?:at |by )?(?<closes>${THE_HOUR}))(?=\s*(?<then>$|[.,;!?\n]))`,
   "giu",
 );
+/** "My work now runs until 6", "the call now runs from 3 pm until 6 pm": that is no other thing on the day. It will run until six. */
+const NOW_RUNS = new RegExp(
+  String.raw`\bnow (?:runs|lasts|goes)(?: on)?(?: from ${THE_HOUR})?(?= (?:until|till|til|to) (?:\d|noon|midday|midnight))`,
+  "giu",
+);
+const WILL_RUN = "will run";
 const AN_ERRAND =
   /\b(?:pick(?:ing)? up|collect(?:ing)?|get|getting|buy(?:ing)?|send(?:ing)?|post(?:ing)?|drop(?:ping)?|return(?:ing)?|fetch(?:ing)?|take|taking|bring(?:ing)?)\b/i;
 const HALF_A_DAY = 12 * 60;
@@ -74,6 +80,7 @@ const onTheClock = (hour: string): number => {
 /** `titles`: what the day has already, when this is news about a day we know. */
 export const reworded = (text: string, titles: readonly string[] = []): string =>
   text
+    .replace(NOW_RUNS, (all) => WILL_RUN.padStart(all.length))
     .replace(CLOSES_LATER, (all, ...found) => {
       const { it, at, why, before, closes, then } = found.at(-1) as Record<string, string | undefined>;
       const isLater = (onTheClock(closes!) - onTheClock(at!) + HALF_A_DAY) % HALF_A_DAY <= HALF_A_DAY / 2;

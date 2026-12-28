@@ -2,7 +2,7 @@ import { agree, clock, nameThing, problems, pull, upper, type Day, type Thing } 
 import { useEffect, useRef, useState } from "react";
 import type { DayApp, Plan } from "../../live/types";
 import { Notice } from "../../ui/Notice";
-import { planName } from "./captions";
+import { checkFirst, planName } from "./captions";
 import { Change } from "./Change";
 import { Landscape, Where } from "./Landscape";
 import { Planner, speaks } from "./Planner";
@@ -88,6 +88,7 @@ export function OnePlan({ app, real, plan, straight = false, back }: Props) {
           {wrong}
         </p>
       )}
+      {!wrong && plan.doing === null && checkFirst(real, day) && <p>{checkFirst(real, day)}</p>}
       {!why && plan.unkept.map(({ wish, says }) => <p key={wish}>{says}</p>)}
       <p className="made-by">{madeBy(plan)}</p>
       <div className="with-planner">

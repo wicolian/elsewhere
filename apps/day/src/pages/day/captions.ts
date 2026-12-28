@@ -239,8 +239,17 @@ export function reasons(real: Day, day: Day, plan: Plan, isWhole: boolean, said:
             label: "Asks",
             says: ["Nobody", ...(tells ? [`tells ${tells}`] : []), ...(yours ? [yours] : [])].join(", "),
           },
+    { label: "Check first", says: checkFirst(real, day) ?? "" },
   ].filter(({ says }) => says);
 }
+
+/** What the clock still finds in the best of them, and what is no more than a way that nobody has measured. */
+export const fallsShort = (real: Day, day: Day): boolean =>
+  !!wayIn(real, day)?.fine?.some((one) => !one.startsWith("travel"));
+
+/** What a plan on a day of your own leaves open: how long the road takes, or who has to agree. Every plan says it, not only the best. */
+export const checkFirst = (real: Day, day: Day): string | null =>
+  fallsShort(real, day) ? null : (wayIn(real, day)?.open ?? null);
 
 /** Who does something now that was not theirs before. */
 function helpersIn(real: Day, day: Day): { to: string }[] {

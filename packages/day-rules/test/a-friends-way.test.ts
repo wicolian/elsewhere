@@ -11,6 +11,7 @@ import {
   followed,
   ideasOf,
   isAnotherDay,
+  movedAnyway,
   problems,
   pull,
   spares,
@@ -533,4 +534,24 @@ test("the hour of a cancelled train is no guess for the road, and an interview c
   expect(way(online, [{ to: "the company", asks: true, text: "Could we do it online?" }]).open).toBeNull();
   expect(way(online, [], "They have to say yes to that.").open).toBe("They have to say yes to that.");
   expect(way({ n: 1, do: "ride", says: "Take a taxi to Leeds right away." }).open).toBeNull();
+});
+
+test("when somebody says no to another hour, the plan for that does not move it to yet another one", () => {
+  const talk = stop("talk", "Client presentation", 18 * 60, "you"),
+    evening = stop("evening", "Parents evening", 18 * 60, "you", { place: "school", where: "School" });
+  const before = day([talk, evening]),
+    earlier = (start: string, asks: boolean) =>
+      wayOf(
+        before,
+        plan(
+          [{ n: 1, do: "move", start, says: "Give the presentation earlier." }],
+          asks ? [{ to: "Sipho", asks, text: "Could I give it earlier?" }] : [],
+        ),
+        true,
+      )!;
+  const [first] = spares(before, Array(8).fill(earlier("16:00", true)));
+  expect(first!.told).toContain("“Client presentation” stays at 6 pm then.");
+  expect(movedAnyway(before, first!, earlier("16:30", false)).join()).toContain("stays at 6 pm");
+  const later = wayOf(before, plan([{ n: 2, do: "later", says: "Parents evening waits." }]), true)!;
+  expect(movedAnyway(before, first!, later)).toEqual([]);
 });

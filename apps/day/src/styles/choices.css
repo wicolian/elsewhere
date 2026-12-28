@@ -75,6 +75,10 @@
   -webkit-line-clamp: 2;
   overflow: hidden;
 }
+/* What has to be checked before anybody counts on it is read to the end. */
+.day .row-name > span.check:not(.unseen) {
+  -webkit-line-clamp: 4;
+}
 .day .row-name small {
   color: var(--ink-3);
 }

@@ -59,7 +59,7 @@ const THE_HOUR = String.raw`\d{1,2}(?:[:.]\d{2})?(?: ?[ap]\.?m\b\.?)?`;
  * as an hour of its own, it is the same errand twice. Without an hour before it, the closing hour says until when it can be.
  */
 const CLOSES_LATER = new RegExp(
-  String.raw`(?<=^|[.;!?\n] ?)(?<it>[^.;!?\n]*?\b(?<at>${THE_HOUR})(?![\d:])[^.;!?\n\d]*?)(?<why>,? (?:(?:because|as|since|and|but) )?(?<before>before )?(?:the |my |our |their )?(?:(?!before\b)[\p{L}'’]+ ){0,2}?(?:[\p{L}'’]+|they|it) (?:closes?|shuts?)(?: up)? (?:at |by )?(?<closes>${THE_HOUR}))(?=\s*(?:$|[.;!?\n]))`,
+  String.raw`(?<=^|[.,;!?\n] ?)(?<it>[^.,;!?\n]*?\b(?<at>${THE_HOUR})(?![\d:])[^.,;!?\n\d]*?)(?<why>,? (?:(?:because|as|since|and|but) )?(?<before>before )?(?:the |my |our |their )?(?:(?!before\b)[\p{L}'’]+ ){0,2}?(?:[\p{L}'’]+|they|it) (?:closes?|shuts?)(?: up)? (?:at |by )?(?<closes>${THE_HOUR}))(?=\s*(?<then>$|[.,;!?\n]))`,
   "giu",
 );
 const AN_ERRAND =
@@ -75,9 +75,9 @@ const onTheClock = (hour: string): number => {
 export const reworded = (text: string, titles: readonly string[] = []): string =>
   text
     .replace(CLOSES_LATER, (all, ...found) => {
-      const { it, at, why, before, closes } = found.at(-1) as Record<string, string | undefined>;
+      const { it, at, why, before, closes, then } = found.at(-1) as Record<string, string | undefined>;
       const isLater = (onTheClock(closes!) - onTheClock(at!) + HALF_A_DAY) % HALF_A_DAY <= HALF_A_DAY / 2;
-      return isLater && at !== closes && (before || AN_ERRAND.test(it!))
+      return isLater && at !== closes && (before || (then !== "," && AN_ERRAND.test(it!)))
         ? it! + " ".repeat(why!.length)
         : all;
     })

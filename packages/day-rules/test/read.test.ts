@@ -251,6 +251,13 @@ it("the hour a shop closes is no second errand next to the hour they go there", 
     ["Client call", 15],
     ["Collect dry cleaning", 17],
   ]);
+  expect(
+    starts("3 pm client call, 5 pm collect dry cleaning before the shop closes at 6, 7 pm dinner with Sam"),
+  ).toEqual([
+    ["Client call", 15],
+    ["Collect dry cleaning", 17],
+    ["Dinner with Sam", 19],
+  ]);
   expect(starts("5 pm pick up the parcel, the post office closes at 6")).toEqual([
     ["Pick up the parcel", 17],
   ]);

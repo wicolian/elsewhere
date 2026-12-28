@@ -167,7 +167,10 @@ export const toTell = (before: Day, after: Day): ToTell[] => [
   ...callsSaid(before, after),
   ...unheard(before, after)
     // Whoever thought of the plan has words for them, or says themselves that nobody comes. Another hour is a question all the same.
-    .filter(({ was, news }) => !news.some(({ now }) => isTold(after, was, now) && !isForgotten(after, news)))
+    .filter(
+      ({ was, who, news }) =>
+        !news.some(({ now }) => isTold(after, was, now) && !isForgotten(after, was, who, news)),
+    )
     .map((one) => ({
       who: one.who,
       thing: one.news[0]!.now.key,
@@ -175,11 +178,27 @@ export const toTell = (before: Day, after: Day): ToTell[] => [
     })),
 ];
 
-/** The dentist gets another hour, and the plan has a message for nobody about it. */
-const isForgotten = (after: Day, news: Unheard["news"]): boolean =>
-  news.some(({ what }) => what === "time") &&
-  !after.things.some(({ tells }) => tells?.some(({ to }) => to === null)) &&
-  !news.some(({ now }) => now.tells?.length);
+/**
+ * The client gets another hour, and the plan has a message for nobody about it. One for the salon does not count: whoever it is
+ * for, or what it is about, has to be in it.
+ */
+function isForgotten(after: Day, was: Thing, who: string, news: Unheard["news"]): boolean {
+  if (
+    !news.some(({ what }) => what === "time") ||
+    news.some(({ now }) => now.tells?.some(({ to }) => to !== null))
+  )
+    return false;
+  const its = new Set(longWords(`${who} ${was.title}`));
+  return !after.things.some(({ tells }) =>
+    tells?.some(
+      ({ to, name, text }) => to === null && longWords(`${name} ${text}`).some((word) => its.has(word)),
+    ),
+  );
+}
+const longWords = (text: string): string[] =>
+  (text.toLowerCase().match(/\p{L}{3,}/gu) ?? []).filter(
+    (word) => !/^(?:the|your|with|whoever|others|for|and)$/.test(word),
+  );
 
 /** Nobody knows yet whether there is one at that time. */
 const lookFor = ({ was, news }: Unheard) =>

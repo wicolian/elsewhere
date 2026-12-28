@@ -299,6 +299,8 @@ export function meanwhile(real: Day, day: Day): string | null {
 
 /** "Tell the salon that the haircut moves to 10:05": the salon may have nobody then. On a day of your own you ask them. */
 export function askFirst(day: Day, says: string): string | null {
+  // In its planner's own words, and those are a question.
+  if (day.friend && /^Tell [^“]+: “[^”]*\?/.test(says)) return says.replace(/^Tell/, "Ask");
   const [, who, what, hours] =
     /^Tell (.+?) that (.+?) moves? ((?:from [^,]+? )?to [^,]+)\.$/.exec(says) ?? [];
   return day.friend && who

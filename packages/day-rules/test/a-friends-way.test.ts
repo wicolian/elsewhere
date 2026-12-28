@@ -635,3 +635,21 @@ test("the dentist is on the list when the plan gives them another hour and has f
   expect(heard([])).toEqual(["the dentist"]);
   expect(heard([{ to: "The dentist", asks: true, text: "Could I come at 9?" }])).toHaveLength(1);
 });
+
+test("a message for the dentist is none for the client, who gets another hour as well", () => {
+  const before = day([
+      stop("teeth", "Dentist", 10 * 60 + 30, "you", { place: "clinic", where: "Dentist" }),
+      stop("show", "Client presentation", 15 * 60, "you", { place: "work", where: "Work" }),
+    ]),
+    steps = [
+      { n: 1, do: "move", start: "09:00", end: "10:00", says: "See the dentist at 9 am." },
+      { n: 2, do: "move", start: "16:00", end: "17:00", says: "Give the presentation at 4 pm." },
+    ];
+  const heard = (messages: object[]) =>
+    toTell(before, followed(before, wayOf(before, plan(steps, messages), true)!.steps).day)
+      .map(({ who }) => who.toLowerCase())
+      .toSorted();
+  const dentist = { to: "The dentist", asks: true, text: "Could I come at 9?" };
+  expect(heard([dentist])).toEqual(["the client", "the dentist"]);
+  expect(heard([dentist, { to: "The client", asks: true, text: "Could we start at 4?" }])).toHaveLength(2);
+});

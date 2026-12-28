@@ -97,6 +97,10 @@ test("the salon is asked for another hour, and only told about a no", () => {
   expect(askFirst(own, "Tell the dentist that it moves from 10:30 am to 10 am.")).toBe(
     "Ask the dentist if your appointment can move from 10:30 am to 10 am.",
   );
+  expect(askFirst(own, "Tell the salon: “Could you move my haircut to 10:20?”")).toBe(
+    "Ask the salon: “Could you move my haircut to 10:20?”",
+  );
+  expect(askFirst(own, "Tell the salon: “I can't come today.”")).toBeNull();
   expect(askFirst(own, "Tell the dentist that you can't make it today.")).toBeNull();
   expect(askFirst(SAMPLES[0]!.day, says)).toBeNull();
 });

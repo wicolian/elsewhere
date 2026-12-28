@@ -80,6 +80,13 @@ export type Guessed = "half" | "start" | "end";
 
 const SAYS_WHAT = /^[\s,.;!]*(so i can't\b|that changes nothing\b)/;
 
+/** "The school called, I need to pick her up at 11": that is eleven in the morning. */
+const SCHOOL_CALLS =
+    /\b(?:school|nursery|kindergarten|daycare|preschool|teacher) (?:has |have |had )?(?:just )?(?:called|calls|rang|phoned|texted|messaged|says|said)\b/,
+  MY_CHILD = /\b(?:my|our) (?:son|daughter|kid|child|boy|girl)\b/i,
+  HOW_THEY_ARE = /(\p{Lu}\p{L}+)(?:'s| is| has| had| just| got| threw| feels| was| fell| hurt) /u,
+  FETCHES_ONE = /^(?:go (?:and )?)?(?:pick|collect|fetch|get)(?: up)? (?:him|her)(?: up)?$/i;
+
 /** Longer than any day somebody types in. The rest is not read. */
 const MOST = 4000;
 /** Minutes between two places, when nobody said. */
@@ -401,6 +408,9 @@ function readWith(
   const isShared = ({ with: all }: Thing) =>
     people.all.some(({ key, role }) => role !== "child" && role !== "you" && all.includes(key));
   const rows: { thing: Thing; draft: Draft; guessed: Guessed[] }[] = [];
+  const called = SCHOOL_CALLS.exec(low);
+  if (called)
+    for (const draft of drafts) if (draft.piece.from > called.index) fetchedFromSchool(draft, people, source);
   for (const [i, when] of whenOf(drafts, before.minute, before.travel, before.things, comes).entries()) {
     const draft = drafts[i]!,
       { piece, thing } = draft,
@@ -507,6 +517,7 @@ function readWith(
         about: aboutWhat(news.get(c)),
         ...(isReworded(saidIn(c), quoted(c)) ? { own: bare(quoted(c)) } : {}),
         then: rows.filter((r) => r.draft.piece.from >= c.to).map((r) => r.thing.key),
+        fetched: rows.filter((r) => r.draft.byDay).map((r) => r.thing.key),
       })),
       people,
     );
@@ -532,6 +543,7 @@ function readWith(
     ))
       ask(wrong[g.clause]!, "guessed", g.says);
     if (trouble.missed.length < wrong.length) shock = trouble.shock;
+    asOneTrouble(troubles);
   }
   // What broke, and who comes for it and when, is one trouble: "the fridge died, and the repairman can only come from 12 to 2".
   for (const [draft, visit] of comes) {
@@ -632,6 +644,17 @@ const NOBODY_THERE =
 const NEW_HOME = /\bat (?:the|our|my) new (flat|house|place|home|apartment|studio|office)\b/i;
 const AT_WORK = { place: "work", where: "Work" } as const;
 const IS_VISIT = /^When does the .+ come\?$/;
+/** "The school called, my daughter has a fever": the second half says why, and changes nothing more. So it is one trouble. */
+function asOneTrouble(troubles: Reading["troubles"]) {
+  for (const [i, one] of [...troubles.entries()].reverse()) {
+    const last = troubles[i - 1];
+    if (!last?.acts || !one.acts || one.breaks.length || one.adds.length || one.way !== null) continue;
+    if (!last.breaks.length && !last.adds.length) continue;
+    if (one.from - last.to > 5 || one.isByBus || !one.hits.every((key) => last.hits.includes(key))) continue;
+    last.to = one.to;
+    troubles.splice(i, 1);
+  }
+}
 /** They said that it is over, and by the clock it is. */
 const isOverAlready = (said: string, { time }: Piece, now: Minute) =>
   /\b(?:finished|ended|got off|is over) (?:at |around )?\d/.test(said) &&
@@ -659,6 +682,22 @@ function fetchedBack(drafts: Draft[], people: People) {
     };
     draft.piece = { ...draft.piece, minutes: draft.piece.minutes ?? DROPPING };
   }
+}
+/** The school called, and there is only one child it can be about. */
+function fetchedFromSchool(draft: Draft, people: People, said: string) {
+  if (draft.child) draft.byDay = /^(?:go (?:and )?)?(?:pick|collect|fetch|get)\b/i.test(draft.thing.title);
+  if (draft.child || !FETCHES_ONE.test(draft.thing.title)) return;
+  const named = MY_CHILD.exec(said)?.[0] ?? HOW_THEY_ARE.exec(said)?.[1],
+    found = named ? people.find(named, { child: true }) : null,
+    [child, more] = found ? [found] : people.all.filter(({ role }) => role === "child");
+  if (child?.role !== "child" || more) return;
+  draft.byDay = true;
+  draft.child = child;
+  draft.thing = {
+    ...draft.thing,
+    title: `Pick up ${child.name.replace(/^Your /, (own) => own.toLowerCase())}`,
+    ...{ place: "school", where: "School", with: [child.key], weight: 2, firm: ["time", "place", "today"] },
+  };
 }
 const isDesk = (people: People, who: string) =>
   people.all.some(({ key, role }) => key === who && role === "desk");

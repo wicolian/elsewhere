@@ -62,7 +62,7 @@ export function DayPage({ app, other, call }: Props) {
       ask(true);
       side(undefined);
       nextRound();
-      app.solve();
+      void Promise.resolve(app.solve()).then((begins) => begins === false && ask(false));
     }
   };
   useEffect(() => {
@@ -71,11 +71,13 @@ export function DayPage({ app, other, call }: Props) {
     if (plans) {
       ask(false);
       look(EIGHT);
-      return;
     }
+  }, [asking, plans, look, spoken]);
+  useEffect(() => {
+    if (!asking || spoken) return;
     const wait = setTimeout(() => ask(false), 9000);
     return () => clearTimeout(wait);
-  }, [asking, plans, look, spoken]);
+  }, [asking, spoken]);
   useEffect(() => {
     if (!state || state.reading || plans || again.current === undefined) return;
     const heard = !state.unsure.length || known(state.day) > again.current;

@@ -127,6 +127,22 @@ export function newTime(c: Clause): boolean {
   return c.reschedule(thing, start, end);
 }
 
+/** "They need me at 2 instead of 5" names nothing but the old hour, and one thing begins then. */
+export function notThen(c: Clause): boolean {
+  const [to, old] = c.times.slice(-2),
+    half = 12 * 60;
+  if (!to || !old) return false;
+  const thing = onlyOne(
+    c.day.things.filter(
+      (t) =>
+        t.state === "on" && isAhead(c.day, t) && t.start % half === old.start.minute % half && !isDoneBy(t),
+    ),
+  );
+  if (!thing) return false;
+  const start = c.nearest(to, thing);
+  return c.reschedule(thing, start, start + thing.end - thing.start);
+}
+
 export function runsOver(c: Clause): boolean {
   // "The meeting is running over until 12:30" is not about the lunch at 12:30.
   const thing = c.thing(null, { onlyByName: true }) ?? c.thing()!,

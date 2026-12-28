@@ -7,7 +7,7 @@ import type { Time } from "./times.ts";
 const LEAD =
   "(?:(?:and|but|so|oh|ah|actually|wait|no|nope|sorry|also|hang on|correction|turns out|just heard|looks like) )*";
 const IS =
-  "(?:'s| is| are|'re| will be|'ll be| has been| got| starts?| begins?| only starts?| only begins?| (?:has|is|was) (?:been |got )?(?:changed|moved)(?: to)?)";
+  "(?:'s| is| are|'re| will be|'ll be| has been| got| starts?| begins?| (?:only|now) starts?| (?:only|now) begins?| (?:has|is|was) (?:been |got )?(?:changed|moved)(?: to)?)";
 /** "The flight now leaves at 16:40", "the vet can see us at 5" */
 const COMES =
   "(?:'s| is| are)?(?: (?:now|only))*(?: (?:leaves?|leaving|departs?|departing|takes? off|comes?|coming|arrives?|arriving|opens?|opening))";

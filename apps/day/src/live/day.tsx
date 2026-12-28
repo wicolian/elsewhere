@@ -101,7 +101,7 @@ export function useLiveDay({
         asked();
         reached("asked for eight");
       }
-      act((day) => convex.mutation(api.ask.start, day));
+      return act((day) => convex.mutation(api.ask.start, day));
     },
     async keep(plan, settle) {
       const world = worldOf(plan);

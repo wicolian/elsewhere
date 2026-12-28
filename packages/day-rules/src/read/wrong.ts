@@ -56,6 +56,7 @@ import {
   STOPPED,
   THEIR_RIDE,
   THERE_AT,
+  NOT_THEN,
   THEN_NOW,
   WAITING_FOR,
   WANTS_ME,
@@ -91,6 +92,7 @@ import {
   onlyLeft,
   neverCame,
   newTime,
+  notThen,
   noService,
   notInYet,
   notReady,
@@ -232,6 +234,7 @@ const CHECKS: readonly Check[] = [
   { when: (c) => c.sounds(OVERSLEPT), does: overslept },
   // Above LATE: in "running late, the dentist hasn't started yet" it is the dentist who is late.
   { when: (c) => c.sounds(NOT_STARTED), does: notStarted, orGoOn },
+  { when: (c) => c.sounds(NOT_THEN), does: notThen, orGoOn },
   // Above MOVED: after "my boss says I start at 7pm" a shift until 2 still ends at 2.
   { when: (c) => (c.sounds(CALLED_IN) || c.sounds(START_NOW)) && c.hasTime, does: calledIn, orGoOn },
   { when: (c) => c.sounds(STAY_ON), does: stayOn, orGoOn },

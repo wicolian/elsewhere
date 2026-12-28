@@ -283,7 +283,7 @@ export function Eight(props: Props) {
               : opening
                 ? `Eight AI planners looked for a way around ${opening.things.length > 1 ? "them" : "it"}`
                 : done && works > 1 && isCounted
-                  ? `${whoPlanned(plans).replace(/,$/, "")}, ${count(works).toLowerCase()} ways out${bent ? `. ${count(bent)} had to bend ${bent > 1 ? "their" : "its"} own rule` : ""}`
+                  ? `${whoPlanned(plans).replace(/,$/, "")}, ${count(works).toLowerCase()} ${works === plans.length ? "ways out" : "different plans"}${bent ? `. ${count(bent)} had to bend ${bent > 1 ? "their" : "its"} own rule` : ""}`
                   : done
                     ? whoPlanned(plans).replace(/,$/, "")
                     : isSlow
@@ -574,7 +574,7 @@ function Best(props: BestProps) {
           </button>
         )}
         <button className="secondary" disabled={pending} onClick={() => open(plan.key)}>
-          Look inside
+          {app.state!.mine ? "Change it first" : "Look inside"}
         </button>
         {app.state!.mine && (
           <small>Nobody is told yet.{asks && !pending && ` Next you answer for ${inside(asks.name)}.`}</small>
@@ -696,7 +696,7 @@ function Row(props: RowProps) {
                 </button>
               )}
               <button type="button" className="secondary" onClick={() => open(plan.key)}>
-                Look inside
+                {props.app.state!.mine && !wrong && !props.isRest ? "Change it first" : "Look inside"}
               </button>
             </div>
             <span className="unseen">{madeBy(plan)}</span>

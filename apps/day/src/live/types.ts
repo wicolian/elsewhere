@@ -194,7 +194,8 @@ export type DayApp = {
   letHelp(thing: string, who: string): void | Promise<unknown>;
   /** They know somebody who can help. */
   bringFriend(): void | Promise<unknown>;
-  solve(): void;
+  /** False when the eight can't begin. Why is said already. */
+  solve(): void | Promise<boolean>;
   /** make a plan the real day. Says whether it happened */
   keep(plan: string, settled?: Settled): Promise<boolean>;
   /** pull one lever, in reality or in a plan's copy. Says why not when it cannot be done */

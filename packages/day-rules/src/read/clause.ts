@@ -21,6 +21,7 @@ export type News = {
   about: string | null;
   /** As they typed it, when the rules put it in words of their own. That is what everybody gets to see. */ own?: string;
   /** What they went on to tell after it. */ then?: readonly string[];
+  /** The school called, and this is when they fetch the child. */ fetched?: readonly string[];
 };
 
 export const MIDNIGHT = 24 * 60,
@@ -73,6 +74,7 @@ export class Clause {
   readonly byHour: ByHour<Thing> | null;
   readonly now: Minute;
   readonly then: readonly string[];
+  readonly fetched: readonly string[];
   readonly day: Day;
   readonly people: People;
   /** What has come of the news so far, this sentence and the ones before it. */
@@ -83,12 +85,13 @@ export class Clause {
     day: Day,
     shock: Shock,
     people: People,
-    { said, about, own, then = [] }: News,
+    { said, about, own, then = [], fetched = [] }: News,
     guess: (says: string) => void,
   ) {
     [this.day, this.shock, this.people, this.said, this.guess] = [day, shock, people, said, guess];
     this.now = nowIn(day);
     this.then = then;
+    this.fetched = fetched;
     this.byHour = byItsHour(
       said,
       day.things.filter((t) => t.state === "on" && isAhead(day, t) && (!about || t.key === about)),
@@ -256,7 +259,11 @@ export class Clause {
 
   /** "School called, I need to get her at 11", and on other days it is at three: the hour they fetch the child today. */
   fetching(child: Person): Thing | undefined {
-    const usual = this.pickup(child);
+    const usual = this.pickup(child),
+      [only, more] = this.day.things.filter(
+        (t) => this.fetched.includes(t.key) && t.state === "on" && t.with.includes(child.key),
+      );
+    if (only && !more && (!usual || usual === only)) return only;
     if (!usual || this.then.includes(usual.key)) return undefined;
     return this.day.things.find(
       (t) =>

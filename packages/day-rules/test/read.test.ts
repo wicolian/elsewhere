@@ -203,3 +203,32 @@ it("the school calls and they say when they fetch the child: that is the one tim
   expect(on.find(({ key }) => key === "care-ava")!.start).toBeGreaterThan(11 * 60);
   expect(unsure).toEqual([]);
 });
+
+it("a pickup after the school called is by day, is the child's, and the usual one stays the usual one", () => {
+  const on = (text: string) => {
+    const { day, shock } = read(text, { minute: 8 * 60 });
+    return applyShock(day, shock!).things.filter(({ state }) => state === "on");
+  };
+  const today = on(
+    "Design review at 11, gym at 6. The school called, my daughter has a fever and I need to pick her up at 11.",
+  );
+  const school = today.filter(({ place }) => place === "school");
+  expect(school.map(({ start, title }) => [start, title])).toEqual([[11 * 60, "Pick up your daughter"]]);
+  expect(school[0]!.stuck).toBeNull();
+  expect(today.find(({ key }) => key === "care-daughter")!.start).toBeGreaterThan(11 * 60);
+  // Nobody called here, so eleven stays eleven at night.
+  expect(
+    read("Dinner at 7, movie at 8 with Kim, pick her up at 11", { minute: 8 * 60 }).day.things.at(-1)!.start,
+  ).toBe(23 * 60);
+});
+
+it("'at 2 instead of 5' moves what was at five, and only when one thing was", () => {
+  const starts = (text: string) => {
+    const { day, shock } = read(text, { minute: 8 * 60 });
+    return (shock ? applyShock(day, shock) : day).things.map(({ start }) => start / 60);
+  };
+  expect(starts("Exam at 10, shift from 5 to 9. My manager needs me at 2 instead of 5.")).toEqual([10, 14]);
+  expect(
+    starts("Exam at 10, shift from 5 to 9, call at 5 pm. My manager needs me at 2 instead of 5."),
+  ).toEqual([10, 17, 17]);
+});

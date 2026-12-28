@@ -21,6 +21,8 @@ export type Draft = {
   near: Near | null;
   /** Who it has to be ready for, when they said by when. */
   waits: string | null;
+  /** The school wants them fetched, and a school is only open by day. */
+  byDay?: boolean;
 };
 export type When = {
   start: Minute;
@@ -94,7 +96,7 @@ export function whenOf(
   const settled = settle(
     timed.map((d) => ({
       time: d.piece.time!,
-      hours: isToBoard(d) ? [4 * 60, 22 * 60] : undefined,
+      hours: isToBoard(d) ? [4 * 60, 22 * 60] : d.byDay ? [7 * 60, 18 * 60] : undefined,
       kind:
         d.kind && (NIGHT.test(d.thing.title) || IN_BED.test(d.thing.title))
           ? { ...d.kind, hours: AT_NIGHT }
@@ -103,7 +105,7 @@ export function whenOf(
       minutes: usual(d),
       is24,
       opens: d.piece.opens,
-      apart: comes.get(d)?.isNew,
+      apart: comes.get(d)?.isNew || d.byDay,
     })),
     now,
   );

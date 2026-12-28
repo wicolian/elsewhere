@@ -37,7 +37,7 @@ await worlds.merge(ctx, world); // keep it, in one transaction
 1. [Show Dad another dinner](https://elsewhere.kelashik.in), and talk him out of choir. Then be Dad yourself, or let somebody next to you be him on their own phone.
 2. [Break a sample day](https://elsewhere.kelashik.in/demo?broke=fever&see=eight) and ask for a day that works.
 3. Two planners who disagree each say why. Tap who is right: that one makes your day, and tells you its plan. Each of the eight has a face, filmed with Hedra, and a voice of its own.
-4. Look inside and say what you want different: "Can the dentist be at four?" It changes its own copy, and takes it back with one tap.
+4. Press “Change it first” and drag something, or say what you want different: "Can the dentist be at four?" It changes its own copy, and takes it back with one tap.
 5. Keep it, and see what each person is about to be shown. On this made-up day you then get the phone of one of them. Say no, and all eight go again around them.
 6. [Type or say your own day](https://elsewhere.kelashik.in/new), or [keep it in step with your Google calendar](https://elsewhere.kelashik.in/connect/calendar).
 7. [A whole team in one town](https://elsewhere.kelashik.in/team): somebody is out sick, and one plan moves several days at once.

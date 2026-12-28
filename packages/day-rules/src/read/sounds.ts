@@ -228,6 +228,9 @@ const BROKE = any(
 /** "Delivery comes at 3 now", "the lesson is at 4 now" */
 export const THEN_NOW =
   /\b(?:at|for|until|till|from) \d[\d:.]*(?: ?[ap]m)? (?:now|instead|already|after all)$/;
+/** "My manager needs me at 2 instead of 5": whatever was at five is at two. */
+export const NOT_THEN =
+  /\b(?:needs?|wants?|asked|asks|expects?|put|moved|has|have) .*\b(?:at|to|from|in|by) \d[\d:.]*(?: ?[ap]m)? (?:instead of|rather than|and not) (?:at |from )?\d[\d:.]*(?: ?[ap]m)?\W*$/;
 /** "The restaurant is full, only a table at 9": what is left is the new hour. */
 export const ONLY_LEFT = new RegExp(
   `\\bonly (?:(?:a|one|the|had|have|has|got) )*(?:table|slot|space|place|seats?|appointment|gap|opening|thing)s?(?: left| free| available)* (?:is |was )?(?:at |for |from )?${AN_HOUR}`,
@@ -342,6 +345,7 @@ export const soundsWrong = (said: string): boolean =>
     MISHAP,
     LEFT_BEHIND,
     THEN_NOW,
+    NOT_THEN,
     ONLY_LEFT,
     HALF_DAY,
     HAS_TO_BE,

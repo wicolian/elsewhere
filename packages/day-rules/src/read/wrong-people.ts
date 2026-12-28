@@ -191,7 +191,7 @@ export function hurt(c: Clause): boolean {
 
 export function ill(c: Clause): boolean {
   const taught = c.taught();
-  if (taught) return c.stuck(taught);
+  if (taught && !c.fetched.includes(taught.key)) return c.stuck(taught);
   if (SITTER.test(c.low)) return noSitter(c);
   if (!c.named() && !isYours(c)) return false;
   const who = patient(c);
@@ -249,6 +249,10 @@ function isAtSchool(c: Clause, child: Person): boolean {
   return there ? there.start <= c.day.minute : c.day.minute >= 8 * 60 + 30;
 }
 
+/** "Nina is sick and needs picking up at 11": they say when, so it is not as soon as you can. */
+const WHEN_FETCHED =
+  /\b(?:pick(?:ing|ed)? up|pick (?:\p{L}+ ){1,2}up|collect(?:ing|ed)?|fetch(?:ing|ed)?|get (?:him|her)|picking (?:\p{L}+ ){1,2}up) (?:\p{L}+ ){0,4}(?:at|by|around) \d[^,.;]*$/u;
+
 /** School wants the child picked up now, and then somebody has to be at home with it. */
 export function fetch(c: Clause, child: Person | null): boolean {
   if (!child) return false;
@@ -259,7 +263,12 @@ export function fetch(c: Clause, child: Person | null): boolean {
     told = c.fetching(child);
   // They know when, so nobody guesses. And whoever is home at eleven is not fetched again at three.
   if (told) return careFor(c, child, told.end + travel);
-  const start = Math.ceil((minute + Math.max(travel, RIDE_MINUTES)) / 15) * 15,
+  const said = WHEN_FETCHED.test(c.low) ? c.times.at(-1) : undefined,
+    hour = said && !said.end ? (pickup ? c.nearest(said, pickup) : c.settled(said, minute)) : undefined;
+  const start =
+      hour !== undefined && hour >= minute
+        ? hour
+        : Math.ceil((minute + Math.max(travel, RIDE_MINUTES)) / 15) * 15,
     end = start + 15;
   if (pickup) c.reschedule(pickup, start, end);
   else {

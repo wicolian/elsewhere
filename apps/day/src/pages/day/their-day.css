@@ -192,9 +192,10 @@
   margin-top: 2px;
   font-size: 13px;
   color: var(--ink-3);
-  white-space: nowrap;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
 }
 .day .plan-row.line .mugshot {
   flex: none;

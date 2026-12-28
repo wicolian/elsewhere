@@ -1,7 +1,7 @@
 import { SAMPLES, TEMPERS, type Day, type TemperKey, type Thing } from "day-rules";
 import { expect, test } from "vitest";
 import type { Plan } from "../../live/types";
-import { askedIn, isSaid, planName, told } from "./captions";
+import { askedIn, askFirst, isSaid, meanwhile, planName, told } from "./captions";
 
 const taxi = (goal: string) => ({ kind: "ride" as const, says: `You take a taxi to ${goal}.` });
 
@@ -89,4 +89,40 @@ test("the dentist has to agree to another hour, although no message can reach th
   expect(asked(after("dentist", { state: "off" }), ["nina"])).toBe("Asks Nina");
   // The plan forgot to write to Nina. They have to agree all the same.
   expect(asked(after("lunch", { start: 12 * 60, end: 13 * 60 }), [])).toBe("Asks Nina");
+});
+
+test("the salon is asked for another hour, and only told about a no", () => {
+  const says = "Tell the salon that the haircut moves from 11 am to 10:05 am.";
+  expect(askFirst(own, says)).toBe("Ask the salon if the haircut can move from 11 am to 10:05 am.");
+  expect(askFirst(own, "Tell the dentist that it moves from 10:30 am to 10 am.")).toBe(
+    "Ask the dentist if your appointment can move from 10:30 am to 10 am.",
+  );
+  expect(askFirst(own, "Tell the dentist that you can't make it today.")).toBeNull();
+  expect(askFirst(SAMPLES[0]!.day, says)).toBeNull();
+});
+
+test("a plan says it when your child is with you during what the day is about", () => {
+  const { day } = SAMPLES[0]!,
+    pitch = day.things.find(({ weight }) => weight === 3)!,
+    child = day.people.find(({ role }) => role === "child")!;
+  const care = (start: number): Day => ({
+    ...day,
+    things: [
+      ...day.things,
+      {
+        ...pitch,
+        key: "care",
+        title: "Look after",
+        light: true,
+        weight: 2,
+        with: [child.key],
+        doer: "you",
+        start,
+        end: start + 60,
+      },
+    ],
+  });
+  expect(meanwhile(day, care(pitch.start - 30))).toContain(`${child.name} is with you during`);
+  expect(meanwhile(day, care(pitch.end + 30))).toBeNull();
+  expect(meanwhile(day, day)).toBeNull();
 });

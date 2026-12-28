@@ -22,7 +22,7 @@ import { rivalOf } from "./against";
 import { Mugshot, Pitch } from "./Crew";
 import { Tell } from "./Dock";
 import { Ruler } from "./Ruler";
-import { askedIn, canBeKept, checkFirst, fallsShort, planName, reasons } from "./captions";
+import { askedIn, canBeKept, checkFirst, fallsShort, meanwhile, planName, reasons } from "./captions";
 import { rowBox, topBox, useSize } from "./measure";
 import { useStill } from "./still";
 import { Stuck } from "./Stuck";
@@ -226,6 +226,12 @@ export function Eight(props: Props) {
     broke = shown.length - kept,
     // It saves the day all the same. Only what its planner believes in did not quite work out.
     bent = works - (first ? 1 : 0) - kept;
+  // Whoever drags a building has a plan of their own. It counts, and not as one of the eight's.
+  const byYou = !isTyped
+    ? 0
+    : [...(first ? [first] : []), ...shown.map(({ plan }) => plan)].filter(
+        (plan) => isGood(plan) && plan.by !== "rules" && days[plan.key] && isYours(real, days[plan.key]!),
+      ).length;
   const never = new Set(
     plans.flatMap(({ unkept }) => unkept.filter((one) => !canBeKept(one)).map(({ wish }) => wish)),
   );
@@ -286,7 +292,7 @@ export function Eight(props: Props) {
               : opening
                 ? `Eight AI planners looked for a way around ${opening.things.length > 1 ? "them" : "it"}`
                 : done && works > 1 && isCounted
-                  ? `${whoPlanned(plans).replace(/,$/, "")}, ${count(works).toLowerCase()} ${works === plans.length ? "ways out" : "different plans"}${bent ? `. ${count(bent)} had to bend ${bent > 1 ? "their" : "its"} own rule` : ""}`
+                  ? `${whoPlanned(plans).replace(/,$/, "")}, ${count(works - byYou).toLowerCase()} ${works === plans.length ? "ways out" : works - byYou === 1 ? "plan" : "different plans"}${byYou ? ` and ${count(byYou).toLowerCase()} that you changed` : ""}${bent ? `. ${count(bent)} had to bend ${bent > 1 ? "their" : "its"} own rule` : ""}`
                   : done
                     ? whoPlanned(plans).replace(/,$/, "")
                     : isSlow
@@ -436,6 +442,14 @@ function whoPlanned(plans: Plan[]): string {
   // One of them by rules, and "eight AI planners" would not be true.
   return plans.some((p) => p.by === "rules") ? "Eight planners" : "Eight AI planners";
 }
+
+/** Something in it is not as its planner said, so somebody has moved it by hand. */
+const isYours = (real: Day, day: Day) =>
+  !wayIn(real, day) &&
+  day.things.some((one) => {
+    const was = real.things.find(({ key }) => key === one.key);
+    return !was || was.start !== one.start || was.doer !== one.doer || was.state !== one.state;
+  });
 
 const agree = (same: Plan[], all?: number) =>
   same.length + 1 === all
@@ -641,7 +655,7 @@ function Row(props: RowProps) {
       : // On a typed day the plan has a sentence of its own, and it is better than one made from titles. Before our pick is
         // there no plan can be held against it, and then what it does says more than its name, which stands above.
         (real.friend && mark) || (trade?.gives ?? mark ?? name);
-  const check = there && !pending && !wrong ? checkFirst(real, there) : null;
+  const check = there && !pending && !wrong ? (checkFirst(real, there) ?? meanwhile(real, there)) : null;
   const own = props.isBack && !isBack ? askedIn(real, day, plan) : mark === gives ? name : mark;
   const asked = there && !pending && !wrong && real.friend ? askedIn(real, there, plan) : null;
   const look = (pending ? " working" : "") + (isBack ? " back" : "");

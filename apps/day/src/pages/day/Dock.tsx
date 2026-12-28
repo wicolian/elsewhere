@@ -5,6 +5,7 @@ import { understand } from "../../live/understand";
 import { Mic } from "../../ui/Mic";
 import { Notice } from "../../ui/Notice";
 import { YourCalendar } from "./Calendar";
+import { askFirst } from "./captions";
 import { AskByFilm } from "./Film";
 import { PassOn } from "./PassOn";
 import { ShownTo } from "./Shown";
@@ -141,6 +142,7 @@ export function Answers({ app }: { app: DayApp }) {
   const { day, letters, sample, mine, yours } = app.state!;
   const calendar = app.owning?.calendar;
   const tells = yours
+    .map((one) => ({ ...one, ask: askFirst(day, one.says) }))
     .map((one) => ({ ...one, once: one.done ? null : once(day, letters, { to: null, about: [one.thing] }) }))
     .sort((a, b) => Number(!!a.once) - Number(!!b.once));
   return (
@@ -184,8 +186,14 @@ export function Answers({ app }: { app: DayApp }) {
         {tells.map((one) => (
           <li key={one.who + one.thing} className={one.done ? "told" : one.once ? "later" : "sent"}>
             <b>{one.who[0]!.toUpperCase() + one.who.slice(1)}</b>
-            <span className="stand">{one.done ? "Told" : (one.once ?? "Yours to tell")}</span>
-            <p>{one.says}</p>
+            <span className="stand">
+              {one.done
+                ? one.ask
+                  ? "Said yes"
+                  : "Told"
+                : (one.once ?? (one.ask ? "Yours to ask" : "Yours to tell"))}
+            </span>
+            <p>{one.ask ?? one.says}</p>
             {mine && !one.once && (
               <span className="ways-on">
                 <button
@@ -193,7 +201,7 @@ export function Answers({ app }: { app: DayApp }) {
                   className={one.done ? "quiet" : "go small"}
                   onClick={() => app.told(one, !one.done)}
                 >
-                  {one.done ? "Not yet" : "I told them"}
+                  {one.done ? "Not yet" : one.ask ? "They said yes" : "I told them"}
                 </button>
               </span>
             )}

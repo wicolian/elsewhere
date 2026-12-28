@@ -4,6 +4,7 @@ import { shownTo } from "../../../convex/shows";
 import { useAccount } from "../../live/account";
 import { keepName, lastName } from "../../live/name";
 import type { Clash, DayApp, Plan, Settled } from "../../live/types";
+import { askFirst } from "./captions";
 import { Landscape } from "./Landscape";
 import { WhoSends } from "./Mail";
 import { Settle } from "./Settle";
@@ -159,12 +160,13 @@ export function Review({ app, real, day, plan, clashes, back }: Props) {
         </fieldset>
         {yours.length > 0 && (
           <section>
-            <h2>You tell them</h2>
+            <h2>{yours.some((y) => askFirst(day, y.says)) ? "You ask them" : "You tell them"}</h2>
             {yours.map((y) => {
-              const later = once(day, letters, { to: null, about: [y.thing] });
+              const later = once(day, letters, { to: null, about: [y.thing] }),
+                says = askFirst(day, y.says) ?? y.says;
               return (
                 <p key={y.who + y.thing}>
-                  {later ? `${later}: ${y.says[0]!.toLowerCase()}${y.says.slice(1)}` : y.says}
+                  {later ? `${later}: ${says[0]!.toLowerCase()}${says.slice(1)}` : says}
                 </p>
               );
             })}

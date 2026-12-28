@@ -4,6 +4,7 @@ import { atRoundHours, midSentence } from "./plainly.ts";
 import type { Day, Step, Suggestion, Tell, Thing } from "../types.ts";
 import { clock, noStop } from "../words.ts";
 import { followed } from "./change.ts";
+import { HOUR, hourAfter } from "./ends.ts";
 import { asPlans, hasRefused, jsonIn, suggested, whoIs } from "./friend.ts";
 
 /** `wrong`: what could not be done, and what does not work in the hours. */
@@ -37,6 +38,7 @@ export function wayOf(day: Day, written: string, isSpare = false): WayOut | null
       ...taken(day, after),
       ...leftAlone(day, after),
       ...tooQuick(day, way.steps),
+      ...stillThere(day, after, [says, ...way.steps.map((step) => step.says ?? "")]),
     ],
   };
 }
@@ -160,6 +162,35 @@ function tooQuick(day: Day, steps: readonly Step[]): string[] {
       : [];
   });
 }
+
+const DONE_BY = new RegExp(
+  String.raw`\b(?:home|back|out|done|finished) (?:again )?(?:by|at|before) (${HOUR})(?![\d:])`,
+  "giu",
+);
+/** The haircut is from 11 to noon, and "leave it at 11 so you are home by 11:20" is a day that nobody can have. */
+function stillThere(day: Day, after: Day, said: readonly string[]): string[] {
+  const isYou = new Set(day.people.filter(({ role }) => role === "you").map(({ key }) => key)),
+    out = after.things.filter(
+      ({ state, doer, place }) =>
+        state === "on" && isYou.has(doer!) && place !== "home" && place !== "online",
+    );
+  const found = said.flatMap((says) =>
+    out
+      .filter(({ title }) => wordsIn(title).some((word) => wordsIn(says).includes(word)))
+      .flatMap(({ title, start, end }) => {
+        const by = [...says.matchAll(DONE_BY)]
+          .map(([, hour]) => hourAfter(hour!, start))
+          .find((at) => at !== null && at < end);
+        return by
+          ? [
+              `“${title}” is from ${clock(start)} to ${clock(end)}, so nobody is back by ${clock(by)}. Say the hour that is true, or give it another "end".`,
+            ]
+          : [];
+      }),
+  );
+  return [...new Set(found)];
+}
+const wordsIn = (text: string): string[] => text.toLowerCase().match(/\p{L}{4,}/gu) ?? [];
 
 const IS_CARE = /\b(?:babysit\w*|(?:baby ?)?sitter|child ?minder|nanny|child ?care)\b/i;
 /** Three hours after whoever sits with the children has gone, it is still the same evening out. */

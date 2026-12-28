@@ -601,3 +601,37 @@ test("your boss is written small in the middle of a sentence", () => {
   const way = wayOf(before, plan([{ n: 2, do: "later", says }]), true)!;
   expect(way.steps[0]!.says).toBe("Your boss hears it from you, so ask your boss first.");
 });
+
+test("nobody is home by 11:20 while the haircut runs until noon", () => {
+  const cut = stop("cut", "Haircut", 11 * 60, "you", { place: "salon", where: "Salon" }),
+    lunch = stop("lunch", "Lunch with Orla", 13 * 60, "you", { with: ["orla"], where: "Cafe" });
+  const before = day([cut, lunch]),
+    said = (says: string, more: object = {}) =>
+      wayOf(
+        before,
+        plan([
+          { n: 1, do: "keep", says, ...more },
+          { n: 2, do: "later", says: "Lunch waits." },
+        ]),
+        true,
+      )!.wrong.join();
+  expect(said("Leave the haircut at 11 am so you are home by 11:20 am")).toContain(
+    "nobody is back by 11:20 am",
+  );
+  expect(said("Have the haircut at 11 am and be home by 12:20 pm")).toBe("");
+  expect(said("Have a short haircut and be home by 11:50 am", { do: "shorter", end: "11:30" })).toBe("");
+});
+
+test("the dentist is on the list when the plan gives them another hour and has forgotten to say so", () => {
+  const before = day([
+      stop("teeth", "Dentist", 10 * 60 + 30, "you", { place: "clinic", where: "Dentist" }),
+      talk,
+    ]),
+    move = { n: 1, do: "move", start: "09:00", end: "10:00", says: "See the dentist at 9 am." };
+  const heard = (messages: object[]) =>
+    toTell(before, followed(before, wayOf(before, plan([move], messages), true)!.steps).day).map(
+      ({ who }) => who,
+    );
+  expect(heard([])).toEqual(["the dentist"]);
+  expect(heard([{ to: "The dentist", asks: true, text: "Could I come at 9?" }])).toHaveLength(1);
+});

@@ -5,6 +5,7 @@ import {
   list,
   measure,
   nameOf,
+  nameThing,
   originOf,
   TEMPERS,
   toTell,
@@ -276,8 +277,33 @@ export function reasons(real: Day, day: Day, plan: Plan, isWhole: boolean, said:
             label: "Asks",
             says: ["Nobody", ...(tells ? [`tells ${tells}`] : []), ...(yours ? [yours] : [])].join(", "),
           },
+    { label: "Note", says: meanwhile(real, day) ?? "" },
     { label: "Check first", says: checkFirst(real, day) ?? "" },
   ].filter(({ says }) => says);
+}
+
+/** Your child is ill at home and you talk to the client meanwhile. It can be done, and nobody should find that out at half past eleven. */
+export function meanwhile(real: Day, day: Day): string | null {
+  if (real.friend) return null;
+  const yours = day.things.filter(({ state, doer }) => state === "on" && doer === "you"),
+    big = yours.filter(({ light, weight }) => !light && weight === 3);
+  for (const care of yours.filter(({ light }) => light)) {
+    const child = care.with
+        .map((who) => day.people.find(({ key }) => key === who))
+        .find((one) => one?.role === "child"),
+      during = child && big.find(({ start, end }) => care.start < end && start < care.end);
+    if (during) return `${child.name} is with you during ${nameThing(during)}`;
+  }
+  return null;
+}
+
+/** "Tell the salon that the haircut moves to 10:05": the salon may have nobody then. On a day of your own you ask them. */
+export function askFirst(day: Day, says: string): string | null {
+  const [, who, what, hours] =
+    /^Tell (.+?) that (.+?) moves? ((?:from [^,]+? )?to [^,]+)\.$/.exec(says) ?? [];
+  return day.friend && who
+    ? `Ask ${who} if ${what === "it" ? "your appointment" : what} can move ${hours}.`
+    : null;
 }
 
 /** What the clock still finds in the best of them, and what is no more than a way that nobody has measured. */

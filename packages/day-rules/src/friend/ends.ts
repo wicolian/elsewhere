@@ -4,7 +4,7 @@ import type { Day, Minute } from "../types.ts";
 import { asTime, minuteOf } from "./friend.ts";
 import type { Friend } from "./friend.ts";
 
-const HOUR = String.raw`\d{1,2}(?:[:.]\d{2})?(?: ?[ap]\.?m\b\.?)?|noon|midday`;
+export const HOUR = String.raw`\d{1,2}(?:[:.]\d{2})?(?: ?[ap]\.?m\b\.?)?|noon|midday`;
 const RUNS = new RegExp(
   String.raw`(?<what>[\p{L}'’][\p{L}'’ -]*?) (?:(?:now|will|has|have|was|got|is|been|just|going to) )*(?:runs?|running|lasts?|goes|go|extended|is|takes)(?: (?:now|on|over))*(?: from (?<from>${HOUR}))? ?(?:until|till|to|-) (?<until>${HOUR})(?![\d:])`,
   "giu",
@@ -16,7 +16,7 @@ const HALF_A_DAY = 12 * 60;
 const wordsOf = (text: string) =>
   (text.toLowerCase().match(/[\p{L}]{3,}/gu) ?? []).filter((one) => !/^(?:the|our|and|now|with)$/.test(one));
 /** The first such hour after another one: at six, for something that begins at three in the afternoon, is six in the evening. */
-function hourAfter(said: string, start: Minute): Minute | null {
+export function hourAfter(said: string, start: Minute): Minute | null {
   if (/^(?:noon|midday)$/i.test(said)) return start < HALF_A_DAY ? HALF_A_DAY : null;
   const [, h, m = "0", half] = /^(\d{1,2})(?:[:.](\d{2}))?(?: ?([ap]))?/i.exec(said)!,
     at = Number(h) * 60 + Number(m);

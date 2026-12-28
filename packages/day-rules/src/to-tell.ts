@@ -166,13 +166,20 @@ function changesIn(after: Day, was: Thing, now: Thing, isPart: boolean): Matters
 export const toTell = (before: Day, after: Day): ToTell[] => [
   ...callsSaid(before, after),
   ...unheard(before, after)
-    .filter(({ was, news }) => !news.some(({ now }) => isTold(after, was, now)))
+    // Whoever thought of the plan has words for them, or says themselves that nobody comes. Another hour is a question all the same.
+    .filter(({ was, news }) => !news.some(({ now }) => isTold(after, was, now) && !isForgotten(after, news)))
     .map((one) => ({
       who: one.who,
       thing: one.news[0]!.now.key,
       says: one.news[0]!.what === "find" ? lookFor(one) : tell(before, after, one),
     })),
 ];
+
+/** The dentist gets another hour, and the plan has a message for nobody about it. */
+const isForgotten = (after: Day, news: Unheard["news"]): boolean =>
+  news.some(({ what }) => what === "time") &&
+  !after.things.some(({ tells }) => tells?.some(({ to }) => to === null)) &&
+  !news.some(({ now }) => now.tells?.length);
 
 /** Nobody knows yet whether there is one at that time. */
 const lookFor = ({ was, news }: Unheard) =>

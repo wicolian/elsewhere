@@ -27,7 +27,8 @@ import type { Piece } from "../trace";
 import { askAFriend, thoughtful } from "../words/friend";
 import type { Brief, Job } from "./planner";
 
-type Thought = { job: Job; way: WayOut | null; spent: number };
+/** `isHeld`: a clock finds fault with it, so it is not in their copy yet. */
+type Thought = { job: Job; way: WayOut | null; spent: number; isHeld?: boolean };
 
 /** One write that a busy server turns away is tried once more, and does not take the other seven with it. */
 async function isWritten(write: () => Promise<unknown>): Promise<boolean> {
@@ -89,8 +90,11 @@ export async function askTheFriends(
       // The kind of error and nothing else: the message may quote the day.
       console.warn(`A friend has no idea: ${error instanceof Error ? error.name : "unknown error"}`);
     }
-    if (way && !(await pullIn(job, (way = eased(day, way))))) way = null;
-    return { job, way, spent };
+    if (way) way = eased(day, way);
+    // Two things at one hour are nothing to look at while the others still think. Most of these are not told in the end.
+    const isHeld = !!way?.wrong.length;
+    if (way && !isHeld && !(await pullIn(job, way))) way = null;
+    return { job, way, spent, isHeld };
   };
   /** One that the clock finds fault with is no help, also not the second time. Then what they had stays. */
   const lookAgain = async (thought: Thought, more: string): Promise<WayOut | null> => {
@@ -147,10 +151,18 @@ export async function askTheFriends(
     const take = async (at: number, way: WayOut): Promise<boolean> => {
       const { thought } = made[at]!,
         isIn = await pullIn(thought.job, way, true);
-      if (isIn) thought.way = way;
+      if (isIn) {
+        thought.way = way;
+        thought.isHeld = false;
+      }
       return isIn;
     };
+    const others = new Set([
+      ...(isLast ? [first] : (chosen.same ?? []).flatMap(([_, ...more]) => more)),
+      ...chosen.bad,
+    ]);
     await Promise.all([
+      ...made.flatMap(({ thought, way }, at) => (thought.isHeld && !others.has(at) ? [take(at, way)] : [])),
       ...(isLast ? [first, ...chosen.bad] : chosen.bad).map((at) => take(at, best)),
       // "Another way" in other words is no other way. They count as planners who chose the same.
       ...(isLast ? [] : (chosen.same ?? [])).flatMap(([clearest, ...more]) =>
@@ -197,7 +209,10 @@ export async function askTheFriends(
       ),
     ),
   );
-  const order = [...chosen.best, ...chosen.bad].map((at) => made[at]!.thought);
+  const order = [...chosen.best, ...chosen.bad]
+    .map((at) => made[at]!.thought)
+    // Its copy is still empty.
+    .filter(({ isHeld }) => !isHeld);
   return [...order.filter((one) => !later.has(one)), ...order.filter((one) => later.has(one))].map(
     ({ job }) => job.agent,
   );

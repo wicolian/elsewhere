@@ -14,11 +14,14 @@ export function wayOf(day: Day, written: string, isSpare = false): WayOut | null
   if (!plan?.steps.length) return null;
   const way = suggested(day, plan),
     { day: after, done, refused } = followed(day, withFreed(day, way.steps));
-  const [first, ...rest] = withMessages(day, done, plan.messages);
+  const told = withMessages(day, done, plan.messages),
+    [first, ...rest] = told;
+  const open =
+    [way.open && `${noStop(way.open)}.`, unasked(day, after, told, way)].filter(Boolean).join(" ") || null;
   return {
-    ...way,
+    ...{ ...way, open },
     // The whole of it goes with its first step, so that whoever sees the day can say what it is about.
-    steps: first ? [{ ...first, way: { says: way.says, open: way.open } }, ...rest] : [],
+    steps: first ? [{ ...first, way: { says: way.says, open } }, ...rest] : [],
     wrong: [
       ...refused,
       ...problems(after, day).map(({ says }) => says),
@@ -79,6 +82,26 @@ const moved = (day: Day, after: Day): string[] =>
       : [];
   });
 
+/**
+ * An interview at eleven, online or at one instead: that is up to them as well. When the plan asks nobody, and does not say so
+ * itself, it stands with what the plan leaves open.
+ */
+function unasked(day: Day, after: Day, steps: readonly Step[], { says, open }: Suggestion): string | null {
+  const isAsked = steps.some(({ tells }) => tells?.some(({ asks }) => asks));
+  if (isAsked || /\b(?:agree|ask|okay|ok|yes|allow|let you|confirm)/i.test(`${says} ${open ?? ""}`))
+    return null;
+  const [other] = after.things.filter((now) => {
+    const was = day.things.find(({ key }) => key === now.key);
+    if (!was || now.state !== "on" || !was.firm.includes("time") || isCancelled(was) || was.place === "home")
+      return false;
+    const isInside = was.within && now.start >= was.within.from && now.end <= was.within.until;
+    return (now.start !== was.start || now.end !== was.end) && !isInside
+      ? true
+      : now.place === "online" && was.place !== "online";
+  });
+  return other ? `“${other.title}” changes only if they agree. Ask them first.` : null;
+}
+
 /** "The other yards", when there is one: nobody said that there are more. */
 const isMadeUp = (where: string) => /\b(?:other|another|second)\b/i.test(where);
 
@@ -106,12 +129,15 @@ function taken(day: Day, after: Day): string[] {
 }
 
 const BY_ROAD = /\b(?:taxi|cab|car|van|drives?|driving|lift|ride)\b/i;
-/** Minutes of a way as somebody says them: "about 20 minutes", "an hour and a half" is left alone. */
+/** Minutes of a way as somebody says them: "about 20 minutes", "an hour". "An hour and a half" is left alone. */
 const minutesIn = (says: string): number | null => {
+  const whole = /\b(half )?an hour\b(?! and)/i.exec(says);
+  if (whole) return whole[1] ? 30 : 60;
   const told = /\b(\d+) ?(min(?:ute)?s?|h(?:ou)?rs?)\b/i.exec(says);
   return told ? Number(told[1]) * (/^h/i.test(told[2]!) ? 60 : 1) : null;
 };
-/** The train to Leeds is cancelled and takes an hour. Twenty minutes for a taxi are what a way in town takes. */
+/** The train to Leeds is cancelled and takes an hour. Twenty minutes for a taxi are what a way in town takes, and
+ * an hour is what the train takes. */
 function tooQuick(day: Day, steps: readonly Step[]): string[] {
   const [gone] = day.things.filter((one) => isCancelled(one) && one.place === "station");
   if (!gone) return [];
@@ -119,9 +145,9 @@ function tooQuick(day: Day, steps: readonly Step[]): string[] {
   return steps.flatMap(({ thing, says = "", start, end }) => {
     if ((thing !== undefined && thing !== gone.key) || !BY_ROAD.test(says)) return [];
     const took = minutesIn(says) ?? (start !== undefined && end !== undefined ? end - start : null);
-    return took !== null && took < its
+    return took !== null && took <= its
       ? [
-          `“${gone.title}” takes ${its} minutes, and by road it is never ${took}. Nobody said how long it takes by road: leave right away, give no minutes and no hour of arrival, and say in "open" that they look it up first.`,
+          `“${gone.title}” takes ${its} minutes, and by road it is ${took === its ? "not the same" : `never ${took}`}. Nobody said how long it takes by road: leave right away, give no minutes and no hour of arrival, and say in "open" that they look it up first.`,
         ]
       : [];
   });

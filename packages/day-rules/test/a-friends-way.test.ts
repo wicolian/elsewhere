@@ -514,3 +514,23 @@ test("an end that they say themselves is on the day, also when whoever read it f
   expect(endsAt("The client call might go on until 6.")).toEqual([14, 16]);
   expect(endsAt("The match runs until 6 pm.")).toEqual([14, 16]);
 });
+
+test("the hour of a cancelled train is no guess for the road, and an interview changes only if they agree", () => {
+  const train = stop("train", "Train to Leeds", 9 * 60, "you", {
+      ...{ place: "station", where: "Station", firm: ["time"], stuck: "The train is cancelled." },
+    }),
+    interview = stop("interview", "Job interview", 11 * 60, "you", { firm: ["time"], where: "Leeds" });
+  const before = day([train, interview]);
+  const way = (step: object, messages: object[] = [], open: string | null = null) =>
+    wayOf(before, JSON.stringify({ says: "A way out.", steps: [step], open, messages }))!;
+  expect(way({ n: 1, do: "ride", says: "Take a taxi to Leeds, about 1 hour." }).wrong).toHaveLength(1);
+  expect(way({ n: 1, do: "ride", says: "Take a taxi to Leeds, about an hour." }).wrong).toHaveLength(1);
+  const online = { n: 2, do: "online", says: "You join the interview online." };
+  const { open, steps } = way(online);
+  expect(open).toBe("“Job interview” changes only if they agree. Ask them first.");
+  // It stands on the day too, for whoever opens the plan.
+  expect(steps[0]?.way?.open).toBe(open);
+  expect(way(online, [{ to: "the company", asks: true, text: "Could we do it online?" }]).open).toBeNull();
+  expect(way(online, [], "They have to say yes to that.").open).toBe("They have to say yes to that.");
+  expect(way({ n: 1, do: "ride", says: "Take a taxi to Leeds right away." }).open).toBeNull();
+});

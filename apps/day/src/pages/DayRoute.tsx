@@ -138,6 +138,13 @@ function OnServer({ id, share, ...first }: Wanted & { id: string | undefined; sh
     ...(meanwhile ? { meanwhile } : {}),
     brought: built?.brought ?? null,
   });
+  // A reload brings back what a page handed over. Once the day itself has been read, a guess from before it is only wrong.
+  const isRead = !!built?.meanwhile && !!app.state?.id && !app.state.reading;
+  useEffect(() => {
+    if (!isRead) return;
+    const { meanwhile: _, ...rest } = built!;
+    go(location.pathname + location.search, { replace: true, state: rest });
+  }, [isRead, built, go]);
   // "Change what I said" opens the day with everything they said since, not only with how it began.
   const remember = async (text: string, isIn: boolean) => {
     if (!isIn || !built?.said) return isIn;

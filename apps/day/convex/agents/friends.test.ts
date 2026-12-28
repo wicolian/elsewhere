@@ -135,3 +135,38 @@ test("a busy server that turns writes away does not take the other planners with
   expect(order).not.toContain(jobs[0]!.agent);
   expect(order).toHaveLength(7);
 });
+
+test("a plan that the clock finds fault with is not shown while the others still think", async () => {
+  const { real } = await clash(),
+    jobs = TEMPERS.map(({ key }) => ({ agent: key, lease: key, temper: key })),
+    [, second] = TEMPERS;
+  const usual = globalThis.fetch;
+  /** The one who has the plumber come in the middle of the interview, and says so again when asked twice. */
+  vi.stubGlobal("fetch", async (to: unknown, init: RequestInit) => {
+    if (!String(init.body).includes(JSON.stringify(second!.brief).slice(1, -1)))
+      return usual(to as string, init);
+    const says = "The plumber comes at 2:30 pm.";
+    const way = { says, steps: [{ n: 2, do: "move", start: "14:30", says }], open: null, messages: [] };
+    return Response.json({
+      ...answer({ messages: [] }),
+      choices: [
+        { index: 0, finish_reason: "stop", message: { role: "assistant", content: JSON.stringify(way) } },
+      ],
+    });
+  });
+  const seen: string[] = [];
+  const ctx = {
+    runMutation: async (
+      _: unknown,
+      { agent, pulls }: { agent: string; pulls?: { args: { says?: string } }[] },
+    ) => {
+      if (pulls && agent === second!.key) seen.push(pulls.map(({ args }) => args.says).join());
+    },
+  };
+  const piece = async (_: unknown, work: (its: object) => unknown) => work({ note: () => {} });
+  const model = { providerId: "own", modelId: "pretend", url: MODEL_URL, apiKey: "none" };
+  await askTheFriends(ctx as never, { day: real, jobs } as unknown as Brief, model, {
+    piece,
+  } as unknown as Piece);
+  expect(seen).toEqual([TOP]);
+});

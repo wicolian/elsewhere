@@ -24,6 +24,7 @@ export function wayOf(day: Day, written: string, isSpare = false): WayOut | null
       ...problems(after, day).map(({ says }) => says),
       ...(isSpare ? [] : moved(day, after)),
       ...taken(day, after),
+      ...leftAlone(day, after),
     ],
   };
 }
@@ -101,6 +102,31 @@ function taken(day: Day, after: Day): string[] {
       ({ title, start }) =>
         `“${title}” is still in the same place at ${clock(start)}, and somebody else has it then. Another person there does not help. It needs another hour or another place, or whoever has it makes room.`,
     );
+}
+
+const IS_CARE = /\b(?:babysit\w*|(?:baby ?)?sitter|child ?minder|nanny|child ?care)\b/i;
+/** Three hours after whoever sits with the children has gone, it is still the same evening out. */
+const SAME_OUTING = 180;
+/** Mum sits with the children from 6:30 to 7:30, and the theatre is out at 11: somebody small is alone from then on. */
+function leftAlone(day: Day, after: Day): string[] {
+  const isYou = new Set(day.people.filter(({ role }) => role === "you").map(({ key }) => key)),
+    on = after.things.filter(({ state }) => state === "on"),
+    out = on.filter((one) => isYou.has(one.doer!) && one.place !== "home" && one.place !== "online"),
+    care = on.filter((one) => !isYou.has(one.doer!) && IS_CARE.test(one.title));
+  return care.flatMap((one) => {
+    const was = day.things.find(({ key }) => key === one.key);
+    // Hours that nobody touched are theirs to know.
+    if (was && was.stuck === null) return [];
+    const last = Math.max(...care.map(({ end }) => end)),
+      later = out.filter(
+        ({ start, end }) => start >= one.start && start <= one.end + SAME_OUTING && end > last,
+      );
+    return one.end === last && later.length
+      ? [
+          `“${one.title}” ends at ${clock(one.end)}, and they are out until ${clock(Math.max(...later.map(({ end }) => end)))}. Whoever sits with the children stays until they are back: give that stop its "end", and say that hour in the message too.`,
+        ]
+      : [];
+  });
 }
 
 /** Something else that the same person is in at that hour. */

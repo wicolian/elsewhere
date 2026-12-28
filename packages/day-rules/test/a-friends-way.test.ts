@@ -455,3 +455,20 @@ test("a way for when somebody says no is never the one that is told first", () =
   const written = JSON.stringify({ best: [2, 1, 3], same: [[2, 3]], bad: [] });
   expect(chosenOrder(written, [way, way, way], [1])).toEqual({ best: [0, 2, 1], bad: [], same: [[2, 1]] });
 });
+
+test("whoever sits with the children stays until they are back from the theatre", () => {
+  const before = day([
+    stop("sitter", "Babysitter", 18 * 60 + 30, "you", { stuck: "The babysitter cancelled." }),
+    stop("dinner", "Dinner with friends", 19 * 60 + 30, "you", { place: "food", where: "Restaurant" }),
+    stop("theatre", "Theatre", 21 * 60, "you", { place: "stage", where: "Theatre" }),
+  ]);
+  const until = (end?: string) =>
+    wayOf(
+      before,
+      plan([
+        { n: 1, do: "give", who: "Orla", says: "Orla babysits.", ...(end ? { start: "18:30", end } : {}) },
+      ]),
+    )?.wrong;
+  expect(until()?.join()).toContain("“Babysitter” ends at 7:30 pm, and they are out until 10 pm.");
+  expect(until("22:30")).toEqual([]);
+});
